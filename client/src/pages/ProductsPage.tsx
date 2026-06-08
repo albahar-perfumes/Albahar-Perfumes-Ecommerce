@@ -1,0 +1,219 @@
+import { useEffect, useState, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { getProducts, getCategories } from '../lib/api'
+import { useLocale } from '../contexts/LocaleContext'
+import { useLingui } from '@lingui/react'
+import type { Product, Category } from '../lib/types'
+import { ProductCard } from '../components/ProductCard'
+import { Input } from '../components/Input'
+import { Button } from '../components/Button'
+import { Seo } from '../components/Seo'
+import { PageState } from '../components/PageState'
+import { i18n } from '@lingui/core'
+
+export function ProductsPage() {
+  useLingui()
+  const { locale } = useLocale()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [categoryError, setCategoryError] = useState('')
+  const [query, setQuery] = useState(searchParams.get('q') || '')
+  const [displayCount, setDisplayCount] = useState(12)
+  const PAGE_SIZE = 12
+
+  const q = searchParams.get('q') || ''
+  const category = searchParams.get('category') || ''
+  const categorySlug = searchParams.get('category_slug') || ''
+  const sort = searchParams.get('sort') || ''
+  const inStock = searchParams.get('in_stock') || ''
+  const minPrice = searchParams.get('min_price') || ''
+  const maxPrice = searchParams.get('max_price') || ''
+
+  const matchedCategory = useMemo(() => {
+    if (!categorySlug) return null
+    return categories.find((c) => c.slug === categorySlug) || null
+  }, [categories, categorySlug])
+
+  useEffect(() => {
+    const ac = new AbortController()
+    getCategories(ac.signal).then(setCategories).catch((e) => {
+      if (e?.name === 'AbortError') return
+      console.error('Categories fetch failed', e)
+      setCategoryError(i18n.t('Failed to load categories'))
+    })
+    return () => ac.abort()
+  }, [])
+
+  useEffect(() => {
+    const ac = new AbortController()
+    setLoading(true)
+    setError('')
+    setDisplayCount(PAGE_SIZE)
+    const params: Record<string, string> = {}
+    if (q) params.q = q
+    if (category) params.category = category
+    if (categorySlug) params.category_slug = categorySlug
+    if (sort) params.sort = sort
+    if (inStock === '1') params.in_stock = '1'
+    if (minPrice) params.min_price = minPrice
+    if (maxPrice) params.max_price = maxPrice
+    getProducts(params, ac.signal).then(setProducts).catch((e) => {
+      if (e?.name === 'AbortError') return
+      setError(e instanceof Error ? e.message : (i18n.t('Failed to load products')))
+    }).finally(() => setLoading(false))
+    return () => ac.abort()
+  }, [q, category, categorySlug, sort, inStock, minPrice, maxPrice])
+
+  function updateFilter(key: string, value: string) {
+    const next = new URLSearchParams(searchParams)
+    if (value) {
+      next.set(key, value)
+    } else {
+      next.delete(key)
+    }
+    setSearchParams(next)
+  }
+
+  function clearAllFilters() {
+    setSearchParams(new URLSearchParams())
+    setQuery('')
+  }
+
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault()
+    updateFilter('q', query)
+  }
+
+  const hasActiveFilters = q || category || categorySlug || sort || inStock || minPrice || maxPrice
+
+  const pageTitle = matchedCategory
+    ? (locale === 'ar' ? matchedCategory.name_ar : matchedCategory.name_en)
+    : i18n.t('Products')
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8">
+      <Seo title={pageTitle} description={i18n.t('Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait')} />
+      <h1 className="text-3xl font-bold mb-6">{pageTitle}</h1>
+      <div className="flex flex-col md:flex-row gap-8">
+        <aside className="w-full md:w-64 shrink-0 space-y-6">
+          <form onSubmit={handleSearch}>
+            <Input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={i18n.t('Search...')}
+            />
+          </form>
+
+          <div>
+            <h3 className="font-semibold mb-2">{i18n.t('Category')}</h3>
+            <select
+              value={categorySlug || category}
+              onChange={(e) => {
+                const val = e.target.value
+                if (val && categories.find((c) => String(c.id) === val)) {
+                  updateFilter('category', val)
+                  updateFilter('category_slug', '')
+                } else if (val) {
+                  updateFilter('category_slug', val)
+                  updateFilter('category', '')
+                } else {
+                  updateFilter('category', '')
+                  updateFilter('category_slug', '')
+                }
+              }}
+              className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="">{i18n.t('All')}</option>
+              {(categories ?? []).map((cat) => (
+                <option key={cat.id} value={cat.slug}>
+                  {locale === 'ar' ? cat.name_ar : cat.name_en}
+                </option>
+              ))}
+            </select>
+            {categoryError && <p className="text-xs text-destructive mt-1">{categoryError}</p>}
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">{i18n.t('Availability')}</h3>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={inStock === '1'}
+                onChange={(e) => updateFilter('in_stock', e.target.checked ? '1' : '')}
+                className="accent-primary"
+              />
+              {i18n.t('In Stock Only')}
+            </label>
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">{i18n.t('Price')}</h3>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0"
+                placeholder={i18n.t('Min')}
+                value={minPrice}
+                onChange={(e) => updateFilter('min_price', e.target.value)}
+                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-sm focus:outline-none focus:border-primary"
+              />
+              <span className="text-ink-dim">—</span>
+              <input
+                type="number"
+                min="0"
+                placeholder={i18n.t('Max')}
+                value={maxPrice}
+                onChange={(e) => updateFilter('max_price', e.target.value)}
+                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">{i18n.t('Sort')}</h3>
+            <select
+              value={sort}
+              onChange={(e) => updateFilter('sort', e.target.value)}
+              className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="">{i18n.t('Newest')}</option>
+              <option value="price_asc">{i18n.t('Price: Low to High')}</option>
+              <option value="price_desc">{i18n.t('Price: High to Low')}</option>
+            </select>
+          </div>
+
+          {hasActiveFilters && (
+            <Button type="button" variant="outline" onClick={clearAllFilters} className="w-full">
+              {i18n.t('Clear All')}
+            </Button>
+          )}
+        </aside>
+
+        <div className="flex-1">
+          <PageState loading={loading} error={error} empty={!loading && !error && products.length === 0} emptyMessage={i18n.t('No products found')}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+              {(products ?? []).slice(0, displayCount).map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+            {displayCount < products.length && (
+              <div className="text-center mt-8">
+                <button
+                  type="button"
+                  onClick={() => setDisplayCount((prev) => prev + PAGE_SIZE)}
+                  className="px-6 py-2 border border-primary text-primary rounded-md hover:bg-primary-dim/20 transition-all duration-200"
+                >
+                  {i18n.t('Load More')}
+                </button>
+              </div>
+            )}
+          </PageState>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,207 @@
+import { useEffect, useState, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
+import { useLocale } from '../contexts/LocaleContext'
+import { useLingui } from '@lingui/react'
+import { getMyOrders, getMyAddresses, createAddress, deleteAddress, cancelMyOrder } from '../lib/api'
+import type { Order, Address } from '../lib/types'
+import { STATUS_COLORS } from '../lib/config'
+import { formatKWD } from '../lib/pricing'
+import { Seo } from '../components/Seo'
+import { PageState } from '../components/PageState'
+import { Input } from '../components/Input'
+import { Button } from '../components/Button'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { i18n } from '@lingui/core'
+
+export function ProfilePage() {
+  useLingui()
+  const { locale } = useLocale()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [orders, setOrders] = useState<Order[]>([])
+  const [addresses, setAddresses] = useState<Address[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [showAddressForm, setShowAddressForm] = useState(false)
+  const [addrForm, setAddrForm] = useState({ label: '', street: '', city: '', area: '', block: '', building: '' })
+  const [addrError, setAddrError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [confirmAction, setConfirmAction] = useState<{ message: string; action: () => void } | null>(null)
+
+  const loadData = useCallback((signal?: AbortSignal) => {
+    setLoading(true)
+    setError(null)
+    getMyOrders(signal).then(setOrders).catch((e) => {
+      if (e?.name === 'AbortError') return
+      setError(e instanceof Error ? e.message : (i18n.t('Failed to load orders')))
+    })
+    getMyAddresses(signal).then(setAddresses).catch((e) => {
+      if (e?.name === 'AbortError') return
+      console.error(e)
+    }).finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (!user) {
+      navigate('/login')
+      return
+    }
+    const ac = new AbortController()
+    
+    loadData(ac.signal)
+    return () => ac.abort()
+  }, [user, navigate, loadData])
+
+  function saveAddress() {
+    if (!addrForm.street || !addrForm.city || !addrForm.area || !addrForm.block) {
+      setAddrError(i18n.t('Street, city, area and block are required'))
+      return
+    }
+    setSaving(true)
+    setAddrError('')
+    createAddress(addrForm).then(() => {
+      setShowAddressForm(false)
+      setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '' })
+      setSaving(false)
+      getMyAddresses().then(setAddresses).catch(console.error)
+    }).catch((e) => {
+      setAddrError(e instanceof Error ? e.message : (i18n.t('Save failed')))
+      setSaving(false)
+    })
+  }
+
+  function removeAddress(id: number) {
+    setConfirmAction({ message: i18n.t('Delete this address?'), action: () => {
+      deleteAddress(id).then(() => getMyAddresses().then(setAddresses)).catch(console.error)
+    }})
+  }
+
+  return (
+    <>
+    <PageState loading={loading} error={error}>
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        <Seo title={i18n.t('My Profile')} description={i18n.t('Manage your orders, addresses, and account settings')} />
+        <div className="flex items-center justify-between mb-8">
+          <h1 className="text-2xl font-bold">{i18n.t('My Profile')}</h1>
+          <button
+            type="button"
+            onClick={() => { logout(); navigate('/') }}
+            className="text-destructive hover:text-destructive/80 text-sm"
+          >
+            {i18n.t('Logout')}
+          </button>
+        </div>
+
+        <div className="mb-8 p-4 border border-border rounded-md">
+          <h2 className="font-semibold mb-2">{i18n.t('Personal Info')}</h2>
+          <p className="text-sm text-ink-muted">
+            {locale === 'ar' ? user?.name_ar : user?.name_en}
+          </p>
+          <p className="text-sm text-ink-muted">
+            {user?.email}
+          </p>
+        </div>
+
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold">{i18n.t('Addresses')}</h2>
+            <Button onClick={() => setShowAddressForm(!showAddressForm)} variant="ghost">
+              {showAddressForm ? (i18n.t('Cancel')) : (i18n.t('Add Address'))}
+            </Button>
+          </div>
+
+          {showAddressForm && (
+            <div className="p-4 mb-4 border border-border rounded-md space-y-3">
+              <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Street *')} value={addrForm.street} onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('City *')} value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Area *')} value={addrForm.area} onChange={(e) => setAddrForm({ ...addrForm, area: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Block *')} value={addrForm.block} onChange={(e) => setAddrForm({ ...addrForm, block: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} />
+              {addrError && <p className="text-destructive text-sm">{addrError}</p>}
+              <Button onClick={saveAddress} disabled={saving}>{i18n.t('Save')}</Button>
+            </div>
+          )}
+
+          {addresses.length === 0 ? (
+            <p className="text-sm text-ink-dim">{i18n.t('No addresses saved')}</p>
+          ) : (
+            <div className="space-y-3">
+              {addresses.map((a) => (
+                <div key={a.id} className="p-4 border border-border rounded-md text-sm flex items-start justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-semibold">{a.label || (i18n.t('Address'))}</span>
+                      {a.is_default ? (
+                        <span className="text-xs bg-primary-dim/30 text-primary px-2 py-0.5 rounded">
+                          {i18n.t('Default')}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-ink-muted">
+                      {[a.block && `${i18n.t('Block')} ${a.block}`, a.street, a.building && `${i18n.t('Bldg')} ${a.building}`, a.area, a.city]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => removeAddress(a.id)} className="text-destructive hover:text-destructive/80 text-xs shrink-0">
+                    {i18n.t('Delete')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <h2 className="text-xl font-bold mb-4">{i18n.t('Order History')}</h2>
+          {orders.length === 0 ? (
+            <p className="text-sm text-ink-dim">{i18n.t('No orders yet')}</p>
+          ) : (
+            <div className="space-y-4">
+              {orders.map((o) => (
+                <div key={o.id} className="p-4 border border-border rounded-md">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-semibold">
+                      {i18n.t('Order')} #{o.id}
+                    </span>
+                    <span className={`text-xs px-2 py-0.5 rounded ${STATUS_COLORS[o.status] || STATUS_COLORS.pending}`}>
+                      {o.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink-dim mb-2">{new Date(o.created_at).toLocaleDateString(locale === 'ar' ? 'ar-KW' : 'en-KW')}</p>
+                  <div className="text-xs text-ink-muted space-y-1">
+                    {o.items.map((item) => (
+                      <p key={item.id}>
+                        {locale === 'ar' ? item.product_name_ar : item.product_name_en} x{item.quantity} — {formatKWD(item.unit_price)}
+                      </p>
+                    ))}
+                  </div>
+                  <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
+                  {o.status === 'pending' && (
+                    <button
+                      type="button"
+                      className="mt-2 text-sm text-destructive hover:underline"
+                      onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => cancelMyOrder(o.id).then(() => getMyOrders().then(setOrders)).catch(console.error) })}
+                    >
+                      {i18n.t('Cancel')}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </PageState>
+      {confirmAction && (
+        <ConfirmDialog
+          message={confirmAction.message}
+          onConfirm={() => { confirmAction.action(); setConfirmAction(null) }}
+          onCancel={() => setConfirmAction(null)}
+        />
+      )}
+    </>
+  )
+}

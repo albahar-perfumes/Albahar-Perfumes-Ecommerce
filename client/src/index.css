@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-ink: #1C1A18;
+  --color-ink-muted: #605A53;
+  --color-ink-dim: #88817A;
+  --color-bg: #FFFFFF;
+  --color-nav-bg: #F5F2ED;
+  --color-surface: #E8E3DC;
+  --color-surface-raised: #F5F2ED;
+  --color-border: #CEC8C0;
+  --color-primary: #A67C52;
+  --color-primary-hover: #8E6A44;
+  --color-primary-dim: #D4BFA8;
+  --color-accent: #B8944C;
+  --color-star: #C49A3C;
+  --color-whatsapp: #25D366;
+  --color-destructive: #C44444;
+
+  --font-display: 'Playfair Display', 'Noto Naskh Arabic', Georgia, serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  --animate-fade-in: fade-in 0.6s ease-out;
+  --animate-fade-in-up: fade-in-up 0.6s ease-out;
+  --animate-scale-in: scale-in 0.2s ease-out;
+  --animate-cart-bounce: cart-bounce 0.4s ease-out;
+  --animate-badge-pop: badge-pop 0.3s ease-out;
+}
+
+.dark {
+  --color-ink: #EDE8E0;
+  --color-ink-muted: #B8B0A8;
+  --color-ink-dim: #8A8480;
+  --color-bg: #1A1816;
+  --color-nav-bg: #1A1816;
+  --color-surface: #252220;
+  --color-surface-raised: #2D2A27;
+  --color-border: #3D3935;
+  --color-primary: #C49A6A;
+  --color-primary-hover: #D4AA7A;
+  --color-primary-dim: #4A3D30;
+  --color-accent: #D4A85C;
+  --color-star: #D4A85C;
+  --color-whatsapp: #25D366;
+  --color-destructive: #E06060;
+
+  --color-gray-50: #252220;
+  --color-gray-100: #2D2A27;
+  --color-gray-200: #3D3935;
+  --color-gray-300: #4A4540;
+  --color-gray-400: #5A544E;
+  --color-gray-500: #8A8480;
+  --color-gray-600: #B8B0A8;
+  --color-gray-700: #D0C8C0;
+
+  --color-red-50: #3D1A1A;
+  --color-green-100: #1A3D1A;
+  --color-amber-50: #3D2D1A;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes cart-bounce {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.9); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes badge-pop {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+body {
+  @apply bg-bg text-ink;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  @apply bg-primary/20 text-ink;
+}

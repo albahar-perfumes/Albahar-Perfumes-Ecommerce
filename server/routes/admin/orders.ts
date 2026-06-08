@@ -1,0 +1,144 @@
+import { Router } from 'express'
+import { getDb } from '../../db/index.js'
+import { parseOrderShipping } from '../../lib/createOrder.js'
+import { restoreStock } from '../../lib/inventory.js'
+import { enrichOrdersWithItems } from '../../lib/orders.js'
+
+const router = Router()
+
+router.get('/orders', (req, res) => {
+  const db = getDb()
+  const { status, q } = req.query
+  let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
+    FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
+  const params: unknown[] = []
+  if (status && status !== 'all') {
+    sql += ' AND o.status = ?'
+    params.push(status as string)
+  }
+  if (q) {
+    sql += ' AND (u.name_ar LIKE ? OR u.name_en LIKE ? OR u.email LIKE ? OR CAST(o.id AS TEXT) LIKE ?)'
+    const like = `%${q}%`
+    params.push(like, like, like, like)
+  }
+  sql += ' ORDER BY o.created_at DESC'
+  const orders = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { id: number }>
+  res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)) })
+})
+
+router.get('/orders/:id', (req, res) => {
+  const db = getDb()
+  const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone, u.role as user_role
+    FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(Number(req.params.id))
+  if (!order) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+  const items = db.prepare(`SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en, p.images
+    FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?`).all(Number(req.params.id))
+  res.json({ ok: true, data: parseOrderShipping({ ...(order as object), items } as Record<string, unknown>) })
+})
+
+router.patch('/orders/:id/status', (req, res) => {
+  const db = getDb()
+  const { status } = req.body
+  const valid = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']
+  if (!valid.includes(status)) {
+    res.status(400).json({ ok: false, error: `Invalid status. Must be one of: ${valid.join(', ')}` })
+    return
+  }
+  const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id))
+  if (!existing) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+  db.transaction(() => {
+    db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, Number(req.params.id))
+    if (status === 'cancelled') {
+      restoreStock(Number(req.params.id))
+    }
+  })()
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
+  res.json({ ok: true, data: parseOrderShipping(order) })
+})
+
+router.post('/orders/draft', (req, res) => {
+  const db = getDb()
+  const { user_id, items, payment_terms, notes } = req.body
+
+  if (!user_id || !items || !Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ ok: false, error: 'user_id and items array required' })
+    return
+  }
+  if (payment_terms && !['net30', 'net60'].includes(payment_terms)) {
+    res.status(400).json({ ok: false, error: "payment_terms must be 'net30' or 'net60'" })
+    return
+  }
+  for (const item of items) {
+    if (typeof item.product_id !== 'number' || typeof item.quantity !== 'number' || item.quantity < 1) {
+      res.status(400).json({ ok: false, error: 'Each item needs numeric product_id and quantity >= 1' })
+      return
+    }
+  }
+
+  const insertOrder = db.prepare(
+    'INSERT INTO orders (user_id, total, discount, shipping_fee, notes, status, payment_terms, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  )
+  const insertItem = db.prepare(
+    'INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
+  )
+  const getPrice = db.prepare('SELECT price, wholesale_price FROM products WHERE id = ?')
+  const getStock = db.prepare('SELECT stock FROM products WHERE id = ?')
+
+  const txn = db.transaction(() => {
+    let total = 0
+    for (const item of items) {
+      const product = getPrice.get(item.product_id) as { price: number; wholesale_price: number | null } | undefined
+      if (!product) throw new Error(`Product ${item.product_id} not found`)
+      const stockRow = getStock.get(item.product_id) as { stock: number } | undefined
+      if (!stockRow || stockRow.stock < item.quantity) {
+        throw new Error(`Insufficient stock for product ${item.product_id}`)
+      }
+      const unitPrice = product.wholesale_price ?? product.price
+      total += unitPrice * Number(item.quantity)
+    }
+    const result = insertOrder.run(user_id, total, 0, 0, notes || null, 'pending', payment_terms || null, 'unpaid')
+    const orderId = result.lastInsertRowid as number
+    for (const item of items) {
+      const product = getPrice.get(item.product_id) as { price: number; wholesale_price: number | null } | undefined
+      const unitPrice = product!.wholesale_price ?? product!.price
+      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, unitPrice)
+    }
+    return orderId
+  })
+
+  try {
+    const orderId = txn()
+    const order = db.prepare(`
+      SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
+      FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?
+    `).get(orderId)
+    const orderItems = db.prepare(`
+      SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en
+      FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?
+    `).all(orderId)
+    res.status(201).json({ ok: true, data: parseOrderShipping({ ...(order as object), items: orderItems } as Record<string, unknown>) })
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Draft order creation failed'
+    res.status(400).json({ ok: false, error: msg })
+  }
+})
+
+router.patch('/orders/:id/pay', (req, res) => {
+  const db = getDb()
+  const orderId = Number(req.params.id)
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as Record<string, unknown> | undefined
+  if (!order) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+  db.prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?").run(orderId)
+  res.json({ ok: true, data: null })
+})
+
+export default router

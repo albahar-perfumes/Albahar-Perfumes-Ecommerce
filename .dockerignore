@@ -1,0 +1,20 @@
+node_modules
+.git
+.gitignore
+*.md
+.env
+.env.example
+data/
+client/node_modules
+
+# Sensitive files
+*.log
+*_err.txt
+*_out.txt
+tmp_*.json
+
+# Scripts and temp
+*.cmd
+*.bat
+*.ps1
+temp/

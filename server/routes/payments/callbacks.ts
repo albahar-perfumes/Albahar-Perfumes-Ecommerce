@@ -1,0 +1,110 @@
+import { Router } from 'express'
+import { getDb } from '../../db/index.js'
+import { ALLOWED_ORIGIN, validateOrderSig, verifyWithRetry, updateUpiFields } from './core.js'
+import { restoreStock } from '../../lib/inventory.js'
+import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/whatsapp.js'
+
+const router = Router()
+
+router.get('/payment/return', async (req, res) => {
+  const orderId = Number(req.query.order_id)
+  const sig = String(req.query.sig || '')
+
+  if (!orderId || !validateOrderSig(orderId, sig)) {
+    res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
+    return
+  }
+
+  const result = String(req.query.result || '')
+  const trackId = String(req.query.track_id || '')
+  const paymentId = String(req.query.payment_id || '')
+  const refundOrderId = String(req.query.refund_order_id || '')
+
+  if (!orderId) {
+    res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
+    return
+  }
+
+  const db = getDb()
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as Record<string, unknown> | undefined
+  if (!order) {
+    res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Order+not+found`)
+    return
+  }
+
+  updateUpiFields(db, orderId, {
+    upi_track_id: trackId,
+    upi_payment_id: paymentId,
+    upi_refund_order_id: refundOrderId,
+    upi_result: result,
+  })
+
+  let statusLabel: string
+
+  if (result === 'CAPTURED' && String(order.upi_status) === 'pending') {
+    if (trackId) {
+      const { verified, statusData } = await verifyWithRetry(trackId, orderId)
+      if (verified && statusData && statusData.result === 'CAPTURED') {
+        db.prepare(`UPDATE orders SET upi_status = 'paid', status = 'confirmed',
+          upi_payment_id = COALESCE(upi_payment_id, ?),
+          upi_refund_order_id = COALESCE(upi_refund_order_id, ?)
+          WHERE id = ? AND upi_status = 'pending'`).run(statusData.payment_id, statusData.refund_order_id, orderId)
+        statusLabel = 'success'
+        const orderUser = db.prepare('SELECT name_en, email FROM users WHERE id = ?').get(order.user_id) as { name_en: string; email: string } | undefined
+        const orderItems = db.prepare(
+          'SELECT oi.quantity, oi.unit_price, p.name_en FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
+        ).all(orderId) as { name_en: string; quantity: number; unit_price: number }[]
+        let shippingAddress: string | undefined
+        try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch {  }
+        void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
+      } else { statusLabel = 'pending' }
+    } else { statusLabel = 'pending' }
+  } else if (result && result !== 'CAPTURED' && String(order.upi_status) === 'pending') {
+    const txn = db.transaction(() => {
+      db.prepare("UPDATE orders SET upi_status = 'failed', status = 'cancelled' WHERE id = ?").run(orderId)
+      restoreStock(orderId)
+    })
+    txn()
+    statusLabel = 'cancelled'
+  } else { statusLabel = 'pending' }
+
+  res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=${statusLabel}&order_id=${orderId}`)
+})
+
+router.get('/payment/cancel', (req, res) => {
+  const orderId = Number(req.query.order_id)
+  const sig = String(req.query.sig || '')
+
+  if (!orderId || !validateOrderSig(orderId, sig)) {
+    res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
+    return
+  }
+
+  const result = String(req.query.result || '')
+  const trackId = String(req.query.track_id || '')
+
+  if (!orderId) {
+    res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
+    return
+  }
+
+  const db = getDb()
+  const order = db.prepare("SELECT * FROM orders WHERE id = ? AND upi_status = 'pending'").get(orderId) as Record<string, unknown> | undefined
+
+  updateUpiFields(db, orderId, {
+    upi_track_id: trackId,
+    upi_result: result,
+  })
+
+  if (order) {
+    const txn = db.transaction(() => {
+      db.prepare("UPDATE orders SET upi_status = 'cancelled', status = 'cancelled' WHERE id = ?").run(orderId)
+      restoreStock(orderId)
+    })
+    txn()
+  }
+
+  res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=cancelled&order_id=${orderId}`)
+})
+
+export default router

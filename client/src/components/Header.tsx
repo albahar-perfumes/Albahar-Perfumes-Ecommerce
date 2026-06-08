@@ -1,0 +1,178 @@
+import { Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useAuth } from '../contexts/AuthContext'
+import { useCart } from '../contexts/CartContext'
+import { useLingui } from '@lingui/react'
+import { LocaleToggle } from './LocaleToggle'
+import { ThemeToggle } from './ThemeToggle'
+import { ConfirmDialog } from './ConfirmDialog'
+import { ALBAHAR_BRAND } from '../lib/config'
+import { i18n } from '@lingui/core'
+
+export function Header() {
+  useLingui()
+  const { user, logout } = useAuth()
+  const { items } = useCart()
+  const navigate = useNavigate()
+  const [confirmLogout, setConfirmLogout] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
+
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault()
+    if (searchQuery.trim()) {
+      navigate(`/products?q=${encodeURIComponent(searchQuery.trim())}`)
+      setSearchQuery('')
+      setMenuOpen(false)
+    }
+  }
+
+  const navLinks = [
+    { to: '/', label: i18n.t('Home') },
+    { to: '/products?category_slug=oud-oils', label: i18n.t('Oud Oil') },
+    { to: '/products?category_slug=musk-oils', label: i18n.t('Musk') },
+    { to: '/products?category_slug=bakhoor', label: i18n.t('Bakhoor') },
+    { to: '/products?category_slug=flower-oils', label: i18n.t('Flower Oils') },
+    { to: '/services', label: i18n.t('Services') },
+    { to: '/contact', label: i18n.t('Contact Us') },
+  ]
+
+  return (
+    <header className="sticky top-0 z-50 border-b border-border bg-nav-bg">
+      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+        <Link to="/" className="text-xl font-display font-normal tracking-tight shrink-0">
+          {ALBAHAR_BRAND}
+        </Link>
+
+        <form onSubmit={handleSearch} className="hidden md:flex items-center flex-1 max-w-md mx-auto">
+          <div className="relative w-full">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={i18n.t('Search products...')}
+              className="w-full ltr:pl-10 rtl:pr-10 pr-3 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary transition-colors"
+            />
+          </div>
+        </form>
+
+        <nav className="hidden md:flex items-center gap-4 shrink-0">
+          {navLinks.map((link) => (
+            <Link key={link.to} to={link.to} className="text-sm hover:text-primary transition-colors">{link.label}</Link>
+          ))}
+          <Link to="/cart" className="relative" aria-label={i18n.t('Cart')}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-middle">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+            {itemCount > 0 && (
+              <span key={itemCount} className="absolute -top-2.5 ltr:-right-2.5 rtl:-left-2.5 bg-primary text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold leading-none animate-badge-pop">
+                {itemCount > 99 ? '99+' : itemCount}
+              </span>
+            )}
+          </Link>
+          {user ? (
+            <>
+              {user.role === 'admin' && (
+                <Link to="/admin" className="text-sm text-primary font-semibold hover:underline">{i18n.t('Admin')}</Link>
+              )}
+              <Link to="/profile" className="text-sm hover:text-primary">{(user.locale || 'ar') === 'ar' ? user.name_ar : user.name_en}</Link>
+              <button type="button" onClick={() => setConfirmLogout(true)} className="text-sm text-destructive hover:underline">
+                {i18n.t('Logout')}
+              </button>
+            </>
+          ) : (
+            <Link to="/login" className="text-sm">{i18n.t('Login')}</Link>
+          )}
+          <LocaleToggle />
+          <ThemeToggle />
+        </nav>
+
+        <div className="flex md:hidden items-center gap-2">
+          <Link to="/cart" className="relative" aria-label={i18n.t('Cart')}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+            {itemCount > 0 && (
+              <span key={itemCount} className="absolute -top-2.5 ltr:-right-2.5 rtl:-left-2.5 bg-primary text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold leading-none animate-badge-pop">
+                {itemCount > 99 ? '99+' : itemCount}
+              </span>
+            )}
+          </Link>
+          <button type="button" onClick={() => setMenuOpen(!menuOpen)} className="p-1" aria-label={i18n.t('Menu')}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {menuOpen ? (
+                <>
+                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </>
+              ) : (
+                <>
+                  <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                </>
+              )}
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      {menuOpen && (
+        <div className="md:hidden border-t border-border bg-nav-bg">
+          <div className="px-4 py-3">
+            <form onSubmit={handleSearch}>
+              <div className="relative">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
+                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                </svg>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={i18n.t('Search products...')}
+                  className="w-full ltr:pl-10 rtl:pr-10 pr-3 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary"
+                  autoFocus
+                />
+              </div>
+            </form>
+          </div>
+          <nav className="px-4 pb-4 space-y-1">
+            {navLinks.map((link) => (
+              <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)} className="block py-2 text-sm hover:text-primary transition-colors">{link.label}</Link>
+            ))}
+            <hr className="border-border my-2" />
+            {user ? (
+              <>
+                {user.role === 'admin' && (
+                  <Link to="/admin" onClick={() => setMenuOpen(false)} className="block py-2 text-sm text-primary font-semibold">{i18n.t('Admin')}</Link>
+                )}
+                <Link to="/profile" onClick={() => setMenuOpen(false)} className="block py-2 text-sm hover:text-primary">{(user.locale || 'ar') === 'ar' ? user.name_ar : user.name_en}</Link>
+                <button type="button" onClick={() => { setConfirmLogout(true); setMenuOpen(false) }} className="block py-2 text-sm text-destructive">{i18n.t('Logout')}</button>
+              </>
+            ) : (
+              <Link to="/login" onClick={() => setMenuOpen(false)} className="block py-2 text-sm hover:text-primary">{i18n.t('Login')}</Link>
+            )}
+            <div className="flex items-center gap-3 pt-2">
+              <LocaleToggle />
+              <ThemeToggle />
+            </div>
+          </nav>
+        </div>
+      )}
+
+      {confirmLogout && (
+        <ConfirmDialog
+          message={i18n.t('Are you sure you want to log out?')}
+          onConfirm={() => { logout(); setConfirmLogout(false); navigate('/') }}
+          onCancel={() => setConfirmLogout(false)}
+        />
+      )}
+    </header>
+  )
+}

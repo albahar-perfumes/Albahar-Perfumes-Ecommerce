@@ -1,0 +1,1893 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-05-27 16:41+0300\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ar\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/CartPage.tsx
+msgid "Cart"
+msgstr "سلة التسوق"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your shopping cart at {brand}"
+msgstr "سلة التسوق الخاصة بك في {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your Cart"
+msgstr "سلة التسوق"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your cart is empty"
+msgstr "سلة التسوق فارغة"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Browse Products"
+msgstr "تصفح المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/ProductPage.tsx
+msgid "Decrease quantity"
+msgstr "تقليل الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/ProductPage.tsx
+msgid "Increase quantity"
+msgstr "زيادة الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Remove"
+msgstr "إزالة"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Total"
+msgstr "المجموع"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Proceed to Checkout"
+msgstr "متابعة الشراء"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Continue Shopping"
+msgstr "متابعة التسوق"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon not found"
+msgstr "الكوبون غير موجود"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon is inactive"
+msgstr "الكوبون غير نشط"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon has expired"
+msgstr "انتهت صلاحية الكوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon usage limit reached"
+msgstr "تم الوصول للحد الأقصى لاستخدام الكوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Minimum order not met"
+msgstr "لم يتم تحقيق الحد الأدنى للطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Street, city, area and block are required"
+msgstr "الشارع، المدينة، المنطقة والقطعة مطلوبة"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Save failed"
+msgstr "فشل الحفظ"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Please select a delivery address"
+msgstr "الرجاء اختيار عنوان توصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Phone number is required for delivery"
+msgstr "رقم الهاتف مطلوب للتوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Payment gateway unreachable"
+msgstr "بوابة الدفع غير متاحة"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Checkout"
+msgstr "إتمام الشراء"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "No items to checkout"
+msgstr "لا توجد منتجات للشراء"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Browse products"
+msgstr "تصفح المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Qty"
+msgstr "الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Subtotal"
+msgstr "المجموع الفرعي"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Discount"
+msgstr "الخصم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Delivery"
+msgstr "التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Discount code"
+msgstr "كود الخصم"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Apply"
+msgstr "تطبيق"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon applied"
+msgstr "تم تطبيق الكوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Delivery Address"
+msgstr "عنوان التوصيل"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Add Address"
+msgstr "إضافة عنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Label (e.g. Home)"
+msgstr "تسمية (مثال: المنزل)"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Street *"
+msgstr "الشارع *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "City *"
+msgstr "المدينة *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Area *"
+msgstr "المنطقة *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Block *"
+msgstr "القطعة *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Building"
+msgstr "المبنى"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Save Address"
+msgstr "حفظ العنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Address"
+msgstr "العنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "No saved addresses. Add one using the button above."
+msgstr "لا توجد عناوين محفوظة. أضف عنواناً باستخدام الزر أعلاه"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Contact Phone"
+msgstr "رقم الهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Notes"
+msgstr "ملاحظات"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Any notes for your order?"
+msgstr "هل توجد ملاحظات لطلبك؟"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Processing..."
+msgstr "جاري المعالجة..."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Pay"
+msgstr "دفع"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/ComplaintsPage.tsx
+msgid "Complaints"
+msgstr "صندوق الشكاوي"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "Name"
+msgstr "الاسم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+#: src/pages/LoginPage.tsx
+#: src/pages/NdaPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+msgid "Subject"
+msgstr "الموضوع"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+msgid "Message"
+msgstr "الرسالة"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "Send via WhatsApp"
+msgstr "إرسال عبر واتساب"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "WhatsApp opened. Please send the message to complete."
+msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكمال العملية"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Failed to send message"
+msgstr "فشل إرسال الرسالة"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/components/Header.tsx
+#: src/pages/ContactPage.tsx
+msgid "Contact Us"
+msgstr "اتصل بنا"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Get in touch with {brand} in Kuwait"
+msgstr "تواصل مع {brand} في الكويت"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Get in touch with {brand}. Visit our office, send us a message, or reach out on social media."
+msgstr "تواصل مع {brand}. قم بزيارة مكتبنا، أرسل لنا رسالة، أو تواصل معنا عبر وسائل التواصل الاجتماعي."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Our Location"
+msgstr "موقعنا"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Kuwait, Capital Governorate, Sharq"
+msgstr "الكويت، محافظة العاصمة، الشرق"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Silk Tower, Block 2, Jaber Al-Mubarak Street"
+msgstr "برج الحرير، بلوك 2، شارع جابر المبارك"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Office hours: Sun–Thu, 9 AM – 6 PM"
+msgstr "ساعات العمل: الأحد – الخميس، 9 صباحاً – 6 مساءً"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/ContactPage.tsx
+msgid "Follow Us"
+msgstr "تابعنا"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Send a Message"
+msgstr "أرسل رسالة"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Message sent! We'll get back to you soon"
+msgstr "تم إرسال الرسالة! سنتواصل معك قريباً"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+#: src/pages/NdaPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Phone"
+msgstr "الهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Sending..."
+msgstr "جارٍ الإرسال..."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Send Message"
+msgstr "إرسال الرسالة"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Forgot Password"
+msgstr "نسيت كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Password reset is coming soon. Please try again later."
+msgstr "إعادة تعيين كلمة المرور قادمة قريباً. يرجى المحاولة لاحقاً"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Back to Login"
+msgstr "العودة لتسجيل الدخول"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Home"
+msgstr "الرئيسية"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
+msgstr "دهن عود، بخور، وزيت عطور فاخرة في الكويت"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Luxury in Every Drop"
+msgstr "الفخامة في كل قطرة"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Shop Now"
+msgstr "تسوق الآن"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Natural Oud Oils"
+msgstr "دهن عود طبيعي"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "{brand} banner"
+msgstr "لافتة {brand}"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Bakhoor"
+msgstr "بخور"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Bakhoor products banner"
+msgstr "لافتة منتجات البخور"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Musk Oils"
+msgstr "دهن مسك"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Login failed"
+msgstr "فشل تسجيل الدخول"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/LoginPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Login"
+msgstr "تسجيل الدخول"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Login to your {brand} account"
+msgstr "تسجيل الدخول إلى حسابك في {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Password"
+msgstr "كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Hide password"
+msgstr "إخفاء كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Show password"
+msgstr "إظهار كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Forgot password?"
+msgstr "نسيت كلمة المرور؟"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Don't have an account?"
+msgstr "ليس لديك حساب؟"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Sign up"
+msgstr "إنشاء حساب"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/NdaPage.tsx
+msgid "NDA Request"
+msgstr "طلب اتفاقية عدم إفصاح"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+msgid "Company"
+msgstr "الشركة"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+msgid "Details"
+msgstr "التفاصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Not Found"
+msgstr "غير موجود"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Page not found — {brand}"
+msgstr "الصفحة غير موجودة — {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Page Not Found"
+msgstr "الصفحة غير موجودة"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "The page you're looking for doesn't exist."
+msgstr "الصفحة التي تبحث عنها غير موجودة"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Go Home"
+msgstr "العودة للرئيسية"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Successful"
+msgstr "تم الدفع بنجاح"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Successful!"
+msgstr "تم الدفع بنجاح!"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Order ID"
+msgstr "رقم الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Redirecting to orders page in"
+msgstr "جارٍ التوجيه إلى صفحة الطلبات خلال"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "seconds"
+msgstr "ثواني"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "View Orders"
+msgstr "عرض الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Cancelled"
+msgstr "تم إلغاء الدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment was not completed. You can try again."
+msgstr "لم يتم إتمام الدفع. يمكنك المحاولة مرة أخرى"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Back to Checkout"
+msgstr "العودة للدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Error"
+msgstr "خطأ في الدفع"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Something went wrong"
+msgstr "حدث خطأ ما"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Please try again or contact us."
+msgstr "يرجى المحاولة مرة أخرى أو الاتصال بنا"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Failed to load product"
+msgstr "فشل تحميل المنتج"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Product not found"
+msgstr "المنتج غير موجود"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductPage.tsx
+msgid "Concentration"
+msgstr "التركيز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductPage.tsx
+msgid "Volume"
+msgstr "الحجم"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Size / Quantity"
+msgstr "الحجم / الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/ProductPage.tsx
+msgid "Out of Stock"
+msgstr "نفد من المخزون"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Added!"
+msgstr "تمت الإضافة!"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+#: src/pages/ServicesPage.tsx
+msgid "Add to Cart"
+msgstr "أضف إلى السلة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Added to cart"
+msgstr "أضيف إلى السلة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Link copied!"
+msgstr "تم نسخ الرابط!"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Share"
+msgstr "مشاركة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Trust badges"
+msgstr "شعارات الثقة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "You May Also Like"
+msgstr "قد ينال إعجابك"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load categories"
+msgstr "فشل تحميل التصنيفات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load products"
+msgstr "فشل تحميل المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Products"
+msgstr "المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait"
+msgstr "تسوق أفضل العطور والعود والبخور وزيوت المسك في الكويت"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Search..."
+msgstr "بحث..."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Category"
+msgstr "التصنيف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProductsPage.tsx
+msgid "All"
+msgstr "الكل"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Availability"
+msgstr "التوفر"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "In Stock Only"
+msgstr "المتاح فقط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Price"
+msgstr "السعر"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Min"
+msgstr "أقل"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Max"
+msgstr "أقصى"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Sort"
+msgstr "الترتيب"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Newest"
+msgstr "الأحدث"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Price: Low to High"
+msgstr "السعر: من الأقل إلى الأعلى"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Price: High to Low"
+msgstr "السعر: من الأعلى إلى الأقل"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Clear All"
+msgstr "مسح الكل"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "No products found"
+msgstr "لا توجد منتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Load More"
+msgstr "تحميل المزيد"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Failed to load orders"
+msgstr "فشل تحميل الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Delete this address?"
+msgstr "حذف هذا العنوان؟"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "My Profile"
+msgstr "ملفي الشخصي"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Manage your orders, addresses, and account settings"
+msgstr "إدارة طلباتك وعناوينك وإعدادات حسابك"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Logout"
+msgstr "تسجيل الخروج"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Personal Info"
+msgstr "المعلومات الشخصية"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Addresses"
+msgstr "العناوين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Save"
+msgstr "حفظ"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "No addresses saved"
+msgstr "لا توجد عناوين محفوظة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Default"
+msgstr "افتراضي"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Block"
+msgstr "القطعة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Bldg"
+msgstr "مبنى"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminReviews.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Delete"
+msgstr "حذف"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Order History"
+msgstr "سجل الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "No orders yet"
+msgstr "لا توجد طلبات بعد"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Order"
+msgstr "طلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Cancel this order?"
+msgstr "إلغاء هذا الطلب؟"
+
+#. js-lingui-explicit-id
+#: src/pages/ServicesPage.tsx
+msgid "Failed to load services"
+msgstr "فشل تحميل الخدمات"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/ServicesPage.tsx
+msgid "Services"
+msgstr "الخدمات"
+
+#. js-lingui-explicit-id
+#: src/pages/ServicesPage.tsx
+msgid "Professional perfume compliance and certification services in Kuwait"
+msgstr "خدمات احترافية للامتثال والشهادات للعطور في الكويت"
+
+#. js-lingui-explicit-id
+#: src/pages/ServicesPage.tsx
+msgid "Professional compliance and certification services for perfume brands. Get allergen reports, safety sheets, IFRA certificates, and more."
+msgstr "خدمات امتثال وشهادات احترافية للعلامات التجارية للعطور. احصل على تقارير المواد المسببة للحساسية، صحائف السلامة، وشهادات IFRA، والمزيد"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Passwords do not match"
+msgstr "كلمة المرور غير متطابقة"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Signup failed"
+msgstr "فشل إنشاء الحساب"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Sign Up"
+msgstr "إنشاء حساب"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Create an account at {brand}"
+msgstr "إنشاء حساب في {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Name (Arabic)"
+msgstr "الاسم (بالعربية)"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Name (English)"
+msgstr "الاسم (بالإنجليزية)"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Confirm Password"
+msgstr "تأكيد كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Already have an account?"
+msgstr "هل لديك حساب بالفعل؟"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/TermsPage.tsx
+msgid "Terms & Conditions"
+msgstr "الشروط والأحكام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Load failed"
+msgstr "فشل التحميل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Name (EN), Name (AR), and Slug are required"
+msgstr "الاسم (إنجليزي)، الاسم (عربي)، والرابط مطلوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Creation failed"
+msgstr "فشل الإنشاء"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Manage Categories"
+msgstr "إدارة التصنيفات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Categories"
+msgstr "التصنيفات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Add Category"
+msgstr "إضافة تصنيف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Name (EN) *"
+msgstr "الاسم (إنجليزي) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Name (AR) *"
+msgstr "الاسم (عربي) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Slug * (e.g. musk-oils)"
+msgstr "الرابط * (مثال: musk-oils)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "No parent"
+msgstr "بدون تصنيف أب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Create"
+msgstr "إنشاء"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "ID"
+msgstr "المعرف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Name (EN)"
+msgstr "الاسم (إنجليزي)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Name (AR)"
+msgstr "الاسم (عربي)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Slug"
+msgstr "الرابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Parent"
+msgstr "التصنيف الأب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Actions"
+msgstr "الإجراءات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "—"
+msgstr "—"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Delete this category? Products in it will lose their category."
+msgstr "حذف هذا التصنيف؟ المنتجات فيه ستفقد تصنيفها"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Delete failed"
+msgstr "فشل الحذف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Manage Coupons"
+msgstr "إدارة الكوبونات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Coupons"
+msgstr "الكوبونات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Add Coupon"
+msgstr "إضافة كوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Code (e.g. WELCOME10)"
+msgstr "الكود (مثال: WELCOME10)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Percentage"
+msgstr "نسبة مئوية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Fixed (fils)"
+msgstr "ثابت (فلس)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Value"
+msgstr "القيمة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Min order (fils)"
+msgstr "الحد الأدنى للطلب (فلس)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Usage limit (optional)"
+msgstr "حد الاستخدام (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Expires at"
+msgstr "ينتهي في"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Create Coupon"
+msgstr "إنشاء كوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Code"
+msgstr "الكود"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Type"
+msgstr "النوع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Min Order"
+msgstr "الحد الأدنى للطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Used"
+msgstr "المستخدم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Expires"
+msgstr "الانتهاء"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Active"
+msgstr "نشط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Fixed"
+msgstr "ثابت"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Inactive"
+msgstr "غير نشط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Delete this coupon?"
+msgstr "حذف هذا الكوبون؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Admin Dashboard"
+msgstr "لوحة تحكم المشرف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Welcome"
+msgstr "مرحباً"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Orders"
+msgstr "الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Customers"
+msgstr "العملاء"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Revenue"
+msgstr "الإيرادات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Pending Orders"
+msgstr "الطلبات المعلقة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Low Stock (<5)"
+msgstr "مخزون منخفض (<5)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Avg Order Value"
+msgstr "متوسط قيمة الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to load Instagram posts"
+msgstr "فشل تحميل منشورات إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Paste at least one valid Instagram post URL"
+msgstr "الصق رابط منشور إنستغرام صالح واحد على الأقل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to save Instagram posts"
+msgstr "فشل حفظ منشورات إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to delete post"
+msgstr "فشل حذف المنشور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to update thumbnail"
+msgstr "فشل تحديث الصورة المصغرة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Manage Instagram Feed"
+msgstr "إدارة تغذية إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Instagram Feed"
+msgstr "تغذية إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Paste Instagram post URLs here (one per line, max 12)"
+msgstr "الصق روابط منشورات إنستغرام هنا (رابط واحد لكل سطر، حد أقصى ١٢)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "e.g. https://www.instagram.com/p/ABC123/ — the system will fetch the thumbnail automatically"
+msgstr "مثال: https://www.instagram.com/p/ABC123/ — سيجلب النظام الصورة المصغرة تلقائياً"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Fetching..."
+msgstr "جارٍ الجلب..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Fetch & Save"
+msgstr "جلب وحفظ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "New posts will be added to the top. Oldest posts removed if total exceeds 12."
+msgstr "ستُضاف المنشورات الجديدة إلى الأعلى. ستُحذف الأقدم إن تجاوز العدد ١٢"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Some URLs could not be fetched:"
+msgstr "تعذر جلب بعض الروابط:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "No Instagram posts configured. Add URLs above to show your feed."
+msgstr "لم يتم إعداد أي منشورات إنستغرام. أضف روابط أعلاه لعرض التغذية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Image URL"
+msgstr "رابط الصورة"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+#: src/pages/admin/AdminInstagram.tsx
+msgid "View on Instagram"
+msgstr "عرض على إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Pending"
+msgstr "معلق"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Confirmed"
+msgstr "مؤكد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Processing"
+msgstr "قيد المعالجة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Shipped"
+msgstr "تم الشحن"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Delivered"
+msgstr "تم التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancelled"
+msgstr "ملغي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select a wholesale customer"
+msgstr "اختر عميل جملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Fill all products and quantities"
+msgstr "املأ جميع المنتجات والكميات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Failed to create order"
+msgstr "فشل إنشاء الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select a branch"
+msgstr "اختر فرعاً"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch failed"
+msgstr "فشل الإرسال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Manage Orders"
+msgstr "إدارة الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Wholesale Order"
+msgstr "طلب جملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Create Wholesale Order"
+msgstr "إنشاء طلب جملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select wholesale customer..."
+msgstr "اختر عميل جملة..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Payment terms (optional)"
+msgstr "شروط الدفع (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Net 30"
+msgstr "صافي 30"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Net 60"
+msgstr "صافي 60"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select product..."
+msgstr "اختر منتج..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Add item"
+msgstr "إضافة منتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Notes (optional)"
+msgstr "ملاحظات (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Create Order"
+msgstr "إنشاء طلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Paid"
+msgstr "مدفوع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Unpaid"
+msgstr "غير مدفوع"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/AdminOrders.tsx
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Mark Paid"
+msgstr "تحديد كمدفوع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Ship to:"
+msgstr "الشحن إلى:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Items:"
+msgstr "المنتجات:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch Delivery"
+msgstr "إرسال الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select pickup branch..."
+msgstr "اختر فرع الاستلام..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatching..."
+msgstr "جاري الإرسال..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch"
+msgstr "إرسال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Status"
+msgstr "الحالة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Unknown"
+msgstr "غير معروف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Branch"
+msgstr "الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Fee"
+msgstr "الرسوم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Tracking"
+msgstr "التتبع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancelling..."
+msgstr "جاري الإلغاء..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancel Delivery"
+msgstr "إلغاء التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Retrying..."
+msgstr "جاري إعادة المحاولة..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Retry Delivery"
+msgstr "إعادة التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "No orders found"
+msgstr "لا توجد طلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Mark this order as paid?"
+msgstr "تحديد هذا الطلب كمدفوع؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Update failed"
+msgstr "فشل التحديث"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU, Name (EN), and Name (AR) are required"
+msgstr "SKU، الاسم (إنجليزي)، والاسم (عربي) مطلوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Upload failed"
+msgstr "فشل الرفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Manage Products"
+msgstr "إدارة المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Add Product"
+msgstr "إضافة منتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU *"
+msgstr "SKU *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Description (EN)"
+msgstr "الوصف (إنجليزي)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Description (AR)"
+msgstr "الوصف (عربي)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Wholesale Price"
+msgstr "سعر الجملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Stock"
+msgstr "المخزون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "No category"
+msgstr "بدون تصنيف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Tags (comma-separated)"
+msgstr "الوسوم (مفصولة بفواصل)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Images (comma-separated filenames)"
+msgstr "الصور (أسماء الملفات مفصولة بفواصل)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Uploading..."
+msgstr "جاري الرفع..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Upload Images"
+msgstr "رفع الصور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "uploaded"
+msgstr "تم الرفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Featured"
+msgstr "مميز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Create Product"
+msgstr "إنشاء منتج"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Search products..."
+msgstr "بحث عن منتجات..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU"
+msgstr "SKU"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Wholesale"
+msgstr "جملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Edit"
+msgstr "تعديل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Delete this product?"
+msgstr "حذف هذا المنتج؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Failed to load reviews"
+msgstr "فشل تحميل التقييمات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Manage Reviews"
+msgstr "إدارة التقييمات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Reviews"
+msgstr "التقييمات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "No reviews yet"
+msgstr "لا توجد تقييمات بعد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Product"
+msgstr "المنتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "User"
+msgstr "المستخدم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Rating"
+msgstr "التقييم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Comment"
+msgstr "التعليق"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Date"
+msgstr "التاريخ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Delete this review?"
+msgstr "حذف هذا التقييم؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Failed to load users"
+msgstr "فشل تحميل المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Manage Users"
+msgstr "إدارة المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Users"
+msgstr "المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Role"
+msgstr "الصلاحية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Joined"
+msgstr "تاريخ الانضمام"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Admin"
+msgstr "مشرف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Customer"
+msgstr "عميل"
+
+#. js-lingui-explicit-id
+#: src/components/CustomerReviews.tsx
+msgid "What Our Customers Say"
+msgstr "ماذا يقول عملاؤنا"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+msgid "An unexpected error occurred. Please try refreshing the page."
+msgstr "حدث خطأ غير متوقع. يرجى تحديث الصفحة."
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+msgid "Refresh Page"
+msgstr "تحديث الصفحة"
+
+#. js-lingui-explicit-id
+#: src/components/FAQ.tsx
+msgid "FAQ"
+msgstr "الأسئلة الشائعة"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services."
+msgstr "نمزج بين الأناقة الكويتية التقليدية والعطور العصرية. اكتشف روائح خالدة واستمتع بخدمات العطور الفاخرة وخدمات الامتثال"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Location"
+msgstr "الموقع"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
+msgstr "الكويت، محافظة العاصمة، الشرق، برج الحرير، بلوك 2، شارع جابر المبارك"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Support"
+msgstr "الدعم"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "All rights reserved"
+msgstr "جميع الحقوق محفوظة"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Oud Oil"
+msgstr "دهن العود"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Musk"
+msgstr "المسك"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Flower Oils"
+msgstr "دهن الورد"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Menu"
+msgstr "القائمة"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Are you sure you want to log out?"
+msgstr "هل أنت متأكد من تسجيل الخروج؟"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+msgid "Follow Us on Instagram"
+msgstr "تابعنا على إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+msgid "Follow us @albaharperfumes"
+msgstr "تابعنا @albaharperfumes"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+msgid "View all on Instagram"
+msgstr "عرض الكل على إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/components/Layout.tsx
+msgid "Skip to content"
+msgstr "تخطي إلى المحتوى"
+
+#. js-lingui-explicit-id
+#: src/components/LocaleToggle.tsx
+msgid "Switch to English"
+msgstr "التبديل إلى الإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/components/LocaleToggle.tsx
+msgid "Switch to Arabic"
+msgstr "التبديل إلى العربية"
+
+#. js-lingui-explicit-id
+#: src/components/PageState.tsx
+msgid "Loading..."
+msgstr "...جارٍ التحميل"
+
+#. js-lingui-explicit-id
+#: src/components/PageState.tsx
+msgid "No data"
+msgstr "لا توجد بيانات"
+
+#. js-lingui-explicit-id
+#: src/components/ProductImage.tsx
+msgid "Sold Out"
+msgstr "نفد من المخزون"
+
+#. js-lingui-explicit-id
+#: src/components/ProductSection.tsx
+msgid "View All"
+msgstr "عرض الكل"
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "Perfume compliance services banner"
+msgstr "لافتة خدمات الامتثال للعطور"
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "Own a perfume brand? Stay globally compliant, effortlessly."
+msgstr "هل تملك علامة تجارية للعطور؟ حافظ على الامتثال العالمي بسهولة"
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "We don't just make perfumes — we help brands like yours meet global standards. Get allergen reports, safety sheets, IFRA certificates, and more in one place."
+msgstr "نحن لا نصنع العطور فقط — بل نساعد علامات تجارية مثل علامتك على تلبية المعايير العالمية. احصل على تقارير المواد المسببة للحساسية، صحائف السلامة، شهادات IFRA، والمزيد في مكان واحد"
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "Explore Compliance Services"
+msgstr "استكشف خدمات الامتثال"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "Instagram"
+msgstr "إنستغرام"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "Facebook"
+msgstr "فيسبوك"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "Snapchat"
+msgstr "سناب شات"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "TikTok"
+msgstr "تيك توك"
+
+#. js-lingui-explicit-id
+#: src/components/ThemeToggle.tsx
+msgid "Light Mode"
+msgstr "الوضع النهاري"
+
+#. js-lingui-explicit-id
+#: src/components/ThemeToggle.tsx
+msgid "Dark Mode"
+msgstr "الوضع الليلي"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppButton.tsx
+msgid "Chat on WhatsApp"
+msgstr "تحدث عبر واتساب"
+
+#. js-lingui-explicit-id
+#: src/components/WhyChooseUs.tsx
+msgid "Why Choose {brand}?"
+msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#~ msgid "Street and city are required"
+#~ msgstr "الشارع والمدينة مطلوبان"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#~ msgid "Area"
+#~ msgstr "المنطقة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+#~ msgid "No thumbnail"
+#~ msgstr "لا توجد صورة مصغرة"

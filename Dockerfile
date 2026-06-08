@@ -1,0 +1,24 @@
+FROM node:22-alpine AS client-builder
+ARG VITE_DELIVERY_FEE=3
+ARG VITE_WHATSAPP_NUMBER=965XXXXXXXX
+ENV VITE_DELIVERY_FEE=$VITE_DELIVERY_FEE VITE_WHATSAPP_NUMBER=$VITE_WHATSAPP_NUMBER
+WORKDIR /app/client
+COPY client/package.json client/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY client/ ./
+RUN npm run build
+
+FROM node:22-alpine AS server
+RUN apk add --no-cache python3 make g++
+WORKDIR /app
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY server/ ./
+RUN npm run build
+COPY --from=client-builder /app/client/dist ./client/dist
+RUN mkdir -p /app/data && chown -R node:node /app
+USER node
+
+ENV NODE_ENV=production
+EXPOSE 3001
+CMD ["node", "dist/src/index.js"]

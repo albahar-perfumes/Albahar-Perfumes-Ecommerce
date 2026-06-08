@@ -1,0 +1,139 @@
+import { Router } from 'express'
+import { getDb } from '../db/index.js'
+import { sanitizeSearchQuery } from '../lib/search.js'
+
+const router = Router()
+
+router.get('/', (req, res) => {
+  const { q, category, category_slug, min_price, max_price, sort, limit, offset } = req.query
+  const db = getDb()
+  let sql = 'SELECT * FROM products WHERE 1=1'
+  const params: unknown[] = []
+  let countSql = 'SELECT COUNT(*) as total FROM products WHERE 1=1'
+  const countParams: unknown[] = []
+
+  if (q) {
+    const sanitized = sanitizeSearchQuery(q as string)
+    if (sanitized) {
+      const ftsCondition = ' AND id IN (SELECT rowid FROM products_fts WHERE products_fts MATCH ?)'
+      sql += ftsCondition
+      countSql += ftsCondition
+      params.push(sanitized)
+      countParams.push(sanitized)
+    }
+  }
+
+  if (category_slug) {
+    const cat = db.prepare('SELECT id FROM categories WHERE slug = ?').get(category_slug as string) as { id: number } | undefined
+    if (cat) {
+      sql += ' AND category_id = ?'
+      countSql += ' AND category_id = ?'
+      params.push(cat.id)
+      countParams.push(cat.id)
+    } else {
+      sql += ' AND 1=0'
+      countSql += ' AND 1=0'
+    }
+  } else if (category) {
+    sql += ' AND category_id = ?'
+    countSql += ' AND category_id = ?'
+    params.push(Number(category))
+    countParams.push(Number(category))
+  }
+
+  if (min_price) {
+    if (min_price === '' || isNaN(Number(min_price))) {
+      res.status(400).json({ ok: false, error: 'Invalid min_price' })
+      return
+    }
+    const num = Number(min_price)
+    sql += ' AND price >= ?'
+    params.push(num)
+  }
+
+  if (max_price) {
+    if (max_price === '' || isNaN(Number(max_price))) {
+      res.status(400).json({ ok: false, error: 'Invalid max_price' })
+      return
+    }
+    const num = Number(max_price)
+    if (isNaN(num)) {
+      res.status(400).json({ ok: false, error: 'Invalid max_price' })
+      return
+    }
+    sql += ' AND price <= ?'
+    params.push(num)
+  }
+
+  if (req.query.in_stock === '1') {
+    sql += ' AND stock > 0'
+    countSql += ' AND stock > 0'
+  }
+
+  switch (sort) {
+    case 'price_asc':
+      sql += ' ORDER BY price ASC'
+      break
+    case 'price_desc':
+      sql += ' ORDER BY price DESC'
+      break
+    case 'newest':
+      sql += ' ORDER BY created_at DESC'
+      break
+    default:
+      sql += ' ORDER BY id DESC'
+  }
+
+  const pageSize = limit ? Math.min(Math.max(Number(limit), 1), 100) : 50
+  const pageOffset = offset ? Math.max(Number(offset), 0) : 0
+  sql += ' LIMIT ? OFFSET ?'
+  params.push(pageSize, pageOffset)
+
+  let products: unknown[]
+  let total: number
+  try {
+    products = db.prepare(sql).all(...params)
+    total = (db.prepare(countSql).get(...countParams) as { total: number }).total
+  } catch (e) {
+    console.error('Product search query failed:', e)
+    res.status(400).json({ ok: false, error: 'Search query failed' })
+    return
+  }
+
+  res.json({ ok: true, data: products, total })
+})
+
+router.get('/featured', (_req, res) => {
+  const db = getDb()
+  const products = db.prepare('SELECT * FROM products WHERE featured = 1').all()
+  res.json({ ok: true, data: products })
+})
+
+router.get('/:slug', (req, res) => {
+  const db = getDb()
+  const param = req.params.slug
+  const id = Number(param)
+  const product = db.prepare('SELECT * FROM products WHERE id = ? OR slug = ?').get(isNaN(id) ? null : id, param)
+  if (!product) {
+    res.status(404).json({ ok: false, error: 'Product not found' })
+    return
+  }
+  res.json({ ok: true, data: product })
+})
+
+router.get('/:slug/variants', (req, res) => {
+  const db = getDb()
+  const param = req.params.slug
+  const id = Number(param)
+  const product = db.prepare('SELECT id FROM products WHERE id = ? OR slug = ?').get(isNaN(id) ? null : id, param)
+  if (!product) {
+    res.status(404).json({ ok: false, error: 'Product not found' })
+    return
+  }
+  const variants = db
+    .prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC')
+    .all((product as any).id)
+  res.json({ ok: true, data: variants })
+})
+
+export default router

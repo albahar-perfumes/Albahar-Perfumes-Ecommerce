@@ -1,0 +1,36 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_DELIVERY_FEE: ${VITE_DELIVERY_FEE:-3}
+        VITE_WHATSAPP_NUMBER: ${VITE_WHATSAPP_NUMBER:-965XXXXXXXX}
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - TOKEN_SECRET=${TOKEN_SECRET:?TOKEN_SECRET is required}
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-https://albaharperfumes.com}
+      - DATABASE_PATH=/app/data/store.db
+      - DELIVERY_FEE=${DELIVERY_FEE:-3}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-albaharperfumes.kw@gmail.com}
+      - UPAYMENTS_API_KEY=${UPAYMENTS_API_KEY:?UPAYMENTS_API_KEY is required}
+      - UPAYMENTS_ENVIRONMENT=${UPAYMENTS_ENVIRONMENT:-production}
+      - SERVER_URL=${SERVER_URL:-https://albaharperfumes.com}
+      - UPAYMENTS_SECRET=${UPAYMENTS_SECRET:?UPAYMENTS_SECRET is required}
+      - ARMADA_API_KEY=${ARMADA_API_KEY:-}
+      - ARMADA_API_SECRET=${ARMADA_API_SECRET:-}
+      - ARMADA_BRANCH_FAHAD=${ARMADA_BRANCH_FAHAD:-}
+      - ARMADA_BRANCH_QURAIN=${ARMADA_BRANCH_QURAIN:-}
+      - ARMADA_BRANCH_BNEID=${ARMADA_BRANCH_BNEID:-}
+      - PORT=${PORT:-3001}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

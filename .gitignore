@@ -1,0 +1,50 @@
+node_modules/
+dist/
+build/
+.env
+*.db
+*.db-shm
+*.db-wal
+*.db.testing-backup
+*.sqlite
+.DS_Store
+*.log
+server.log
+
+# LinguiJS compiled catalogs
+client/src/i18n/**/messages.mjs
+client/src/i18n/**/messages.d.ts
+
+# Boilerplate files
+client/README.md
+
+# Duplicate asset dir (images live in data/imgs/)
+server/data/
+
+# Temporary / debug / planning files
+tmp_*.json
+*_err.txt
+*_out.txt
+temp/
+extracted_products.txt
+sub-TODO.md
+TODOFIX2.md
+QATODO.md
+QA-REPORT.md
+MAYBE.md
+PRODUCT.md
+TODO.md
+data/payment-test-plan.md
+data/reset_customer.sql
+
+# Local dev helpers
+start_tunnel.cmd
+start-server.bat
+run-tests.ps1
+server/reset_test_user.ts
+
+# AI tooling
+.opencode/
+openclaw/
+
+.env.example

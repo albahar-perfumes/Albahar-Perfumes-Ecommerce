@@ -1,0 +1,44 @@
+import { Router } from 'express'
+import { getDb } from '../../db/index.js'
+
+const router = Router()
+
+router.get('/categories', (_req, res) => {
+  const db = getDb()
+  const categories = db.prepare('SELECT * FROM categories ORDER BY id ASC').all()
+  res.json({ ok: true, data: categories })
+})
+
+router.post('/categories', (req, res) => {
+  const db = getDb()
+  const { name_ar, name_en, slug, parent_id } = req.body
+  if (!name_ar || !name_en || !slug) {
+    res.status(400).json({ ok: false, error: 'name_ar, name_en, slug required' })
+    return
+  }
+  try {
+    const result = db.prepare('INSERT INTO categories (name_ar, name_en, slug, parent_id) VALUES (?, ?, ?, ?)')
+      .run(name_ar, name_en, slug, parent_id || null)
+    const cat = db.prepare('SELECT * FROM categories WHERE id = ?').get(result.lastInsertRowid)
+    res.status(201).json({ ok: true, data: cat })
+  } catch (err: unknown) {
+    console.error('Failed to create category:', err)
+    res.status(400).json({ ok: false, error: 'Failed to create category. Check for duplicate slug or invalid data.' })
+  }
+})
+
+router.delete('/categories/:id', (req, res) => {
+  const db = getDb()
+  const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(req.params.id))
+  if (!existing) {
+    res.status(404).json({ ok: false, error: 'Category not found' })
+    return
+  }
+  db.transaction(() => {
+    db.prepare('UPDATE products SET category_id = NULL WHERE category_id = ?').run(Number(req.params.id))
+    db.prepare('DELETE FROM categories WHERE id = ?').run(Number(req.params.id))
+  })()
+  res.json({ ok: true, data: null })
+})
+
+export default router

@@ -1,0 +1,264 @@
+import { Router } from 'express'
+import { getDb } from '../db/index.js'
+import { requireAdmin } from '../middleware/auth.js'
+import { createDelivery, cancelDelivery, retryDelivery, getBranches, getDelivery } from '../lib/armada.js'
+import type { BranchKey } from '../lib/armada.js'
+import { sendWhatsAppNotification } from '../lib/whatsapp.js'
+
+const router = Router()
+
+const processedWebhooks = new Set<string>()
+
+router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
+  const { order_id, branch_key } = req.body as { order_id?: number; branch_key?: string }
+
+  if (!order_id || typeof order_id !== 'number') {
+    res.status(400).json({ ok: false, error: 'order_id required' })
+    return
+  }
+
+  if (!branch_key || !['fahad', 'qurain', 'bneid'].includes(branch_key)) {
+    res.status(400).json({ ok: false, error: 'branch_key must be fahad, qurain, or bneid' })
+    return
+  }
+
+  const db = getDb()
+  const order = db.prepare(
+    "SELECT o.*, u.name_en, u.phone, a.street, a.city, a.area, a.block, a.building FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN addresses a ON a.id = o.address_id WHERE o.id = ?"
+  ).get(order_id) as Record<string, unknown> | undefined
+
+  if (!order) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+
+  if (order.status !== 'confirmed') {
+    res.status(400).json({ ok: false, error: 'Order must be confirmed before dispatch' })
+    return
+  }
+
+  if (order.upi_status !== 'paid') {
+    res.status(400).json({ ok: false, error: 'Order must be paid before dispatch' })
+    return
+  }
+
+  if (order.delivery_id) {
+    res.status(400).json({ ok: false, error: 'Delivery already dispatched' })
+    return
+  }
+
+  if (!order.phone) {
+    res.status(400).json({ ok: false, error: 'Customer has no phone number — cannot dispatch delivery' })
+    return
+  }
+
+  const customerName = (order.name_en as string) || 'Unknown'
+  const customerPhone = String(order.phone)
+  const total = Number(order.total)
+
+  const delivery = await createDelivery({
+    orderId: order_id,
+    branchKey: branch_key as BranchKey,
+    customerName,
+    customerPhone,
+    amount: total,
+    address: {
+      area: order.area as string | undefined,
+      block: order.block as string | undefined,
+      street: order.street as string,
+      building: order.building as string | undefined,
+    },
+  })
+
+  if (!delivery) {
+    res.status(502).json({ ok: false, error: 'Failed to create delivery with Armada' })
+    return
+  }
+
+  const branch = getBranches().find((b) => b.key === branch_key)
+
+  db.prepare(
+    'UPDATE orders SET delivery_id = ?, delivery_status = ?, delivery_tracking_url = ?, delivery_branch = ?, delivery_fee = ? WHERE id = ?'
+  ).run(delivery.id, delivery.status, delivery.trackingLink, branch?.name || branch_key, delivery.deliveryFee, order_id)
+
+  void sendWhatsAppNotification(
+    `🚚 تم إرسال الطلب #${order_id} للتوصيل من فرع ${branch?.name || branch_key}\n` +
+    `كود التوصيل: ${delivery.code}\n` +
+    `رابط التتبع: ${delivery.trackingLink}`
+  )
+
+  res.json({
+    ok: true,
+    data: {
+      delivery_id: delivery.id,
+      tracking_url: delivery.trackingLink,
+      fee: delivery.deliveryFee,
+      code: delivery.code,
+    },
+  })
+})
+
+router.post('/delivery/cancel', requireAdmin, async (req, res) => {
+  const { order_id, reason } = req.body as { order_id?: number; reason?: string }
+
+  if (!order_id || typeof order_id !== 'number') {
+    res.status(400).json({ ok: false, error: 'order_id required' })
+    return
+  }
+
+  const db = getDb()
+  const order = db.prepare('SELECT delivery_id, delivery_status FROM orders WHERE id = ?').get(order_id) as Record<string, unknown> | undefined
+
+  if (!order) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+
+  const deliveryId = order.delivery_id as string | undefined
+  if (!deliveryId) {
+    res.status(400).json({ ok: false, error: 'No delivery dispatched for this order' })
+    return
+  }
+
+  const deliveryStatus = order.delivery_status as string
+  if (deliveryStatus !== 'pending' && deliveryStatus !== 'accepted') {
+    res.status(400).json({ ok: false, error: 'Delivery can only be cancelled while pending or accepted' })
+    return
+  }
+
+  const live = await getDelivery(deliveryId)
+  if (live) {
+    const actualStatus = live.status as string
+    if (actualStatus === 'completed' || actualStatus === 'canceled' || actualStatus === 'failed') {
+      db.prepare('UPDATE orders SET delivery_status = ? WHERE id = ?').run(actualStatus, order_id)
+      res.status(400).json({ ok: false, error: `Cannot cancel — delivery is already ${actualStatus}` })
+      return
+    }
+  }
+
+  const cancelled = await cancelDelivery(deliveryId, reason || 'Cancelled by admin')
+  if (!cancelled.ok) {
+    res.status(502).json({ ok: false, error: cancelled.error || 'Failed to cancel delivery with Armada' })
+    return
+  }
+
+  db.prepare("UPDATE orders SET delivery_status = 'canceled' WHERE id = ?").run(order_id)
+  res.json({ ok: true, data: null })
+})
+
+router.post('/delivery/retry', requireAdmin, async (req, res) => {
+  const { order_id } = req.body as { order_id?: number }
+
+  if (!order_id || typeof order_id !== 'number') {
+    res.status(400).json({ ok: false, error: 'order_id required' })
+    return
+  }
+
+  const db = getDb()
+  const order = db.prepare('SELECT delivery_id, delivery_status FROM orders WHERE id = ?').get(order_id) as Record<string, unknown> | undefined
+
+  if (!order) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+
+  const deliveryId = order.delivery_id as string | undefined
+  if (!deliveryId) {
+    res.status(400).json({ ok: false, error: 'No delivery dispatched for this order' })
+    return
+  }
+
+  if (order.delivery_status !== 'failed') {
+    const live = await getDelivery(deliveryId)
+    if (live) {
+      const actualStatus = live.status as string
+      if (actualStatus !== 'failed') {
+        db.prepare('UPDATE orders SET delivery_status = ? WHERE id = ?').run(actualStatus, order_id)
+        res.status(409).json({ ok: false, error: `Cannot retry — delivery status is ${actualStatus}` })
+        return
+      }
+    } else {
+      res.status(409).json({ ok: false, error: 'Can only retry failed deliveries' })
+      return
+    }
+  }
+
+  const retried = await retryDelivery(deliveryId)
+  if (!retried.ok) {
+    res.status(502).json({ ok: false, error: retried.error || 'Failed to retry delivery with Armada' })
+    return
+  }
+
+  db.prepare("UPDATE orders SET delivery_status = 'pending', status = 'confirmed' WHERE id = ?").run(order_id)
+  void sendWhatsAppNotification(`🔄 إعادة إرسال الطلب #${order_id} للتوصيل بعد فشل المحاولة السابقة`)
+  res.json({ ok: true, data: null })
+})
+
+router.post('/delivery/webhook', (req, res) => {
+  res.sendStatus(200)
+
+  const topic = req.headers['x-armada-webhook-topic'] as string | undefined
+  const webhookId = req.headers['x-armada-webhook-id'] as string | undefined
+  const body = req.body as Record<string, unknown>
+
+  if (!webhookId) return
+  if (processedWebhooks.has(webhookId)) return
+  processedWebhooks.add(webhookId)
+
+  if (processedWebhooks.size > 10000) {
+    const entries = [...processedWebhooks]
+    for (let i = 0; i < 500; i++) processedWebhooks.delete(entries[i])
+  }
+
+  const deliveryId = body.id as string | undefined
+  if (!deliveryId) return
+
+  const db = getDb()
+  let order = db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(deliveryId) as Record<string, unknown> | undefined
+
+  if (!order && body.reference) {
+    const ref = (body.reference as string)
+    const match = ref.match(/^ALB-(\d+)$/)
+    if (match) {
+      order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(match[1])) as Record<string, unknown> | undefined
+      if (order) {
+        db.prepare('UPDATE orders SET delivery_id = ? WHERE id = ?').run(deliveryId, Number(match[1]))
+      }
+    }
+  }
+
+  if (!order) return
+
+  const statusMap: Record<string, string> = {
+    'delivery.accepted': 'processing',
+    'delivery.en_route': 'shipped',
+    'delivery.completed': 'delivered',
+    'delivery.failed': 'confirmed',
+    'delivery.canceled': 'confirmed',
+  }
+
+  const newDeliveryStatus = topic?.replace('delivery.', '') || (body.status as string)
+  const newOrderStatus = statusMap[topic || ''] || null
+
+  db.prepare('UPDATE orders SET delivery_status = ? WHERE delivery_id = ?').run(newDeliveryStatus, deliveryId)
+
+  if (newOrderStatus) {
+    db.prepare('UPDATE orders SET status = ? WHERE delivery_id = ?').run(newOrderStatus, deliveryId)
+  }
+
+  if (topic === 'delivery.en_route') {
+    const trackingUrl = (body.trackingLink || order.delivery_tracking_url) as string
+    void sendWhatsAppNotification(
+      `🚚 📦 الطلب #${order.id} في الطريق إليك!\n` +
+      `تتبع السائق: ${trackingUrl || 'غير متوفر'}`
+    )
+  }
+  if (topic === 'delivery.completed') {
+    void sendWhatsAppNotification(`✅ تم توصيل الطلب #${order.id} بنجاح`)
+  }
+  if (topic === 'delivery.failed') {
+    void sendWhatsAppNotification(`⚠️ تعذر توصيل الطلب #${order.id} — يرجى المراجعة في لوحة التحكم`)
+  }
+})
+
+export default router

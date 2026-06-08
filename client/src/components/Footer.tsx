@@ -1,0 +1,45 @@
+import { Link } from 'react-router-dom'
+import { SocialIcons } from './SocialIcons'
+import { useLingui } from '@lingui/react'
+import { ALBAHAR_BRAND } from '../lib/config'
+import { i18n } from '@lingui/core'
+
+export function Footer() {
+  useLingui()
+  return (
+    <footer className="border-t border-border mt-auto bg-nav-bg">
+      <div className="max-w-7xl mx-auto px-4 py-12">
+        <div className="grid md:grid-cols-4 gap-8">
+          <div>
+            <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 mb-4" />
+            <p className="text-sm text-ink-muted leading-relaxed">
+              {i18n.t('We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services.')}
+            </p>
+          </div>
+          <div>
+            <h3 className="font-semibold mb-4">{i18n.t('Location')}</h3>
+            <p className="text-sm text-ink-muted leading-relaxed">
+              {i18n.t('Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street')}
+            </p>
+          </div>
+          <div>
+            <h3 className="font-semibold mb-4">{i18n.t('Follow Us')}</h3>
+            <SocialIcons size="sm" />
+          </div>
+          <div>
+            <h3 className="font-semibold mb-4">{i18n.t('Support')}</h3>
+            <ul className="space-y-2 text-sm text-ink-muted">
+              <li><Link to="/complaints" className="hover:text-primary">{i18n.t('Complaints')}</Link></li>
+              <li><Link to="/contact" className="hover:text-primary">{i18n.t('Contact Us')}</Link></li>
+              <li><Link to="/terms" className="hover:text-primary">{i18n.t('Terms & Conditions')}</Link></li>
+              <li><Link to="/nda-request" className="hover:text-primary">{i18n.t('NDA Request')}</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-border mt-8 pt-8 text-center text-sm text-ink-dim">
+          &copy; {new Date().getFullYear()} {ALBAHAR_BRAND} — {i18n.t('All rights reserved')}
+        </div>
+      </div>
+    </footer>
+  )
+}

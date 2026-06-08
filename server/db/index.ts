@@ -1,0 +1,215 @@
+import Database from 'better-sqlite3'
+import { readFileSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
+const DB_PATH = process.env.DATABASE_PATH
+  ? resolve(process.env.DATABASE_PATH)
+  : resolve(__dirname, '..', '..', 'data', 'store.db')
+
+let db: Database.Database
+
+export function getDb(): Database.Database {
+  if (!db) {
+    db = new Database(DB_PATH)
+    db.pragma('journal_mode = WAL')
+    db.pragma('foreign_keys = ON')
+  }
+  return db
+}
+
+const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> = [
+  {
+    name: '2025-01-01-add-failed-attempts',
+    run(db) {
+      for (const sql of [
+        'ALTER TABLE users ADD COLUMN failed_attempts INTEGER NOT NULL DEFAULT 0',
+        'ALTER TABLE users ADD COLUMN locked_until TEXT',
+        'ALTER TABLE orders ADD COLUMN address_id INTEGER REFERENCES addresses(id)',
+        'ALTER TABLE orders ADD COLUMN shipping_address TEXT',
+      ]) {
+        try { db.exec(sql) } catch (e: any) {
+          if (!e.message?.includes('duplicate column name')) throw e
+        }
+      }
+    },
+  },
+  {
+    name: '2025-01-02-add-upi-columns',
+    run(db) {
+      for (const sql of [
+        'ALTER TABLE orders ADD COLUMN upi_payment_id TEXT',
+        'ALTER TABLE orders ADD COLUMN upi_session_id TEXT',
+        'ALTER TABLE orders ADD COLUMN upi_status TEXT',
+        'ALTER TABLE products ADD COLUMN wholesale_price INTEGER',
+        'ALTER TABLE users ADD COLUMN is_wholesale INTEGER NOT NULL DEFAULT 0',
+        "ALTER TABLE orders ADD COLUMN payment_terms TEXT CHECK (payment_terms IS NULL OR payment_terms IN ('net30', 'net60'))",
+        "ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'overdue'))",
+      ]) {
+        try { db.exec(sql) } catch (e: any) {
+          if (!e.message?.includes('duplicate column name')) throw e
+        }
+      }
+    },
+  },
+  {
+    name: '2025-01-03-add-upi-tracking',
+    run(db) {
+      for (const sql of [
+        'ALTER TABLE orders ADD COLUMN upi_track_id TEXT',
+        'ALTER TABLE orders ADD COLUMN upi_result TEXT',
+        'ALTER TABLE orders ADD COLUMN upi_refund_order_id TEXT',
+      ]) {
+        try { db.exec(sql) } catch (e: any) {
+          if (!e.message?.includes('duplicate column name')) throw e
+        }
+      }
+    },
+  },
+  {
+    name: '2025-01-04-add-origin',
+    run(db) {
+      try { db.exec('ALTER TABLE products ADD COLUMN origin TEXT') } catch (e: any) {
+        if (!e.message?.includes('duplicate column name')) throw e
+      }
+    },
+  },
+  {
+    name: '2025-01-06-add-user-locale',
+    run(db) {
+      try { db.exec("ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'ar'") } catch (e: any) {
+        if (!e.message?.includes('duplicate column name')) throw e
+      }
+    },
+  },
+  {
+    name: '2025-01-07-add-instagram-posts',
+    run(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS instagram_posts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        post_url TEXT NOT NULL UNIQUE,
+        thumbnail_url TEXT,
+        caption TEXT,
+        permalink TEXT,
+        display_order INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`)
+    },
+  },
+  {
+    name: '2025-01-05-add-slug',
+    run(db) {
+      try {
+        db.exec('ALTER TABLE products ADD COLUMN slug TEXT')
+        const rows = db.prepare('SELECT id, name_en FROM products').all() as { id: number; name_en: string }[]
+        const update = db.prepare("UPDATE products SET slug = ? WHERE id = ?")
+        const slugs = new Set<string>()
+        for (const row of rows) {
+          let slug = row.name_en
+            .toLowerCase()
+            .replace(/[-–—|/\\]/g, ' ')
+            .replace(/[^a-z0-9\s]/g, '')
+            .replace(/\s+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '')
+          if (slugs.has(slug)) slug += '-' + row.id
+          slugs.add(slug)
+          update.run(slug, row.id)
+        }
+      } catch (e: any) {
+        if (!e.message?.includes('duplicate column name')) throw e
+      }
+    },
+  },
+  {
+    name: '2025-01-08-add-delivery',
+    run(db) {
+      for (const sql of [
+        'ALTER TABLE orders ADD COLUMN delivery_id TEXT',
+        'ALTER TABLE orders ADD COLUMN delivery_status TEXT',
+        'ALTER TABLE orders ADD COLUMN delivery_tracking_url TEXT',
+        'ALTER TABLE orders ADD COLUMN delivery_branch TEXT',
+        'ALTER TABLE orders ADD COLUMN delivery_fee REAL',
+        'ALTER TABLE addresses ADD COLUMN block TEXT',
+        'ALTER TABLE addresses ADD COLUMN building TEXT',
+      ]) {
+        try { db.exec(sql) } catch (e: any) {
+          if (!e.message?.includes('duplicate column name')) throw e
+        }
+      }
+    },
+  },
+  {
+    name: '2025-01-09-fix-address-fk',
+    run(db) {
+      db.transaction(() => {
+        db.pragma('foreign_keys = OFF')
+        db.exec('DROP TABLE IF EXISTS orders_new')
+        db.exec(`CREATE TABLE IF NOT EXISTS orders_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER REFERENCES users(id),
+          status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled')),
+          total INTEGER NOT NULL,
+          discount INTEGER NOT NULL DEFAULT 0,
+          coupon_id INTEGER REFERENCES coupons(id),
+          shipping_fee INTEGER NOT NULL DEFAULT 0,
+          address_id INTEGER REFERENCES addresses(id) ON DELETE SET NULL,
+          shipping_address TEXT,
+          notes TEXT,
+          created_at TEXT DEFAULT (datetime('now')),
+          upi_payment_id TEXT,
+          upi_session_id TEXT,
+          upi_status TEXT,
+          payment_terms TEXT CHECK (payment_terms IS NULL OR payment_terms IN ('net30', 'net60')),
+          payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'overdue')),
+          upi_track_id TEXT,
+          upi_result TEXT,
+          upi_refund_order_id TEXT,
+          delivery_id TEXT,
+          delivery_status TEXT,
+          delivery_tracking_url TEXT,
+          delivery_branch TEXT,
+          delivery_fee REAL
+        )`)
+        db.exec("UPDATE orders SET payment_status = 'unpaid' WHERE payment_status IS NULL")
+        db.exec('INSERT INTO orders_new SELECT * FROM orders')
+        db.exec('DROP TABLE orders')
+        db.exec('ALTER TABLE orders_new RENAME TO orders')
+        db.pragma('foreign_keys = ON')
+      })()
+    },
+  },
+]
+
+export function initializeDb(): void {
+  const d = getDb()
+  const schema = readFileSync(resolve(__dirname, 'schema.sql'), 'utf-8')
+  d.exec(schema)
+
+  d.exec(`CREATE TABLE IF NOT EXISTS _migrations (
+    name TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`)
+
+  for (const migration of MIGRATIONS) {
+    const already = d.prepare('SELECT 1 FROM _migrations WHERE name = ?').get(migration.name)
+    if (already) continue
+    d.transaction(() => {
+      migration.run(d)
+      d.prepare('INSERT INTO _migrations (name) VALUES (?)').run(migration.name)
+    })()
+  }
+}
+
+export function closeDb(): void {
+  if (db) {
+    db.close()
+    ;(db as any) = undefined
+  }
+}
+
+export function setTestDb(testDb: Database.Database): void {
+  db = testDb
+}

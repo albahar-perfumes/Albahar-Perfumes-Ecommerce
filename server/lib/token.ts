@@ -1,0 +1,55 @@
+import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto'
+
+let _secret: string | null = null
+
+export function resetSecretForTesting() { _secret = null }
+
+function getSecret(): string {
+  if (!_secret) {
+    _secret = process.env.TOKEN_SECRET || randomBytes(32).toString('hex')
+    if (!process.env.TOKEN_SECRET) {
+      console.warn('⚠️  TOKEN_SECRET not set. Using dev-only secret — tokens invalidated on restart. Set TOKEN_SECRET in .env before production.')
+    }
+  }
+  return _secret
+}
+
+const TOKEN_EXPIRY_SECONDS = 7 * 24 * 3600
+
+interface TokenPayload {
+  id: number
+  email: string
+  role: string
+  iat: number
+  exp: number
+}
+
+export function signToken(id: number, email: string, role: string): string {
+  const iat = Math.floor(Date.now() / 1000)
+  const exp = iat + TOKEN_EXPIRY_SECONDS
+  const payload: TokenPayload = { id, email, role, iat, exp }
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  const sig = createHmac('sha256', getSecret()).update(encoded).digest('base64url')
+  return `${encoded}.${sig}`
+}
+
+export function verifyToken(token: string): TokenPayload | null {
+  const dot = token.lastIndexOf('.')
+  if (dot === -1) return null
+  const encoded = token.slice(0, dot)
+  const sig = token.slice(dot + 1)
+  const expected = createHmac('sha256', getSecret()).update(encoded).digest('base64url')
+  const sigBuf = Buffer.from(sig)
+  const expBuf = Buffer.from(expected)
+  if (sigBuf.length !== expBuf.length) return null
+  const match = timingSafeEqual(sigBuf, expBuf)
+  if (!match) return null
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString()) as TokenPayload
+    if (payload.exp < Math.floor(Date.now() / 1000)) return null
+    return payload
+  } catch (e) {
+    console.error('Token payload parse failed', e)
+    return null
+  }
+}

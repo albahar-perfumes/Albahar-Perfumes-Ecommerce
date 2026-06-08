@@ -1,0 +1,179 @@
+export interface User {
+  id: number
+  email: string
+  name_ar: string
+  name_en: string
+  phone: string | null
+  role: string
+  locale: string
+  is_wholesale: number
+  created_at: string
+}
+
+export interface Product {
+  id: number
+  sku: string
+  name_ar: string
+  name_en: string
+  description_ar: string
+  description_en: string
+  price: number
+  wholesale_price: number | null
+  compare_at_price: number | null
+  category_id: number | null
+  tags: string | null
+  concentration: string | null
+  volume: string | null
+  stock: number
+  images: string | null
+  slug: string
+  origin: string | null
+  featured: number
+  created_at: string
+  updated_at: string
+}
+
+export interface Category {
+  id: number
+  name_ar: string
+  name_en: string
+  slug: string
+  parent_id: number | null
+}
+
+export interface Variant {
+  id: number
+  product_id: number
+  name_ar: string
+  name_en: string
+  price: number | null
+  stock: number
+  sku: string
+}
+
+export interface CartItem {
+  product: Product
+  variant: Variant | null
+  quantity: number
+}
+
+export interface OrderItem {
+  id: number
+  order_id: number
+  product_id: number
+  variant_id: number | null
+  quantity: number
+  unit_price: number
+  product_name_ar: string
+  product_name_en: string
+}
+
+export interface Order {
+  id: number
+  user_id: number
+  status: string
+  total: number
+  discount: number
+  shipping_fee: number
+  address_id: number | null
+  shipping_address: string | null
+  notes: string | null
+  payment_terms: string | null
+  payment_status: string
+  created_at: string
+  items: OrderItem[]
+}
+
+export interface Address {
+  id: number
+  user_id: number
+  label: string | null
+  street: string
+  city: string
+  area: string | null
+  block: string | null
+  building: string | null
+  is_default: number
+}
+
+export interface Review {
+  id: number
+  product_id: number
+  user_id: number
+  rating: number
+  comment: string | null
+  created_at: string
+  user_name_ar: string
+  user_name_en: string
+}
+
+export interface Coupon {
+  id: number
+  code: string
+  type: 'percentage' | 'fixed'
+  value: number
+  min_order: number
+  usage_limit: number | null
+  used_count: number
+  expires_at: string | null
+  active: number
+  created_at: string
+}
+
+export interface AdminStats {
+  productCount: number
+  orderCount: number
+  userCount: number
+  revenue: number
+  pendingOrders: number
+  lowStock: number
+  outOfStock: number
+}
+
+export interface AdminOrder extends Order {
+  user_name_ar: string
+  user_name_en: string
+  user_email: string
+  user_phone: string | null
+  upi_status?: string
+  delivery_id?: string
+  delivery_status?: string
+  delivery_tracking_url?: string
+  delivery_branch?: string
+  delivery_fee?: number
+}
+
+export interface AdminUser {
+  id: number
+  email: string
+  name_ar: string
+  name_en: string
+  phone: string | null
+  role: string
+  is_wholesale: number
+  created_at: string
+  order_count: number
+}
+
+export interface AdminReview extends Review {
+  product_name_ar: string
+  product_name_en: string
+  user_name_ar: string
+  user_name_en: string
+}
+
+export interface InstagramPost {
+  id: number
+  post_url: string
+  thumbnail_url: string | null
+  caption: string | null
+  permalink: string
+  display_order: number
+  created_at: string
+}
+
+export interface ApiResponse<T> {
+  ok: boolean
+  data?: T
+  error?: string
+}

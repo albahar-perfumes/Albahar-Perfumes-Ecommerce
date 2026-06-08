@@ -1,0 +1,260 @@
+import { useEffect, useState, useRef } from 'react'
+import { useParams } from 'react-router-dom'
+import { getProduct, getProductVariants, getProducts } from '../lib/api'
+import { useCart } from '../contexts/CartContext'
+import { useLocale } from '../contexts/LocaleContext'
+import { useLingui } from '@lingui/react'
+import type { Product, Variant } from '../lib/types'
+import { getProductImages } from '../lib/images'
+import { Button } from '../components/Button'
+import { ProductCard } from '../components/ProductCard'
+import { PageState } from '../components/PageState'
+import { Seo } from '../components/Seo'
+import { formatKWD } from '../lib/pricing'
+import { i18n } from '@lingui/core'
+
+export function ProductPage() {
+  useLingui()
+  const { slug } = useParams()
+  const { locale } = useLocale()
+  const { addItem } = useCart()
+  const [product, setProduct] = useState<Product | null>(null)
+  const [variants, setVariants] = useState<Variant[]>([])
+  const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null)
+  const [selectedImage, setSelectedImage] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [justAdded, setJustAdded] = useState(false)
+  const [quantity, setQuantity] = useState(1)
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
+  const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const handleAddToCart = () => {
+    addItem(product!, selectedVariant || undefined, quantity)
+    setJustAdded(true)
+    clearTimeout(addedTimer.current)
+    addedTimer.current = setTimeout(() => setJustAdded(false), 1500)
+  }
+
+  useEffect(() => {
+    return () => clearTimeout(addedTimer.current)
+  }, [])
+
+  useEffect(() => {
+    if (!slug) return
+    const ac = new AbortController()
+    setLoading(true)
+    setError(null)
+    setSelectedVariant(null)
+    setSelectedImage(0)
+    let pending = 2
+    const done = () => { pending--; if (pending === 0) setLoading(false) }
+    getProduct(slug, ac.signal).then((p) => { setProduct(p); done() }).catch((e) => {
+      if (e?.name === 'AbortError') return
+      console.error('Product fetch failed', e)
+      setError(i18n.t('Failed to load product'))
+      done()
+    })
+    getProductVariants(slug, ac.signal).then((v) => {
+      setVariants(v)
+      if (v.length > 0) setSelectedVariant(v[0])
+      done()
+    }).catch((e) => {
+      if (e?.name === 'AbortError') return
+      console.error('Variants fetch failed', e)
+      done()
+    })
+    return () => ac.abort()
+  }, [slug])
+
+  useEffect(() => {
+    if (!product?.category_id) return
+    const ac = new AbortController()
+    getProducts({ category: String(product.category_id), limit: '5' }, ac.signal)
+      .then((list) => setRelatedProducts(list.filter((p) => p.id !== product.id).slice(0, 4)))
+      .catch((e) => { if (e?.name !== 'AbortError') console.error('Related products fetch failed', e) })
+    return () => ac.abort()
+  }, [product?.id])
+
+  if (loading) return <PageState loading />
+  if (error) return <PageState error={error} />
+  if (!product) return <PageState empty emptyMessage={i18n.t('Product not found')} />
+
+  const displayPrice = selectedVariant?.price ?? product.price
+  const images = getProductImages(product.images)
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8">
+      <Seo title={locale === 'ar' ? product.name_ar : product.name_en} description={(locale === 'ar' ? product.description_ar : product.description_en)?.slice(0, 160)} />
+      <div className="grid md:grid-cols-2 gap-8">
+        <div>
+          <div className="aspect-square bg-surface rounded-md overflow-hidden mb-3">
+            {images[selectedImage] ? (
+              <div className="relative w-full h-full">
+                <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" />
+                {product.stock === 0 && (
+                  <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
+                    <span className="bg-black/60 text-white text-[10px] font-bold tracking-[0.15em] px-3 py-1 rounded-full select-none uppercase">
+                      SOLD OUT
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="w-full h-full bg-surface flex items-center justify-center p-6">
+                <div className="text-center">
+                  <div className="text-6xl mb-3 opacity-20">ع</div>
+                  <p className="text-sm text-ink-muted/70 leading-tight line-clamp-4">{locale === 'ar' ? product.name_ar : product.name_en}</p>
+                </div>
+              </div>
+            )}
+          </div>
+          {images.length > 1 && (
+            <div className="flex gap-2">
+              {images.map((img, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setSelectedImage(i)}
+                  className={`w-16 h-16 rounded overflow-hidden border-2 ${i === selectedImage ? 'border-primary' : 'border-transparent'}`}
+                >
+                  <img src={img} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div>
+          {product.origin && (
+            <div className="flex items-center gap-1 text-xs text-ink-muted bg-surface rounded-full px-3 py-1 mb-2 w-fit rtl:flex-row-reverse">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>{product.origin}</span>
+            </div>
+          )}
+          <h1 className="text-3xl font-medium mb-2">{locale === 'ar' ? product.name_ar : product.name_en}</h1>
+          <p className="text-2xl text-primary font-bold mb-4">
+            {formatKWD(displayPrice)}
+          </p>
+          {product.compare_at_price && (
+            <p className="text-ink-dim line-through mb-4">
+              {formatKWD(product.compare_at_price)}
+            </p>
+          )}
+          {product.concentration && (
+            <p className="text-sm text-ink-muted mb-1">
+              {i18n.t('Concentration')}: {product.concentration}
+            </p>
+          )}
+          {product.volume && (
+            <p className="text-sm text-ink-muted mb-4">
+              {i18n.t('Volume')}: {product.volume}
+            </p>
+          )}
+          {variants.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold mb-2">{i18n.t('Size / Quantity')}</h3>
+              <div className="flex flex-wrap gap-2">
+                {variants.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setSelectedVariant(v)}
+                    className={`px-4 py-2 rounded-lg border text-sm transition-colors ${
+                      selectedVariant?.id === v.id
+                        ? 'border-primary bg-primary-dim/20 text-primary font-semibold'
+                        : 'border-border hover:border-primary'
+                    }`}
+                  >
+                    {locale === 'ar' ? v.name_ar : v.name_en} — {formatKWD(v.price ?? product.price)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="text-ink leading-relaxed mb-6 whitespace-pre-line">
+            {locale === 'ar' ? product.description_ar : product.description_en}
+          </div>
+          <div className="flex items-center gap-4 mb-6">
+            <div className={`flex items-center border border-border rounded-lg overflow-hidden ${product.stock === 0 ? 'opacity-40' : ''}`}>
+              <button
+                type="button"
+                onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                className="px-3 py-2 text-lg hover:bg-surface transition-colors"
+                disabled={product.stock === 0}
+                aria-label={i18n.t('Decrease quantity')}
+              >−</button>
+              <span className="px-4 py-2 min-w-[40px] text-center font-medium">{product.stock === 0 ? 0 : quantity}</span>
+              <button
+                type="button"
+                onClick={() => setQuantity(q => Math.min(product.stock, q + 1))}
+                className="px-3 py-2 text-lg hover:bg-surface transition-colors"
+                disabled={product.stock === 0}
+                aria-label={i18n.t('Increase quantity')}
+              >+</button>
+            </div>
+            {product.stock === 0 ? (
+              <Button type="button" disabled>
+                {i18n.t('Out of Stock')}
+              </Button>
+            ) : (
+            <Button
+              type="button"
+              onClick={handleAddToCart}
+              className={justAdded ? '!bg-green-600 !text-white border-green-600 animate-cart-bounce' : ''}
+            >
+              {justAdded ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-lg leading-none">✓</span>
+                  <span>{i18n.t('Added!')}</span>
+                </span>
+              ) : (
+                i18n.t('Add to Cart')
+              )}
+            </Button>
+            )}
+          </div>
+          {justAdded && (
+            <p className="text-sm text-green-600 mb-4 animate-fade-in">
+              {i18n.t('Added to cart')}
+            </p>
+          )}
+          <div className="flex items-center gap-4 mb-6">
+            <button
+              type="button"
+              onClick={() => {
+                if (navigator.share) {
+                  navigator.share({ title: locale === 'ar' ? product.name_ar : product.name_en, url: window.location.href })
+                } else {
+                  navigator.clipboard.writeText(window.location.href)
+                  alert(i18n.t('Link copied!'))
+                }
+              }}
+              className="text-sm text-ink-muted hover:text-primary transition-colors inline-flex items-center gap-1.5"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              {i18n.t('Share')}
+            </button>
+          </div>
+          <div className="border-t border-border pt-6">
+            <img
+              src="/imgs/trust-badges.png"
+              alt={i18n.t('Trust badges')}
+              className="max-w-[340px] h-auto"
+              loading="lazy"
+            />
+          </div>
+        </div>
+      </div>
+      {relatedProducts.length > 0 && (
+        <div className="mt-16">
+          <h2 className="text-2xl font-bold mb-6">{i18n.t('You May Also Like')}</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {relatedProducts.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

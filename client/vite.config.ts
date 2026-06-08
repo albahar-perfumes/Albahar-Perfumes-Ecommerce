@@ -1,0 +1,64 @@
+
+import { defineConfig } from 'vite'
+import { resolve } from 'node:path'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import lingui from '@lingui/vite-plugin'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    lingui(),
+    {
+      name: 'startup-message',
+      configureServer(server) {
+        server.httpServer?.once('listening', () => {
+          setTimeout(() => {
+            console.info('Frontend ready. Backend must be running on http://localhost:3001 — if you see API errors, check the server terminal.')
+          }, 100)
+        })
+      },
+    },
+  ],
+  resolve: {
+    alias: {
+      '@': resolve(__dirname, 'src'),
+    },
+  },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+        ws: true,
+        configure: (proxy) => {
+          proxy.on('error', (err: NodeJS.ErrnoException, _req, res) => {
+            if ('writeHead' in res) {
+              if (err.code === 'ECONNREFUSED') {
+                console.error('API server (http://localhost:3001) is not running. Start it with: npm run dev --prefix server')
+              }
+              res.writeHead(502, { 'Content-Type': 'application/json' })
+              res.end(JSON.stringify({ ok: false, error: 'API server unreachable' }))
+            }
+          })
+        },
+      },
+      '/imgs': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+        ws: true,
+      },
+      '/instagram': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+        ws: true,
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/tests/setup.ts'],
+  },
+})

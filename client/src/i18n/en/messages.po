@@ -1,0 +1,1893 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-05-27 16:41+0300\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/CartPage.tsx
+msgid "Cart"
+msgstr "Cart"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your shopping cart at {brand}"
+msgstr "Your shopping cart at {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your Cart"
+msgstr "Your Cart"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your cart is empty"
+msgstr "Your cart is empty"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Browse Products"
+msgstr "Browse Products"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/ProductPage.tsx
+msgid "Decrease quantity"
+msgstr "Decrease quantity"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/ProductPage.tsx
+msgid "Increase quantity"
+msgstr "Increase quantity"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Total"
+msgstr "Total"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Proceed to Checkout"
+msgstr "Proceed to Checkout"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Continue Shopping"
+msgstr "Continue Shopping"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon not found"
+msgstr "Coupon not found"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon is inactive"
+msgstr "Coupon is inactive"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon has expired"
+msgstr "Coupon has expired"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon usage limit reached"
+msgstr "Coupon usage limit reached"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Minimum order not met"
+msgstr "Minimum order not met"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Street, city, area and block are required"
+msgstr "Street, city, area and block are required"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Save failed"
+msgstr "Save failed"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Please select a delivery address"
+msgstr "Please select a delivery address"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Phone number is required for delivery"
+msgstr "Phone number is required for delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Payment gateway unreachable"
+msgstr "Payment gateway unreachable"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Checkout"
+msgstr "Checkout"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "No items to checkout"
+msgstr "No items to checkout"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Browse products"
+msgstr "Browse products"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Qty"
+msgstr "Qty"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Subtotal"
+msgstr "Subtotal"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Discount"
+msgstr "Discount"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Delivery"
+msgstr "Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Discount code"
+msgstr "Discount code"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Apply"
+msgstr "Apply"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Coupon applied"
+msgstr "Coupon applied"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Delivery Address"
+msgstr "Delivery Address"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Add Address"
+msgstr "Add Address"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Label (e.g. Home)"
+msgstr "Label (e.g. Home)"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Street *"
+msgstr "Street *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "City *"
+msgstr "City *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Area *"
+msgstr "Area *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Block *"
+msgstr "Block *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Building"
+msgstr "Building"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Save Address"
+msgstr "Save Address"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Address"
+msgstr "Address"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "No saved addresses. Add one using the button above."
+msgstr "No saved addresses. Add one using the button above."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Contact Phone"
+msgstr "Contact Phone"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Notes"
+msgstr "Notes"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Any notes for your order?"
+msgstr "Any notes for your order?"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Processing..."
+msgstr "Processing..."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Pay"
+msgstr "Pay"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/ComplaintsPage.tsx
+msgid "Complaints"
+msgstr "Complaints"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "Name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+#: src/pages/LoginPage.tsx
+#: src/pages/NdaPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Email"
+msgstr "Email"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+msgid "Subject"
+msgstr "Subject"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/ContactPage.tsx
+msgid "Message"
+msgstr "Message"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "Send via WhatsApp"
+msgstr "Send via WhatsApp"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "WhatsApp opened. Please send the message to complete."
+msgstr "WhatsApp opened. Please send the message to complete."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Failed to send message"
+msgstr "Failed to send message"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/components/Header.tsx
+#: src/pages/ContactPage.tsx
+msgid "Contact Us"
+msgstr "Contact Us"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Get in touch with {brand} in Kuwait"
+msgstr "Get in touch with {brand} in Kuwait"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Get in touch with {brand}. Visit our office, send us a message, or reach out on social media."
+msgstr "Get in touch with {brand}. Visit our office, send us a message, or reach out on social media."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Our Location"
+msgstr "Our Location"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Kuwait, Capital Governorate, Sharq"
+msgstr "Kuwait, Capital Governorate, Sharq"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Silk Tower, Block 2, Jaber Al-Mubarak Street"
+msgstr "Silk Tower, Block 2, Jaber Al-Mubarak Street"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Office hours: Sun–Thu, 9 AM – 6 PM"
+msgstr "Office hours: Sun–Thu, 9 AM – 6 PM"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/ContactPage.tsx
+msgid "Follow Us"
+msgstr "Follow Us"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Send a Message"
+msgstr "Send a Message"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Message sent! We'll get back to you soon"
+msgstr "Message sent! We'll get back to you soon"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+#: src/pages/NdaPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Phone"
+msgstr "Phone"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Sending..."
+msgstr "Sending..."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Send Message"
+msgstr "Send Message"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Forgot Password"
+msgstr "Forgot Password"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Password reset is coming soon. Please try again later."
+msgstr "Password reset is coming soon. Please try again later."
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Back to Login"
+msgstr "Back to Login"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Home"
+msgstr "Home"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
+msgstr "Premium oud, bakhoor, and perfume oils in Kuwait"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Luxury in Every Drop"
+msgstr "Luxury in Every Drop"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Shop Now"
+msgstr "Shop Now"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Natural Oud Oils"
+msgstr "Natural Oud Oils"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "{brand} banner"
+msgstr "{brand} banner"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Bakhoor"
+msgstr "Bakhoor"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Bakhoor products banner"
+msgstr "Bakhoor products banner"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Musk Oils"
+msgstr "Musk Oils"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Login failed"
+msgstr "Login failed"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/LoginPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Login"
+msgstr "Login"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Login to your {brand} account"
+msgstr "Login to your {brand} account"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Password"
+msgstr "Password"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Hide password"
+msgstr "Hide password"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Show password"
+msgstr "Show password"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Forgot password?"
+msgstr "Forgot password?"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Don't have an account?"
+msgstr "Don't have an account?"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Sign up"
+msgstr "Sign up"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/NdaPage.tsx
+msgid "NDA Request"
+msgstr "NDA Request"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+msgid "Company"
+msgstr "Company"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+msgid "Details"
+msgstr "Details"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Not Found"
+msgstr "Not Found"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Page not found — {brand}"
+msgstr "Page not found — {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Page Not Found"
+msgstr "Page Not Found"
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "The page you're looking for doesn't exist."
+msgstr "The page you're looking for doesn't exist."
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "Go Home"
+msgstr "Go Home"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Successful"
+msgstr "Payment Successful"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Successful!"
+msgstr "Payment Successful!"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Order ID"
+msgstr "Order ID"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Redirecting to orders page in"
+msgstr "Redirecting to orders page in"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "seconds"
+msgstr "seconds"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "View Orders"
+msgstr "View Orders"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Cancelled"
+msgstr "Payment Cancelled"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment was not completed. You can try again."
+msgstr "Payment was not completed. You can try again."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Back to Checkout"
+msgstr "Back to Checkout"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment Error"
+msgstr "Payment Error"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Something went wrong"
+msgstr "Something went wrong"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Please try again or contact us."
+msgstr "Please try again or contact us."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Failed to load product"
+msgstr "Failed to load product"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Product not found"
+msgstr "Product not found"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductPage.tsx
+msgid "Concentration"
+msgstr "Concentration"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductPage.tsx
+msgid "Volume"
+msgstr "Volume"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Size / Quantity"
+msgstr "Size / Quantity"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/ProductPage.tsx
+msgid "Out of Stock"
+msgstr "Out of Stock"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Added!"
+msgstr "Added!"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+#: src/pages/ServicesPage.tsx
+msgid "Add to Cart"
+msgstr "Add to Cart"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Added to cart"
+msgstr "Added to cart"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Link copied!"
+msgstr "Link copied!"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Share"
+msgstr "Share"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Trust badges"
+msgstr "Trust badges"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "You May Also Like"
+msgstr "You May Also Like"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load categories"
+msgstr "Failed to load categories"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load products"
+msgstr "Failed to load products"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Products"
+msgstr "Products"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait"
+msgstr "Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Search..."
+msgstr "Search..."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Category"
+msgstr "Category"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProductsPage.tsx
+msgid "All"
+msgstr "All"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Availability"
+msgstr "Availability"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "In Stock Only"
+msgstr "In Stock Only"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Price"
+msgstr "Price"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Min"
+msgstr "Min"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Max"
+msgstr "Max"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Sort"
+msgstr "Sort"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Newest"
+msgstr "Newest"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Price: Low to High"
+msgstr "Price: Low to High"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Price: High to Low"
+msgstr "Price: High to Low"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Clear All"
+msgstr "Clear All"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "No products found"
+msgstr "No products found"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Load More"
+msgstr "Load More"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Failed to load orders"
+msgstr "Failed to load orders"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Delete this address?"
+msgstr "Delete this address?"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "My Profile"
+msgstr "My Profile"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Manage your orders, addresses, and account settings"
+msgstr "Manage your orders, addresses, and account settings"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Logout"
+msgstr "Logout"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Personal Info"
+msgstr "Personal Info"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Addresses"
+msgstr "Addresses"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Save"
+msgstr "Save"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "No addresses saved"
+msgstr "No addresses saved"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Default"
+msgstr "Default"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Block"
+msgstr "Block"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Bldg"
+msgstr "Bldg"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminReviews.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Delete"
+msgstr "Delete"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Order History"
+msgstr "Order History"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "No orders yet"
+msgstr "No orders yet"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Order"
+msgstr "Order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Cancel this order?"
+msgstr "Cancel this order?"
+
+#. js-lingui-explicit-id
+#: src/pages/ServicesPage.tsx
+msgid "Failed to load services"
+msgstr "Failed to load services"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/ServicesPage.tsx
+msgid "Services"
+msgstr "Services"
+
+#. js-lingui-explicit-id
+#: src/pages/ServicesPage.tsx
+msgid "Professional perfume compliance and certification services in Kuwait"
+msgstr "Professional perfume compliance and certification services in Kuwait"
+
+#. js-lingui-explicit-id
+#: src/pages/ServicesPage.tsx
+msgid "Professional compliance and certification services for perfume brands. Get allergen reports, safety sheets, IFRA certificates, and more."
+msgstr "Professional compliance and certification services for perfume brands. Get allergen reports, safety sheets, IFRA certificates, and more."
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Passwords do not match"
+msgstr "Passwords do not match"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Signup failed"
+msgstr "Signup failed"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Sign Up"
+msgstr "Sign Up"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Create an account at {brand}"
+msgstr "Create an account at {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Name (Arabic)"
+msgstr "Name (Arabic)"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Name (English)"
+msgstr "Name (English)"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Confirm Password"
+msgstr "Confirm Password"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Already have an account?"
+msgstr "Already have an account?"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/TermsPage.tsx
+msgid "Terms & Conditions"
+msgstr "Terms & Conditions"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Load failed"
+msgstr "Load failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Name (EN), Name (AR), and Slug are required"
+msgstr "Name (EN), Name (AR), and Slug are required"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Creation failed"
+msgstr "Creation failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Manage Categories"
+msgstr "Manage Categories"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Categories"
+msgstr "Categories"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Add Category"
+msgstr "Add Category"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Name (EN) *"
+msgstr "Name (EN) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Name (AR) *"
+msgstr "Name (AR) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Slug * (e.g. musk-oils)"
+msgstr "Slug * (e.g. musk-oils)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "No parent"
+msgstr "No parent"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Create"
+msgstr "Create"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "ID"
+msgstr "ID"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Name (EN)"
+msgstr "Name (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Name (AR)"
+msgstr "Name (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Slug"
+msgstr "Slug"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Parent"
+msgstr "Parent"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Actions"
+msgstr "Actions"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "—"
+msgstr "—"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Delete this category? Products in it will lose their category."
+msgstr "Delete this category? Products in it will lose their category."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Delete failed"
+msgstr "Delete failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Manage Coupons"
+msgstr "Manage Coupons"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Coupons"
+msgstr "Coupons"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Add Coupon"
+msgstr "Add Coupon"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Code (e.g. WELCOME10)"
+msgstr "Code (e.g. WELCOME10)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Percentage"
+msgstr "Percentage"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Fixed (fils)"
+msgstr "Fixed (fils)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Value"
+msgstr "Value"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Min order (fils)"
+msgstr "Min order (fils)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Usage limit (optional)"
+msgstr "Usage limit (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Expires at"
+msgstr "Expires at"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Create Coupon"
+msgstr "Create Coupon"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Code"
+msgstr "Code"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Type"
+msgstr "Type"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Min Order"
+msgstr "Min Order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Used"
+msgstr "Used"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Expires"
+msgstr "Expires"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Active"
+msgstr "Active"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Fixed"
+msgstr "Fixed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Inactive"
+msgstr "Inactive"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Delete this coupon?"
+msgstr "Delete this coupon?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Admin Dashboard"
+msgstr "Admin Dashboard"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Welcome"
+msgstr "Welcome"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Orders"
+msgstr "Orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Customers"
+msgstr "Customers"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Revenue"
+msgstr "Revenue"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Pending Orders"
+msgstr "Pending Orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Low Stock (<5)"
+msgstr "Low Stock (<5)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Avg Order Value"
+msgstr "Avg Order Value"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to load Instagram posts"
+msgstr "Failed to load Instagram posts"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Paste at least one valid Instagram post URL"
+msgstr "Paste at least one valid Instagram post URL"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to save Instagram posts"
+msgstr "Failed to save Instagram posts"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to delete post"
+msgstr "Failed to delete post"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Failed to update thumbnail"
+msgstr "Failed to update thumbnail"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Manage Instagram Feed"
+msgstr "Manage Instagram Feed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Instagram Feed"
+msgstr "Instagram Feed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Paste Instagram post URLs here (one per line, max 12)"
+msgstr "Paste Instagram post URLs here (one per line, max 12)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "e.g. https://www.instagram.com/p/ABC123/ — the system will fetch the thumbnail automatically"
+msgstr "e.g. https://www.instagram.com/p/ABC123/ — the system will fetch the thumbnail automatically"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Fetching..."
+msgstr "Fetching..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Fetch & Save"
+msgstr "Fetch & Save"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "New posts will be added to the top. Oldest posts removed if total exceeds 12."
+msgstr "New posts will be added to the top. Oldest posts removed if total exceeds 12."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Some URLs could not be fetched:"
+msgstr "Some URLs could not be fetched:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "No Instagram posts configured. Add URLs above to show your feed."
+msgstr "No Instagram posts configured. Add URLs above to show your feed."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Image URL"
+msgstr "Image URL"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+#: src/pages/admin/AdminInstagram.tsx
+msgid "View on Instagram"
+msgstr "View on Instagram"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Pending"
+msgstr "Pending"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Confirmed"
+msgstr "Confirmed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Processing"
+msgstr "Processing"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Shipped"
+msgstr "Shipped"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Delivered"
+msgstr "Delivered"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancelled"
+msgstr "Cancelled"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select a wholesale customer"
+msgstr "Select a wholesale customer"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Fill all products and quantities"
+msgstr "Fill all products and quantities"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Failed to create order"
+msgstr "Failed to create order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select a branch"
+msgstr "Select a branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch failed"
+msgstr "Dispatch failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Manage Orders"
+msgstr "Manage Orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Wholesale Order"
+msgstr "Wholesale Order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Create Wholesale Order"
+msgstr "Create Wholesale Order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select wholesale customer..."
+msgstr "Select wholesale customer..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Payment terms (optional)"
+msgstr "Payment terms (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Net 30"
+msgstr "Net 30"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Net 60"
+msgstr "Net 60"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select product..."
+msgstr "Select product..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Add item"
+msgstr "Add item"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Notes (optional)"
+msgstr "Notes (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Create Order"
+msgstr "Create Order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Paid"
+msgstr "Paid"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Unpaid"
+msgstr "Unpaid"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/AdminOrders.tsx
+msgid "Confirm"
+msgstr "Confirm"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Mark Paid"
+msgstr "Mark Paid"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Ship to:"
+msgstr "Ship to:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Items:"
+msgstr "Items:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch Delivery"
+msgstr "Dispatch Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select pickup branch..."
+msgstr "Select pickup branch..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatching..."
+msgstr "Dispatching..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch"
+msgstr "Dispatch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Unknown"
+msgstr "Unknown"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Branch"
+msgstr "Branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Fee"
+msgstr "Fee"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Tracking"
+msgstr "Tracking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancelling..."
+msgstr "Cancelling..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancel Delivery"
+msgstr "Cancel Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Retrying..."
+msgstr "Retrying..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Retry Delivery"
+msgstr "Retry Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "No orders found"
+msgstr "No orders found"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Mark this order as paid?"
+msgstr "Mark this order as paid?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Update failed"
+msgstr "Update failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU, Name (EN), and Name (AR) are required"
+msgstr "SKU, Name (EN), and Name (AR) are required"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Upload failed"
+msgstr "Upload failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Manage Products"
+msgstr "Manage Products"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Add Product"
+msgstr "Add Product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU *"
+msgstr "SKU *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Description (EN)"
+msgstr "Description (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Description (AR)"
+msgstr "Description (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Wholesale Price"
+msgstr "Wholesale Price"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Stock"
+msgstr "Stock"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "No category"
+msgstr "No category"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Tags (comma-separated)"
+msgstr "Tags (comma-separated)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Images (comma-separated filenames)"
+msgstr "Images (comma-separated filenames)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Uploading..."
+msgstr "Uploading..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Upload Images"
+msgstr "Upload Images"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "uploaded"
+msgstr "uploaded"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Featured"
+msgstr "Featured"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Create Product"
+msgstr "Create Product"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Search products..."
+msgstr "Search products..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU"
+msgstr "SKU"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Wholesale"
+msgstr "Wholesale"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Edit"
+msgstr "Edit"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Delete this product?"
+msgstr "Delete this product?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Failed to load reviews"
+msgstr "Failed to load reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Manage Reviews"
+msgstr "Manage Reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Reviews"
+msgstr "Reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "No reviews yet"
+msgstr "No reviews yet"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Product"
+msgstr "Product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "User"
+msgstr "User"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Rating"
+msgstr "Rating"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Comment"
+msgstr "Comment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Date"
+msgstr "Date"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Delete this review?"
+msgstr "Delete this review?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Failed to load users"
+msgstr "Failed to load users"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Manage Users"
+msgstr "Manage Users"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Users"
+msgstr "Users"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Role"
+msgstr "Role"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Joined"
+msgstr "Joined"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Admin"
+msgstr "Admin"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Customer"
+msgstr "Customer"
+
+#. js-lingui-explicit-id
+#: src/components/CustomerReviews.tsx
+msgid "What Our Customers Say"
+msgstr "What Our Customers Say"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+msgid "An unexpected error occurred. Please try refreshing the page."
+msgstr "An unexpected error occurred. Please try refreshing the page."
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+msgid "Refresh Page"
+msgstr "Refresh Page"
+
+#. js-lingui-explicit-id
+#: src/components/FAQ.tsx
+msgid "FAQ"
+msgstr "FAQ"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services."
+msgstr "We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services."
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Location"
+msgstr "Location"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
+msgstr "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Support"
+msgstr "Support"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "All rights reserved"
+msgstr "All rights reserved"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Oud Oil"
+msgstr "Oud Oil"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Musk"
+msgstr "Musk"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Flower Oils"
+msgstr "Flower Oils"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Menu"
+msgstr "Menu"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Are you sure you want to log out?"
+msgstr "Are you sure you want to log out?"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+msgid "Follow Us on Instagram"
+msgstr "Follow Us on Instagram"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+msgid "Follow us @albaharperfumes"
+msgstr "Follow us @albaharperfumes"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+msgid "View all on Instagram"
+msgstr "View all on Instagram"
+
+#. js-lingui-explicit-id
+#: src/components/Layout.tsx
+msgid "Skip to content"
+msgstr "Skip to content"
+
+#. js-lingui-explicit-id
+#: src/components/LocaleToggle.tsx
+msgid "Switch to English"
+msgstr "Switch to English"
+
+#. js-lingui-explicit-id
+#: src/components/LocaleToggle.tsx
+msgid "Switch to Arabic"
+msgstr "Switch to Arabic"
+
+#. js-lingui-explicit-id
+#: src/components/PageState.tsx
+msgid "Loading..."
+msgstr "Loading..."
+
+#. js-lingui-explicit-id
+#: src/components/PageState.tsx
+msgid "No data"
+msgstr "No data"
+
+#. js-lingui-explicit-id
+#: src/components/ProductImage.tsx
+msgid "Sold Out"
+msgstr "Sold Out"
+
+#. js-lingui-explicit-id
+#: src/components/ProductSection.tsx
+msgid "View All"
+msgstr "View All"
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "Perfume compliance services banner"
+msgstr "Perfume compliance services banner"
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "Own a perfume brand? Stay globally compliant, effortlessly."
+msgstr "Own a perfume brand? Stay globally compliant, effortlessly."
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "We don't just make perfumes — we help brands like yours meet global standards. Get allergen reports, safety sheets, IFRA certificates, and more in one place."
+msgstr "We don't just make perfumes — we help brands like yours meet global standards. Get allergen reports, safety sheets, IFRA certificates, and more in one place."
+
+#. js-lingui-explicit-id
+#: src/components/ServicesSection.tsx
+msgid "Explore Compliance Services"
+msgstr "Explore Compliance Services"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "Instagram"
+msgstr "Instagram"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "Facebook"
+msgstr "Facebook"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "Snapchat"
+msgstr "Snapchat"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+msgid "TikTok"
+msgstr "TikTok"
+
+#. js-lingui-explicit-id
+#: src/components/ThemeToggle.tsx
+msgid "Light Mode"
+msgstr "Light Mode"
+
+#. js-lingui-explicit-id
+#: src/components/ThemeToggle.tsx
+msgid "Dark Mode"
+msgstr "Dark Mode"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppButton.tsx
+msgid "Chat on WhatsApp"
+msgstr "Chat on WhatsApp"
+
+#. js-lingui-explicit-id
+#: src/components/WhyChooseUs.tsx
+msgid "Why Choose {brand}?"
+msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#~ msgid "Street and city are required"
+#~ msgstr "Street and city are required"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#~ msgid "Area"
+#~ msgstr "Area"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminInstagram.tsx
+#~ msgid "No thumbnail"
+#~ msgstr "No thumbnail"
