@@ -48,3 +48,5 @@ server/reset_test_user.ts
 openclaw/
 
 .env.example
+
+VPS-SETUP.md
