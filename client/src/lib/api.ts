@@ -282,10 +282,17 @@ export function updateAdminInstagramPostThumbnail(id: number, thumbnail_url: str
   }, signal)
 }
 
-export function dispatchDelivery(orderId: number, branchKey: string) {
+export function dispatchDelivery(orderId: number, branchKey?: string) {
   return fetchApi<{ delivery_id: string; tracking_url: string; fee: number; code: string }>(
     '/delivery/dispatch',
     { method: 'POST', body: JSON.stringify({ order_id: orderId, branch_key: branchKey }) }
+  )
+}
+
+export function setDeliveryBranch(orderId: number, branchKey: string) {
+  return fetchApi<{ branch_key: string }>(
+    `/admin/orders/${orderId}/branch`,
+    { method: 'PATCH', body: JSON.stringify({ branch_key: branchKey }) }
   )
 }
 

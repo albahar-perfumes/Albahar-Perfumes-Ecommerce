@@ -14,7 +14,7 @@ export function SignupPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const rawRedirect = searchParams.get('redirect')
-  const redirect = rawRedirect?.startsWith('/') && !rawRedirect.startsWith('
+  const redirect = rawRedirect?.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
   const [form, setForm] = useState({ email: '', password: '', confirmPassword: '', name_ar: '', name_en: '', phone: '' })
   const [error, setError] = useState('')
 

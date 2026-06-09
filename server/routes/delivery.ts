@@ -17,7 +17,8 @@ router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
     return
   }
 
-  if (!branch_key || !['fahad', 'qurain', 'bneid'].includes(branch_key)) {
+  const providedBranchKey = branch_key as string | undefined
+  if (providedBranchKey && !['fahad', 'qurain', 'bneid'].includes(providedBranchKey)) {
     res.status(400).json({ ok: false, error: 'branch_key must be fahad, qurain, or bneid' })
     return
   }
@@ -52,13 +53,19 @@ router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
     return
   }
 
+  const resolvedBranch = providedBranchKey || (order.delivery_branch as string | undefined)
+  if (!resolvedBranch || !['fahad', 'qurain', 'bneid'].includes(resolvedBranch)) {
+    res.status(400).json({ ok: false, error: 'No pickup branch selected — set delivery branch first' })
+    return
+  }
+
   const customerName = (order.name_en as string) || 'Unknown'
   const customerPhone = String(order.phone)
   const total = Number(order.total)
 
   const delivery = await createDelivery({
     orderId: order_id,
-    branchKey: branch_key as BranchKey,
+    branchKey: resolvedBranch as BranchKey,
     customerName,
     customerPhone,
     amount: total,
@@ -75,14 +82,14 @@ router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
     return
   }
 
-  const branch = getBranches().find((b) => b.key === branch_key)
+  const branch = getBranches().find((b) => b.key === resolvedBranch)
 
   db.prepare(
     'UPDATE orders SET delivery_id = ?, delivery_status = ?, delivery_tracking_url = ?, delivery_branch = ?, delivery_fee = ? WHERE id = ?'
-  ).run(delivery.id, delivery.status, delivery.trackingLink, branch?.name || branch_key, delivery.deliveryFee, order_id)
+  ).run(delivery.id, delivery.status, delivery.trackingLink, branch?.name || resolvedBranch, delivery.deliveryFee, order_id)
 
   void sendWhatsAppNotification(
-    `🚚 تم إرسال الطلب #${order_id} للتوصيل من فرع ${branch?.name || branch_key}\n` +
+    `🚚 تم إرسال الطلب #${order_id} للتوصيل من فرع ${branch?.name || resolvedBranch}\n` +
     `كود التوصيل: ${delivery.code}\n` +
     `رابط التتبع: ${delivery.trackingLink}`
   )

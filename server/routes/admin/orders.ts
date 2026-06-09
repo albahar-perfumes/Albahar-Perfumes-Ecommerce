@@ -6,9 +6,18 @@ import { enrichOrdersWithItems } from '../../lib/orders.js'
 
 const router = Router()
 
+const BRANCH_KEYS = ['fahad', 'qurain', 'bneid'] as const
+
 router.get('/orders', (req, res) => {
   const db = getDb()
   const { status, q } = req.query
+
+  db.prepare(`
+    UPDATE orders SET delivery_branch = 'qurain'
+    WHERE status = 'confirmed' AND upi_status = 'paid' AND delivery_id IS NULL AND delivery_branch IS NULL
+    AND datetime(created_at, '+24 hours') < datetime('now')
+  `).run()
+
   let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
@@ -139,6 +148,41 @@ router.patch('/orders/:id/pay', (req, res) => {
   }
   db.prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?").run(orderId)
   res.json({ ok: true, data: null })
+})
+
+router.patch('/orders/:id/branch', (req, res) => {
+  const db = getDb()
+  const orderId = Number(req.params.id)
+  const { branch_key } = req.body as { branch_key?: string }
+
+  if (!branch_key || !BRANCH_KEYS.includes(branch_key as typeof BRANCH_KEYS[number])) {
+    res.status(400).json({ ok: false, error: 'branch_key must be fahad, qurain, or bneid' })
+    return
+  }
+
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as Record<string, unknown> | undefined
+  if (!order) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+
+  if (order.status !== 'confirmed') {
+    res.status(400).json({ ok: false, error: 'Order must be confirmed before selecting branch' })
+    return
+  }
+
+  if (order.upi_status !== 'paid') {
+    res.status(400).json({ ok: false, error: 'Order must be paid before selecting branch' })
+    return
+  }
+
+  if (order.delivery_id) {
+    res.status(400).json({ ok: false, error: 'Delivery already dispatched' })
+    return
+  }
+
+  db.prepare('UPDATE orders SET delivery_branch = ? WHERE id = ?').run(branch_key, orderId)
+  res.json({ ok: true, data: { branch_key } })
 })
 
 export default router

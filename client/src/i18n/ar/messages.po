@@ -14,6 +14,36 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Failed to set branch"
+msgstr "فشل تحديد الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Pickup"
+msgstr "الاستلام من"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Change"
+msgstr "تغيير"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Saving..."
+msgstr "جارٍ الحفظ..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Set Branch"
+msgstr "تحديد الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "If no branch is selected, it defaults to Qurain in {hours}h"
+msgstr "إذا لم يتم تحديد فرع، سيتم تعيين القرين تلقائياً خلال {hours} ساعة"
+
+#. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/CartPage.tsx
 msgid "Cart"
@@ -818,6 +848,7 @@ msgstr "العناوين"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save"
@@ -1325,13 +1356,23 @@ msgstr "فشل إنشاء الطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch failed"
+msgstr "فشل الإرسال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Select a branch"
 msgstr "اختر فرعاً"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Dispatch failed"
-msgstr "فشل الإرسال"
+msgid "Cancel Delivery"
+msgstr "إلغاء التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Retry Delivery"
+msgstr "إعادة التوصيل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1426,11 +1467,6 @@ msgstr "إرسال الطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Select pickup branch..."
-msgstr "اختر فرع الاستلام..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Dispatching..."
 msgstr "جاري الإرسال..."
 
@@ -1438,6 +1474,11 @@ msgstr "جاري الإرسال..."
 #: src/pages/admin/AdminOrders.tsx
 msgid "Dispatch"
 msgstr "إرسال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select pickup branch..."
+msgstr "اختر فرع الاستلام..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1471,18 +1512,8 @@ msgstr "جاري الإلغاء..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Cancel Delivery"
-msgstr "إلغاء التوصيل"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Retrying..."
 msgstr "جاري إعادة المحاولة..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Retry Delivery"
-msgstr "إعادة التوصيل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

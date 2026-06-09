@@ -14,6 +14,36 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Failed to set branch"
+msgstr "Failed to set branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Pickup"
+msgstr "Pickup"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Change"
+msgstr "Change"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Saving..."
+msgstr "Saving..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Set Branch"
+msgstr "Set Branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "If no branch is selected, it defaults to Qurain in {hours}h"
+msgstr "If no branch is selected, it defaults to Qurain in {hours}h"
+
+#. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/CartPage.tsx
 msgid "Cart"
@@ -818,6 +848,7 @@ msgstr "Addresses"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save"
@@ -1325,13 +1356,23 @@ msgstr "Failed to create order"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Dispatch failed"
+msgstr "Dispatch failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Select a branch"
 msgstr "Select a branch"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Dispatch failed"
-msgstr "Dispatch failed"
+msgid "Cancel Delivery"
+msgstr "Cancel Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Retry Delivery"
+msgstr "Retry Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1426,11 +1467,6 @@ msgstr "Dispatch Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Select pickup branch..."
-msgstr "Select pickup branch..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Dispatching..."
 msgstr "Dispatching..."
 
@@ -1438,6 +1474,11 @@ msgstr "Dispatching..."
 #: src/pages/admin/AdminOrders.tsx
 msgid "Dispatch"
 msgstr "Dispatch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Select pickup branch..."
+msgstr "Select pickup branch..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1471,18 +1512,8 @@ msgstr "Cancelling..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Cancel Delivery"
-msgstr "Cancel Delivery"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Retrying..."
 msgstr "Retrying..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Retry Delivery"
-msgstr "Retry Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi, setDeliveryBranch } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { STATUS_COLORS, ORDER_STATUSES } from '../../lib/config'
@@ -41,6 +41,8 @@ export function AdminOrders() {
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
   const [selectedBranches, setSelectedBranches] = useState<Record<number, string>>({})
+  const [changingBranch, setChangingBranch] = useState<Record<number, boolean>>({})
+  const [savingBranch, setSavingBranch] = useState<number | null>(null)
   const [dispatching, setDispatching] = useState<number | null>(null)
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
   const [retryingDelivery, setRetryingDelivery] = useState<number | null>(null)
@@ -109,14 +111,9 @@ export function AdminOrders() {
   }
 
   function handleDispatch(orderId: number) {
-    const branchKey = selectedBranches[orderId]
-    if (!branchKey) {
-      setDispatchError((p) => ({ ...p, [orderId]: i18n.t('Select a branch') }))
-      return
-    }
     setDispatching(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    dispatchDelivery(orderId, branchKey).then(() => {
+    dispatchDelivery(orderId).then(() => {
       setDispatching(null)
       setSelectedBranches((p) => { const n = { ...p }; delete n[orderId]; return n })
       load()
@@ -124,6 +121,47 @@ export function AdminOrders() {
       setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Dispatch failed') }))
       setDispatching(null)
     })
+  }
+
+  function handleSetBranch(orderId: number) {
+    const branchKey = selectedBranches[orderId]
+    if (!branchKey) {
+      setDispatchError((p) => ({ ...p, [orderId]: i18n.t('Select a branch') }))
+      return
+    }
+    setSavingBranch(orderId)
+    setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
+    setDeliveryBranch(orderId, branchKey).then(() => {
+      setSavingBranch(null)
+      setSelectedBranches((p) => { const n = { ...p }; delete n[orderId]; return n })
+      load()
+    }).catch((e) => {
+      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Failed to set branch') }))
+      setSavingBranch(null)
+    })
+  }
+
+  function handleChangeBranch(orderId: number) {
+    setChangingBranch((p) => ({ ...p, [orderId]: true }))
+  }
+
+  function handleCancelChangeBranch(orderId: number) {
+    setChangingBranch((p) => { const n = { ...p }; delete n[orderId]; return n })
+    setSelectedBranches((p) => { const n = { ...p }; delete n[orderId]; return n })
+  }
+
+  function branchDisplayName(key: string): string {
+    switch (key) {
+      case 'fahad': return 'Fahad Al Ahmad'
+      case 'qurain': return 'Qurain'
+      case 'bneid': return 'Bneid Al Qar'
+      default: return key
+    }
+  }
+
+  function hoursSince(dateStr: string): number {
+    const created = new Date(dateStr + 'Z')
+    return Math.max(0, (Date.now() - created.getTime()) / 3600000)
   }
 
   function handleCancelDelivery(orderId: number) {
@@ -282,21 +320,59 @@ export function AdminOrders() {
             {order.status === 'confirmed' && order.upi_status === 'paid' && !order.delivery_id && (
               <div className="mt-3 pt-3 border-t border-border">
                 <p className="text-xs text-ink-dim mb-2 font-semibold">{i18n.t('Dispatch Delivery')}</p>
-                <div className="flex gap-2 items-end">
-                  <select
-                    value={selectedBranches[order.id] || ''}
-                    onChange={(e) => setSelectedBranches((p) => ({ ...p, [order.id]: e.target.value }))}
-                    className="px-3 py-2 rounded-lg border border-gray-200 bg-white dark:bg-surface-raised text-sm"
-                  >
-                    <option value="">{i18n.t('Select pickup branch...')}</option>
-                    <option value="fahad">Fahad Al Ahmad</option>
-                    <option value="qurain">Qurain</option>
-                    <option value="bneid">Bneid Al Qar</option>
-                  </select>
-                  <Button onClick={() => handleDispatch(order.id)} disabled={dispatching === order.id}>
-                    {dispatching === order.id ? (i18n.t('Dispatching...')) : (i18n.t('Dispatch'))}
-                  </Button>
-                </div>
+                {(order.delivery_branch && !changingBranch[order.id]) ? (
+                  <div className="flex gap-2 items-end flex-wrap">
+                    <span className="text-sm">
+                      <span className="text-ink-dim">{i18n.t('Pickup')}:</span>{' '}
+                      <span className="font-medium">{branchDisplayName(String(order.delivery_branch))}</span>
+                    </span>
+                    <Button onClick={() => handleChangeBranch(order.id)} variant="ghost">
+                      {i18n.t('Change')}
+                    </Button>
+                    <Button onClick={() => handleDispatch(order.id)} disabled={dispatching === order.id}>
+                      {dispatching === order.id ? (i18n.t('Dispatching...')) : (i18n.t('Dispatch'))}
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex gap-2 items-end">
+                      <select
+                        value={selectedBranches[order.id] || ''}
+                        onChange={(e) => setSelectedBranches((p) => ({ ...p, [order.id]: e.target.value }))}
+                        className="px-3 py-2 rounded-lg border border-gray-200 bg-white dark:bg-surface-raised text-sm"
+                      >
+                        <option value="">{i18n.t('Select pickup branch...')}</option>
+                        <option value="fahad">Fahad Al Ahmad</option>
+                        <option value="qurain">Qurain</option>
+                        <option value="bneid">Bneid Al Qar</option>
+                      </select>
+                      {changingBranch[order.id] ? (
+                        <>
+                          <Button onClick={() => handleSetBranch(order.id)} disabled={savingBranch === order.id}>
+                            {savingBranch === order.id ? (i18n.t('Saving...')) : (i18n.t('Save'))}
+                          </Button>
+                          <Button onClick={() => handleCancelChangeBranch(order.id)} variant="ghost">
+                            {i18n.t('Cancel')}
+                          </Button>
+                        </>
+                      ) : (
+                        <Button onClick={() => handleSetBranch(order.id)} disabled={savingBranch === order.id}>
+                          {savingBranch === order.id ? (i18n.t('Saving...')) : (i18n.t('Set Branch'))}
+                        </Button>
+                      )}
+                    </div>
+                    {(() => {
+                      const h = hoursSince(String(order.created_at))
+                      if (h < 24) {
+                        const remaining = Math.ceil(24 - h)
+                        if (remaining <= 24) {
+                          return <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{i18n.t('If no branch is selected, it defaults to Qurain in {hours}h', { hours: remaining })}</p>
+                        }
+                      }
+                      return null
+                    })()}
+                  </>
+                )}
                 {dispatchError[order.id] && <p className="text-xs text-destructive mt-1">{dispatchError[order.id]}</p>}
               </div>
             )}
