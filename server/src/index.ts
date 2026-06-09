@@ -49,9 +49,6 @@ if (isProduction) {
     REQUIRED_VARS.push('TOKEN_SECRET (must be a real random value, not a placeholder)')
   }
   if (!process.env.UPAYMENTS_API_KEY) REQUIRED_VARS.push('UPAYMENTS_API_KEY')
-  if (!process.env.UPAYMENTS_SECRET) REQUIRED_VARS.push('UPAYMENTS_SECRET')
-  if (!process.env.ARMADA_API_KEY) REQUIRED_VARS.push('ARMADA_API_KEY')
-  if (!process.env.ARMADA_API_SECRET) REQUIRED_VARS.push('ARMADA_API_SECRET')
   if (!process.env.ALLOWED_ORIGIN) REQUIRED_VARS.push('ALLOWED_ORIGIN')
   if (!process.env.SERVER_URL?.startsWith('https://albaharperfumes')) {
     REQUIRED_VARS.push('SERVER_URL (must start with https://albaharperfumes)')
@@ -62,6 +59,9 @@ if (isProduction) {
   }
   if (!process.env.UPAYMENTS_SECRET) {
     console.warn('⚠️  UPAYMENTS_SECRET not set. Webhook verification may fail.')
+  }
+  if (!process.env.ARMADA_API_KEY || !process.env.ARMADA_API_SECRET) {
+    console.warn('⚠️  ARMADA_API_KEY/SECRET not set. Delivery dispatch will be skipped.')
   }
 }
 
