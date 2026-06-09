@@ -11,7 +11,7 @@ const config: LinguiConfig = {
     },
   ],
   format: formatter({ lineNumbers: false }),
-  compileNamespace: "es",
+  compileNamespace: "ts",
 }
 
 export default config

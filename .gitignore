@@ -12,8 +12,7 @@ build/
 server.log
 
 # LinguiJS compiled catalogs
-client/src/i18n/**/messages.mjs
-client/src/i18n/**/messages.d.ts
+client/src/i18n/**/messages.ts
 
 # Boilerplate files
 client/README.md
