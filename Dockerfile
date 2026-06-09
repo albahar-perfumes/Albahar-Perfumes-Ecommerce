@@ -6,7 +6,7 @@ WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY client/ ./
-RUN npm run build
+RUN npx lingui compile && npm run build
 
 FROM node:22-alpine AS server
 RUN apk add --no-cache python3 make g++
