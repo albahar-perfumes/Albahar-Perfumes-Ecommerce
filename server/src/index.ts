@@ -170,10 +170,10 @@ app.use('/api', deliveryRoutes)
 if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
   app.use(express.static(clientDist))
-  app.all('/api/*', (_req, res) => {
+  app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
   })
-  app.get('*', (_req, res) => {
+  app.get('/{*path}', (_req, res) => {
     res.sendFile(join(clientDist, 'index.html'))
   })
 }
