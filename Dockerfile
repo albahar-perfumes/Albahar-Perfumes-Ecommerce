@@ -15,6 +15,7 @@ COPY server/package.json server/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY server/ ./
 RUN npm run build
+RUN cp db/schema.sql dist/db/schema.sql
 COPY --from=client-builder /app/client/dist ./client/dist
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node
