@@ -26,7 +26,6 @@ export default defineConfig({
       org: process.env.SENTRY_ORG || 'albaharperfumes',
       project: process.env.SENTRY_PROJECT || 'javascript',
       authToken: process.env.SENTRY_AUTH_TOKEN,
-      sourceMapsUploadOptions: { enabled: true },
       telemetry: false,
     }) : null,
   ].filter(Boolean),
