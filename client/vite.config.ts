@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import lingui from '@lingui/vite-plugin'
+import sentryVitePlugin from '@sentry/vite-plugin'
 
 export default defineConfig({
   plugins: [
@@ -20,7 +21,14 @@ export default defineConfig({
         })
       },
     },
-  ],
+    process.env.SENTRY_AUTH_TOKEN ? sentryVitePlugin({
+      org: process.env.SENTRY_ORG || 'albaharperfumes',
+      project: process.env.SENTRY_PROJECT || 'javascript',
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      sourceMapsUploadOptions: { enabled: true },
+      telemetry: false,
+    }) : null,
+  ].filter(Boolean),
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
