@@ -177,6 +177,12 @@ app.use('/api/instagram', instagramRoutes)
 app.use('/api', contactRoutes)
 app.use('/api', deliveryRoutes)
 
+if (process.env.SENTRY_DSN) {
+  app.get('/api/sentry-test', () => {
+    throw new Error('Sentry test error from server')
+  })
+}
+
 if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
   app.use(express.static(clientDist))
