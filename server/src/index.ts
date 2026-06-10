@@ -75,7 +75,19 @@ if (!process.env.TOKEN_SECRET) {
   console.warn('⚠️  TOKEN_SECRET not set. Generated random dev secret (not suitable for production).')
 }
 
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      connectSrc: ["'self'", 'https://*.ingest.de.sentry.io'],
+      imgSrc: ["'self'", 'data:'],
+      fontSrc: ["'self'"],
+    },
+  },
+}))
 app.use(morgan(isProduction ? 'combined' : 'dev'))
 app.use(cors({
   origin: process.env.ALLOWED_ORIGIN || true,
