@@ -19,6 +19,7 @@
     "@lingui/core": "^6.1.0",
     "@lingui/format-po": "^6.1.0",
     "@lingui/react": "^6.1.0",
+    "@sentry/react": "^10.57.0",
     "@tailwindcss/vite": "^4.3.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

@@ -5,6 +5,7 @@ services:
       args:
         VITE_DELIVERY_FEE: ${VITE_DELIVERY_FEE:-3}
         VITE_WHATSAPP_NUMBER: ${VITE_WHATSAPP_NUMBER:-965XXXXXXXX}
+        VITE_SENTRY_DSN: ${SENTRY_DSN:-}
     ports:
       - "127.0.0.1:3001:3001"
     environment:
@@ -25,6 +26,7 @@ services:
       - ARMADA_BRANCH_QURAIN=${ARMADA_BRANCH_QURAIN:-}
       - ARMADA_BRANCH_BNEID=${ARMADA_BRANCH_BNEID:-}
       - PORT=${PORT:-3001}
+      - SENTRY_DSN=${SENTRY_DSN:-}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

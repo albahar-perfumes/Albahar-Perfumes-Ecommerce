@@ -5,8 +5,18 @@ import { I18nProvider } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { messages as arMessages } from './i18n/ar/messages'
 import { messages as enMessages } from './i18n/en/messages'
+import * as Sentry from '@sentry/react'
 import './index.css'
 import App from './App'
+
+const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
+if (SENTRY_DSN) {
+  Sentry.init({
+    dsn: SENTRY_DSN,
+    integrations: [Sentry.browserTracingIntegration()],
+    tracesSampleRate: 0.1,
+  })
+}
 
 i18n.load('ar', arMessages)
 i18n.load('en', enMessages)
@@ -21,10 +31,12 @@ const root = document.getElementById('root')!
 
 createRoot(root).render(
   <StrictMode>
-    <HelmetProvider>
-      <I18nProvider i18n={i18n}>
-        <App />
-      </I18nProvider>
-    </HelmetProvider>
+    <Sentry.ErrorBoundary fallback={<p>Something went wrong</p>}>
+      <HelmetProvider>
+        <I18nProvider i18n={i18n}>
+          <App />
+        </I18nProvider>
+      </HelmetProvider>
+    </Sentry.ErrorBoundary>
   </StrictMode>,
 )

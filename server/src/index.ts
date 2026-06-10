@@ -2,6 +2,7 @@ import './env.js'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync } from 'node:fs'
+import * as Sentry from '@sentry/node'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -39,6 +40,14 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 3001
 const isProduction = process.env.NODE_ENV === 'production'
+
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: isProduction ? 'production' : 'development',
+    tracesSampleRate: isProduction ? 0.1 : 1.0,
+  })
+}
 
 const REQUIRED_VARS: string[] = []
 
@@ -178,8 +187,9 @@ if (isProduction) {
   })
 }
 
-app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error('Unhandled error:', err)
+Sentry.setupExpressErrorHandler(app)
+
+app.use((_err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   res.status(500).json({ ok: false, error: 'Internal server error' })
 })
 
