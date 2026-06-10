@@ -4,7 +4,8 @@ import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import lingui from '@lingui/vite-plugin'
-import sentryVitePlugin from '@sentry/vite-plugin'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
+import type { ViteDevServer } from 'vite'
 
 export default defineConfig({
   plugins: [
@@ -13,7 +14,7 @@ export default defineConfig({
     lingui(),
     {
       name: 'startup-message',
-      configureServer(server) {
+      configureServer(server: ViteDevServer) {
         server.httpServer?.once('listening', () => {
           setTimeout(() => {
             console.info('Frontend ready. Backend must be running on http://localhost:3001 — if you see API errors, check the server terminal.')
