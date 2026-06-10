@@ -1,5 +1,4 @@
 import './env.js'
-import './instrument.js'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync } from 'node:fs'
@@ -41,14 +40,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 3001
 const isProduction = process.env.NODE_ENV === 'production'
-
-if (process.env.SENTRY_DSN) {
-  Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    environment: isProduction ? 'production' : 'development',
-    tracesSampleRate: isProduction ? 0.1 : 1.0,
-  })
-}
 
 const REQUIRED_VARS: string[] = []
 

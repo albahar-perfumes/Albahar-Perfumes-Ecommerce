@@ -23,4 +23,4 @@ USER node
 
 ENV NODE_ENV=production
 EXPOSE 3001
-CMD ["node", "dist/src/index.js"]
+CMD ["node", "--import", "./dist/src/instrument.js", "dist/src/index.js"]
