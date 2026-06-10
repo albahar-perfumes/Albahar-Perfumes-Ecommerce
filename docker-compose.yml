@@ -6,7 +6,7 @@ services:
         VITE_DELIVERY_FEE: ${VITE_DELIVERY_FEE:-3}
         VITE_WHATSAPP_NUMBER: ${VITE_WHATSAPP_NUMBER:-965XXXXXXXX}
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     environment:
       - NODE_ENV=production
       - TOKEN_SECRET=${TOKEN_SECRET:?TOKEN_SECRET is required}
