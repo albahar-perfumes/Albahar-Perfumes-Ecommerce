@@ -1,5 +1,5 @@
-import './instrument.js'
 import './env.js'
+import './instrument.js'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync } from 'node:fs'
