@@ -205,8 +205,7 @@ app.use((_err: Error, _req: express.Request, res: express.Response, _next: expre
 })
 
 const server = app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`)
-  console.info('Backend ready. Frontend dev server should be running on http://localhost:5173')
+  console.log(`Server running on port ${PORT} (${isProduction ? 'production' : 'development'})`)
 })
 
 function gracefulShutdown() {
