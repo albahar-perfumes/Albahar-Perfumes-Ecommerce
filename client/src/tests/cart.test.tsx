@@ -11,6 +11,8 @@ const testProduct = {
   description_ar: '',
   description_en: '',
   price: 2500,
+  wholesale_price: null,
+  stock: 10,
   images: '[]',
   featured: 0,
   tags: null,
