@@ -52,6 +52,7 @@ AGENTS.md
 # Design / planning docs (not needed at runtime)
 DESIGN.md
 sku-english-titles.md
+README.md
 
 .env.example
 
