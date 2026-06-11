@@ -23,6 +23,8 @@ export interface Product {
   tags: string | null
   concentration: string | null
   volume: string | null
+  wholesale_price: number | null
+  stock: number
   images: string | null
   slug: string
   origin: string | null
