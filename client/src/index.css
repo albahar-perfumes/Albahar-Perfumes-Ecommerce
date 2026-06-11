@@ -5,7 +5,7 @@
 @theme {
   --color-ink: #1C1A18;
   --color-ink-muted: #605A53;
-  --color-ink-dim: #88817A;
+  --color-ink-dim: #6b655e;
   --color-bg: #FFFFFF;
   --color-nav-bg: #F5F2ED;
   --color-surface: #E8E3DC;
@@ -37,7 +37,7 @@
 .dark {
   --color-ink: #EDE8E0;
   --color-ink-muted: #B8B0A8;
-  --color-ink-dim: #8A8480;
+  --color-ink-dim: #9C958D;
   --color-bg: #1A1816;
   --color-nav-bg: #1A1816;
   --color-surface: #252220;

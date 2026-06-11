@@ -47,6 +47,11 @@ server/reset_test_user.ts
 # AI tooling
 .opencode/
 openclaw/
+AGENTS.md
+
+# Design / planning docs (not needed at runtime)
+DESIGN.md
+sku-english-titles.md
 
 .env.example
 

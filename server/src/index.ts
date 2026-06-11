@@ -35,6 +35,7 @@ import paymentRefundRoutes from '../routes/payments/refund.js'
 import instagramRoutes from '../routes/instagram.js'
 import contactRoutes from '../routes/contact.js'
 import deliveryRoutes from '../routes/delivery.js'
+import sitemapRoutes from '../routes/sitemap.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -88,6 +89,10 @@ app.use(helmet({
     },
   },
 }))
+app.use((_req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()')
+  next()
+})
 app.use(morgan(isProduction ? 'combined' : 'dev'))
 app.use(cors({
   origin: process.env.ALLOWED_ORIGIN || true,
@@ -151,6 +156,8 @@ try {
   process.exit(1)
 }
 app.use(express.static(publicDir))
+
+app.use('/sitemap.xml', sitemapRoutes)
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true })

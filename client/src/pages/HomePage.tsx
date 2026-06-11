@@ -36,15 +36,18 @@ export function HomePage() {
 
   return (
     <div>
-      <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} />
+        <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}/imgs/hero-main.webp`} />
       <section className="relative">
         <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent z-10 pointer-events-none" />
-        <img
-          src="/imgs/hero-main.png"
-          alt={ALBAHAR_BRAND}
-          className="w-full h-[500px] md:h-[750px] object-cover"
-          loading="eager"
-        />
+        <picture>
+          <source srcSet="/imgs/hero-main.webp" type="image/webp" />
+          <img
+            src="/imgs/hero-main.png"
+            alt={ALBAHAR_BRAND}
+            className="w-full h-[500px] md:h-[750px] object-cover"
+            loading="eager"
+          />
+        </picture>
         <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
           <div className="text-center text-white">
             <h1 className="text-4xl md:text-5xl font-display font-normal tracking-tight mb-4 animate-fade-in-up">{ALBAHAR_BRAND}</h1>

@@ -5,7 +5,7 @@ import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import type { Product, Variant } from '../lib/types'
-import { getProductImages } from '../lib/images'
+import { getProductImages, getFirstImage } from '../lib/images'
 import { Button } from '../components/Button'
 import { ProductCard } from '../components/ProductCard'
 import { PageState } from '../components/PageState'
@@ -82,17 +82,41 @@ export function ProductPage() {
 
   const displayPrice = selectedVariant?.price ?? product.price
   const images = getProductImages(product.images)
+  const firstImage = getFirstImage(product.images)
+  const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
+  const productImageUrl = firstImage ? `${siteUrl}${firstImage}` : undefined
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      <Seo title={locale === 'ar' ? product.name_ar : product.name_en} description={(locale === 'ar' ? product.description_ar : product.description_en)?.slice(0, 160)} />
+      <Seo
+        title={locale === 'ar' ? product.name_ar : product.name_en}
+        description={(locale === 'ar' ? product.description_ar : product.description_en)?.slice(0, 160)}
+        image={productImageUrl}
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "Product",
+          "name": locale === 'ar' ? product.name_ar : product.name_en,
+          "description": (locale === 'ar' ? product.description_ar : product.description_en)?.slice(0, 300),
+          "image": productImageUrl,
+          "brand": { "@type": "Brand", "name": "Al Bahar Perfumes" },
+          "offers": {
+            "@type": "Offer",
+            "price": displayPrice.toFixed(3),
+            "priceCurrency": "KWD",
+            "availability": product.in_stock
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
+            "url": `${siteUrl}/products/${product.slug}`,
+          },
+        }}
+      />
       <div className="grid md:grid-cols-2 gap-8">
         <div>
           <div className="aspect-square bg-surface rounded-md overflow-hidden mb-3">
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
                 <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" />
-                {product.stock === 0 && (
+                {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
                     <span className="bg-black/60 text-white text-[10px] font-bold tracking-[0.15em] px-3 py-1 rounded-full select-none uppercase">
                       SOLD OUT
@@ -175,24 +199,24 @@ export function ProductPage() {
             {locale === 'ar' ? product.description_ar : product.description_en}
           </div>
           <div className="flex items-center gap-4 mb-6">
-            <div className={`flex items-center border border-border rounded-lg overflow-hidden ${product.stock === 0 ? 'opacity-40' : ''}`}>
+            <div className={`flex items-center border border-border rounded-lg overflow-hidden ${!product.in_stock ? 'opacity-40' : ''}`}>
               <button
                 type="button"
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
                 className="px-3 py-2 text-lg hover:bg-surface transition-colors"
-                disabled={product.stock === 0}
+                disabled={!product.in_stock}
                 aria-label={i18n.t('Decrease quantity')}
               >−</button>
-              <span className="px-4 py-2 min-w-[40px] text-center font-medium">{product.stock === 0 ? 0 : quantity}</span>
+              <span className="px-4 py-2 min-w-[40px] text-center font-medium">{!product.in_stock ? 0 : quantity}</span>
               <button
                 type="button"
-                onClick={() => setQuantity(q => Math.min(product.stock, q + 1))}
+                onClick={() => setQuantity(q => q + 1)}
                 className="px-3 py-2 text-lg hover:bg-surface transition-colors"
-                disabled={product.stock === 0}
+                disabled={!product.in_stock}
                 aria-label={i18n.t('Increase quantity')}
               >+</button>
             </div>
-            {product.stock === 0 ? (
+            {!product.in_stock ? (
               <Button type="button" disabled>
                 {i18n.t('Out of Stock')}
               </Button>
@@ -236,12 +260,15 @@ export function ProductPage() {
             </button>
           </div>
           <div className="border-t border-border pt-6">
-            <img
-              src="/imgs/trust-badges.png"
-              alt={i18n.t('Trust badges')}
-              className="max-w-[340px] h-auto"
-              loading="lazy"
-            />
+            <picture>
+              <source srcSet="/imgs/trust-badges.webp" type="image/webp" />
+              <img
+                src="/imgs/trust-badges.png"
+                alt={i18n.t('Trust badges')}
+                className="max-w-[340px] h-auto"
+                loading="lazy"
+              />
+            </picture>
           </div>
         </div>
       </div>

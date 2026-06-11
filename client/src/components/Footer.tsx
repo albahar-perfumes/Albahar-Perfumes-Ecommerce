@@ -11,7 +11,10 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 py-12">
         <div className="grid md:grid-cols-4 gap-8">
           <div>
-            <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 mb-4" />
+            <picture>
+              <source srcSet="/imgs/footer-logo.webp" type="image/webp" />
+              <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 mb-4" />
+            </picture>
             <p className="text-sm text-ink-muted leading-relaxed">
               {i18n.t('We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services.')}
             </p>

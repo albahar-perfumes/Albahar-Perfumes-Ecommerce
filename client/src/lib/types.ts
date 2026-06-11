@@ -18,17 +18,16 @@ export interface Product {
   description_ar: string
   description_en: string
   price: number
-  wholesale_price: number | null
   compare_at_price: number | null
   category_id: number | null
   tags: string | null
   concentration: string | null
   volume: string | null
-  stock: number
   images: string | null
   slug: string
   origin: string | null
   featured: number
+  in_stock: boolean
   created_at: string
   updated_at: string
 }
@@ -47,7 +46,6 @@ export interface Variant {
   name_ar: string
   name_en: string
   price: number | null
-  stock: number
   sku: string
 }
 

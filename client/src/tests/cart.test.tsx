@@ -11,7 +11,6 @@ const testProduct = {
   description_ar: '',
   description_en: '',
   price: 2500,
-  stock: 10,
   images: '[]',
   featured: 0,
   tags: null,
@@ -19,9 +18,9 @@ const testProduct = {
   volume: null,
   category_id: null,
   compare_at_price: null,
-  wholesale_price: null,
   slug: 'test-product',
   origin: null,
+  in_stock: true,
   created_at: '',
   updated_at: '',
 }
@@ -32,7 +31,6 @@ const testProduct2 = {
   sku: 'TST-002',
   name_en: 'Test Product 2',
   price: 1000,
-  stock: 5,
 }
 
 const testVariant = {
@@ -41,7 +39,6 @@ const testVariant = {
   name_ar: 'صغير',
   name_en: 'Small',
   price: 2000,
-  stock: 3,
   sku: 'TST-001-S',
 }
 
@@ -76,18 +73,10 @@ describe('CartContext', () => {
     expect(result.current.items[0].quantity).toBe(3)
   })
 
-  it('rejects adding beyond available stock', () => {
+  it('increments quantity beyond any amount (server validates stock)', () => {
     const { result } = renderHook(() => useCart(), { wrapper })
-    act(() => { result.current.addItem(testProduct, undefined, 8) })
-    act(() => { result.current.addItem(testProduct, undefined, 5) })
-    expect(result.current.items[0].quantity).toBe(8)
-  })
-
-  it('handles variant stock limits', () => {
-    const { result } = renderHook(() => useCart(), { wrapper })
-    act(() => { result.current.addItem(testProduct, testVariant, 3) })
-    act(() => { result.current.addItem(testProduct, testVariant, 1) })
-    expect(result.current.items[0].quantity).toBe(3)
+    act(() => { result.current.addItem(testProduct, undefined, 999) })
+    expect(result.current.items[0].quantity).toBe(999)
   })
 
   it('clears the cart', () => {

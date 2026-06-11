@@ -14,11 +14,13 @@ router.post('/checkout', requireAuth, async (req, res) => {
     res.status(400).json({ ok: false, error: 'Items required' })
     return
   }
+  const sanitizedItems: Array<{ product_id: number; variant_id?: number; quantity: number }> = []
   for (const item of items) {
     if (typeof item.quantity !== 'number' || item.quantity < 1 || typeof item.product_id !== 'number') {
       res.status(400).json({ ok: false, error: 'Invalid item data' })
       return
     }
+    sanitizedItems.push({ product_id: item.product_id, quantity: item.quantity, ...(item.variant_id ? { variant_id: item.variant_id } : {}) })
   }
 
   if (!UPAY_API_KEY) {
@@ -47,7 +49,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
 
   let orderId: number | undefined
   try {
-    const result = createOrder({ userId: req.user!.id, items, couponCode: coupon_code, notes, addressId: address_id })
+    const result = createOrder({ userId: req.user!.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId: address_id })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'

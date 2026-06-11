@@ -20,16 +20,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback(
     (product: Product, variant?: Variant, quantity = 1) => {
       if (quantity < 1) return
-      const available = variant ? variant.stock : product.stock
       setItems((prev) => {
         const key = cartKey(product.id, variant?.id)
         const existing = prev.find((i) => cartKey(i.product.id, i.variant?.id) === key)
-        const nextQty = (existing?.quantity ?? 0) + quantity
-        if (nextQty > available) return prev
         if (existing) {
           return prev.map((i) =>
             cartKey(i.product.id, i.variant?.id) === key
-              ? { ...i, quantity: nextQty }
+              ? { ...i, quantity: i.quantity + quantity }
               : i
           )
         }

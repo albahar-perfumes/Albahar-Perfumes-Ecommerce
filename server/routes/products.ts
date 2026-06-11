@@ -4,6 +4,11 @@ import { sanitizeSearchQuery } from '../lib/search.js'
 
 const router = Router()
 
+function sanitizeProduct(p: Record<string, unknown>) {
+  const { wholesale_price, stock, ...rest } = p
+  return { ...rest, in_stock: (stock as number) > 0 }
+}
+
 router.get('/', (req, res) => {
   const { q, category, category_slug, min_price, max_price, sort, limit, offset } = req.query
   const db = getDb()
@@ -84,7 +89,7 @@ router.get('/', (req, res) => {
       sql += ' ORDER BY id DESC'
   }
 
-  const pageSize = limit ? Math.min(Math.max(Number(limit), 1), 100) : 50
+  const pageSize = limit ? Math.min(Math.max(Number(limit), 1), 100) : 20
   const pageOffset = offset ? Math.max(Number(offset), 0) : 0
   sql += ' LIMIT ? OFFSET ?'
   params.push(pageSize, pageOffset)
@@ -100,13 +105,13 @@ router.get('/', (req, res) => {
     return
   }
 
-  res.json({ ok: true, data: products, total })
+  res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct), total })
 })
 
 router.get('/featured', (_req, res) => {
   const db = getDb()
   const products = db.prepare('SELECT * FROM products WHERE featured = 1').all()
-  res.json({ ok: true, data: products })
+  res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
 })
 
 router.get('/:slug', (req, res) => {
@@ -118,8 +123,13 @@ router.get('/:slug', (req, res) => {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  res.json({ ok: true, data: product })
+  res.json({ ok: true, data: sanitizeProduct(product as Record<string, unknown>) })
 })
+
+function sanitizeVariant(v: Record<string, unknown>) {
+  const { stock, ...rest } = v
+  return rest
+}
 
 router.get('/:slug/variants', (req, res) => {
   const db = getDb()
@@ -133,7 +143,7 @@ router.get('/:slug/variants', (req, res) => {
   const variants = db
     .prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC')
     .all((product as any).id)
-  res.json({ ok: true, data: variants })
+  res.json({ ok: true, data: (variants as Record<string, unknown>[]).map(sanitizeVariant) })
 })
 
 export default router
