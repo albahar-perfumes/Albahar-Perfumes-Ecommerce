@@ -8,7 +8,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
 import rateLimit from 'express-rate-limit'
-import { initializeDb, closeDb } from '../db/index.js'
+import { initializeDb, closeDb, getDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { requireAdmin } from '../middleware/auth.js'
@@ -187,8 +187,46 @@ app.use('/api/instagram', instagramRoutes)
 app.use('/api', contactRoutes)
 app.use('/api', deliveryRoutes)
 
+const BOT_RE = /bot|facebook|whatsapp|twitter|telegram|linkedin|slack|discord|skype|pinterest|embed|curl|wget|fetch/i
+const SITE_URL = process.env.SITE_URL || 'https://albaharperfumes.com'
+
+function botSocialPreview(req: express.Request, res: express.Response, next: express.NextFunction) {
+  if (!BOT_RE.test(req.headers['user-agent'] || '')) return next()
+  const match = req.path.match(/^\/products\/(.+)$/)
+  if (!match) return next()
+  try {
+    const db = getDb()
+    const product = db.prepare('SELECT * FROM products WHERE slug = ?').get(match[1]) as Record<string, unknown> | undefined
+    if (!product) return next()
+    let ogImage = ''
+    const images = product.images as string | null
+    if (images) {
+      try {
+        const parsed = JSON.parse(images) as string[]
+        if (parsed.length > 0) ogImage = `${SITE_URL}/imgs/${parsed[0]}`
+      } catch {  }
+    }
+    const nameAr = (product.name_ar as string) || ''
+    const nameEn = (product.name_en as string) || ''
+    const descAr = ((product.description_ar as string) || '').slice(0, 200)
+    const descEn = ((product.description_en as string) || '').slice(0, 200)
+    const uaLocale = (req.headers['user-agent'] || '').includes('ar') ? 'ar' : 'en'
+    const name = uaLocale === 'ar' && nameAr ? nameAr : nameEn
+    const desc = uaLocale === 'ar' && descAr ? descAr : descEn
+    const title = `${name} — Al Bahar Perfumes`
+    const html = `<!doctype html><html><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(desc)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(desc)}">${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escapeHtml(ogImage)}">` : ''}<meta property="og:type" content="product"><meta property="og:url" content="${SITE_URL}/products/${escapeHtml(match[1])}"><meta property="og:site_name" content="Al Bahar Perfumes"><link rel="canonical" href="${SITE_URL}/products/${escapeHtml(match[1])}"><meta name="robots" content="index,follow"></head><body><h1>${escapeHtml(name)}</h1><p>${escapeHtml(desc)}</p></body></html>`
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.send(html)
+  } catch { next() }
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
 if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
+  app.use(botSocialPreview)
   app.use(express.static(clientDist))
   app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
