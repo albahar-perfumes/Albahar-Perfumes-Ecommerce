@@ -88,7 +88,7 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
         area: params.address.area,
         block: params.address.block,
         street: params.address.street,
-        building: params.address.building || '',
+        building: params.address.building || 'N/A',
       }
     : {
         contact_name: params.customerName,
@@ -197,7 +197,7 @@ export async function estimateFee(params: {
         area: params.address.area,
         block: params.address.block,
         street: params.address.street,
-        building: params.address.building || '',
+        building: params.address.building || 'N/A',
       }
     : {
         contact_name: 'Customer',
@@ -226,7 +226,8 @@ export async function estimateFee(params: {
       signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) {
-      console.error('Armada estimate failed:', res.status, await res.text())
+      const errText = await res.text()
+      console.error('Armada estimate failed:', res.status, errText)
       return null
     }
     const json = (await res.json()) as { deliveryFee?: number }
