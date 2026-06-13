@@ -189,28 +189,67 @@ export async function estimateFee(params: {
   const cached = getCachedEstimate(cacheKey)
   if (cached !== null) return cached
 
-  const hasKuwaitAddress = params.address.area && params.address.block && params.address.street
-  const destination = hasKuwaitAddress
-    ? {
-        contact_name: 'Customer',
-        contact_phone: '+96500000000',
-        area: params.address.area,
-        block: params.address.block,
-        street: params.address.street,
-        building: params.address.building || 'N/A',
-      }
-    : {
-        contact_name: 'Customer',
-        contact_phone: '+96500000000',
-        latitude: params.address.latitude || 29.3759,
-        longitude: params.address.longitude || 47.9774,
-        first_line: [params.address.area, params.address.street].filter(Boolean).join(', '),
-      }
+  const CENTER_KUWAIT = { lat: 29.369, lng: 47.985 }
+
+  const AREA_COORDS: Record<string, { lat: number; lng: number }> = {
+    salmiya: { lat: 29.339, lng: 48.076 },
+    salwa: { lat: 29.296, lng: 48.080 },
+    hawally: { lat: 29.330, lng: 48.030 },
+    jabriya: { lat: 29.257, lng: 48.000 },
+    bayan: { lat: 29.304, lng: 48.040 },
+    mishref: { lat: 29.267, lng: 48.060 },
+    surra: { lat: 29.283, lng: 48.000 },
+    faiha: { lat: 29.314, lng: 48.010 },
+    shamiya: { lat: 29.347, lng: 47.960 },
+    qadsiya: { lat: 29.300, lng: 47.970 },
+    dasma: { lat: 29.317, lng: 47.993 },
+    dasman: { lat: 29.369, lng: 47.988 },
+    sharq: { lat: 29.375, lng: 47.975 },
+    'kuwait city': { lat: 29.369, lng: 47.978 },
+    fahaheel: { lat: 29.083, lng: 48.130 },
+    mangaf: { lat: 29.100, lng: 48.140 },
+    'abu hulifa': { lat: 29.129, lng: 48.118 },
+    fintas: { lat: 29.172, lng: 48.118 },
+    mahboula: { lat: 29.144, lng: 48.118 },
+    egaila: { lat: 29.153, lng: 48.084 },
+    ardhiya: { lat: 29.298, lng: 47.945 },
+    rai: { lat: 29.315, lng: 47.921 },
+    dajeej: { lat: 29.378, lng: 47.958 },
+    farwaniya: { lat: 29.283, lng: 47.935 },
+    kheitan: { lat: 29.285, lng: 47.927 },
+    'abdullah al mubarak': { lat: 29.244, lng: 48.100 },
+    'sabah al salem': { lat: 29.257, lng: 48.040 },
+    nuzha: { lat: 29.318, lng: 47.983 },
+    qurtuba: { lat: 29.263, lng: 47.970 },
+    rabia: { lat: 29.278, lng: 47.888 },
+    yarmouk: { lat: 29.255, lng: 47.978 },
+    khaldiya: { lat: 29.332, lng: 47.955 },
+    kaifan: { lat: 29.334, lng: 47.970 },
+    mansouriya: { lat: 29.343, lng: 47.979 },
+    'bneid al qar': { lat: 29.373, lng: 47.999 },
+    qurain: { lat: 29.200, lng: 48.067 },
+    'fahad al ahmad': { lat: 29.125, lng: 48.110 },
+    khaitan: { lat: 29.285, lng: 47.927 },
+    andalus: { lat: 29.233, lng: 47.960 },
+    taima: { lat: 29.225, lng: 47.935 },
+    rihab: { lat: 29.258, lng: 47.930 },
+  }
+
+  const areaName = (params.address.area || '').toLowerCase().trim()
+  const coords = AREA_COORDS[areaName] || CENTER_KUWAIT
+
+  const destination = {
+    contact_name: 'Customer',
+    contact_phone: '+96500000000',
+    latitude: params.address.latitude || coords.lat,
+    longitude: params.address.longitude || coords.lng,
+    first_line: [params.address.area, params.address.block, params.address.street].filter(Boolean).join(', '),
+  }
 
   const bodyObj = {
     origin_format: 'branch_format',
     origin: { branch_id: branchId },
-    destination_format: hasKuwaitAddress ? 'kuwait_format' : 'location_format',
+    destination_format: 'location_format',
     destination,
   }
 
