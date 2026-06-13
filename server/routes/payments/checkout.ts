@@ -4,6 +4,7 @@ import { requireAuth } from '../../middleware/auth.js'
 import { createOrder } from '../../lib/createOrder.js'
 import { UPAY_API_KEY, SERVER_URL, signOrderId, upayCharge } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
+import { estimateFee } from '../../lib/armada.js'
 
 const router = Router()
 
@@ -47,9 +48,23 @@ router.post('/checkout', requireAuth, async (req, res) => {
     }
   }
 
+  const fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, req.user!.id) as Record<string, unknown> | undefined
+  let actualDeliveryFee = Number(process.env.DELIVERY_FEE) || 3
+  if (fullAddr) {
+    const estimated = await estimateFee({
+      address: {
+        area: fullAddr.area as string,
+        block: fullAddr.block as string,
+        street: fullAddr.street as string,
+        building: fullAddr.building as string,
+      },
+    })
+    if (estimated !== null) actualDeliveryFee = estimated
+  }
+
   let orderId: number | undefined
   try {
-    const result = createOrder({ userId: req.user!.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId: address_id })
+    const result = createOrder({ userId: req.user!.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId: address_id, shippingFee: actualDeliveryFee })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'

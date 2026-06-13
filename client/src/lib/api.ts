@@ -144,6 +144,10 @@ export function deleteAddress(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/addresses/${id}`, { method: 'DELETE' }, signal)
 }
 
+export function estimateDeliveryFee(addressId: number, branchKey?: string, signal?: AbortSignal) {
+  return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify({ address_id: addressId, branch_key: branchKey }) }, signal)
+}
+
 export function getReviews(productId?: number, signal?: AbortSignal) {
   const qs = productId ? `?product_id=${productId}` : ''
   return fetchApi<Review[]>(`/reviews${qs}`, undefined, signal)

@@ -118,6 +118,7 @@ export function ProfilePage() {
               <Input type="text" placeholder={i18n.t('City *')} value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} />
               <Input type="text" placeholder={i18n.t('Area *')} value={addrForm.area} onChange={(e) => setAddrForm({ ...addrForm, area: e.target.value })} />
               <Input type="text" placeholder={i18n.t('Block *')} value={addrForm.block} onChange={(e) => setAddrForm({ ...addrForm, block: e.target.value })} />
+              <p className="text-xs text-ink-dim -mt-2">{i18n.t('Block and street help us calculate your exact delivery fee')}</p>
               <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} />
               {addrError && <p className="text-destructive text-sm">{addrError}</p>}
               <Button onClick={saveAddress} disabled={saving}>{i18n.t('Save')}</Button>

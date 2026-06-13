@@ -188,7 +188,7 @@ app.use('/api', contactRoutes)
 app.use('/api', deliveryRoutes)
 
 const BOT_RE = /bot|facebook|whatsapp|twitter|telegram|linkedin|slack|discord|skype|pinterest|embed|curl|wget|fetch/i
-const SITE_URL = process.env.SITE_URL || 'https://albaharperfumes.com'
+const SITE_URL = process.env.SERVER_URL || 'https://albaharperfumes.com'
 
 function botSocialPreview(req: express.Request, res: express.Response, next: express.NextFunction) {
   if (!BOT_RE.test(req.headers['user-agent'] || '')) return next()

@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
-import { requireAdmin } from '../middleware/auth.js'
-import { createDelivery, cancelDelivery, retryDelivery, getBranches, getDelivery } from '../lib/armada.js'
+import { requireAdmin, requireAuth } from '../middleware/auth.js'
+import { createDelivery, cancelDelivery, retryDelivery, getBranches, getDelivery, estimateFee } from '../lib/armada.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
 
@@ -199,6 +199,46 @@ router.post('/delivery/retry', requireAdmin, async (req, res) => {
   db.prepare("UPDATE orders SET delivery_status = 'pending', status = 'confirmed' WHERE id = ?").run(order_id)
   void sendWhatsAppNotification(`🔄 إعادة إرسال الطلب #${order_id} للتوصيل بعد فشل المحاولة السابقة`)
   res.json({ ok: true, data: null })
+})
+
+router.post('/delivery/estimate', requireAuth, async (req, res) => {
+  const { address_id, branch_key } = req.body
+
+  if (!address_id) {
+    res.status(400).json({ ok: false, error: 'address_id required' })
+    return
+  }
+
+  const db = getDb()
+  const address = db.prepare(
+    'SELECT * FROM addresses WHERE id = ? AND user_id = ?'
+  ).get(Number(address_id), req.user!.id) as Record<string, unknown> | undefined
+
+  if (!address) {
+    res.status(404).json({ ok: false, error: 'Address not found' })
+    return
+  }
+
+  const fee = await estimateFee({
+    branchKey: branch_key,
+    address: {
+      area: address.area as string,
+      block: address.block as string,
+      street: address.street as string,
+      building: address.building as string,
+    },
+  })
+
+  const fallbackFee = Number(process.env.DELIVERY_FEE) || 3
+
+  res.json({
+    ok: true,
+    data: {
+      fee: fee ?? fallbackFee,
+      is_estimate: fee !== null,
+      is_fallback: fee === null,
+    },
+  })
 })
 
 router.post('/delivery/webhook', (req, res) => {

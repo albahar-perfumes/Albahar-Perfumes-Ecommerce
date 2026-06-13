@@ -150,6 +150,95 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
   }
 }
 
+const estimateCache = new Map<string, { fee: number; expiresAt: number }>()
+
+function getCachedEstimate(key: string): number | null {
+  const entry = estimateCache.get(key)
+  if (!entry || Date.now() > entry.expiresAt) return null
+  return entry.fee
+}
+
+function setCachedEstimate(key: string, fee: number): void {
+  estimateCache.set(key, { fee, expiresAt: Date.now() + 5 * 60 * 1000 })
+  if (estimateCache.size > 1000) {
+    const first = estimateCache.keys().next()
+    if (!first.done) estimateCache.delete(first.value)
+  }
+}
+
+export async function estimateFee(params: {
+  branchKey?: BranchKey
+  address: {
+    area?: string
+    block?: string
+    street?: string
+    building?: string
+    latitude?: number
+    longitude?: number
+  }
+}): Promise<number | null> {
+  if (!ARMADA_API_KEY || !ARMADA_API_SECRET) return null
+
+  const rawBranchKey = (params.branchKey || process.env.ARMADA_DEFAULT_BRANCH || 'qurain').toLowerCase()
+  if (!['fahad', 'qurain', 'bneid'].includes(rawBranchKey)) return null
+  const branchKey = rawBranchKey as BranchKey
+  const branchId = BRANCHES[branchKey]
+  if (!branchId) return null
+
+  const cacheKey = `${branchKey}:${JSON.stringify(params.address)}`
+  const cached = getCachedEstimate(cacheKey)
+  if (cached !== null) return cached
+
+  const hasKuwaitAddress = params.address.area && params.address.block && params.address.street
+  const destination = hasKuwaitAddress
+    ? {
+        contact_name: 'Customer',
+        contact_phone: '+96500000000',
+        area: params.address.area,
+        block: params.address.block,
+        street: params.address.street,
+        building: params.address.building || '',
+      }
+    : {
+        contact_name: 'Customer',
+        contact_phone: '+96500000000',
+        latitude: params.address.latitude || 29.3759,
+        longitude: params.address.longitude || 47.9774,
+        first_line: [params.address.area, params.address.street].filter(Boolean).join(', '),
+      }
+
+  const bodyObj = {
+    origin_format: 'branch_format',
+    origin: { branch_id: branchId },
+    destination_format: hasKuwaitAddress ? 'kuwait_format' : 'location_format',
+    destination,
+  }
+
+  const bodyStr = JSON.stringify(bodyObj)
+  const path = '/v2/deliveries/estimate'
+  const headers = armadaHeaders('POST', path, bodyStr)
+
+  try {
+    const res = await fetch(`${ARMADA_BASE}${path}`, {
+      method: 'POST',
+      headers,
+      body: bodyStr,
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) {
+      console.error('Armada estimate failed:', res.status, await res.text())
+      return null
+    }
+    const json = (await res.json()) as { deliveryFee?: number }
+    const fee = typeof json.deliveryFee === 'number' ? json.deliveryFee : null
+    if (fee !== null) setCachedEstimate(cacheKey, fee)
+    return fee
+  } catch (err) {
+    console.error('Armada estimate error:', err)
+    return null
+  }
+}
+
 export async function cancelDelivery(deliveryId: string, reason: string): Promise<{ ok: boolean; error?: string }> {
   const path = `/v2/deliveries/${deliveryId}/cancel`
   const bodyStr = JSON.stringify({ reason })

@@ -5,8 +5,8 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey } from '../lib/pricing'
-import { DELIVERY_FEE } from '../lib/config'
-import { validateCoupon, initiatePayment, getMyAddresses, createAddress } from '../lib/api'
+import { DELIVERY_FEE as FALLBACK_DELIVERY_FEE } from '../lib/config'
+import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { ProductImage } from '../components/ProductImage'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
@@ -36,6 +36,9 @@ export function CheckoutPage() {
   const [savingAddr, setSavingAddr] = useState(false)
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState('')
+  const [deliveryFee, setDeliveryFee] = useState<number | null>(null)
+  const [feeLoading, setFeeLoading] = useState(false)
+  const [feeIsFallback, setFeeIsFallback] = useState(false)
 
   useEffect(() => {
     if (!user) return
@@ -47,8 +50,31 @@ export function CheckoutPage() {
     }).finally(() => setLoadingAddr(false))
   }, [user])
 
+  useEffect(() => {
+    if (!selectedAddress) {
+      setDeliveryFee(null)
+      setFeeIsFallback(false)
+      setFeeLoading(false)
+      return
+    }
+    setFeeLoading(true)
+    const timer = setTimeout(async () => {
+      try {
+        const result = await estimateDeliveryFee(selectedAddress)
+        setDeliveryFee(result.fee)
+        setFeeIsFallback(result.is_fallback)
+      } catch {
+        setDeliveryFee(null)
+        setFeeIsFallback(false)
+      }
+      setFeeLoading(false)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [selectedAddress])
+
   const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
-  const grandTotal = subtotal - discount + DELIVERY_FEE
+  const effectiveFee = deliveryFee ?? FALLBACK_DELIVERY_FEE
+  const grandTotal = subtotal - discount + effectiveFee
 
   async function applyCoupon() {
     setCouponError('')
@@ -184,7 +210,7 @@ export function CheckoutPage() {
         )}
         <div className="flex justify-between">
           <span>{i18n.t('Delivery')}</span>
-          <span>{formatKWD(DELIVERY_FEE)}</span>
+          <span>{feeLoading ? <span className="text-ink-dim">{i18n.t('Calculating...')}</span> : <>{formatKWD(effectiveFee)}{feeIsFallback && <span className="text-xs text-ink-dim ml-1">({i18n.t('estimated')})</span>}</>}</span>
         </div>
             <div className="flex justify-between font-bold text-lg border-t border-border pt-2">
           <span>{i18n.t('Total')}</span>
