@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, Fragment } from 'react'
 import { getAdminProducts, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
 import { useLocale } from '../../contexts/LocaleContext'
@@ -28,6 +28,7 @@ export function AdminProducts() {
   const [uploading, setUploading] = useState(false)
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+  const [showMoreEdit, setShowMoreEdit] = useState(false)
 
   const load = useCallback(() => {
     getAdminProducts(debouncedQ || undefined).then(setProducts).catch((e) => {
@@ -54,6 +55,7 @@ export function AdminProducts() {
     updateAdminProduct(editId, editData).then(() => {
       setEditId(null)
       setEditData({})
+      setShowMoreEdit(false)
       load()
     }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Update failed'))))
   }
@@ -176,21 +178,40 @@ export function AdminProducts() {
           <tbody>
             {products.map((p) => (
               editId === p.id ? (
-                <tr key={p.id} className="border-b border-gray-100">
-                  <td className="py-2"><Input type="text" value={editData.sku || ''} onChange={(e) => setEditData({ ...editData, sku: e.target.value })} /></td>
-                  <td className="py-2"><Input type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
-                  <td className="py-2"><Input type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
-                  <td className="py-2"><Input type="number" value={editData.price ?? ''} onChange={(e) => setEditData({ ...editData, price: Number(e.target.value) })} /></td>
-                  <td className="py-2"><Input type="number" value={editData.wholesale_price ?? ''} onChange={(e) => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} /></td>
-                  <td className="py-2"><Input type="number" value={editData.stock ?? ''} onChange={(e) => setEditData({ ...editData, stock: Number(e.target.value) })} /></td>
-                  <td className="py-2">
-                    <input type="checkbox" checked={!!editData.featured} onChange={(e) => setEditData({ ...editData, featured: e.target.checked ? 1 : 0 })} />
-                  </td>
-                  <td className="py-2 flex gap-2">
-                    <Button onClick={saveEdit}>{i18n.t('Save')}</Button>
-                    <Button onClick={() => { setEditId(null); setEditData({}) }} variant="ghost">{i18n.t('Cancel')}</Button>
-                  </td>
-                </tr>
+                <Fragment key={p.id}>
+                  <tr className="border-b border-gray-100">
+                    <td className="py-2"><Input type="text" value={editData.sku || ''} onChange={(e) => setEditData({ ...editData, sku: e.target.value })} /></td>
+                    <td className="py-2"><Input type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
+                    <td className="py-2"><Input type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
+                    <td className="py-2"><Input type="number" value={editData.price ?? ''} onChange={(e) => setEditData({ ...editData, price: Number(e.target.value) })} /></td>
+                    <td className="py-2"><Input type="number" value={editData.wholesale_price ?? ''} onChange={(e) => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} /></td>
+                    <td className="py-2"><Input type="number" value={editData.stock ?? ''} onChange={(e) => setEditData({ ...editData, stock: Number(e.target.value) })} /></td>
+                    <td className="py-2">
+                      <input type="checkbox" checked={!!editData.featured} onChange={(e) => setEditData({ ...editData, featured: e.target.checked ? 1 : 0 })} />
+                    </td>
+                    <td className="py-2 flex gap-2">
+                      <Button onClick={saveEdit}>{i18n.t('Save')}</Button>
+                      <Button onClick={() => { setEditId(null); setEditData({}); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Cancel')}</Button>
+                      <Button onClick={() => setShowMoreEdit(!showMoreEdit)} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>
+                    </td>
+                  </tr>
+                  {showMoreEdit && (
+                    <tr className="border-b border-gray-100">
+                      <td colSpan={8} className="py-3 px-2">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs font-medium mb-1">{i18n.t('Description (EN)')}</label>
+                            <Textarea value={editData.description_en || ''} onChange={(e) => setEditData({ ...editData, description_en: e.target.value })} className="min-h-[120px] resize-y" />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium mb-1">{i18n.t('Description (AR)')}</label>
+                            <Textarea value={editData.description_ar || ''} onChange={(e) => setEditData({ ...editData, description_ar: e.target.value })} className="min-h-[120px] resize-y" />
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ) : (
                 <tr key={p.id} className="border-b border-border hover:bg-surface transition-colors">
                   <td className="py-2 font-mono text-xs">{p.sku}</td>
@@ -201,7 +222,7 @@ export function AdminProducts() {
                   <td className="py-2">{p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>
                   <td className="py-2 flex gap-2">
-                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured }) }} variant="ghost">{i18n.t('Edit')}</Button>
+                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
                     <Button onClick={() => confirmDelete(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
                   </td>
                 </tr>
