@@ -14,36 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Failed to set branch"
-msgstr "فشل تحديد الفرع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Pickup"
-msgstr "الاستلام من"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Change"
-msgstr "تغيير"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Saving..."
-msgstr "جارٍ الحفظ..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Set Branch"
-msgstr "تحديد الفرع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "If no branch is selected, it defaults to Qurain in {hours}h"
-msgstr "إذا لم يتم تحديد فرع، سيتم تعيين القرين تلقائياً خلال {hours} ساعة"
-
-#. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/CartPage.tsx
 msgid "Cart"
@@ -192,6 +162,16 @@ msgstr "الخصم"
 #: src/pages/CheckoutPage.tsx
 msgid "Delivery"
 msgstr "التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Calculating..."
+msgstr "...جارٍ الحساب"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "estimated"
+msgstr "(تقديري)"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -492,6 +472,12 @@ msgid "Musk Oils"
 msgstr "دهن مسك"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Perfumes"
+msgstr "عطور"
+
+#. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
 msgid "Login failed"
 msgstr "فشل تسجيل الدخول"
@@ -735,6 +721,23 @@ msgstr "تسوق أفضل العطور والعود والبخور وزيوت ا
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
+msgid "Filters"
+msgstr "تصفية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Active"
+msgstr "نشط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Inactive"
+msgstr "غير نشط"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
 msgid "Search..."
 msgstr "بحث..."
 
@@ -845,6 +848,11 @@ msgstr "المعلومات الشخصية"
 #: src/pages/ProfilePage.tsx
 msgid "Addresses"
 msgstr "العناوين"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Block and street help us calculate your exact delivery fee"
+msgstr "القطعة والشارع يساعداننا في حساب رسوم التوصيل الدقيقة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminInstagram.tsx
@@ -1168,18 +1176,8 @@ msgstr "الانتهاء"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-msgid "Active"
-msgstr "نشط"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
 msgid "Fixed"
 msgstr "ثابت"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
-msgid "Inactive"
-msgstr "غير نشط"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1366,6 +1364,11 @@ msgstr "اختر فرعاً"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Failed to set branch"
+msgstr "فشل تحديد الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Cancel Delivery"
 msgstr "إلغاء التوصيل"
 
@@ -1467,6 +1470,16 @@ msgstr "إرسال الطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Pickup"
+msgstr "الاستلام من"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Change"
+msgstr "تغيير"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Dispatching..."
 msgstr "جاري الإرسال..."
 
@@ -1479,6 +1492,21 @@ msgstr "إرسال"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Select pickup branch..."
 msgstr "اختر فرع الاستلام..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Saving..."
+msgstr "جارٍ الحفظ..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Set Branch"
+msgstr "تحديد الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "If no branch is selected, it defaults to Qurain in {hours}h"
+msgstr "إذا لم يتم تحديد فرع، سيتم تعيين القرين تلقائياً خلال {hours} ساعة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1631,6 +1659,16 @@ msgstr "SKU"
 #: src/pages/admin/AdminUsers.tsx
 msgid "Wholesale"
 msgstr "جملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Show less"
+msgstr "عرض أقل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Show more"
+msgstr "عرض المزيد"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx

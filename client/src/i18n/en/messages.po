@@ -14,36 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Failed to set branch"
-msgstr "Failed to set branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Pickup"
-msgstr "Pickup"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Change"
-msgstr "Change"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Saving..."
-msgstr "Saving..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Set Branch"
-msgstr "Set Branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "If no branch is selected, it defaults to Qurain in {hours}h"
-msgstr "If no branch is selected, it defaults to Qurain in {hours}h"
-
-#. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/CartPage.tsx
 msgid "Cart"
@@ -192,6 +162,16 @@ msgstr "Discount"
 #: src/pages/CheckoutPage.tsx
 msgid "Delivery"
 msgstr "Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Calculating..."
+msgstr "Calculating..."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "estimated"
+msgstr "estimated"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -492,6 +472,12 @@ msgid "Musk Oils"
 msgstr "Musk Oils"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Perfumes"
+msgstr "Perfumes"
+
+#. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
 msgid "Login failed"
 msgstr "Login failed"
@@ -735,6 +721,23 @@ msgstr "Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
+msgid "Filters"
+msgstr "Filters"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Active"
+msgstr "Active"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Inactive"
+msgstr "Inactive"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
 msgid "Search..."
 msgstr "Search..."
 
@@ -845,6 +848,11 @@ msgstr "Personal Info"
 #: src/pages/ProfilePage.tsx
 msgid "Addresses"
 msgstr "Addresses"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Block and street help us calculate your exact delivery fee"
+msgstr "Block and street help us calculate your exact delivery fee"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminInstagram.tsx
@@ -1168,18 +1176,8 @@ msgstr "Expires"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-msgid "Active"
-msgstr "Active"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
 msgid "Fixed"
 msgstr "Fixed"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
-msgid "Inactive"
-msgstr "Inactive"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1366,6 +1364,11 @@ msgstr "Select a branch"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Failed to set branch"
+msgstr "Failed to set branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Cancel Delivery"
 msgstr "Cancel Delivery"
 
@@ -1467,6 +1470,16 @@ msgstr "Dispatch Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Pickup"
+msgstr "Pickup"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Change"
+msgstr "Change"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Dispatching..."
 msgstr "Dispatching..."
 
@@ -1479,6 +1492,21 @@ msgstr "Dispatch"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Select pickup branch..."
 msgstr "Select pickup branch..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Saving..."
+msgstr "Saving..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Set Branch"
+msgstr "Set Branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "If no branch is selected, it defaults to Qurain in {hours}h"
+msgstr "If no branch is selected, it defaults to Qurain in {hours}h"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1631,6 +1659,16 @@ msgstr "SKU"
 #: src/pages/admin/AdminUsers.tsx
 msgid "Wholesale"
 msgstr "Wholesale"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Show less"
+msgstr "Show less"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Show more"
+msgstr "Show more"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
