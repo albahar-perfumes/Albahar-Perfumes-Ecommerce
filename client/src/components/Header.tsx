@@ -35,6 +35,7 @@ export function Header() {
     { to: '/products?category_slug=musk-oils', label: i18n.t('Musk') },
     { to: '/products?category_slug=bakhoor', label: i18n.t('Bakhoor') },
     { to: '/products?category_slug=flower-oils', label: i18n.t('Flower Oils') },
+    { to: '/products?category_slug=perfumes', label: i18n.t('Perfumes') },
     { to: '/services', label: i18n.t('Services') },
     { to: '/contact', label: i18n.t('Contact Us') },
   ]

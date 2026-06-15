@@ -20,6 +20,7 @@ export function HomePage() {
   const [featured, setFeatured] = useState<Product[]>([])
   const [bakhoorProducts, setBakhoorProducts] = useState<Product[]>([])
   const [muskProducts, setMuskProducts] = useState<Product[]>([])
+  const [perfumeProducts, setPerfumeProducts] = useState<Product[]>([])
 
   useEffect(() => {
     const ac = new AbortController()
@@ -27,6 +28,7 @@ export function HomePage() {
       getFeaturedProducts(ac.signal).then(setFeatured),
       getProducts({ category_slug: 'bakhoor' }, ac.signal).then(setBakhoorProducts),
       getProducts({ category_slug: 'musk-oils' }, ac.signal).then(setMuskProducts),
+      getProducts({ category_slug: 'perfumes' }, ac.signal).then(setPerfumeProducts),
     ]).catch((e) => {
       if (e?.name === 'AbortError') return
       console.error('Home fetch failed', e)
@@ -83,6 +85,12 @@ export function HomePage() {
         title={i18n.t('Musk Oils')}
         products={muskProducts}
         linkTo="/products?category_slug=musk-oils"
+      /></FadeInSection>
+
+      <FadeInSection><ProductSection
+        title={i18n.t('Perfumes')}
+        products={perfumeProducts}
+        linkTo="/products?category_slug=perfumes"
       /></FadeInSection>
 
       <FadeInSection><ServicesSection /></FadeInSection>
