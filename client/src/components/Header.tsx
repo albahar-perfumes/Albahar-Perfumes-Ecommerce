@@ -29,7 +29,7 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const blurTimeoutRef = useRef<ReturnType<typeof setTimeout>>()
+  const blurTimeoutRef = useRef(0)
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
 
