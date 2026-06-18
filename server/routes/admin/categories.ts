@@ -27,6 +27,29 @@ router.post('/categories', (req, res) => {
   }
 })
 
+router.put('/categories/:id', (req, res) => {
+  const db = getDb()
+  const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
+  if (!existing) {
+    res.status(404).json({ ok: false, error: 'Category not found' })
+    return
+  }
+  const { name_ar, name_en, slug, parent_id } = req.body
+  if (!name_ar || !name_en || !slug) {
+    res.status(400).json({ ok: false, error: 'name_ar, name_en, slug required' })
+    return
+  }
+  try {
+    db.prepare('UPDATE categories SET name_ar = ?, name_en = ?, slug = ?, parent_id = ? WHERE id = ?')
+      .run(name_ar, name_en, slug, parent_id != null ? parent_id : null, Number(req.params.id))
+    const cat = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(req.params.id))
+    res.json({ ok: true, data: cat })
+  } catch (err: unknown) {
+    console.error('Failed to update category:', err)
+    res.status(400).json({ ok: false, error: 'Failed to update category. Check for duplicate slug or invalid data.' })
+  }
+})
+
 router.delete('/categories/:id', (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(req.params.id))

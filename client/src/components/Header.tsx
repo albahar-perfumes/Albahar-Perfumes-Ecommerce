@@ -1,7 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
+import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { LocaleToggle } from './LocaleToggle'
 import { ThemeToggle } from './ThemeToggle'
@@ -9,14 +10,26 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { i18n } from '@lingui/core'
 
+function SearchIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+  )
+}
+
 export function Header() {
   useLingui()
+  const { locale } = useLocale()
   const { user, logout } = useAuth()
   const { items } = useCart()
   const navigate = useNavigate()
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const blurTimeoutRef = useRef<ReturnType<typeof setTimeout>>()
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
 
@@ -25,11 +38,23 @@ export function Header() {
     if (searchQuery.trim()) {
       navigate(`/products?q=${encodeURIComponent(searchQuery.trim())}`)
       setSearchQuery('')
+      setSearchOpen(false)
       setMenuOpen(false)
     }
   }
 
-  const navLinks = [
+  function closeSearch() {
+    setSearchOpen(false)
+    setSearchQuery('')
+  }
+
+  useEffect(() => {
+    if (searchOpen) {
+      searchInputRef.current?.focus()
+    }
+  }, [searchOpen])
+
+  const navLinks = useMemo(() => [
     { to: '/', label: i18n.t('Home') },
     { to: '/products?category_slug=oud-oils', label: i18n.t('Oud Oil') },
     { to: '/products?category_slug=musk-oils', label: i18n.t('Musk') },
@@ -38,33 +63,45 @@ export function Header() {
     { to: '/products?category_slug=perfumes', label: i18n.t('Perfumes') },
     { to: '/services', label: i18n.t('Services') },
     { to: '/contact', label: i18n.t('Contact Us') },
-  ]
+  ], [locale])
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-nav-bg">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-        <Link to="/" className="text-xl font-display font-normal tracking-tight shrink-0">
-          {ALBAHAR_BRAND}
-        </Link>
+      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-2">
+        <div className="flex items-center">
+          <Link to="/" className="text-xl font-display font-normal tracking-tight shrink-0">
+            {ALBAHAR_BRAND}
+          </Link>
 
-        <form onSubmit={handleSearch} className="hidden md:flex items-center flex-1 max-w-md mx-auto">
-          <div className="relative w-full">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-            </svg>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={i18n.t('Search products...')}
-              className="w-full ltr:pl-10 rtl:pr-10 pr-3 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary transition-colors"
-            />
+          <div className="hidden md:flex items-center ltr:ml-4 rtl:mr-4">
+            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${searchOpen ? 'max-w-xs sm:max-w-sm opacity-100 w-full' : 'max-w-0 opacity-0'}`}>
+              <form onSubmit={handleSearch} className="relative w-full">
+                <div className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
+                  <SearchIcon />
+                </div>
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onBlur={() => { blurTimeoutRef.current = setTimeout(closeSearch, 100) }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') closeSearch() }}
+                  placeholder={i18n.t('Search products...')}
+                  className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-3 rtl:pl-3 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary transition-colors"
+                />
+              </form>
+            </div>
+            {!searchOpen && (
+              <button type="button" onClick={() => { clearTimeout(blurTimeoutRef.current); setSearchOpen(true) }} className="p-2 text-ink-dim hover:text-ink transition-colors shrink-0" aria-label={i18n.t('Search products...')}>
+                <SearchIcon />
+              </button>
+            )}
           </div>
-        </form>
+        </div>
 
-        <nav className="hidden md:flex items-center gap-4 shrink-0">
+        <nav className="hidden md:flex items-center gap-3 flex-1 ltr:ml-10 rtl:mr-10 flex-nowrap">
           {navLinks.map((link) => (
-            <Link key={link.to} to={link.to} className="text-sm hover:text-primary transition-colors">{link.label}</Link>
+            <Link key={link.to} to={link.to} className="text-sm hover:text-primary transition-colors whitespace-nowrap">{link.label}</Link>
           ))}
           <Link to="/cart" className="relative" aria-label={i18n.t('Cart')}>
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-middle">
@@ -78,21 +115,23 @@ export function Header() {
               </span>
             )}
           </Link>
-          {user ? (
-            <>
-              {user.role === 'admin' && (
-                <Link to="/admin" className="text-sm text-primary font-semibold hover:underline">{i18n.t('Admin')}</Link>
-              )}
-              <Link to="/profile" className="text-sm hover:text-primary">{(user.locale || 'ar') === 'ar' ? user.name_ar : user.name_en}</Link>
-              <button type="button" onClick={() => setConfirmLogout(true)} className="text-sm text-destructive hover:underline">
-                {i18n.t('Logout')}
-              </button>
-            </>
-          ) : (
-            <Link to="/login" className="text-sm">{i18n.t('Login')}</Link>
-          )}
-          <LocaleToggle />
-          <ThemeToggle />
+          <div className="flex items-center gap-3 ltr:ml-auto rtl:mr-auto">
+            {user ? (
+              <>
+                {user.role === 'admin' && (
+                  <Link to="/admin" className="text-sm text-primary font-semibold hover:underline">{i18n.t('Admin')}</Link>
+                )}
+                <Link to="/profile" className="text-sm hover:text-primary">{(user.locale || 'ar') === 'ar' ? user.name_ar : user.name_en}</Link>
+                <button type="button" onClick={() => setConfirmLogout(true)} className="text-sm text-destructive hover:underline">
+                  {i18n.t('Logout')}
+                </button>
+              </>
+            ) : (
+              <Link to="/login" className="text-sm">{i18n.t('Login')}</Link>
+            )}
+            <LocaleToggle />
+            <ThemeToggle />
+          </div>
         </nav>
 
         <div className="flex md:hidden items-center gap-2">
@@ -129,9 +168,9 @@ export function Header() {
           <div className="px-4 py-3">
             <form onSubmit={handleSearch}>
               <div className="relative">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
-                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-                </svg>
+                <div className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
+                  <SearchIcon />
+                </div>
                 <input
                   type="text"
                   value={searchQuery}

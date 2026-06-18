@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react'
-import { getAdminCategories, createAdminCategory, deleteAdminCategory } from '../../lib/api'
+import { Fragment, useEffect, useState, useCallback } from 'react'
+import { getAdminCategories, createAdminCategory, updateAdminCategory, deleteAdminCategory } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { Seo } from '../../components/Seo'
@@ -17,6 +17,8 @@ export function AdminCategories() {
   const [form, setForm] = useState({ name_ar: '', name_en: '', slug: '', parent_id: '' })
   const [error, setError] = useState('')
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+  const [editId, setEditId] = useState<number | null>(null)
+  const [editData, setEditData] = useState<Partial<Category>>({})
 
   const load = useCallback(() => {
     getAdminCategories().then(setCategories).catch((e) => {
@@ -44,6 +46,21 @@ export function AdminCategories() {
       setError('')
       load()
     }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Creation failed'))))
+  }
+
+  function saveEdit() {
+    if (editId == null) return
+    setError('')
+    updateAdminCategory(editId, {
+      name_ar: editData.name_ar || '',
+      name_en: editData.name_en || '',
+      slug: editData.slug || '',
+      parent_id: editData.parent_id ?? null,
+    }).then(() => {
+      setEditId(null)
+      setEditData({})
+      load()
+    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Update failed'))))
   }
 
   function confirmDelete(id: number) {
@@ -87,16 +104,38 @@ export function AdminCategories() {
           </thead>
           <tbody>
             {categories.map((c) => (
-              <tr key={c.id} className="border-b border-gray-100">
-                <td className="py-2 text-xs font-mono">{c.id}</td>
-                <td className="py-2">{c.name_en}</td>
-                <td className="py-2">{c.name_ar}</td>
-                <td className="py-2 font-mono text-xs">{c.slug}</td>
-                <td className="py-2">{c.parent_id ? (locale === 'ar' ? categories.find((p) => p.id === c.parent_id)?.name_ar || c.parent_id : categories.find((p) => p.id === c.parent_id)?.name_en || c.parent_id) : (i18n.t('—'))}</td>
-                <td className="py-2">
-                  <Button onClick={() => confirmDelete(c.id)} variant="ghost">{i18n.t('Delete')}</Button>
-                </td>
-              </tr>
+              editId === c.id ? (
+                <Fragment key={c.id}>
+                  <tr className="border-b border-gray-100">
+                    <td className="py-2 text-xs font-mono">{c.id}</td>
+                    <td className="py-2"><Input type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
+                    <td className="py-2"><Input type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
+                    <td className="py-2"><Input type="text" value={editData.slug || ''} onChange={(e) => setEditData({ ...editData, slug: e.target.value })} /></td>
+                    <td className="py-2">
+                      <select value={editData.parent_id ?? ''} onChange={(e) => setEditData({ ...editData, parent_id: e.target.value ? Number(e.target.value) : null })} className="w-full px-2 py-1 rounded-lg border border-gray-200 bg-white dark:bg-surface-raised text-sm">
+                        <option value="">{i18n.t('No parent')}</option>
+                        {categories.map((p) => <option key={p.id} value={p.id}>{locale === 'ar' ? p.name_ar : p.name_en}</option>)}
+                      </select>
+                    </td>
+                    <td className="py-2 flex gap-2">
+                      <Button onClick={saveEdit}>{i18n.t('Save')}</Button>
+                      <Button onClick={() => { setEditId(null); setEditData({}) }} variant="ghost">{i18n.t('Cancel')}</Button>
+                    </td>
+                  </tr>
+                </Fragment>
+              ) : (
+                <tr key={c.id} className="border-b border-gray-100">
+                  <td className="py-2 text-xs font-mono">{c.id}</td>
+                  <td className="py-2">{c.name_en}</td>
+                  <td className="py-2">{c.name_ar}</td>
+                  <td className="py-2 font-mono text-xs">{c.slug}</td>
+                  <td className="py-2">{c.parent_id ? (locale === 'ar' ? categories.find((p) => p.id === c.parent_id)?.name_ar || c.parent_id : categories.find((p) => p.id === c.parent_id)?.name_en || c.parent_id) : (i18n.t('—'))}</td>
+                  <td className="py-2 flex gap-2">
+                    <Button onClick={() => { setEditId(c.id); setEditData({ name_ar: c.name_ar, name_en: c.name_en, slug: c.slug, parent_id: c.parent_id }) }} variant="ghost">{i18n.t('Edit')}</Button>
+                    <Button onClick={() => confirmDelete(c.id)} variant="ghost">{i18n.t('Delete')}</Button>
+                  </td>
+                </tr>
+              )
             ))}
           </tbody>
         </table>

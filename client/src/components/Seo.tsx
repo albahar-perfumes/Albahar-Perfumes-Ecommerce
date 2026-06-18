@@ -34,9 +34,6 @@ export function Seo({ title, description, image, jsonLd }: SeoProps) {
       <meta property="og:site_name" content={brand} />
       <meta property="og:url" content={`https://albaharperfumes.com${pathname}`} />
       <link rel="canonical" href={`https://albaharperfumes.com${pathname}`} />
-      <link rel="alternate" hrefLang="ar" href={`https://albaharperfumes.com${pathname}`} />
-      <link rel="alternate" hrefLang="en" href={`https://albaharperfumes.com${pathname}`} />
-      <link rel="alternate" hrefLang="x-default" href={`https://albaharperfumes.com${pathname}`} />
       {jsonLd && (
         <script type="application/ld+json">
           {JSON.stringify(jsonLd)}

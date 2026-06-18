@@ -231,6 +231,12 @@ if (isProduction) {
   app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
   })
+  app.get('/en', (_req, res) => res.redirect(301, '/'))
+  app.get('/en/{*path}', (req, res) => res.redirect(301, `/${req.params.path}`))
+  app.get('/ar', (_req, res) => res.redirect(301, '/'))
+  app.get('/ar/{*path}', (req, res) => res.redirect(301, `/${req.params.path}`))
+  app.get('/collections', (_req, res) => res.redirect(301, '/products'))
+  app.get('/collections/{*path}', (_req, res) => res.redirect(301, '/products'))
   app.get('/{*path}', (_req, res) => {
     res.sendFile(join(clientDist, 'index.html'))
   })

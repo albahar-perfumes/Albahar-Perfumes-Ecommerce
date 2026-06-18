@@ -157,7 +157,7 @@ export function CheckoutPage() {
         setPaying(false)
       }
     } catch (e) {
-      setPayError(e instanceof Error ? e.message : 'Payment failed')
+      setPayError(e instanceof Error ? e.message : i18n.t('Payment failed'))
       setPaying(false)
     }
   }
@@ -265,7 +265,7 @@ export function CheckoutPage() {
                 <input type="radio" name="address" checked={selectedAddress === a.id} onChange={() => setSelectedAddress(a.id)} className="mt-1" />
                 <div className="text-sm">
                   <p className="font-medium">{a.label || (i18n.t('Address'))}</p>
-                  <p className="text-ink-dim">{a.street}, {a.city}{a.area ? `, ${a.area}` : ''}{a.block ? `, Blk ${a.block}` : ''}{a.building ? `, Bldg ${a.building}` : ''}</p>
+                  <p className="text-ink-dim">{a.street}, {a.city}{a.area ? `, ${a.area}` : ''}{a.block ? `, ${i18n.t('Blk')} ${a.block}` : ''}{a.building ? `, ${i18n.t('Bldg')} ${a.building}` : ''}</p>
                 </div>
               </label>
             ))}
@@ -281,7 +281,7 @@ export function CheckoutPage() {
           type="tel"
           value={phone}
           onChange={(e) => { setPhone(e.target.value); setPhoneError('') }}
-          placeholder="+965 ********"
+          placeholder={i18n.t('+965 ** *** ****')}
         />
         {phoneError && <p className="text-destructive text-sm mt-1">{phoneError}</p>}
       </div>

@@ -8,6 +8,7 @@ import type { Product, Variant } from '../lib/types'
 import { getProductImages, getFirstImage } from '../lib/images'
 import { Button } from '../components/Button'
 import { ProductCard } from '../components/ProductCard'
+import { PaymentBadges } from '../components/PaymentBadges'
 import { PageState } from '../components/PageState'
 import { Seo } from '../components/Seo'
 import { formatKWD } from '../lib/pricing'
@@ -119,7 +120,7 @@ export function ProductPage() {
                 {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
                     <span className="bg-black/60 text-white text-[10px] font-bold tracking-[0.15em] px-3 py-1 rounded-full select-none uppercase">
-                      SOLD OUT
+                      {i18n.t('Sold Out')}
                     </span>
                   </div>
                 )}
@@ -259,16 +260,22 @@ export function ProductPage() {
               {i18n.t('Share')}
             </button>
           </div>
-          <div className="border-t border-border pt-6">
-            <picture>
-              <source srcSet="/imgs/trust-badges.webp" type="image/webp" />
-              <img
-                src="/imgs/trust-badges.png"
-                alt={i18n.t('Trust badges')}
-                className="max-w-[340px] h-auto"
-                loading="lazy"
-              />
-            </picture>
+          <div className="border-t border-border pt-6 space-y-4">
+            <div>
+              <p className="text-xs text-ink-muted mb-2 font-medium">{i18n.t('Accepted Payments')}</p>
+              <PaymentBadges />
+            </div>
+            <div>
+              <picture>
+                <source srcSet="/imgs/trust-badges.webp" type="image/webp" />
+                <img
+                  src="/imgs/trust-badges.png"
+                  alt={i18n.t('Trust badges')}
+                  className="max-w-[340px] h-auto"
+                  loading="lazy"
+                />
+              </picture>
+            </div>
           </div>
         </div>
       </div>

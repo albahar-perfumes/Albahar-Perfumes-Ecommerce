@@ -3,14 +3,13 @@ import { i18n } from '@lingui/core'
 
 import { WHATSAPP_NUMBER } from '../lib/config'
 
-const WHATSAPP_MSG = encodeURIComponent('Hey there, I have a question!')
-
 export function WhatsAppButton() {
   useLingui()
+  const msg = encodeURIComponent(i18n.t('Hey there, I have a question!'))
 
   return (
     <a
-      href={`https://api.whatsapp.com/send/?phone=${WHATSAPP_NUMBER || '96597266637'}&text=${WHATSAPP_MSG}&type=phone_number&app_absent=0`}
+      href={`https://api.whatsapp.com/send/?phone=${WHATSAPP_NUMBER || '96597266637'}&text=${msg}&type=phone_number&app_absent=0`}
       target="_blank"
       rel="noopener noreferrer"
       className="fixed bottom-6 ltr:right-6 rtl:left-6 z-50 bg-whatsapp text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:brightness-110 transition-all duration-200 animate-scale-in"

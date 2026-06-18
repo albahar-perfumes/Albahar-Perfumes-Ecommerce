@@ -23,7 +23,7 @@ export function AdminDashboard() {
     setLoading(true)
     getAdminStats(ac.signal).then((s) => { setStats(s); setError('') }).catch((e) => {
       if (e?.name === 'AbortError') return
-      setError(e instanceof Error ? e.message : 'Failed to load stats')
+      setError(e instanceof Error ? e.message : i18n.t('Failed to load stats'))
     }).finally(() => setLoading(false))
     return () => ac.abort()
   }, [])

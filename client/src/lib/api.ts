@@ -1,5 +1,14 @@
 import type { ApiResponse, Product, Category, Variant, Order, Address, Review, Coupon, AdminStats, AdminOrder, AdminUser, AdminReview, User, InstagramPost } from './types'
 
+class HttpError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'HttpError'
+    this.status = status
+  }
+}
+
 export function getTokenFromStorage(): string | null {
   const raw = localStorage.getItem('token')
   if (!raw || raw === 'null' || raw === '""') return null
@@ -20,61 +29,60 @@ function authHeaders(): Record<string, string> {
 }
 
 async function fetchApi<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
-  const mergedInit = { ...init, signal }
-  const mergedHeaders: Record<string, string> = { ...authHeaders() }
-  if (!(init?.body instanceof FormData)) {
-    mergedHeaders['Content-Type'] = 'application/json'
-  }
-  if (init?.headers) {
-    if (init.headers instanceof Headers) {
-      init.headers.forEach((v, k) => { mergedHeaders[k] = v })
-    } else if (Array.isArray(init.headers)) {
-      for (const [k, v] of init.headers) { mergedHeaders[k] = v }
-    } else {
-      Object.assign(mergedHeaders, init.headers)
-    }
-  }
-  let res: Response
   const delays = [500, 1000]
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
-      res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
-      break
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        throw err
+      const mergedInit = { ...init, signal }
+      const mergedHeaders: Record<string, string> = { ...authHeaders() }
+      if (!(init?.body instanceof FormData)) {
+        mergedHeaders['Content-Type'] = 'application/json'
       }
+      if (init?.headers) {
+        if (init.headers instanceof Headers) {
+          init.headers.forEach((v, k) => { mergedHeaders[k] = v })
+        } else if (Array.isArray(init.headers)) {
+          for (const [k, v] of init.headers) { mergedHeaders[k] = v }
+        } else {
+          Object.assign(mergedHeaders, init.headers)
+        }
+      }
+      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
+      let text: string
+      try {
+        text = await res.text()
+      } catch {
+        throw new Error('Failed to read server response')
+      }
+      if (!res.ok) {
+        try {
+          const eb = JSON.parse(text) as ApiResponse<T>
+          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`)
+        } catch (e) {
+          if (e instanceof SyntaxError) throw new HttpError(res.status, `Server returned ${res.status}: ${res.statusText}`)
+          throw e
+        }
+      }
+      let body: ApiResponse<T>
+      try {
+        body = JSON.parse(text) as ApiResponse<T>
+      } catch {
+        throw new Error('Invalid server response format')
+      }
+      if (!body.ok) throw new Error(body.error || 'Request failed')
+      return body.data as T
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err
       if (signal?.aborted) throw new Error('Request was cancelled')
+      if (err instanceof HttpError && err.status >= 400 && err.status < 500) throw err
       if (attempt < delays.length) {
         console.warn(`fetchApi: ${path} failed (attempt ${attempt + 1}/${delays.length + 1}), retrying in ${delays[attempt]}ms...`)
         await new Promise(r => setTimeout(r, delays[attempt]))
       } else {
-        throw new Error('Network error — cannot reach server. Make sure the API server is running (npm run dev --prefix server).')
+        throw err
       }
     }
   }
-  let body: ApiResponse<T>
-  if (res!.ok) {
-    let text: string
-    try {
-      text = await res!.text()
-    } catch {
-      throw new Error('Failed to read server response')
-    }
-    try {
-      body = JSON.parse(text) as ApiResponse<T>
-    } catch {
-      throw new Error('Invalid server response format')
-    }
-  } else {
-    try {
-      body = await res!.json() as ApiResponse<T>
-    } catch {
-      throw new Error(`Server returned ${res!.status}: ${res!.statusText}`)
-    }
-  }
-  if (!body.ok) throw new Error(body.error || 'Request failed')
-  return body.data as T
+  throw new Error('Unexpected: loop exhausted without returning or throwing')
 }
 
 export async function loginApi(email: string, password: string) {
@@ -244,6 +252,10 @@ export function getAdminCategories(signal?: AbortSignal) {
 
 export function createAdminCategory(data: { name_ar: string; name_en: string; slug: string; parent_id?: number }, signal?: AbortSignal) {
   return fetchApi<Category>('/admin/categories', { method: 'POST', body: JSON.stringify(data) }, signal)
+}
+
+export function updateAdminCategory(id: number, data: { name_ar: string; name_en: string; slug: string; parent_id?: number | null }, signal?: AbortSignal) {
+  return fetchApi<Category>(`/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
 export function deleteAdminCategory(id: number, signal?: AbortSignal) {

@@ -30,7 +30,7 @@ export function ContactPage() {
       })
       if (!res.ok) {
         const d = await res.json()
-        throw new Error(d.error || 'Failed to send message')
+        throw new Error(d.error || i18n.t('Failed to send message'))
       }
       setSent(true)
       setForm({ name: '', email: '', subject: '', phone: '', message: '' })

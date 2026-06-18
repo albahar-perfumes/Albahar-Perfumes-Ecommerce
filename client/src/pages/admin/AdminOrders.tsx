@@ -152,9 +152,9 @@ export function AdminOrders() {
 
   function branchDisplayName(key: string): string {
     switch (key) {
-      case 'fahad': return 'Fahad Al Ahmad'
-      case 'qurain': return 'Qurain'
-      case 'bneid': return 'Bneid Al Qar'
+      case 'fahad': return i18n.t('Fahad Al Ahmad')
+      case 'qurain': return i18n.t('Qurain')
+      case 'bneid': return i18n.t('Bneid Al Qar')
       default: return key
     }
   }
@@ -302,7 +302,7 @@ export function AdminOrders() {
               <div className="mt-3 pt-3 border-t border-border">
                 <p className="text-xs text-ink-dim mb-1">{i18n.t('Ship to:')}</p>
                 <p className="text-xs text-ink-muted">
-                    {(() => { const a = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address; return `${a.street}, ${a.city}${a.area ? `, ${a.area}` : ''}${a.block ? `, Blk ${a.block}` : ''}${a.building ? `, Bldg ${a.building}` : ''}` })()}
+                    {(() => { const a = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address; return `${a.street}, ${a.city}${a.area ? `, ${a.area}` : ''}${a.block ? `, ${i18n.t('Blk')} ${a.block}` : ''}${a.building ? `, ${i18n.t('Bldg')} ${a.building}` : ''}` })()}
                 </p>
               </div>
             )}
@@ -342,9 +342,9 @@ export function AdminOrders() {
                         className="px-3 py-2 rounded-lg border border-gray-200 bg-white dark:bg-surface-raised text-sm"
                       >
                         <option value="">{i18n.t('Select pickup branch...')}</option>
-                        <option value="fahad">Fahad Al Ahmad</option>
-                        <option value="qurain">Qurain</option>
-                        <option value="bneid">Bneid Al Qar</option>
+                        <option value="fahad">{i18n.t('Fahad Al Ahmad')}</option>
+                        <option value="qurain">{i18n.t('Qurain')}</option>
+                        <option value="bneid">{i18n.t('Bneid Al Qar')}</option>
                       </select>
                       {changingBranch[order.id] ? (
                         <>

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useLocale } from '../contexts/LocaleContext'
 import { Seo } from '../components/Seo'
 import { Input, Textarea } from '../components/Input'
 import { Button } from '../components/Button'
@@ -9,7 +8,6 @@ import { i18n } from '@lingui/core'
 
 export function ComplaintsPage() {
   useLingui()
-  const { locale } = useLocale()
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [sent, setSent] = useState(false)
 
@@ -21,9 +19,7 @@ export function ComplaintsPage() {
     e.preventDefault()
     if (!WHATSAPP_NUMBER || !form.name || !form.message) return
     const text = encodeURIComponent(
-      locale === 'ar'
-        ? `شكوى من: ${form.name}\nالبريد: ${form.email}\nالموضوع: ${form.subject}\nالرسالة: ${form.message}`
-        : `Complaint from: ${form.name}\nEmail: ${form.email}\nSubject: ${form.subject}\nMessage: ${form.message}`
+      i18n.t('Complaint from: {name}\nEmail: {email}\nSubject: {subject}\nMessage: {message}', form)
     )
     const w = window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, '_blank', 'noopener,noreferrer')
     if (w) setSent(true)
@@ -36,9 +32,7 @@ export function ComplaintsPage() {
         {i18n.t('Complaints')}
       </h1>
       <p className="text-ink-muted mb-10 max-w-2xl">
-        {locale === 'ar'
-          ? 'نرحب بملاحظاتكم وشكاويكم. يرجى تعبئة النموذج أدناه وسيتم الرد عليكم في أقرب وقت.'
-          : 'We welcome your feedback and complaints. Please fill out the form below and we will get back to you as soon as possible.'}
+        {i18n.t('We welcome your feedback and complaints. Please fill out the form below and we will get back to you as soon as possible.')}
       </p>
 
       <form onSubmit={handleSubmit} className="max-w-lg space-y-4">
@@ -61,7 +55,7 @@ export function ComplaintsPage() {
         <Button type="submit">{i18n.t('Send via WhatsApp')}</Button>
         {sent && (
           <p className="text-sm text-green-600">
-            {locale === 'ar' ? 'تم فتح واتساب. يرجى إرسال الرسالة لإكمال العملية.' : i18n.t('WhatsApp opened. Please send the message to complete.')}
+            {i18n.t('WhatsApp opened. Please send the message to complete.')}
           </p>
         )}
       </form>

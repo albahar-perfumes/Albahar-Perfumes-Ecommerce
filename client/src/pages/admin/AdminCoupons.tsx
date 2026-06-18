@@ -45,7 +45,7 @@ export function AdminCoupons() {
   }
 
   function toggleActive(c: Coupon) {
-    updateAdminCoupon(c.id, { active: c.active ? 0 : 1 }).then(load).catch((e) => setError(e instanceof Error ? e.message : 'Update failed'))
+    updateAdminCoupon(c.id, { active: c.active ? 0 : 1 }).then(load).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Update failed')))
   }
 
   function confirmDelete(id: number) {

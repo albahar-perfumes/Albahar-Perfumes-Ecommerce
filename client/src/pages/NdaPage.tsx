@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useLocale } from '../contexts/LocaleContext'
 import { Seo } from '../components/Seo'
 import { Input, Textarea } from '../components/Input'
 import { Button } from '../components/Button'
@@ -9,7 +8,6 @@ import { i18n } from '@lingui/core'
 
 export function NdaPage() {
   useLingui()
-  const { locale } = useLocale()
   const [form, setForm] = useState({ company: '', name: '', email: '', phone: '', details: '' })
   const [sent, setSent] = useState(false)
 
@@ -21,9 +19,7 @@ export function NdaPage() {
     e.preventDefault()
     if (!WHATSAPP_NUMBER || !form.name || !form.details) return
     const text = encodeURIComponent(
-      locale === 'ar'
-        ? `طلب اتفاقية عدم إفصاح\nالشركة: ${form.company}\nالاسم: ${form.name}\nالبريد: ${form.email}\nالهاتف: ${form.phone}\nالتفاصيل: ${form.details}`
-        : `NDA Request\nCompany: ${form.company}\nName: ${form.name}\nEmail: ${form.email}\nPhone: ${form.phone}\nDetails: ${form.details}`
+      i18n.t('NDA Request\nCompany: {company}\nName: {name}\nEmail: {email}\nPhone: {phone}\nDetails: {details}', form)
     )
     const w = window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, '_blank', 'noopener,noreferrer')
     if (w) setSent(true)
@@ -36,9 +32,7 @@ export function NdaPage() {
         {i18n.t('NDA Request')}
       </h1>
       <p className="text-ink-muted mb-10 max-w-2xl">
-        {locale === 'ar'
-          ? 'إذا كنت ترغب في توقيع اتفاقية عدم إفصاح (NDA) قبل مشاركة معلومات حساسة، يرجى تعبئة النموذج أدناه.'
-          : 'If you need to sign a Non-Disclosure Agreement (NDA) before sharing sensitive information, please fill out the form below.'}
+        {i18n.t('If you need to sign a Non-Disclosure Agreement (NDA) before sharing sensitive information, please fill out the form below.')}
       </p>
 
       <form onSubmit={handleSubmit} className="max-w-lg space-y-4">
@@ -62,12 +56,12 @@ export function NdaPage() {
           <label className="block text-sm font-medium mb-1">
             {i18n.t('Details')}
           </label>
-          <Textarea name="details" value={form.details} onChange={handleChange} required rows={5} placeholder={locale === 'ar' ? 'يرجى توضيح الغرض من طلب الاتفاقية...' : 'Please describe the purpose of the NDA request...'} />
+          <Textarea name="details" value={form.details} onChange={handleChange} required rows={5} placeholder={i18n.t('Please describe the purpose of the NDA request...')} />
         </div>
         <Button type="submit">{i18n.t('Send via WhatsApp')}</Button>
         {sent && (
           <p className="text-sm text-green-600">
-            {locale === 'ar' ? 'تم فتح واتساب. يرجى إرسال الرسالة لإكمال العملية.' : i18n.t('WhatsApp opened. Please send the message to complete.')}
+            {i18n.t('WhatsApp opened. Please send the message to complete.')}
           </p>
         )}
       </form>
