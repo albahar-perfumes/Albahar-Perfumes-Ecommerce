@@ -180,6 +180,11 @@ export function ProfilePage() {
                     ))}
                   </div>
                   <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
+                  {o.delivery_tracking_url && (
+                    <a href={o.delivery_tracking_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-xs text-primary hover:underline">
+                      {i18n.t('Tracking')} → {o.delivery_status || i18n.t('Shipped')}
+                    </a>
+                  )}
                   {o.status === 'pending' && (
                     <button
                       type="button"

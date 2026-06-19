@@ -22,7 +22,7 @@ export function HomePage() {
   const [perfumeProducts, setPerfumeProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
-  const abortRef = useRef<AbortController>()
+  const abortRef = useRef<AbortController | null>(null)
 
   function loadProducts() {
     abortRef.current?.abort()

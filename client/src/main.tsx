@@ -31,7 +31,7 @@ const root = document.getElementById('root')!
 
 createRoot(root).render(
   <StrictMode>
-    <Sentry.ErrorBoundary fallback={({ error }) => (
+    <Sentry.ErrorBoundary fallback={() => (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 px-4 text-center">
         <p className="text-ink-dim">{i18n.t('Something went wrong')}</p>
         <button onClick={() => window.location.reload()} className="text-primary hover:underline">{i18n.t('Refresh Page')}</button>
