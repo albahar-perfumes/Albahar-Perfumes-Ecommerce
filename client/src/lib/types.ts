@@ -82,6 +82,9 @@ export interface Order {
   payment_status: string
   created_at: string
   items: OrderItem[]
+  delivery_id?: string
+  delivery_status?: string
+  delivery_tracking_url?: string
 }
 
 export interface Address {
@@ -136,9 +139,6 @@ export interface AdminOrder extends Order {
   user_email: string
   user_phone: string | null
   upi_status?: string
-  delivery_id?: string
-  delivery_status?: string
-  delivery_tracking_url?: string
   delivery_branch?: string
   delivery_fee?: number
 }
