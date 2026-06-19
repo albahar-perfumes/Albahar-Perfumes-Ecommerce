@@ -27,13 +27,27 @@ export function InstagramFeed() {
     return () => { ac.abort(); mounted = false }
   }, [])
 
-  if (loading) return null
+  if (loading) return (
+    <section className="py-16 px-4 max-w-7xl mx-auto">
+      <div className="flex items-center justify-center gap-2 mb-8">
+        <InstagramIcon className="text-ink-dim" />
+        <h2 className="text-2xl font-semibold font-display text-center">
+          <span className="hover:text-primary transition-colors">{i18n.t('Follow Us on Instagram')}</span>
+        </h2>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="aspect-square bg-surface rounded-lg animate-pulse" />
+        ))}
+      </div>
+    </section>
+  )
 
   return (
     <section className="py-16 px-4 max-w-7xl mx-auto">
       <div className="flex items-center justify-center gap-2 mb-8">
-        <InstagramIcon />
-        <h2 className="text-2xl font-bold text-center">
+        <InstagramIcon className="text-ink-dim" />
+        <h2 className="text-2xl font-semibold font-display text-center">
           <a
             href="https://www.instagram.com/albaharperfumes/"
             target="_blank"
@@ -47,7 +61,7 @@ export function InstagramFeed() {
 
       {posts.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-12 text-ink-dim">
-          <InstagramIcon />
+          <InstagramIcon className="text-ink-dim" />
           <p className="text-lg">
             <a
               href="https://www.instagram.com/albaharperfumes/"
@@ -68,7 +82,7 @@ export function InstagramFeed() {
                 href={post.permalink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group relative aspect-square overflow-hidden bg-gray-100 rounded-lg"
+                className="group relative aspect-square overflow-hidden bg-surface rounded-lg"
                 aria-label={i18n.t('View on Instagram')}
               >
                 {post.thumbnail_url ? (
@@ -77,9 +91,10 @@ export function InstagramFeed() {
                     alt=""
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-500 via-pink-500 to-orange-400 rounded-lg">
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/30 via-surface to-accent/30 rounded-lg">
                     <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-80">
                       <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
                       <circle cx="12" cy="12" r="5"/>
@@ -87,15 +102,15 @@ export function InstagramFeed() {
                     </svg>
                   </div>
                 )}
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end p-3">
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 group-focus-within:bg-black/40 transition-colors flex items-end p-3">
                   {post.caption && (
-                    <p className="text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity text-center w-full line-clamp-2">
+                    <p className="text-white text-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity text-center w-full line-clamp-2" title={post.caption}>
                       {post.caption}
                     </p>
                   )}
                 </div>
-                <span className="absolute top-2 right-2 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                  <InstagramIconSmall />
+                <span className="absolute top-2 ltr:right-2 rtl:left-2 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                  <InstagramIcon size={20} />
                 </span>
               </a>
             ))}
@@ -116,19 +131,9 @@ export function InstagramFeed() {
   )
 }
 
-function InstagramIcon() {
+function InstagramIcon({ size = 28, className = '' }: { size?: number; className?: string }) {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-ink-dim">
-      <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-      <circle cx="12" cy="12" r="5"/>
-      <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/>
-    </svg>
-  )
-}
-
-function InstagramIconSmall() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
       <circle cx="12" cy="12" r="5"/>
       <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/>

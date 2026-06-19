@@ -7,7 +7,7 @@ export function Banner({ src, alt }: { src: string; alt: string }) {
     <section className="relative">
       <picture>
         <source srcSet={webpSrc(src)} type="image/webp" />
-        <img src={src} alt={alt} className="w-full h-48 object-cover" loading="lazy" />
+        <img src={src} alt={alt} className="w-full h-80 object-cover" loading="lazy" />
       </picture>
     </section>
   )

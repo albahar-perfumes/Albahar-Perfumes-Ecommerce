@@ -47,6 +47,7 @@ export function AdminOrders() {
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
   const [retryingDelivery, setRetryingDelivery] = useState<number | null>(null)
   const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
+  const [advanceError, setAdvanceError] = useState('')
 
   const load = useCallback(() => {
     getAdminOrders(filter).then(setOrders).catch((e) => {
@@ -60,7 +61,7 @@ export function AdminOrders() {
   function advanceStatus(orderId: number, current: string) {
     const idx = ORDER_STATUSES.indexOf(current as OrderStatus)
     if (idx < 0 || idx >= ORDER_STATUSES.length - 1) return
-    updateOrderStatus(orderId, ORDER_STATUSES[idx + 1]).then(load).catch(console.error)
+    updateOrderStatus(orderId, ORDER_STATUSES[idx + 1]).then(load).catch((e) => setAdvanceError(e instanceof Error ? e.message : i18n.t('Update failed')))
   }
 
   function nextOrderStatus(current: string): string | null {
@@ -249,6 +250,8 @@ export function AdminOrders() {
           <Button onClick={handleDraftSubmit}>{i18n.t('Create Order')}</Button>
         </div>
       )}
+
+      {advanceError && <p className="text-sm text-destructive mb-4">{advanceError}</p>}
 
       <div className="space-y-3">
         {orders.map((order) => (

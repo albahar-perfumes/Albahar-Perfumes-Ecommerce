@@ -83,7 +83,7 @@ export function ProfilePage() {
       <div className="max-w-4xl mx-auto px-4 py-8">
         <Seo title={i18n.t('My Profile')} description={i18n.t('Manage your orders, addresses, and account settings')} />
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-2xl font-bold">{i18n.t('My Profile')}</h1>
+          <h1 className="text-2xl font-semibold font-display">{i18n.t('My Profile')}</h1>
           <button
             type="button"
             onClick={() => { logout(); navigate('/') }}
@@ -105,7 +105,7 @@ export function ProfilePage() {
 
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold">{i18n.t('Addresses')}</h2>
+            <h2 className="text-xl font-semibold font-display">{i18n.t('Addresses')}</h2>
             <Button onClick={() => setShowAddressForm(!showAddressForm)} variant="ghost">
               {showAddressForm ? (i18n.t('Cancel')) : (i18n.t('Add Address'))}
             </Button>
@@ -156,7 +156,7 @@ export function ProfilePage() {
         </div>
 
         <div>
-          <h2 className="text-xl font-bold mb-4">{i18n.t('Order History')}</h2>
+          <h2 className="text-xl font-semibold font-display mb-4">{i18n.t('Order History')}</h2>
           {orders.length === 0 ? (
             <p className="text-sm text-ink-dim">{i18n.t('No orders yet')}</p>
           ) : (

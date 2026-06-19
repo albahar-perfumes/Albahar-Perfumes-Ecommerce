@@ -14,6 +14,24 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Invalid coupon"
+msgstr "Invalid coupon"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Something went wrong"
+msgstr "Something went wrong"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+msgid "Refresh Page"
+msgstr "Refresh Page"
+
+#. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/CartPage.tsx
 msgid "Cart"
@@ -26,18 +44,23 @@ msgstr "Your shopping cart at {brand}"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-msgid "Your Cart"
-msgstr "Your Cart"
-
-#. js-lingui-explicit-id
-#: src/pages/CartPage.tsx
 msgid "Your cart is empty"
 msgstr "Your cart is empty"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+msgid "Discover our collection of premium oud, bakhoor, and musk oils."
+msgstr "Discover our collection of premium oud, bakhoor, and musk oils."
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
 msgid "Browse Products"
 msgstr "Browse Products"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your Cart"
+msgstr "Your Cart"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
@@ -312,6 +335,12 @@ msgstr "Pay"
 
 #. js-lingui-explicit-id
 #: src/pages/ComplaintsPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "Please fill in all required fields"
+msgstr "Please fill in all required fields"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
 msgid ""
 "Complaint from: {name}\n"
 "Email: {email}\n"
@@ -487,6 +516,18 @@ msgid "Shop Now"
 msgstr "Shop Now"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/HomePage.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load products"
+msgstr "Failed to load products"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
 msgid "Natural Oud Oils"
 msgstr "Natural Oud Oils"
@@ -504,11 +545,6 @@ msgstr "Bakhoor"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Bakhoor products banner"
-msgstr "Bakhoor products banner"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
 msgid "Musk Oils"
 msgstr "Musk Oils"
 
@@ -517,6 +553,11 @@ msgstr "Musk Oils"
 #: src/pages/HomePage.tsx
 msgid "Perfumes"
 msgstr "Perfumes"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Please enter a valid email address"
+msgstr "Please enter a valid email address"
 
 #. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
@@ -685,12 +726,6 @@ msgid "Payment Error"
 msgstr "Payment Error"
 
 #. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-#: src/pages/PaymentReturn.tsx
-msgid "Something went wrong"
-msgstr "Something went wrong"
-
-#. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "Please try again or contact us."
 msgstr "Please try again or contact us."
@@ -779,12 +814,6 @@ msgstr "You May Also Like"
 #: src/pages/ProductsPage.tsx
 msgid "Failed to load categories"
 msgstr "Failed to load categories"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Failed to load products"
-msgstr "Failed to load products"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
@@ -883,6 +912,7 @@ msgid "Clear All"
 msgstr "Clear All"
 
 #. js-lingui-explicit-id
+#: src/components/ProductSection.tsx
 #: src/pages/ProductsPage.tsx
 msgid "No products found"
 msgstr "No products found"
@@ -1075,6 +1105,7 @@ msgstr "Creation failed"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Update failed"
 msgstr "Update failed"
@@ -1866,6 +1897,11 @@ msgstr "Customer"
 
 #. js-lingui-explicit-id
 #: src/components/CustomerReviews.tsx
+msgid "{count} out of 5 stars"
+msgstr "{count} out of 5 stars"
+
+#. js-lingui-explicit-id
+#: src/components/CustomerReviews.tsx
 msgid "What Our Customers Say"
 msgstr "What Our Customers Say"
 
@@ -1873,11 +1909,6 @@ msgstr "What Our Customers Say"
 #: src/components/ErrorBoundary.tsx
 msgid "An unexpected error occurred. Please try refreshing the page."
 msgstr "An unexpected error occurred. Please try refreshing the page."
-
-#. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-msgid "Refresh Page"
-msgstr "Refresh Page"
 
 #. js-lingui-explicit-id
 #: src/components/FAQ.tsx
@@ -1923,6 +1954,16 @@ msgstr "Musk"
 #: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "Flower Oils"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Clear"
+msgstr "Clear"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Close menu"
+msgstr "Close menu"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -2048,6 +2089,11 @@ msgstr "Chat on WhatsApp"
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Bakhoor products banner"
+#~ msgstr "Bakhoor products banner"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx

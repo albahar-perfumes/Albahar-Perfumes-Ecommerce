@@ -95,7 +95,7 @@ app.use((_req, res, next) => {
 })
 app.use(morgan(isProduction ? 'combined' : 'dev'))
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGIN || true,
+  origin: process.env.ALLOWED_ORIGIN || process.env.SERVER_URL || 'http://localhost:5173',
   credentials: true,
 }))
 app.use(express.json({

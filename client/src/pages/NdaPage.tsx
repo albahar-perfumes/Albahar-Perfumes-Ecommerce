@@ -10,14 +10,19 @@ export function NdaPage() {
   useLingui()
   const [form, setForm] = useState({ company: '', name: '', email: '', phone: '', details: '' })
   const [sent, setSent] = useState(false)
+  const [error, setError] = useState('')
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    setError('')
     setForm({ ...form, [e.target.name]: e.target.value })
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!WHATSAPP_NUMBER || !form.name || !form.details) return
+    if (!WHATSAPP_NUMBER || !form.name || !form.details) {
+      setError(i18n.t('Please fill in all required fields'))
+      return
+    }
     const text = encodeURIComponent(
       i18n.t('NDA Request\nCompany: {company}\nName: {name}\nEmail: {email}\nPhone: {phone}\nDetails: {details}', form)
     )
@@ -28,7 +33,7 @@ export function NdaPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-12">
       <Seo title={i18n.t('NDA Request')} description={`${i18n.t('NDA Request')} — ${ALBAHAR_BRAND}`} />
-      <h1 className="text-3xl font-bold mb-2">
+      <h1 className="text-3xl font-semibold font-display mb-2">
         {i18n.t('NDA Request')}
       </h1>
       <p className="text-ink-muted mb-10 max-w-2xl">
@@ -38,29 +43,30 @@ export function NdaPage() {
       <form onSubmit={handleSubmit} className="max-w-lg space-y-4">
         <div>
           <label className="block text-sm font-medium mb-1">{i18n.t('Company')}</label>
-          <Input name="company" value={form.company} onChange={handleChange} />
+          <Input name="company" value={form.company} onChange={handleChange} maxLength={200} />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">{i18n.t('Name')}</label>
-          <Input name="name" value={form.name} onChange={handleChange} required />
+          <Input name="name" value={form.name} onChange={handleChange} required maxLength={200} />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
-          <Input type="email" name="email" value={form.email} onChange={handleChange} required />
+          <Input type="email" name="email" value={form.email} onChange={handleChange} required maxLength={200} />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">{i18n.t('Phone')}</label>
-          <Input name="phone" value={form.phone} onChange={handleChange} />
+          <Input name="phone" value={form.phone} onChange={handleChange} maxLength={200} />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">
             {i18n.t('Details')}
           </label>
-          <Textarea name="details" value={form.details} onChange={handleChange} required rows={5} placeholder={i18n.t('Please describe the purpose of the NDA request...')} />
+          <Textarea name="details" value={form.details} onChange={handleChange} required rows={5} placeholder={i18n.t('Please describe the purpose of the NDA request...')} maxLength={500} />
         </div>
         <Button type="submit">{i18n.t('Send via WhatsApp')}</Button>
+        {error && <p className="text-sm text-destructive mt-3">{error}</p>}
         {sent && (
-          <p className="text-sm text-green-600">
+          <p className="text-sm text-success">
             {i18n.t('WhatsApp opened. Please send the message to complete.')}
           </p>
         )}

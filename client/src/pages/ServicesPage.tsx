@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getProducts } from '../lib/api'
+import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import type { Product } from '../lib/types'
@@ -13,6 +14,7 @@ import { i18n } from '@lingui/core'
 export function ServicesPage() {
   useLingui()
   const { locale } = useLocale()
+  const { addItem } = useCart()
   const [services, setServices] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -41,18 +43,18 @@ export function ServicesPage() {
             <Link
               key={service.id}
               to={`/products/${service.slug}`}
-              className="rounded-md overflow-hidden bg-surface-raised hover:shadow-[0_2px_8px_oklch(0_0_0/0.08)] transition-all duration-200 group"
+              className="rounded-md overflow-hidden bg-surface-raised hover:shadow-[0_2px_8px_oklch(0_0_0/0.08)] transition-shadow duration-200 group"
             >
               <div className="aspect-[16/9] bg-surface">
                 <ProductImage images={service.images} alt={locale === 'ar' ? service.name_ar : service.name_en} />
               </div>
               <div className="p-6">
-                <h2 className="text-xl font-bold mb-2 group-hover:text-primary transition-colors">{locale === 'ar' ? service.name_ar : service.name_en}</h2>
+                <h2 className="text-xl font-semibold font-display mb-2 group-hover:text-primary transition-colors">{locale === 'ar' ? service.name_ar : service.name_en}</h2>
                 <p className="text-sm text-ink-muted leading-relaxed mb-4 line-clamp-3">
                   {locale === 'ar' ? service.description_ar : service.description_en}
                 </p>
                 <p className="text-primary font-bold text-lg mb-4">{formatKWD(service.price)}</p>
-                <span className="inline-block px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-hover transition-all duration-200 ease-out text-sm">{i18n.t('Add to Cart')}</span>
+                <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); addItem(service) }} className="inline-block px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out text-sm cursor-pointer">{i18n.t('Add to Cart')}</button>
               </div>
             </Link>
           ))}

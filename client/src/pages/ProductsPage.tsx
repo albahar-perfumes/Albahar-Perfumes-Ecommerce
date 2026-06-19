@@ -97,7 +97,7 @@ export function ProductsPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <Seo title={pageTitle} description={i18n.t('Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait')} />
-      <h1 className="text-3xl font-bold mb-6">{pageTitle}</h1>
+      <h1 className="text-3xl font-semibold font-display mb-6">{pageTitle}</h1>
 
       <button
         type="button"
@@ -108,14 +108,9 @@ export function ProductsPage() {
           <line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="12" y1="18" x2="20" y2="18"/>
         </svg>
         <span className="font-medium">{i18n.t('Filters')}</span>
-        <span className="ml-auto flex items-center gap-2">
-          <span className={`text-[10px] font-bold leading-none px-2 py-1 rounded-full ${showFilters ? 'bg-primary text-white' : 'bg-surface text-ink-dim'}`}>
-            {showFilters ? i18n.t('Active') : i18n.t('Inactive')}
-          </span>
-          <svg className={`transition-transform ${showFilters ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg className={`transition-transform ml-auto ${showFilters ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="6 9 12 15 18 9"/>
         </svg>
-        </span>
       </button>
 
       <div className="flex flex-col md:flex-row gap-8">
@@ -226,7 +221,7 @@ export function ProductsPage() {
                 <button
                   type="button"
                   onClick={() => setDisplayCount((prev) => prev + PAGE_SIZE)}
-                  className="px-6 py-2 border border-primary text-primary rounded-md hover:bg-primary-dim/20 transition-all duration-200"
+                  className="px-6 py-2 border border-primary text-primary rounded-md hover:bg-primary-dim/20 transition-colors duration-200"
                 >
                   {i18n.t('Load More')}
                 </button>

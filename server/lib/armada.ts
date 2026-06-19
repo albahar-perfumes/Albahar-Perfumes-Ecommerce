@@ -269,8 +269,8 @@ export async function estimateFee(params: {
       console.error('Armada estimate failed:', res.status, errText)
       return null
     }
-    const json = (await res.json()) as { deliveryFee?: number }
-    const fee = typeof json.deliveryFee === 'number' ? json.deliveryFee : null
+    const json = (await res.json()) as { delivery_fee?: number; deliveryFee?: number }
+    const fee = (typeof json.delivery_fee === 'number' ? json.delivery_fee : typeof json.deliveryFee === 'number' ? json.deliveryFee : null)
     if (fee !== null) setCachedEstimate(cacheKey, fee)
     return fee
   } catch (err) {

@@ -8,7 +8,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="max-w-md mx-auto px-4 py-12 text-center">
       <Seo title={i18n.t('Forgot Password')} />
-      <h1 className="text-2xl font-bold mb-4">{i18n.t('Forgot Password')}</h1>
+      <h1 className="text-2xl font-semibold font-display mb-4">{i18n.t('Forgot Password')}</h1>
       <p className="text-ink-muted mb-6">
         {i18n.t('Password reset is coming soon. Please try again later.')}
       </p>

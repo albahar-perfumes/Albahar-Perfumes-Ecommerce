@@ -9,7 +9,7 @@ import { estimateFee } from '../../lib/armada.js'
 const router = Router()
 
 router.post('/checkout', requireAuth, async (req, res) => {
-  const { items, coupon_code, notes, address_id, phone } = req.body
+  const { items, coupon_code, notes, address_id } = req.body
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     res.status(400).json({ ok: false, error: 'Items required' })
@@ -41,9 +41,10 @@ router.post('/checkout', requireAuth, async (req, res) => {
     return
   }
 
-  if (phone && typeof phone === 'string' && phone.trim()) {
-    const sanitizedPhone = phone.trim().replace(/[^\d+]/g, '')
-    if (sanitizedPhone && /^\+?\d{7,15}$/.test(sanitizedPhone)) {
+  const sanitizedPhone = req.body.phone ? (req.body.phone.startsWith('+') ? req.body.phone : '+965' + req.body.phone) : undefined
+  if (sanitizedPhone) {
+    const currentUser = db.prepare('SELECT phone FROM users WHERE id = ?').get(req.user!.id) as { phone: string | null }
+    if (!currentUser.phone) {
       db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(sanitizedPhone, req.user!.id)
     }
   }
@@ -86,12 +87,12 @@ router.post('/checkout', requireAuth, async (req, res) => {
   ).all(orderId) as { name_en: string; name_ar: string; quantity: number; unit_price: number }[]
 
   const useAr = user.locale === 'ar'
-  const sanitizedPhone = user.phone ? `+${user.phone.replace(/[^\d]/g, '')}` : ''
+  const customerPhone = user.phone ? `+${user.phone.replace(/[^\d]/g, '')}` : ''
 
   const upayBody = {
     products: orderItems.map((i) => ({
       name: useAr ? i.name_ar : i.name_en,
-      description: useAr ? i.name_ar : i.name_en,
+      description: `Order #${orderId}`,
       price: Number(i.unit_price),
       quantity: i.quantity,
     })),
@@ -104,7 +105,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
     },
     language: user.locale === 'ar' ? 'ar' : 'en',
     reference: { id: `ALB-${orderId}` },
-    customer: { uniqueId: String(req.user!.id), name: user.name_en || user.name_ar, email: user.email, mobile: sanitizedPhone },
+    customer: { uniqueId: String(req.user!.id), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     cancelUrl: `${SERVER_URL}/api/payment/cancel?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     notificationUrl: `${SERVER_URL}/api/payment/webhook`,

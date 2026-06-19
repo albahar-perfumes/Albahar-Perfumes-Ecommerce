@@ -15,13 +15,14 @@ export function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-12 text-center">
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <Seo title={i18n.t('Cart')} description={i18n.t('Your shopping cart at {brand}', { brand: ALBAHAR_BRAND })} />
-        <h1 className="text-2xl font-bold mb-4">{i18n.t('Your Cart')}</h1>
-        <p className="text-ink-dim mb-6">{i18n.t('Your cart is empty')}</p>
+        <div className="text-6xl mb-6 text-ink-dim">🛍</div>
+        <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Your cart is empty')}</h1>
+        <p className="text-ink-dim mb-8">{i18n.t('Discover our collection of premium oud, bakhoor, and musk oils.')}</p>
         <Link
           to="/products"
-          className="inline-block bg-primary text-white px-6 py-2 rounded-md"
+          className="inline-block bg-primary text-white px-8 py-3 rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-150 ease-out"
         >
           {i18n.t('Browse Products')}
         </Link>
@@ -32,7 +33,7 @@ export function CartPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <Seo title={i18n.t('Cart')} description={i18n.t('Your shopping cart at {brand}', { brand: ALBAHAR_BRAND })} />
-      <h1 className="text-2xl font-bold mb-6">{i18n.t('Your Cart')}</h1>
+      <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Your Cart')}</h1>
       <div className="space-y-4">
         {items.map((item) => (
           <div
@@ -43,9 +44,9 @@ export function CartPage() {
               <ProductImage images={item.product.images} alt={locale === 'ar' ? item.product.name_ar : item.product.name_en} />
             </div>
             <div className="flex-1">
-              <h3 className="font-semibold">{locale === 'ar' ? item.product.name_ar : item.product.name_en}</h3>
+              <h3 className="font-semibold break-words">{locale === 'ar' ? item.product.name_ar : item.product.name_en}</h3>
               {item.variant && (
-                <p className="text-sm text-gray-500">{locale === 'ar' ? item.variant.name_ar : item.variant.name_en}</p>
+                <p className="text-sm text-ink-dim">{locale === 'ar' ? item.variant.name_ar : item.variant.name_en}</p>
               )}
               <p className="text-primary font-bold">
                 {formatKWD(itemPrice(item))}
@@ -89,7 +90,7 @@ export function CartPage() {
         </div>
         <Link
           to="/checkout"
-          className="block text-center bg-primary text-white px-8 py-3 rounded-md mt-4 hover:bg-primary-hover transition-all duration-200 ease-out"
+          className="block text-center bg-primary text-white px-8 py-3 rounded-md mt-4 hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out"
         >
           {i18n.t('Proceed to Checkout')}
         </Link>

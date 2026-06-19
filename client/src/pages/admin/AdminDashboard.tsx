@@ -53,7 +53,7 @@ export function AdminDashboard() {
 }
 
 function StatCard({ label, value, warn, critical }: { label: string; value: string | number; warn?: boolean; critical?: boolean }) {
-  const color = critical ? 'text-destructive' : warn ? 'text-amber-600' : ''
+  const color = critical ? 'text-destructive' : warn ? 'text-accent' : ''
   return (
     <div className="p-4 rounded-md border border-border">
       <p className="text-sm text-ink-dim">{label}</p>

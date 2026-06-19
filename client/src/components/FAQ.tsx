@@ -49,11 +49,12 @@ export function FAQ() {
 
   return (
     <section className="max-w-3xl mx-auto px-4 py-16">
-      <h2 className="text-2xl font-bold text-center mb-10">{i18n.t('FAQ')}</h2>
+      <h2 className="text-2xl font-semibold font-display text-center mb-10">{i18n.t('FAQ')}</h2>
       <div className="space-y-2">
         {faqs.map((faq, i) => (
           <div key={i} className="border border-border rounded-md overflow-hidden">
             <button
+              id={`faq-question-${i}`}
               type="button"
               onClick={() => setOpenIndex(openIndex === i ? null : i)}
               className="w-full flex items-center justify-between px-6 py-4 text-left rtl:text-right hover:bg-surface transition-colors duration-200"
@@ -62,17 +63,25 @@ export function FAQ() {
             >
               <span className="font-medium">{locale === 'ar' ? faq.qAr : faq.qEn}</span>
               <svg
-                className={`w-5 h-5 transition-transform ${openIndex === i ? 'rotate-180' : ''}`}
+                className={`w-5 h-5 transition-transform duration-300 ${openIndex === i ? 'rotate-180' : ''}`}
                 fill="none" viewBox="0 0 24 24" stroke="currentColor"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
-            {openIndex === i && (
-              <div id={`faq-answer-${i}`} className="px-6 pb-4 text-sm text-ink-muted leading-relaxed">
-                {locale === 'ar' ? faq.aAr : faq.aEn}
+            <div
+              id={`faq-answer-${i}`}
+              role="region"
+              aria-labelledby={`faq-question-${i}`}
+              className="grid transition-[grid-template-rows] duration-300 ease-out"
+              style={{ gridTemplateRows: openIndex === i ? '1fr' : '0fr' }}
+            >
+              <div className="overflow-hidden">
+                <div className={`px-6 pb-4 text-base text-ink-muted leading-relaxed break-words transition-opacity duration-200 ${openIndex === i ? 'opacity-100 delay-[75ms]' : 'opacity-0'}`}>
+                  {locale === 'ar' ? faq.aAr : faq.aEn}
+                </div>
               </div>
-            )}
+            </div>
           </div>
         ))}
       </div>

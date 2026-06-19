@@ -44,46 +44,46 @@ export function ContactPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-12">
       <Seo title={i18n.t('Contact Us')} description={i18n.t('Get in touch with {brand} in Kuwait', { brand: ALBAHAR_BRAND })} />
-      <h1 className="text-3xl font-bold mb-2">{i18n.t('Contact Us')}</h1>
+      <h1 className="text-3xl font-semibold font-display mb-2">{i18n.t('Contact Us')}</h1>
       <p className="text-ink-muted mb-10 max-w-2xl">
         {i18n.t('Get in touch with {brand}. Visit our office, send us a message, or reach out on social media.', { brand: ALBAHAR_BRAND })}
       </p>
 
       <div className="grid md:grid-cols-2 gap-12">
         <div>
-          <h2 className="text-xl font-bold mb-4">{i18n.t('Our Location')}</h2>
+          <h2 className="text-xl font-semibold font-display mb-4">{i18n.t('Our Location')}</h2>
           <div className="space-y-4 text-sm text-ink-muted leading-relaxed">
             <p>{i18n.t('Kuwait, Capital Governorate, Sharq')}</p>
             <p>{i18n.t('Silk Tower, Block 2, Jaber Al-Mubarak Street')}</p>
             <p>{i18n.t('Office hours: Sun–Thu, 9 AM – 6 PM')}</p>
           </div>
 
-          <h2 className="text-xl font-bold mt-8 mb-4">{i18n.t('Follow Us')}</h2>
+          <h2 className="text-xl font-semibold font-display mt-8 mb-4">{i18n.t('Follow Us')}</h2>
           <SocialIcons size="md" />
         </div>
 
         <div>
-          <h2 className="text-xl font-bold mb-4">{i18n.t('Send a Message')}</h2>
+          <h2 className="text-xl font-semibold font-display mb-4">{i18n.t('Send a Message')}</h2>
           {sent ? (
             <div className="p-6 rounded-lg border border-green-200 bg-green-50 dark:bg-green-900/20 text-center">
-              <svg className="w-12 h-12 text-green-500 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-12 h-12 text-success mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <p className="text-lg font-semibold text-green-700 dark:text-green-300">{i18n.t('Message sent! We\'ll get back to you soon')}</p>
+              <p className="text-lg font-semibold text-success">{i18n.t('Message sent! We\'ll get back to you soon')}</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">{i18n.t('Name')}</label>
-                <Input name="name" value={form.name} onChange={handleChange} required />
+                <Input name="name" value={form.name} onChange={handleChange} required maxLength={200} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
-                <Input type="email" name="email" value={form.email} onChange={handleChange} required />
+                <Input type="email" name="email" value={form.email} onChange={handleChange} required maxLength={200} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">{i18n.t('Subject')}</label>
-                <Input name="subject" value={form.subject} onChange={handleChange} required />
+                <Input name="subject" value={form.subject} onChange={handleChange} required maxLength={200} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">{i18n.t('Phone')}</label>
@@ -91,9 +91,9 @@ export function ContactPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">{i18n.t('Message')}</label>
-                <Textarea name="message" value={form.message} onChange={handleChange} required rows={4} />
+                <Textarea name="message" value={form.message} onChange={handleChange} required rows={4} maxLength={500} />
               </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
+              {error && <p className="text-sm text-destructive">{error}</p>}
               <Button type="submit" disabled={sending}>
                 {sending ? i18n.t('Sending...') : i18n.t('Send Message')}
               </Button>

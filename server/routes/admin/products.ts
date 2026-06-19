@@ -92,13 +92,22 @@ router.put('/products/:id', (req, res) => {
 
 router.delete('/products/:id', (req, res) => {
   const db = getDb()
-  const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id))
+  const id = Number(req.params.id)
+  const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(id)
   if (!existing) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  db.prepare('DELETE FROM products WHERE id = ?').run(Number(req.params.id))
-  res.json({ ok: true, data: null })
+  try {
+    db.prepare('DELETE FROM products WHERE id = ?').run(id)
+    res.json({ ok: true, data: null })
+  } catch (e: any) {
+    if (e?.code === 'SQLITE_CONSTRAINT') {
+      res.status(409).json({ ok: false, error: 'Cannot delete product — it has order history' })
+    } else {
+      throw e
+    }
+  }
 })
 
 export default router

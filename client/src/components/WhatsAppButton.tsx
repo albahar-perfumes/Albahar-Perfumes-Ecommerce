@@ -12,7 +12,7 @@ export function WhatsAppButton() {
       href={`https://api.whatsapp.com/send/?phone=${WHATSAPP_NUMBER || '96597266637'}&text=${msg}&type=phone_number&app_absent=0`}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-6 ltr:right-6 rtl:left-6 z-50 bg-whatsapp text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:brightness-110 transition-all duration-200 animate-scale-in"
+      className="fixed bottom-6 ltr:right-6 rtl:left-6 z-50 bg-whatsapp text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:brightness-110 transition-[filter,transform] duration-200 animate-scale-in"
       aria-label={i18n.t('Chat on WhatsApp')}
     >
       <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">

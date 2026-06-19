@@ -54,6 +54,8 @@ router.get('/', (req, res) => {
     const num = Number(min_price)
     sql += ' AND price >= ?'
     params.push(num)
+    countSql += ' AND price >= ?'
+    countParams.push(num)
   }
 
   if (max_price) {
@@ -68,6 +70,8 @@ router.get('/', (req, res) => {
     }
     sql += ' AND price <= ?'
     params.push(num)
+    countSql += ' AND price <= ?'
+    countParams.push(num)
   }
 
   if (req.query.in_stock === '1') {

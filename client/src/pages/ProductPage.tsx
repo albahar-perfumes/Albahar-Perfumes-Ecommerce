@@ -31,7 +31,9 @@ export function ProductPage() {
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const handleAddToCart = () => {
-    addItem(product!, selectedVariant || undefined, quantity)
+    const p = product
+    if (!p) return
+    addItem(p, selectedVariant || undefined, quantity)
     setJustAdded(true)
     clearTimeout(addedTimer.current)
     addedTimer.current = setTimeout(() => setJustAdded(false), 1500)
@@ -116,7 +118,7 @@ export function ProductPage() {
           <div className="aspect-square bg-surface rounded-md overflow-hidden mb-3">
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
-                <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" />
+                <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                 {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
                     <span className="bg-black/60 text-white text-[10px] font-bold tracking-[0.15em] px-3 py-1 rounded-full select-none uppercase">
@@ -151,12 +153,12 @@ export function ProductPage() {
         </div>
         <div>
           {product.origin && (
-            <div className="flex items-center gap-1 text-xs text-ink-muted bg-surface rounded-full px-3 py-1 mb-2 w-fit rtl:flex-row-reverse">
-              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              <span>{product.origin}</span>
+            <div className="flex items-center gap-1 text-xs text-ink-muted bg-surface rounded-full px-3 py-1 mb-2 w-fit rtl:flex-row-reverse max-w-[200px]">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span className="truncate" title={product.origin}>{product.origin}</span>
             </div>
           )}
-          <h1 className="text-3xl font-medium mb-2">{locale === 'ar' ? product.name_ar : product.name_en}</h1>
+            <h1 className="text-3xl font-medium font-display mb-2 break-words">{locale === 'ar' ? product.name_ar : product.name_en}</h1>
           <p className="text-2xl text-primary font-bold mb-4">
             {formatKWD(displayPrice)}
           </p>
@@ -196,10 +198,10 @@ export function ProductPage() {
               </div>
             </div>
           )}
-          <div className="text-ink leading-relaxed mb-6 whitespace-pre-line">
+          <div className="text-ink leading-relaxed mb-6 whitespace-pre-line break-words">
             {locale === 'ar' ? product.description_ar : product.description_en}
           </div>
-          <div className="flex items-center gap-4 mb-6">
+          <div className="flex flex-wrap items-center gap-3 mb-6">
             <div className={`flex items-center border border-border rounded-lg overflow-hidden ${!product.in_stock ? 'opacity-40' : ''}`}>
               <button
                 type="button"
@@ -239,7 +241,7 @@ export function ProductPage() {
             )}
           </div>
           {justAdded && (
-            <p className="text-sm text-green-600 mb-4 animate-fade-in">
+            <p className="text-sm text-success mb-4 animate-fade-in">
               {i18n.t('Added to cart')}
             </p>
           )}
@@ -271,7 +273,7 @@ export function ProductPage() {
                 <img
                   src="/imgs/trust-badges.png"
                   alt={i18n.t('Trust badges')}
-                  className="max-w-[340px] h-auto"
+                  className="max-w-full h-auto"
                   loading="lazy"
                 />
               </picture>
@@ -281,7 +283,7 @@ export function ProductPage() {
       </div>
       {relatedProducts.length > 0 && (
         <div className="mt-16">
-          <h2 className="text-2xl font-bold mb-6">{i18n.t('You May Also Like')}</h2>
+          <h2 className="text-2xl font-semibold font-display mb-6">{i18n.t('You May Also Like')}</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {relatedProducts.map((p) => (
               <ProductCard key={p.id} product={p} />

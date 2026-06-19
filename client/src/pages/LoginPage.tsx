@@ -19,23 +19,28 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
+    if (!email.includes('@')) { setError(i18n.t('Please enter a valid email address')); return }
+    setLoading(true)
     try {
       await login(email, password)
       navigate(redirect)
     } catch (err) {
       setError(err instanceof Error ? err.message : i18n.t('Login failed'))
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
     <div className="max-w-md mx-auto px-4 py-12">
       <Seo title={i18n.t('Login')} description={i18n.t('Login to your {brand} account', { brand: ALBAHAR_BRAND })} />
-      <h1 className="text-2xl font-bold mb-6">{i18n.t('Login')}</h1>
-      {error && <p className="text-red-500 mb-4">{error}</p>}
+      <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Login')}</h1>
+      {error && <p className="text-destructive mb-4">{error}</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
@@ -57,6 +62,7 @@ export function LoginPage() {
               required
               dir="ltr"
               className="pr-10 rtl:pl-10 rtl:pr-0"
+              autoComplete="current-password"
             />
             <button
               type="button"
@@ -82,7 +88,7 @@ export function LoginPage() {
             </Link>
           </div>
         </div>
-        <Button type="submit" className="w-full">
+        <Button type="submit" className="w-full" disabled={loading}>
           {i18n.t('Login')}
         </Button>
       </form>

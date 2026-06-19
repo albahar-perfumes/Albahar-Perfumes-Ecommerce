@@ -53,7 +53,7 @@ const fallbackReviews = [
 
 function Stars({ count }: { count: number }) {
   return (
-    <div className="flex gap-1" dir="ltr">
+    <div className="flex gap-1" dir="ltr" role="img" aria-label={i18n.t('{count} out of 5 stars', { count })}>
       {Array.from({ length: 5 }, (_, i) => (
         <svg
           key={i}
@@ -90,7 +90,7 @@ export function CustomerReviews() {
   }, [])
 
   const items = useMemo(() => reviews.length > 0
-    ? reviews.map((r) => ({
+    ? reviews.filter((r) => r.comment?.trim()).map((r) => ({
         id: r.id,
         name: locale === 'ar' ? r.user_name_ar : r.user_name_en,
         location: '',
@@ -109,22 +109,20 @@ export function CustomerReviews() {
 
   return (
     <PageState loading={loading}>
-      <section className="max-w-7xl mx-auto px-4 py-16">
-        <h2 className="text-2xl font-bold text-center mb-10">
+      <section className="max-w-7xl mx-auto px-4 py-20">
+        <h2 className="text-2xl font-semibold font-display text-center mb-16">
           {i18n.t('What Our Customers Say')}
         </h2>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid md:grid-cols-2 gap-10">
           {items.map((review) => (
-              <div
-              key={review.id}
-              className="p-6 rounded-md bg-surface-raised">
+            <div key={review.id} className="flex flex-col hover:-translate-y-0.5 transition-transform duration-200">
               <Stars count={review.rating} />
-              <p className="mt-3 text-sm text-ink-muted leading-relaxed">
-                {review.text}
+              <p className="mt-4 text-base text-ink-muted leading-relaxed italic line-clamp-5">
+                &ldquo;{review.text}&rdquo;
               </p>
-              <div className="mt-4 flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-primary-dim/30 flex items-center justify-center text-sm font-bold text-primary">
-                  {review.name[0]}
+              <div className="mt-5 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-primary-dim/30 flex items-center justify-center text-sm font-semibold text-primary">
+                  {review.name?.[0] ?? '?'}
                 </div>
                 <div>
                   <p className="text-sm font-semibold">{review.name}</p>

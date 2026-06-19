@@ -74,7 +74,7 @@ export function CheckoutPage() {
 
   const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
   const effectiveFee = deliveryFee ?? FALLBACK_DELIVERY_FEE
-  const grandTotal = subtotal - discount + effectiveFee
+  const grandTotal = Math.max(0, subtotal - discount) + effectiveFee
 
   async function applyCoupon() {
     setCouponError('')
@@ -82,7 +82,8 @@ export function CheckoutPage() {
     try {
       const result = await validateCoupon(coupon, subtotal)
       if (!result.valid) throw new Error(result.reason || 'COUPON_INVALID')
-      const c = result.coupon!
+      if (!result.coupon) { setCouponError(i18n.t('Invalid coupon')); return }
+      const c = result.coupon
       const disc = c.type === 'percentage' ? Math.round(subtotal * c.value / 100) : c.value
       setDiscount(disc)
       setCouponApplied(coupon.toUpperCase())
@@ -177,7 +178,7 @@ export function CheckoutPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <Seo title={i18n.t('Checkout')} />
-      <h1 className="text-2xl font-bold mb-6">{i18n.t('Checkout')}</h1>
+      <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Checkout')}</h1>
 
       <div className="space-y-4 mb-6">
         {items.map((item) => (
@@ -203,7 +204,7 @@ export function CheckoutPage() {
           <span>{formatKWD(subtotal)}</span>
         </div>
         {discount > 0 && (
-          <div className="flex justify-between text-green-600">
+          <div className="flex justify-between text-success">
             <span>{i18n.t('Discount')}</span>
             <span>-{formatKWD(discount)}</span>
           </div>
@@ -233,7 +234,7 @@ export function CheckoutPage() {
           {i18n.t('Apply')}
         </Button>
       </div>
-      {couponApplied && <p className="text-green-600 text-sm mb-4">{i18n.t('Coupon applied')}: {couponApplied}</p>}
+      {couponApplied && <p className="text-success text-sm mb-4">{i18n.t('Coupon applied')}: {couponApplied}</p>}
       {couponError && <p className="text-destructive text-sm mb-4">{couponError}</p>}
       {payError && <p className="text-destructive text-sm mb-4">{payError}</p>}
 
@@ -247,12 +248,12 @@ export function CheckoutPage() {
 
         {showAddrForm && (
           <div className="p-4 mb-3 border border-border rounded-md space-y-3">
-            <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} />
-            <Input type="text" placeholder={i18n.t('Street *')} value={addrForm.street} onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })} />
-            <Input type="text" placeholder={i18n.t('City *')} value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} />
-            <Input type="text" placeholder={i18n.t('Area *')} value={addrForm.area} onChange={(e) => setAddrForm({ ...addrForm, area: e.target.value })} />
-            <Input type="text" placeholder={i18n.t('Block *')} value={addrForm.block} onChange={(e) => setAddrForm({ ...addrForm, block: e.target.value })} />
-            <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} />
+            <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} autoComplete="off" />
+            <Input type="text" placeholder={i18n.t('Street *')} value={addrForm.street} onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })} autoComplete="street-address" />
+            <Input type="text" placeholder={i18n.t('City *')} value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} autoComplete="address-level2" />
+            <Input type="text" placeholder={i18n.t('Area *')} value={addrForm.area} onChange={(e) => setAddrForm({ ...addrForm, area: e.target.value })} autoComplete="address-level3" />
+            <Input type="text" placeholder={i18n.t('Block *')} value={addrForm.block} onChange={(e) => setAddrForm({ ...addrForm, block: e.target.value })} autoComplete="on" />
+            <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} autoComplete="on" />
             {addrError && <p className="text-destructive text-sm">{addrError}</p>}
             <Button type="button" onClick={saveAddress} disabled={savingAddr}>{i18n.t('Save Address')}</Button>
           </div>

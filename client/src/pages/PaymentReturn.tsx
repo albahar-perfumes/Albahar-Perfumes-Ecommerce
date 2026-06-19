@@ -31,8 +31,8 @@ export function PaymentReturn() {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <Seo title={i18n.t('Payment Successful')} />
-        <div className="text-6xl mb-4 text-green-600">✓</div>
-        <h1 className="text-2xl font-bold mb-2">{i18n.t('Payment Successful!')}</h1>
+        <div className="text-6xl mb-4 text-success">✓</div>
+        <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Payment Successful!')}</h1>
         <p className="text-ink-dim mb-1">
           {i18n.t('Order ID')}: #{orderId}
         </p>
@@ -57,8 +57,8 @@ export function PaymentReturn() {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <Seo title={i18n.t('Payment Cancelled')} />
-        <div className="text-6xl mb-4 text-orange-500">✕</div>
-        <h1 className="text-2xl font-bold mb-2">{i18n.t('Payment Cancelled')}</h1>
+        <div className="text-6xl mb-4 text-accent">✕</div>
+        <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Payment Cancelled')}</h1>
         <p className="text-ink-dim mb-6">
           {i18n.t('Payment was not completed. You can try again.')}
         </p>
@@ -72,8 +72,8 @@ export function PaymentReturn() {
   return (
     <div className="max-w-lg mx-auto px-4 py-16 text-center">
       <Seo title={i18n.t('Payment Error')} />
-      <div className="text-6xl mb-4 text-red-500">!</div>
-      <h1 className="text-2xl font-bold mb-2">{i18n.t('Something went wrong')}</h1>
+        <div className="text-6xl mb-4 text-destructive">!</div>
+      <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Something went wrong')}</h1>
       <p className="text-ink-dim mb-6">
         {i18n.t('Please try again or contact us.')}
       </p>

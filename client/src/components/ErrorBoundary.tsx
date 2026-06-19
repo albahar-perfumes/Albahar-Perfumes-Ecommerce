@@ -25,13 +25,13 @@ class ErrorBoundaryInner extends Component<Props, State> {
     if (this.state.error) {
       return (
         <div className="flex flex-col items-center justify-center min-h-[50vh] px-4 text-center">
-          <div className="text-5xl mb-4 text-red-500">!</div>
-          <h1 className="text-xl font-bold mb-2">{i18n.t('Something went wrong')}</h1>
+          <div className="text-5xl mb-4 text-destructive">!</div>
+          <h1 className="text-xl font-semibold font-display mb-2">{i18n.t('Something went wrong')}</h1>
           <p className="text-ink-dim mb-4">{i18n.t('An unexpected error occurred. Please try refreshing the page.')}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-hover transition-all duration-200 ease-out"
+            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out"
           >
             {i18n.t('Refresh Page')}
           </button>

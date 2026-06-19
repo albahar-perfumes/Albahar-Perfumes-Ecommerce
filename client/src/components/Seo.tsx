@@ -15,6 +15,7 @@ export function Seo({ title, description, image, jsonLd }: SeoProps) {
   const { pathname } = useLocation()
   const brand = ALBAHAR_BRAND
   const fullTitle = `${title} — ${brand}`
+  const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
   return (
     <Helmet>
       <title>{fullTitle}</title>
@@ -32,8 +33,8 @@ export function Seo({ title, description, image, jsonLd }: SeoProps) {
       )}
       <meta property="og:type" content="website" />
       <meta property="og:site_name" content={brand} />
-      <meta property="og:url" content={`https://albaharperfumes.com${pathname}`} />
-      <link rel="canonical" href={`https://albaharperfumes.com${pathname}`} />
+      <meta property="og:url" content={`${siteUrl}${pathname}`} />
+      <link rel="canonical" href={`${siteUrl}${pathname}`} />
       {jsonLd && (
         <script type="application/ld+json">
           {JSON.stringify(jsonLd)}

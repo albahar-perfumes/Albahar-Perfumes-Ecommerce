@@ -1,12 +1,13 @@
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
+import { useEffect, useRef, useState } from 'react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { i18n } from '@lingui/core'
 
 const icons = [
-  <svg key="shield" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>,
-  <svg key="sparkle" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>,
-  <svg key="truck" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>,
+  <svg key="shield" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>,
+  <svg key="sparkle" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>,
+  <svg key="truck" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>,
 ]
 
 export function WhyChooseUs() {
@@ -33,21 +34,36 @@ export function WhyChooseUs() {
     },
   ]
 
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el) return
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setVisible(true); obs.disconnect() }
+    }, { threshold: 0.3 })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
+
   return (
-    <section className="max-w-7xl mx-auto px-4 py-16">
-      <h2 className="text-2xl font-bold text-center mb-10">
-        {i18n.t('Why Choose {brand}?', { brand: ALBAHAR_BRAND })}
-      </h2>
-      <div className="grid md:grid-cols-3 gap-8">
-        {items.map((item, i) => (
-          <div key={i} className="text-center p-6 rounded-md border border-border">
-            <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-primary-dim/30 flex items-center justify-center text-primary">
-              {icons[i]}
+    <section ref={sectionRef} className="bg-primary text-white py-24">
+      <div className="max-w-6xl mx-auto px-4">
+        <h2 className="text-3xl sm:text-4xl md:text-5xl font-light font-display text-center mb-20 tracking-[-0.02em]">
+          {i18n.t('Why Choose {brand}?', { brand: ALBAHAR_BRAND })}
+        </h2>
+        <div className="grid md:grid-cols-3 gap-8 md:gap-16">
+          {items.map((item, i) => (
+            <div key={i} className={`flex flex-col items-start border-t border-white/20 pt-8 hover:-translate-y-1 transition-transform duration-200 ${visible ? 'animate-fade-in-up' : 'opacity-0'}`} style={{ animationDelay: `${200 + i * 150}ms`, animationFillMode: 'backwards' }}>
+              <div className="text-white/70 mb-6">
+                {icons[i]}
+              </div>
+              <h3 className="text-xl font-semibold font-display mb-3">{locale === 'ar' ? item.titleAr : item.titleEn}</h3>
+              <p className="text-base text-white/70 leading-relaxed max-w-[32ch]">{locale === 'ar' ? item.descAr : item.descEn}</p>
             </div>
-            <h3 className="text-lg font-semibold mb-2">{locale === 'ar' ? item.titleAr : item.titleEn}</h3>
-            <p className="text-sm text-ink-muted leading-relaxed">{locale === 'ar' ? item.descAr : item.descEn}</p>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </section>
   )

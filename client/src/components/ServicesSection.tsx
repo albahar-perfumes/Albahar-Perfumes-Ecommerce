@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { Button } from './Button'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
@@ -7,26 +6,28 @@ export function ServicesSection() {
   useLingui()
   return (
     <section className="relative">
-      <img
-        src="/imgs/banner-musk.jpg"
-        alt={i18n.t('Perfume compliance services banner')}
-        className="w-full h-[550px] object-cover"
-      />
+      <picture>
+        <source srcSet="/imgs/banner-musk.webp" type="image/webp" />
+        <img
+          src="/imgs/banner-musk.jpg"
+          alt={i18n.t('Perfume compliance services banner')}
+          className="w-full h-[300px] md:h-[400px] lg:h-[550px] object-cover"
+          loading="lazy"
+        />
+      </picture>
       <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
         <div className="text-center text-white px-4">
-          <h2 className="text-2xl font-bold mb-4">
+          <h2 className="text-2xl font-semibold font-display mb-4">
             {i18n.t('Own a perfume brand? Stay globally compliant, effortlessly.')}
           </h2>
-          <p className="mb-6 max-w-xl mx-auto text-sm">
+          <p className="mb-6 max-w-xl mx-auto text-base leading-relaxed">
             {i18n.t('We don\'t just make perfumes — we help brands like yours meet global standards. Get allergen reports, safety sheets, IFRA certificates, and more in one place.')}
           </p>
           <Link
             to="/services"
-            className="inline-block"
+            className="inline-block bg-primary text-white px-8 py-[14px] rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out"
           >
-            <Button>
-              {i18n.t('Explore Compliance Services')}
-            </Button>
+            {i18n.t('Explore Compliance Services')}
           </Link>
         </div>
       </div>

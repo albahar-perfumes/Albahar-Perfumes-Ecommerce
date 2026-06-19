@@ -10,7 +10,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="text-ink-dim hover:text-ink transition-colors"
+      className="p-1.5 text-ink-dim hover:text-ink transition-colors active:scale-[0.98] transition-transform duration-150"
       aria-label={isDark ? i18n.t('Light Mode') : i18n.t('Dark Mode')}
     >
       {isDark ? (

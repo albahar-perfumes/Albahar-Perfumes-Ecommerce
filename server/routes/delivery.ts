@@ -133,7 +133,16 @@ router.post('/delivery/cancel', requireAdmin, async (req, res) => {
     return
   }
 
-  const live = await getDelivery(deliveryId)
+  let effectiveId = deliveryId
+  if (!/^[0-9a-f]{24}$/i.test(deliveryId)) {
+    const resolved = await getDelivery(deliveryId)
+    if (resolved?.id) {
+      effectiveId = resolved.id as string
+      db.prepare('UPDATE orders SET delivery_id = ? WHERE id = ?').run(effectiveId, order_id)
+    }
+  }
+
+  const live = await getDelivery(effectiveId)
   if (live) {
     const actualStatus = live.status as string
     if (actualStatus === 'completed' || actualStatus === 'canceled' || actualStatus === 'failed') {
@@ -143,7 +152,7 @@ router.post('/delivery/cancel', requireAdmin, async (req, res) => {
     }
   }
 
-  const cancelled = await cancelDelivery(deliveryId, reason || 'Cancelled by admin')
+  const cancelled = await cancelDelivery(effectiveId, reason || 'Cancelled by admin')
   if (!cancelled.ok) {
     res.status(502).json({ ok: false, error: cancelled.error || 'Failed to cancel delivery with Armada' })
     return
@@ -175,22 +184,29 @@ router.post('/delivery/retry', requireAdmin, async (req, res) => {
     return
   }
 
-  if (order.delivery_status !== 'failed') {
-    const live = await getDelivery(deliveryId)
-    if (live) {
-      const actualStatus = live.status as string
-      if (actualStatus !== 'failed') {
-        db.prepare('UPDATE orders SET delivery_status = ? WHERE id = ?').run(actualStatus, order_id)
-        res.status(409).json({ ok: false, error: `Cannot retry — delivery status is ${actualStatus}` })
-        return
-      }
-    } else {
-      res.status(409).json({ ok: false, error: 'Can only retry failed deliveries' })
-      return
+  let effectiveId = deliveryId
+  if (!/^[0-9a-f]{24}$/i.test(deliveryId)) {
+    const resolved = await getDelivery(deliveryId)
+    if (resolved?.id) {
+      effectiveId = resolved.id as string
+      db.prepare('UPDATE orders SET delivery_id = ? WHERE id = ?').run(effectiveId, order_id)
     }
   }
 
-  const retried = await retryDelivery(deliveryId)
+  const live = await getDelivery(effectiveId)
+  if (live) {
+    const actualStatus = live.status as string
+    if (actualStatus !== 'failed') {
+      db.prepare('UPDATE orders SET delivery_status = ? WHERE id = ?').run(actualStatus, order_id)
+      res.status(409).json({ ok: false, error: `Cannot retry — delivery status is ${actualStatus}` })
+      return
+    }
+  } else {
+    res.status(409).json({ ok: false, error: 'Can only retry failed deliveries' })
+    return
+  }
+
+  const retried = await retryDelivery(effectiveId)
   if (!retried.ok) {
     res.status(502).json({ ok: false, error: retried.error || 'Failed to retry delivery with Armada' })
     return

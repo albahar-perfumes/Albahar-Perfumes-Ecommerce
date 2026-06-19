@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useCallback, useRef, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { i18n } from '@lingui/core'
 
@@ -12,6 +12,7 @@ interface LocaleContextValue {
 const LocaleContext = createContext<LocaleContextValue | null>(null)
 
 function applyLocale(newLocale: Locale) {
+  if (typeof document === 'undefined') return
   const html = document.documentElement
   html.lang = newLocale
   html.dir = newLocale === 'ar' ? 'rtl' : 'ltr'
@@ -21,14 +22,21 @@ function applyLocale(newLocale: Locale) {
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useLocalStorage<Locale>('locale', 'ar')
 
+  const justSetRef = useRef(false)
+
   const wrappedSetLocale = useCallback((newLocale: Locale) => {
     applyLocale(newLocale)
+    justSetRef.current = true
     setLocaleState(newLocale)
   }, [setLocaleState])
 
   useEffect(() => {
+    if (justSetRef.current) {
+      justSetRef.current = false
+      return
+    }
     applyLocale(locale)
-  }, [])
+  }, [locale])
 
   return (
     <LocaleContext.Provider value={{ locale, setLocale: wrappedSetLocale }}>

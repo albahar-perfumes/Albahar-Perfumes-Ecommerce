@@ -19,6 +19,7 @@ export function ConfirmDialog({ message, onConfirm, onCancel }: ConfirmDialogPro
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onCancel()
+      if (e.key === 'Enter') { e.preventDefault(); onConfirm(); return }
       if (e.key === 'Tab') {
         const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
@@ -41,11 +42,11 @@ export function ConfirmDialog({ message, onConfirm, onCancel }: ConfirmDialogPro
         try { prevActive.focus() } catch {  }
       }
     }
-  }, [onCancel])
+  }, [onCancel, onConfirm])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="dialog" aria-modal="true" aria-labelledby="confirm-msg">
-      <div ref={dialogRef} tabIndex={-1} className="bg-surface-raised rounded-lg p-6 max-w-sm mx-4 shadow-[0_8px_32px_oklch(0_0_0/0.15)] outline-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="confirm-msg">
+      <div ref={dialogRef} tabIndex={-1} className="bg-surface-raised rounded-lg p-6 max-w-sm mx-4 shadow-[0_8px_32px_oklch(0_0_0/0.15)] outline-none animate-scale-in">
         <p id="confirm-msg" className="text-sm mb-6">{message}</p>
         <div className="flex gap-3 justify-end">
           <Button onClick={onCancel} variant="ghost">{i18n.t('Cancel')}</Button>

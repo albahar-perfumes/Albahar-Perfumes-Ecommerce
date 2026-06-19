@@ -47,6 +47,9 @@ server/reset_test_user.ts
 # AI tooling
 .opencode/
 openclaw/
+homepage-critique.json
+server-audit.json
+.impeccable/critique/
 AGENTS.md
 
 # Design / planning docs (not needed at runtime)

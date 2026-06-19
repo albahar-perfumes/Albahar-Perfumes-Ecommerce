@@ -12,12 +12,6 @@ router.get('/orders', (req, res) => {
   const db = getDb()
   const { status, q } = req.query
 
-  db.prepare(`
-    UPDATE orders SET delivery_branch = 'qurain'
-    WHERE status = 'confirmed' AND upi_status = 'paid' AND delivery_id IS NULL AND delivery_branch IS NULL
-    AND datetime(created_at, '+24 hours') < datetime('now')
-  `).run()
-
   let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
@@ -117,6 +111,9 @@ router.post('/orders/draft', (req, res) => {
       const product = getPrice.get(item.product_id) as { price: number; wholesale_price: number | null } | undefined
       const unitPrice = product!.wholesale_price ?? product!.price
       insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, unitPrice)
+    }
+    for (const item of items) {
+      db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?').run(item.quantity, item.product_id)
     }
     return orderId
   })

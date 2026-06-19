@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   const logout = useCallback(async () => {
-    await logoutApi().catch(() => {})
+    await logoutApi().catch(() => { console.warn('logout: server unreachable, session cleared locally') })
     setUser(null)
     setToken(null)
   }, [setUser, setToken])
@@ -42,6 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!raw || raw === 'null') {
           setUser(null)
           setToken(null)
+        } else {
+          setToken(raw)
         }
       }
     }

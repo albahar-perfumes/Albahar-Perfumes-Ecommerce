@@ -14,6 +14,24 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Invalid coupon"
+msgstr "قسيمة غير صالحة"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Something went wrong"
+msgstr "حدث خطأ ما"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+msgid "Refresh Page"
+msgstr "تحديث الصفحة"
+
+#. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/CartPage.tsx
 msgid "Cart"
@@ -26,18 +44,23 @@ msgstr "سلة التسوق الخاصة بك في {brand}"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-msgid "Your Cart"
-msgstr "سلة التسوق"
-
-#. js-lingui-explicit-id
-#: src/pages/CartPage.tsx
 msgid "Your cart is empty"
 msgstr "سلة التسوق فارغة"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+msgid "Discover our collection of premium oud, bakhoor, and musk oils."
+msgstr "اكتشف مجموعتنا من العود الفاخر والبخور وزيوت المسك."
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
 msgid "Browse Products"
 msgstr "تصفح المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Your Cart"
+msgstr "سلة التسوق"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
@@ -312,6 +335,12 @@ msgstr "دفع"
 
 #. js-lingui-explicit-id
 #: src/pages/ComplaintsPage.tsx
+#: src/pages/NdaPage.tsx
+msgid "Please fill in all required fields"
+msgstr "يرجى تعبئة جميع الحقول المطلوبة"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
 msgid ""
 "Complaint from: {name}\n"
 "Email: {email}\n"
@@ -487,6 +516,18 @@ msgid "Shop Now"
 msgstr "تسوق الآن"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/HomePage.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load products"
+msgstr "فشل تحميل المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Retry"
+msgstr "إعادة المحاولة"
+
+#. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
 msgid "Natural Oud Oils"
 msgstr "دهن عود طبيعي"
@@ -504,11 +545,6 @@ msgstr "بخور"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Bakhoor products banner"
-msgstr "لافتة منتجات البخور"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
 msgid "Musk Oils"
 msgstr "دهن مسك"
 
@@ -517,6 +553,11 @@ msgstr "دهن مسك"
 #: src/pages/HomePage.tsx
 msgid "Perfumes"
 msgstr "عطور"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Please enter a valid email address"
+msgstr "يرجى إدخال عنوان بريد إلكتروني صالح"
 
 #. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
@@ -685,12 +726,6 @@ msgid "Payment Error"
 msgstr "خطأ في الدفع"
 
 #. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-#: src/pages/PaymentReturn.tsx
-msgid "Something went wrong"
-msgstr "حدث خطأ ما"
-
-#. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "Please try again or contact us."
 msgstr "يرجى المحاولة مرة أخرى أو الاتصال بنا"
@@ -779,12 +814,6 @@ msgstr "قد ينال إعجابك"
 #: src/pages/ProductsPage.tsx
 msgid "Failed to load categories"
 msgstr "فشل تحميل التصنيفات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Failed to load products"
-msgstr "فشل تحميل المنتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
@@ -883,6 +912,7 @@ msgid "Clear All"
 msgstr "مسح الكل"
 
 #. js-lingui-explicit-id
+#: src/components/ProductSection.tsx
 #: src/pages/ProductsPage.tsx
 msgid "No products found"
 msgstr "لا توجد منتجات"
@@ -1075,6 +1105,7 @@ msgstr "فشل الإنشاء"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Update failed"
 msgstr "فشل التحديث"
@@ -1866,6 +1897,11 @@ msgstr "عميل"
 
 #. js-lingui-explicit-id
 #: src/components/CustomerReviews.tsx
+msgid "{count} out of 5 stars"
+msgstr "{count} من 5 نجوم"
+
+#. js-lingui-explicit-id
+#: src/components/CustomerReviews.tsx
 msgid "What Our Customers Say"
 msgstr "ماذا يقول عملاؤنا"
 
@@ -1873,11 +1909,6 @@ msgstr "ماذا يقول عملاؤنا"
 #: src/components/ErrorBoundary.tsx
 msgid "An unexpected error occurred. Please try refreshing the page."
 msgstr "حدث خطأ غير متوقع. يرجى تحديث الصفحة."
-
-#. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-msgid "Refresh Page"
-msgstr "تحديث الصفحة"
 
 #. js-lingui-explicit-id
 #: src/components/FAQ.tsx
@@ -1923,6 +1954,16 @@ msgstr "المسك"
 #: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "دهن الورد"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Clear"
+msgstr "مسح"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Close menu"
+msgstr "إغلاق القائمة"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -2048,6 +2089,11 @@ msgstr "تحدث عبر واتساب"
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Bakhoor products banner"
+#~ msgstr "لافتة منتجات البخور"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx

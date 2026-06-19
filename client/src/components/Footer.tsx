@@ -9,28 +9,28 @@ export function Footer() {
   return (
     <footer className="border-t border-border mt-auto bg-nav-bg">
       <div className="max-w-7xl mx-auto px-4 py-12">
-        <div className="grid md:grid-cols-4 gap-8">
+        <div className="grid md:grid-cols-4 gap-8 min-w-0">
           <div>
             <picture>
               <source srcSet="/imgs/footer-logo.webp" type="image/webp" />
-              <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 mb-4" />
+              <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 mb-4" loading="lazy" />
             </picture>
-            <p className="text-sm text-ink-muted leading-relaxed">
+            <p className="text-sm text-ink-muted leading-relaxed break-words">
               {i18n.t('We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services.')}
             </p>
           </div>
           <div>
-            <h3 className="font-semibold mb-4">{i18n.t('Location')}</h3>
-            <p className="text-sm text-ink-muted leading-relaxed">
+            <h3 className="font-semibold font-display mb-4">{i18n.t('Location')}</h3>
+            <p className="text-sm text-ink-muted leading-relaxed break-words">
               {i18n.t('Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street')}
             </p>
           </div>
           <div>
-            <h3 className="font-semibold mb-4">{i18n.t('Follow Us')}</h3>
+            <h3 className="font-semibold font-display mb-4">{i18n.t('Follow Us')}</h3>
             <SocialIcons size="sm" />
           </div>
           <div>
-            <h3 className="font-semibold mb-4">{i18n.t('Support')}</h3>
+            <h3 className="font-semibold font-display mb-4">{i18n.t('Support')}</h3>
             <ul className="space-y-2 text-sm text-ink-muted">
               <li><Link to="/complaints" className="hover:text-primary">{i18n.t('Complaints')}</Link></li>
               <li><Link to="/contact" className="hover:text-primary">{i18n.t('Contact Us')}</Link></li>

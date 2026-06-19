@@ -12,7 +12,7 @@ export function useLocalStorage<T>(key: string, initialValue: T | (() => T), syn
   })
 
   useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(value))
+    try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* quota exceeded or private mode */ }
   }, [key, value])
 
   useEffect(() => {
