@@ -95,7 +95,7 @@ export function HomePage() {
         loading={loading}
       />
 
-      <Banner src="/imgs/hero-banner.png" alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })} />
+      <Banner src="/imgs/hero-banner.png" alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })} to="/products?category_slug=bakhoor" />
 
       <ProductSection
         title={i18n.t('Bakhoor')}

@@ -1,14 +1,19 @@
+import { Link } from 'react-router-dom'
+
 function webpSrc(src: string): string {
   return src.replace(/\.png$/, '.webp')
 }
 
-export function Banner({ src, alt }: { src: string; alt: string }) {
+export function Banner({ src, alt, to }: { src: string; alt: string; to?: string }) {
+  const img = (
+    <picture>
+      <source srcSet={webpSrc(src)} type="image/webp" />
+      <img src={src} alt={alt} className="w-full h-80 object-cover" loading="lazy" />
+    </picture>
+  )
   return (
     <section className="relative">
-      <picture>
-        <source srcSet={webpSrc(src)} type="image/webp" />
-        <img src={src} alt={alt} className="w-full h-80 object-cover" loading="lazy" />
-      </picture>
+      {to ? <Link to={to}>{img}</Link> : img}
     </section>
   )
 }
