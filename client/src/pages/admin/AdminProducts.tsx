@@ -195,22 +195,68 @@ export function AdminProducts() {
                       <Button onClick={() => setShowMoreEdit(!showMoreEdit)} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>
                     </td>
                   </tr>
-                  {showMoreEdit && (
-                    <tr className="border-b border-gray-100">
-                      <td colSpan={8} className="py-3 px-2">
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-xs font-medium mb-1">{i18n.t('Description (EN)')}</label>
-                            <Textarea value={editData.description_en || ''} onChange={(e) => setEditData({ ...editData, description_en: e.target.value })} className="min-h-[120px] resize-y" />
+                   {showMoreEdit && (
+                    <>
+                      <tr className="border-b border-gray-100">
+                        <td colSpan={8} className="py-3 px-2">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-xs font-medium mb-1">{i18n.t('Description (EN)')}</label>
+                              <Textarea value={editData.description_en || ''} onChange={(e) => setEditData({ ...editData, description_en: e.target.value })} className="min-h-[120px] resize-y" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium mb-1">{i18n.t('Description (AR)')}</label>
+                              <Textarea value={editData.description_ar || ''} onChange={(e) => setEditData({ ...editData, description_ar: e.target.value })} className="min-h-[120px] resize-y" />
+                            </div>
                           </div>
-                          <div>
-                            <label className="block text-xs font-medium mb-1">{i18n.t('Description (AR)')}</label>
-                            <Textarea value={editData.description_ar || ''} onChange={(e) => setEditData({ ...editData, description_ar: e.target.value })} className="min-h-[120px] resize-y" />
+                        </td>
+                      </tr>
+                      <tr className="border-b border-gray-100">
+                        <td colSpan={8} className="py-3 px-2">
+                          <label className="block text-xs font-medium mb-2">{i18n.t('Images')}</label>
+                          <div className="flex flex-wrap gap-3 mb-3">
+                            {(typeof editData.images === 'string' ? (() => { try { const arr = JSON.parse(editData.images); return Array.isArray(arr) ? arr : []; } catch { return editData.images.split(',').map((s: string) => s.trim()).filter(Boolean) } })() : Array.isArray(editData.images) ? editData.images : []).map((img: string, i: number) => (
+                              <div key={i} className="relative group w-24 h-24 rounded-lg overflow-hidden bg-surface border border-border">
+                                <img src={`/imgs/${img}`} alt="" className="w-full h-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const imgs = typeof editData.images === 'string'
+                                      ? (() => { try { const arr = JSON.parse(editData.images); return Array.isArray(arr) ? arr : editData.images.split(',').map((s: string) => s.trim()).filter(Boolean); } catch { return editData.images.split(',').map((s: string) => s.trim()).filter(Boolean) } })()
+                                      : Array.isArray(editData.images) ? [...editData.images] : []
+                                    imgs.splice(i, 1)
+                                    setEditData({ ...editData, images: JSON.stringify(imgs) })
+                                  }}
+                                  className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                                >✕</button>
+                              </div>
+                            ))}
+                            <label className="w-24 h-24 rounded-lg border-2 border-dashed border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors">
+                              <span className="text-2xl text-ink-dim">+</span>
+                              <input
+                                type="file"
+                                multiple
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  if (!e.target.files || e.target.files.length === 0) return
+                                  try {
+                                    const names = await uploadImages(e.target.files)
+                                    const imgs = typeof editData.images === 'string'
+                                      ? (() => { try { const arr = JSON.parse(editData.images); return Array.isArray(arr) ? arr : editData.images.split(',').map((s: string) => s.trim()).filter(Boolean); } catch { return editData.images.split(',').map((s: string) => s.trim()).filter(Boolean) } })()
+                                      : Array.isArray(editData.images) ? [...editData.images] : []
+                                    setEditData({ ...editData, images: JSON.stringify([...imgs, ...names]) })
+                                  } catch (err) {
+                                    setError(err instanceof Error ? err.message : i18n.t('Upload failed'))
+                                  }
+                                }}
+                              />
+                            </label>
                           </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                        </td>
+                      </tr>
+                    </>
+                   )}
                 </Fragment>
               ) : (
                 <tr key={p.id} className="border-b border-border hover:bg-surface transition-colors">
@@ -222,7 +268,7 @@ export function AdminProducts() {
                   <td className="py-2">{p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>
                   <td className="py-2 flex gap-2">
-                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
+                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
                     <Button onClick={() => confirmDelete(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
                   </td>
                 </tr>

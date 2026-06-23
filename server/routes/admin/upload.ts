@@ -2,7 +2,11 @@ import { Router } from 'express'
 import multer from 'multer'
 import { randomUUID } from 'node:crypto'
 import { join, dirname, resolve } from 'node:path'
+import { unlink } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -30,13 +34,34 @@ const upload = multer({
 
 const router = Router()
 
-router.post('/upload', upload.array('images', MAX_FILE_COUNT), (req, res) => {
+router.post('/upload', upload.array('images', MAX_FILE_COUNT), async (req, res) => {
   const files = req.files as Express.Multer.File[]
   if (!files || files.length === 0) {
     res.status(400).json({ ok: false, error: 'No files uploaded' })
     return
   }
-  const filenames = files.map((f) => f.filename)
+
+  const filenames: string[] = []
+
+  for (const file of files) {
+    const webpName = file.filename.replace(/\.[^.]+$/, '.webp')
+    const webpPath = join(UPLOAD_DIR, webpName)
+
+    try {
+      const sharp = require('sharp')
+      await sharp(file.path)
+        .webp({ quality: 85 })
+        .toFile(webpPath)
+
+      await unlink(file.path)
+
+      filenames.push(webpName)
+    } catch (err) {
+      console.error('WebP conversion failed for', file.filename, err)
+      filenames.push(file.filename)
+    }
+  }
+
   res.json({ ok: true, data: filenames })
 })
 
