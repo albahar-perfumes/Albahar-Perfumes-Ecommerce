@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi, setDeliveryBranch } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -45,9 +45,7 @@ export function AdminOrders() {
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
-  const [selectedBranches, setSelectedBranches] = useState<Record<number, string>>({})
   const [changingBranch, setChangingBranch] = useState<Record<number, boolean>>({})
-  const [, set] = useState<number | null>(null)
   const [dispatching, setDispatching] = useState<number | null>(null)
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
   const [retryingDelivery, setRetryingDelivery] = useState<number | null>(null)
