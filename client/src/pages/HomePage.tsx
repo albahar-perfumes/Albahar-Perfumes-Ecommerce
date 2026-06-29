@@ -17,6 +17,7 @@ import { i18n } from '@lingui/core'
 export function HomePage() {
   useLingui()
   const [featured, setFeatured] = useState<Product[]>([])
+  const [oudProducts, setOudProducts] = useState<Product[]>([])
   const [bakhoorProducts, setBakhoorProducts] = useState<Product[]>([])
   const [muskProducts, setMuskProducts] = useState<Product[]>([])
   const [perfumeProducts, setPerfumeProducts] = useState<Product[]>([])
@@ -33,6 +34,7 @@ export function HomePage() {
     const currentAc = ac
     Promise.allSettled([
       getFeaturedProducts(ac.signal).then(setFeatured),
+      getProducts({ category_slug: 'oud-oils' }, ac.signal).then((r: any) => setOudProducts(r.data || r)),
       getProducts({ category_slug: 'bakhoor' }, ac.signal).then((r: any) => setBakhoorProducts(r.data || r)),
       getProducts({ category_slug: 'musk-oils' }, ac.signal).then((r: any) => setMuskProducts(r.data || r)),
       getProducts({ category_slug: 'perfumes' }, ac.signal).then((r: any) => setPerfumeProducts(r.data || r)),
@@ -92,8 +94,15 @@ export function HomePage() {
       )}
 
       <ProductSection
-        title={i18n.t('Natural Oud Oils')}
+        title={i18n.t('Featured Products')}
         products={featured}
+        linkTo="/products"
+        loading={loading}
+      />
+
+      <ProductSection
+        title={i18n.t('Natural Oud Oils')}
+        products={oudProducts}
         linkTo="/products?category_slug=oud-oils"
         loading={loading}
       />
