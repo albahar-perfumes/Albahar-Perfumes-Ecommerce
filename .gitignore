@@ -47,15 +47,31 @@ server/reset_test_user.ts
 # AI tooling
 .opencode/
 openclaw/
+.aionrs/
+opencode.json
 homepage-critique.json
 server-audit.json
-.impeccable/critique/
-AGENTS.md
+.impeccable/
 
 # Design / planning docs (not needed at runtime)
 DESIGN.md
 sku-english-titles.md
 README.md
+
+# AI-generated audit, review, QA, and planning reports
+audit-report.md
+score-plan.md
+QAReport.md
+payment-delivery-audit.md
+
+# AI agent context files at repo root
+AGENTS.md
+
+# Playwright / E2E temp artifacts (in client/)
+client/e2e-results/
+client/test-results/
+client/playwright/.auth/
+client/.last-run.json
 
 .env.example
 

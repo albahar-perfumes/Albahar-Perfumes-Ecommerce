@@ -118,7 +118,7 @@ export function ProductPage() {
           <div className="aspect-square bg-surface rounded-md overflow-hidden mb-3">
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
-                <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="1000" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                 {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
                     <span className="bg-black/60 text-white text-[10px] font-bold tracking-[0.15em] px-3 py-1 rounded-full select-none uppercase">
@@ -145,7 +145,7 @@ export function ProductPage() {
                   onClick={() => setSelectedImage(i)}
                   className={`w-16 h-16 rounded overflow-hidden border-2 ${i === selectedImage ? 'border-primary' : 'border-transparent'}`}
                 >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <img src={img} alt="" className="w-full h-full object-cover" width="64" height="64" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -227,7 +227,7 @@ export function ProductPage() {
             <Button
               type="button"
               onClick={handleAddToCart}
-              className={justAdded ? '!bg-green-600 !text-white border-green-600 animate-cart-bounce' : ''}
+              className={justAdded ? '!bg-success !text-white border-success animate-cart-bounce' : ''}
             >
               {justAdded ? (
                 <span className="inline-flex items-center gap-1.5">

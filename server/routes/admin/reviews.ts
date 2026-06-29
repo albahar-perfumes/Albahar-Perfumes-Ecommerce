@@ -3,13 +3,16 @@ import { getDb } from '../../db/index.js'
 
 const router = Router()
 
-router.get('/reviews', (_req, res) => {
+router.get('/reviews', (req, res) => {
   const db = getDb()
+  const page = Math.max(1, parseInt(req.query.page as string) || 1)
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
   const reviews = db.prepare(`SELECT r.*, p.name_ar as product_name_ar, p.name_en as product_name_en,
     u.name_ar as user_name_ar, u.name_en as user_name_en
     FROM reviews r JOIN products p ON p.id = r.product_id JOIN users u ON u.id = r.user_id
-    ORDER BY r.created_at DESC`).all()
-  res.json({ ok: true, data: reviews })
+    ORDER BY r.created_at DESC LIMIT ? OFFSET ?`).all(limit, (page - 1) * limit)
+  const countRow = db.prepare('SELECT COUNT(*) as total FROM reviews').get() as { total: number }
+  res.json({ ok: true, data: reviews, total: countRow.total, page, limit })
 })
 
 router.delete('/reviews/:id', (req, res) => {

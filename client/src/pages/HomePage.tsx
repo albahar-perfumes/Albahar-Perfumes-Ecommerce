@@ -58,22 +58,25 @@ export function HomePage() {
         <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}/imgs/hero-main-new.webp`} />
       <section className="relative overflow-hidden hero-grain">
         <picture>
+          <source srcSet="/imgs/hero-mobile-new.webp" media="(max-width: 767px)" type="image/webp" />
           <source srcSet="/imgs/hero-main-new.webp" type="image/webp" />
           <img
             src="/imgs/hero-main-new.jpg"
             alt=""
-            className="w-full h-[55vh] md:h-auto md:aspect-[1920/750] object-cover object-[50%_35%] md:object-center animate-hero-zoom will-change-transform"
+            className="w-full aspect-[4/5] md:h-auto md:aspect-[1920/750] object-cover animate-hero-zoom will-change-transform"
             loading="eager"
             fetchPriority="high"
+            width="1920"
+            height="750"
           />
         </picture>
         <div className="absolute inset-0 ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-black/70 via-black/40 to-transparent flex items-center justify-start px-6 md:px-16">
           <div className="text-center text-white max-w-2xl">
-            <h1 className="font-display text-[clamp(3rem,8vw,7rem)] font-black tracking-[-0.04em] leading-[0.9] mb-6">{ALBAHAR_BRAND}</h1>
-            <p className="font-body text-base md:text-lg font-medium text-white/85 tracking-[0.06em] uppercase mb-10">{i18n.t('Luxury in Every Drop')}</p>
+            <h1 className="font-display text-[clamp(2.5rem,8vw,7rem)] font-black tracking-[-0.04em] leading-[0.9] mb-4 md:mb-6">{ALBAHAR_BRAND}</h1>
+            <p className="font-body text-sm md:text-lg font-medium text-white/85 tracking-[0.06em] uppercase mb-6 md:mb-10">{i18n.t('Luxury in Every Drop')}</p>
             <Link
               to="/products"
-              className="bg-primary text-white px-8 py-3 rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out inline-block"
+              className="bg-primary text-white px-6 py-2 md:px-8 md:py-3 rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out inline-block text-sm md:text-base"
             >
               {i18n.t('Shop Now')}
             </Link>

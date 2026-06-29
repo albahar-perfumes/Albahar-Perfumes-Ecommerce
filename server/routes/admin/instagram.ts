@@ -138,7 +138,7 @@ router.get('/instagram/posts', (_req, res) => {
       'SELECT id, post_url, thumbnail_url, caption, permalink, display_order, created_at FROM instagram_posts ORDER BY display_order ASC, id ASC LIMIT 12',
     ).all()
     res.json({ ok: true, data: rows })
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Admin instagram list error:', e)
     res.status(500).json({ ok: false, error: 'Failed to load Instagram posts' })
   }
@@ -172,7 +172,7 @@ router.post('/instagram/posts', async (req, res) => {
         }
         const { thumbnail, caption } = await fetchInstagramThumbnail(url)
         insertStmt.run(url, thumbnail, caption, url, 0)
-      } catch (e: any) {
+      } catch (e: unknown) {
         errors.push(`Error fetching ${url}: ${e.message}`)
       }
     }
@@ -194,7 +194,7 @@ router.post('/instagram/posts', async (req, res) => {
     ).all()
 
     res.json({ ok: true, data: { posts: saved, errors: errors.length > 0 ? errors : undefined } })
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Admin instagram save error:', e)
     res.status(500).json({ ok: false, error: 'Failed to save Instagram posts' })
   }
@@ -221,7 +221,7 @@ router.patch('/instagram/posts/:id', async (req, res) => {
       'SELECT id, post_url, thumbnail_url, caption, permalink, display_order, created_at FROM instagram_posts WHERE id = ?',
     ).get(Number(req.params.id))
     res.json({ ok: true, data: updated })
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Admin instagram update error:', e)
     res.status(500).json({ ok: false, error: 'Failed to update post' })
   }
@@ -236,7 +236,7 @@ router.delete('/instagram/posts/:id', (req, res) => {
       return
     }
     res.json({ ok: true })
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Admin instagram delete error:', e)
     res.status(500).json({ ok: false, error: 'Failed to delete post' })
   }

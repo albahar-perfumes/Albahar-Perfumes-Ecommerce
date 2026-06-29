@@ -32,13 +32,13 @@ describe('addresses — CRUD', () => {
     const res = await app.fetch('/api/addresses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ label: 'Work', street: 'Work Street', city: 'Kuwait City', area: 'Salmiya' })
+      body: JSON.stringify({ label: 'Work', street: 'Work Street', city: 'Kuwait City', area: 'Salmiya', block: '1' })
     })
     assert.strictEqual(res.status, 201)
     const json = await res.json() as any
-    assert.ok(json.ok)
     assert.strictEqual(json.data.street, 'Work Street')
     assert.strictEqual(json.data.city, 'Kuwait City')
+    assert.strictEqual(json.data.block, '1')
   })
 
   it('rejects address without street', async () => {
@@ -63,7 +63,7 @@ describe('addresses — CRUD', () => {
     const createRes = await app.fetch('/api/addresses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ label: 'Temp', street: 'Temp Street', city: 'Kuwait City' })
+      body: JSON.stringify({ label: 'Temp', street: 'Temp Street', city: 'Kuwait City', area: 'Salmiya', block: '1' })
     })
     const created = await createRes.json() as any
     const res = await app.fetch(`/api/addresses/${created.data.id}`, {
@@ -90,7 +90,7 @@ describe('addresses — CRUD', () => {
     const createRes = await app.fetch('/api/addresses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ label: 'DeleteMe', street: 'Delete St', city: 'Kuwait City' })
+      body: JSON.stringify({ label: 'DeleteMe', street: 'Delete St', city: 'Kuwait City', area: 'Salmiya', block: '1' })
     })
     const created = await createRes.json() as any
     const delRes = await app.fetch(`/api/addresses/${created.data.id}`, {
@@ -131,7 +131,7 @@ describe('addresses — CRUD', () => {
     const res = await app.fetch('/api/addresses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ label: 'Default', street: 'Default St', city: 'Kuwait City', is_default: true })
+      body: JSON.stringify({ label: 'Default', street: 'Default St', city: 'Kuwait City', area: 'Salmiya', block: '1', is_default: true })
     })
     assert.strictEqual(res.status, 201)
     const json = await res.json() as any

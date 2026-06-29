@@ -17,9 +17,13 @@ router.get('/products', (req, res) => {
       params.push(sanitized)
     }
   }
-  sql += ' ORDER BY p.id DESC'
+  sql += ' ORDER BY p.id DESC LIMIT ? OFFSET ?'
+  const page = Math.max(1, parseInt(req.query.page as string) || 1)
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
+  params.push(limit, (page - 1) * limit)
   const products = db.prepare(sql).all(...params)
-  res.json({ ok: true, data: products })
+  const countRow = db.prepare('SELECT COUNT(*) as total FROM products').get() as { total: number }
+  res.json({ ok: true, data: products, total: countRow.total, page, limit })
 })
 
 router.post('/products', (req, res) => {
@@ -101,8 +105,8 @@ router.delete('/products/:id', (req, res) => {
   try {
     db.prepare('DELETE FROM products WHERE id = ?').run(id)
     res.json({ ok: true, data: null })
-  } catch (e: any) {
-    if (e?.code === 'SQLITE_CONSTRAINT') {
+  } catch (e: unknown) {
+    if (e && typeof e === 'object' && 'code' in e && (e as Record<string, unknown>).code === 'SQLITE_CONSTRAINT') {
       res.status(409).json({ ok: false, error: 'Cannot delete product — it has order history' })
     } else {
       throw e

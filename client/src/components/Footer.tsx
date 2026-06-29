@@ -13,7 +13,7 @@ export function Footer() {
           <div>
             <picture>
               <source srcSet="/imgs/footer-logo.webp" type="image/webp" />
-              <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 mb-4" loading="lazy" />
+              <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 mb-4" loading="lazy" width="96" height="48" />
             </picture>
             <p className="text-sm text-ink-muted leading-relaxed break-words">
               {i18n.t('We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services.')}

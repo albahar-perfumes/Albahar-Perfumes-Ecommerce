@@ -17,8 +17,9 @@ router.get('/posts', (_req, res) => {
       display_order: number
       created_at: string
     }>
+    res.set('Cache-Control', 'public, max-age=60')
     res.json({ ok: true, data: rows })
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Instagram list error:', e)
     res.status(500).json({ ok: false, error: 'Failed to load Instagram feed' })
   }

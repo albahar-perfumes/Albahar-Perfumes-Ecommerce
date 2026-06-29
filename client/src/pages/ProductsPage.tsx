@@ -116,12 +116,16 @@ export function ProductsPage() {
       <div className="flex flex-col md:flex-row gap-8">
         <aside className={`${showFilters ? 'block' : 'hidden'} md:block w-full md:w-64 shrink-0 space-y-6`}>
           <form onSubmit={handleSearch}>
-            <Input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={i18n.t('Search...')}
-            />
+            <label htmlFor="products-search">
+              <span className="sr-only">{i18n.t('Search...')}</span>
+              <Input
+                id="products-search"
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={i18n.t('Search...')}
+              />
+            </label>
           </form>
 
           <div>

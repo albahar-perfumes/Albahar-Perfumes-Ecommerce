@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef, Fragment } from 'react'
 import { getAdminProducts, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
+import { parseImages } from '../../lib/parseImages'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { Seo } from '../../components/Seo'
@@ -116,14 +117,14 @@ export function AdminProducts() {
     <div>
       <Seo title={i18n.t('Manage Products')} />
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">{i18n.t('Products')}</h1>
+        <h1 className="text-2xl font-semibold">{i18n.t('Products')}</h1>
         <Button onClick={() => { setShowForm(!showForm); if (!showForm) { setForm(EMPTY_FORM); setError('') } }}>{showForm ? (i18n.t('Cancel')) : (i18n.t('Add Product'))}</Button>
       </div>
 
-      {error && <p className="mb-4 text-sm text-destructive bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+      {error && <p className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
 
       {showForm && (
-        <div className="p-4 mb-6 rounded-xl border border-gray-200 space-y-3">
+        <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Input type="text" placeholder={i18n.t('SKU *')} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
             <Input type="text" placeholder={i18n.t('Name (EN) *')} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} />
@@ -133,7 +134,7 @@ export function AdminProducts() {
             <Input type="number" placeholder={i18n.t('Price')} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
             <Input type="number" placeholder={i18n.t('Wholesale Price')} value={form.wholesale_price} onChange={(e) => setForm({ ...form, wholesale_price: e.target.value })} />
             <Input type="number" placeholder={i18n.t('Stock')} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
-            <select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 bg-white dark:bg-surface-raised text-sm">
+            <select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} className="px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm">
               <option value="">{i18n.t('No category')}</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{locale === 'ar' ? c.name_ar : c.name_en}</option>)}
             </select>
@@ -146,7 +147,7 @@ export function AdminProducts() {
                 {uploading ? (i18n.t('Uploading...')) : (i18n.t('Upload Images'))}
                 <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleUpload(e.target.files)} />
               </label>
-              {uploadedFiles.length > 0 && <span className="text-xs text-green-600">{uploadedFiles.length} {i18n.t('uploaded')}</span>}
+              {uploadedFiles.length > 0 && <span className="text-xs text-success">{uploadedFiles.length} {i18n.t('uploaded')}</span>}
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} />
@@ -164,7 +165,7 @@ export function AdminProducts() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-start">
+            <tr className="border-b border-neutral-border text-start">
               <th className="pb-2 font-semibold">{i18n.t('SKU')}</th>
               <th className="pb-2 font-semibold">{i18n.t('Name (EN)')}</th>
               <th className="pb-2 font-semibold">{i18n.t('Name (AR)')}</th>
@@ -179,7 +180,7 @@ export function AdminProducts() {
             {products.map((p) => (
               editId === p.id ? (
                 <Fragment key={p.id}>
-                  <tr className="border-b border-gray-100">
+                  <tr className="border-b border-neutral-subtle">
                     <td className="py-2"><Input type="text" value={editData.sku || ''} onChange={(e) => setEditData({ ...editData, sku: e.target.value })} /></td>
                     <td className="py-2"><Input type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
                     <td className="py-2"><Input type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
@@ -197,7 +198,7 @@ export function AdminProducts() {
                   </tr>
                    {showMoreEdit && (
                     <>
-                      <tr className="border-b border-gray-100">
+                      <tr className="border-b border-neutral-subtle">
                         <td colSpan={8} className="py-3 px-2">
                           <div className="grid grid-cols-2 gap-4">
                             <div>
@@ -211,23 +212,21 @@ export function AdminProducts() {
                           </div>
                         </td>
                       </tr>
-                      <tr className="border-b border-gray-100">
+                      <tr className="border-b border-neutral-subtle">
                         <td colSpan={8} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Images')}</label>
                           <div className="flex flex-wrap gap-3 mb-3">
-                            {(typeof editData.images === 'string' ? (() => { try { const arr = JSON.parse(editData.images); return Array.isArray(arr) ? arr : []; } catch { return editData.images.split(',').map((s: string) => s.trim()).filter(Boolean) } })() : Array.isArray(editData.images) ? editData.images : []).map((img: string, i: number) => (
+                            {parseImages(editData.images).map((img: string, i: number) => (
                               <div key={i} className="relative group w-24 h-24 rounded-lg overflow-hidden bg-surface border border-border">
-                                <img src={`/imgs/${img}`} alt="" className="w-full h-full object-cover" />
+                                <img src={`/imgs/${img}`} alt="" className="w-full h-full object-cover" width="96" height="96" />
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const imgs = typeof editData.images === 'string'
-                                      ? (() => { try { const arr = JSON.parse(editData.images); return Array.isArray(arr) ? arr : editData.images.split(',').map((s: string) => s.trim()).filter(Boolean); } catch { return editData.images.split(',').map((s: string) => s.trim()).filter(Boolean) } })()
-                                      : Array.isArray(editData.images) ? [...editData.images] : []
+                                    const imgs = parseImages(editData.images)
                                     imgs.splice(i, 1)
                                     setEditData({ ...editData, images: JSON.stringify(imgs) })
                                   }}
-                                  className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                                  className="absolute top-1 ltr:right-1 rtl:left-1 bg-danger text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
                                 >✕</button>
                               </div>
                             ))}
@@ -242,9 +241,7 @@ export function AdminProducts() {
                                   if (!e.target.files || e.target.files.length === 0) return
                                   try {
                                     const names = await uploadImages(e.target.files)
-                                    const imgs = typeof editData.images === 'string'
-                                      ? (() => { try { const arr = JSON.parse(editData.images); return Array.isArray(arr) ? arr : editData.images.split(',').map((s: string) => s.trim()).filter(Boolean); } catch { return editData.images.split(',').map((s: string) => s.trim()).filter(Boolean) } })()
-                                      : Array.isArray(editData.images) ? [...editData.images] : []
+                                    const imgs = parseImages(editData.images)
                                     setEditData({ ...editData, images: JSON.stringify([...imgs, ...names]) })
                                   } catch (err) {
                                     setError(err instanceof Error ? err.message : i18n.t('Upload failed'))
@@ -290,3 +287,5 @@ export function AdminProducts() {
     </div>
   )
 }
+
+export default AdminProducts

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import multer from 'multer'
 import { randomUUID } from 'node:crypto'
 import { join, dirname, resolve } from 'node:path'
-import { unlink } from 'node:fs/promises'
+import { unlink, open } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
@@ -14,20 +14,47 @@ const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR || join(__dirname, '..', '..',
 const MAX_FILE_SIZE = Number(process.env.UPLOAD_MAX_FILE_SIZE) || 5 * 1024 * 1024
 const MAX_FILE_COUNT = Number(process.env.UPLOAD_MAX_FILE_COUNT) || 10
 
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif'])
+
+const MAGIC_BYTES: Record<string, number[]> = {
+  jpg: [0xff, 0xd8, 0xff],
+  jpeg: [0xff, 0xd8, 0xff],
+  png: [0x89, 0x50, 0x4e, 0x47],
+  webp: [0x52, 0x49, 0x46, 0x46],
+  gif: [0x47, 0x49, 0x46, 0x38],
+}
+
+async function validateMagicBytes(filePath: string, ext: string): Promise<boolean> {
+  const header = MAGIC_BYTES[ext]
+  if (!header) return false
+  try {
+    const fh = await open(filePath, 'r')
+    const buf = Buffer.alloc(header.length)
+    await fh.read(buf, 0, header.length, 0)
+    await fh.close()
+    return header.every((b, i) => buf[i] === b)
+  } catch {
+    return false
+  }
+}
+
 const upload = multer({
   storage: multer.diskStorage({
     destination: UPLOAD_DIR,
     filename: (_req, file, cb) => {
-      const ext = file.originalname.split('.').pop() || 'jpg'
-      cb(null, `${randomUUID()}.${ext}`)
+      const parts = file.originalname.split('.')
+      const ext = parts.length > 1 ? parts.pop()!.toLowerCase() : ''
+      cb(null, ALLOWED_EXTENSIONS.has(ext) ? `${randomUUID()}.${ext}` : `${randomUUID()}.jpg`)
     },
   }),
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
+    const parts = file.originalname.split('.')
+    const ext = parts.length > 1 ? parts.pop()!.toLowerCase() : ''
+    if (file.mimetype.startsWith('image/') && ALLOWED_EXTENSIONS.has(ext)) {
       cb(null, true)
     } else {
-      cb(new Error('Only image files are allowed'))
+      cb(new Error('Only image files (jpg, jpeg, png, webp, gif) are allowed'))
     }
   },
 })
@@ -48,7 +75,18 @@ router.post('/upload', upload.array('images', MAX_FILE_COUNT), async (req, res) 
     const webpPath = join(UPLOAD_DIR, webpName)
 
     try {
+      const ext = file.filename.split('.').pop()?.toLowerCase() || ''
+      if (ext && !(await validateMagicBytes(file.path, ext))) {
+        await unlink(file.path).catch(() => {})
+        continue
+      }
+
       const sharp = require('sharp')
+      const metadata = await sharp(file.path).metadata()
+      if (!metadata.format) {
+        await unlink(file.path).catch(() => {})
+        continue
+      }
       await sharp(file.path)
         .webp({ quality: 85 })
         .toFile(webpPath)
@@ -58,7 +96,7 @@ router.post('/upload', upload.array('images', MAX_FILE_COUNT), async (req, res) 
       filenames.push(webpName)
     } catch (err) {
       console.error('WebP conversion failed for', file.filename, err)
-      filenames.push(file.filename)
+      await unlink(file.path).catch(() => {})
     }
   }
 

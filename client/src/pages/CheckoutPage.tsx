@@ -11,6 +11,9 @@ import { ProductImage } from '../components/ProductImage'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
+import { OrderSummary } from '../components/OrderSummary'
+import { CouponInput } from '../components/CouponInput'
+import { AddressSelector } from '../components/AddressSelector'
 import type { Address } from '../lib/types'
 import { i18n } from '@lingui/core'
 
@@ -198,83 +201,37 @@ export function CheckoutPage() {
         ))}
       </div>
 
-      <div className="space-y-2 mb-6">
-        <div className="flex justify-between">
-          <span>{i18n.t('Subtotal')}</span>
-          <span>{formatKWD(subtotal)}</span>
-        </div>
-        {discount > 0 && (
-          <div className="flex justify-between text-success">
-            <span>{i18n.t('Discount')}</span>
-            <span>-{formatKWD(discount)}</span>
-          </div>
-        )}
-        <div className="flex justify-between">
-          <span>{i18n.t('Delivery')}</span>
-          <span>{feeLoading ? <span className="text-ink-dim">{i18n.t('Calculating...')}</span> : <>{formatKWD(effectiveFee)}{feeIsFallback && <span className="text-xs text-ink-dim ml-1">({i18n.t('estimated')})</span>}</>}</span>
-        </div>
-            <div className="flex justify-between font-bold text-lg border-t border-border pt-2">
-          <span>{i18n.t('Total')}</span>
-          <span>{formatKWD(grandTotal)}</span>
-        </div>
-      </div>
+      <OrderSummary
+        subtotal={subtotal}
+        discount={discount}
+        effectiveFee={effectiveFee}
+        feeIsFallback={feeIsFallback}
+        feeLoading={feeLoading}
+        grandTotal={grandTotal}
+      />
 
-      <div className="flex gap-2 mb-6">
-        <Input
-          type="text"
-          value={coupon}
-          onChange={(e) => { setCoupon(e.target.value); setCouponError(''); setCouponApplied('') }}
-          placeholder={i18n.t('Discount code')}
-        />
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={applyCoupon}
-        >
-          {i18n.t('Apply')}
-        </Button>
-      </div>
-      {couponApplied && <p className="text-success text-sm mb-4">{i18n.t('Coupon applied')}: {couponApplied}</p>}
-      {couponError && <p className="text-destructive text-sm mb-4">{couponError}</p>}
+      <CouponInput
+        coupon={coupon}
+        onCouponChange={(v) => { setCoupon(v); setCouponError(''); setCouponApplied('') }}
+        onApply={applyCoupon}
+        couponError={couponError}
+        couponApplied={couponApplied}
+      />
       {payError && <p className="text-destructive text-sm mb-4">{payError}</p>}
 
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="font-semibold">{i18n.t('Delivery Address')}</h3>
-          <Button type="button" variant="ghost" onClick={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}>
-            {showAddrForm ? i18n.t('Cancel') : i18n.t('Add Address')}
-          </Button>
-        </div>
-
-        {showAddrForm && (
-          <div className="p-4 mb-3 border border-border rounded-md space-y-3">
-            <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} autoComplete="off" />
-            <Input type="text" placeholder={i18n.t('Street *')} value={addrForm.street} onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })} autoComplete="street-address" />
-            <Input type="text" placeholder={i18n.t('City *')} value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} autoComplete="address-level2" />
-            <Input type="text" placeholder={i18n.t('Area *')} value={addrForm.area} onChange={(e) => setAddrForm({ ...addrForm, area: e.target.value })} autoComplete="address-level3" />
-            <Input type="text" placeholder={i18n.t('Block *')} value={addrForm.block} onChange={(e) => setAddrForm({ ...addrForm, block: e.target.value })} autoComplete="on" />
-            <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} autoComplete="on" />
-            {addrError && <p className="text-destructive text-sm">{addrError}</p>}
-            <Button type="button" onClick={saveAddress} disabled={savingAddr}>{i18n.t('Save Address')}</Button>
-          </div>
-        )}
-
-        {!loadingAddr && addresses.length > 0 ? (
-          <div className="space-y-2">
-            {addresses.map((a) => (
-              <label key={a.id} className="flex items-start gap-3 p-3 border border-border rounded-md cursor-pointer hover:bg-surface transition-colors">
-                <input type="radio" name="address" checked={selectedAddress === a.id} onChange={() => setSelectedAddress(a.id)} className="mt-1" />
-                <div className="text-sm">
-                  <p className="font-medium">{a.label || (i18n.t('Address'))}</p>
-                  <p className="text-ink-dim">{a.street}, {a.city}{a.area ? `, ${a.area}` : ''}{a.block ? `, ${i18n.t('Blk')} ${a.block}` : ''}{a.building ? `, ${i18n.t('Bldg')} ${a.building}` : ''}</p>
-                </div>
-              </label>
-            ))}
-          </div>
-        ) : !loadingAddr ? (
-          <p className="text-sm text-ink-dim">{i18n.t('No saved addresses. Add one using the button above.')}</p>
-        ) : null}
-      </div>
+      <AddressSelector
+        addresses={addresses}
+        loadingAddr={loadingAddr}
+        showAddrForm={showAddrForm}
+        addrForm={addrForm}
+        addrError={addrError}
+        savingAddr={savingAddr}
+        selectedAddress={selectedAddress}
+        onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
+        onAddrFormChange={setAddrForm}
+        onSaveAddress={saveAddress}
+        onSelectAddress={setSelectedAddress}
+      />
 
       <div className="mb-6">
         <h3 className="font-semibold mb-2">{i18n.t('Contact Phone')}</h3>

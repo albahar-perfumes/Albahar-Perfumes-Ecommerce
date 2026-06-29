@@ -65,7 +65,7 @@ export function ContactPage() {
         <div>
           <h2 className="text-xl font-semibold font-display mb-4">{i18n.t('Send a Message')}</h2>
           {sent ? (
-            <div className="p-6 rounded-lg border border-green-200 bg-green-50 dark:bg-green-900/20 text-center">
+            <div className="p-6 rounded-lg border border-neutral-border bg-success-subtle text-center">
               <svg className="w-12 h-12 text-success mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -74,24 +74,24 @@ export function ContactPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">{i18n.t('Name')}</label>
-                <Input name="name" value={form.name} onChange={handleChange} required maxLength={200} />
+                <label htmlFor="contact-name" className="block text-sm font-medium mb-1">{i18n.t('Name')}</label>
+                <Input id="contact-name" name="name" value={form.name} onChange={handleChange} required maxLength={200} />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
-                <Input type="email" name="email" value={form.email} onChange={handleChange} required maxLength={200} />
+                <label htmlFor="contact-email" className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
+                <Input id="contact-email" type="email" name="email" value={form.email} onChange={handleChange} required maxLength={200} />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">{i18n.t('Subject')}</label>
-                <Input name="subject" value={form.subject} onChange={handleChange} required maxLength={200} />
+                <label htmlFor="contact-subject" className="block text-sm font-medium mb-1">{i18n.t('Subject')}</label>
+                <Input id="contact-subject" name="subject" value={form.subject} onChange={handleChange} required maxLength={200} />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">{i18n.t('Phone')}</label>
-                <Input type="tel" name="phone" value={form.phone} onChange={handleChange} required pattern="[0-9]*" inputMode="numeric" />
+                <label htmlFor="contact-phone" className="block text-sm font-medium mb-1">{i18n.t('Phone')}</label>
+                <Input id="contact-phone" type="tel" name="phone" value={form.phone} onChange={handleChange} required pattern="[0-9]*" inputMode="numeric" />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">{i18n.t('Message')}</label>
-                <Textarea name="message" value={form.message} onChange={handleChange} required rows={4} maxLength={500} />
+                <label htmlFor="contact-message" className="block text-sm font-medium mb-1">{i18n.t('Message')}</label>
+                <Textarea id="contact-message" name="message" value={form.message} onChange={handleChange} required rows={4} maxLength={500} />
               </div>
               {error && <p className="text-sm text-destructive">{error}</p>}
               <Button type="submit" disabled={sending}>

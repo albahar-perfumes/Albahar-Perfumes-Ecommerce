@@ -206,7 +206,7 @@ export function initializeDb(): void {
 export function closeDb(): void {
   if (db) {
     db.close()
-    ;(db as any) = undefined
+    db = undefined as unknown as Database.Database
   }
 }
 

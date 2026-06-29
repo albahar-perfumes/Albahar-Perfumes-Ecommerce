@@ -3,10 +3,13 @@ import { getDb } from '../../db/index.js'
 
 const router = Router()
 
-router.get('/coupons', (_req, res) => {
+router.get('/coupons', (req, res) => {
   const db = getDb()
-  const coupons = db.prepare('SELECT * FROM coupons ORDER BY created_at DESC').all()
-  res.json({ ok: true, data: coupons })
+  const page = Math.max(1, parseInt(req.query.page as string) || 1)
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
+  const coupons = db.prepare('SELECT * FROM coupons ORDER BY created_at DESC LIMIT ? OFFSET ?').all(limit, (page - 1) * limit)
+  const countRow = db.prepare('SELECT COUNT(*) as total FROM coupons').get() as { total: number }
+  res.json({ ok: true, data: coupons, total: countRow.total, page, limit })
 })
 
 router.post('/coupons', (req, res) => {

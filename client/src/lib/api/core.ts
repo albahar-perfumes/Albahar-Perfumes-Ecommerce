@@ -1,0 +1,90 @@
+import type { ApiResponse } from '../types'
+
+export class HttpError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'HttpError'
+    this.status = status
+  }
+}
+
+export function getTokenFromStorage(): string | null {
+  try {
+    const raw = localStorage.getItem('token')
+    if (!raw || raw === 'null' || raw === '""') return null
+    try {
+      return JSON.parse(raw)
+    } catch {
+      console.warn('getTokenFromStorage: stored token is not valid JSON, using raw value')
+      return raw
+    }
+  } catch {
+    return null
+  }
+}
+
+const BASE = import.meta.env.VITE_API_BASE || '/api'
+
+function authHeaders(): Record<string, string> {
+  const token = getTokenFromStorage()
+  if (token) return { Authorization: `Bearer ${token}` }
+  return {}
+}
+
+export async function fetchApi<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
+  const delays = [500, 1000]
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      const mergedInit = { ...init, signal }
+      const mergedHeaders: Record<string, string> = { ...authHeaders() }
+      if (!(init?.body instanceof FormData)) {
+        mergedHeaders['Content-Type'] = 'application/json'
+      }
+      if (init?.headers) {
+        if (init.headers instanceof Headers) {
+          init.headers.forEach((v, k) => { mergedHeaders[k] = v })
+        } else if (Array.isArray(init.headers)) {
+          for (const [k, v] of init.headers) { mergedHeaders[k] = v }
+        } else {
+          Object.assign(mergedHeaders, init.headers)
+        }
+      }
+      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
+      let text: string
+      try {
+        text = await res.text()
+      } catch {
+        throw new Error('Failed to read server response')
+      }
+      if (!res.ok) {
+        try {
+          const eb = JSON.parse(text) as ApiResponse<T>
+          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`)
+        } catch (e) {
+          if (e instanceof SyntaxError) throw new HttpError(res.status, `Server returned ${res.status}: ${res.statusText}`)
+          throw e
+        }
+      }
+      let body: ApiResponse<T>
+      try {
+        body = JSON.parse(text) as ApiResponse<T>
+      } catch {
+        throw new Error('Invalid server response format')
+      }
+      if (!body.ok) throw new Error(body.error || 'Request failed')
+      return body.data as T
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err
+      if (signal?.aborted) throw new DOMException('Request was cancelled', 'AbortError')
+      if (err instanceof HttpError && err.status >= 400 && err.status < 500) throw err
+      if (attempt < delays.length) {
+        console.warn(`fetchApi: ${path} failed (attempt ${attempt + 1}/${delays.length + 1}), retrying in ${delays[attempt]}ms...`)
+        await new Promise(r => setTimeout(r, delays[attempt]))
+      } else {
+        throw err
+      }
+    }
+  }
+  throw new Error('Unexpected: loop exhausted without returning or throwing')
+}

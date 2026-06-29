@@ -1,0 +1,11 @@
+export function parseImages(raw: string | string[] | null | undefined): string[] {
+  if (Array.isArray(raw)) return [...raw]
+  if (typeof raw === 'string') {
+    try {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr)) return arr
+    } catch { /* fall through to split */ }
+    return raw.split(',').map((s) => s.trim()).filter(Boolean)
+  }
+  return []
+}

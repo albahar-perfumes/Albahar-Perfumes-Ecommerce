@@ -1,21 +1,18 @@
 import { Router } from 'express'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
+import { contactFormSchema } from '../src/lib/schemas.js'
 
 const router = Router()
 
 router.post('/contact', (req, res) => {
-  const { name, email, phone, subject, message } = req.body as {
-    name?: string
-    email?: string
-    phone?: string
-    subject?: string
-    message?: string
-  }
-
-  if (!name || !email || !subject || !message) {
-    res.status(400).json({ ok: false, error: 'Name, email, subject, and message are required' })
+  const result = contactFormSchema.safeParse(req.body)
+  if (!result.success) {
+    const first = result.error.errors[0]
+    res.status(422).json({ ok: false, error: first?.message || 'Invalid input' })
     return
   }
+
+  const { name, email, phone, subject, message } = result.data
 
   void sendWhatsAppNotification(
     `📩 رسالة جديدة من الموقع\n` +

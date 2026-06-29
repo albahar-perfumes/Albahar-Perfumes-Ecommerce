@@ -9,11 +9,14 @@ const router = Router()
 
 router.get('/', requireAuth, (req, res) => {
   const db = getDb()
+  const page = Math.max(1, parseInt(req.query.page as string) || 1)
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20))
   const orders = db.prepare(
-    'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC'
-  ).all(req.user!.id) as Array<Record<string, unknown> & { id: number }>
+    'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?'
+  ).all(req.user!.id, limit, (page - 1) * limit) as Array<Record<string, unknown> & { id: number }>
+  const countRow = db.prepare('SELECT COUNT(*) as total FROM orders WHERE user_id = ?').get(req.user!.id) as { total: number }
 
-  res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)) })
+  res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
 })
 
 router.get('/:id', requireAuth, (req, res) => {

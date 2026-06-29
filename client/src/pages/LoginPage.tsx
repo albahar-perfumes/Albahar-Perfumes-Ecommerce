@@ -43,8 +43,9 @@ export function LoginPage() {
       {error && <p className="text-destructive mb-4">{error}</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
+          <label htmlFor="login-email" className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
           <Input
+            id="login-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -53,9 +54,10 @@ export function LoginPage() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Password')}</label>
+          <label htmlFor="login-password" className="block text-sm font-medium mb-1">{i18n.t('Password')}</label>
           <div className="relative">
             <Input
+              id="login-password"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}

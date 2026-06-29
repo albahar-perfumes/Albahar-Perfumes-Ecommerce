@@ -24,9 +24,13 @@ router.get('/orders', (req, res) => {
     const like = `%${q}%`
     params.push(like, like, like, like)
   }
-  sql += ' ORDER BY o.created_at DESC'
+  sql += ' ORDER BY o.created_at DESC LIMIT ? OFFSET ?'
+  const page = Math.max(1, parseInt(req.query.page as string) || 1)
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
+  params.push(limit, (page - 1) * limit)
   const orders = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { id: number }>
-  res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)) })
+  const countRow = db.prepare('SELECT COUNT(*) as total FROM orders').get() as { total: number }
+  res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
 })
 
 router.get('/orders/:id', (req, res) => {
@@ -90,16 +94,18 @@ router.post('/orders/draft', (req, res) => {
   const insertItem = db.prepare(
     'INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
   )
-  const getPrice = db.prepare('SELECT price, wholesale_price FROM products WHERE id = ?')
-  const getStock = db.prepare('SELECT stock FROM products WHERE id = ?')
+
+  const productIds = items.map((i) => i.product_id)
+  const placeholders = productIds.map(() => '?').join(',')
+  const productRows = db.prepare(`SELECT id, price, wholesale_price, stock FROM products WHERE id IN (${placeholders})`).all(...productIds) as { id: number; price: number; wholesale_price: number | null; stock: number }[]
+  const productMap = new Map(productRows.map((p) => [p.id, p]))
 
   const txn = db.transaction(() => {
     let total = 0
     for (const item of items) {
-      const product = getPrice.get(item.product_id) as { price: number; wholesale_price: number | null } | undefined
+      const product = productMap.get(item.product_id)
       if (!product) throw new Error(`Product ${item.product_id} not found`)
-      const stockRow = getStock.get(item.product_id) as { stock: number } | undefined
-      if (!stockRow || stockRow.stock < item.quantity) {
+      if (product.stock < item.quantity) {
         throw new Error(`Insufficient stock for product ${item.product_id}`)
       }
       const unitPrice = product.wholesale_price ?? product.price
@@ -108,8 +114,8 @@ router.post('/orders/draft', (req, res) => {
     const result = insertOrder.run(user_id, total, 0, 0, notes || null, 'pending', payment_terms || null, 'unpaid')
     const orderId = result.lastInsertRowid as number
     for (const item of items) {
-      const product = getPrice.get(item.product_id) as { price: number; wholesale_price: number | null } | undefined
-      const unitPrice = product!.wholesale_price ?? product!.price
+      const product = productMap.get(item.product_id)!
+      const unitPrice = product.wholesale_price ?? product.price
       insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, unitPrice)
     }
     for (const item of items) {

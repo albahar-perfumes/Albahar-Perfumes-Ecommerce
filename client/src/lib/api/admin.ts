@@ -1,0 +1,115 @@
+import { fetchApi } from './core'
+import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost } from '../types'
+
+export function getAdminStats(signal?: AbortSignal) {
+  return fetchApi<AdminStats>('/admin/stats', undefined, signal)
+}
+
+export function getAdminProducts(q?: string, signal?: AbortSignal) {
+  const qs = q ? `?q=${encodeURIComponent(q)}` : ''
+  return fetchApi<Product[]>(`/admin/products${qs}`, undefined, signal)
+}
+
+export function createAdminProduct(data: Partial<Product>, signal?: AbortSignal) {
+  return fetchApi<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }, signal)
+}
+
+export function updateAdminProduct(id: number, data: Partial<Product>, signal?: AbortSignal) {
+  return fetchApi<Product>(`/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
+}
+
+export function deleteAdminProduct(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/products/${id}`, { method: 'DELETE' }, signal)
+}
+
+export function getAdminOrders(status?: string, q?: string, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  if (status && status !== 'all') params.set('status', status)
+  if (q) params.set('q', q)
+  const qs = params.toString() ? `?${params}` : ''
+  return fetchApi<AdminOrder[]>(`/admin/orders${qs}`, undefined, signal)
+}
+
+export function getAdminOrder(id: number) {
+  return fetchApi<AdminOrder>(`/admin/orders/${id}`)
+}
+
+export function updateOrderStatus(id: number, status: string, signal?: AbortSignal) {
+  return fetchApi<Order>(`/admin/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, signal)
+}
+
+export function getAdminCoupons(signal?: AbortSignal) {
+  return fetchApi<Coupon[]>('/admin/coupons', undefined, signal)
+}
+
+export function createAdminCoupon(data: Partial<Coupon>, signal?: AbortSignal) {
+  return fetchApi<Coupon>('/admin/coupons', { method: 'POST', body: JSON.stringify(data) }, signal)
+}
+
+export function updateAdminCoupon(id: number, data: Partial<Coupon>, signal?: AbortSignal) {
+  return fetchApi<Coupon>(`/admin/coupons/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, signal)
+}
+
+export function deleteAdminCoupon(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/coupons/${id}`, { method: 'DELETE' }, signal)
+}
+
+export function getAdminUsers(signal?: AbortSignal) {
+  return fetchApi<AdminUser[]>('/admin/users', undefined, signal)
+}
+
+export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/users/${id}/wholesale`, { method: 'PATCH', body: JSON.stringify({ is_wholesale }) }, signal)
+}
+
+export function createDraftOrder(data: { user_id: number; items: Array<{ product_id: number; variant_id?: number; quantity: number }>; payment_terms?: string; notes?: string }, signal?: AbortSignal) {
+  return fetchApi<Order>('/admin/orders/draft', { method: 'POST', body: JSON.stringify(data) }, signal)
+}
+
+export function markOrderPaid(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/orders/${id}/pay`, { method: 'PATCH' }, signal)
+}
+
+export function getAdminReviews(signal?: AbortSignal) {
+  return fetchApi<AdminReview[]>('/admin/reviews', undefined, signal)
+}
+
+export function deleteAdminReview(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/reviews/${id}`, { method: 'DELETE' }, signal)
+}
+
+export function getAdminCategories(signal?: AbortSignal) {
+  return fetchApi<Category[]>('/admin/categories', undefined, signal)
+}
+
+export function createAdminCategory(data: { name_ar: string; name_en: string; slug: string; parent_id?: number }, signal?: AbortSignal) {
+  return fetchApi<Category>('/admin/categories', { method: 'POST', body: JSON.stringify(data) }, signal)
+}
+
+export function updateAdminCategory(id: number, data: { name_ar: string; name_en: string; slug: string; parent_id?: number | null }, signal?: AbortSignal) {
+  return fetchApi<Category>(`/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
+}
+
+export function deleteAdminCategory(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/categories/${id}`, { method: 'DELETE' }, signal)
+}
+
+export function getInstagramFeed(signal?: AbortSignal) {
+  return fetchApi<InstagramPost[]>('/instagram/posts', undefined, signal)
+}
+
+export function getAdminInstagramPosts(signal?: AbortSignal) {
+  return fetchApi<InstagramPost[]>('/admin/instagram/posts', undefined, signal)
+}
+
+export function saveAdminInstagramPosts(urls: string[], signal?: AbortSignal) {
+  return fetchApi<{ posts: InstagramPost[]; errors?: string[] }>('/admin/instagram/posts', { method: 'POST', body: JSON.stringify({ urls }) }, signal)
+}
+
+export function deleteAdminInstagramPost(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/instagram/posts/${id}`, { method: 'DELETE' }, signal)
+}
+
+export function updateAdminInstagramPostThumbnail(id: number, thumbnail_url: string, signal?: AbortSignal) {
+  return fetchApi<InstagramPost>(`/admin/instagram/posts/${id}`, { method: 'PATCH', body: JSON.stringify({ thumbnail_url }) }, signal)
+}

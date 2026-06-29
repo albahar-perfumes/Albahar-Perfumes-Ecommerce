@@ -1,4 +1,5 @@
 import { createBrowserRouter, createRoutesFromElements, Route, Outlet } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import { Layout } from '../components/Layout'
 import { HomePage } from '../pages/HomePage'
 import { ProductsPage } from '../pages/ProductsPage'
@@ -10,15 +11,6 @@ import { SignupPage } from '../pages/SignupPage'
 import { ServicesPage } from '../pages/ServicesPage'
 import { ContactPage } from '../pages/ContactPage'
 import { ProfilePage } from '../pages/ProfilePage'
-import { AdminLayout } from '../pages/admin/AdminLayout'
-import { AdminDashboard } from '../pages/admin/AdminDashboard'
-import { AdminProducts } from '../pages/admin/AdminProducts'
-import { AdminOrders } from '../pages/admin/AdminOrders'
-import { AdminCoupons } from '../pages/admin/AdminCoupons'
-import { AdminCategories } from '../pages/admin/AdminCategories'
-import { AdminUsers } from '../pages/admin/AdminUsers'
-import { AdminReviews } from '../pages/admin/AdminReviews'
-import { AdminInstagram } from '../pages/admin/AdminInstagram'
 import { PaymentReturn } from '../pages/PaymentReturn'
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
 import { TermsPage } from '../pages/TermsPage'
@@ -30,6 +22,16 @@ import { ThemeProvider } from '../contexts/ThemeContext'
 import { AuthProvider } from '../contexts/AuthContext'
 import { CartProvider } from '../contexts/CartContext'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+
+const AdminLayout = lazy(() => import('../pages/admin/AdminLayout'))
+const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'))
+const AdminProducts = lazy(() => import('../pages/admin/AdminProducts'))
+const AdminOrders = lazy(() => import('../pages/admin/AdminOrders'))
+const AdminCoupons = lazy(() => import('../pages/admin/AdminCoupons'))
+const AdminCategories = lazy(() => import('../pages/admin/AdminCategories'))
+const AdminUsers = lazy(() => import('../pages/admin/AdminUsers'))
+const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
+const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 
 function Providers() {
   return (
@@ -66,15 +68,15 @@ export const router = createBrowserRouter(
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/complaints" element={<ComplaintsPage />} />
         <Route path="/nda-request" element={<NdaPage />} />
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="products" element={<AdminProducts />} />
-          <Route path="orders" element={<AdminOrders />} />
-          <Route path="categories" element={<AdminCategories />} />
-          <Route path="coupons" element={<AdminCoupons />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="reviews" element={<AdminReviews />} />
-          <Route path="instagram" element={<AdminInstagram />} />
+        <Route path="/admin" element={<Suspense fallback={<div className="p-8 text-center text-ink-dim">{'Loading...'}</div>}><AdminLayout /></Suspense>}>
+          <Route index element={<Suspense fallback={null}><AdminDashboard /></Suspense>} />
+          <Route path="products" element={<Suspense fallback={null}><AdminProducts /></Suspense>} />
+          <Route path="orders" element={<Suspense fallback={null}><AdminOrders /></Suspense>} />
+          <Route path="categories" element={<Suspense fallback={null}><AdminCategories /></Suspense>} />
+          <Route path="coupons" element={<Suspense fallback={null}><AdminCoupons /></Suspense>} />
+          <Route path="users" element={<Suspense fallback={null}><AdminUsers /></Suspense>} />
+          <Route path="reviews" element={<Suspense fallback={null}><AdminReviews /></Suspense>} />
+          <Route path="instagram" element={<Suspense fallback={null}><AdminInstagram /></Suspense>} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

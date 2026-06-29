@@ -20,6 +20,15 @@
   --color-destructive: #C44444;
   --color-success: #4A8C5C;
 
+  --color-neutral-subtle: #F3F4F6;
+  --color-neutral-border: #E5E7EB;
+  --color-error-subtle: #FEF2F2;
+  --color-success-subtle: #F0FDF4;
+  --color-info-subtle: #EFF6FF;
+  --color-warning: #EA580C;
+  --color-info: #2563EB;
+  --color-danger: #DC2626;
+
   --font-display: 'Playfair Display', 'Noto Naskh Arabic', Georgia, serif;
   --font-body: 'Noto Naskh Arabic', 'Inter', system-ui, -apple-system, sans-serif;
 
@@ -53,6 +62,15 @@
   --color-whatsapp: #25D366;
   --color-destructive: #E06060;
   --color-success: #6AB87A;
+
+  --color-neutral-subtle: var(--color-gray-100);
+  --color-neutral-border: var(--color-gray-200);
+  --color-error-subtle: var(--color-red-50);
+  --color-success-subtle: var(--color-green-100);
+  --color-info-subtle: #DBEAFE;
+  --color-warning: #EA580C;
+  --color-info: #2563EB;
+  --color-danger: #DC2626;
 
   --color-gray-50: #252220;
   --color-gray-100: #2D2A27;

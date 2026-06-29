@@ -77,15 +77,20 @@ if (!process.env.TOKEN_SECRET) {
 }
 
 app.use(helmet({
-  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginResourcePolicy: { policy: 'same-origin' },
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
-      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", 'https://fonts.googleapis.com'],
+      styleSrcElem: ["'self'", 'https://fonts.googleapis.com'],
+      styleSrcAttr: ["'unsafe-inline'"],
       connectSrc: ["'self'", 'https://*.ingest.de.sentry.io'],
       imgSrc: ["'self'", 'data:'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
     },
   },
 }))
@@ -100,8 +105,8 @@ app.use(cors({
 }))
 app.use(express.json({
   limit: '1mb',
-  verify: (req, _res, buf: Buffer) => {
-    (req as any).rawBody = buf
+  verify: (req: express.Request, _res: express.Response, buf: Buffer) => {
+    ;(req as express.Request & { rawBody?: Buffer }).rawBody = buf
   },
 }))
 app.use(sessionMiddleware)

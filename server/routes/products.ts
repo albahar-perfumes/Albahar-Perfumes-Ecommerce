@@ -115,6 +115,7 @@ router.get('/', (req, res) => {
 router.get('/featured', (_req, res) => {
   const db = getDb()
   const products = db.prepare('SELECT * FROM products WHERE featured = 1').all()
+  res.set('Cache-Control', 'public, max-age=300')
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
 })
 
@@ -139,14 +140,14 @@ router.get('/:slug/variants', (req, res) => {
   const db = getDb()
   const param = req.params.slug
   const id = Number(param)
-  const product = db.prepare('SELECT id FROM products WHERE id = ? OR slug = ?').get(isNaN(id) ? null : id, param)
+  const product = db.prepare('SELECT id FROM products WHERE id = ? OR slug = ?').get(isNaN(id) ? null : id, param) as { id: number } | undefined
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
   const variants = db
     .prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC')
-    .all((product as any).id)
+    .all(product.id)
   res.json({ ok: true, data: (variants as Record<string, unknown>[]).map(sanitizeVariant) })
 })
 

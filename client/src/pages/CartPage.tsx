@@ -40,7 +40,7 @@ export function CartPage() {
             key={cartKey(item.product.id, item.variant?.id)}
             className="flex items-center gap-4 border border-border rounded-md p-4"
           >
-            <div className="w-20 h-20 bg-gray-100 rounded shrink-0 overflow-hidden">
+            <div className="w-20 h-20 bg-neutral-subtle rounded shrink-0 overflow-hidden">
               <ProductImage images={item.product.images} alt={locale === 'ar' ? item.product.name_ar : item.product.name_en} />
             </div>
             <div className="flex-1">

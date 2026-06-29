@@ -15,7 +15,7 @@ router.get('/payment/return', async (req, res) => {
     return
   }
 
-  const result = String(req.query.result || '')
+  const paymentResult = String(req.query.result || '')
   const trackId = String(req.query.track_id || '')
   const paymentId = String(req.query.payment_id || '')
   const refundOrderId = String(req.query.refund_order_id || '')
@@ -36,12 +36,12 @@ router.get('/payment/return', async (req, res) => {
     upi_track_id: trackId,
     upi_payment_id: paymentId,
     upi_refund_order_id: refundOrderId,
-    upi_result: result,
+    upi_result: paymentResult,
   })
 
   let statusLabel: string
 
-  if (result === 'CAPTURED' && String(order.upi_status) === 'pending') {
+  if (paymentResult === 'CAPTURED' && String(order.upi_status) === 'pending') {
     if (trackId) {
       const { verified, statusData } = await verifyWithRetry(trackId, orderId)
       if (verified && statusData && statusData.result === 'CAPTURED') {
@@ -59,7 +59,7 @@ router.get('/payment/return', async (req, res) => {
         void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
       } else { statusLabel = 'pending' }
     } else { statusLabel = 'pending' }
-  } else if (result && result !== 'CAPTURED' && String(order.upi_status) === 'pending') {
+  } else if (paymentResult && paymentResult !== 'CAPTURED' && String(order.upi_status) === 'pending') {
     const txn = db.transaction(() => {
       db.prepare("UPDATE orders SET upi_status = 'failed', status = 'cancelled' WHERE id = ?").run(orderId)
       restoreStock(orderId)
@@ -80,7 +80,7 @@ router.get('/payment/cancel', (req, res) => {
     return
   }
 
-  const result = String(req.query.result || '')
+  const paymentResult = String(req.query.result || '')
   const trackId = String(req.query.track_id || '')
 
   if (!orderId) {
@@ -93,7 +93,7 @@ router.get('/payment/cancel', (req, res) => {
 
   updateUpiFields(db, orderId, {
     upi_track_id: trackId,
-    upi_result: result,
+    upi_result: paymentResult,
   })
 
   if (order) {

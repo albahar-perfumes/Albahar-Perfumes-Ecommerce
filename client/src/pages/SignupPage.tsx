@@ -48,28 +48,28 @@ export function SignupPage() {
       {error && <p className="text-destructive mb-4">{error}</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Name (Arabic)')}</label>
-          <Input name="name_ar" value={form.name_ar} onChange={handleChange} required minLength={2} maxLength={200} />
+          <label htmlFor="signup-name-ar" className="block text-sm font-medium mb-1">{i18n.t('Name (Arabic)')}</label>
+          <Input id="signup-name-ar" name="name_ar" value={form.name_ar} onChange={handleChange} required minLength={2} maxLength={200} />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Name (English)')}</label>
-          <Input name="name_en" value={form.name_en} onChange={handleChange} required minLength={2} maxLength={200} />
+          <label htmlFor="signup-name-en" className="block text-sm font-medium mb-1">{i18n.t('Name (English)')}</label>
+          <Input id="signup-name-en" name="name_en" value={form.name_en} onChange={handleChange} required minLength={2} maxLength={200} />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
-          <Input type="email" name="email" value={form.email} onChange={handleChange} required dir="ltr" autoComplete="email" maxLength={200} />
+          <label htmlFor="signup-email" className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
+          <Input id="signup-email" type="email" name="email" value={form.email} onChange={handleChange} required dir="ltr" autoComplete="email" maxLength={200} />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Phone')}</label>
-          <Input name="phone" value={form.phone} onChange={handleChange} dir="ltr" autoComplete="tel" />
+          <label htmlFor="signup-phone" className="block text-sm font-medium mb-1">{i18n.t('Phone')}</label>
+          <Input id="signup-phone" name="phone" value={form.phone} onChange={handleChange} dir="ltr" autoComplete="tel" />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Password')}</label>
-          <Input type="password" name="password" value={form.password} onChange={handleChange} required minLength={8} dir="ltr" autoComplete="new-password" />
+          <label htmlFor="signup-password" className="block text-sm font-medium mb-1">{i18n.t('Password')}</label>
+          <Input id="signup-password" type="password" name="password" value={form.password} onChange={handleChange} required minLength={8} dir="ltr" autoComplete="new-password" />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">{i18n.t('Confirm Password')}</label>
-          <Input type="password" name="confirmPassword" value={form.confirmPassword} onChange={handleChange} required minLength={8} dir="ltr" autoComplete="new-password" />
+          <label htmlFor="signup-confirm-password" className="block text-sm font-medium mb-1">{i18n.t('Confirm Password')}</label>
+          <Input id="signup-confirm-password" type="password" name="confirmPassword" value={form.confirmPassword} onChange={handleChange} required minLength={8} dir="ltr" autoComplete="new-password" />
         </div>
         <Button type="submit" className="w-full" disabled={loading}>
           {i18n.t('Sign Up')}

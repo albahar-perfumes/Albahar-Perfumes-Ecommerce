@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
@@ -8,30 +7,18 @@ import { Seo } from '../../components/Seo'
 import { PageState } from '../../components/PageState'
 import type { AdminStats } from '../../lib/types'
 import { i18n } from '@lingui/core'
+import { useAdminFetch } from '../../hooks/useAdminFetch'
 
 export function AdminDashboard() {
   useLingui()
   const { user } = useAuth()
   const { locale } = useLocale()
-  const [stats, setStats] = useState<AdminStats | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const ac = new AbortController()
-    
-    setLoading(true)
-    getAdminStats(ac.signal).then((s) => { setStats(s); setError('') }).catch((e) => {
-      if (e?.name === 'AbortError') return
-      setError(e instanceof Error ? e.message : i18n.t('Failed to load stats'))
-    }).finally(() => setLoading(false))
-    return () => ac.abort()
-  }, [])
+  const { data: stats, loading, error } = useAdminFetch<AdminStats>(getAdminStats, [], i18n.t('Failed to load stats'))
 
   return (
     <div>
       <Seo title={i18n.t('Admin Dashboard')} />
-      <h1 className="text-2xl font-bold mb-6">{i18n.t('Admin Dashboard')}</h1>
+      <h1 className="text-2xl font-semibold mb-6">{i18n.t('Admin Dashboard')}</h1>
       <p className="text-ink-dim mb-6">{i18n.t('Welcome')}, {locale === 'ar' ? user?.name_ar : user?.name_en}</p>
 
       <PageState loading={loading} error={error}>
@@ -51,6 +38,8 @@ export function AdminDashboard() {
     </div>
   )
 }
+
+export default AdminDashboard
 
 function StatCard({ label, value, warn, critical }: { label: string; value: string | number; warn?: boolean; critical?: boolean }) {
   const color = critical ? 'text-destructive' : warn ? 'text-accent' : ''

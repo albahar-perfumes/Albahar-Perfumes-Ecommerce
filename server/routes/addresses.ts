@@ -82,8 +82,8 @@ router.delete('/:id', requireAuth, (req, res) => {
   try {
     db.prepare('DELETE FROM addresses WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user!.id)
     res.json({ ok: true, data: null })
-  } catch (e: any) {
-    if (e.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+  } catch (e: unknown) {
+    if (e && typeof e === 'object' && 'code' in e && (e as Record<string, unknown>).code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       res.status(409).json({ ok: false, error: 'Cannot delete address linked to existing orders' })
       return
     }

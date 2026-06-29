@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useState } from 'react'
 import { getAdminReviews, deleteAdminReview } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
@@ -8,24 +8,13 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import type { AdminReview } from '../../lib/types'
 import { i18n } from '@lingui/core'
+import { useAdminFetch } from '../../hooks/useAdminFetch'
 
 export function AdminReviews() {
   useLingui()
   const { locale } = useLocale()
-  const [reviews, setReviews] = useState<AdminReview[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { data: reviews, loading, error, reload: load } = useAdminFetch<AdminReview[]>(getAdminReviews, [], i18n.t('Failed to load reviews'))
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
-
-  const load = useCallback(() => {
-    setLoading(true)
-    getAdminReviews().then(setReviews).catch((e) => {
-      if (e?.name === 'AbortError') return
-      setError(e instanceof Error ? e.message : (i18n.t('Failed to load reviews')))
-    }).finally(() => setLoading(false))
-  }, [])
-
-  useEffect(() => { load() }, [load])
 
   function confirmDelete(id: number) {
     setConfirmDeleteId(id)
@@ -35,14 +24,14 @@ export function AdminReviews() {
     <div>
       <Seo title={i18n.t('Manage Reviews')} />
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">{i18n.t('Reviews')}</h1>
+        <h1 className="text-2xl font-semibold">{i18n.t('Reviews')}</h1>
       </div>
 
       <PageState loading={loading} error={error} empty={!loading && !error && reviews.length === 0} emptyMessage={i18n.t('No reviews yet')}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-200 text-start">
+              <tr className="border-b border-neutral-border text-start">
                 <th className="pb-2 font-semibold">{i18n.t('Product')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('User')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('Rating')}</th>
@@ -82,3 +71,5 @@ export function AdminReviews() {
     </div>
   )
 }
+
+export default AdminReviews

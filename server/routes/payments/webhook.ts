@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import express, { Router } from 'express'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { getDb } from '../../db/index.js'
 import { restoreStock } from '../../lib/inventory.js'
@@ -8,7 +8,7 @@ import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/what
 const router = Router()
 
 router.post('/payment/webhook', (req, res) => {
-  const rawBody = (req as any).rawBody as Buffer | undefined
+  const rawBody = (req as express.Request & { rawBody?: Buffer }).rawBody as Buffer | undefined
   const upaySecret = process.env.UPAYMENTS_SECRET
 
   if (upaySecret && rawBody) {

@@ -1310,11 +1310,11 @@ export function seedDatabase(): void {
   console.warn(`Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, ${VARIANTS.length} variants.`)
 
   const adminEmail = process.env.ADMIN_EMAIL || 'albaharperfumes.kw@gmail.com'
-  const adminPassword = process.env.ADMIN_PASSWORD || (
-    process.env.NODE_ENV === 'production'
-      ? (console.warn('WARNING: Using fallback admin password in production! Set ADMIN_PASSWORD in .env'), 'Me&You-78')
-      : 'Me&You-78'
-  )
+  const adminPassword = process.env.ADMIN_PASSWORD
+  if (!adminPassword) {
+    console.warn('ADMIN_PASSWORD not set. Skipping admin user seed.')
+    return
+  }
   const existingAdmin = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail)
   if (!existingAdmin) {
     const hash = bcrypt.hashSync(adminPassword, 10)
