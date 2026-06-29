@@ -33,9 +33,9 @@ export function HomePage() {
     const currentAc = ac
     Promise.allSettled([
       getFeaturedProducts(ac.signal).then(setFeatured),
-      getProducts({ category_slug: 'bakhoor' }, ac.signal).then(setBakhoorProducts),
-      getProducts({ category_slug: 'musk-oils' }, ac.signal).then(setMuskProducts),
-      getProducts({ category_slug: 'perfumes' }, ac.signal).then(setPerfumeProducts),
+      getProducts({ category_slug: 'bakhoor' }, ac.signal).then((r: any) => setBakhoorProducts(r.data || r)),
+      getProducts({ category_slug: 'musk-oils' }, ac.signal).then((r: any) => setMuskProducts(r.data || r)),
+      getProducts({ category_slug: 'perfumes' }, ac.signal).then((r: any) => setPerfumeProducts(r.data || r)),
     ]).then((results) => {
       if (currentAc !== abortRef.current) return
       const failedCount = results.filter((r) => r.status === 'rejected').length

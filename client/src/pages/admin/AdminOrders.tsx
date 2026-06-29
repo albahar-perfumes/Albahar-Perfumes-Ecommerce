@@ -120,31 +120,8 @@ export function AdminOrders() {
     })
   }
 
-  function handleSetBranch(orderId: number) {
-    const branchKey = selectedBranches[orderId]
-    if (!branchKey) {
-      setDispatchError((p) => ({ ...p, [orderId]: i18n.t('Select a branch') }))
-      return
-    }
-    set(orderId)
-    setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    setDeliveryBranch(orderId, branchKey).then(() => {
-      set(null)
-      setSelectedBranches((p) => { const n = { ...p }; delete n[orderId]; return n })
-      load()
-    }).catch((e) => {
-      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Failed to set branch') }))
-      set(null)
-    })
-  }
-
   function handleChangeBranch(orderId: number) {
     setChangingBranch((p) => ({ ...p, [orderId]: true }))
-  }
-
-  function handleCancelChangeBranch(orderId: number) {
-    setChangingBranch((p) => { const n = { ...p }; delete n[orderId]; return n })
-    setSelectedBranches((p) => { const n = { ...p }; delete n[orderId]; return n })
   }
 
   function branchDisplayName(key: string): string {
@@ -154,11 +131,6 @@ export function AdminOrders() {
       case 'bneid': return i18n.t('Bneid Al Qar')
       default: return key
     }
-  }
-
-  function hoursSince(dateStr: string): number {
-    const created = new Date(dateStr + 'Z')
-    return Math.max(0, (Date.now() - created.getTime()) / 3600000)
   }
 
   function handleCancelDelivery(orderId: number) {
