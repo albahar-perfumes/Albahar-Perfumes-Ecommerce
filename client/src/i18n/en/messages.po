@@ -14,9 +14,34 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Invalid coupon"
-msgstr "Invalid coupon"
+#: src/pages/HomePage.tsx
+msgid "Featured Products"
+msgstr "Featured Products"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Images"
+msgstr "Images"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Branch code"
+msgstr "Branch code"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Delivery Status"
+msgstr "Delivery Status"
+
+#. js-lingui-explicit-id
+#: src/hooks/useAdminFetch.ts
+msgid "Failed to load data"
+msgstr "Failed to load data"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "WhatsApp is not configured"
+msgstr "WhatsApp is not configured"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -80,8 +105,8 @@ msgid "Remove"
 msgstr "Remove"
 
 #. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
 #: src/pages/CartPage.tsx
-#: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Total"
 msgstr "Total"
@@ -96,6 +121,11 @@ msgstr "Proceed to Checkout"
 #: src/pages/PaymentReturn.tsx
 msgid "Continue Shopping"
 msgstr "Continue Shopping"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Invalid coupon"
+msgstr "Invalid coupon"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -177,134 +207,6 @@ msgstr "Qty"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Subtotal"
-msgstr "Subtotal"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Discount"
-msgstr "Discount"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/CheckoutPage.tsx
-msgid "Delivery"
-msgstr "Delivery"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Calculating..."
-msgstr "Calculating..."
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "estimated"
-msgstr "estimated"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Discount code"
-msgstr "Discount code"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Apply"
-msgstr "Apply"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Coupon applied"
-msgstr "Coupon applied"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Delivery Address"
-msgstr "Delivery Address"
-
-#. js-lingui-explicit-id
-#: src/components/ConfirmDialog.tsx
-#: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminCoupons.tsx
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Cancel"
-msgstr "Cancel"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Add Address"
-msgstr "Add Address"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Label (e.g. Home)"
-msgstr "Label (e.g. Home)"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Street *"
-msgstr "Street *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "City *"
-msgstr "City *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Area *"
-msgstr "Area *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Block *"
-msgstr "Block *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Building"
-msgstr "Building"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Save Address"
-msgstr "Save Address"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Address"
-msgstr "Address"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/CheckoutPage.tsx
-msgid "Blk"
-msgstr "Blk"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Bldg"
-msgstr "Bldg"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "No saved addresses. Add one using the button above."
-msgstr "No saved addresses. Add one using the button above."
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "Contact Phone"
 msgstr "Contact Phone"
 
@@ -335,12 +237,6 @@ msgstr "Pay"
 
 #. js-lingui-explicit-id
 #: src/pages/ComplaintsPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "Please fill in all required fields"
-msgstr "Please fill in all required fields"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
 msgid ""
 "Complaint from: {name}\n"
 "Email: {email}\n"
@@ -362,47 +258,6 @@ msgstr "Complaints"
 #: src/pages/ComplaintsPage.tsx
 msgid "We welcome your feedback and complaints. Please fill out the form below and we will get back to you as soon as possible."
 msgstr "We welcome your feedback and complaints. Please fill out the form below and we will get back to you as soon as possible."
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "Name"
-msgstr "Name"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-#: src/pages/LoginPage.tsx
-#: src/pages/NdaPage.tsx
-#: src/pages/SignupPage.tsx
-msgid "Email"
-msgstr "Email"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-msgid "Subject"
-msgstr "Subject"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-msgid "Message"
-msgstr "Message"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "Send via WhatsApp"
-msgstr "Send via WhatsApp"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "WhatsApp opened. Please send the message to complete."
-msgstr "WhatsApp opened. Please send the message to complete."
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -464,10 +319,32 @@ msgstr "Message sent! We'll get back to you soon"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
-#: src/pages/NdaPage.tsx
+msgid "Name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+#: src/pages/ContactPage.tsx
+#: src/pages/LoginPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Email"
+msgstr "Email"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Subject"
+msgstr "Subject"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Phone"
 msgstr "Phone"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Message"
+msgstr "Message"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -634,21 +511,6 @@ msgstr "NDA Request"
 #: src/pages/NdaPage.tsx
 msgid "If you need to sign a Non-Disclosure Agreement (NDA) before sharing sensitive information, please fill out the form below."
 msgstr "If you need to sign a Non-Disclosure Agreement (NDA) before sharing sensitive information, please fill out the form below."
-
-#. js-lingui-explicit-id
-#: src/pages/NdaPage.tsx
-msgid "Company"
-msgstr "Company"
-
-#. js-lingui-explicit-id
-#: src/pages/NdaPage.tsx
-msgid "Details"
-msgstr "Details"
-
-#. js-lingui-explicit-id
-#: src/pages/NdaPage.tsx
-msgid "Please describe the purpose of the NDA request..."
-msgstr "Please describe the purpose of the NDA request..."
 
 #. js-lingui-explicit-id
 #: src/pages/NotFoundPage.tsx
@@ -833,18 +695,6 @@ msgid "Filters"
 msgstr "Filters"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Active"
-msgstr "Active"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Inactive"
-msgstr "Inactive"
-
-#. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "Search..."
 msgstr "Search..."
@@ -923,6 +773,7 @@ msgid "Load More"
 msgstr "Load More"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Failed to load orders"
 msgstr "Failed to load orders"
@@ -959,14 +810,67 @@ msgid "Addresses"
 msgstr "Addresses"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Add Address"
+msgstr "Add Address"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Label (e.g. Home)"
+msgstr "Label (e.g. Home)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Street *"
+msgstr "Street *"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "City *"
+msgstr "City *"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Area *"
+msgstr "Area *"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Block *"
+msgstr "Block *"
+
+#. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "Block and street help us calculate your exact delivery fee"
 msgstr "Block and street help us calculate your exact delivery fee"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Building"
+msgstr "Building"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminInstagram.tsx
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save"
@@ -978,6 +882,12 @@ msgid "No addresses saved"
 msgstr "No addresses saved"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Address"
+msgstr "Address"
+
+#. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "Default"
 msgstr "Default"
@@ -986,6 +896,13 @@ msgstr "Default"
 #: src/pages/ProfilePage.tsx
 msgid "Block"
 msgstr "Block"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Bldg"
+msgstr "Bldg"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
@@ -1011,6 +928,18 @@ msgstr "No orders yet"
 #: src/pages/ProfilePage.tsx
 msgid "Order"
 msgstr "Order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Tracking"
+msgstr "Tracking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Shipped"
+msgstr "Shipped"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1295,8 +1224,18 @@ msgstr "Expires"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
+msgid "Active"
+msgstr "Active"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
 msgid "Fixed"
 msgstr "Fixed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Inactive"
+msgstr "Inactive"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1448,11 +1387,6 @@ msgstr "Processing"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Shipped"
-msgstr "Shipped"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Delivered"
 msgstr "Delivered"
 
@@ -1483,16 +1417,6 @@ msgstr "Dispatch failed"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Select a branch"
-msgstr "Select a branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Failed to set branch"
-msgstr "Failed to set branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Fahad Al Ahmad"
 msgstr "Fahad Al Ahmad"
 
@@ -1508,11 +1432,13 @@ msgstr "Bneid Al Qar"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
 msgid "Cancel Delivery"
 msgstr "Cancel Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
 msgid "Retry Delivery"
 msgstr "Retry Delivery"
 
@@ -1570,117 +1496,6 @@ msgstr "Notes (optional)"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Create Order"
 msgstr "Create Order"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Paid"
-msgstr "Paid"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Unpaid"
-msgstr "Unpaid"
-
-#. js-lingui-explicit-id
-#: src/components/ConfirmDialog.tsx
-#: src/pages/admin/AdminOrders.tsx
-msgid "Confirm"
-msgstr "Confirm"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Mark Paid"
-msgstr "Mark Paid"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Ship to:"
-msgstr "Ship to:"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Items:"
-msgstr "Items:"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Dispatch Delivery"
-msgstr "Dispatch Delivery"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Pickup"
-msgstr "Pickup"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Change"
-msgstr "Change"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Dispatching..."
-msgstr "Dispatching..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Dispatch"
-msgstr "Dispatch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Select pickup branch..."
-msgstr "Select pickup branch..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Saving..."
-msgstr "Saving..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Set Branch"
-msgstr "Set Branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "If no branch is selected, it defaults to Qurain in {hours}h"
-msgstr "If no branch is selected, it defaults to Qurain in {hours}h"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Status"
-msgstr "Status"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Unknown"
-msgstr "Unknown"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Branch"
-msgstr "Branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Fee"
-msgstr "Fee"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Tracking"
-msgstr "Tracking"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Cancelling..."
-msgstr "Cancelling..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Retrying..."
-msgstr "Retrying..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1896,6 +1711,128 @@ msgid "Customer"
 msgstr "Customer"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Paid"
+msgstr "Paid"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Unpaid"
+msgstr "Unpaid"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Confirm"
+msgstr "Confirm"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Mark Paid"
+msgstr "Mark Paid"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Ship to:"
+msgstr "Ship to:"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Blk"
+msgstr "Blk"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Items:"
+msgstr "Items:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Dispatch Delivery"
+msgstr "Dispatch Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Pickup"
+msgstr "Pickup"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Change"
+msgstr "Change"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Dispatching..."
+msgstr "Dispatching..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Dispatch"
+msgstr "Dispatch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Unknown"
+msgstr "Unknown"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Branch"
+msgstr "Branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Fee"
+msgstr "Fee"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Cancelling..."
+msgstr "Cancelling..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Retrying..."
+msgstr "Retrying..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Delivery Address"
+msgstr "Delivery Address"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Save Address"
+msgstr "Save Address"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "No saved addresses. Add one using the button above."
+msgstr "No saved addresses. Add one using the button above."
+
+#. js-lingui-explicit-id
+#: src/components/CouponInput.tsx
+msgid "Discount code"
+msgstr "Discount code"
+
+#. js-lingui-explicit-id
+#: src/components/CouponInput.tsx
+msgid "Apply"
+msgstr "Apply"
+
+#. js-lingui-explicit-id
+#: src/components/CouponInput.tsx
+msgid "Coupon applied"
+msgstr "Coupon applied"
+
+#. js-lingui-explicit-id
 #: src/components/CustomerReviews.tsx
 msgid "{count} out of 5 stars"
 msgstr "{count} out of 5 stars"
@@ -2006,6 +1943,31 @@ msgid "Switch to Arabic"
 msgstr "Switch to Arabic"
 
 #. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Subtotal"
+msgstr "Subtotal"
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Discount"
+msgstr "Discount"
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Delivery"
+msgstr "Delivery"
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Calculating..."
+msgstr "Calculating..."
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "estimated"
+msgstr "estimated"
+
+#. js-lingui-explicit-id
 #: src/components/PageState.tsx
 msgid "Loading..."
 msgstr "Loading..."
@@ -2086,9 +2048,69 @@ msgid "Chat on WhatsApp"
 msgstr "Chat on WhatsApp"
 
 #. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Please fill in all required fields"
+msgstr "Please fill in all required fields"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Send via WhatsApp"
+msgstr "Send via WhatsApp"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "WhatsApp opened. Please send the message to complete."
+msgstr "WhatsApp opened. Please send the message to complete."
+
+#. js-lingui-explicit-id
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+#~ msgid "Company"
+#~ msgstr "Company"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+#~ msgid "Details"
+#~ msgstr "Details"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+#~ msgid "Please describe the purpose of the NDA request..."
+#~ msgstr "Please describe the purpose of the NDA request..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Select a branch"
+#~ msgstr "Select a branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Failed to set branch"
+#~ msgstr "Failed to set branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Select pickup branch..."
+#~ msgstr "Select pickup branch..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Saving..."
+#~ msgstr "Saving..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Set Branch"
+#~ msgstr "Set Branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "If no branch is selected, it defaults to Qurain in {hours}h"
+#~ msgstr "If no branch is selected, it defaults to Qurain in {hours}h"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx

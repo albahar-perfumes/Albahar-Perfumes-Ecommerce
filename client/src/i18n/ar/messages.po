@@ -14,9 +14,34 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Invalid coupon"
-msgstr "قسيمة غير صالحة"
+#: src/pages/HomePage.tsx
+msgid "Featured Products"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Images"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Branch code"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Delivery Status"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/hooks/useAdminFetch.ts
+msgid "Failed to load data"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "WhatsApp is not configured"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -80,8 +105,8 @@ msgid "Remove"
 msgstr "إزالة"
 
 #. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
 #: src/pages/CartPage.tsx
-#: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Total"
 msgstr "المجموع"
@@ -96,6 +121,11 @@ msgstr "متابعة الشراء"
 #: src/pages/PaymentReturn.tsx
 msgid "Continue Shopping"
 msgstr "متابعة التسوق"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Invalid coupon"
+msgstr "قسيمة غير صالحة"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -177,134 +207,6 @@ msgstr "الكمية"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Subtotal"
-msgstr "المجموع الفرعي"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Discount"
-msgstr "الخصم"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/CheckoutPage.tsx
-msgid "Delivery"
-msgstr "التوصيل"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Calculating..."
-msgstr "...جارٍ الحساب"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "estimated"
-msgstr "(تقديري)"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Discount code"
-msgstr "كود الخصم"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Apply"
-msgstr "تطبيق"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Coupon applied"
-msgstr "تم تطبيق الكوبون"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Delivery Address"
-msgstr "عنوان التوصيل"
-
-#. js-lingui-explicit-id
-#: src/components/ConfirmDialog.tsx
-#: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminCoupons.tsx
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Cancel"
-msgstr "إلغاء"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Add Address"
-msgstr "إضافة عنوان"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Label (e.g. Home)"
-msgstr "تسمية (مثال: المنزل)"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Street *"
-msgstr "الشارع *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "City *"
-msgstr "المدينة *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Area *"
-msgstr "المنطقة *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Block *"
-msgstr "القطعة *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Building"
-msgstr "المبنى"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Save Address"
-msgstr "حفظ العنوان"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Address"
-msgstr "العنوان"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/CheckoutPage.tsx
-msgid "Blk"
-msgstr "قطعة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Bldg"
-msgstr "مبنى"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "No saved addresses. Add one using the button above."
-msgstr "لا توجد عناوين محفوظة. أضف عنواناً باستخدام الزر أعلاه"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "Contact Phone"
 msgstr "رقم الهاتف"
 
@@ -335,12 +237,6 @@ msgstr "دفع"
 
 #. js-lingui-explicit-id
 #: src/pages/ComplaintsPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "Please fill in all required fields"
-msgstr "يرجى تعبئة جميع الحقول المطلوبة"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
 msgid ""
 "Complaint from: {name}\n"
 "Email: {email}\n"
@@ -362,47 +258,6 @@ msgstr "صندوق الشكاوي"
 #: src/pages/ComplaintsPage.tsx
 msgid "We welcome your feedback and complaints. Please fill out the form below and we will get back to you as soon as possible."
 msgstr "نرحب بملاحظاتكم وشكاويكم. يرجى تعبئة النموذج أدناه وسيتم الرد عليكم في أقرب وقت."
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "Name"
-msgstr "الاسم"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-#: src/pages/LoginPage.tsx
-#: src/pages/NdaPage.tsx
-#: src/pages/SignupPage.tsx
-msgid "Email"
-msgstr "البريد الإلكتروني"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-msgid "Subject"
-msgstr "الموضوع"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/ContactPage.tsx
-msgid "Message"
-msgstr "الرسالة"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "Send via WhatsApp"
-msgstr "إرسال عبر واتساب"
-
-#. js-lingui-explicit-id
-#: src/pages/ComplaintsPage.tsx
-#: src/pages/NdaPage.tsx
-msgid "WhatsApp opened. Please send the message to complete."
-msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكمال العملية"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -464,10 +319,32 @@ msgstr "تم إرسال الرسالة! سنتواصل معك قريباً"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
-#: src/pages/NdaPage.tsx
+msgid "Name"
+msgstr "الاسم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+#: src/pages/ContactPage.tsx
+#: src/pages/LoginPage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Subject"
+msgstr "الموضوع"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Phone"
 msgstr "الهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Message"
+msgstr "الرسالة"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -634,21 +511,6 @@ msgstr "طلب اتفاقية عدم إفصاح"
 #: src/pages/NdaPage.tsx
 msgid "If you need to sign a Non-Disclosure Agreement (NDA) before sharing sensitive information, please fill out the form below."
 msgstr "إذا كنت ترغب في توقيع اتفاقية عدم إفصاح (NDA) قبل مشاركة معلومات حساسة، يرجى تعبئة النموذج أدناه."
-
-#. js-lingui-explicit-id
-#: src/pages/NdaPage.tsx
-msgid "Company"
-msgstr "الشركة"
-
-#. js-lingui-explicit-id
-#: src/pages/NdaPage.tsx
-msgid "Details"
-msgstr "التفاصيل"
-
-#. js-lingui-explicit-id
-#: src/pages/NdaPage.tsx
-msgid "Please describe the purpose of the NDA request..."
-msgstr "يرجى توضيح الغرض من طلب الاتفاقية..."
 
 #. js-lingui-explicit-id
 #: src/pages/NotFoundPage.tsx
@@ -833,18 +695,6 @@ msgid "Filters"
 msgstr "تصفية"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Active"
-msgstr "نشط"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Inactive"
-msgstr "غير نشط"
-
-#. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "Search..."
 msgstr "بحث..."
@@ -923,6 +773,7 @@ msgid "Load More"
 msgstr "تحميل المزيد"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Failed to load orders"
 msgstr "فشل تحميل الطلبات"
@@ -959,14 +810,67 @@ msgid "Addresses"
 msgstr "العناوين"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Add Address"
+msgstr "إضافة عنوان"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Label (e.g. Home)"
+msgstr "تسمية (مثال: المنزل)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Street *"
+msgstr "الشارع *"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "City *"
+msgstr "المدينة *"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Area *"
+msgstr "المنطقة *"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Block *"
+msgstr "القطعة *"
+
+#. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "Block and street help us calculate your exact delivery fee"
 msgstr "القطعة والشارع يساعداننا في حساب رسوم التوصيل الدقيقة"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Building"
+msgstr "المبنى"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminInstagram.tsx
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save"
@@ -978,6 +882,12 @@ msgid "No addresses saved"
 msgstr "لا توجد عناوين محفوظة"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Address"
+msgstr "العنوان"
+
+#. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "Default"
 msgstr "افتراضي"
@@ -986,6 +896,13 @@ msgstr "افتراضي"
 #: src/pages/ProfilePage.tsx
 msgid "Block"
 msgstr "القطعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Bldg"
+msgstr "مبنى"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
@@ -1011,6 +928,18 @@ msgstr "لا توجد طلبات بعد"
 #: src/pages/ProfilePage.tsx
 msgid "Order"
 msgstr "طلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Tracking"
+msgstr "التتبع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Shipped"
+msgstr "تم الشحن"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1295,8 +1224,18 @@ msgstr "الانتهاء"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
+msgid "Active"
+msgstr "نشط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
 msgid "Fixed"
 msgstr "ثابت"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Inactive"
+msgstr "غير نشط"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1448,11 +1387,6 @@ msgstr "قيد المعالجة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Shipped"
-msgstr "تم الشحن"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Delivered"
 msgstr "تم التوصيل"
 
@@ -1483,16 +1417,6 @@ msgstr "فشل الإرسال"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Select a branch"
-msgstr "اختر فرعاً"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Failed to set branch"
-msgstr "فشل تحديد الفرع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Fahad Al Ahmad"
 msgstr "فهد الأحمد"
 
@@ -1508,11 +1432,13 @@ msgstr "بنيد القار"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
 msgid "Cancel Delivery"
 msgstr "إلغاء التوصيل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
 msgid "Retry Delivery"
 msgstr "إعادة التوصيل"
 
@@ -1570,117 +1496,6 @@ msgstr "ملاحظات (اختياري)"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Create Order"
 msgstr "إنشاء طلب"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Paid"
-msgstr "مدفوع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Unpaid"
-msgstr "غير مدفوع"
-
-#. js-lingui-explicit-id
-#: src/components/ConfirmDialog.tsx
-#: src/pages/admin/AdminOrders.tsx
-msgid "Confirm"
-msgstr "تأكيد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Mark Paid"
-msgstr "تحديد كمدفوع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Ship to:"
-msgstr "الشحن إلى:"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Items:"
-msgstr "المنتجات:"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Dispatch Delivery"
-msgstr "إرسال الطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Pickup"
-msgstr "الاستلام من"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Change"
-msgstr "تغيير"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Dispatching..."
-msgstr "جاري الإرسال..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Dispatch"
-msgstr "إرسال"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Select pickup branch..."
-msgstr "اختر فرع الاستلام..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Saving..."
-msgstr "جارٍ الحفظ..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Set Branch"
-msgstr "تحديد الفرع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "If no branch is selected, it defaults to Qurain in {hours}h"
-msgstr "إذا لم يتم تحديد فرع، سيتم تعيين القرين تلقائياً خلال {hours} ساعة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Status"
-msgstr "الحالة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Unknown"
-msgstr "غير معروف"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Branch"
-msgstr "الفرع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Fee"
-msgstr "الرسوم"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Tracking"
-msgstr "التتبع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Cancelling..."
-msgstr "جاري الإلغاء..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Retrying..."
-msgstr "جاري إعادة المحاولة..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1896,6 +1711,128 @@ msgid "Customer"
 msgstr "عميل"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Paid"
+msgstr "مدفوع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Unpaid"
+msgstr "غير مدفوع"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Mark Paid"
+msgstr "تحديد كمدفوع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Ship to:"
+msgstr "الشحن إلى:"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Blk"
+msgstr "قطعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Items:"
+msgstr "المنتجات:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Dispatch Delivery"
+msgstr "إرسال الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Pickup"
+msgstr "الاستلام من"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Change"
+msgstr "تغيير"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Dispatching..."
+msgstr "جاري الإرسال..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Dispatch"
+msgstr "إرسال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Status"
+msgstr "الحالة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Unknown"
+msgstr "غير معروف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Branch"
+msgstr "الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Fee"
+msgstr "الرسوم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Cancelling..."
+msgstr "جاري الإلغاء..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Retrying..."
+msgstr "جاري إعادة المحاولة..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Delivery Address"
+msgstr "عنوان التوصيل"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Save Address"
+msgstr "حفظ العنوان"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "No saved addresses. Add one using the button above."
+msgstr "لا توجد عناوين محفوظة. أضف عنواناً باستخدام الزر أعلاه"
+
+#. js-lingui-explicit-id
+#: src/components/CouponInput.tsx
+msgid "Discount code"
+msgstr "كود الخصم"
+
+#. js-lingui-explicit-id
+#: src/components/CouponInput.tsx
+msgid "Apply"
+msgstr "تطبيق"
+
+#. js-lingui-explicit-id
+#: src/components/CouponInput.tsx
+msgid "Coupon applied"
+msgstr "تم تطبيق الكوبون"
+
+#. js-lingui-explicit-id
 #: src/components/CustomerReviews.tsx
 msgid "{count} out of 5 stars"
 msgstr "{count} من 5 نجوم"
@@ -2006,6 +1943,31 @@ msgid "Switch to Arabic"
 msgstr "التبديل إلى العربية"
 
 #. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Subtotal"
+msgstr "المجموع الفرعي"
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Discount"
+msgstr "الخصم"
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Delivery"
+msgstr "التوصيل"
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "Calculating..."
+msgstr "...جارٍ الحساب"
+
+#. js-lingui-explicit-id
+#: src/components/OrderSummary.tsx
+msgid "estimated"
+msgstr "(تقديري)"
+
+#. js-lingui-explicit-id
 #: src/components/PageState.tsx
 msgid "Loading..."
 msgstr "...جارٍ التحميل"
@@ -2086,9 +2048,69 @@ msgid "Chat on WhatsApp"
 msgstr "تحدث عبر واتساب"
 
 #. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Please fill in all required fields"
+msgstr "يرجى تعبئة جميع الحقول المطلوبة"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Send via WhatsApp"
+msgstr "إرسال عبر واتساب"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "WhatsApp opened. Please send the message to complete."
+msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكمال العملية"
+
+#. js-lingui-explicit-id
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+#~ msgid "Company"
+#~ msgstr "الشركة"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+#~ msgid "Details"
+#~ msgstr "التفاصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+#~ msgid "Please describe the purpose of the NDA request..."
+#~ msgstr "يرجى توضيح الغرض من طلب الاتفاقية..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Select a branch"
+#~ msgstr "اختر فرعاً"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Failed to set branch"
+#~ msgstr "فشل تحديد الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Select pickup branch..."
+#~ msgstr "اختر فرع الاستلام..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Saving..."
+#~ msgstr "جارٍ الحفظ..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Set Branch"
+#~ msgstr "تحديد الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "If no branch is selected, it defaults to Qurain in {hours}h"
+#~ msgstr "إذا لم يتم تحديد فرع، سيتم تعيين القرين تلقائياً خلال {hours} ساعة"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
