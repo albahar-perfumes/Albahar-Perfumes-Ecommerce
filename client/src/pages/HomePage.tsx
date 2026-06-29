@@ -58,7 +58,7 @@ export function HomePage() {
         <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}/imgs/hero-main-new.webp`} />
       <section className="relative overflow-hidden hero-grain">
         <picture>
-          <source srcSet="/imgs/hero-mobile-new.webp" media="(max-width: 767px)" type="image/webp" />
+          <source srcSet="/imgs/hero-mobile-800x1000.webp 800w" media="(max-width: 767px)" type="image/webp" width="800" height="1000" />
           <source srcSet="/imgs/hero-main-new.webp" type="image/webp" />
           <img
             src="/imgs/hero-main-new.jpg"
