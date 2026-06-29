@@ -16,7 +16,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
 msgid "Featured Products"
-msgstr ""
+msgstr "المنتجات المميزة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
