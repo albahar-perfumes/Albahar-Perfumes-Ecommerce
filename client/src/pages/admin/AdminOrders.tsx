@@ -268,7 +268,7 @@ export function AdminOrders() {
             nextOrderStatus={nextOrderStatus}
             branchDisplayName={branchDisplayName}
             changingBranch={changingBranch}
-            dispatching={dispatching}
+            dispatchLoading={dispatching}
             cancellingDelivery={cancellingDelivery}
             retryingDelivery={retryingDelivery}
             dispatchError={dispatchError}

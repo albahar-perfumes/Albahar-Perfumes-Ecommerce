@@ -53,7 +53,7 @@ export function AdminCoupons() {
         <Button onClick={() => setShowForm(!showForm)}>{showForm ? (i18n.t('Cancel')) : (i18n.t('Add Coupon'))}</Button>
       </div>
 
-      <PageState loading={loading} error={error} empty={!loading && !error && coupons.length === 0}>
+      <PageState loading={loading} error={fetchError || actionError} empty={!loading && !fetchError && !actionError && (coupons || []).length === 0}>
 
       {showForm && (
         <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3">

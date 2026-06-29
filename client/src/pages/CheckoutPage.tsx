@@ -30,7 +30,7 @@ export function CheckoutPage() {
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
   const [addresses, setAddresses] = useState<Address[]>([])
-  const [selectedAddress, setSelectedAddress] = useState<number | ''>('')
+  const [selectedAddress, setSelectedAddress] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
   const [loadingAddr, setLoadingAddr] = useState(false)
   const [showAddrForm, setShowAddrForm] = useState(false)

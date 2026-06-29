@@ -28,7 +28,7 @@ export function AdminReviews() {
         <h1 className="text-2xl font-semibold">{i18n.t('Reviews')}</h1>
       </div>
 
-      <PageState loading={loading} error={error} empty={!loading && !error && (reviews || []).length === 0} emptyMessage={i18n.t('No reviews yet')}>
+      <PageState loading={loading} error={error || actionError} empty={!loading && !error && (reviews || []).length === 0} emptyMessage={i18n.t('No reviews yet')}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

@@ -37,7 +37,7 @@ export function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
+              {(users || []).map((u) => (
                 <tr key={u.id} className="border-b border-border hover:bg-surface transition-colors">
                   <td className="py-2 font-mono text-xs">{u.id}</td>
                   <td className="py-2">{u.email}</td>
