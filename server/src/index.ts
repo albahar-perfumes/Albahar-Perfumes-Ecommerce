@@ -85,7 +85,7 @@ app.use(helmet({
       styleSrc: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcElem: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcAttr: ["'unsafe-inline'"],
-      connectSrc: ["'self'", 'https://*.ingest.de.sentry.io'],
+      connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io'],
       imgSrc: ["'self'", 'data:'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       baseUri: ["'self'"],
