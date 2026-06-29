@@ -61,7 +61,7 @@ export function ProductsPage() {
     if (inStock === '1') params.in_stock = '1'
     if (minPrice) params.min_price = minPrice
     if (maxPrice) params.max_price = maxPrice
-    getProducts(params, ac.signal).then(setProducts).catch((e) => {
+    getProducts(params, ac.signal).then((r: any) => setProducts(r.data || r)).catch((e) => {
       if (e?.name === 'AbortError') return
       setError(e instanceof Error ? e.message : (i18n.t('Failed to load products')))
     }).finally(() => setLoading(false))

@@ -74,7 +74,7 @@ export function AdminCategories() {
         <Button onClick={() => { setShowForm(!showForm); if (!showForm) { setForm({ name_ar: '', name_en: '', slug: '', parent_id: '' }) } }}>{showForm ? (i18n.t('Cancel')) : (i18n.t('Add Category'))}</Button>
       </div>
 
-      <PageState loading={loading} error={fetchError || actionError} empty={!loading && categories && categories.length === 0}>
+      <PageState loading={loading} error={fetchError || actionError} empty={!loading && (categories || []).length === 0}>
 
       {showForm && (
         <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3 max-w-md">
@@ -83,7 +83,7 @@ export function AdminCategories() {
           <Input type="text" placeholder={i18n.t('Slug * (e.g. musk-oils)')} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
             <select value={form.parent_id} onChange={(e) => setForm({ ...form, parent_id: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm">
               <option value="">{i18n.t('No parent')}</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{locale === 'ar' ? c.name_ar : c.name_en}</option>)}
+              {(categories || []).map((c) => <option key={c.id} value={c.id}>{locale === 'ar' ? c.name_ar : c.name_en}</option>)}
             </select>
           <Button onClick={createCat}>{i18n.t('Create')}</Button>
         </div>
@@ -102,7 +102,7 @@ export function AdminCategories() {
             </tr>
           </thead>
           <tbody>
-            {categories.map((c) => (
+            {(categories || []).map((c) => (
               editId === c.id ? (
                 <Fragment key={c.id}>
                   <tr className="border-b border-neutral-subtle">
@@ -113,7 +113,7 @@ export function AdminCategories() {
                     <td className="py-2">
                       <select value={editData.parent_id ?? ''} onChange={(e) => setEditData({ ...editData, parent_id: e.target.value ? Number(e.target.value) : null })} className="w-full px-2 py-1 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm">
                         <option value="">{i18n.t('No parent')}</option>
-                        {categories.map((p) => <option key={p.id} value={p.id}>{locale === 'ar' ? p.name_ar : p.name_en}</option>)}
+                        {(categories || []).map((p) => <option key={p.id} value={p.id}>{locale === 'ar' ? p.name_ar : p.name_en}</option>)}
                       </select>
                     </td>
                     <td className="py-2 flex gap-2">

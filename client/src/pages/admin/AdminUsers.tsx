@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useLingui } from '@lingui/react'
 import { getAdminUsers, updateUserWholesale } from '../../lib/api'
 import { Seo } from '../../components/Seo'
 import { PageState } from '../../components/PageState'
 import type { AdminUser } from '../../lib/types'
-import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 

@@ -14,6 +14,7 @@ export function AdminReviews() {
   useLingui()
   const { locale } = useLocale()
   const { data: reviews, loading, error, reload: load } = useAdminFetch<AdminReview[]>(getAdminReviews, [], i18n.t('Failed to load reviews'))
+  const [actionError, setActionError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
   function confirmDelete(id: number) {
@@ -27,7 +28,7 @@ export function AdminReviews() {
         <h1 className="text-2xl font-semibold">{i18n.t('Reviews')}</h1>
       </div>
 
-      <PageState loading={loading} error={error} empty={!loading && !error && reviews.length === 0} emptyMessage={i18n.t('No reviews yet')}>
+      <PageState loading={loading} error={error} empty={!loading && !error && (reviews || []).length === 0} emptyMessage={i18n.t('No reviews yet')}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -41,7 +42,7 @@ export function AdminReviews() {
               </tr>
             </thead>
             <tbody>
-              {reviews.map((r) => (
+              {(reviews || []).map((r) => (
                 <tr key={r.id} className="border-b border-border hover:bg-surface transition-colors">
                   <td className="py-2 text-sm">{locale === 'ar' ? r.product_name_ar : r.product_name_en}</td>
                   <td className="py-2 text-sm">{locale === 'ar' ? r.user_name_ar : r.user_name_en}</td>
@@ -61,8 +62,8 @@ export function AdminReviews() {
         <ConfirmDialog
           message={i18n.t('Delete this review?')}
           onConfirm={() => {
-            setError('')
-            deleteAdminReview(confirmDeleteId).then(load).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Delete failed'))))
+            setActionError('')
+            deleteAdminReview(confirmDeleteId).then(load).catch((e) => setActionError(e instanceof Error ? e.message : (i18n.t('Delete failed'))))
             setConfirmDeleteId(null)
           }}
           onCancel={() => setConfirmDeleteId(null)}

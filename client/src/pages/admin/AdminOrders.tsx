@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi, setDeliveryBranch } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { STATUS_COLORS, ORDER_STATUSES } from '../../lib/config'
+import { , ORDER_STATUSES } from '../../lib/config'
 import type { OrderStatus } from '../../lib/config'
 import { formatKWD } from '../../lib/pricing'
 import { Seo } from '../../components/Seo'
@@ -28,7 +28,7 @@ function statusLabel(s: string): string {
   }
 }
 
-export function AdminOrders() {
+export default AdminOrders() {
   useLingui()
   const { locale } = useLocale()
   const [filter, setFilter] = useState('all')
@@ -47,7 +47,7 @@ export function AdminOrders() {
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
   const [selectedBranches, setSelectedBranches] = useState<Record<number, string>>({})
   const [changingBranch, setChangingBranch] = useState<Record<number, boolean>>({})
-  const [savingBranch, setSavingBranch] = useState<number | null>(null)
+  const [, set] = useState<number | null>(null)
   const [dispatching, setDispatching] = useState<number | null>(null)
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
   const [retryingDelivery, setRetryingDelivery] = useState<number | null>(null)
@@ -126,15 +126,15 @@ export function AdminOrders() {
       setDispatchError((p) => ({ ...p, [orderId]: i18n.t('Select a branch') }))
       return
     }
-    setSavingBranch(orderId)
+    set(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
     setDeliveryBranch(orderId, branchKey).then(() => {
-      setSavingBranch(null)
+      set(null)
       setSelectedBranches((p) => { const n = { ...p }; delete n[orderId]; return n })
       load()
     }).catch((e) => {
       setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Failed to set branch') }))
-      setSavingBranch(null)
+      set(null)
     })
   }
 
@@ -250,7 +250,7 @@ export function AdminOrders() {
         </div>
       )}
       <div className="space-y-3">
-        {orders.map((order) => (
+        {(orders || []).map((order) => (
           <OrderCard
             key={order.id}
             order={order}
@@ -268,14 +268,14 @@ export function AdminOrders() {
             nextOrderStatus={nextOrderStatus}
             branchDisplayName={branchDisplayName}
             changingBranch={changingBranch}
-            dispatchLoading={dispatchLoading}
+            dispatching={dispatching}
             cancellingDelivery={cancellingDelivery}
             retryingDelivery={retryingDelivery}
             dispatchError={dispatchError}
           />
         ))}
 
-      {orders.length === 0 && (
+      {(orders || []).length === 0 && (
           <p className="text-center py-12 text-ink-dim">{i18n.t('No orders found')}</p>
         )}
       </div>

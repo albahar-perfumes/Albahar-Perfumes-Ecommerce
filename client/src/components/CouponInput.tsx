@@ -1,5 +1,4 @@
 import { i18n } from '@lingui/core'
-import { formatKWD } from '../lib/pricing'
 
 interface CouponInputProps {
   coupon: string

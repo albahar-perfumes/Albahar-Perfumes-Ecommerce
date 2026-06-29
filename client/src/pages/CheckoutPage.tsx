@@ -220,7 +220,7 @@ export function CheckoutPage() {
       {payError && <p className="text-destructive text-sm mb-4">{payError}</p>}
 
       <AddressSelector
-        addresses={addresses}
+        addresses={addresses as any}
         loadingAddr={loadingAddr}
         showAddrForm={showAddrForm}
         addrForm={addrForm}

@@ -15,7 +15,8 @@ import { useAdminFetch } from '../../hooks/useAdminFetch'
 export function AdminCoupons() {
   useLingui()
   const { locale } = useLocale()
-  const { data: coupons, loading, error, reload: load } = useAdminFetch<Coupon[]>(getAdminCoupons, [], i18n.t('Load failed'))
+  const { data: coupons, loading, error: fetchError, reload: load } = useAdminFetch<Coupon[]>(getAdminCoupons, [], i18n.t('Load failed'))
+  const [actionError, setActionError] = useState('');
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ code: '', type: 'percentage' as 'percentage' | 'fixed', value: '', min_order: '0', usage_limit: '', expires_at: '' })
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
@@ -37,7 +38,7 @@ export function AdminCoupons() {
   }
 
   function toggleActive(c: Coupon) {
-    updateAdminCoupon(c.id, { active: c.active ? 0 : 1 }).then(load).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Update failed')))
+    updateAdminCoupon(c.id, { active: c.active ? 0 : 1 }).then(load).catch((e) => setActionError(e instanceof Error ? e.message : i18n.t('Update failed')))
   }
 
   function confirmDelete(id: number) {
@@ -90,7 +91,7 @@ export function AdminCoupons() {
             </tr>
           </thead>
           <tbody>
-            {coupons.map((c) => (
+            {(coupons || []).map((c) => (
               <tr key={c.id} className="border-b border-neutral-subtle">
                 <td className="py-2 font-mono text-xs">{c.code}</td>
                 <td className="py-2">{c.type === 'percentage' ? (i18n.t('Percentage')) : (i18n.t('Fixed'))}</td>

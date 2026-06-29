@@ -32,9 +32,9 @@ export function AdminInstagram() {
     setSaveErrors([])
     try {
       const result = await saveAdminInstagramPosts(urls.slice(0, 12))
-      setPosts(result.posts)
       if (result.errors) setSaveErrors(result.errors)
       setUrlInput('')
+      load()
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : (i18n.t('Failed to save Instagram posts')))
     } finally {
@@ -45,7 +45,7 @@ export function AdminInstagram() {
   async function handleDelete(id: number) {
     try {
       await deleteAdminInstagramPost(id)
-      setPosts((prev) => prev.filter((p) => p.id !== id))
+      load()
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : (i18n.t('Failed to delete post')))
     }
@@ -56,9 +56,9 @@ export function AdminInstagram() {
     if (!url) return
     setSavingManual((prev) => ({ ...prev, [id]: true }))
     try {
-      const updated = await updateAdminInstagramPostThumbnail(id, url)
-      setPosts((prev) => prev.map((p) => (p.id === id ? updated : p)))
+      await updateAdminInstagramPostThumbnail(id, url)
       setManualUrl((prev) => { const n = { ...prev }; delete n[id]; return n })
+      load()
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : (i18n.t('Failed to update thumbnail')))
     } finally {
@@ -97,12 +97,6 @@ export function AdminInstagram() {
         </div>
       </div>
 
-      {error && (
-        <div className="mb-4 p-3 bg-error-subtle text-destructive text-sm rounded-lg">
-          {error}
-        </div>
-      )}
-
       {saveErrors.length > 0 && (
         <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300 text-sm rounded-lg">
           <p className="font-medium mb-1">{i18n.t('Some URLs could not be fetched:')}</p>
@@ -114,11 +108,12 @@ export function AdminInstagram() {
 
       <PageState
         loading={loading}
-        empty={!loading && posts.length === 0}
+        error={fetchError || actionError}
+        empty={!loading && !!(posts) && posts.length === 0}
         emptyMessage={i18n.t('No Instagram posts configured. Add URLs above to show your feed.')}
       >
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {posts.map((post) => (
+          {(posts || []).map((post) => (
             <div key={post.id} className="relative group aspect-square overflow-hidden bg-neutral-subtle rounded-lg border border-border">
               {post.thumbnail_url ? (
                 <img
