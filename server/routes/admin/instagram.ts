@@ -173,7 +173,7 @@ router.post('/instagram/posts', async (req, res) => {
         const { thumbnail, caption } = await fetchInstagramThumbnail(url)
         insertStmt.run(url, thumbnail, caption, url, 0)
       } catch (e: unknown) {
-        errors.push(`Error fetching ${url}: ${e.message}`)
+        errors.push(`Error fetching ${url}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
 

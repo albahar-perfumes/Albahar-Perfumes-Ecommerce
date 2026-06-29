@@ -7,7 +7,7 @@ const router = Router()
 router.post('/contact', (req, res) => {
   const result = contactFormSchema.safeParse(req.body)
   if (!result.success) {
-    const first = result.error.errors[0]
+    const first = result.error.issues?.[0]
     res.status(422).json({ ok: false, error: first?.message || 'Invalid input' })
     return
   }
