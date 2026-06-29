@@ -81,7 +81,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
+      scriptSrc: ["'self'", "'sha256-zxnOOql8t5bMCqko8Il2k1/g3RT9YnnyANUYmkWkJI0='"],
       styleSrc: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcElem: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcAttr: ["'unsafe-inline'"],
