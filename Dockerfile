@@ -23,4 +23,4 @@ USER node
 
 ENV NODE_ENV=production
 EXPOSE 3001
-CMD ["node", "--import", "./dist/src/instrument.js", "dist/src/index.js"]
+CMD ["node", "--max-http-header-size=32768", "--import", "./dist/src/instrument.js", "dist/src/index.js"]
