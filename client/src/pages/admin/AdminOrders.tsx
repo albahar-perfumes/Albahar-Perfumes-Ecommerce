@@ -45,6 +45,7 @@ export function AdminOrders() {
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
+  const [selectedBranches, setSelectedBranches] = useState<Record<number, string>>({})
   const [changingBranch, setChangingBranch] = useState<Record<number, boolean>>({})
   const [dispatching, setDispatching] = useState<number | null>(null)
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
