@@ -28,7 +28,7 @@ function statusLabel(s: string): string {
   }
 }
 
-export default AdminOrders() {
+export function AdminOrders() {
   useLingui()
   const { locale } = useLocale()
   const [filter, setFilter] = useState('all')
@@ -303,3 +303,5 @@ export default AdminOrders() {
     </div>
   )
 }
+
+export default AdminOrders
