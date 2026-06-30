@@ -46,33 +46,33 @@ describe('auth — signup', () => {
     assert.strictEqual(json.error, 'Email already registered')
   })
 
-  it('rejects signup with missing fields (400)', async () => {
+  it('rejects signup with missing fields (422)', async () => {
     const res = await app.fetch('/api/auth/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'only@email.com' }),
     })
-    assert.strictEqual(res.status, 400)
+    assert.strictEqual(res.status, 422)
     const json = await res.json() as any
     assert.strictEqual(json.ok, false)
   })
 
-  it('rejects signup with invalid email format (400)', async () => {
+  it('rejects signup with invalid email format (422)', async () => {
     const res = await app.fetch('/api/auth/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'not-an-email', password: 'password123', name_ar: 'Test', name_en: 'Test' }),
     })
-    assert.strictEqual(res.status, 400)
+    assert.strictEqual(res.status, 422)
   })
 
-  it('rejects signup with short password (400)', async () => {
+  it('rejects signup with short password (422)', async () => {
     const res = await app.fetch('/api/auth/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'short@pw.com', password: '123', name_ar: 'Test', name_en: 'Test' }),
     })
-    assert.strictEqual(res.status, 400)
+    assert.strictEqual(res.status, 422)
   })
 })
 

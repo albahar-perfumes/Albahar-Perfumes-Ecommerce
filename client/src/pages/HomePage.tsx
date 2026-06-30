@@ -23,11 +23,8 @@ export function HomePage() {
   const abortRef = useRef<AbortController | null>(null)
 
   function loadProducts() {
-    abortRef.current?.abort()
     const ac = new AbortController()
     abortRef.current = ac
-    setLoading(true)
-    setFetchError(false)
     const currentAc = ac
     Promise.allSettled([
       getCategories(ac.signal).then(setCategories),
@@ -52,7 +49,7 @@ export function HomePage() {
   function featuredByCategory(slug: string): Product[] {
     const cat = categories.find((c) => c.slug === slug)
     if (!cat) return []
-    return allFeatured.filter((p: any) => p.category_id === cat.id)
+    return allFeatured.filter((p) => p.category_id === cat.id)
   }
 
   return (

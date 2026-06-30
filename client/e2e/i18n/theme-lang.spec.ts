@@ -14,7 +14,6 @@ test.describe('Internationalization and Theming', () => {
     const toggle = page.locator('button').filter({ hasText: /AR|EN|English|العربية/ })
     await expect(toggle.first()).toBeVisible()
     const initialDir = await page.locator('html').getAttribute('dir')
-    const initialText = await toggle.first().textContent()
     await toggle.first().click()
     await page.waitForTimeout(500)
     const newDir = await page.locator('html').getAttribute('dir')

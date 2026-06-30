@@ -70,6 +70,7 @@ AGENTS.md
 # Playwright / E2E temp artifacts (in client/)
 client/e2e-results/
 client/test-results/
+client/playwright-report/
 client/playwright/.auth/
 client/.last-run.json
 

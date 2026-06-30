@@ -24,7 +24,7 @@ let storedLocale: 'ar' | 'en' = 'ar'
 try {
   const raw = localStorage.getItem('locale')
   if (raw === 'en' || raw === 'ar') storedLocale = raw
-} catch {  }
+} catch { /* localStorage may be blocked */ }
 i18n.activate(storedLocale)
 
 const root = document.getElementById('root')!

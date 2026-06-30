@@ -46,12 +46,13 @@ export function ProductPage() {
   useEffect(() => {
     if (!slug) return
     const ac = new AbortController()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true)
     setError(null)
     setSelectedVariant(null)
     setSelectedImage(0)
     let pending = 2
-    const done = () => { pending--; if (pending === 0) setLoading(false) }
+    const done = () => { if (--pending === 0) setLoading(false) }
     getProduct(slug, ac.signal).then((p) => { setProduct(p); done() }).catch((e) => {
       if (e?.name === 'AbortError') return
       console.error('Product fetch failed', e)
@@ -74,10 +75,10 @@ export function ProductPage() {
     if (!product?.category_id) return
     const ac = new AbortController()
     getProducts({ category: String(product.category_id), limit: '5' }, ac.signal)
-      .then((list: any) => setRelatedProducts((list.data || list).filter((p: any) => p.id !== product.id).slice(0, 4)))
+      .then((list: { data?: Product[] } & Product[]) => setRelatedProducts((list.data || list).filter((p) => p.id !== product.id).slice(0, 4)))
       .catch((e) => { if (e?.name !== 'AbortError') console.error('Related products fetch failed', e) })
     return () => ac.abort()
-  }, [product?.id])
+  }, [product?.id, product?.category_id])
 
   if (loading) return <PageState loading />
   if (error) return <PageState error={error} />

@@ -21,7 +21,7 @@ export function useLocalStorage<T>(key: string, initialValue: T | (() => T), syn
       if (e.key === key && e.newValue != null) {
         try {
           setValue(JSON.parse(e.newValue) as T)
-        } catch {  }
+        } catch { /* invalid JSON from another tab */ }
       }
     }
     window.addEventListener('storage', onStorage)

@@ -27,6 +27,7 @@ export function useAdminFetch<T>(
       .finally(() => {
         if (!abortedRef.current) setLoading(false)
       })
+  // eslint-disable-next-line react-hooks/use-memo, react-hooks/exhaustive-deps
   }, deps)
 
   useEffect(() => {

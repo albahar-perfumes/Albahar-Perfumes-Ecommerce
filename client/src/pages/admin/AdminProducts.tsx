@@ -5,6 +5,7 @@ import { parseImages } from '../../lib/parseImages'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { Seo } from '../../components/Seo'
+import { PageState } from '../../components/PageState'
 import { Input, Textarea } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -18,6 +19,7 @@ export function AdminProducts() {
   const { locale } = useLocale()
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
   const qTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -32,16 +34,21 @@ export function AdminProducts() {
   const [showMoreEdit, setShowMoreEdit] = useState(false)
 
   const load = useCallback(() => {
-    getAdminProducts(debouncedQ || undefined).then(setProducts).catch((e) => {
+    setLoading(true)
+    setError('')
+    Promise.all([
+      getAdminProducts(debouncedQ || undefined),
+      getCategories(),
+    ]).then(([prods, cats]) => {
+      setProducts(prods)
+      setCategories(cats)
+    }).catch((e) => {
       if (e?.name === 'AbortError') return
       setError(i18n.t('Failed to load products'))
-    })
-    getCategories().then(setCategories).catch((e) => {
-      if (e?.name === 'AbortError') return
-      console.error(e)
-    })
+    }).finally(() => setLoading(false))
   }, [debouncedQ])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
 
   useEffect(() => {
@@ -162,7 +169,8 @@ export function AdminProducts() {
         <Input type="text" placeholder={i18n.t('Search products...')} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      <div className="overflow-x-auto">
+      <PageState loading={loading} error={error} empty={!loading && !error && products.length === 0} emptyMessage={i18n.t('No products found')}>
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-neutral-border text-start">
@@ -274,6 +282,7 @@ export function AdminProducts() {
           </tbody>
         </table>
       </div>
+      </PageState>
       {confirmDeleteId != null && (
         <ConfirmDialog
           message={i18n.t('Delete this product?')}

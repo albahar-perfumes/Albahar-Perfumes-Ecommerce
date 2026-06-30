@@ -21,7 +21,7 @@ export function ServicesPage() {
 
   useEffect(() => {
     const ac = new AbortController()
-    getProducts({ category_slug: 'services' }, ac.signal).then((r: any) => setServices(r.data || r)).catch((e) => {
+    getProducts({ category_slug: 'services' }, ac.signal).then((r) => setServices(r.data)).catch((e) => {
       if (e?.name === 'AbortError') return
       console.error('Services fetch failed', e)
       setError(i18n.t('Failed to load services'))

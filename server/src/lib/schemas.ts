@@ -12,7 +12,7 @@ export const signupFormSchema = z.object({
   name_ar: z.string().min(1, 'Arabic name is required').max(100),
   name_en: z.string().min(1, 'English name is required').max(100),
   email: z.string().email('Invalid email').max(254),
-  phone: z.string().regex(/^\+?\d{8,15}$/, 'Invalid phone number'),
+  phone: z.string().regex(/^\+?\d{7,15}$/, 'Invalid phone number').optional().or(z.literal('')),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 })
 

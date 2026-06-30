@@ -87,6 +87,7 @@ export function Header() {
     { to: '/products?category_slug=perfumes', label: i18n.t('Perfumes') },
     { to: '/services', label: i18n.t('Services') },
     { to: '/contact', label: i18n.t('Contact Us') },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [locale])
 
   const currentPath = location.pathname + location.search

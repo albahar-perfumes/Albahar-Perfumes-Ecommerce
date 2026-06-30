@@ -45,7 +45,7 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (!user) return
-    
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingAddr(true)
     getMyAddresses().then((a) => { setAddresses(a); if (a.length > 0) setSelectedAddress(a[0].id) }).catch((e) => {
       if (e?.name === 'AbortError') return
@@ -54,12 +54,8 @@ export function CheckoutPage() {
   }, [user])
 
   useEffect(() => {
-    if (!selectedAddress) {
-      setDeliveryFee(null)
-      setFeeIsFallback(false)
-      setFeeLoading(false)
-      return
-    }
+    if (!selectedAddress) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFeeLoading(true)
     const timer = setTimeout(async () => {
       try {
@@ -220,7 +216,7 @@ export function CheckoutPage() {
       {payError && <p className="text-destructive text-sm mb-4">{payError}</p>}
 
       <AddressSelector
-        addresses={addresses as any}
+        addresses={addresses}
         loadingAddr={loadingAddr}
         showAddrForm={showAddrForm}
         addrForm={addrForm}

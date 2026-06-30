@@ -3,6 +3,7 @@ import { Input } from '../../components/Input'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD } from '../../lib/pricing'
 import { STATUS_COLORS } from '../../lib/config'
+import type { AdminOrder, OrderItem } from '../../lib/types'
 import { i18n } from '@lingui/core'
 
 interface OrderActions {
@@ -16,7 +17,7 @@ interface OrderActions {
 }
 
 interface OrderCardProps {
-  order: Record<string, any>
+  order: AdminOrder
   locale: string
   actions: OrderActions
   statusLabel: (s: string) => string
@@ -87,7 +88,7 @@ export function OrderCard({
       {order.items && order.items.length > 0 && (
         <div className="mt-3 pt-3 border-t border-border">
           <p className="text-xs text-ink-dim mb-1">{i18n.t('Items:')}</p>
-          {order.items.map((item: any) => (
+          {order.items.map((item: OrderItem) => (
             <div key={item.id} className="text-xs text-ink-muted">
               {locale === 'ar' ? item.product_name_ar : item.product_name_en} × {item.quantity} @ {formatKWD(item.unit_price)}
             </div>

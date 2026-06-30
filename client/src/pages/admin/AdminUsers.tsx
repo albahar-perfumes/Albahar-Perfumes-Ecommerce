@@ -21,7 +21,7 @@ export function AdminUsers() {
         <h1 className="text-2xl font-semibold">{i18n.t('Users')}</h1>
       </div>
 
-      <PageState loading={loading} error={error}>
+      <PageState loading={loading} error={error} empty={!loading && !error && (users || []).length === 0} emptyMessage={i18n.t('No users found')}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

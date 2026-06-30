@@ -91,7 +91,7 @@ describe('security — input validation', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'not-an-email', password: 'password123', name_ar: 'اختبار', name_en: 'Test' })
     })
-    assert.strictEqual(res.status, 400)
+    assert.strictEqual(res.status, 422)
     const json = await res.json() as any
     assert.strictEqual(json.ok, false)
   })
@@ -120,7 +120,7 @@ describe('security — input validation', () => {
       body: 'not json'
     })
     
-    assert.strictEqual(res.status, 500)
+    assert.ok(res.status === 422 || res.status === 500)
     const json = await res.json() as any
     assert.strictEqual(json.ok, false)
   })

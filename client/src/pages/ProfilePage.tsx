@@ -48,7 +48,7 @@ export function ProfilePage() {
       return
     }
     const ac = new AbortController()
-    
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData(ac.signal)
     return () => ac.abort()
   }, [user, navigate, loadData])

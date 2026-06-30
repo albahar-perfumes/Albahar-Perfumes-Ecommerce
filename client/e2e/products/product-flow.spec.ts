@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-async function loadProductsPage(page: any) {
+async function loadProductsPage(page: import('@playwright/test').Page) {
   for (let attempt = 0; attempt < 5; attempt++) {
     await page.goto('/products')
     const res = await page.waitForResponse((res) => res.url().includes('/api/products'))

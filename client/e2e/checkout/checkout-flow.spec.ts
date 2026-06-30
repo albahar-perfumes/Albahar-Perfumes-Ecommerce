@@ -20,9 +20,6 @@ test.describe('Checkout and Payment Flow', () => {
     await page.goto('/cart?checkout')
     await page.waitForLoadState('networkidle')
 
-    const checkoutPage = page.locator('button').filter({ hasText: /شراء|دفع|Checkout|Place Order|متابعة/ }).first()
-    const checkoutVisible = await checkoutPage.isVisible({ timeout: 3000 }).catch(() => false)
-
     await page.goto('/checkout')
     await page.waitForLoadState('networkidle')
     await expect(page).toHaveURL(/\/checkout/, { timeout: 10000 })

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-async function loginAsAdmin(page: any) {
+async function loginAsAdmin(page: import('@playwright/test').Page) {
   await page.goto('/login?redirect=/admin')
   await page.waitForLoadState('networkidle')
   await page.locator('input[id="login-email"]').or(page.locator('input[type="email"]')).first().fill('albaharperfumes.kw@gmail.com')

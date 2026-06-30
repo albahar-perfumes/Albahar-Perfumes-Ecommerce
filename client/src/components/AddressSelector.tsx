@@ -1,15 +1,12 @@
 import { Input } from './Input'
 import { Button } from './Button'
 import { formatAddress } from '../lib/formatAddress'
+import type { Address } from '../lib/types'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
 interface AddressForm {
   label: string; street: string; city: string; area: string; block: string; building: string
-}
-
-interface Address {
-  id: number; label?: string; street: string; city: string; area?: string; block?: string; building?: string
 }
 
 interface AddressSelectorProps {

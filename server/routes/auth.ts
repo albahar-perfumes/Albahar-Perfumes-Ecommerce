@@ -3,14 +3,10 @@ import bcrypt from 'bcryptjs'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
 import { signToken } from '../lib/token.js'
+import { signupFormSchema, loginFormSchema } from '../src/lib/schemas.js'
 
 const router = Router()
 
-const MIN_PASSWORD_LENGTH = 8
-const MAX_PASSWORD_LENGTH = 128
-const MAX_EMAIL_LENGTH = 254
-const MIN_NAME_LENGTH = 2
-const MAX_NAME_LENGTH = 100
 const LOCKOUT_THRESHOLD = 5
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000
 const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS) || 10
@@ -46,47 +42,14 @@ function withToken(res: import('express').Response, user: SafeUser) {
 }
 
 router.post('/signup', async (req, res) => {
-  const { email, password, name_ar, name_en, phone, locale } = req.body
-  if (!email || !email.trim() || !password || !name_ar || !name_en) {
-    res.status(400).json({ ok: false, error: 'Missing required fields' })
+  const parsed = signupFormSchema.safeParse(req.body)
+  if (!parsed.success) {
+    const first = parsed.error.issues?.[0]
+    res.status(422).json({ ok: false, error: first?.message || 'Invalid input' })
     return
   }
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  if (!emailRegex.test(email)) {
-    res.status(400).json({ ok: false, error: 'Invalid email format' })
-    return
-  }
-
-  if (email.length > MAX_EMAIL_LENGTH) {
-    res.status(400).json({ ok: false, error: `Email must be at most ${MAX_EMAIL_LENGTH} characters` })
-    return
-  }
-
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    res.status(400).json({ ok: false, error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` })
-    return
-  }
-
-  if (password.length > MAX_PASSWORD_LENGTH) {
-    res.status(400).json({ ok: false, error: `Password must be at most ${MAX_PASSWORD_LENGTH} characters` })
-    return
-  }
-
-  if (name_ar.length < MIN_NAME_LENGTH || name_en.length < MIN_NAME_LENGTH) {
-    res.status(400).json({ ok: false, error: `Name must be at least ${MIN_NAME_LENGTH} characters` })
-    return
-  }
-
-  if (name_ar.length > MAX_NAME_LENGTH || name_en.length > MAX_NAME_LENGTH) {
-    res.status(400).json({ ok: false, error: `Name must be at most ${MAX_NAME_LENGTH} characters` })
-    return
-  }
-
-  if (phone && !/^\+?\d{7,15}$/.test(phone)) {
-    res.status(400).json({ ok: false, error: 'Invalid phone number format' })
-    return
-  }
+  const { email, password, name_ar, name_en, phone } = parsed.data
 
   const db = getDb()
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email)
@@ -100,7 +63,7 @@ router.post('/signup', async (req, res) => {
     .prepare(
       'INSERT INTO users (email, password_hash, name_ar, name_en, phone, locale) VALUES (?, ?, ?, ?, ?, ?)'
     )
-    .run(email, password_hash, name_ar, name_en, phone || null, locale === 'en' ? 'en' : 'ar')
+    .run(email, password_hash, name_ar, name_en, phone || null, req.body.locale === 'en' ? 'en' : 'ar')
 
   const user = db
     .prepare('SELECT id, email, name_ar, name_en, role, locale FROM users WHERE id = ?')
@@ -110,11 +73,14 @@ router.post('/signup', async (req, res) => {
 })
 
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body
-  if (!email || !password) {
-    res.status(400).json({ ok: false, error: 'Missing email or password' })
+  const parsed = loginFormSchema.safeParse(req.body)
+  if (!parsed.success) {
+    const first = parsed.error.issues?.[0]
+    res.status(422).json({ ok: false, error: first?.message || 'Invalid input' })
     return
   }
+
+  const { email, password } = parsed.data
 
   const db = getDb()
   const user = db

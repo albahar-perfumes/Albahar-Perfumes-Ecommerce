@@ -29,7 +29,7 @@ export class LoginPage extends BasePage {
     await this.submitButton.click()
   }
 
-  async expectErrorMessage(message?: string): Promise<void> {
+  async expectErrorMessage(): Promise<void> {
     await expect(this.errorMessage).toBeVisible()
   }
 }

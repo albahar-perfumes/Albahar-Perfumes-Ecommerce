@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createBrowserRouter, createRoutesFromElements, Route, Outlet } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import { Layout } from '../components/Layout'

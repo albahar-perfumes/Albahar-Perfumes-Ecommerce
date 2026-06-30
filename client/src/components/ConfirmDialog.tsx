@@ -39,7 +39,7 @@ export function ConfirmDialog({ message, onConfirm, onCancel }: ConfirmDialogPro
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
       if (prevActive && prevActive !== document.body) {
-        try { prevActive.focus() } catch {  }
+        try { prevActive.focus() } catch { /* element may no longer be in DOM */ }
       }
     }
   }, [onCancel, onConfirm])
