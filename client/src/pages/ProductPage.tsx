@@ -75,7 +75,7 @@ export function ProductPage() {
     if (!product?.category_id) return
     const ac = new AbortController()
     getProducts({ category: String(product.category_id), limit: '5' }, ac.signal)
-      .then((list) => setRelatedProducts((list?.data ?? []).filter((p) => p.id !== product.id).slice(0, 4)))
+      .then((list) => setRelatedProducts((list ?? []).filter((p) => p.id !== product.id).slice(0, 4)))
       .catch((e) => { if (e?.name !== 'AbortError') console.error('Related products fetch failed', e) })
     return () => ac.abort()
   }, [product?.id, product?.category_id])

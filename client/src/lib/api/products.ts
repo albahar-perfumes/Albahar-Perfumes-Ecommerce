@@ -3,7 +3,7 @@ import type { Product, Category, Variant } from '../types'
 
 export function getProducts(params?: Record<string, string>, signal?: AbortSignal) {
   const qs = params ? '?' + new URLSearchParams(params) : ''
-  return fetchApi<{ data: Product[]; pagination: { total: number; page: number; limit: number } }>(`/products${qs}`, undefined, signal)
+  return fetchApi<Product[]>(`/products${qs}`, undefined, signal)
 }
 
 export function getFeaturedProducts(signal?: AbortSignal) {
