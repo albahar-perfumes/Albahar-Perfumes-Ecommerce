@@ -14,36 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Featured Products"
-msgstr "المنتجات المميزة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Images"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Branch code"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Delivery Status"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/hooks/useAdminFetch.ts
-msgid "Failed to load data"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/components/WhatsAppForm.tsx
-msgid "WhatsApp is not configured"
-msgstr ""
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -763,6 +733,7 @@ msgstr "مسح الكل"
 
 #. js-lingui-explicit-id
 #: src/components/ProductSection.tsx
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "No products found"
 msgstr "لا توجد منتجات"
@@ -1621,6 +1592,11 @@ msgstr "عرض المزيد"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Images"
+msgstr "صور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Delete this product?"
 msgstr "حذف هذا المنتج؟"
 
@@ -1688,6 +1664,11 @@ msgstr "إدارة المستخدمين"
 #: src/pages/admin/AdminUsers.tsx
 msgid "Users"
 msgstr "المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "No users found"
+msgstr "لا يوجد مستخدمين"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
@@ -1774,6 +1755,16 @@ msgstr "إرسال"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Branch code"
+msgstr "رمز الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Delivery Status"
+msgstr "حالة التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Status"
 msgstr "الحالة"
 
@@ -1801,6 +1792,11 @@ msgstr "جاري الإلغاء..."
 #: src/pages/admin/OrderCard.tsx
 msgid "Retrying..."
 msgstr "جاري إعادة المحاولة..."
+
+#. js-lingui-explicit-id
+#: src/hooks/useAdminFetch.ts
+msgid "Failed to load data"
+msgstr "فشل تحميل البيانات"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2049,6 +2045,11 @@ msgstr "تحدث عبر واتساب"
 
 #. js-lingui-explicit-id
 #: src/components/WhatsAppForm.tsx
+msgid "WhatsApp is not configured"
+msgstr "واتساب غير مهيأ"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
 msgid "Please fill in all required fields"
 msgstr "يرجى تعبئة جميع الحقول المطلوبة"
 
@@ -2066,6 +2067,11 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Featured Products"
+#~ msgstr "المنتجات المميزة"
 
 #. js-lingui-explicit-id
 #: src/pages/NdaPage.tsx

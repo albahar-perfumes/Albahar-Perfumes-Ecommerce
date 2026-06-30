@@ -14,36 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Featured Products"
-msgstr "Featured Products"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Images"
-msgstr "Images"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Branch code"
-msgstr "Branch code"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Delivery Status"
-msgstr "Delivery Status"
-
-#. js-lingui-explicit-id
-#: src/hooks/useAdminFetch.ts
-msgid "Failed to load data"
-msgstr "Failed to load data"
-
-#. js-lingui-explicit-id
-#: src/components/WhatsAppForm.tsx
-msgid "WhatsApp is not configured"
-msgstr "WhatsApp is not configured"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -763,6 +733,7 @@ msgstr "Clear All"
 
 #. js-lingui-explicit-id
 #: src/components/ProductSection.tsx
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "No products found"
 msgstr "No products found"
@@ -1621,6 +1592,11 @@ msgstr "Show more"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Images"
+msgstr "Images"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Delete this product?"
 msgstr "Delete this product?"
 
@@ -1688,6 +1664,11 @@ msgstr "Manage Users"
 #: src/pages/admin/AdminUsers.tsx
 msgid "Users"
 msgstr "Users"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "No users found"
+msgstr "No users found"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
@@ -1774,6 +1755,16 @@ msgstr "Dispatch"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Branch code"
+msgstr "Branch code"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Delivery Status"
+msgstr "Delivery Status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Status"
 msgstr "Status"
 
@@ -1801,6 +1792,11 @@ msgstr "Cancelling..."
 #: src/pages/admin/OrderCard.tsx
 msgid "Retrying..."
 msgstr "Retrying..."
+
+#. js-lingui-explicit-id
+#: src/hooks/useAdminFetch.ts
+msgid "Failed to load data"
+msgstr "Failed to load data"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2049,6 +2045,11 @@ msgstr "Chat on WhatsApp"
 
 #. js-lingui-explicit-id
 #: src/components/WhatsAppForm.tsx
+msgid "WhatsApp is not configured"
+msgstr "WhatsApp is not configured"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
 msgid "Please fill in all required fields"
 msgstr "Please fill in all required fields"
 
@@ -2066,6 +2067,11 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Featured Products"
+#~ msgstr "Featured Products"
 
 #. js-lingui-explicit-id
 #: src/pages/NdaPage.tsx
