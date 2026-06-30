@@ -115,7 +115,6 @@ router.get('/', (req, res) => {
 router.get('/featured', (_req, res) => {
   const db = getDb()
   const products = db.prepare('SELECT * FROM products WHERE featured = 1').all()
-  res.set('Cache-Control', 'public, max-age=300')
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
 })
 

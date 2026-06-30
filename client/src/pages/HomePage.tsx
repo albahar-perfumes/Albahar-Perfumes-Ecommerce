@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { getFeaturedProducts, getProducts } from '../lib/api'
-import type { Product } from '../lib/types'
+import { getFeaturedProducts, getCategories } from '../lib/api'
+import type { Product, Category } from '../lib/types'
 import { ProductSection } from '../components/ProductSection'
 import { WhyChooseUs } from '../components/WhyChooseUs'
 import { FAQ } from '../components/FAQ'
@@ -16,11 +16,8 @@ import { i18n } from '@lingui/core'
 
 export function HomePage() {
   useLingui()
-  const [featured, setFeatured] = useState<Product[]>([])
-  const [oudProducts, setOudProducts] = useState<Product[]>([])
-  const [bakhoorProducts, setBakhoorProducts] = useState<Product[]>([])
-  const [muskProducts, setMuskProducts] = useState<Product[]>([])
-  const [perfumeProducts, setPerfumeProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [allFeatured, setAllFeatured] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
@@ -33,11 +30,8 @@ export function HomePage() {
     setFetchError(false)
     const currentAc = ac
     Promise.allSettled([
-      getFeaturedProducts(ac.signal).then(setFeatured),
-      getProducts({ category_slug: 'oud-oils' }, ac.signal).then((r: any) => setOudProducts(r.data || r)),
-      getProducts({ category_slug: 'bakhoor' }, ac.signal).then((r: any) => setBakhoorProducts(r.data || r)),
-      getProducts({ category_slug: 'musk-oils' }, ac.signal).then((r: any) => setMuskProducts(r.data || r)),
-      getProducts({ category_slug: 'perfumes' }, ac.signal).then((r: any) => setPerfumeProducts(r.data || r)),
+      getCategories(ac.signal).then(setCategories),
+      getFeaturedProducts(ac.signal).then(setAllFeatured),
     ]).then((results) => {
       if (currentAc !== abortRef.current) return
       const failedCount = results.filter((r) => r.status === 'rejected').length
@@ -54,6 +48,12 @@ export function HomePage() {
     loadProducts()
     return () => abortRef.current?.abort()
   }, [])
+
+  function featuredByCategory(slug: string): Product[] {
+    const cat = categories.find((c) => c.slug === slug)
+    if (!cat) return []
+    return allFeatured.filter((p: any) => p.category_id === cat.id)
+  }
 
   return (
     <div>
@@ -94,15 +94,8 @@ export function HomePage() {
       )}
 
       <ProductSection
-        title={i18n.t('Featured Products')}
-        products={featured}
-        linkTo="/products"
-        loading={loading}
-      />
-
-      <ProductSection
         title={i18n.t('Natural Oud Oils')}
-        products={oudProducts}
+        products={featuredByCategory('oud-oils')}
         linkTo="/products?category_slug=oud-oils"
         loading={loading}
       />
@@ -111,21 +104,21 @@ export function HomePage() {
 
       <ProductSection
         title={i18n.t('Bakhoor')}
-        products={bakhoorProducts}
+        products={featuredByCategory('bakhoor')}
         linkTo="/products?category_slug=bakhoor"
         loading={loading}
       />
 
       <ProductSection
         title={i18n.t('Musk Oils')}
-        products={muskProducts}
+        products={featuredByCategory('musk-oils')}
         linkTo="/products?category_slug=musk-oils"
         loading={loading}
       />
 
       <ProductSection
         title={i18n.t('Perfumes')}
-        products={perfumeProducts}
+        products={featuredByCategory('perfumes')}
         linkTo="/products?category_slug=perfumes"
         loading={loading}
       />
