@@ -23,6 +23,7 @@ client/README.md
 server/data/
 
 # Temporary / debug / planning files
+*.bak
 tmp_*.json
 *_err.txt
 *_out.txt
