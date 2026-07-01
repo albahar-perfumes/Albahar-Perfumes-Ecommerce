@@ -34,7 +34,11 @@ router.post('/payment/webhook', (req, res) => {
     console.warn('uPayments webhook: UPAYMENTS_SECRET not set — HMAC verification skipped. Set UPAYMENTS_SECRET in .env.')
   }
 
-  const body = req.body as Record<string, unknown>
+  let body = (req.body || {}) as Record<string, unknown>
+  // UPayments may send webhook as form-urlencoded or text/plain — parse raw body as fallback
+  if ((!body || Object.keys(body).length === 0) && rawBody) {
+    try { body = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown> } catch { /* ignore parse errors */ }
+  }
   const requestedOrderId = String(body.requested_order_id || body.merchant_requested_order_id || '')
   const trackId = String(body.track_id || '')
   const result = String(body.result || '')
