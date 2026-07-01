@@ -268,16 +268,21 @@ export function ProductPage() {
               <p className="text-xs text-ink-muted mb-2 font-medium">{i18n.t('Accepted Payments')}</p>
               <PaymentBadges />
             </div>
-            <div>
-              <picture>
-                <source srcSet="/imgs/trust-badges.webp" type="image/webp" />
-                <img
-                  src="/imgs/trust-badges.png"
-                  alt={i18n.t('Trust badges')}
-                  className="max-w-full h-auto"
-                  loading="lazy"
-                />
-              </picture>
+            <div className="flex flex-wrap gap-3">
+              {[
+                { icon: 'shield', titleAr: 'أصلي ١٠٠٪', titleEn: '100% Authentic' },
+                { icon: 'lock', titleAr: 'دفع آمن', titleEn: 'Secure Checkout' },
+                { icon: 'truck', titleAr: 'توصيل الكويت', titleEn: 'Kuwait Delivery' },
+              ].map((badge) => (
+                <div key={badge.icon} className="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-surface/50">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0" aria-hidden="true">
+                    {badge.icon === 'shield' && <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></>}
+                    {badge.icon === 'lock' && <><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></>}
+                    {badge.icon === 'truck' && <><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></>}
+                  </svg>
+                  <span className="text-xs font-medium text-ink">{locale === 'ar' ? badge.titleAr : badge.titleEn}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
