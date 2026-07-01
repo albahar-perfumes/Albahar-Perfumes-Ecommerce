@@ -1,24 +1,56 @@
-export async function sendWhatsAppNotification(message: string): Promise<void> {
-  const phone = process.env.WHATSAPP_NOTIFY_NUMBER
-  const apiKey = process.env.WHATSAPP_CALLMEBOT_APIKEY
+const ULTRAMSG_INSTANCE = process.env.ULTRAMSG_INSTANCE || ''
+const ULTRAMSG_TOKEN = process.env.ULTRAMSG_TOKEN || ''
+const ULTRAMSG_TO = process.env.ULTRAMSG_TO || ''
+const CALLMEBOT_PHONE = process.env.WHATSAPP_NOTIFY_NUMBER || ''
+const CALLMEBOT_APIKEY = process.env.WHATSAPP_CALLMEBOT_APIKEY || ''
 
-  if (!phone || !apiKey) {
-    console.warn('WhatsApp notifications not configured — skipping. Set WHATSAPP_NOTIFY_NUMBER and WHATSAPP_CALLMEBOT_APIKEY in .env')
-    return
+async function sendUltraMsg(message: string): Promise<boolean> {
+  if (!ULTRAMSG_INSTANCE || !ULTRAMSG_TOKEN || !ULTRAMSG_TO) return false
+  try {
+    const res = await fetch(`https://api.ultramsg.com/${ULTRAMSG_INSTANCE}/messages/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: ULTRAMSG_TOKEN,
+        to: ULTRAMSG_TO,
+        body: message.substring(0, 4000),
+      }),
+      signal: AbortSignal.timeout(10000),
+    })
+    const json = await res.json() as { status?: string }
+    if (json.status === 'success' || res.ok) {
+      console.info('WhatsApp (UltraMsg) notification sent')
+      return true
+    }
+    console.error('UltraMsg error:', res.status, json)
+    return false
+  } catch (err) {
+    console.error('UltraMsg failed:', err)
+    return false
   }
+}
 
+async function sendCallMeBot(message: string): Promise<void> {
+  if (!CALLMEBOT_PHONE || !CALLMEBOT_APIKEY) return
   try {
     const encoded = encodeURIComponent(message.substring(0, 4000))
-    const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${encoded}&apikey=${apiKey}`
+    const url = `https://api.callmebot.com/whatsapp.php?phone=${CALLMEBOT_PHONE}&text=${encoded}&apikey=${CALLMEBOT_APIKEY}`
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) })
     const body = await res.text()
     if (body.includes('ERROR') || body.includes('invalid') || body.includes('Too many requests')) {
-      console.error('CallMeBot API error:', res.status, body)
+      console.error('CallMeBot error:', res.status, body)
     } else {
-      console.info('WhatsApp notification sent:', message.substring(0, 50))
+      console.info('WhatsApp (CallMeBot) notification sent')
     }
   } catch (err) {
-    console.error('WhatsApp notification failed:', err)
+    console.error('CallMeBot failed:', err)
+  }
+}
+
+export async function sendWhatsAppNotification(message: string): Promise<void> {
+  const sent = await sendUltraMsg(message)
+  if (!sent) {
+    await sendCallMeBot(message)
   }
 }
 

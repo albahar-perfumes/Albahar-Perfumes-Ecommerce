@@ -1,6 +1,5 @@
 import { Router } from 'express'
 import { getDb } from '../../db/index.js'
-import { requireAuth } from '../../middleware/auth.js'
 import { createOrder } from '../../lib/createOrder.js'
 import { UPAY_API_KEY, SERVER_URL, signOrderId, upayCharge } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
@@ -8,8 +7,9 @@ import { estimateFee } from '../../lib/armada.js'
 
 const router = Router()
 
-router.post('/checkout', requireAuth, async (req, res) => {
-  const { items, coupon_code, notes, address_id } = req.body
+router.post('/checkout', async (req, res) => {
+  const { items, coupon_code, notes, address_id, guest_email, guest_name } = req.body
+  const isGuest = !req.user
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     res.status(400).json({ ok: false, error: 'Items required' })
@@ -29,43 +29,72 @@ router.post('/checkout', requireAuth, async (req, res) => {
     return
   }
 
-  if (!address_id || typeof address_id !== 'number') {
+  if (!address_id && typeof address_id !== 'number') {
     res.status(400).json({ ok: false, error: 'Delivery address is required' })
     return
   }
 
   const db = getDb()
-  const addr = db.prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?').get(address_id, req.user!.id) as { id: number } | undefined
-  if (!addr) {
-    res.status(400).json({ ok: false, error: 'Invalid delivery address' })
-    return
+
+  let userId: number | null = req.user?.id ?? null
+  let userLocale = 'en'
+
+  if (isGuest) {
+    if (!guest_email) {
+      res.status(400).json({ ok: false, error: 'Email is required for guest checkout' })
+      return
+    }
+    const existing = db.prepare('SELECT id, locale FROM users WHERE email = ?').get(guest_email) as { id: number; locale: string } | undefined
+    if (existing) {
+      userId = existing.id
+      userLocale = existing.locale || 'en'
+    } else {
+      const result = db.prepare(
+        'INSERT INTO users (email, name_en, name_ar, password_hash, role, locale) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(guest_email, guest_name || 'Guest', guest_name || 'ضيف', '', 'customer', 'en')
+      userId = result.lastInsertRowid as number
+      userLocale = 'en'
+    }
+  } else {
+    const u = db.prepare('SELECT locale FROM users WHERE id = ?').get(req.user!.id) as { locale: string } | undefined
+    userLocale = u?.locale || 'en'
   }
 
-  const sanitizedPhone = req.body.phone ? (req.body.phone.startsWith('+') ? req.body.phone : '+965' + req.body.phone) : undefined
-  if (sanitizedPhone) {
-    const currentUser = db.prepare('SELECT phone FROM users WHERE id = ?').get(req.user!.id) as { phone: string | null }
-    if (!currentUser.phone) {
-      db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(sanitizedPhone, req.user!.id)
+  if (address_id && userId) {
+    const addr = db.prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as { id: number } | undefined
+    if (!addr) {
+      res.status(400).json({ ok: false, error: 'Invalid delivery address' })
+      return
     }
   }
 
-  const fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, req.user!.id) as Record<string, unknown> | undefined
+  const sanitizedPhone = req.body.phone ? (req.body.phone.startsWith('+') ? req.body.phone : '+965' + req.body.phone) : undefined
+  if (sanitizedPhone && userId) {
+    const currentUser = db.prepare('SELECT phone FROM users WHERE id = ?').get(userId) as { phone: string | null }
+    if (!currentUser.phone) {
+      db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(sanitizedPhone, userId)
+    }
+  }
+
   let actualDeliveryFee = Number(process.env.DELIVERY_FEE) || 0
-  if (fullAddr) {
-    const estimated = await estimateFee({
-      address: {
-        area: fullAddr.area as string,
-        block: fullAddr.block as string,
-        street: fullAddr.street as string,
-        building: fullAddr.building as string,
-      },
-    })
-    if (estimated !== null) actualDeliveryFee = estimated
+  if (address_id && userId) {
+    const fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as Record<string, unknown> | undefined
+    if (fullAddr) {
+      const estimated = await estimateFee({
+        address: {
+          area: fullAddr.area as string,
+          block: fullAddr.block as string,
+          street: fullAddr.street as string,
+          building: fullAddr.building as string,
+        },
+      })
+      if (estimated !== null) actualDeliveryFee = estimated
+    }
   }
 
   let orderId: number | undefined
   try {
-    const result = createOrder({ userId: req.user!.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId: address_id, shippingFee: actualDeliveryFee })
+    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: address_id, shippingFee: actualDeliveryFee })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
@@ -78,7 +107,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
   const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(orderId) as Record<string, unknown>
 
-  const user = db.prepare('SELECT name_ar, name_en, email, phone, locale FROM users WHERE id = ?').get(req.user!.id) as {
+  const user = db.prepare('SELECT name_ar, name_en, email, phone, locale FROM users WHERE id = ?').get(userId) as {
     name_ar: string; name_en: string; email: string; phone: string | null; locale: string
   }
 
@@ -86,9 +115,10 @@ router.post('/checkout', requireAuth, async (req, res) => {
     'SELECT oi.quantity, oi.unit_price, p.name_en, p.name_ar FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
   ).all(orderId) as { name_en: string; name_ar: string; quantity: number; unit_price: number }[]
 
-  const useAr = user.locale === 'ar'
+  const useAr = userLocale === 'ar'
   const customerPhone = user.phone ? `+${user.phone.replace(/[^\d]/g, '')}` : ''
 
+  const idempotencyKey = `ALB-${orderId}-${Date.now()}`
   const upayBody = {
     products: orderItems.map((i) => ({
       name: useAr ? i.name_ar : i.name_en,
@@ -103,9 +133,9 @@ router.post('/checkout', requireAuth, async (req, res) => {
       currency: 'KWD',
       amount: Number(order.total),
     },
-    language: user.locale === 'ar' ? 'ar' : 'en',
-    reference: { id: `ALB-${orderId}` },
-    customer: { uniqueId: String(req.user!.id), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
+    language: userLocale === 'ar' ? 'ar' : 'en',
+    reference: { id: idempotencyKey },
+    customer: { uniqueId: String(userId), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     cancelUrl: `${SERVER_URL}/api/payment/cancel?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     notificationUrl: `${SERVER_URL}/api/payment/webhook`,

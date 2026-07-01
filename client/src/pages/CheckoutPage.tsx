@@ -33,9 +33,13 @@ export function CheckoutPage() {
   const [notes, setNotes] = useState('')
   const [loadingAddr, setLoadingAddr] = useState(false)
   const [showAddrForm, setShowAddrForm] = useState(false)
-  const [addrForm, setAddrForm] = useState({ label: '', street: '', city: '', area: '', block: '', building: '' })
+  const [addrForm, setAddrForm] = useState({ label: '', street: '', city: 'Kuwait', area: '', block: '', building: '' })
   const [addrError, setAddrError] = useState('')
   const [savingAddr, setSavingAddr] = useState(false)
+  const [guestMode, setGuestMode] = useState(false)
+  const [guestEmail, setGuestEmail] = useState('')
+  const [guestName, setGuestName] = useState('')
+  const [guestEmailError, setGuestEmailError] = useState('')
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState('')
   const [deliveryFee, setDeliveryFee] = useState<number | null>(null)
@@ -43,8 +47,7 @@ export function CheckoutPage() {
   const [feeIsFallback, setFeeIsFallback] = useState(false)
 
   useEffect(() => {
-    if (!user) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!user) { setLoadingAddr(false); return }
     setLoadingAddr(true)
     getMyAddresses().then((a) => { setAddresses(a); if (a.length > 0) setSelectedAddress(a[0].id) }).catch((e) => {
       if (e?.name === 'AbortError') return
@@ -99,8 +102,8 @@ export function CheckoutPage() {
   }
 
   async function saveAddress() {
-    if (!addrForm.street || !addrForm.city || !addrForm.area || !addrForm.block) {
-      setAddrError(i18n.t('Street, city, area and block are required'))
+    if (!addrForm.street || !addrForm.area || !addrForm.block) {
+      setAddrError(i18n.t('Area, block and street are required'))
       return
     }
     setSavingAddr(true)
@@ -119,9 +122,16 @@ export function CheckoutPage() {
   }
 
   async function handlePay() {
-    if (!user) {
-      navigate('/login?redirect=/checkout')
+    if (!user && !guestMode) {
+      setGuestMode(true)
       return
+    }
+
+    if (!user && guestMode) {
+      if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
+        setGuestEmailError(i18n.t('Valid email is required'))
+        return
+      }
     }
 
     if (!selectedAddress) {
@@ -148,6 +158,7 @@ export function CheckoutPage() {
         address_id: selectedAddress || undefined,
         notes: notes || undefined,
         phone: trimmedPhone || undefined,
+        ...(guestMode ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
       })
       if (result.url) {
         window.location.href = result.url
@@ -203,6 +214,7 @@ export function CheckoutPage() {
         feeIsFallback={feeIsFallback}
         feeLoading={feeLoading}
         grandTotal={grandTotal}
+        addressSelected={selectedAddress !== null}
       />
 
       <CouponInput
@@ -213,6 +225,28 @@ export function CheckoutPage() {
         couponApplied={couponApplied}
       />
       {payError && <p className="text-destructive text-sm mb-4">{payError}</p>}
+
+      {!user && (
+        <div className="mb-6 p-4 border border-border rounded-md space-y-3">
+          <h3 className="font-semibold">{i18n.t('Contact Information')}</h3>
+          <Input
+            type="email"
+            value={guestEmail}
+            onChange={(e) => { setGuestEmail(e.target.value); setGuestEmailError('') }}
+            placeholder={i18n.t('Email *')}
+            autoComplete="email"
+          />
+          {guestEmailError && <p className="text-destructive text-sm">{guestEmailError}</p>}
+          <Input
+            type="text"
+            value={guestName}
+            onChange={(e) => setGuestName(e.target.value)}
+            placeholder={i18n.t('Name')}
+            autoComplete="name"
+          />
+          <p className="text-xs text-ink-dim">{i18n.t('Continue as guest — no password needed')}</p>
+        </div>
+      )}
 
       <AddressSelector
         addresses={addresses}
@@ -255,7 +289,7 @@ export function CheckoutPage() {
         onClick={handlePay}
         disabled={paying || loadingAddr}
       >
-        {paying ? (i18n.t('Processing...')) : (i18n.t('Pay'))} {formatKWD(grandTotal)}
+        {paying ? (i18n.t('Processing...')) : (guestMode && !user ? i18n.t('Continue') : i18n.t('Pay'))} {guestMode && !user ? '' : formatKWD(grandTotal)}
       </Button>
     </div>
   )

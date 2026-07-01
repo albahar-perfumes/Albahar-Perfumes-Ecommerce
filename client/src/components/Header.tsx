@@ -211,9 +211,9 @@ export function Header() {
               </div>
             </form>
           </div>
-          <nav className="px-4 pb-4 space-y-1">
+          <nav className="px-4 pb-4 space-y-1 min-h-[50vh]">
             {navLinks.map((link) => (
-              <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)} className="block py-3 text-sm hover:text-primary transition-colors">{link.label}</Link>
+              <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)} className="block py-4 px-3 text-sm font-medium hover:text-primary hover:bg-surface/80 rounded-md transition-colors">{link.label}</Link>
             ))}
             <hr className="border-border my-2" />
             {user ? (

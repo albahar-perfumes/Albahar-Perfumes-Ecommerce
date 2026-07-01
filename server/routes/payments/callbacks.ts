@@ -3,6 +3,7 @@ import { getDb } from '../../db/index.js'
 import { ALLOWED_ORIGIN, validateOrderSig, verifyWithRetry, updateUpiFields } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/whatsapp.js'
+import { autoDispatchToArmada } from '../../lib/autoDispatch.js'
 
 const router = Router()
 
@@ -39,34 +40,44 @@ router.get('/payment/return', async (req, res) => {
     upi_result: paymentResult,
   })
 
-  let statusLabel: string
+  const currentUpiStatus = String(order.upi_status)
+  let statusLabel = 'pending'
 
-  if (paymentResult === 'CAPTURED' && String(order.upi_status) === 'pending') {
-    if (trackId) {
-      const { verified, statusData } = await verifyWithRetry(trackId, orderId)
-      if (verified && statusData && statusData.result === 'CAPTURED') {
-        db.prepare(`UPDATE orders SET upi_status = 'paid', status = 'confirmed',
-          upi_payment_id = COALESCE(upi_payment_id, ?),
-          upi_refund_order_id = COALESCE(upi_refund_order_id, ?)
-          WHERE id = ? AND upi_status = 'pending'`).run(statusData.payment_id, statusData.refund_order_id, orderId)
-        statusLabel = 'success'
-        const orderUser = db.prepare('SELECT name_en, email FROM users WHERE id = ?').get(order.user_id) as { name_en: string; email: string } | undefined
-        const orderItems = db.prepare(
-          'SELECT oi.quantity, oi.unit_price, p.name_en FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
-        ).all(orderId) as { name_en: string; quantity: number; unit_price: number }[]
-        let shippingAddress: string | undefined
-        try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch {  }
-        void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
-      } else { statusLabel = 'pending' }
-    } else { statusLabel = 'pending' }
-  } else if (paymentResult && paymentResult !== 'CAPTURED' && String(order.upi_status) === 'pending') {
+  if (paymentResult === 'CAPTURED') {
+    if (currentUpiStatus === 'pending' || currentUpiStatus === 'verifying') {
+      if (trackId) {
+        const { verified, statusData } = await verifyWithRetry(trackId, orderId)
+        if (verified && statusData && statusData.result === 'CAPTURED') {
+          db.prepare(`UPDATE orders SET upi_status = 'paid', status = 'confirmed',
+            upi_payment_id = COALESCE(upi_payment_id, ?),
+            upi_refund_order_id = COALESCE(upi_refund_order_id, ?)
+            WHERE id = ? AND (upi_status = 'pending' OR upi_status = 'verifying')`).run(statusData.payment_id, statusData.refund_order_id, orderId)
+          statusLabel = 'success'
+          const orderUser = db.prepare('SELECT name_en, email FROM users WHERE id = ?').get(order.user_id) as { name_en: string; email: string } | undefined
+          const orderItems = db.prepare(
+            'SELECT oi.quantity, oi.unit_price, p.name_en FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
+          ).all(orderId) as { name_en: string; quantity: number; unit_price: number }[]
+          let shippingAddress: string | undefined
+          try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch {  }
+          void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
+          void autoDispatchToArmada(orderId)
+        } else {
+          statusLabel = 'pending'
+        }
+      } else {
+        statusLabel = 'pending'
+      }
+    } else if (currentUpiStatus === 'paid') {
+      statusLabel = 'success'
+    }
+  } else if (paymentResult && paymentResult !== 'CAPTURED' && currentUpiStatus === 'pending') {
     const txn = db.transaction(() => {
       db.prepare("UPDATE orders SET upi_status = 'failed', status = 'cancelled' WHERE id = ?").run(orderId)
       restoreStock(orderId)
     })
     txn()
     statusLabel = 'cancelled'
-  } else { statusLabel = 'pending' }
+  }
 
   res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=${statusLabel}&order_id=${orderId}`)
 })

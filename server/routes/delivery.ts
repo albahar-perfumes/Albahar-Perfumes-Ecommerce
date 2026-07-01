@@ -4,6 +4,7 @@ import { requireAdmin, requireAuth } from '../middleware/auth.js'
 import { createDelivery, cancelDelivery, retryDelivery, getBranches, getDelivery, estimateFee } from '../lib/armada.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
+import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
 
 const router = Router()
 
@@ -255,6 +256,19 @@ router.post('/delivery/estimate', requireAuth, async (req, res) => {
       is_fallback: fee === null,
     },
   })
+})
+
+router.get('/delivery/areas', (_req, res) => {
+  res.json({ ok: true, data: getAreaNames() })
+})
+
+router.get('/delivery/area/:areaName', (req, res) => {
+  const data = getAreaData(req.params.areaName)
+  if (!data) {
+    res.status(404).json({ ok: false, error: 'Area not found' })
+    return
+  }
+  res.json({ ok: true, data })
 })
 
 router.post('/delivery/webhook', (req, res) => {

@@ -4,6 +4,7 @@ import { getDb } from '../../db/index.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { verifyWithRetry, updateUpiFields } from './core.js'
 import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/whatsapp.js'
+import { autoDispatchToArmada } from '../../lib/autoDispatch.js'
 
 const router = Router()
 
@@ -87,6 +88,7 @@ router.post('/payment/webhook', (req, res) => {
           let shippingAddress: string | undefined
           try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch {  }
           void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
+          void autoDispatchToArmada(orderId)
         }
       } else {
         console.error(`Webhook CAPTURED unverifiable for order ${orderId}: track_id ${trackId}, verification returned ${JSON.stringify(statusData)} after retries. Order left in 'verifying' for manual admin review.`)

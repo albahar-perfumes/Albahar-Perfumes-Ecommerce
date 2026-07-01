@@ -31,3 +31,11 @@ export function retryDeliveryApi(orderId: number) {
     { method: 'POST', body: JSON.stringify({ order_id: orderId }) }
   )
 }
+
+export function getKuwaitAreas() {
+  return fetchApi<string[]>('/delivery/areas')
+}
+
+export function getKuwaitAreaData(areaName: string) {
+  return fetchApi<{ name: string; blocks: string[]; streets: string[] }>(`/delivery/area/${encodeURIComponent(areaName)}`)
+}
