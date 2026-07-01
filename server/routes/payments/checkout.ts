@@ -50,7 +50,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
   }
 
   const fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, req.user!.id) as Record<string, unknown> | undefined
-  let actualDeliveryFee = Number(process.env.DELIVERY_FEE) || 3
+  let actualDeliveryFee = Number(process.env.DELIVERY_FEE) || 0
   if (fullAddr) {
     const estimated = await estimateFee({
       address: {

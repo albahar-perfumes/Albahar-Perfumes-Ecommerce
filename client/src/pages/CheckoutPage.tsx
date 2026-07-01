@@ -5,7 +5,6 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey } from '../lib/pricing'
-import { DELIVERY_FEE as FALLBACK_DELIVERY_FEE } from '../lib/config'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { ProductImage } from '../components/ProductImage'
 import { Input, Textarea } from '../components/Input'
@@ -72,7 +71,7 @@ export function CheckoutPage() {
   }, [selectedAddress])
 
   const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
-  const effectiveFee = deliveryFee ?? FALLBACK_DELIVERY_FEE
+  const effectiveFee = deliveryFee ?? 0
   const grandTotal = Math.max(0, subtotal - discount) + effectiveFee
 
   async function applyCoupon() {
