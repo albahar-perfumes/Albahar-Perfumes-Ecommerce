@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
@@ -20,7 +20,6 @@ export function CheckoutPage() {
   useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
-  const navigate = useNavigate()
   const { items } = useCart()
   const [coupon, setCoupon] = useState('')
   const [discount, setDiscount] = useState(0)
