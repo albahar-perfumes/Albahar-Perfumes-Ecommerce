@@ -55,7 +55,7 @@ export async function fetchApi<T>(path: string, init?: RequestInit, signal?: Abo
           Object.assign(mergedHeaders, init.headers)
         }
       }
-      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'omit' })
+      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
       let text: string
       try {
         text = await res.text()
