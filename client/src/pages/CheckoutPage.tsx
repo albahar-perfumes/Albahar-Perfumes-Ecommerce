@@ -266,6 +266,7 @@ export function CheckoutPage() {
         addrError={addrError}
         savingAddr={savingAddr}
         selectedAddress={selectedAddress}
+        guestAddress={guestAddress}
         onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
         onAddrFormChange={setAddrForm}
         onSaveAddress={saveAddress}

@@ -11,6 +11,10 @@ interface AddressForm {
   label: string; street: string; city: string; area: string; block: string; building: string
 }
 
+interface GuestAddr {
+  street: string; city: string; area: string; block: string; building: string
+}
+
 interface AddressSelectorProps {
   addresses: Address[]
   loadingAddr: boolean
@@ -19,6 +23,7 @@ interface AddressSelectorProps {
   addrError: string
   savingAddr: boolean
   selectedAddress: number | null
+  guestAddress?: GuestAddr | null
   onToggleForm: () => void
   onAddrFormChange: (f: AddressForm) => void
   onSaveAddress: () => void
@@ -27,7 +32,7 @@ interface AddressSelectorProps {
 
 export function AddressSelector({
   addresses, loadingAddr, showAddrForm, addrForm, addrError, savingAddr,
-  selectedAddress, onToggleForm, onAddrFormChange, onSaveAddress, onSelectAddress,
+  selectedAddress, guestAddress, onToggleForm, onAddrFormChange, onSaveAddress, onSelectAddress,
 }: AddressSelectorProps) {
   useLingui()
   const [areas, setAreas] = useState<string[]>([])
@@ -123,7 +128,7 @@ export function AddressSelector({
         </div>
       )}
 
-      {!loadingAddr && addresses.length > 0 ? (
+      {!loadingAddr && (addresses.length > 0 || guestAddress) ? (
         <div className="space-y-2">
           {addresses.map((a) => (
             <label key={a.id} className="flex items-start gap-3 p-3 border border-border rounded-md cursor-pointer hover:bg-surface transition-colors">
@@ -134,6 +139,15 @@ export function AddressSelector({
               </div>
             </label>
           ))}
+          {guestAddress && (
+            <label className="flex items-start gap-3 p-3 border border-border rounded-md cursor-pointer hover:bg-surface transition-colors">
+              <input type="radio" name="address" checked={selectedAddress === -1} onChange={() => onSelectAddress(-1)} className="mt-1" />
+              <div className="text-sm">
+                <p className="font-medium">{i18n.t('Address')}</p>
+                <p className="text-ink-dim">{[guestAddress.area, i18n.t('Blk') + ' ' + guestAddress.block, i18n.t('Street') + ' ' + guestAddress.street, guestAddress.building].filter(Boolean).join(', ')}</p>
+              </div>
+            </label>
+          )}
         </div>
       ) : !loadingAddr ? (
         <p className="text-sm text-ink-dim">{i18n.t('No saved addresses. Add one using the button above.')}</p>
