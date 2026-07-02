@@ -14,6 +14,61 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Area, block and street are required"
+msgstr "المنطقة والقطعة والشارع مطلوبة"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Valid email is required"
+msgstr "البريد الإلكتروني الصحيح مطلوب"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Contact Information"
+msgstr "معلومات الاتصال"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Email *"
+msgstr "البريد الإلكتروني *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue as guest — no password needed"
+msgstr "المتابعة كزائر — لا حاجة لكلمة مرور"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue"
+msgstr "متابعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Loading areas..."
+msgstr "جاري تحميل المناطق..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select area"
+msgstr "اختر المنطقة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select block"
+msgstr "اختر القطعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select street"
+msgstr "اختر الشارع"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street"
+msgstr "شارع"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -125,12 +180,6 @@ msgstr "لم يتم تحقيق الحد الأدنى للطلب"
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
-msgid "Street, city, area and block are required"
-msgstr "الشارع، المدينة، المنطقة والقطعة مطلوبة"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
 msgid "Save failed"
 msgstr "فشل الحفظ"
 
@@ -174,6 +223,12 @@ msgstr "تصفح المنتجات"
 #: src/pages/CheckoutPage.tsx
 msgid "Qty"
 msgstr "الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ContactPage.tsx
+msgid "Name"
+msgstr "الاسم"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -286,11 +341,6 @@ msgstr "أرسل رسالة"
 #: src/pages/ContactPage.tsx
 msgid "Message sent! We'll get back to you soon"
 msgstr "تم إرسال الرسالة! سنتواصل معك قريباً"
-
-#. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Name"
-msgstr "الاسم"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
@@ -751,6 +801,11 @@ msgstr "فشل تحميل الطلبات"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
+msgid "Street, city, area and block are required"
+msgstr "الشارع، المدينة، المنطقة والقطعة مطلوبة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
 msgid "Delete this address?"
 msgstr "حذف هذا العنوان؟"
 
@@ -811,7 +866,6 @@ msgid "Street *"
 msgstr "الشارع *"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "City *"
 msgstr "المدينة *"
@@ -864,6 +918,7 @@ msgid "Default"
 msgstr "افتراضي"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block"
 msgstr "القطعة"

@@ -14,6 +14,61 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Area, block and street are required"
+msgstr "Area, block and street are required"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Valid email is required"
+msgstr "Valid email is required"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Contact Information"
+msgstr "Contact Information"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Email *"
+msgstr "Email *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue as guest — no password needed"
+msgstr "Continue as guest — no password needed"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue"
+msgstr "Continue"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Loading areas..."
+msgstr "Loading areas..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select area"
+msgstr "Select area"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select block"
+msgstr "Select block"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select street"
+msgstr "Select street"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street"
+msgstr "Street"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -125,12 +180,6 @@ msgstr "Minimum order not met"
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
-msgid "Street, city, area and block are required"
-msgstr "Street, city, area and block are required"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-#: src/pages/ProfilePage.tsx
 msgid "Save failed"
 msgstr "Save failed"
 
@@ -174,6 +223,12 @@ msgstr "Browse products"
 #: src/pages/CheckoutPage.tsx
 msgid "Qty"
 msgstr "Qty"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ContactPage.tsx
+msgid "Name"
+msgstr "Name"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -286,11 +341,6 @@ msgstr "Send a Message"
 #: src/pages/ContactPage.tsx
 msgid "Message sent! We'll get back to you soon"
 msgstr "Message sent! We'll get back to you soon"
-
-#. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Name"
-msgstr "Name"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
@@ -751,6 +801,11 @@ msgstr "Failed to load orders"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
+msgid "Street, city, area and block are required"
+msgstr "Street, city, area and block are required"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
 msgid "Delete this address?"
 msgstr "Delete this address?"
 
@@ -811,7 +866,6 @@ msgid "Street *"
 msgstr "Street *"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "City *"
 msgstr "City *"
@@ -864,6 +918,7 @@ msgid "Default"
 msgstr "Default"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block"
 msgstr "Block"
