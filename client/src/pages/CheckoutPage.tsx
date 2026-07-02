@@ -36,6 +36,7 @@ export function CheckoutPage() {
   const [addrError, setAddrError] = useState('')
   const [savingAddr, setSavingAddr] = useState(false)
   const [guestMode, setGuestMode] = useState(false)
+  const [guestAddress, setGuestAddress] = useState<{ street: string; city: string; area: string; block: string; building: string } | null>(null)
   const [guestEmail, setGuestEmail] = useState('')
   const [guestName, setGuestName] = useState('')
   const [guestEmailError, setGuestEmailError] = useState('')
@@ -55,7 +56,7 @@ export function CheckoutPage() {
   }, [user])
 
   useEffect(() => {
-    if (!selectedAddress) return
+    if (!selectedAddress || selectedAddress < 0) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFeeLoading(true)
     const timer = setTimeout(async () => {
@@ -108,11 +109,16 @@ export function CheckoutPage() {
     setSavingAddr(true)
     setAddrError('')
     try {
-      const addr = await createAddress(addrForm)
-      setAddresses([...addresses, addr])
-      setSelectedAddress(addr.id)
+      if (user) {
+        const addr = await createAddress(addrForm)
+        setAddresses([...addresses, addr])
+        setSelectedAddress(addr.id)
+      } else {
+        setGuestAddress({ street: addrForm.street, city: addrForm.city || 'Kuwait', area: addrForm.area, block: addrForm.block, building: addrForm.building })
+        setSelectedAddress(-1)
+      }
       setShowAddrForm(false)
-      setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '' })
+      setAddrForm((prev) => ({ ...prev, label: '', street: '', city: '', area: '', block: '', building: '' }))
     } catch (e) {
       setAddrError(e instanceof Error ? e.message : i18n.t('Save failed'))
     } finally {
@@ -154,7 +160,8 @@ export function CheckoutPage() {
           quantity: i.quantity,
         })),
         coupon_code: couponApplied || undefined,
-        address_id: selectedAddress || undefined,
+        address_id: user ? (selectedAddress || undefined) : undefined,
+        address: !user && guestAddress ? { street: guestAddress.street, city: guestAddress.city, area: guestAddress.area, block: guestAddress.block, building: guestAddress.building } : undefined,
         notes: notes || undefined,
         phone: trimmedPhone || undefined,
         ...(guestMode ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),

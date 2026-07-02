@@ -29,7 +29,9 @@ router.post('/checkout', async (req, res) => {
     return
   }
 
-  if (!address_id && typeof address_id !== 'number') {
+  const address = req.body.address as { street: string; city: string; area: string; block: string; building?: string; label?: string } | undefined
+
+  if (!address_id && typeof address_id !== 'number' && !address?.street) {
     res.status(400).json({ ok: false, error: 'Delivery address is required' })
     return
   }
@@ -61,8 +63,19 @@ router.post('/checkout', async (req, res) => {
   }
 
   let fullAddr: Record<string, unknown> | undefined
+  let effectiveAddressId = address_id
 
-  if (address_id && userId) {
+  if (address?.street && !address_id) {
+    if (!address.area || !address.block) {
+      res.status(400).json({ ok: false, error: 'Street, area and block are required' })
+      return
+    }
+    const result = db.prepare(
+      'INSERT INTO addresses (user_id, label, street, city, area, block, building, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(userId, address.label || null, address.street, address.city || 'Kuwait', address.area, address.block, address.building || null, 1)
+    effectiveAddressId = result.lastInsertRowid as number
+    fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ?').get(effectiveAddressId) as Record<string, unknown> | undefined
+  } else if (address_id && userId) {
     const addr = db.prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as { id: number } | undefined
     if (!addr) {
       res.status(400).json({ ok: false, error: 'Invalid delivery address' })
@@ -94,7 +107,7 @@ router.post('/checkout', async (req, res) => {
 
   let orderId: number | undefined
   try {
-    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: address_id, shippingFee: actualDeliveryFee })
+    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId, shippingFee: actualDeliveryFee })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
