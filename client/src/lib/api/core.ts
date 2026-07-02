@@ -9,16 +9,21 @@ export class HttpError extends Error {
   }
 }
 
+const MAX_TOKEN_BYTES = 2048
+
 export function getTokenFromStorage(): string | null {
   try {
     const raw = localStorage.getItem('token')
     if (!raw || raw === 'null' || raw === '""') return null
-    try {
-      return JSON.parse(raw)
-    } catch {
-      console.warn('getTokenFromStorage: stored token is not valid JSON, using raw value')
-      return raw
+    const parsed = (() => {
+      try { return JSON.parse(raw) } catch { return raw }
+    })()
+    if (typeof parsed !== 'string' || parsed.length > MAX_TOKEN_BYTES) {
+      localStorage.removeItem('token')
+      console.warn('getTokenFromStorage: corrupted token cleared from localStorage')
+      return null
     }
+    return parsed
   } catch {
     return null
   }
@@ -50,7 +55,7 @@ export async function fetchApi<T>(path: string, init?: RequestInit, signal?: Abo
           Object.assign(mergedHeaders, init.headers)
         }
       }
-      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
+      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'omit' })
       let text: string
       try {
         text = await res.text()

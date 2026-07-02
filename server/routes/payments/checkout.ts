@@ -60,12 +60,15 @@ router.post('/checkout', async (req, res) => {
     userLocale = u?.locale || 'en'
   }
 
+  let fullAddr: Record<string, unknown> | undefined
+
   if (address_id && userId) {
     const addr = db.prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as { id: number } | undefined
     if (!addr) {
       res.status(400).json({ ok: false, error: 'Invalid delivery address' })
       return
     }
+    fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as Record<string, unknown> | undefined
   }
 
   const sanitizedPhone = req.body.phone ? (req.body.phone.startsWith('+') ? req.body.phone : '+965' + req.body.phone) : undefined
@@ -77,19 +80,16 @@ router.post('/checkout', async (req, res) => {
   }
 
   let actualDeliveryFee = Number(process.env.DELIVERY_FEE) || 0
-  if (address_id && userId) {
-    const fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as Record<string, unknown> | undefined
-    if (fullAddr) {
-      const estimated = await estimateFee({
-        address: {
-          area: fullAddr.area as string,
-          block: fullAddr.block as string,
-          street: fullAddr.street as string,
-          building: fullAddr.building as string,
-        },
-      })
-      if (estimated !== null) actualDeliveryFee = estimated
-    }
+  if (fullAddr) {
+    const estimated = await estimateFee({
+      address: {
+        area: fullAddr.area as string,
+        block: fullAddr.block as string,
+        street: fullAddr.street as string,
+        building: fullAddr.building as string,
+      },
+    })
+    if (estimated !== null) actualDeliveryFee = estimated
   }
 
   let orderId: number | undefined
@@ -118,8 +118,12 @@ router.post('/checkout', async (req, res) => {
   const useAr = userLocale === 'ar'
   const customerPhone = user.phone ? `+${user.phone.replace(/[^\d]/g, '')}` : ''
 
+  const addressStr = fullAddr
+    ? `Area: ${fullAddr.area || ''}, Block: ${fullAddr.block || ''}, Street: ${fullAddr.street || ''}, Building: ${fullAddr.building || ''}${fullAddr.city ? `, City: ${fullAddr.city}` : ''}${fullAddr.label ? ` (${fullAddr.label})` : ''}`
+    : ''
+
   const idempotencyKey = `ALB-${orderId}-${Date.now()}`
-  const upayBody = {
+  const upayBody: Record<string, unknown> = {
     products: orderItems.map((i) => ({
       name: useAr ? i.name_ar : i.name_en,
       description: `Order #${orderId}`,
@@ -129,7 +133,7 @@ router.post('/checkout', async (req, res) => {
     order: {
       id: String(orderId),
       reference: `ORDER-${orderId}`,
-      description: `Al Bahar Perfumes order #${orderId}`,
+      description: `Al Bahar Perfumes order #${orderId}${addressStr ? ` — ${addressStr}` : ''}`,
       currency: 'KWD',
       amount: Number(order.total),
     },
@@ -139,6 +143,10 @@ router.post('/checkout', async (req, res) => {
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     cancelUrl: `${SERVER_URL}/api/payment/cancel?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     notificationUrl: `${SERVER_URL}/api/payment/webhook`,
+  }
+
+  if (addressStr) {
+    upayBody.customerExtraData = JSON.stringify(fullAddr)
   }
 
   const upayResult = await upayCharge(upayBody)
