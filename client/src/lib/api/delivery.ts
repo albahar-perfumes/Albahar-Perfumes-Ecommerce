@@ -1,7 +1,14 @@
 import { fetchApi } from './core'
 
-export function estimateDeliveryFee(addressId: number, branchKey?: string, signal?: AbortSignal) {
-  return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify({ address_id: addressId, branch_key: branchKey }) }, signal)
+export function estimateDeliveryFee(
+  addressOrId: number | { area: string; block: string; street: string; building?: string; city?: string },
+  branchKey?: string,
+  signal?: AbortSignal,
+) {
+  const body = typeof addressOrId === 'number'
+    ? { address_id: addressOrId, branch_key: branchKey }
+    : { address: addressOrId, branch_key: branchKey }
+  return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify(body) }, signal)
 }
 
 export function dispatchDelivery(orderId: number, branchKey?: string) {

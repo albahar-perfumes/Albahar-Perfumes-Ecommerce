@@ -56,12 +56,15 @@ export function CheckoutPage() {
   }, [user])
 
   useEffect(() => {
-    if (!selectedAddress || selectedAddress < 0) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    const addr = selectedAddress
+      ? selectedAddress > 0 ? selectedAddress
+      : selectedAddress === -1 && guestAddress ? guestAddress
+      : null
+    if (!addr) return
     setFeeLoading(true)
     const timer = setTimeout(async () => {
       try {
-        const result = await estimateDeliveryFee(selectedAddress)
+        const result = await estimateDeliveryFee(addr)
         setDeliveryFee(result.fee)
         setFeeIsFallback(result.is_fallback)
       } catch {
@@ -71,7 +74,7 @@ export function CheckoutPage() {
       setFeeLoading(false)
     }, 500)
     return () => clearTimeout(timer)
-  }, [selectedAddress])
+  }, [selectedAddress, guestAddress])
 
   const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
   const effectiveFee = deliveryFee ?? 0

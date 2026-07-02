@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
-import { requireAdmin, requireAuth } from '../middleware/auth.js'
+import { requireAdmin } from '../middleware/auth.js'
 import { createDelivery, cancelDelivery, retryDelivery, getBranches, getDelivery, estimateFee } from '../lib/armada.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
@@ -218,21 +218,24 @@ router.post('/delivery/retry', requireAdmin, async (req, res) => {
   res.json({ ok: true, data: null })
 })
 
-router.post('/delivery/estimate', requireAuth, async (req, res) => {
-  const { address_id, branch_key } = req.body
-
-  if (!address_id) {
-    res.status(400).json({ ok: false, error: 'address_id required' })
-    return
-  }
+router.post('/delivery/estimate', async (req, res) => {
+  const { address_id, address: inlineAddr, branch_key } = req.body
 
   const db = getDb()
-  const address = db.prepare(
-    'SELECT * FROM addresses WHERE id = ? AND user_id = ?'
-  ).get(Number(address_id), req.user!.id) as Record<string, unknown> | undefined
+  let address: Record<string, unknown> | undefined
 
-  if (!address) {
-    res.status(404).json({ ok: false, error: 'Address not found' })
+  if (address_id && req.user) {
+    address = db.prepare(
+      'SELECT * FROM addresses WHERE id = ? AND user_id = ?'
+    ).get(Number(address_id), req.user.id) as Record<string, unknown> | undefined
+    if (!address) {
+      res.status(404).json({ ok: false, error: 'Address not found' })
+      return
+    }
+  } else if (inlineAddr?.area && inlineAddr?.block) {
+    address = { area: inlineAddr.area, block: inlineAddr.block, street: inlineAddr.street, building: inlineAddr.building || '', city: inlineAddr.city || 'Kuwait' }
+  } else {
+    res.status(400).json({ ok: false, error: 'Provide address_id (logged in) or address { area, block, street }' })
     return
   }
 
