@@ -56,10 +56,11 @@ export function CheckoutPage() {
   }, [user])
 
   useEffect(() => {
-    const addr = selectedAddress
-      ? selectedAddress > 0 ? selectedAddress
-      : selectedAddress === -1 && guestAddress ? guestAddress
-      : null
+    const addr: number | { area: string; block: string; street: string; building?: string; city?: string } | null = selectedAddress && selectedAddress > 0
+      ? selectedAddress
+      : selectedAddress === -1 && guestAddress
+        ? guestAddress
+        : null
     if (!addr) return
     setFeeLoading(true)
     const timer = setTimeout(async () => {
