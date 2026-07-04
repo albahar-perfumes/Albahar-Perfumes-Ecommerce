@@ -26,13 +26,13 @@ describe('payment — checkout', () => {
   })
   after(() => { app.server.close() })
 
-  it('returns 401 without auth', async () => {
+  it('returns 400 for guest without email', async () => {
     const res = await app.fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ items: [{ product_id: 1, variant_id: 1, quantity: 1 }] })
     })
-    assert.strictEqual(res.status, 401)
+    assert.strictEqual(res.status, 400)
   })
 
   it('creates order and returns redirect URL', async () => {
@@ -56,6 +56,23 @@ describe('payment — checkout', () => {
       body: JSON.stringify({ items: [] })
     })
     assert.strictEqual(res.status, 400)
+  })
+
+  it('creates order for guest with email and inline address', async () => {
+    const res = await app.fetch('/api/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: [{ product_id: 1, variant_id: 1, quantity: 1 }],
+        guest_email: 'guest@test.com',
+        address: { street: 'Salem Al-Mubarak St', city: 'Kuwait', area: 'Salmiya', block: '10', building: 'Bldg 5' },
+      })
+    })
+    const json = await res.json() as any
+    assert.strictEqual(res.status, 200, `Expected 200, got ${res.status}: ${JSON.stringify(json)}`)
+    assert.ok(json.ok, `Expected ok=true, got ${JSON.stringify(json)}`)
+    assert.ok(json.data.order_id > 0, `Expected order_id > 0, got ${JSON.stringify(json)}`)
+    assert.ok(json.data.url.includes('upayments.com'), `Expected url to include upayments, got ${JSON.stringify(json)}`)
   })
 })
 

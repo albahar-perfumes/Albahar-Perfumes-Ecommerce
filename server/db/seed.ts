@@ -1309,10 +1309,10 @@ export function seedDatabase(): void {
   tx()
   console.warn(`Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, ${VARIANTS.length} variants.`)
 
-  const adminEmail = process.env.ADMIN_EMAIL || 'albaharperfumes.kw@gmail.com'
+  const adminEmail = process.env.ADMIN_EMAIL
   const adminPassword = process.env.ADMIN_PASSWORD
-  if (!adminPassword) {
-    console.warn('ADMIN_PASSWORD not set. Skipping admin user seed.')
+  if (!adminEmail || !adminPassword) {
+    console.warn('ADMIN_EMAIL or ADMIN_PASSWORD not set. Skipping admin user seed.')
     return
   }
   const existingAdmin = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail)

@@ -1,18 +1,15 @@
-const ULTRAMSG_INSTANCE = process.env.ULTRAMSG_INSTANCE || ''
-const ULTRAMSG_TOKEN = process.env.ULTRAMSG_TOKEN || ''
-const ULTRAMSG_TO = process.env.ULTRAMSG_TO || ''
-const CALLMEBOT_PHONE = process.env.WHATSAPP_NOTIFY_NUMBER || ''
-const CALLMEBOT_APIKEY = process.env.WHATSAPP_CALLMEBOT_APIKEY || ''
-
 async function sendUltraMsg(message: string): Promise<boolean> {
-  if (!ULTRAMSG_INSTANCE || !ULTRAMSG_TOKEN || !ULTRAMSG_TO) return false
+  const instance = process.env.ULTRAMSG_INSTANCE
+  const token = process.env.ULTRAMSG_TOKEN
+  const to = process.env.ULTRAMSG_TO
+  if (!instance || !token || !to) return false
   try {
-    const res = await fetch(`https://api.ultramsg.com/${ULTRAMSG_INSTANCE}/messages/chat`, {
+    const res = await fetch(`https://api.ultramsg.com/${instance}/messages/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        token: ULTRAMSG_TOKEN,
-        to: ULTRAMSG_TO,
+        token,
+        to,
         body: message.substring(0, 4000),
       }),
       signal: AbortSignal.timeout(10000),
@@ -30,11 +27,13 @@ async function sendUltraMsg(message: string): Promise<boolean> {
   }
 }
 
-async function sendCallMeBot(message: string): Promise<void> {
-  if (!CALLMEBOT_PHONE || !CALLMEBOT_APIKEY) return
+export async function sendCallMeBot(message: string): Promise<void> {
+  const phone = process.env.WHATSAPP_NOTIFY_NUMBER
+  const apikey = process.env.WHATSAPP_CALLMEBOT_APIKEY
+  if (!phone || !apikey) return
   try {
     const encoded = encodeURIComponent(message.substring(0, 4000))
-    const url = `https://api.callmebot.com/whatsapp.php?phone=${CALLMEBOT_PHONE}&text=${encoded}&apikey=${CALLMEBOT_APIKEY}`
+    const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${encoded}&apikey=${apikey}`
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) })
     const body = await res.text()
     if (body.includes('ERROR') || body.includes('invalid') || body.includes('Too many requests')) {

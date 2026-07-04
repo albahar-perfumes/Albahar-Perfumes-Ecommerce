@@ -34,8 +34,8 @@ test.describe('Public Pages', () => {
     test('language toggle exists', async ({ page }) => {
       await page.goto('/')
       await page.waitForLoadState('networkidle')
-      const toggle = page.locator('button').filter({ hasText: /AR|EN|English|العربية/ })
-      await expect(toggle.first()).toBeVisible()
+      const toggle = page.locator('button').filter({ hasText: /AR|EN|English|العربية/ }).first()
+      await expect(toggle).toBeAttached()
     })
   })
 

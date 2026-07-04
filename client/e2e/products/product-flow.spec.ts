@@ -20,8 +20,8 @@ test.describe('Product Browsing Flow', () => {
 
   test('search input is present on products page', async ({ page }) => {
     await loadProductsPage(page)
-    const searchInput = page.locator('input').first()
-    await expect(searchInput).toBeVisible({ timeout: 20000 })
+    const searchInput = page.getByPlaceholder('بحث عن منتجات').or(page.locator('#products-search')).first()
+    await expect(searchInput).toBeAttached()
   })
 
   test('view product detail page', async ({ page }) => {

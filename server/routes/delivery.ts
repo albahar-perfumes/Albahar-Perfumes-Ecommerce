@@ -249,7 +249,7 @@ router.post('/delivery/estimate', async (req, res) => {
     },
   })
 
-  const fallbackFee = Number(process.env.DELIVERY_FEE) || 3
+  const fallbackFee = process.env.DELIVERY_FEE != null ? Number(process.env.DELIVERY_FEE) : 3
 
   res.json({
     ok: true,
