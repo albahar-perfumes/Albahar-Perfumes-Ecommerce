@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, mock } from 'node:test'
+import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert'
 
 const originalFetch = globalThis.fetch
@@ -7,19 +7,21 @@ function makeFakeResponse(status: number, body: string): Response {
   return {
     ok: status >= 200 && status < 300 && !body.includes('ERROR'),
     status,
+    statusText: '',
     text: async () => body,
     json: async () => { try { return JSON.parse(body) } catch { return {} } },
     headers: new Headers(),
     redirected: false,
-    type: 'basic' as ResponseType,
+    type: 'basic',
     url: '',
     clone: () => { throw new Error('not implemented') },
     body: null,
     bodyUsed: false,
+    bytes: async () => new Uint8Array(),
     arrayBuffer: async () => new ArrayBuffer(0),
     blob: async () => new Blob(),
     formData: async () => new FormData(),
-  } as Response
+  } as unknown as Response
 }
 
 function setEnv(phone: string, apikey: string) {
@@ -93,7 +95,7 @@ describe('sendCallMeBot — success path', () => {
   it('sends request with correctly formatted URL and returns void on success', async () => {
     setEnv('96512345678', 'test-api-key-1234')
     let capturedUrl = ''
-    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    globalThis.fetch = (async (url: string | URL, _init?: RequestInit) => {
       capturedUrl = String(url)
       return makeFakeResponse(200, 'Message queued. You have 30 messages remaining.')
     }) as typeof fetch

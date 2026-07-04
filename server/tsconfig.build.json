@@ -6,5 +6,5 @@
     "rootDir": ".",
     "sourceMap": true
   },
-  "exclude": ["node_modules", "dist", "reset_test_user.ts"]
+  "exclude": ["node_modules", "dist", "reset_test_user.ts", "src/tests"]
 }
