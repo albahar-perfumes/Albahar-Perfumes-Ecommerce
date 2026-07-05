@@ -46,6 +46,9 @@ services:
       - PORT=${PORT:-3001}
       - SENTRY_DSN=${SENTRY_DSN:-}
       - ELASTICSEARCH_URL=http://elasticsearch:9200
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
     volumes:
       - ./data:/app/data
     restart: unless-stopped
