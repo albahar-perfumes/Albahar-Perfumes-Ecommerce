@@ -22,6 +22,9 @@ client/README.md
 # Duplicate asset dir (images live in data/imgs/)
 server/data/
 
+# Elasticsearch data volume
+esdata/
+
 # Temporary / debug / planning files
 *.bak
 tmp_*.json
