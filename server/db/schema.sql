@@ -129,29 +129,6 @@ CREATE TABLE IF NOT EXISTS instagram_posts (
   created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE VIRTUAL TABLE IF NOT EXISTS products_fts USING fts5(
-  name_ar, name_en, description_ar, description_en, tags,
-  content='products',
-  content_rowid='id'
-);
-
-CREATE TRIGGER IF NOT EXISTS products_ai AFTER INSERT ON products BEGIN
-  INSERT INTO products_fts(rowid, name_ar, name_en, description_ar, description_en, tags)
-  VALUES (new.id, new.name_ar, new.name_en, new.description_ar, new.description_en, new.tags);
-END;
-
-CREATE TRIGGER IF NOT EXISTS products_ad AFTER DELETE ON products BEGIN
-  INSERT INTO products_fts(products_fts, rowid, name_ar, name_en, description_ar, description_en, tags)
-  VALUES ('delete', old.id, old.name_ar, old.name_en, old.description_ar, old.description_en, old.tags);
-END;
-
-CREATE TRIGGER IF NOT EXISTS products_au AFTER UPDATE ON products BEGIN
-  INSERT INTO products_fts(products_fts, rowid, name_ar, name_en, description_ar, description_en, tags)
-  VALUES ('delete', old.id, old.name_ar, old.name_en, old.description_ar, old.description_en, old.tags);
-  INSERT INTO products_fts(rowid, name_ar, name_en, description_ar, description_en, tags)
-  VALUES (new.id, new.name_ar, new.name_en, new.description_ar, new.description_en, new.tags);
-END;
-
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_products_category_id ON products(category_id);

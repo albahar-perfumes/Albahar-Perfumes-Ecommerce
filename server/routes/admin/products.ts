@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import { getDb } from '../../db/index.js'
 import { sanitizeSearchQuery } from '../../lib/search.js'
+import { searchProducts, indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
 
 const router = Router()
 
-router.get('/products', (req, res) => {
+router.get('/products', async (req, res) => {
   const db = getDb()
   const { q } = req.query
   let sql = `SELECT p.*, c.name_ar as category_name_ar, c.name_en as category_name_en
@@ -13,8 +14,16 @@ router.get('/products', (req, res) => {
   if (q) {
     const sanitized = sanitizeSearchQuery(q as string)
     if (sanitized) {
-      sql += ' WHERE p.id IN (SELECT rowid FROM products_fts WHERE products_fts MATCH ?)'
-      params.push(sanitized)
+      const ids = await searchProducts(sanitized)
+      if (ids !== null) {
+        if (ids.length > 0) {
+          const placeholders = ids.map(() => '?').join(',')
+          sql += ` WHERE p.id IN (${placeholders})`
+          params.push(...ids)
+        } else {
+          sql += ' WHERE 1=0'
+        }
+      }
     }
   }
   sql += ' ORDER BY p.id DESC LIMIT ? OFFSET ?'
@@ -55,6 +64,7 @@ router.post('/products', (req, res) => {
       typeof stock === 'number' ? stock : 0, images ? JSON.stringify(images) : null, slug, featured ? 1 : 0, origin || null,
     )
     const product = db.prepare('SELECT * FROM products WHERE id = ?').get(result.lastInsertRowid)
+    indexProduct(product as Record<string, unknown>)
     res.status(201).json({ ok: true, data: product })
   } catch (err: unknown) {
     console.error('Failed to create product:', err)
@@ -91,6 +101,7 @@ router.put('/products/:id', (req, res) => {
   values.push(Number(req.params.id))
   db.prepare(`UPDATE products SET ${setClause}, updated_at = datetime('now') WHERE id = ?`).run(...values)
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id))
+  indexProduct(product as Record<string, unknown>)
   res.json({ ok: true, data: product })
 })
 
@@ -104,6 +115,7 @@ router.delete('/products/:id', (req, res) => {
   }
   try {
     db.prepare('DELETE FROM products WHERE id = ?').run(id)
+    unindexProduct(id)
     res.json({ ok: true, data: null })
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && (e as Record<string, unknown>).code === 'SQLITE_CONSTRAINT') {

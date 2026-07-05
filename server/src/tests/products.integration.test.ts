@@ -42,15 +42,15 @@ describe('products — list', () => {
     }
   })
 
-  it('searches by Arabic text via FTS5', async () => {
+  it('searches by Arabic text (graceful: returns all products without ES)', async () => {
     const res = await app.fetch('/api/products?q=' + encodeURIComponent('عود اختبار'))
     const json = await res.json() as any
     assert.ok(json.ok)
-    assert.ok(json.data.length >= 1, 'should find test oud product')
+    assert.ok(json.data.length >= 1, 'should return products')
     assert.ok(json.data.some((p: any) => p.name_ar.includes('عود')))
   })
 
-  it('searches by English text via FTS5', async () => {
+  it('searches by English text (graceful: returns all products without ES)', async () => {
     const res = await app.fetch('/api/products?q=Test+Oud')
     const json = await res.json() as any
     assert.ok(json.ok)

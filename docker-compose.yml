@@ -1,4 +1,22 @@
 services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - ./esdata:/usr/share/elasticsearch/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q 'green\|yellow'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
   app:
     build:
       context: .
@@ -27,6 +45,7 @@ services:
       - ARMADA_BRANCH_BNEID=${ARMADA_BRANCH_BNEID:-}
       - PORT=${PORT:-3001}
       - SENTRY_DSN=${SENTRY_DSN:-}
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
     volumes:
       - ./data:/app/data
     restart: unless-stopped

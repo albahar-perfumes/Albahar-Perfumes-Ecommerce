@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert'
 import { sanitizeSearchQuery } from '../../lib/search.js'
 
-describe('FTS5 input sanitizer', () => {
+describe('search input sanitizer', () => {
   it('strips asterisk * characters', () => {
     assert.strictEqual(sanitizeSearchQuery('oud*'), 'oud')
     assert.strictEqual(sanitizeSearchQuery('*oud'), 'oud')

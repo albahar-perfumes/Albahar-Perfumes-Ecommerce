@@ -10,6 +10,7 @@ import morgan from 'morgan'
 import rateLimit from 'express-rate-limit'
 import { initializeDb, closeDb, getDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
+import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { requireAdmin } from '../middleware/auth.js'
 import productRoutes from '../routes/products.js'
@@ -144,6 +145,8 @@ try {
   console.error('FATAL: Database initialization failed:', e)
   process.exit(1)
 }
+
+void initEsIndex().then(() => bulkIndexAll())
 
 const dataImgsDir = join(__dirname, '..', '..', 'data', 'imgs')
 try {

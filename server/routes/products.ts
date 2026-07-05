@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { sanitizeSearchQuery } from '../lib/search.js'
+import { searchProducts } from '../lib/elasticsearch.js'
 
 const router = Router()
 
@@ -9,7 +10,7 @@ function sanitizeProduct(p: Record<string, unknown>) {
   return { ...rest, in_stock: (stock as number) > 0 }
 }
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const { q, category, category_slug, min_price, max_price, sort, limit, offset } = req.query
   const db = getDb()
   let sql = 'SELECT * FROM products WHERE 1=1'
@@ -20,11 +21,20 @@ router.get('/', (req, res) => {
   if (q) {
     const sanitized = sanitizeSearchQuery(q as string)
     if (sanitized) {
-      const ftsCondition = ' AND id IN (SELECT rowid FROM products_fts WHERE products_fts MATCH ?)'
-      sql += ftsCondition
-      countSql += ftsCondition
-      params.push(sanitized)
-      countParams.push(sanitized)
+      const ids = await searchProducts(sanitized)
+      if (ids !== null) {
+        if (ids.length > 0) {
+          const placeholders = ids.map(() => '?').join(',')
+          const ftsCondition = ` AND id IN (${placeholders})`
+          sql += ftsCondition
+          countSql += ftsCondition
+          params.push(...ids)
+          countParams.push(...ids)
+        } else {
+          sql += ' AND 1=0'
+          countSql += ' AND 1=0'
+        }
+      }
     }
   }
 
