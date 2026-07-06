@@ -24,6 +24,8 @@ export function ProductsPage() {
   const [query, setQuery] = useState(searchParams.get('q') || '')
   const { suggestions, loading: suggestLoading, clear: clearSuggestions } = useSuggestions(query)
   const productsSearchRef = useRef<HTMLInputElement>(null)
+  const [queryFocused, setQueryFocused] = useState(false)
+  const blurTimer = useRef(0)
   const [showFilters, setShowFilters] = useState(false)
   const [displayCount, setDisplayCount] = useState(12)
   const PAGE_SIZE = 12
@@ -129,10 +131,12 @@ export function ProductsPage() {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onFocus={() => { clearTimeout(blurTimer.current); setQueryFocused(true) }}
+                  onBlur={() => { blurTimer.current = setTimeout(() => setQueryFocused(false), 200) }}
                   placeholder={i18n.t('Search...')}
                 />
               </label>
-              <SearchSuggestionsDropdown suggestions={suggestions} loading={suggestLoading} visible={query.length >= 2} locale={locale} onSelect={() => { clearSuggestions(); updateFilter('q', query) }} anchorRef={productsSearchRef} />
+              <SearchSuggestionsDropdown suggestions={suggestions} loading={suggestLoading} visible={queryFocused && query.length >= 2} locale={locale} onSelect={() => { clearSuggestions(); setQueryFocused(false); updateFilter('q', query) }} anchorRef={productsSearchRef} />
             </div>
           </form>
 

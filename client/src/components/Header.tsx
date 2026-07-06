@@ -221,7 +221,7 @@ export function Header() {
                   className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-3 rtl:pl-3 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary"
                   autoFocus
                 />
-                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} anchorRef={mobileSearchRef} />
+                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={menuOpen && searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} anchorRef={mobileSearchRef} />
               </div>
             </form>
           </div>
