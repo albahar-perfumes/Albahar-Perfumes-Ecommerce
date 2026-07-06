@@ -43,6 +43,7 @@ export function Header() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const mobileSearchRef = useRef<HTMLInputElement>(null)
   const blurTimeoutRef = useRef(0)
+  const menuRef = useRef<HTMLDivElement>(null)
   const { suggestions, loading, clear: clearSuggestions } = useSuggestions(searchQuery)
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
@@ -88,6 +89,25 @@ export function Header() {
   }, [searchOpen])
 
   useEffect(() => () => clearTimeout(blurTimeoutRef.current), [])
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      const target = e.target as Node
+      if (menuRef.current && !menuRef.current.contains(target)) {
+        setMenuOpen(false)
+      }
+      if (searchOpen && searchInputRef.current && !searchInputRef.current.contains(target)) {
+        const list = document.querySelector('[role="listbox"]')
+        if (list && !list.contains(target)) {
+          closeSearch()
+        } else if (!list) {
+          closeSearch()
+        }
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [searchOpen, menuOpen])
 
   const navLinks = useMemo(() => [
     { to: '/', label: i18n.t('Home') },
@@ -202,7 +222,7 @@ export function Header() {
         </div>
       </div>
 
-      <div id="mobile-nav" className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+      <div id="mobile-nav" ref={menuRef} className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
         <div className="overflow-hidden">
           <div className="border-t border-border bg-nav-bg">
             <div className="px-4 py-3">
