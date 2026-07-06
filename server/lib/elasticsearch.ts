@@ -127,10 +127,29 @@ export async function bulkIndexAll(): Promise<void> {
   }
 }
 
+let indexReady = false
+
+async function ensureIndex(): Promise<boolean> {
+  if (indexReady) return true
+  const c = getEsClient()
+  if (!c) return false
+  try {
+    const exists = await c.indices.exists({ index: INDEX })
+    if (exists) { indexReady = true; return true }
+    await initEsIndex()
+    await bulkIndexAll()
+    indexReady = true
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function searchProducts(q: string): Promise<number[] | null> {
   const c = getEsClient()
   if (!c) return null
   try {
+    await ensureIndex()
     const result = await c.search<{ id: number }>({
       index: INDEX,
       _source: ['id'],
@@ -154,6 +173,7 @@ export async function suggestProducts(q: string): Promise<Array<{ name_ar: strin
   const c = getEsClient()
   if (!c) return null
   try {
+    await ensureIndex()
     const result = await c.search<{ name_ar: string; name_en: string; slug: string }>({
       index: INDEX,
       _source: ['name_ar', 'name_en', 'slug'],
