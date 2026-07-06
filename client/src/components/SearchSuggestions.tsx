@@ -74,17 +74,20 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
 
   useEffect(() => {
     if (!visible || !anchorRef.current) return
+    const el = anchorRef.current
     function update() {
-      if (!anchorRef.current) return
-      const r = anchorRef.current.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
       setPos({ top: r.bottom + 4, left: r.left, width: r.width })
     }
     update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
     window.addEventListener('scroll', update, { passive: true })
     window.addEventListener('resize', update)
     return () => {
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
+      observer.disconnect()
     }
   }, [visible, anchorRef])
 
@@ -114,7 +117,7 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
   if (!visible || (suggestions.length === 0 && !loading)) return null
 
   return createPortal(
-    <ul role="listbox" className="fixed bg-surface border border-border rounded-md shadow-lg z-[100] max-h-64 overflow-y-auto" style={{ top: pos.top, left: pos.left, width: pos.width }}>
+    <ul role="listbox" className="fixed bg-surface border border-border rounded-md shadow-lg z-[100] max-h-64 overflow-y-auto" style={{ top: pos.top, left: pos.left, minWidth: Math.max(pos.width, 320) }}>
       {loading && suggestions.length === 0 && (
         <li className="px-4 py-3 text-sm text-ink-dim">{locale === 'ar' ? 'جاري البحث...' : 'Searching...'}</li>
       )}
