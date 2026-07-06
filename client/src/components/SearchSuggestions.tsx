@@ -13,10 +13,11 @@ export function useSuggestions(query: string) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [loading, setLoading] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(0)
 
   const fetchSuggestions = useCallback(async (q: string) => {
     if (abortRef.current) abortRef.current.abort()
-    if (q.trim().length < 2) { setSuggestions([]); return }
+    if (q.trim().length < 2) { setSuggestions([]); setLoading(false); return }
     const controller = new AbortController()
     abortRef.current = controller
     setLoading(true)
@@ -36,8 +37,16 @@ export function useSuggestions(query: string) {
   }, [])
 
   useEffect(() => {
-    fetchSuggestions(query)
-    return () => { abortRef.current?.abort() }
+    clearTimeout(timerRef.current)
+    if (query.trim().length < 2) { setSuggestions([]); setLoading(false); return }
+    setLoading(true)
+    timerRef.current = setTimeout(() => {
+      fetchSuggestions(query)
+    }, 500)
+    return () => {
+      clearTimeout(timerRef.current)
+      abortRef.current?.abort()
+    }
   }, [query, fetchSuggestions])
 
   const clear = useCallback(() => setSuggestions([]), [])
