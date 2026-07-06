@@ -67,7 +67,7 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
     if (!visible || !anchorRef.current) return
     function update() {
       const r = anchorRef.current!.getBoundingClientRect()
-      setPos({ top: r.bottom + window.scrollY + 4, left: r.left + window.scrollX, width: r.width })
+      setPos({ top: r.bottom + 4, left: r.left, width: r.width })
     }
     update()
     window.addEventListener('scroll', update, { passive: true })
