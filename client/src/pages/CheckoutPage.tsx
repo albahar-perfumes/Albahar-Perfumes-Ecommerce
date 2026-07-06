@@ -294,14 +294,34 @@ export function CheckoutPage() {
         />
       </div>
 
-      <Button
-        type="button"
-        className="w-full"
-        onClick={handlePay}
-        disabled={paying || loadingAddr}
-      >
-        {paying ? (i18n.t('Processing...')) : (guestMode && !user ? i18n.t('Continue') : i18n.t('Pay'))} {guestMode && !user ? '' : formatKWD(grandTotal)}
-      </Button>
+      <div className="hidden md:block">
+        <Button
+          type="button"
+          className="w-full min-h-[48px]"
+          onClick={handlePay}
+          disabled={paying || loadingAddr}
+        >
+          {paying ? (i18n.t('Processing...')) : (guestMode && !user ? i18n.t('Continue') : i18n.t('Pay'))} {guestMode && !user ? '' : formatKWD(grandTotal)}
+        </Button>
+      </div>
+
+      <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 ${(paying || loadingAddr) ? 'opacity-60' : ''}`}>
+        <div className="flex items-center gap-3">
+          <div className="flex-1">
+            <span className="text-xs text-ink-dim">{i18n.t('Total')}</span>
+            <p className="text-primary font-bold text-lg leading-tight">{formatKWD(grandTotal)}</p>
+          </div>
+          <Button
+            type="button"
+            onClick={handlePay}
+            disabled={paying || loadingAddr}
+            className="min-h-[48px]"
+          >
+            {paying ? (i18n.t('Processing...')) : (guestMode && !user ? i18n.t('Continue') : i18n.t('Pay'))}
+          </Button>
+        </div>
+      </div>
+      <div className="md:hidden h-16" />
     </div>
   )
 }
