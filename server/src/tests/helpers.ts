@@ -182,6 +182,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   })
 
   const productRoutes = await import('../../routes/products.js')
+  const searchRoutes = await import('../../routes/search.js')
   const categoryRoutes = await import('../../routes/categories.js')
   const authRoutes = await import('../../routes/auth.js')
   const orderRoutes = await import('../../routes/orders.js')
@@ -204,6 +205,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   const def = (m: any) => m.default || m
 
   app.use('/api/products', def(productRoutes))
+  app.use('/api', def(searchRoutes))
   app.use('/api/categories', def(categoryRoutes))
   app.use('/api/auth', def(authRoutes))
   app.use('/api/orders', def(orderRoutes))

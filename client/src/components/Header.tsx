@@ -9,6 +9,7 @@ import { ThemeToggle } from './ThemeToggle'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { i18n } from '@lingui/core'
+import { useSuggestions, SearchSuggestionsDropdown } from './SearchSuggestions'
 
 function SearchIcon() {
   return (
@@ -41,6 +42,7 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const blurTimeoutRef = useRef(0)
+  const { suggestions, loading, clear: clearSuggestions } = useSuggestions(searchQuery)
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
 
@@ -54,9 +56,17 @@ export function Header() {
     }
   }
 
+  function handleSearchResult() {
+    setSearchQuery('')
+    setSearchOpen(false)
+    setMenuOpen(false)
+    clearSuggestions()
+  }
+
   function closeSearch() {
     setSearchOpen(false)
     setSearchQuery('')
+    clearSuggestions()
   }
 
   useEffect(() => {
@@ -113,17 +123,18 @@ export function Header() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => clearTimeout(blurTimeoutRef.current)}
-                  onBlur={() => { blurTimeoutRef.current = setTimeout(closeSearch, 100) }}
+                  onBlur={() => { blurTimeoutRef.current = setTimeout(closeSearch, 200) }}
                   onKeyDown={(e) => { if (e.key === 'Escape') closeSearch() }}
                   placeholder={i18n.t('Search products...')}
                   aria-label={i18n.t('Search products...')}
                   className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-10 rtl:pl-10 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary transition-colors"
                 />
                 {searchQuery && (
-                  <button type="button" onClick={() => setSearchQuery('')} className="absolute ltr:right-3 rtl:left-3 top-1/2 -translate-y-1/2 text-ink-dim hover:text-ink transition-colors" aria-label={i18n.t('Clear')}>
+                  <button type="button" onClick={() => { setSearchQuery(''); clearSuggestions() }} className="absolute ltr:right-3 rtl:left-3 top-1/2 -translate-y-1/2 text-ink-dim hover:text-ink transition-colors" aria-label={i18n.t('Clear')}>
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 )}
+                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchOpen && searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} />
               </form>
             </div>
             {!searchOpen && (
@@ -208,6 +219,7 @@ export function Header() {
                   className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-3 rtl:pl-3 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary"
                   autoFocus
                 />
+                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} />
               </div>
             </form>
           </div>

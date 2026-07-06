@@ -9,6 +9,7 @@ import { Input } from '../components/Input'
 import { Button } from '../components/Button'
 import { Seo } from '../components/Seo'
 import { PageState } from '../components/PageState'
+import { useSuggestions, SearchSuggestionsDropdown } from '../components/SearchSuggestions'
 import { i18n } from '@lingui/core'
 
 export function ProductsPage() {
@@ -21,6 +22,7 @@ export function ProductsPage() {
   const [error, setError] = useState('')
   const [categoryError, setCategoryError] = useState('')
   const [query, setQuery] = useState(searchParams.get('q') || '')
+  const { suggestions, loading: suggestLoading, clear: clearSuggestions } = useSuggestions(query)
   const [showFilters, setShowFilters] = useState(false)
   const [displayCount, setDisplayCount] = useState(12)
   const PAGE_SIZE = 12
@@ -117,16 +119,19 @@ export function ProductsPage() {
       <div className="flex flex-col md:flex-row gap-8">
         <aside className={`${showFilters ? 'block' : 'hidden'} md:block w-full md:w-64 shrink-0 space-y-6`}>
           <form onSubmit={handleSearch}>
-            <label htmlFor="products-search">
-              <span className="sr-only">{i18n.t('Search...')}</span>
-              <Input
-                id="products-search"
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={i18n.t('Search...')}
-              />
-            </label>
+            <div className="relative">
+              <label htmlFor="products-search">
+                <span className="sr-only">{i18n.t('Search...')}</span>
+                <Input
+                  id="products-search"
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={i18n.t('Search...')}
+                />
+              </label>
+              <SearchSuggestionsDropdown suggestions={suggestions} loading={suggestLoading} visible={query.length >= 2} locale={locale} onSelect={() => { clearSuggestions(); updateFilter('q', query) }} />
+            </div>
           </form>
 
           <div>

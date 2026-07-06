@@ -14,6 +14,7 @@ import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { requireAdmin } from '../middleware/auth.js'
 import productRoutes from '../routes/products.js'
+import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
 import authRoutes from '../routes/auth.js'
 import orderRoutes from '../routes/orders.js'
@@ -173,6 +174,7 @@ app.get('/api/health', (_req, res) => {
 })
 
 app.use('/api/products', productRoutes)
+app.use('/api', searchRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/orders', orderRoutes)

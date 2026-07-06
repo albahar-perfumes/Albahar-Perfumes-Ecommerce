@@ -149,3 +149,26 @@ export async function searchProducts(q: string): Promise<number[] | null> {
     return null
   }
 }
+
+export async function suggestProducts(q: string): Promise<Array<{ name_ar: string; name_en: string; slug: string }> | null> {
+  const c = getEsClient()
+  if (!c) return null
+  try {
+    const result = await c.search<{ name_ar: string; name_en: string; slug: string }>({
+      index: INDEX,
+      _source: ['name_ar', 'name_en', 'slug'],
+      size: 8,
+      query: {
+        multi_match: {
+          query: q,
+          fields: ['name_ar', 'name_en'],
+          type: 'phrase_prefix',
+        },
+      },
+    })
+    return result.hits.hits.map((h) => h._source!)
+  } catch (err) {
+    console.warn('Elasticsearch: suggest failed:', (err as Error).message)
+    return null
+  }
+}
