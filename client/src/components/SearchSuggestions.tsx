@@ -75,7 +75,8 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
   useEffect(() => {
     if (!visible || !anchorRef.current) return
     function update() {
-      const r = anchorRef.current!.getBoundingClientRect()
+      if (!anchorRef.current) return
+      const r = anchorRef.current.getBoundingClientRect()
       setPos({ top: r.bottom + 4, left: r.left, width: r.width })
     }
     update()
@@ -85,7 +86,7 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
     }
-  }, [visible, anchorRef, suggestions, loading])
+  }, [visible, anchorRef])
 
   useEffect(() => {
     if (!visible) { setActiveIndex(-1); return }
