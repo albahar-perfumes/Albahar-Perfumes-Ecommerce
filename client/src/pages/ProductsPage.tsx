@@ -227,7 +227,7 @@ export function ProductsPage() {
 
         <div className="flex-1">
           <PageState loading={loading} error={error} empty={!loading && !error && products.length === 0} emptyMessage={i18n.t('No products found')}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
               {(products ?? []).slice(0, displayCount).map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
