@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getProducts, getCategories } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
@@ -23,6 +23,7 @@ export function ProductsPage() {
   const [categoryError, setCategoryError] = useState('')
   const [query, setQuery] = useState(searchParams.get('q') || '')
   const { suggestions, loading: suggestLoading, clear: clearSuggestions } = useSuggestions(query)
+  const productsSearchRef = useRef<HTMLInputElement>(null)
   const [showFilters, setShowFilters] = useState(false)
   const [displayCount, setDisplayCount] = useState(12)
   const PAGE_SIZE = 12
@@ -123,6 +124,7 @@ export function ProductsPage() {
               <label htmlFor="products-search">
                 <span className="sr-only">{i18n.t('Search...')}</span>
                 <Input
+                  ref={productsSearchRef}
                   id="products-search"
                   type="text"
                   value={query}
@@ -130,7 +132,7 @@ export function ProductsPage() {
                   placeholder={i18n.t('Search...')}
                 />
               </label>
-              <SearchSuggestionsDropdown suggestions={suggestions} loading={suggestLoading} visible={query.length >= 2} locale={locale} onSelect={() => { clearSuggestions(); updateFilter('q', query) }} />
+              <SearchSuggestionsDropdown suggestions={suggestions} loading={suggestLoading} visible={query.length >= 2} locale={locale} onSelect={() => { clearSuggestions(); updateFilter('q', query) }} anchorRef={productsSearchRef} />
             </div>
           </form>
 

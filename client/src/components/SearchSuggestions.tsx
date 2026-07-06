@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { getTokenFromStorage } from '../lib/api/core'
 
@@ -50,17 +51,32 @@ interface SearchSuggestionsDropdownProps {
   visible: boolean
   locale: string
   onSelect: () => void
-  inputRef?: React.RefObject<HTMLInputElement | null>
+  anchorRef: React.RefObject<HTMLInputElement | null>
 }
 
-export function SearchSuggestionsDropdown({ suggestions, loading, visible, locale, onSelect, inputRef }: SearchSuggestionsDropdownProps) {
+export function SearchSuggestionsDropdown({ suggestions, loading, visible, locale, onSelect, anchorRef }: SearchSuggestionsDropdownProps) {
   const navigate = useNavigate()
-  const listRef = useRef<HTMLUListElement>(null)
+  const [pos, setPos] = useState({ top: 0, left: 0, width: 0 })
   const [activeIndex, setActiveIndex] = useState(-1)
 
   useEffect(() => {
     setActiveIndex(-1)
   }, [suggestions])
+
+  useEffect(() => {
+    if (!visible || !anchorRef.current) return
+    function update() {
+      const r = anchorRef.current!.getBoundingClientRect()
+      setPos({ top: r.bottom + window.scrollY + 4, left: r.left + window.scrollX, width: r.width })
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [visible, anchorRef, suggestions, loading])
 
   useEffect(() => {
     if (!visible) { setActiveIndex(-1); return }
@@ -78,17 +94,17 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onSelect()
-        inputRef?.current?.blur()
+        anchorRef.current?.blur()
       }
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [visible, activeIndex, suggestions, navigate, onSelect, inputRef])
+  }, [visible, activeIndex, suggestions, navigate, onSelect, anchorRef])
 
   if (!visible || (suggestions.length === 0 && !loading)) return null
 
-  return (
-    <ul ref={listRef} role="listbox" className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border rounded-md shadow-lg z-50 max-h-64 overflow-y-auto">
+  return createPortal(
+    <ul role="listbox" className="fixed bg-surface border border-border rounded-md shadow-lg z-[100] max-h-64 overflow-y-auto" style={{ top: pos.top, left: pos.left, width: pos.width }}>
       {loading && suggestions.length === 0 && (
         <li className="px-4 py-3 text-sm text-ink-dim">{locale === 'ar' ? 'جاري البحث...' : 'Searching...'}</li>
       )}
@@ -106,6 +122,7 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
           </span>
         </li>
       ))}
-    </ul>
+    </ul>,
+    document.body,
   )
 }

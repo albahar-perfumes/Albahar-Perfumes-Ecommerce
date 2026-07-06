@@ -41,6 +41,7 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const mobileSearchRef = useRef<HTMLInputElement>(null)
   const blurTimeoutRef = useRef(0)
   const { suggestions, loading, clear: clearSuggestions } = useSuggestions(searchQuery)
 
@@ -112,7 +113,7 @@ export function Header() {
           </Link>
 
           <div className="hidden md:flex items-center ltr:ml-4 rtl:mr-4">
-              <div className={`overflow-x-hidden overflow-y-visible transition-[max-width,opacity] duration-300 ease-in-out ${searchOpen ? 'max-w-xs sm:max-w-sm opacity-100 w-full' : 'max-w-0 opacity-0'}`}>
+              <div className={`overflow-hidden transition-[max-width,opacity] duration-300 ease-in-out ${searchOpen ? 'max-w-xs sm:max-w-sm opacity-100 w-full' : 'max-w-0 opacity-0'}`}>
               <form onSubmit={handleSearch} className="relative w-full">
                 <div className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
                   <SearchIcon />
@@ -134,7 +135,7 @@ export function Header() {
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 )}
-                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchOpen && searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} />
+                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchOpen && searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} anchorRef={searchInputRef} />
               </form>
             </div>
             {!searchOpen && (
@@ -211,6 +212,7 @@ export function Header() {
                     <SearchIcon />
                   </div>
                   <input
+                    ref={mobileSearchRef}
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -219,7 +221,7 @@ export function Header() {
                   className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-3 rtl:pl-3 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary"
                   autoFocus
                 />
-                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} />
+                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} anchorRef={mobileSearchRef} />
               </div>
             </form>
           </div>
