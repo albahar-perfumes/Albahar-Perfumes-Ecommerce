@@ -132,7 +132,10 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
           className={`flex items-center gap-3 px-4 py-2.5 text-sm cursor-pointer border-b border-border last:border-b-0 ${i === activeIndex ? 'bg-primary/10 text-primary' : 'text-ink hover:bg-surface-alt'}`}
         >
           {s.image && (
-            <img src={`/imgs/${s.image}`} alt="" className="w-10 h-10 rounded object-cover shrink-0 bg-surface-alt" loading="lazy" />
+            <picture>
+              <source srcSet={`/imgs/${s.image.replace(/\.[^.]+$/, '')}.webp?w=80`} type="image/webp" width="40" height="40" />
+              <img src={`/imgs/${s.image}`} alt="" className="w-10 h-10 rounded object-cover shrink-0 bg-surface-alt" loading="lazy" width="40" height="40" />
+            </picture>
           )}
           <div className="min-w-0 flex-1">
             <span className="block truncate" dir={locale === 'ar' ? 'rtl' : 'ltr'}>

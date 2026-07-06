@@ -1,4 +1,4 @@
-import { getFirstImage } from '../lib/images'
+import { getFirstImage, getProductImages } from '../lib/images'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
@@ -7,12 +7,15 @@ interface ProductImageProps {
   alt: string
   className?: string
   soldOut?: boolean
+  width?: number
+  height?: number
 }
 
-export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut }: ProductImageProps) {
+export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut, width = 400, height = 500 }: ProductImageProps) {
   useLingui()
   const imageSrc = getFirstImage(images)
-  if (!imageSrc) {
+  const base = getProductImages(images)[0]?.replace('/imgs/', '')?.split('.')[0] ?? ''
+  if (!imageSrc || !base) {
     return (
       <div className="w-full h-full bg-surface flex items-center justify-center p-4 relative" role="img" aria-label={alt}>
         <div className="text-center">
@@ -27,7 +30,11 @@ export function ProductImage({ images, alt, className = 'w-full h-full object-co
   }
   return (
     <div className="relative w-full h-full">
-      <img src={imageSrc} alt={alt} className={className} loading="lazy" />
+      <picture>
+        <source srcSet={`/imgs/${base}.webp?w=${width * 2}`} media={`(min-width: 768px)`} type="image/webp" width={width} height={height} />
+        <source srcSet={`/imgs/${base}.webp?w=${width}`} type="image/webp" width={width} height={height} />
+        <img src={imageSrc} alt={alt} className={className} loading="lazy" width={width} height={height} />
+      </picture>
       {soldOut && (
         <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
           <span className="bg-black/60 text-white text-[10px] font-bold tracking-[0.15em] px-3 py-1 rounded-full select-none uppercase">

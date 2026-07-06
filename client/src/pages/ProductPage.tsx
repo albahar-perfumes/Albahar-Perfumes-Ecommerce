@@ -119,7 +119,11 @@ export function ProductPage() {
           <div className="aspect-square bg-surface rounded-md overflow-hidden mb-3">
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
-                <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="1000" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                <picture>
+                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=1600`} media="(min-width: 768px)" type="image/webp" width="800" height="1000" />
+                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=800`} type="image/webp" width="800" height="1000" />
+                  <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="1000" fetchPriority="high" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                </picture>
                 {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
                     <span className="bg-black/60 text-white text-[10px] font-bold tracking-[0.15em] px-3 py-1 rounded-full select-none uppercase">
@@ -146,7 +150,10 @@ export function ProductPage() {
                   onClick={() => setSelectedImage(i)}
                   className={`w-16 h-16 rounded overflow-hidden border-2 ${i === selectedImage ? 'border-primary' : 'border-transparent'}`}
                 >
-                  <img src={img} alt="" className="w-full h-full object-cover" width="64" height="64" loading="lazy" />
+                  <picture>
+                    <source srcSet={`/imgs/${img.replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=128`} type="image/webp" width="64" height="64" />
+                    <img src={img} alt="" className="w-full h-full object-cover" width="64" height="64" loading="lazy" />
+                  </picture>
                 </button>
               ))}
             </div>

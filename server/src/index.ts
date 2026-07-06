@@ -1,7 +1,7 @@
 import './env.js'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, existsSync } from 'node:fs'
 import * as Sentry from '@sentry/node'
 import express from 'express'
 import cors from 'cors'
@@ -156,6 +156,32 @@ try {
   console.error('FATAL: Cannot create data/imgs directory:', e)
   process.exit(1)
 }
+import sharp from 'sharp'
+app.get('/imgs/:name.webp', async (req, res) => {
+  const base = String(req.params.name)
+  for (const ext of ['.webp', '.jpg', '.jpeg', '.png']) {
+    const origPath = join(dataImgsDir, base + ext)
+    if (!existsSync(origPath)) continue
+    if (ext === '.webp') {
+      res.sendFile(origPath)
+      return
+    }
+    const etag = `W/"wp-${base}-${req.query.w || '0'}"`
+    if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
+    try {
+      const w = parseInt(req.query.w as string) || 0
+      const pipeline = sharp(origPath).webp({ quality: 80 })
+      if (w > 0) pipeline.resize(w)
+      res.setHeader('Content-Type', 'image/webp')
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+      res.setHeader('ETag', etag)
+      pipeline.pipe(res)
+      return
+    } catch { break }
+  }
+  res.status(404).end()
+})
+
 app.use('/imgs', express.static(dataImgsDir))
 
 const publicDir = join(__dirname, '..', 'public')
