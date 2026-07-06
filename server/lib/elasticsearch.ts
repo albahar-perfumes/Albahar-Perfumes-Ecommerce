@@ -75,6 +75,7 @@ export function indexProduct(product: Record<string, unknown>): void {
     featured: product.featured ? true : false,
     sku: product.sku,
     slug: product.slug,
+    images: product.images,
   }
   void c.index({ index: INDEX, id, body }).catch((err) => console.warn('Elasticsearch: index doc failed:', (err as Error).message))
 }
@@ -113,6 +114,7 @@ export async function bulkIndexAll(): Promise<void> {
         featured: p.featured ? true : false,
         sku: p.sku,
         slug: p.slug,
+        images: p.images,
       },
     ])
 
@@ -169,14 +171,14 @@ export async function searchProducts(q: string): Promise<number[] | null> {
   }
 }
 
-export async function suggestProducts(q: string): Promise<Array<{ name_ar: string; name_en: string; slug: string }> | null> {
+export async function suggestProducts(q: string): Promise<Array<{ name_ar: string; name_en: string; slug: string; price: number; image: string | null }> | null> {
   const c = getEsClient()
   if (!c) return null
   try {
     await ensureIndex()
-    const result = await c.search<{ name_ar: string; name_en: string; slug: string }>({
+    const result = await c.search<{ name_ar: string; name_en: string; slug: string; price: number; images: string }>({
       index: INDEX,
-      _source: ['name_ar', 'name_en', 'slug'],
+      _source: ['name_ar', 'name_en', 'slug', 'price', 'images'],
       size: 8,
       query: {
         multi_match: {
@@ -186,7 +188,14 @@ export async function suggestProducts(q: string): Promise<Array<{ name_ar: strin
         },
       },
     })
-    return result.hits.hits.map((h) => h._source!)
+    return result.hits.hits.map((h) => {
+      const s = h._source!
+      let image: string | null = null
+      if (s.images) {
+        try { const arr = JSON.parse(s.images) as string[]; if (arr.length > 0) image = arr[0] } catch {}
+      }
+      return { name_ar: s.name_ar, name_en: s.name_en, slug: s.slug, price: s.price, image }
+    })
   } catch (err) {
     console.warn('Elasticsearch: suggest failed:', (err as Error).message)
     return null

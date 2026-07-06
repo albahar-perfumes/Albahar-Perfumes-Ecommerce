@@ -7,6 +7,8 @@ interface Suggestion {
   name_ar: string
   name_en: string
   slug: string
+  price: number
+  image: string | null
 }
 
 export function useSuggestions(query: string) {
@@ -127,11 +129,17 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
           aria-selected={i === activeIndex}
           onMouseDown={(e) => { e.preventDefault(); navigate(`/products/${s.slug}`); onSelect() }}
           onMouseEnter={() => setActiveIndex(i)}
-          className={`px-4 py-2.5 text-sm cursor-pointer border-b border-border last:border-b-0 ${i === activeIndex ? 'bg-primary/10 text-primary' : 'text-ink hover:bg-surface-alt'}`}
+          className={`flex items-center gap-3 px-4 py-2.5 text-sm cursor-pointer border-b border-border last:border-b-0 ${i === activeIndex ? 'bg-primary/10 text-primary' : 'text-ink hover:bg-surface-alt'}`}
         >
-          <span className="block truncate" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
-            {locale === 'ar' ? s.name_ar : s.name_en}
-          </span>
+          {s.image && (
+            <img src={`/imgs/${s.image}`} alt="" className="w-10 h-10 rounded object-cover shrink-0 bg-surface-alt" loading="lazy" />
+          )}
+          <div className="min-w-0 flex-1">
+            <span className="block truncate" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+              {locale === 'ar' ? s.name_ar : s.name_en}
+            </span>
+            <span className="text-ink-dim text-xs">{s.price.toFixed(3)} KWD</span>
+          </div>
         </li>
       ))}
     </ul>,
