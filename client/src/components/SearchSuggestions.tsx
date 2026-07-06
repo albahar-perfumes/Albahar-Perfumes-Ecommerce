@@ -76,11 +76,9 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
         navigate(`/products/${suggestions[activeIndex].slug}`)
         onSelect()
       } else if (e.key === 'Escape') {
+        e.preventDefault()
         onSelect()
         inputRef?.current?.blur()
-      }
-      if (e.key === 'Enter' || e.key === 'Escape') {
-        e.preventDefault()
       }
     }
     document.addEventListener('keydown', handleKey)
