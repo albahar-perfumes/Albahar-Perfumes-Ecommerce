@@ -91,6 +91,22 @@ export function Header() {
   useEffect(() => () => clearTimeout(blurTimeoutRef.current), [])
 
   useEffect(() => {
+    let wasMobile = window.innerWidth < 768
+    function handleResize() {
+      const nowMobile = window.innerWidth < 768
+      if (wasMobile !== nowMobile) {
+        setMenuOpen(false)
+        setSearchOpen(false)
+        setSearchQuery('')
+        clearSuggestions()
+        wasMobile = nowMobile
+      }
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [clearSuggestions])
+
+  useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       const target = e.target as Node
       if (menuRef.current && !menuRef.current.contains(target)) {
