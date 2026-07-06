@@ -17,7 +17,7 @@ export function ProductSection({ title, products, linkTo, max = 4, loading }: Pr
   if (loading && products.length === 0) return (
     <section className="max-w-7xl mx-auto px-4 py-12">
       <h2 className="text-3xl font-medium font-display mb-6">{title}</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
         {Array.from({ length: max }).map((_, i) => (
           <div key={i} className="bg-surface rounded-md p-6 animate-pulse">
             <div className="aspect-square bg-surface-raised rounded mb-3" />
@@ -38,7 +38,7 @@ export function ProductSection({ title, products, linkTo, max = 4, loading }: Pr
   return (
     <section className="max-w-7xl mx-auto px-4 py-12">
       <h2 className="text-3xl font-medium font-display mb-6">{title}</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
         {displayed.map((product, i) => (
           <div key={product.id} className="animate-fade-in-up" style={{ animationDelay: `${i * 80}ms`, animationFillMode: 'backwards' }}>
             <ProductCard product={product} />
