@@ -74,14 +74,15 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
 
   useEffect(() => {
     if (!visible || !anchorRef.current) return
-    const el = anchorRef.current
+    const el = anchorRef
     function update() {
-      const r = el.getBoundingClientRect()
+      if (!el.current) return
+      const r = el.current.getBoundingClientRect()
       setPos({ top: r.bottom + 4, left: r.left, width: r.width })
     }
     update()
     const observer = new ResizeObserver(update)
-    observer.observe(el)
+    if (el.current) observer.observe(el.current)
     window.addEventListener('resize', update)
     return () => {
       window.removeEventListener('resize', update)
