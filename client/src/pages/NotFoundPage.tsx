@@ -12,7 +12,7 @@ export function NotFoundPage() {
       <div className="text-7xl font-light font-display text-ink-dim mb-4">404</div>
       <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Page Not Found')}</h1>
       <p className="text-ink-dim mb-8">{i18n.t('The page you\'re looking for doesn\'t exist.')}</p>
-      <Link to="/" className="bg-primary text-white px-8 py-3 rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out inline-block">
+      <Link to="/" className="bg-[var(--color-primary-button)] text-white px-8 py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block">
         {i18n.t('Go Home')}
       </Link>
     </div>

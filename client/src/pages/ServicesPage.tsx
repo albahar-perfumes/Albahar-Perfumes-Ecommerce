@@ -54,7 +54,7 @@ export function ServicesPage() {
                   {locale === 'ar' ? service.description_ar : service.description_en}
                 </p>
                 <p className="text-primary font-bold text-lg mb-4">{formatKWD(service.price)}</p>
-                <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); addItem(service) }} className="inline-block px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out text-sm cursor-pointer">{i18n.t('Add to Cart')}</button>
+                <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); addItem(service) }} className="inline-block px-4 py-2 bg-[var(--color-primary-button)] text-white rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out text-sm cursor-pointer">{i18n.t('Add to Cart')}</button>
               </div>
             </Link>
           ))}

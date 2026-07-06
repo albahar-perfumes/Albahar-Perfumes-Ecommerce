@@ -22,7 +22,7 @@ export function CartPage() {
         <p className="text-ink-dim mb-8">{i18n.t('Discover our collection of premium oud, bakhoor, and musk oils.')}</p>
         <Link
           to="/products"
-          className="inline-block bg-primary text-white px-8 py-3 rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-150 ease-out"
+          className="inline-block bg-[var(--color-primary-button)] text-white px-8 py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-150 ease-out"
         >
           {i18n.t('Browse Products')}
         </Link>

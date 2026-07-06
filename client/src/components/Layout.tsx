@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async'
 import { Header } from './Header'
 import { Footer } from './Footer'
 import { WhatsAppButton } from './WhatsAppButton'
+import { BackToTop } from './BackToTop'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
@@ -13,7 +14,7 @@ export function Layout() {
       <Helmet>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Helmet>
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[var(--color-primary-button)] focus:text-white focus:rounded">
         {i18n.t('Skip to content')}
       </a>
       <Header />
@@ -23,6 +24,7 @@ export function Layout() {
       </main>
       <Footer />
       <WhatsAppButton />
+      <BackToTop />
     </div>
   )
 }
