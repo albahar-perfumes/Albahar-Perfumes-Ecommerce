@@ -112,7 +112,7 @@ export function Header() {
           </Link>
 
           <div className="hidden md:flex items-center ltr:ml-4 rtl:mr-4">
-              <div className={`overflow-hidden transition-[max-width,opacity] duration-300 ease-in-out ${searchOpen ? 'max-w-xs sm:max-w-sm opacity-100 w-full' : 'max-w-0 opacity-0'}`}>
+              <div className={`overflow-x-hidden overflow-y-visible transition-[max-width,opacity] duration-300 ease-in-out ${searchOpen ? 'max-w-xs sm:max-w-sm opacity-100 w-full' : 'max-w-0 opacity-0'}`}>
               <form onSubmit={handleSearch} className="relative w-full">
                 <div className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
                   <SearchIcon />
