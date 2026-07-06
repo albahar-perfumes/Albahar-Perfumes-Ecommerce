@@ -116,7 +116,7 @@ export function ProductPage() {
       />
       <div className="grid md:grid-cols-2 gap-8">
         <div>
-          <div className="aspect-square bg-surface rounded-md overflow-hidden mb-3">
+          <div className="aspect-square md:aspect-auto max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3">
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
                 <picture>
@@ -206,10 +206,13 @@ export function ProductPage() {
               </div>
             </div>
           )}
-          <div className="text-ink leading-relaxed mb-6 whitespace-pre-line break-words">
-            {locale === 'ar' ? product.description_ar : product.description_en}
+          <div className="mb-6">
+            <details className="md:block" open>
+              <summary className="md:hidden text-sm font-semibold text-primary cursor-pointer py-1 select-none">{i18n.t('Description')}</summary>
+              <div className="text-ink leading-relaxed whitespace-pre-line break-words mt-2">{locale === 'ar' ? product.description_ar : product.description_en}</div>
+            </details>
           </div>
-          <div className="flex flex-wrap items-center gap-3 mb-6">
+          <div className="hidden md:flex flex-wrap items-center gap-3 mb-6">
             <div className={`flex items-center border border-border rounded-lg overflow-hidden ${!product.in_stock ? 'opacity-40' : ''}`}>
               <button
                 type="button"
@@ -248,6 +251,19 @@ export function ProductPage() {
             </Button>
             )}
           </div>
+
+          <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
+            <p className="text-primary font-bold text-lg shrink-0 min-w-[80px]">{formatKWD(displayPrice)}</p>
+            <div className="flex items-center border border-border rounded-lg overflow-hidden">
+              <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="px-2 py-2 text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
+              <span className="px-2 py-2 min-w-[32px] text-center font-medium text-sm">{quantity}</span>
+              <button type="button" onClick={() => setQuantity(q => q + 1)} className="px-2 py-2 text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Increase quantity')}>+</button>
+            </div>
+            <Button type="button" onClick={handleAddToCart} className={`flex-1 ${justAdded ? '!bg-success !text-white border-success animate-cart-bounce' : ''}`}>
+              {justAdded ? i18n.t('Added!') : i18n.t('Add to Cart')}
+            </Button>
+          </div>
+          <div className="md:hidden h-16" />
           {justAdded && (
             <p className="text-sm text-success mb-4 animate-fade-in">
               {i18n.t('Added to cart')}
