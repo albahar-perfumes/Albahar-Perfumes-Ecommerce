@@ -48,7 +48,7 @@ export function WhyChooseUs() {
   }, [])
 
   return (
-    <section ref={sectionRef} className="bg-primary text-white py-24">
+    <section ref={sectionRef} className="bg-primary text-white py-12 sm:py-20">
       <div className="max-w-6xl mx-auto px-4">
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-light font-display text-center mb-20 tracking-[-0.02em]">
           {i18n.t('Why Choose {brand}?', { brand: ALBAHAR_BRAND })}

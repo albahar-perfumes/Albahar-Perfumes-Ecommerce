@@ -28,7 +28,7 @@ export function InstagramFeed() {
   }, [])
 
   if (loading) return (
-    <section className="py-16 px-4 max-w-7xl mx-auto">
+    <section className="py-12 sm:py-20 px-4 max-w-7xl mx-auto">
       <div className="flex items-center justify-center gap-2 mb-8">
         <InstagramIcon className="text-ink-dim" />
         <h2 className="text-2xl font-semibold font-display text-center">
@@ -44,7 +44,7 @@ export function InstagramFeed() {
   )
 
   return (
-    <section className="py-16 px-4 max-w-7xl mx-auto">
+    <section className="py-12 sm:py-20 px-4 max-w-7xl mx-auto">
       <div className="flex items-center justify-center gap-2 mb-8">
         <InstagramIcon className="text-ink-dim" />
         <h2 className="text-2xl font-semibold font-display text-center">

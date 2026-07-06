@@ -48,7 +48,7 @@ export function FAQ() {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
 
   return (
-    <section className="max-w-3xl mx-auto px-4 py-16">
+    <section className="max-w-3xl mx-auto px-4 py-12 sm:py-20">
       <h2 className="text-2xl font-semibold font-display text-center mb-10">{i18n.t('FAQ')}</h2>
       <div className="space-y-2">
         {faqs.map((faq, i) => (

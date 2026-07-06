@@ -62,7 +62,7 @@ export function HomePage() {
           <img
             src="/imgs/hero-main-new.jpg"
             alt=""
-            className="w-full aspect-[4/5] md:h-auto md:aspect-[1920/750] object-cover animate-hero-zoom will-change-transform"
+            className="w-full aspect-[4/5] max-h-[70vh] md:max-h-none md:h-auto md:aspect-[1920/750] object-cover animate-hero-zoom will-change-transform"
             loading="eager"
             fetchPriority="high"
             width="1920"
@@ -75,7 +75,7 @@ export function HomePage() {
             <p className="font-body text-sm md:text-lg font-medium text-white/85 tracking-[0.06em] uppercase mb-6 md:mb-10">{i18n.t('Luxury in Every Drop')}</p>
             <Link
               to="/products"
-              className="bg-primary text-white px-6 py-2 md:px-8 md:py-3 rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out inline-block text-sm md:text-base"
+              className="bg-[var(--color-primary-button)] text-white px-6 py-2 md:px-8 md:py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block text-sm md:text-base"
             >
               {i18n.t('Shop Now')}
             </Link>

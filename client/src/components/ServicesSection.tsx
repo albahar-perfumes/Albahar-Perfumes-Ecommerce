@@ -11,7 +11,7 @@ export function ServicesSection() {
         <img
           src="/imgs/banner-musk.jpg"
           alt={i18n.t('Perfume compliance services banner')}
-          className="w-full h-[300px] md:h-[400px] lg:h-[550px] object-cover"
+          className="w-full h-[250px] sm:h-[350px] md:h-[400px] lg:h-[550px] object-cover"
           loading="lazy"
         />
       </picture>
@@ -25,7 +25,7 @@ export function ServicesSection() {
           </p>
           <Link
             to="/services"
-            className="inline-block bg-primary text-white px-8 py-[14px] rounded-md hover:bg-primary-hover active:scale-[0.98] transition-colors transition-transform duration-200 ease-out"
+            className="inline-block bg-[var(--color-primary-button)] text-white px-8 py-[14px] rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out"
           >
             {i18n.t('Explore Compliance Services')}
           </Link>

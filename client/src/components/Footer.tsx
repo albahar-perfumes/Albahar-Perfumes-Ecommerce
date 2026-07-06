@@ -8,7 +8,7 @@ export function Footer() {
   useLingui()
   return (
     <footer className="border-t border-border mt-auto bg-nav-bg">
-      <div className="max-w-7xl mx-auto px-4 py-12">
+      <div className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
         <div className="grid md:grid-cols-4 gap-8 min-w-0">
           <div>
             <picture>

@@ -109,7 +109,7 @@ export function CustomerReviews() {
 
   return (
     <PageState loading={loading}>
-      <section className="max-w-7xl mx-auto px-4 py-20">
+      <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
         <h2 className="text-2xl font-semibold font-display text-center mb-16">
           {i18n.t('What Our Customers Say')}
         </h2>

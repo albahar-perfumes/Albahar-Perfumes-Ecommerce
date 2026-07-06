@@ -15,7 +15,7 @@ interface ProductSectionProps {
 export function ProductSection({ title, products, linkTo, max = 4, loading }: ProductSectionProps) {
   useLingui()
   if (loading && products.length === 0) return (
-    <section className="max-w-7xl mx-auto px-4 py-12">
+    <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
       <h2 className="text-3xl font-medium font-display mb-6">{title}</h2>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
         {Array.from({ length: max }).map((_, i) => (
@@ -29,14 +29,14 @@ export function ProductSection({ title, products, linkTo, max = 4, loading }: Pr
     </section>
   )
   if (products.length === 0) return (
-    <section className="max-w-7xl mx-auto px-4 py-12">
+    <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
       <h2 className="text-3xl font-medium font-display mb-6">{title}</h2>
       <p className="text-ink-dim text-sm">{i18n.t('No products found')}</p>
     </section>
   )
   const displayed = products.slice(0, max)
   return (
-    <section className="max-w-7xl mx-auto px-4 py-12">
+    <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
       <h2 className="text-3xl font-medium font-display mb-6">{title}</h2>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
         {displayed.map((product, i) => (
