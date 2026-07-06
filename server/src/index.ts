@@ -184,6 +184,38 @@ app.get('/imgs/:name.webp', async (req, res) => {
 
 app.use('/imgs', express.static(dataImgsDir))
 
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain')
+  res.send(`User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://albaharperfumes.com/sitemap.xml
+`)
+})
+
 const publicDir = join(__dirname, '..', 'public')
 try {
   mkdirSync(publicDir, { recursive: true })
