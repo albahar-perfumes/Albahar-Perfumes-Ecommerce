@@ -82,10 +82,8 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
     update()
     const observer = new ResizeObserver(update)
     observer.observe(el)
-    window.addEventListener('scroll', update, { passive: true })
     window.addEventListener('resize', update)
     return () => {
-      window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
       observer.disconnect()
     }
