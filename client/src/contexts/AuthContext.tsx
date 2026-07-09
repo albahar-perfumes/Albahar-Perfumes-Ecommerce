@@ -9,6 +9,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
+  updateUser: (u: User) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -35,6 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null)
   }, [setUser, setToken])
 
+  const updateUser = useCallback((u: User) => {
+    setUser(u)
+  }, [setUser])
+
   useEffect(() => {
     function handleStorage(e: StorageEvent) {
       if (e.key === 'token') {
@@ -52,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, token, login, signup, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

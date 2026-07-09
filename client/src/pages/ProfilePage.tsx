@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder } from '../lib/api'
+import { updateProfile } from '../lib/api/auth'
 import type { Order, Address } from '../lib/types'
 import { STATUS_COLORS } from '../lib/config'
 import { formatKWD } from '../lib/pricing'
@@ -34,7 +35,7 @@ const ORDER_LABELS_AR: Record<string, string> = {
 export function ProfilePage() {
   useLingui()
   const { locale } = useLocale()
-  const { user, logout } = useAuth()
+  const { user, logout, updateUser } = useAuth()
   const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
   const [totalOrders, setTotalOrders] = useState(0)
@@ -49,6 +50,10 @@ export function ProfilePage() {
   const [addrError, setAddrError] = useState('')
   const [saving, setSaving] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{ message: string; action: () => void } | null>(null)
+  const [editingInfo, setEditingInfo] = useState(false)
+  const [infoForm, setInfoForm] = useState({ name_ar: '', name_en: '', phone: '' })
+  const [infoError, setInfoError] = useState('')
+  const [savingInfo, setSavingInfo] = useState(false)
 
   const loadData = useCallback((signal?: AbortSignal) => {
     setLoading(true)
@@ -143,6 +148,37 @@ export function ProfilePage() {
     }})
   }
 
+  function openEditInfo() {
+    setInfoForm({
+      name_ar: user?.name_ar || '',
+      name_en: user?.name_en || '',
+      phone: user?.phone || '',
+    })
+    setInfoError('')
+    setEditingInfo(true)
+  }
+
+  function saveInfo() {
+    if (!infoForm.name_ar.trim() || !infoForm.name_en.trim()) {
+      setInfoError(i18n.t('Both names are required'))
+      return
+    }
+    setSavingInfo(true)
+    setInfoError('')
+    updateProfile({
+      name_ar: infoForm.name_ar.trim(),
+      name_en: infoForm.name_en.trim(),
+      phone: infoForm.phone.trim(),
+    }).then((updatedUser) => {
+      updateUser(updatedUser)
+      setEditingInfo(false)
+      setSavingInfo(false)
+    }).catch((e) => {
+      setInfoError(e instanceof Error ? e.message : i18n.t('Save failed'))
+      setSavingInfo(false)
+    })
+  }
+
   return (
     <>
     <PageState loading={loading} error={error}>
@@ -160,13 +196,40 @@ export function ProfilePage() {
         </div>
 
         <div className="mb-8 p-4 border border-border rounded-md">
-          <h2 className="font-semibold mb-2">{i18n.t('Personal Info')}</h2>
-          <p className="text-sm text-ink-muted">
-            {locale === 'ar' ? user?.name_ar : user?.name_en}
-          </p>
-          <p className="text-sm text-ink-muted">
-            {user?.email}
-          </p>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-semibold">{i18n.t('Personal Info')}</h2>
+            {!editingInfo && (
+              <button type="button" onClick={openEditInfo} className="text-sm text-ink-dim hover:text-ink">
+                ✏️ {i18n.t('Edit')}
+              </button>
+            )}
+          </div>
+          {editingInfo ? (
+            <div className="space-y-3">
+              <Input type="text" placeholder={i18n.t('Name (Arabic)')} value={infoForm.name_ar} onChange={(e) => setInfoForm({ ...infoForm, name_ar: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Name (English)')} value={infoForm.name_en} onChange={(e) => setInfoForm({ ...infoForm, name_en: e.target.value })} />
+              <Input type="tel" placeholder={i18n.t('Phone (+965 XXXXXXXX)')} value={infoForm.phone} onChange={(e) => setInfoForm({ ...infoForm, phone: e.target.value })} />
+              {infoError && <p className="text-destructive text-sm">{infoError}</p>}
+              <div className="flex gap-2">
+                <Button onClick={saveInfo} disabled={savingInfo}>{savingInfo ? i18n.t('Saving...') : i18n.t('Save')}</Button>
+                <Button variant="ghost" onClick={() => setEditingInfo(false)}>{i18n.t('Cancel')}</Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-ink-muted">
+                {locale === 'ar' ? user?.name_ar : user?.name_en}
+              </p>
+              <p className="text-sm text-ink-muted">
+                {user?.email}
+              </p>
+              {user?.phone && (
+                <p className="text-sm text-ink-muted">
+                  {user.phone}
+                </p>
+              )}
+            </>
+          )}
         </div>
 
         <div className="mb-8">

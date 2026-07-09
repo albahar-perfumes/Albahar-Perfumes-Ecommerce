@@ -18,3 +18,7 @@ export function signupApi(data: { email: string; password: string; name_ar: stri
 export function logoutApi() {
   return fetchApi<null>('/auth/logout', { method: 'POST' })
 }
+
+export function updateProfile(data: { name_ar?: string; name_en?: string; phone?: string }) {
+  return fetchApi<User>('/auth/me', { method: 'PUT', body: JSON.stringify(data) })
+}

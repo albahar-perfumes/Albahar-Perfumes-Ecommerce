@@ -129,9 +129,44 @@ router.post('/logout', (_req, res) => {
 router.get('/me', requireAuth, (req, res) => {
   const db = getDb()
   const user = db
-    .prepare('SELECT id, email, name_ar, name_en, role, locale FROM users WHERE id = ?')
+    .prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?')
     .get(req.user!.id)
   res.json({ ok: true, data: user })
+})
+
+router.put('/me', requireAuth, (req, res) => {
+  const { name_ar, name_en, phone } = req.body
+  if (name_ar !== undefined && (typeof name_ar !== 'string' || name_ar.length > 100)) {
+    res.status(422).json({ ok: false, error: 'Arabic name must be a string (max 100 chars)' })
+    return
+  }
+  if (name_en !== undefined && (typeof name_en !== 'string' || name_en.length > 100)) {
+    res.status(422).json({ ok: false, error: 'English name must be a string (max 100 chars)' })
+    return
+  }
+  if (phone !== undefined && (typeof phone !== 'string' || phone.length > 30 || !/^\+?\d{6,15}$/.test(phone.replace(/[\s-]/g, '')))) {
+    res.status(422).json({ ok: false, error: 'Invalid phone number format' })
+    return
+  }
+  const db = getDb()
+  const user = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id) as Record<string, unknown>
+  if (!user) {
+    res.status(404).json({ ok: false, error: 'User not found' })
+    return
+  }
+  const updates: string[] = []
+  const values: unknown[] = []
+  if (name_ar !== undefined) { updates.push('name_ar = ?'); values.push(name_ar) }
+  if (name_en !== undefined) { updates.push('name_en = ?'); values.push(name_en) }
+  if (phone !== undefined) { updates.push('phone = ?'); values.push(phone.replace(/[\s-]/g, '')) }
+  if (updates.length === 0) {
+    res.status(400).json({ ok: false, error: 'No fields to update' })
+    return
+  }
+  values.push(req.user!.id)
+  db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
+  const updated = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id)
+  res.json({ ok: true, data: updated })
 })
 
 export default router
