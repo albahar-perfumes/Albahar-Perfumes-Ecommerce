@@ -34,7 +34,7 @@ export function signToken(id: number, email: string, role: string): string {
 }
 
 export function verifyToken(token: string): TokenPayload | null {
-  const dot = token.lastIndexOf('.')
+  const dot = token.indexOf('.')
   if (dot === -1) return null
   const encoded = token.slice(0, dot)
   const sig = token.slice(dot + 1)

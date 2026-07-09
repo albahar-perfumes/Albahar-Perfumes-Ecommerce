@@ -21,6 +21,7 @@ export function signOrderId(orderId: number): string {
 export function validateOrderSig(orderId: number, sig: string): boolean {
   if (!sig) return false
   const expected = signOrderId(orderId)
+  if (sig.length !== expected.length) return false
   try {
     return timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
   } catch {

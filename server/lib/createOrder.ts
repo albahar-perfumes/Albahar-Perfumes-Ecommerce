@@ -59,6 +59,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
   const txn = db.transaction(() => {
     let total = 0
+    const itemUnitPrices: number[] = []
     for (const item of items) {
       if (item.variant_id) {
         const variant = getVariantStock.get(item.variant_id) as { stock: number; price: number | null } | undefined
@@ -69,6 +70,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
         if (vUpdated.changes === 0) {
           throw new Error(`Stock conflict for variant ${item.variant_id}`)
         }
+        itemUnitPrices.push(variant.price ?? 0)
         total += (variant.price ?? 0) * item.quantity
       } else {
         const product = getStock.get(item.product_id) as { stock: number; price: number } | undefined
@@ -79,6 +81,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
         if (updated.changes === 0) {
           throw new Error(`Stock conflict for product ${item.product_id}`)
         }
+        itemUnitPrices.push(product.price)
         total += product.price * item.quantity
       }
     }
@@ -94,16 +97,9 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null)
     const orderId = result.lastInsertRowid as number
 
-    for (const item of items) {
-      let unitPrice: number
-      if (item.variant_id) {
-        const variant = getVariantStock.get(item.variant_id) as { stock: number; price: number | null } | undefined
-        unitPrice = variant?.price ?? 0
-      } else {
-        const product = getStock.get(item.product_id) as { stock: number; price: number } | undefined
-        unitPrice = product?.price ?? 0
-      }
-      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, unitPrice)
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, itemUnitPrices[i])
     }
 
     return { orderId, grandTotal, discount }

@@ -175,6 +175,7 @@ app.get('/imgs/:name.webp', async (req, res) => {
       res.setHeader('Content-Type', 'image/webp')
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
       res.setHeader('ETag', etag)
+      pipeline.on('error', () => { if (!res.headersSent) res.status(500).end() })
       pipeline.pipe(res)
       return
     } catch { break }
