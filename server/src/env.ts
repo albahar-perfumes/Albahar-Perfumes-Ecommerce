@@ -1,3 +1,4 @@
 import { config } from 'dotenv'
-import { resolve } from 'node:path'
-config({ path: resolve(import.meta.dirname, '..', '..', '.env') })
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.env') })

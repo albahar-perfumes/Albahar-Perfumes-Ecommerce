@@ -9,7 +9,7 @@ const DB_PATH = process.env.DATABASE_PATH
   ? resolve(process.env.DATABASE_PATH)
   : resolve(__dirname, '..', '..', 'data', 'store.db')
 
-let db: Database.Database
+let db: Database.Database | undefined
 
 export function getDb(): Database.Database {
   if (!db) {
@@ -207,7 +207,7 @@ export function initializeDb(): void {
 export function closeDb(): void {
   if (db) {
     db.close()
-    db = undefined as unknown as Database.Database
+    db = undefined
   }
 }
 

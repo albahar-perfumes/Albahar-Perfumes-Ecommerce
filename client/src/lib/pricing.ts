@@ -9,6 +9,6 @@ export function cartKey(productId: number, variantId?: number): string {
 }
 
 export function formatKWD(amount: number): string {
-  if (!Number.isFinite(amount) || isNaN(amount)) return '0.000 KWD'
+  if (!Number.isFinite(amount)) return '0.000 KWD'
   return `${amount.toFixed(3)} KWD`
 }

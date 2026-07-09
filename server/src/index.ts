@@ -213,7 +213,7 @@ Allow: /
 User-agent: Applebot-Extended
 Allow: /
 
-Sitemap: https://albaharperfumes.com/sitemap.xml
+Sitemap: ${SITE_URL}/sitemap.xml
 `)
 })
 
