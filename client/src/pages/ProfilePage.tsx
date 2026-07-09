@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { getMyOrders, getMyAddresses, createAddress, deleteAddress, cancelMyOrder } from '../lib/api'
+import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder } from '../lib/api'
 import type { Order, Address } from '../lib/types'
 import { STATUS_COLORS } from '../lib/config'
 import { formatKWD } from '../lib/pricing'
@@ -15,16 +15,36 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
 import { i18n } from '@lingui/core'
 
+const ORDER_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  shipped: 'Shipped',
+  cancelled: 'Cancelled',
+  paid: 'Paid',
+}
+
+const ORDER_LABELS_AR: Record<string, string> = {
+  pending: 'قيد الانتظار',
+  confirmed: 'مؤكد',
+  shipped: 'مشحون',
+  cancelled: 'ملغي',
+  paid: 'مدفوع',
+}
+
 export function ProfilePage() {
   useLingui()
   const { locale } = useLocale()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
+  const [totalOrders, setTotalOrders] = useState(0)
+  const [ordersPage, setOrdersPage] = useState(1)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [addresses, setAddresses] = useState<Address[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showAddressForm, setShowAddressForm] = useState(false)
+  const [editingAddressId, setEditingAddressId] = useState<number | null>(null)
   const [addrForm, setAddrForm] = useState({ label: '', street: '', city: '', area: '', block: '', building: '' })
   const [addrError, setAddrError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -33,7 +53,10 @@ export function ProfilePage() {
   const loadData = useCallback((signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
-    getMyOrders(signal).then(setOrders).catch((e) => {
+    getMyOrders(signal, 1, 10).then((data: any) => {
+      if (Array.isArray(data)) { setOrders(data); setTotalOrders(data.length) }
+      else if (data?.data) { setOrders(data.data); setTotalOrders(data.total ?? data.data.length) }
+    }).catch((e) => {
       if (e?.name === 'AbortError') return
       setError(e instanceof Error ? e.message : (i18n.t('Failed to load orders')))
     })
@@ -49,10 +72,42 @@ export function ProfilePage() {
       return
     }
     const ac = new AbortController()
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData(ac.signal)
     return () => ac.abort()
   }, [user, navigate, loadData])
+
+  function loadMoreOrders() {
+    const nextPage = ordersPage + 1
+    setLoadingMore(true)
+    getMyOrders(undefined, nextPage, 10).then((data: any) => {
+      const list = Array.isArray(data) ? data : (data?.data ?? [])
+      setOrders((prev) => [...prev, ...list])
+      setOrdersPage(nextPage)
+      setTotalOrders(data?.total ?? list.length)
+      setLoadingMore(false)
+    }).catch(() => setLoadingMore(false))
+  }
+
+  function openNewAddress() {
+    setEditingAddressId(null)
+    setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '' })
+    setAddrError('')
+    setShowAddressForm(true)
+  }
+
+  function openEditAddress(a: Address) {
+    setEditingAddressId(a.id)
+    setAddrForm({
+      label: a.label || '',
+      street: a.street || '',
+      city: a.city || '',
+      area: a.area || '',
+      block: a.block || '',
+      building: a.building || '',
+    })
+    setAddrError('')
+    setShowAddressForm(true)
+  }
 
   function saveAddress() {
     if (!addrForm.street || !addrForm.city || !addrForm.area || !addrForm.block) {
@@ -61,8 +116,12 @@ export function ProfilePage() {
     }
     setSaving(true)
     setAddrError('')
-    createAddress(addrForm).then(() => {
+    const promise = editingAddressId
+      ? updateAddress(editingAddressId, addrForm)
+      : createAddress(addrForm)
+    promise.then(() => {
       setShowAddressForm(false)
+      setEditingAddressId(null)
       setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '' })
       setSaving(false)
       getMyAddresses().then(setAddresses).catch(console.error)
@@ -70,6 +129,12 @@ export function ProfilePage() {
       setAddrError(e instanceof Error ? e.message : (i18n.t('Save failed')))
       setSaving(false)
     })
+  }
+
+  function setDefaultAddress(id: number) {
+    updateAddress(id, { is_default: true } as any).then(() => {
+      getMyAddresses().then(setAddresses).catch(console.error)
+    }).catch(console.error)
   }
 
   function removeAddress(id: number) {
@@ -106,14 +171,20 @@ export function ProfilePage() {
 
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold font-display">{i18n.t('Addresses')}</h2>
-            <Button onClick={() => setShowAddressForm(!showAddressForm)} variant="ghost">
+            <h2 className="text-xl font-semibold font-display">
+              {i18n.t('Addresses')}
+              {addresses.length > 0 && <span className="text-sm font-normal text-ink-dim ml-2">({addresses.length})</span>}
+            </h2>
+            <Button onClick={openNewAddress} variant="ghost">
               {showAddressForm ? (i18n.t('Cancel')) : (i18n.t('Add Address'))}
             </Button>
           </div>
 
           {showAddressForm && (
             <div className="p-4 mb-4 border border-border rounded-md space-y-3">
+              <p className="text-sm font-semibold">
+                {editingAddressId ? i18n.t('Edit Address') : i18n.t('New Address')}
+              </p>
               <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} />
               <Input type="text" placeholder={i18n.t('Street *')} value={addrForm.street} onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })} />
               <Input type="text" placeholder={i18n.t('City *')} value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} />
@@ -122,7 +193,7 @@ export function ProfilePage() {
               <p className="text-xs text-ink-dim -mt-2">{i18n.t('Block and street help us calculate your exact delivery fee')}</p>
               <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} />
               {addrError && <p className="text-destructive text-sm">{addrError}</p>}
-              <Button onClick={saveAddress} disabled={saving}>{i18n.t('Save')}</Button>
+              <Button onClick={saveAddress} disabled={saving}>{editingAddressId ? i18n.t('Update') : i18n.t('Save')}</Button>
             </div>
           )}
 
@@ -132,7 +203,7 @@ export function ProfilePage() {
               title={i18n.t('No addresses saved')}
               description={i18n.t('Add a delivery address to speed up checkout')}
               ctaText={i18n.t('Add Address')}
-              ctaOnClick={() => setShowAddressForm(true)}
+              ctaOnClick={openNewAddress}
             />
           ) : addresses.length > 0 ? (
             <div className="space-y-3">
@@ -152,6 +223,16 @@ export function ProfilePage() {
                         .filter(Boolean)
                         .join(', ')}
                     </p>
+                    <div className="flex items-center gap-3 mt-2">
+                      {!a.is_default && (
+                        <button type="button" onClick={() => setDefaultAddress(a.id)} className="text-xs text-primary hover:underline">
+                          {i18n.t('Set as default')}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => openEditAddress(a)} className="text-xs text-ink-dim hover:text-ink">
+                        {i18n.t('Edit')}
+                      </button>
+                    </div>
                   </div>
                   <button type="button" onClick={() => removeAddress(a.id)} className="text-destructive hover:text-destructive/80 text-xs shrink-0">
                     {i18n.t('Delete')}
@@ -168,48 +249,60 @@ export function ProfilePage() {
             <EmptyState
               icon="📦"
               title={i18n.t('No orders yet')}
-              description={i18n.t('You haven\'t placed any orders yet. Start shopping to see your order history here.')}
+              description={i18n.t("You haven't placed any orders yet. Start shopping to see your order history here.")}
               ctaText={i18n.t('Browse Products')}
               ctaTo="/products"
             />
           ) : (
-            <div className="space-y-4">
-              {orders.map((o) => (
-                <div key={o.id} className="p-4 border border-border rounded-md">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-semibold">
-                      {i18n.t('Order')} #{o.id}
-                    </span>
-                    <span className={`text-xs px-2 py-0.5 rounded ${STATUS_COLORS[o.status] || STATUS_COLORS.pending}`}>
-                      {o.status}
-                    </span>
+            <>
+              <div className="space-y-4">
+                {orders.map((o) => (
+                  <div key={o.id} className="p-4 border border-border rounded-md">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-semibold">
+                        {i18n.t('Order')} #{o.id}
+                      </span>
+                      <span className={`text-xs px-2 py-0.5 rounded ${STATUS_COLORS[o.status] || STATUS_COLORS.pending}`}>
+                        {locale === 'ar' ? (ORDER_LABELS_AR[o.status] || o.status) : (ORDER_LABELS[o.status] || o.status)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-ink-dim mb-2">{new Date(o.created_at).toLocaleDateString(locale === 'ar' ? 'ar-KW' : 'en-KW')}</p>
+                    <div className="text-xs text-ink-muted space-y-1">
+                      {o.items.map((item) => (
+                        <p key={item.id}>
+                          {locale === 'ar' ? item.product_name_ar : item.product_name_en} x{item.quantity} — {formatKWD(item.unit_price)}
+                        </p>
+                      ))}
+                    </div>
+                    <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
+                    {o.delivery_tracking_url && (
+                      <a href={o.delivery_tracking_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-xs text-primary hover:underline">
+                        {i18n.t('Tracking')} → {o.delivery_status || i18n.t('Shipped')}
+                      </a>
+                    )}
+                    {o.status === 'pending' && (
+                      <button
+                        type="button"
+                        className="mt-2 text-sm text-destructive hover:underline"
+                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => cancelMyOrder(o.id).then(() => getMyOrders().then((data: any) => {
+                          const list = Array.isArray(data) ? data : (data?.data ?? [])
+                          setOrders(list)
+                        })).catch(console.error) })}
+                      >
+                        {i18n.t('Cancel')}
+                      </button>
+                    )}
                   </div>
-                  <p className="text-xs text-ink-dim mb-2">{new Date(o.created_at).toLocaleDateString(locale === 'ar' ? 'ar-KW' : 'en-KW')}</p>
-                  <div className="text-xs text-ink-muted space-y-1">
-                    {o.items.map((item) => (
-                      <p key={item.id}>
-                        {locale === 'ar' ? item.product_name_ar : item.product_name_en} x{item.quantity} — {formatKWD(item.unit_price)}
-                      </p>
-                    ))}
-                  </div>
-                  <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
-                  {o.delivery_tracking_url && (
-                    <a href={o.delivery_tracking_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-xs text-primary hover:underline">
-                      {i18n.t('Tracking')} → {o.delivery_status || i18n.t('Shipped')}
-                    </a>
-                  )}
-                  {o.status === 'pending' && (
-                    <button
-                      type="button"
-                      className="mt-2 text-sm text-destructive hover:underline"
-                      onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => cancelMyOrder(o.id).then(() => getMyOrders().then(setOrders)).catch(console.error) })}
-                    >
-                      {i18n.t('Cancel')}
-                    </button>
-                  )}
+                ))}
+              </div>
+              {orders.length < totalOrders && (
+                <div className="text-center mt-6">
+                  <Button variant="outline" onClick={loadMoreOrders} disabled={loadingMore}>
+                    {loadingMore ? i18n.t('Loading...') : i18n.t('Load More')}
+                  </Button>
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           )}
         </div>
       </div>
