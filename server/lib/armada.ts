@@ -42,6 +42,26 @@ function armadaHeaders(method: string, path: string, body: string = '') {
   }
 }
 
+async function armadaFetch(path: string, method: string, body: Record<string, unknown>, maxRetries = 2): Promise<{ res: Response; json: Record<string, unknown> } | null> {
+  const bodyStr = JSON.stringify(body)
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    try {
+      const res = await fetch(`${ARMADA_BASE}${path}`, {
+        method,
+        headers: armadaHeaders(method, path, bodyStr),
+        body: bodyStr,
+        signal: AbortSignal.timeout(15000),
+      })
+      const json = await res.json() as Record<string, unknown>
+      return { res, json }
+    } catch (err) {
+      console.error(`Armada API attempt ${attempt}/${maxRetries + 1} failed:`, err)
+      if (attempt <= maxRetries) await new Promise((r) => setTimeout(r, 1000 * attempt))
+    }
+  }
+  return null
+}
+
 export interface CreateDeliveryParams {
   orderId: number
   branchKey: BranchKey
@@ -110,24 +130,14 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
     destination,
   }
 
-  const bodyStr = JSON.stringify(bodyObj)
-  const path = '/v2/deliveries'
-  const headers = armadaHeaders('POST', path, bodyStr)
+  const result = await armadaFetch('/v2/deliveries', 'POST', bodyObj)
+  if (!result) return null
+  const { res, json } = result
 
-  try {
-    const res = await fetch(`${ARMADA_BASE}${path}`, {
-      method: 'POST',
-      headers,
-      body: bodyStr,
-      signal: AbortSignal.timeout(15000),
-    })
-
-    const json = await res.json() as Record<string, unknown>
-
-    if (!res.ok) {
-      console.error('Armada delivery creation failed:', res.status, json)
-      return null
-    }
+  if (!res.ok) {
+    console.error('Armada delivery creation failed:', res.status, json)
+    return null
+  }
 
     if (!json.code) {
       console.error('Armada delivery response missing code:', json)
@@ -144,10 +154,6 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
       deliveryFee: (json.delivery_fee as number) || 0,
       code: json.code as string,
     }
-  } catch (err) {
-    console.error('Armada API call failed:', err)
-    return null
-  }
 }
 
 const estimateCache = new Map<string, { fee: number; expiresAt: number }>()

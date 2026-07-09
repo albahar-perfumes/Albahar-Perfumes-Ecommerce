@@ -286,6 +286,7 @@ function botSocialPreview(req: express.Request, res: express.Response, next: exp
     else if (entry.count >= BOT_MAX_RPM) { res.status(429).end(); return }
     entry.count++
   } else {
+    if (botRequestCount.size >= 10_000) return next()
     botRequestCount.set(ip, { count: 1, reset: now })
   }
 

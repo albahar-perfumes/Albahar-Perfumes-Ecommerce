@@ -54,7 +54,7 @@ export async function upayCharge(body: Record<string, unknown>): Promise<{ url: 
         if (attempt < maxRetries) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
         return null
       }
-      const sessionId = json.data.session_id || new URL(json.data.link).searchParams.get('session_id') || ''
+      const sessionId = json.data.session_id || (() => { try { return new URL(json.data.link!).searchParams.get('session_id') || '' } catch { return '' } })()
       return { url: json.data.link, session_id: sessionId }
     } catch (e) {
       console.error(`uPayments charge exception (attempt ${attempt}/${maxRetries}):`, e)
@@ -68,28 +68,36 @@ export async function upayCharge(body: Record<string, unknown>): Promise<{ url: 
 export async function fetchPaymentStatus(
   trackId: string,
 ): Promise<{ result: string; refund_order_id: string; payment_id: string; payment_type: string } | null> {
-  try {
-    const res = await fetch(`${UPAY_API_BASE}/api/v1/get-payment-status/${encodeURIComponent(trackId)}`, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${UPAY_API_KEY}` },
-      signal: AbortSignal.timeout(10000),
-    })
-    if (!res.ok) {
-      const text = await res.text()
-      console.error('uPayments status check error:', res.status, text)
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(`${UPAY_API_BASE}/api/v1/get-payment-status/${encodeURIComponent(trackId)}`, {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${UPAY_API_KEY}` },
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!res.ok) {
+        const text = await res.text()
+        console.error('uPayments status check error:', res.status, text)
+        if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
+        return null
+      }
+      const json = (await res.json()) as { status: boolean; data?: { transaction?: { result: string; refund_order_id: string; payment_id: string; payment_type: string } } }
+      if (!json.status || !json.data?.transaction) {
+        if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
+        return null
+      }
+      return {
+        result: json.data.transaction.result,
+        refund_order_id: json.data.transaction.refund_order_id,
+        payment_id: json.data.transaction.payment_id,
+        payment_type: json.data.transaction.payment_type,
+      }
+    } catch (e) {
+      console.error('uPayments status check exception:', e)
+      if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
       return null
     }
-    const json = (await res.json()) as { status: boolean; data?: { transaction?: { result: string; refund_order_id: string; payment_id: string; payment_type: string } } }
-    if (!json.status || !json.data?.transaction) return null
-    return {
-      result: json.data.transaction.result,
-      refund_order_id: json.data.transaction.refund_order_id,
-      payment_id: json.data.transaction.payment_id,
-      payment_type: json.data.transaction.payment_type,
-    }
-  } catch (e) {
-    console.error('uPayments status check exception:', e)
-    return null
   }
+  return null
 }
 
 export async function verifyWithRetry(

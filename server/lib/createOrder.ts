@@ -1,7 +1,5 @@
 import { getDb } from '../db/index.js'
 
-const SHIPPING_FEE = process.env.DELIVERY_FEE !== undefined ? Number(process.env.DELIVERY_FEE) : 3
-
 interface OrderItemInput {
   product_id: number
   variant_id?: number
@@ -36,7 +34,7 @@ export function parseOrderShipping<T extends Record<string, unknown>>(order: T):
 export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const db = getDb()
   const { userId, items, couponCode, notes, addressId, shippingFee } = params
-  const fee = shippingFee ?? SHIPPING_FEE
+  const fee = shippingFee ?? 0
 
   let shippingAddress: string | null = null
   if (addressId) {

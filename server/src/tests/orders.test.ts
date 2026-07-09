@@ -148,6 +148,7 @@ describe('createOrder transaction', () => {
     const result = createOrder({
       userId: 1,
       couponCode: 'WELCOME10',
+      shippingFee: 3,
       items: [
         { product_id: 1, quantity: 2, unit_price: 2500 },
       ],

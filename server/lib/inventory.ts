@@ -7,10 +7,13 @@ export function restoreStock(orderId: number): void {
     variant_id: number | null
     quantity: number
   }>
-  for (const item of items) {
-    db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(item.quantity, item.product_id)
-    if (item.variant_id) {
-      db.prepare('UPDATE product_variants SET stock = stock + ? WHERE id = ?').run(item.quantity, item.variant_id)
+  const txn = db.transaction(() => {
+    for (const item of items) {
+      db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(item.quantity, item.product_id)
+      if (item.variant_id) {
+        db.prepare('UPDATE product_variants SET stock = stock + ? WHERE id = ?').run(item.quantity, item.variant_id)
+      }
     }
-  }
+  })
+  txn()
 }
