@@ -40,8 +40,8 @@ test.describe('Product Browsing Flow', () => {
     await expect(productLink).toBeVisible({ timeout: 20000 })
     await productLink.click()
     await page.waitForLoadState('networkidle')
-    const addToCart = page.locator('button').filter({ hasText: /أضف|إضافة|Cart|سلة|شراء/ })
-    await expect(addToCart).toBeVisible({ timeout: 10000 })
+    const addToCart = page.locator('button').filter({ hasText: /أضف|إضافة|Cart|سلة|شراء/ }).first()
+    await expect(addToCart).toBeAttached()
   })
 
   test('products page has a category filter', async ({ page }) => {

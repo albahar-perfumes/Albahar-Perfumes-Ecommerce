@@ -12,7 +12,7 @@ test.describe('Checkout and Payment Flow', () => {
     await productLink.click()
     await page.waitForLoadState('networkidle')
 
-    const addToCart = page.locator('button').filter({ hasText: /أضف|إضافة|Cart|سلة|شراء/ }).first()
+    const addToCart = page.locator('button').filter({ hasText: /أضف|إضافة|Cart|سلة|شراء/ }).first().first()
     if (await addToCart.isVisible({ timeout: 5000 }).catch(() => false)) {
       await addToCart.click()
     }
@@ -54,7 +54,7 @@ test.describe('Checkout and Payment Flow', () => {
     await productLink.click()
     await page.waitForLoadState('networkidle')
 
-    const addToCart = page.locator('button').filter({ hasText: /أضف|إضافة|Cart|سلة|شراء/ }).first()
+    const addToCart = page.locator('button').filter({ hasText: /أضف|إضافة|Cart|سلة|شراء/ }).first().first()
     if (await addToCart.isVisible({ timeout: 5000 }).catch(() => false)) {
       await addToCart.click()
       await page.waitForTimeout(500)

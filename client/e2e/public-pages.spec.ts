@@ -60,7 +60,7 @@ test.describe('Public Pages', () => {
       await expect(productLink).toBeVisible({ timeout: 10000 })
       await productLink.click()
       await page.waitForLoadState('networkidle')
-      const addToCartBtn = page.locator('button').filter({ hasText: /أضف|إضافة|Add to Cart|سلة|شراء/ })
+      const addToCartBtn = page.locator('button:visible').filter({ hasText: /أضف|إضافة|Add to Cart|سلة|شراء/ }).first()
       await expect(addToCartBtn).toBeVisible({ timeout: 10000 })
     })
   })
