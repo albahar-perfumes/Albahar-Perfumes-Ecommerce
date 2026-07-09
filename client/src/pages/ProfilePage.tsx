@@ -12,6 +12,7 @@ import { PageState } from '../components/PageState'
 import { Input } from '../components/Input'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { EmptyState } from '../components/EmptyState'
 import { i18n } from '@lingui/core'
 
 export function ProfilePage() {
@@ -125,9 +126,15 @@ export function ProfilePage() {
             </div>
           )}
 
-          {addresses.length === 0 ? (
-            <p className="text-sm text-ink-dim">{i18n.t('No addresses saved')}</p>
-          ) : (
+          {addresses.length === 0 && !showAddressForm ? (
+            <EmptyState
+              icon="📍"
+              title={i18n.t('No addresses saved')}
+              description={i18n.t('Add a delivery address to speed up checkout')}
+              ctaText={i18n.t('Add Address')}
+              ctaOnClick={() => setShowAddressForm(true)}
+            />
+          ) : addresses.length > 0 ? (
             <div className="space-y-3">
               {addresses.map((a) => (
                 <div key={a.id} className="p-4 border border-border rounded-md text-sm flex items-start justify-between">
@@ -152,13 +159,19 @@ export function ProfilePage() {
                 </div>
               ))}
             </div>
-          )}
+          ) : null}
         </div>
 
         <div>
           <h2 className="text-xl font-semibold font-display mb-4">{i18n.t('Order History')}</h2>
           {orders.length === 0 ? (
-            <p className="text-sm text-ink-dim">{i18n.t('No orders yet')}</p>
+            <EmptyState
+              icon="📦"
+              title={i18n.t('No orders yet')}
+              description={i18n.t('You haven\'t placed any orders yet. Start shopping to see your order history here.')}
+              ctaText={i18n.t('Browse Products')}
+              ctaTo="/products"
+            />
           ) : (
             <div className="space-y-4">
               {orders.map((o) => (
