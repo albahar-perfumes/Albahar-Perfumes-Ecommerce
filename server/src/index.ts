@@ -256,16 +256,50 @@ app.use('/api/instagram', instagramRoutes)
 app.use('/api', contactRoutes)
 app.use('/api', deliveryRoutes)
 
-const BOT_RE = /bot|facebook|whatsapp|twitter|telegram|linkedin|slack|discord|skype|pinterest|embed|curl|wget|fetch/i
+const BOT_RE = /googlebot|twitterbot|facebookexternalhit|telegrambot|whatsapp|linkedinbot|slackbot|discordbot|pinterest|GPTBot|ClaudeBot|Google-Extended|ChatGPT-User|PerplexityBot|CCBot|Applebot|duckduckbot|yandex|baidu/i
 const SITE_URL = process.env.SERVER_URL || 'https://albaharperfumes.com'
+
+const botCache = new Map<string, { html: string; ts: number }>()
+const BOT_CACHE_TTL = 300_000
+const botRequestCount = new Map<string, { count: number; reset: number }>()
+const BOT_MAX_RPM = 120
+
+setInterval(() => {
+  const cutoff = Date.now() - BOT_CACHE_TTL
+  for (const [k, v] of botCache) if (v.ts < cutoff) botCache.delete(k)
+  const ipCutoff = Date.now() - 120_000
+  for (const [k, v] of botRequestCount) if (v.reset < ipCutoff) botRequestCount.delete(k)
+}, 60_000).unref()
 
 function botSocialPreview(req: express.Request, res: express.Response, next: express.NextFunction) {
   if (!BOT_RE.test(req.headers['user-agent'] || '')) return next()
   const match = req.path.match(/^\/products\/(.+)$/)
   if (!match) return next()
+
+  const slug = match[1]
+  const ip = req.ip || req.socket.remoteAddress || 'unknown'
+  const now = Date.now()
+  const entry = botRequestCount.get(ip)
+  if (entry) {
+    if (now - entry.reset > 60_000) { entry.count = 0; entry.reset = now }
+    else if (entry.count >= BOT_MAX_RPM) { res.status(429).end(); return }
+    entry.count++
+  } else {
+    botRequestCount.set(ip, { count: 1, reset: now })
+  }
+
+  const cached = botCache.get(slug)
+  if (cached && now - cached.ts < BOT_CACHE_TTL) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.send(cached.html)
+    return
+  }
+
   try {
     const db = getDb()
-    const product = db.prepare('SELECT * FROM products WHERE slug = ?').get(match[1]) as Record<string, unknown> | undefined
+    const product = db.prepare(
+      'SELECT name_ar, name_en, description_ar, description_en, images FROM products WHERE slug = ?'
+    ).get(slug) as Record<string, unknown> | undefined
     if (!product) return next()
     let ogImage = ''
     const images = product.images as string | null
@@ -283,7 +317,8 @@ function botSocialPreview(req: express.Request, res: express.Response, next: exp
     const name = uaLocale === 'ar' && nameAr ? nameAr : nameEn
     const desc = uaLocale === 'ar' && descAr ? descAr : descEn
     const title = `${name} — Al Bahar Perfumes`
-    const html = `<!doctype html><html><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(desc)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(desc)}">${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escapeHtml(ogImage)}">` : ''}<meta property="og:type" content="product"><meta property="og:url" content="${SITE_URL}/products/${escapeHtml(match[1])}"><meta property="og:site_name" content="Al Bahar Perfumes"><link rel="canonical" href="${SITE_URL}/products/${escapeHtml(match[1])}"><meta name="robots" content="index,follow"></head><body><h1>${escapeHtml(name)}</h1><p>${escapeHtml(desc)}</p></body></html>`
+    const html = `<!doctype html><html><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(desc)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(desc)}">${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escapeHtml(ogImage)}">` : ''}<meta property="og:type" content="product"><meta property="og:url" content="${SITE_URL}/products/${escapeHtml(slug)}"><meta property="og:site_name" content="Al Bahar Perfumes"><link rel="canonical" href="${SITE_URL}/products/${escapeHtml(slug)}"><meta name="robots" content="index,follow"></head><body><h1>${escapeHtml(name)}</h1><p>${escapeHtml(desc)}</p></body></html>`
+    botCache.set(slug, { html, ts: now })
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.send(html)
   } catch { next() }
