@@ -1568,6 +1568,10 @@ msgstr "الوصف (إنجليزي)"
 msgid "Description (AR)"
 msgstr "الوصف (عربي)"
 
+#: src/pages/ProductPage.tsx
+msgid "Description"
+msgstr "الوصف"
+
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
 msgid "Wholesale Price"

@@ -1568,6 +1568,10 @@ msgstr "Description (EN)"
 msgid "Description (AR)"
 msgstr "Description (AR)"
 
+#: src/pages/ProductPage.tsx
+msgid "Description"
+msgstr "Description"
+
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
 msgid "Wholesale Price"
