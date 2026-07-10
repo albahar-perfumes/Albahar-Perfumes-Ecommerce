@@ -14,61 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area, block and street are required"
-msgstr "المنطقة والقطعة والشارع مطلوبة"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Valid email is required"
-msgstr "البريد الإلكتروني الصحيح مطلوب"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Contact Information"
-msgstr "معلومات الاتصال"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Email *"
-msgstr "البريد الإلكتروني *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Continue as guest — no password needed"
-msgstr "المتابعة كزائر — لا حاجة لكلمة مرور"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Continue"
-msgstr "متابعة"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Loading areas..."
-msgstr "جاري تحميل المناطق..."
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select area"
-msgstr "اختر المنطقة"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select block"
-msgstr "اختر القطعة"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select street"
-msgstr "اختر الشارع"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Street"
-msgstr "شارع"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -104,6 +49,7 @@ msgstr "اكتشف مجموعتنا من العود الفاخر والبخور 
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+#: src/pages/ProfilePage.tsx
 msgid "Browse Products"
 msgstr "تصفح المنتجات"
 
@@ -132,6 +78,7 @@ msgstr "إزالة"
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
 #: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Total"
 msgstr "المجموع"
@@ -146,6 +93,12 @@ msgstr "متابعة الشراء"
 #: src/pages/PaymentReturn.tsx
 msgid "Continue Shopping"
 msgstr "متابعة التسوق"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Checkout"
+msgstr "إتمام الشراء"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -179,9 +132,19 @@ msgstr "لم يتم تحقيق الحد الأدنى للطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Area, block and street are required"
+msgstr "المنطقة والقطعة والشارع مطلوبة"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save failed"
 msgstr "فشل الحفظ"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Valid email is required"
+msgstr "البريد الإلكتروني الصحيح مطلوب"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -205,11 +168,6 @@ msgstr "فشل الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Checkout"
-msgstr "إتمام الشراء"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "No items to checkout"
 msgstr "لا توجد منتجات للشراء"
 
@@ -226,9 +184,24 @@ msgstr "الكمية"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Contact Information"
+msgstr "معلومات الاتصال"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Email *"
+msgstr "البريد الإلكتروني *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 #: src/pages/ContactPage.tsx
 msgid "Name"
 msgstr "الاسم"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue as guest — no password needed"
+msgstr "المتابعة كزائر — لا حاجة لكلمة مرور"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -254,6 +227,11 @@ msgstr "هل توجد ملاحظات لطلبك؟"
 #: src/pages/CheckoutPage.tsx
 msgid "Processing..."
 msgstr "جاري المعالجة..."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue"
+msgstr "متابعة"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -646,6 +624,11 @@ msgid "Size / Quantity"
 msgstr "الحجم / الكمية"
 
 #. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Description"
+msgstr "الوصف"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
 #: src/pages/ProductPage.tsx
 msgid "Out of Stock"
@@ -790,6 +773,7 @@ msgstr "لا توجد منتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
+#: src/pages/ProfilePage.tsx
 msgid "Load More"
 msgstr "تحميل المزيد"
 
@@ -808,6 +792,11 @@ msgstr "الشارع، المدينة، المنطقة والقطعة مطلوب
 #: src/pages/ProfilePage.tsx
 msgid "Delete this address?"
 msgstr "حذف هذا العنوان؟"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Both names are required"
+msgstr "كلا الاسمين مطلوبان"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -831,9 +820,41 @@ msgid "Personal Info"
 msgstr "المعلومات الشخصية"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
-msgid "Addresses"
-msgstr "العناوين"
+msgid "Edit"
+msgstr "تعديل"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Name (Arabic)"
+msgstr "الاسم (بالعربية)"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Name (English)"
+msgstr "الاسم (بالإنجليزية)"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Phone (+965 XXXXXXXX)"
+msgstr "الهاتف (+965 XXXXXXXX)"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Saving..."
+msgstr "جارٍ الحفظ..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Save"
+msgstr "حفظ"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -848,10 +869,25 @@ msgid "Cancel"
 msgstr "إلغاء"
 
 #. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Addresses"
+msgstr "العناوين"
+
+#. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Add Address"
 msgstr "إضافة عنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Edit Address"
+msgstr "تعديل العنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "New Address"
+msgstr "عنوان جديد"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -894,17 +930,19 @@ msgid "Building"
 msgstr "المبنى"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminInstagram.tsx
-#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
-msgid "Save"
-msgstr "حفظ"
+msgid "Update"
+msgstr "تحديث"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "No addresses saved"
 msgstr "لا توجد عناوين محفوظة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Add a delivery address to speed up checkout"
+msgstr "أضف عنوان توصيل لتسريع عملية الشراء"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -931,6 +969,11 @@ msgid "Bldg"
 msgstr "مبنى"
 
 #. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Set as default"
+msgstr "تعيين كافتراضي"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminInstagram.tsx
@@ -949,6 +992,11 @@ msgstr "سجل الطلبات"
 #: src/pages/ProfilePage.tsx
 msgid "No orders yet"
 msgstr "لا توجد طلبات بعد"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "You haven't placed any orders yet. Start shopping to see your order history here."
+msgstr "لم تقم بأي طلبات بعد. ابدأ التسوق لرؤية سجل طلباتك هنا."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -972,6 +1020,12 @@ msgstr "تم الشحن"
 #: src/pages/ProfilePage.tsx
 msgid "Cancel this order?"
 msgstr "إلغاء هذا الطلب؟"
+
+#. js-lingui-explicit-id
+#: src/components/PageState.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Loading..."
+msgstr "...جارٍ التحميل"
 
 #. js-lingui-explicit-id
 #: src/pages/ServicesPage.tsx
@@ -1013,16 +1067,6 @@ msgstr "إنشاء حساب"
 #: src/pages/SignupPage.tsx
 msgid "Create an account at {brand}"
 msgstr "إنشاء حساب في {brand}"
-
-#. js-lingui-explicit-id
-#: src/pages/SignupPage.tsx
-msgid "Name (Arabic)"
-msgstr "الاسم (بالعربية)"
-
-#. js-lingui-explicit-id
-#: src/pages/SignupPage.tsx
-msgid "Name (English)"
-msgstr "الاسم (بالإنجليزية)"
 
 #. js-lingui-explicit-id
 #: src/pages/SignupPage.tsx
@@ -1149,12 +1193,6 @@ msgstr "الإجراءات"
 #: src/pages/admin/AdminCategories.tsx
 msgid "—"
 msgstr "—"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Edit"
-msgstr "تعديل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
@@ -1568,10 +1606,6 @@ msgstr "الوصف (إنجليزي)"
 msgid "Description (AR)"
 msgstr "الوصف (عربي)"
 
-#: src/pages/ProductPage.tsx
-msgid "Description"
-msgstr "الوصف"
-
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
 msgid "Wholesale Price"
@@ -1864,6 +1898,31 @@ msgstr "عنوان التوصيل"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
+msgid "Loading areas..."
+msgstr "جاري تحميل المناطق..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select area"
+msgstr "اختر المنطقة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select block"
+msgstr "اختر القطعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select street"
+msgstr "اختر الشارع"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street"
+msgstr "شارع"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "حفظ العنوان"
 
@@ -2024,11 +2083,6 @@ msgstr "(تقديري)"
 
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
-msgid "Loading..."
-msgstr "...جارٍ التحميل"
-
-#. js-lingui-explicit-id
-#: src/components/PageState.tsx
 msgid "No data"
 msgstr "لا توجد بيانات"
 
@@ -2164,11 +2218,6 @@ msgstr "لماذا تختار {brand}؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#~ msgid "Saving..."
-#~ msgstr "جارٍ الحفظ..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 #~ msgid "Set Branch"
 #~ msgstr "تحديد الفرع"
 
@@ -2196,3 +2245,7 @@ msgstr "لماذا تختار {brand}؟"
 #: src/pages/admin/AdminInstagram.tsx
 #~ msgid "No thumbnail"
 #~ msgstr "لا توجد صورة مصغرة"
+
+#: src/pages/ProductPage.tsx
+#~ msgid "Description"
+#~ msgstr "الوصف"

@@ -14,61 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area, block and street are required"
-msgstr "Area, block and street are required"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Valid email is required"
-msgstr "Valid email is required"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Contact Information"
-msgstr "Contact Information"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Email *"
-msgstr "Email *"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Continue as guest — no password needed"
-msgstr "Continue as guest — no password needed"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Continue"
-msgstr "Continue"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Loading areas..."
-msgstr "Loading areas..."
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select area"
-msgstr "Select area"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select block"
-msgstr "Select block"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select street"
-msgstr "Select street"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Street"
-msgstr "Street"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -104,6 +49,7 @@ msgstr "Discover our collection of premium oud, bakhoor, and musk oils."
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+#: src/pages/ProfilePage.tsx
 msgid "Browse Products"
 msgstr "Browse Products"
 
@@ -132,6 +78,7 @@ msgstr "Remove"
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
 #: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Total"
 msgstr "Total"
@@ -146,6 +93,12 @@ msgstr "Proceed to Checkout"
 #: src/pages/PaymentReturn.tsx
 msgid "Continue Shopping"
 msgstr "Continue Shopping"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Checkout"
+msgstr "Checkout"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -179,9 +132,19 @@ msgstr "Minimum order not met"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Area, block and street are required"
+msgstr "Area, block and street are required"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save failed"
 msgstr "Save failed"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Valid email is required"
+msgstr "Valid email is required"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -205,11 +168,6 @@ msgstr "Payment failed"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Checkout"
-msgstr "Checkout"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "No items to checkout"
 msgstr "No items to checkout"
 
@@ -226,9 +184,24 @@ msgstr "Qty"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Contact Information"
+msgstr "Contact Information"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Email *"
+msgstr "Email *"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 #: src/pages/ContactPage.tsx
 msgid "Name"
 msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue as guest — no password needed"
+msgstr "Continue as guest — no password needed"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -254,6 +227,11 @@ msgstr "Any notes for your order?"
 #: src/pages/CheckoutPage.tsx
 msgid "Processing..."
 msgstr "Processing..."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Continue"
+msgstr "Continue"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -646,6 +624,11 @@ msgid "Size / Quantity"
 msgstr "Size / Quantity"
 
 #. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Description"
+msgstr "Description"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
 #: src/pages/ProductPage.tsx
 msgid "Out of Stock"
@@ -790,6 +773,7 @@ msgstr "No products found"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
+#: src/pages/ProfilePage.tsx
 msgid "Load More"
 msgstr "Load More"
 
@@ -808,6 +792,11 @@ msgstr "Street, city, area and block are required"
 #: src/pages/ProfilePage.tsx
 msgid "Delete this address?"
 msgstr "Delete this address?"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Both names are required"
+msgstr "Both names are required"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -831,9 +820,41 @@ msgid "Personal Info"
 msgstr "Personal Info"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
-msgid "Addresses"
-msgstr "Addresses"
+msgid "Edit"
+msgstr "Edit"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Name (Arabic)"
+msgstr "Name (Arabic)"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+#: src/pages/SignupPage.tsx
+msgid "Name (English)"
+msgstr "Name (English)"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Phone (+965 XXXXXXXX)"
+msgstr "Phone (+965 XXXXXXXX)"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Saving..."
+msgstr "Saving..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Save"
+msgstr "Save"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -848,10 +869,25 @@ msgid "Cancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Addresses"
+msgstr "Addresses"
+
+#. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Add Address"
 msgstr "Add Address"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Edit Address"
+msgstr "Edit Address"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "New Address"
+msgstr "New Address"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -894,17 +930,19 @@ msgid "Building"
 msgstr "Building"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminInstagram.tsx
-#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
-msgid "Save"
-msgstr "Save"
+msgid "Update"
+msgstr "Update"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "No addresses saved"
 msgstr "No addresses saved"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Add a delivery address to speed up checkout"
+msgstr "Add a delivery address to speed up checkout"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -931,6 +969,11 @@ msgid "Bldg"
 msgstr "Bldg"
 
 #. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Set as default"
+msgstr "Set as default"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminInstagram.tsx
@@ -949,6 +992,11 @@ msgstr "Order History"
 #: src/pages/ProfilePage.tsx
 msgid "No orders yet"
 msgstr "No orders yet"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "You haven't placed any orders yet. Start shopping to see your order history here."
+msgstr "You haven't placed any orders yet. Start shopping to see your order history here."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -972,6 +1020,12 @@ msgstr "Shipped"
 #: src/pages/ProfilePage.tsx
 msgid "Cancel this order?"
 msgstr "Cancel this order?"
+
+#. js-lingui-explicit-id
+#: src/components/PageState.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Loading..."
+msgstr "Loading..."
 
 #. js-lingui-explicit-id
 #: src/pages/ServicesPage.tsx
@@ -1013,16 +1067,6 @@ msgstr "Sign Up"
 #: src/pages/SignupPage.tsx
 msgid "Create an account at {brand}"
 msgstr "Create an account at {brand}"
-
-#. js-lingui-explicit-id
-#: src/pages/SignupPage.tsx
-msgid "Name (Arabic)"
-msgstr "Name (Arabic)"
-
-#. js-lingui-explicit-id
-#: src/pages/SignupPage.tsx
-msgid "Name (English)"
-msgstr "Name (English)"
 
 #. js-lingui-explicit-id
 #: src/pages/SignupPage.tsx
@@ -1149,12 +1193,6 @@ msgstr "Actions"
 #: src/pages/admin/AdminCategories.tsx
 msgid "—"
 msgstr "—"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Edit"
-msgstr "Edit"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
@@ -1568,10 +1606,6 @@ msgstr "Description (EN)"
 msgid "Description (AR)"
 msgstr "Description (AR)"
 
-#: src/pages/ProductPage.tsx
-msgid "Description"
-msgstr "Description"
-
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
 msgid "Wholesale Price"
@@ -1864,6 +1898,31 @@ msgstr "Delivery Address"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
+msgid "Loading areas..."
+msgstr "Loading areas..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select area"
+msgstr "Select area"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select block"
+msgstr "Select block"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Select street"
+msgstr "Select street"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street"
+msgstr "Street"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "Save Address"
 
@@ -2024,11 +2083,6 @@ msgstr "estimated"
 
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
-msgid "Loading..."
-msgstr "Loading..."
-
-#. js-lingui-explicit-id
-#: src/components/PageState.tsx
 msgid "No data"
 msgstr "No data"
 
@@ -2164,11 +2218,6 @@ msgstr "Why Choose {brand}?"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#~ msgid "Saving..."
-#~ msgstr "Saving..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 #~ msgid "Set Branch"
 #~ msgstr "Set Branch"
 
@@ -2196,3 +2245,7 @@ msgstr "Why Choose {brand}?"
 #: src/pages/admin/AdminInstagram.tsx
 #~ msgid "No thumbnail"
 #~ msgstr "No thumbnail"
+
+#: src/pages/ProductPage.tsx
+#~ msgid "Description"
+#~ msgstr "Description"
