@@ -2,7 +2,7 @@ import { Input } from './Input'
 import { Button } from './Button'
 import { formatAddress } from '../lib/formatAddress'
 import type { Address } from '../lib/types'
-import { GooglePlacesInput } from './GooglePlacesInput'
+import { NominatimAreaInput } from './NominatimAreaInput'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
@@ -46,16 +46,16 @@ export function AddressSelector({
 
       {showAddrForm && (
         <div className="p-4 mb-3 border border-border rounded-md space-y-3">
-          <GooglePlacesInput onPlaceSelected={(d) => {
-            onAddrFormChange({ ...addrForm, area: d.area, block: d.block, street: d.street, building: d.building, label: d.label || d.area })
-          }} />
-
           <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
 
-          <div>
-            <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Area *')}</label>
-            <Input type="text" placeholder={i18n.t('Area (e.g. Salmiya)')} value={addrForm.area} onChange={(e) => onAddrFormChange({ ...addrForm, area: e.target.value })} autoComplete="off" />
-          </div>
+          <NominatimAreaInput
+            area={addrForm.area}
+            street={addrForm.street}
+            block={addrForm.block}
+            building={addrForm.building}
+            onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area, block: d.block, street: d.street, building: d.building, label: addrForm.label || d.area })}
+            onAreaChange={(area) => onAddrFormChange({ ...addrForm, area })}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
