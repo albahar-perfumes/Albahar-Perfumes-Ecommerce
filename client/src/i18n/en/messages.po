@@ -14,6 +14,16 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Type your area (e.g. Salmiya)"
+msgstr "Type your area (e.g. Salmiya)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Couldn't load the area list automatically — please type your area, block and street."
+msgstr "Couldn't load the area list automatically — please type your area, block and street."
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -567,6 +577,26 @@ msgstr "View Orders"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
+msgid "Confirming Your Payment"
+msgstr "Confirming Your Payment"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Confirming your payment…"
+msgstr "Confirming your payment…"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
+msgstr "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Back to Home"
+msgstr "Back to Home"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
 msgid "Payment Cancelled"
 msgstr "Payment Cancelled"
 
@@ -587,8 +617,8 @@ msgstr "Payment Error"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
-msgid "Please try again or contact us."
-msgstr "Please try again or contact us."
+msgid "Please try again or contact us. If the amount was deducted from your card, do not worry — contact us with your order details and we will confirm it."
+msgstr "Please try again or contact us. If the amount was deducted from your card, do not worry — contact us with your order details and we will confirm it."
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
@@ -1913,13 +1943,13 @@ msgstr "Select block"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Select street"
-msgstr "Select street"
+msgid "Street"
+msgstr "Street"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Street"
-msgstr "Street"
+msgid "Select street"
+msgstr "Select street"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2180,6 +2210,11 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+#~ msgid "Please try again or contact us."
+#~ msgstr "Please try again or contact us."
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx

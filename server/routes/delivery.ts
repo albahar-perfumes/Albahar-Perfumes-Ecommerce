@@ -89,6 +89,17 @@ router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
     'UPDATE orders SET delivery_id = ?, delivery_status = ?, delivery_tracking_url = ?, delivery_branch = ?, delivery_fee = ? WHERE id = ?'
   ).run(delivery.id, delivery.status, delivery.trackingLink, branch?.name || resolvedBranch, delivery.deliveryFee, order_id)
 
+  // Same reconciliation as auto-dispatch — surface delivery fee shortfalls
+  // instead of silently absorbing them.
+  const chargedFee = Number(order.shipping_fee ?? 0)
+  const realFee = Number(delivery.deliveryFee ?? 0)
+  if (realFee - chargedFee > 0.1) {
+    console.warn(
+      `⚠️  Delivery fee shortfall on order ${order_id}: charged ${chargedFee.toFixed(3)} KWD, ` +
+      `actual Armada fee ${realFee.toFixed(3)} KWD (shortfall ${(realFee - chargedFee).toFixed(3)} KWD).`
+    )
+  }
+
   void sendWhatsAppNotification(
     `🚚 تم إرسال الطلب #${order_id} للتوصيل من فرع ${branch?.name || resolvedBranch}\n` +
     `كود التوصيل: ${delivery.code}\n` +

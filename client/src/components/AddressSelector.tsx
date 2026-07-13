@@ -39,23 +39,42 @@ export function AddressSelector({
   const [blocks, setBlocks] = useState<string[]>([])
   const [streets, setStreets] = useState<string[]>([])
   const [areasLoading, setAreasLoading] = useState(false)
+  // BUG FIX: previously a failed /delivery/areas request (network error,
+  // CORS misconfig, VPS deploy issue, etc.) was swallowed by `.catch(() =>
+  // {})`, leaving the Area dropdown with ZERO options and no way to type
+  // one manually — the customer would see what looks like a missing/broken
+  // address book with no way to check out. Track the failure and offer a
+  // free-text fallback so a Kuwait-areas API problem never blocks checkout.
+  const [areasError, setAreasError] = useState(false)
+  const [areaDataError, setAreaDataError] = useState(false)
   const prevAreaRef = useRef('')
 
   useEffect(() => {
     setAreasLoading(true)
-    getKuwaitAreas().then(setAreas).catch(() => {}).finally(() => setAreasLoading(false))
+    getKuwaitAreas()
+      .then((list) => { setAreas(list); setAreasError(list.length === 0) })
+      .catch((err) => {
+        console.error('Failed to load Kuwait areas list — falling back to manual entry:', err)
+        setAreas([])
+        setAreasError(true)
+      })
+      .finally(() => setAreasLoading(false))
   }, [])
 
   useEffect(() => {
     const area = addrForm.area.trim()
     if (!area || area.toLowerCase() === prevAreaRef.current.toLowerCase()) return
     prevAreaRef.current = area
+    setAreaDataError(false)
     getKuwaitAreaData(area).then((data) => {
       setBlocks(data.blocks || [])
       setStreets(data.streets || [])
-    }).catch(() => {
+      if (!data.blocks?.length && !data.streets?.length) setAreaDataError(true)
+    }).catch((err) => {
+      console.error(`Failed to load block/street list for area "${area}" — falling back to manual entry:`, err)
       setBlocks([])
       setStreets([])
+      setAreaDataError(true)
     })
   }, [addrForm.area])
 
@@ -74,48 +93,85 @@ export function AddressSelector({
 
           <div>
             <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Area *')}</label>
-            <select
-              value={addrForm.area}
-              onChange={(e) => onAddrFormChange({ ...addrForm, area: e.target.value, block: '', street: '' })}
-              className="w-full border border-border rounded-md bg-surface text-ink text-sm px-3 py-2 focus:outline-none focus:border-primary"
-              disabled={areasLoading}
-            >
-              <option value="">{areasLoading ? i18n.t('Loading areas...') : i18n.t('Select area')}</option>
-              {areas.map((a) => (
-                <option key={a} value={a}>{a}</option>
-              ))}
-            </select>
+            {areasError ? (
+              <>
+                <Input
+                  type="text"
+                  placeholder={i18n.t('Type your area (e.g. Salmiya)')}
+                  value={addrForm.area}
+                  onChange={(e) => onAddrFormChange({ ...addrForm, area: e.target.value })}
+                  autoComplete="off"
+                />
+                <p className="text-xs text-ink-dim mt-1">
+                  {i18n.t("Couldn't load the area list automatically — please type your area, block and street.")}
+                </p>
+              </>
+            ) : (
+              <select
+                value={addrForm.area}
+                onChange={(e) => onAddrFormChange({ ...addrForm, area: e.target.value, block: '', street: '' })}
+                className="w-full border border-border rounded-md bg-surface text-ink text-sm px-3 py-2 focus:outline-none focus:border-primary"
+                disabled={areasLoading}
+              >
+                <option value="">{areasLoading ? i18n.t('Loading areas...') : i18n.t('Select area')}</option>
+                {areas.map((a) => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Block *')}</label>
-              <select
-                value={addrForm.block}
-                onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value })}
-                className="w-full border border-border rounded-md bg-surface text-ink text-sm px-3 py-2 focus:outline-none focus:border-primary"
-                disabled={!addrForm.area || blocks.length === 0}
-              >
-                <option value="">{i18n.t('Select block')}</option>
-                {blocks.map((b) => (
-                  <option key={b} value={b}>{i18n.t('Block')} {b}</option>
-                ))}
-              </select>
+              {areasError || areaDataError || blocks.length === 0 ? (
+                <Input
+                  type="text"
+                  placeholder={i18n.t('Block')}
+                  value={addrForm.block}
+                  onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value })}
+                  autoComplete="off"
+                  disabled={!addrForm.area}
+                />
+              ) : (
+                <select
+                  value={addrForm.block}
+                  onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value })}
+                  className="w-full border border-border rounded-md bg-surface text-ink text-sm px-3 py-2 focus:outline-none focus:border-primary"
+                  disabled={!addrForm.area}
+                >
+                  <option value="">{i18n.t('Select block')}</option>
+                  {blocks.map((b) => (
+                    <option key={b} value={b}>{i18n.t('Block')} {b}</option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>
               <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Street *')}</label>
-              <select
-                value={addrForm.street}
-                onChange={(e) => onAddrFormChange({ ...addrForm, street: e.target.value })}
-                className="w-full border border-border rounded-md bg-surface text-ink text-sm px-3 py-2 focus:outline-none focus:border-primary"
-                disabled={!addrForm.area || streets.length === 0}
-              >
-                <option value="">{i18n.t('Select street')}</option>
-                {streets.map((s) => (
-                  <option key={s} value={s}>{i18n.t('Street')} {s}</option>
-                ))}
-              </select>
+              {areasError || areaDataError || streets.length === 0 ? (
+                <Input
+                  type="text"
+                  placeholder={i18n.t('Street')}
+                  value={addrForm.street}
+                  onChange={(e) => onAddrFormChange({ ...addrForm, street: e.target.value })}
+                  autoComplete="off"
+                  disabled={!addrForm.area}
+                />
+              ) : (
+                <select
+                  value={addrForm.street}
+                  onChange={(e) => onAddrFormChange({ ...addrForm, street: e.target.value })}
+                  className="w-full border border-border rounded-md bg-surface text-ink text-sm px-3 py-2 focus:outline-none focus:border-primary"
+                  disabled={!addrForm.area}
+                >
+                  <option value="">{i18n.t('Select street')}</option>
+                  {streets.map((s) => (
+                    <option key={s} value={s}>{i18n.t('Street')} {s}</option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 

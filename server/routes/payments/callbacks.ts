@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb } from '../../db/index.js'
-import { ALLOWED_ORIGIN, validateOrderSig, verifyWithRetry, updateUpiFields } from './core.js'
+import { ALLOWED_ORIGIN, validateOrderSig, verifyWithRetry, updateUpiFields, signOrderId } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/whatsapp.js'
 import { autoDispatchToArmada } from '../../lib/autoDispatch.js'
@@ -79,7 +79,39 @@ router.get('/payment/return', async (req, res) => {
     statusLabel = 'cancelled'
   }
 
-  res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=${statusLabel}&order_id=${orderId}`)
+  // Include the order signature so the frontend can safely poll
+  // /api/payment/status while showing a "confirming your payment" state
+  // instead of a false hard error (see PaymentReturn.tsx). This matters
+  // because `verifyWithRetry` above can fail even when UPayments has
+  // genuinely captured the payment (e.g. a transient network hiccup) — the
+  // asynchronous webhook (webhook.ts) usually completes the order moments
+  // later, and polling lets the customer see that success without a scary
+  // "something went wrong" message in between.
+  res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=${statusLabel}&order_id=${orderId}&sig=${signOrderId(orderId)}`)
+})
+
+// Lightweight polling endpoint used by the /payment/return "pending" screen.
+// Lets the frontend detect when the async webhook (webhook.ts) finishes
+// confirming a payment that looked unresolved at the moment of the browser
+// redirect, without needing the customer to be logged in.
+router.get('/payment/status', (req, res) => {
+  const orderId = Number(req.query.order_id)
+  const sig = String(req.query.sig || '')
+  if (!orderId || !validateOrderSig(orderId, sig)) {
+    res.status(400).json({ ok: false, error: 'Invalid request' })
+    return
+  }
+  const db = getDb()
+  const order = db.prepare('SELECT upi_status, status FROM orders WHERE id = ?').get(orderId) as
+    { upi_status: string; status: string } | undefined
+  if (!order) {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+  let status: 'success' | 'pending' | 'cancelled' = 'pending'
+  if (order.upi_status === 'paid') status = 'success'
+  else if (order.upi_status === 'failed' || order.upi_status === 'cancelled') status = 'cancelled'
+  res.json({ ok: true, data: { status } })
 })
 
 router.get('/payment/cancel', (req, res) => {

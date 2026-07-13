@@ -244,6 +244,36 @@ export async function estimateFee(params: {
   const areaName = (params.address.area || '').toLowerCase().trim()
   const coords = AREA_COORDS[areaName] || CENTER_KUWAIT
 
+  // BUG FIX (delivery fee undercharge):
+  // This function quotes the fee that gets charged to the customer at
+  // checkout, but `createDelivery()` — the function that actually dispatches
+  // the real shipment — uses `kuwait_format` with the EXACT area/block/street
+  // the customer typed. This function used to *always* use `location_format`
+  // with a rough per-area centroid (see AREA_COORDS above), which is only
+  // accurate to the middle of an entire district. A block on the far edge of
+  // an area is charged as if it were at the area's center, so real Armada
+  // dispatch fees for outlying blocks come out higher than the quoted/charged
+  // estimate — customers are quoted (and charged) LESS than the real cost.
+  //
+  // A past commit deliberately switched this to `location_format` because
+  // `kuwait_format` was "broken on Armada estimate endpoint" at the time. To
+  // respect that finding without reintroducing the undercharge bug, we now
+  // try the accurate `kuwait_format` estimate FIRST (matching what dispatch
+  // will actually use) whenever we have a full area/block/street, and only
+  // fall back to the approximate `location_format` centroid if that call
+  // fails. A small safety buffer is added to the approximate fallback so we
+  // never systematically undercharge when we're forced to guess.
+  const hasKuwaitAddress = !!(params.address.area && params.address.block && params.address.street)
+
+  if (hasKuwaitAddress) {
+    const accurateFee = await estimateFeeKuwaitFormat(params.address, branchId)
+    if (accurateFee !== null) {
+      setCachedEstimate(cacheKey, accurateFee)
+      return accurateFee
+    }
+    console.warn('Armada kuwait_format estimate failed — falling back to approximate location_format estimate for', areaName || '(no area)')
+  }
+
   const destination = {
     contact_name: 'Customer',
     contact_phone: '+96500000000',
@@ -275,12 +305,82 @@ export async function estimateFee(params: {
       console.error('Armada estimate failed:', res.status, errText)
       return null
     }
-    const json = (await res.json()) as { delivery_fee?: number; deliveryFee?: number }
-    const fee = (typeof json.delivery_fee === 'number' ? json.delivery_fee : typeof json.deliveryFee === 'number' ? json.deliveryFee : null)
-    if (fee !== null) setCachedEstimate(cacheKey, fee)
+    // CONFIRMED ROOT CAUSE (checked against the real Armada OpenAPI spec at
+    // https://docs.armadadelivery.com/openapi/v2.yaml): the /v2/deliveries
+    // /estimate response schema is `{ fee, currency, distance, duration }` —
+    // NOT `{ delivery_fee }` like the `/v2/deliveries` (create) response.
+    // This code was reading `delivery_fee`/`deliveryFee`, which the estimate
+    // endpoint never returns, so `fee` here was ALWAYS null/undefined
+    // regardless of destination_format. That is almost certainly what the
+    // previous "kuwait_format broken on estimate endpoint" finding actually
+    // was — the parsing was broken, not the format. Whatever fallback price
+    // the checkout used when this returned null is what customers were
+    // actually charged, which is the real source of the delivery-fee
+    // mismatch reported by the client.
+    const json = (await res.json()) as { fee?: number }
+    let fee = typeof json.fee === 'number' ? json.fee : null
+    if (fee !== null) {
+      // This estimate is only accurate to the area centroid, not the real
+      // block — add a small buffer so we don't quote/charge less than the
+      // real per-block dispatch fee will turn out to be.
+      const bufferFils = Number(process.env.ARMADA_ESTIMATE_BUFFER_FILS || 250)
+      fee = Math.round((fee + bufferFils / 1000) * 1000) / 1000
+      setCachedEstimate(cacheKey, fee)
+    }
     return fee
   } catch (err) {
     console.error('Armada estimate error:', err)
+    return null
+  }
+}
+
+/**
+ * Accurate estimate using the exact area/block/street (`kuwait_format`) —
+ * the same destination format used by the real `createDelivery()` dispatch.
+ * Returns null on any failure so the caller can fall back to the
+ * approximate centroid-based estimate.
+ */
+async function estimateFeeKuwaitFormat(
+  address: { area?: string; block?: string; street?: string; building?: string },
+  branchId: string,
+): Promise<number | null> {
+  const destination = {
+    contact_name: 'Customer',
+    contact_phone: '+96500000000',
+    area: address.area,
+    block: address.block,
+    street: address.street,
+    building: address.building || 'N/A',
+  }
+
+  const bodyObj = {
+    origin_format: 'branch_format',
+    origin: { branch_id: branchId },
+    destination_format: 'kuwait_format',
+    destination,
+  }
+
+  const bodyStr = JSON.stringify(bodyObj)
+  const path = '/v2/deliveries/estimate'
+  const headers = armadaHeaders('POST', path, bodyStr)
+
+  try {
+    const res = await fetch(`${ARMADA_BASE}${path}`, {
+      method: 'POST',
+      headers,
+      body: bodyStr,
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) {
+      console.error('Armada kuwait_format estimate failed:', res.status, await res.text())
+      return null
+    }
+    // Per the Estimate schema (fee/currency/distance/duration) — NOT
+    // delivery_fee, which only exists on the create-delivery response.
+    const json = (await res.json()) as { fee?: number }
+    return typeof json.fee === 'number' ? json.fee : null
+  } catch (err) {
+    console.error('Armada kuwait_format estimate error:', err)
     return null
   }
 }

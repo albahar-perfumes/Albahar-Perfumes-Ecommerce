@@ -38,6 +38,7 @@ import instagramRoutes from '../routes/instagram.js'
 import contactRoutes from '../routes/contact.js'
 import deliveryRoutes from '../routes/delivery.js'
 import sitemapRoutes from '../routes/sitemap.js'
+import { checkWhatsAppConfig } from '../lib/whatsapp.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -78,6 +79,11 @@ if (REQUIRED_VARS.length > 0) {
 if (!process.env.TOKEN_SECRET) {
   console.warn('⚠️  TOKEN_SECRET not set. Generated random dev secret (not suitable for production).')
 }
+
+// Surface WhatsApp misconfiguration at boot time (visible in `docker compose
+// logs`) instead of only discovering it when a real customer order fails to
+// send a confirmation with no trace anywhere.
+checkWhatsAppConfig()
 
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'same-origin' },
