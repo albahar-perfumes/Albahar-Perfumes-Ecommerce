@@ -15,8 +15,8 @@ router.get('/', requireAuth, (req, res) => {
 router.post('/', requireAuth, (req, res) => {
   const db = getDb()
   const { label, street, city, area, block, building, is_default } = req.body
-  if (!street || !city || !area || !block) {
-    res.status(400).json({ ok: false, error: 'street, city, area and block are required' })
+  if (!street || !city || !area) {
+    res.status(400).json({ ok: false, error: 'street, city and area are required' })
     return
   }
   if (street.length > 255 || city.length > 100 || (label && label.length > 100) || (area && area.length > 100) || (block && block.length > 100) || (building && building.length > 100)) {
