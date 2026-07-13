@@ -51,8 +51,9 @@ export function NominatimAreaInput({ area, street, block, building, onPlaceSelec
 
   function selectPlace(p: PlacePrediction) {
     const addr = p.address || {}
+    const part = (i: number) => p.description.split(',').map(s => s.trim())[i] || ''
     onPlaceSelected({
-      area: addr.suburb || addr.neighbourhood || addr.city_district || addr.city || addr.town || typedArea,
+      area: addr.suburb || addr.neighbourhood || addr.city_district || addr.city || addr.town || addr.county || part(1) || typedArea,
       block: addr.house_number || block,
       street: addr.road || addr.pedestrian || street,
       building: addr.building || building,
