@@ -28,6 +28,17 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
   const [typedValue, setTypedValue] = useState(area)
   const abortRef = useRef<AbortController | null>(null)
   const timerRef = useRef(0)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setPredictions([])
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
 
   useEffect(() => {
     setTypedValue(area)
@@ -76,7 +87,7 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
   const displayValue = searchPrefix && effectiveValue.startsWith(searchPrefix + ' ') ? effectiveValue.slice(searchPrefix.length + 1) : effectiveValue
 
   return (
-    <div className="relative">
+    <div className="relative" ref={containerRef}>
       <label className="text-sm text-ink-dim mb-1 block">{label || i18n.t('Area *')}</label>
       <input
         type="text"
