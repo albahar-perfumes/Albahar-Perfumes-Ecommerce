@@ -37,6 +37,7 @@ import paymentRefundRoutes from '../routes/payments/refund.js'
 import instagramRoutes from '../routes/instagram.js'
 import contactRoutes from '../routes/contact.js'
 import deliveryRoutes from '../routes/delivery.js'
+import placesRoutes from '../routes/places.js'
 import sitemapRoutes from '../routes/sitemap.js'
 import { checkWhatsAppConfig } from '../lib/whatsapp.js'
 
@@ -262,6 +263,7 @@ app.use('/api', paymentRefundRoutes)
 app.use('/api/instagram', instagramRoutes)
 app.use('/api', contactRoutes)
 app.use('/api', deliveryRoutes)
+app.use('/api', placesRoutes)
 
 const BOT_RE = /googlebot|twitterbot|facebookexternalhit|telegrambot|whatsapp|linkedinbot|slackbot|discordbot|pinterest|GPTBot|ClaudeBot|Google-Extended|ChatGPT-User|PerplexityBot|CCBot|Applebot|duckduckbot|yandex|baidu/i
 const SITE_URL = process.env.SERVER_URL || 'https://albaharperfumes.com'

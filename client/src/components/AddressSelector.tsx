@@ -3,6 +3,7 @@ import { Input } from './Input'
 import { Button } from './Button'
 import { formatAddress } from '../lib/formatAddress'
 import { getKuwaitAreas, getKuwaitAreaData } from '../lib/api'
+import { GooglePlacesInput } from './GooglePlacesInput'
 import type { Address } from '../lib/types'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
@@ -89,6 +90,9 @@ export function AddressSelector({
 
       {showAddrForm && (
         <div className="p-4 mb-3 border border-border rounded-md space-y-3">
+          <GooglePlacesInput onPlaceSelected={(d) => {
+            onAddrFormChange({ ...addrForm, area: d.area, block: d.block, street: d.street, building: d.building, label: d.label || d.area })
+          }} />
           <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
 
           <div>
