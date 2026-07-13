@@ -63,8 +63,17 @@ export function AddressSelector({
               <Input type="text" placeholder={i18n.t('Block number')} value={addrForm.block} onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value })} autoComplete="off" />
             </div>
             <div>
-              <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Street *')}</label>
-              <Input type="text" placeholder={i18n.t('Street name')} value={addrForm.street} onChange={(e) => onAddrFormChange({ ...addrForm, street: e.target.value })} autoComplete="off" />
+              <NominatimAreaInput
+                area={addrForm.street}
+                street={addrForm.street}
+                block={addrForm.block}
+                building={addrForm.building}
+                searchPrefix={addrForm.area}
+                label={i18n.t('Street *')}
+                placeholder={i18n.t('Street name')}
+                onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area || addrForm.area, block: d.block || addrForm.block, street: d.street, building: d.building || addrForm.building })}
+                onAreaChange={(val) => onAddrFormChange({ ...addrForm, street: val })}
+              />
             </div>
           </div>
 
