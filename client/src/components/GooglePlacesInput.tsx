@@ -5,22 +5,14 @@ import { i18n } from '@lingui/core'
 interface PlacePrediction {
   place_id: string
   description: string
-  main_text: string
-  secondary_text: string
+  address: Record<string, string>
+  lat: string
+  lon: string
 }
 
-interface PlaceDetails {
-  area: string
-  block: string
-  street: string
-  building: string
-}
-
-interface GooglePlacesInputProps {
+export function GooglePlacesInput({ onPlaceSelected }: {
   onPlaceSelected: (details: { area: string; block: string; street: string; building: string; label: string }) => void
-}
-
-export function GooglePlacesInput({ onPlaceSelected }: GooglePlacesInputProps) {
+}) {
   useLingui()
   const [query, setQuery] = useState('')
   const [predictions, setPredictions] = useState<PlacePrediction[]>([])
@@ -51,23 +43,30 @@ export function GooglePlacesInput({ onPlaceSelected }: GooglePlacesInputProps) {
     return () => clearTimeout(timerRef.current)
   }, [query])
 
-  async function selectPlace(placeId: string, description: string) {
+  function selectPlace(p: PlacePrediction) {
     setSelected(true)
-    setQuery(description)
+    const addr = p.address || {}
+    const label = addr.suburb || addr.neighbourhood || addr.city || addr.town || p.description.split(',')[0]
+    setQuery(label)
     setPredictions([])
-    try {
-      const res = await fetch(`/api/places/details?place_id=${encodeURIComponent(placeId)}`)
-      const json = await res.json() as { ok: boolean; data: PlaceDetails & { formatted_address: string } }
-      if (json.ok) {
-        onPlaceSelected({
-          area: json.data.area || '',
-          block: json.data.block || '',
-          street: json.data.street || '',
-          building: json.data.building || '',
-          label: json.data.area || description.split(',')[0],
-        })
-      }
-    } catch {}
+    onPlaceSelected({
+      area: addr.suburb || addr.neighbourhood || addr.city_district || addr.city || addr.town || '',
+      block: addr.house_number || '',
+      street: addr.road || addr.pedestrian || '',
+      building: addr.building || '',
+      label: label,
+    })
+  }
+
+  function mainText(p: PlacePrediction): string {
+    const a = p.address || {}
+    return a.road || a.suburb || a.neighbourhood || a.city || a.town || p.description.split(',')[0]
+  }
+
+  function secondaryText(p: PlacePrediction): string {
+    const a = p.address || {}
+    const parts = [a.city || a.town, a.state, a.country].filter(Boolean)
+    return parts.length > 0 ? parts.join(', ') : p.description
   }
 
   return (
@@ -82,7 +81,7 @@ export function GooglePlacesInput({ onPlaceSelected }: GooglePlacesInputProps) {
           else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIndex((p) => Math.max(p - 1, -1)) }
           else if (e.key === 'Enter' && activeIndex >= 0 && predictions[activeIndex]) {
             e.preventDefault()
-            selectPlace(predictions[activeIndex].place_id, predictions[activeIndex].description)
+            selectPlace(predictions[activeIndex])
           }
           else if (e.key === 'Escape') setPredictions([])
         }}
@@ -95,17 +94,17 @@ export function GooglePlacesInput({ onPlaceSelected }: GooglePlacesInputProps) {
           {predictions.map((p, i) => (
             <li
               key={p.place_id}
-              onMouseDown={(e) => { e.preventDefault(); selectPlace(p.place_id, p.description) }}
+              onMouseDown={(e) => { e.preventDefault(); selectPlace(p) }}
               onMouseEnter={() => setActiveIndex(i)}
               className={`px-4 py-2.5 text-sm cursor-pointer border-b border-border last:border-b-0 ${i === activeIndex ? 'bg-primary/10 text-primary' : 'text-ink hover:bg-surface-alt'}`}
             >
-              <span className="font-medium block truncate">{p.main_text}</span>
-              <span className="text-xs text-ink-dim block truncate">{p.secondary_text}</span>
+              <span className="font-medium block truncate">{mainText(p)}</span>
+              <span className="text-xs text-ink-dim block truncate">{secondaryText(p)}</span>
             </li>
           ))}
           <li className="px-3 py-2 text-xs text-ink-dim flex items-center gap-1">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="3"/></svg>
-            {i18n.t('Powered by Google')}
+            {i18n.t('OpenStreetMap')}
           </li>
         </ul>
       )}
