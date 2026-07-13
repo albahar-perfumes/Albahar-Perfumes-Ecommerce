@@ -37,7 +37,7 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
 
   useEffect(() => {
     const q = searchPrefix ? `${searchPrefix} ${typedValue}`.trim() : typedValue.trim()
-    if (q.length < 2) { setPredictions([]); return }
+    if (q.length < 2 || (searchPrefix && typedValue.trim().length < 2)) { setPredictions([]); return }
     setLoading(true)
     clearTimeout(timerRef.current)
     timerRef.current = setTimeout(async () => {
