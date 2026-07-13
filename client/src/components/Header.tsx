@@ -44,6 +44,7 @@ export function Header() {
   const mobileSearchRef = useRef<HTMLInputElement>(null)
   const blurTimeoutRef = useRef(0)
   const menuRef = useRef<HTMLDivElement>(null)
+  const menuToggleRef = useRef<HTMLButtonElement>(null)
   const { suggestions, loading, clear: clearSuggestions } = useSuggestions(searchQuery)
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
@@ -109,7 +110,7 @@ export function Header() {
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       const target = e.target as Node
-      if (menuRef.current && !menuRef.current.contains(target)) {
+      if (menuRef.current && !menuRef.current.contains(target) && !(menuToggleRef.current && menuToggleRef.current.contains(target))) {
         setMenuOpen(false)
       }
       if (searchOpen && searchInputRef.current && !searchInputRef.current.contains(target)) {
@@ -222,7 +223,7 @@ export function Header() {
               </span>
             )}
           </Link>
-          <button type="button" onClick={() => setMenuOpen(!menuOpen)} className="p-2" aria-label={menuOpen ? i18n.t('Close menu') : i18n.t('Menu')} aria-expanded={menuOpen} aria-controls="mobile-nav">
+          <button ref={menuToggleRef} type="button" onClick={() => setMenuOpen(!menuOpen)} className="p-2" aria-label={menuOpen ? i18n.t('Close menu') : i18n.t('Menu')} aria-expanded={menuOpen} aria-controls="mobile-nav">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               {menuOpen ? (
                 <>
