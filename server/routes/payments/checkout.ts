@@ -29,7 +29,7 @@ router.post('/checkout', async (req, res) => {
     return
   }
 
-  const address = req.body.address as { street: string; city: string; area: string; block: string; building?: string; label?: string } | undefined
+  const address = req.body.address as { street: string; city: string; area: string; block?: string; building?: string; label?: string; latitude?: number; longitude?: number } | undefined
 
   if (!address_id && typeof address_id !== 'number' && !address?.street) {
     res.status(400).json({ ok: false, error: 'Delivery address is required' })
@@ -66,13 +66,24 @@ router.post('/checkout', async (req, res) => {
   let effectiveAddressId = address_id
 
   if (address?.street && !address_id) {
-    if (!address.area || !address.block) {
-      res.status(400).json({ ok: false, error: 'Street, area and block are required' })
+    // BUG FIX: this used to require `block` too, which broke checkout
+    // outright (400 error) for addresses picked via the new Nominatim
+    // search — it very often can't determine a block number, and the UI
+    // already made that field optional/manual. Block is no longer
+    // mandatory; area (+ ideally coordinates) is enough to get a real
+    // delivery fee estimate.
+    if (!address.area) {
+      res.status(400).json({ ok: false, error: 'Street and area are required' })
       return
     }
+    const hasCoords = typeof address.latitude === 'number' && typeof address.longitude === 'number'
     const result = db.prepare(
-      'INSERT INTO addresses (user_id, label, street, city, area, block, building, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(userId, address.label || null, address.street, address.city || 'Kuwait', address.area, address.block, address.building || null, 1)
+      'INSERT INTO addresses (user_id, label, street, city, area, block, building, latitude, longitude, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(
+      userId, address.label || null, address.street, address.city || 'Kuwait', address.area,
+      address.block || null, address.building || null,
+      hasCoords ? address.latitude : null, hasCoords ? address.longitude : null, 1
+    )
     effectiveAddressId = result.lastInsertRowid as number
     fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ?').get(effectiveAddressId) as Record<string, unknown> | undefined
   } else if (address_id && userId) {
@@ -100,9 +111,15 @@ router.post('/checkout', async (req, res) => {
         block: fullAddr.block as string,
         street: fullAddr.street as string,
         building: fullAddr.building as string,
+        latitude: fullAddr.latitude as number | undefined,
+        longitude: fullAddr.longitude as number | undefined,
       },
     })
-    if (estimated !== null) actualDeliveryFee = estimated
+    if (estimated !== null) {
+      actualDeliveryFee = estimated
+    } else {
+      console.warn(`Armada estimate failed for order address (order not yet created) — charging the flat DELIVERY_FEE fallback (${actualDeliveryFee} KWD) for address_id=${effectiveAddressId}`)
+    }
   }
 
   let orderId: number | undefined

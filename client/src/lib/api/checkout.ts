@@ -17,7 +17,7 @@ export function initiatePayment(data: {
   coupon_code?: string
   notes?: string
   address_id?: number
-  address?: { label?: string; street: string; city: string; area: string; block: string; building?: string }
+  address?: { label?: string; street: string; city: string; area: string; block?: string; building?: string; latitude?: number; longitude?: number }
   phone?: string
 }) {
   return fetchApi<{ url: string | null; order_id: number }>('/checkout', { method: 'POST', body: JSON.stringify(data) })

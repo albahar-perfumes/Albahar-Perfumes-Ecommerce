@@ -96,6 +96,11 @@ export interface Address {
   area: string | null
   block: string | null
   building: string | null
+  // Real geocoded coordinates (e.g. from the Nominatim area search) — used
+  // to get an accurate Armada delivery fee estimate instead of falling
+  // back to a rough per-area guess or the flat default fee.
+  latitude: number | null
+  longitude: number | null
   is_default: number
 }
 

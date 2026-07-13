@@ -17,11 +17,11 @@ export function getMyAddresses(signal?: AbortSignal) {
   return fetchApi<Address[]>('/addresses', undefined, signal)
 }
 
-export function createAddress(data: { label?: string; street: string; city: string; area?: string; block?: string; building?: string; is_default?: boolean }, signal?: AbortSignal) {
+export function createAddress(data: { label?: string; street: string; city: string; area?: string; block?: string; building?: string; is_default?: boolean; latitude?: number; longitude?: number }, signal?: AbortSignal) {
   return fetchApi<Address>('/addresses', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAddress(id: number, data: Partial<{ label: string; street: string; city: string; area: string; is_default: boolean }>, signal?: AbortSignal) {
+export function updateAddress(id: number, data: Partial<{ label: string; street: string; city: string; area: string; block: string; building: string; is_default: boolean; latitude: number; longitude: number }>, signal?: AbortSignal) {
   return fetchApi<Address>(`/addresses/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 

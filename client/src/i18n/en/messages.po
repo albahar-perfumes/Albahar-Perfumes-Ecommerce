@@ -14,14 +14,45 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Type your area (e.g. Salmiya)"
-msgstr "Type your area (e.g. Salmiya)"
+#: src/pages/CheckoutPage.tsx
+msgid "Area and street are required"
+msgstr "Area and street are required"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Couldn't load the area list automatically — please type your area, block and street."
-msgstr "Couldn't load the area list automatically — please type your area, block and street."
+msgid "Block number"
+msgstr "Block number"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street name"
+msgstr "Street name"
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Search your address..."
+msgstr "Search your address..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Searching..."
+msgstr "Searching..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+#: src/components/NominatimAreaInput.tsx
+msgid "OpenStreetMap"
+msgstr "OpenStreetMap"
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "Search area (e.g. Salmiya)..."
+msgstr "Search area (e.g. Salmiya)..."
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "..."
+msgstr "..."
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -139,11 +170,6 @@ msgstr "Coupon usage limit reached"
 #: src/pages/CheckoutPage.tsx
 msgid "Minimum order not met"
 msgstr "Minimum order not met"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area, block and street are required"
-msgstr "Area, block and street are required"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -937,13 +963,12 @@ msgid "City *"
 msgstr "City *"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
+#: src/components/NominatimAreaInput.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Area *"
 msgstr "Area *"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block *"
 msgstr "Block *"
@@ -1928,33 +1953,13 @@ msgstr "Delivery Address"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Loading areas..."
-msgstr "Loading areas..."
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select area"
-msgstr "Select area"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select block"
-msgstr "Select block"
+msgid "Save Address"
+msgstr "Save Address"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
 msgid "Street"
 msgstr "Street"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select street"
-msgstr "Select street"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Save Address"
-msgstr "Save Address"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2210,6 +2215,41 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Type your area (e.g. Salmiya)"
+#~ msgstr "Type your area (e.g. Salmiya)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Couldn't load the area list automatically — please type your area, block and street."
+#~ msgstr "Couldn't load the area list automatically — please type your area, block and street."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#~ msgid "Area, block and street are required"
+#~ msgstr "Area, block and street are required"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Loading areas..."
+#~ msgstr "Loading areas..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Select area"
+#~ msgstr "Select area"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Select block"
+#~ msgstr "Select block"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Select street"
+#~ msgstr "Select street"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx

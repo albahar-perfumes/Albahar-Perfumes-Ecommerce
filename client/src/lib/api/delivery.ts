@@ -1,7 +1,7 @@
 import { fetchApi } from './core'
 
 export function estimateDeliveryFee(
-  addressOrId: number | { area: string; block: string; street: string; building?: string; city?: string },
+  addressOrId: number | { area: string; block?: string; street: string; building?: string; city?: string; latitude?: number; longitude?: number },
   branchKey?: string,
   signal?: AbortSignal,
 ) {

@@ -243,10 +243,22 @@ router.post('/delivery/estimate', async (req, res) => {
       res.status(404).json({ ok: false, error: 'Address not found' })
       return
     }
-  } else if (inlineAddr?.area && inlineAddr?.block) {
-    address = { area: inlineAddr.area, block: inlineAddr.block, street: inlineAddr.street, building: inlineAddr.building || '', city: inlineAddr.city || 'Kuwait' }
+  } else if (inlineAddr?.area) {
+    // BUG FIX: this used to require `block` too, which made the live fee
+    // preview 400 for any address picked via the new Nominatim search
+    // (it very often can't determine a block number). Block is optional
+    // now — area plus, ideally, coordinates is enough for a real estimate.
+    address = {
+      area: inlineAddr.area,
+      block: inlineAddr.block || '',
+      street: inlineAddr.street,
+      building: inlineAddr.building || '',
+      city: inlineAddr.city || 'Kuwait',
+      latitude: inlineAddr.latitude,
+      longitude: inlineAddr.longitude,
+    }
   } else {
-    res.status(400).json({ ok: false, error: 'Provide address_id (logged in) or address { area, block, street }' })
+    res.status(400).json({ ok: false, error: 'Provide address_id (logged in) or address { area, street }' })
     return
   }
 
@@ -257,6 +269,8 @@ router.post('/delivery/estimate', async (req, res) => {
       block: address.block as string,
       street: address.street as string,
       building: address.building as string,
+      latitude: address.latitude as number | undefined,
+      longitude: address.longitude as number | undefined,
     },
   })
 

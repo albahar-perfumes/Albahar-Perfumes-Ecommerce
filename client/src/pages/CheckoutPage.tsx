@@ -32,11 +32,11 @@ export function CheckoutPage() {
   const [notes, setNotes] = useState('')
   const [loadingAddr, setLoadingAddr] = useState(false)
   const [showAddrForm, setShowAddrForm] = useState(false)
-  const [addrForm, setAddrForm] = useState({ label: '', street: '', city: 'Kuwait', area: '', block: '', building: '' })
+  const [addrForm, setAddrForm] = useState<{ label: string; street: string; city: string; area: string; block: string; building: string; latitude?: number; longitude?: number }>({ label: '', street: '', city: 'Kuwait', area: '', block: '', building: '' })
   const [addrError, setAddrError] = useState('')
   const [savingAddr, setSavingAddr] = useState(false)
   const [guestMode, setGuestMode] = useState(false)
-  const [guestAddress, setGuestAddress] = useState<{ street: string; city: string; area: string; block: string; building: string } | null>(null)
+  const [guestAddress, setGuestAddress] = useState<{ street: string; city: string; area: string; block: string; building: string; latitude?: number; longitude?: number } | null>(null)
   const [guestEmail, setGuestEmail] = useState('')
   const [guestName, setGuestName] = useState('')
   const [guestEmailError, setGuestEmailError] = useState('')
@@ -56,7 +56,7 @@ export function CheckoutPage() {
   }, [user])
 
   useEffect(() => {
-    const addr: number | { area: string; block: string; street: string; building?: string; city?: string } | null = selectedAddress && selectedAddress > 0
+    const addr: number | { area: string; block: string; street: string; building?: string; city?: string; latitude?: number; longitude?: number } | null = selectedAddress && selectedAddress > 0
       ? selectedAddress
       : selectedAddress === -1 && guestAddress
         ? guestAddress
@@ -106,8 +106,8 @@ export function CheckoutPage() {
   }
 
   async function saveAddress() {
-    if (!addrForm.street || !addrForm.area || !addrForm.block) {
-      setAddrError(i18n.t('Area, block and street are required'))
+    if (!addrForm.street || !addrForm.area) {
+      setAddrError(i18n.t('Area and street are required'))
       return
     }
     setSavingAddr(true)
@@ -118,11 +118,11 @@ export function CheckoutPage() {
         setAddresses([...addresses, addr])
         setSelectedAddress(addr.id)
       } else {
-        setGuestAddress({ street: addrForm.street, city: addrForm.city || 'Kuwait', area: addrForm.area, block: addrForm.block, building: addrForm.building })
+        setGuestAddress({ street: addrForm.street, city: addrForm.city || 'Kuwait', area: addrForm.area, block: addrForm.block, building: addrForm.building, latitude: addrForm.latitude, longitude: addrForm.longitude })
         setSelectedAddress(-1)
       }
       setShowAddrForm(false)
-      setAddrForm((prev) => ({ ...prev, label: '', street: '', city: '', area: '', block: '', building: '' }))
+      setAddrForm((prev) => ({ ...prev, label: '', street: '', city: '', area: '', block: '', building: '', latitude: undefined, longitude: undefined }))
     } catch (e) {
       setAddrError(e instanceof Error ? e.message : i18n.t('Save failed'))
     } finally {
@@ -165,7 +165,7 @@ export function CheckoutPage() {
         })),
         coupon_code: couponApplied || undefined,
         address_id: user ? (selectedAddress || undefined) : undefined,
-        address: !user && guestAddress ? { street: guestAddress.street, city: guestAddress.city, area: guestAddress.area, block: guestAddress.block, building: guestAddress.building } : undefined,
+        address: !user && guestAddress ? { street: guestAddress.street, city: guestAddress.city, area: guestAddress.area, block: guestAddress.block, building: guestAddress.building, latitude: guestAddress.latitude, longitude: guestAddress.longitude } : undefined,
         notes: notes || undefined,
         phone: trimmedPhone || undefined,
         ...(guestMode ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),

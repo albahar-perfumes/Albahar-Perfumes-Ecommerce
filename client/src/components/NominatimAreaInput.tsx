@@ -6,6 +6,8 @@ interface PlacePrediction {
   place_id: string
   description: string
   address: Record<string, string>
+  lat?: string
+  lon?: string
 }
 
 interface NominatimAreaInputProps {
@@ -16,7 +18,7 @@ interface NominatimAreaInputProps {
   searchPrefix?: string
   placeholder?: string
   label?: string
-  onPlaceSelected: (details: { area: string; block: string; street: string; building: string }) => void
+  onPlaceSelected: (details: { area: string; block: string; street: string; building: string; latitude?: number; longitude?: number }) => void
   onAreaChange: (val: string) => void
 }
 
@@ -69,11 +71,20 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
   function selectPlace(p: PlacePrediction) {
     const addr = p.address || {}
     const part = (i: number) => p.description.split(',').map(s => s.trim())[i] || ''
+    // Capture the real geocoded coordinates from Nominatim — this is what
+    // makes the delivery fee estimate accurate (a precise point instead of
+    // a rough per-area guess). Previously these were discarded entirely,
+    // which meant every fee estimate fell back to an imprecise centroid or
+    // failed outright and defaulted to the flat delivery fee.
+    const latitude = p.lat ? Number(p.lat) : undefined
+    const longitude = p.lon ? Number(p.lon) : undefined
     onPlaceSelected({
       area: addr.suburb || addr.neighbourhood || addr.city_district || addr.city || addr.town || addr.county || part(1) || typedValue,
       block: addr.house_number || block,
       street: addr.road || addr.pedestrian || street,
       building: addr.building || building,
+      latitude: Number.isFinite(latitude) ? latitude : undefined,
+      longitude: Number.isFinite(longitude) ? longitude : undefined,
     })
     setPredictions([])
   }

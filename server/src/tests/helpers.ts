@@ -84,6 +84,8 @@ export function createTestDb(): Database.Database {
     'ALTER TABLE orders ADD COLUMN delivery_fee REAL',
     'ALTER TABLE addresses ADD COLUMN block TEXT',
     'ALTER TABLE addresses ADD COLUMN building TEXT',
+    'ALTER TABLE addresses ADD COLUMN latitude REAL',
+    'ALTER TABLE addresses ADD COLUMN longitude REAL',
   ]) {
     try { db.exec(sql) } catch {  }
   }

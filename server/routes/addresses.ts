@@ -14,7 +14,7 @@ router.get('/', requireAuth, (req, res) => {
 
 router.post('/', requireAuth, (req, res) => {
   const db = getDb()
-  const { label, street, city, area, block, building, is_default } = req.body
+  const { label, street, city, area, block, building, is_default, latitude, longitude } = req.body
   if (!street || !city || !area) {
     res.status(400).json({ ok: false, error: 'street, city and area are required' })
     return
@@ -23,13 +23,14 @@ router.post('/', requireAuth, (req, res) => {
     res.status(400).json({ ok: false, error: 'Field too long. Max: street 255, city 100, label 100, area 100, block 100, building 100' })
     return
   }
+  const hasCoords = typeof latitude === 'number' && typeof longitude === 'number'
   const txn = db.transaction(() => {
     if (is_default) {
       db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
     }
     const result = db.prepare(
-      'INSERT INTO addresses (user_id, label, street, city, area, block, building, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(req.user!.id, label || null, street, city, area || null, block || null, building || null, is_default ? 1 : 0)
+      'INSERT INTO addresses (user_id, label, street, city, area, block, building, latitude, longitude, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(req.user!.id, label || null, street, city, area || null, block || null, building || null, hasCoords ? latitude : null, hasCoords ? longitude : null, is_default ? 1 : 0)
     return db.prepare('SELECT * FROM addresses WHERE id = ?').get(result.lastInsertRowid)
   })
   const address = txn()
@@ -43,18 +44,19 @@ router.put('/:id', requireAuth, (req, res) => {
     res.status(404).json({ ok: false, error: 'Address not found' })
     return
   }
-  const { label, street, city, area, block, building, is_default } = req.body
+  const { label, street, city, area, block, building, is_default, latitude, longitude } = req.body
   if ((street && street.length > 255) || (city && city.length > 100) || (label && label.length > 100) || (area && area.length > 100) || (block && block.length > 100) || (building && building.length > 100)) {
     res.status(400).json({ ok: false, error: 'Field too long. Max: street 255, city 100, label 100, area 100, block 100, building 100' })
     return
   }
+  const hasCoords = typeof latitude === 'number' && typeof longitude === 'number'
   const txn = db.transaction(() => {
     if (is_default) {
       db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
     }
     const newIsDefault = is_default !== undefined ? (is_default ? 1 : 0) : (existing as Record<string, unknown>).is_default
     db.prepare(
-      'UPDATE addresses SET label = ?, street = ?, city = ?, area = ?, block = ?, building = ?, is_default = ? WHERE id = ? AND user_id = ?'
+      'UPDATE addresses SET label = ?, street = ?, city = ?, area = ?, block = ?, building = ?, latitude = ?, longitude = ?, is_default = ? WHERE id = ? AND user_id = ?'
     ).run(
       label ?? (existing as Record<string, unknown>).label,
       street ?? (existing as Record<string, unknown>).street,
@@ -62,6 +64,8 @@ router.put('/:id', requireAuth, (req, res) => {
       area ?? (existing as Record<string, unknown>).area,
       block ?? (existing as Record<string, unknown>).block,
       building ?? (existing as Record<string, unknown>).building,
+      hasCoords ? latitude : (existing as Record<string, unknown>).latitude,
+      hasCoords ? longitude : (existing as Record<string, unknown>).longitude,
       newIsDefault,
       Number(req.params.id),
       req.user!.id,

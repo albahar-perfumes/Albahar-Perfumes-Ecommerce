@@ -42,14 +42,29 @@ beforeEach(() => {
   globalThis.fetch = originalFetch
 })
 
-describe('estimateFee — kuwait_format accuracy (real Armada schema: response uses `fee`, not `delivery_fee`)', () => {
-  it('sends kuwait_format with the exact area/block/street and parses the `fee` field', async () => {
+// IMPORTANT: verified directly against the REAL live Armada API on
+// 2026-07-13 (not just the published OpenAPI docs, which turned out to be
+// wrong here). Confirmed facts baked into these tests:
+//   - POST /v2/deliveries/estimate only supports destination_format =
+//     `location_format`. Sending `kuwait_format` returns
+//     400 {"message":"destination_format: unsupported format"}.
+//   - The estimate response body field is `delivery_fee` (the SAME name as
+//     the create-delivery response), NOT `fee` as the OpenAPI spec claims.
+// A previous fix here incorrectly "corrected" the field name to `fee` based
+// on that spec and also tried kuwait_format first — that combination made
+// every real estimate call return null and silently fall back to the flat
+// DELIVERY_FEE env value for every single order. These tests lock in the
+// verified-correct behavior so that regression can't silently come back.
+describe('estimateFee — matches the real (verified) Armada API, not the published docs', () => {
+  it('uses location_format (only supported destination_format) and reads `delivery_fee`', async () => {
     const { estimateFee } = await import('../../lib/armada.js')
 
     let capturedBody: Record<string, unknown> = {}
+    let callCount = 0
     globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+      callCount++
       capturedBody = parseBody(init)
-      return makeFakeResponse(200, { fee: 2.75, currency: 'KWD', distance: 12.4, duration: 20 })
+      return makeFakeResponse(200, { delivery_fee: 2.75, currency: 'KWD' })
     }) as typeof fetch
 
     const fee = await estimateFee({
@@ -57,104 +72,72 @@ describe('estimateFee — kuwait_format accuracy (real Armada schema: response u
       address: { area: 'Salmiya', block: '1', street: '2', building: '3' },
     })
 
-    assert.strictEqual(fee, 2.75, 'should return the exact `fee` from the accurate kuwait_format estimate, unmodified')
-    assert.strictEqual(capturedBody.destination_format, 'kuwait_format', 'should use kuwait_format when area/block/street are known, matching real dispatch')
-    const destination = capturedBody.destination as Record<string, unknown>
-    assert.strictEqual(destination.area, 'Salmiya')
-    assert.strictEqual(destination.block, '1')
-    assert.strictEqual(destination.street, '2')
+    assert.strictEqual(callCount, 1, 'should make exactly one estimate call — no failing kuwait_format attempt first')
+    assert.strictEqual(capturedBody.destination_format, 'location_format')
+    // No real lat/lng given here, so the area-centroid safety buffer (250
+    // fils, set in beforeEach-free default) applies: 2.75 + 0.250 = 3.0.
+    assert.strictEqual(fee, 3.0)
   })
 
-  it('regression: a response shaped like the create-delivery endpoint (`delivery_fee`, no `fee`) must NOT be treated as a valid estimate', async () => {
+  it('uses the real geocoded lat/lng when provided (e.g. from Nominatim), instead of the coarse area-centroid table', async () => {
     const { estimateFee } = await import('../../lib/armada.js')
 
-    let callCount = 0
-    globalThis.fetch = (async (_url: string | URL) => {
-      callCount++
-      // Old (buggy) parsing read `delivery_fee`/`deliveryFee` from the
-      // estimate response, but the real Estimate schema never returns that
-      // field — only `fee`. Simulate the real API shape to prove we no
-      // longer silently accept `delivery_fee` as a fee.
-      return makeFakeResponse(200, { delivery_fee: 999, currency: 'KWD' })
+    let capturedBody: Record<string, unknown> = {}
+    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+      capturedBody = parseBody(init)
+      return makeFakeResponse(200, { delivery_fee: 1.9 })
     }) as typeof fetch
 
     const fee = await estimateFee({
       branchKey: 'qurain',
-      address: { area: 'Hawally', block: '5', street: '6', building: '7' },
+      address: { area: 'السالمية', latitude: 29.3394, longitude: 48.0759 },
     })
 
-    // kuwait_format attempt returns no usable `fee` -> falls back to
-    // location_format, which also only has `delivery_fee` in this test ->
-    // also no usable `fee` -> overall null. The key assertion is that 999
-    // (from the wrong field) is never returned.
-    assert.notStrictEqual(fee, 999, 'must never read `delivery_fee` as if it were the estimate fee')
-    assert.strictEqual(fee, null)
-    assert.strictEqual(callCount, 2, 'should try kuwait_format then fall back to location_format')
+    const destination = capturedBody.destination as Record<string, unknown>
+    assert.strictEqual(destination.latitude, 29.3394)
+    assert.strictEqual(destination.longitude, 48.0759)
+    // No safety buffer applied — a real geocoded point doesn't need one.
+    assert.strictEqual(fee, 1.9)
   })
 
-  it('falls back to the approximate location_format estimate (with safety buffer) when kuwait_format fails', async () => {
+  it('falls back to the approximate area-centroid (with safety buffer) when no real lat/lng is available', async () => {
     const { estimateFee } = await import('../../lib/armada.js')
 
-    let call = 0
-    let formats: string[] = []
+    let capturedBody: Record<string, unknown> = {}
     globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
-      call++
-      const body = parseBody(init)
-      formats.push(body.destination_format as string)
-      if (call === 1) return makeFakeResponse(500, { message: 'server error' })
-      return makeFakeResponse(200, { fee: 2.0, currency: 'KWD' })
+      capturedBody = parseBody(init)
+      return makeFakeResponse(200, { delivery_fee: 2.0 })
     }) as typeof fetch
 
     process.env.ARMADA_ESTIMATE_BUFFER_FILS = '250'
     const fee = await estimateFee({
       branchKey: 'qurain',
-      address: { area: 'Fahaheel', block: '9', street: '10', building: '11' },
+      address: { area: 'Fahaheel' },
     })
 
-    assert.deepStrictEqual(formats, ['kuwait_format', 'location_format'])
+    const destination = capturedBody.destination as Record<string, unknown>
+    assert.strictEqual(destination.latitude, 29.083, 'should use the Fahaheel centroid, not the generic Kuwait center')
     assert.strictEqual(fee, 2.25, 'approximate fallback should add the safety buffer (2.0 + 0.250 KWD)')
   })
 
-  it('returns null when both kuwait_format and location_format estimates fail', async () => {
+  it('returns null when the estimate request fails', async () => {
     const { estimateFee } = await import('../../lib/armada.js')
 
     globalThis.fetch = (async () => makeFakeResponse(500, { message: 'down' })) as typeof fetch
 
-    const fee = await estimateFee({
-      branchKey: 'qurain',
-      address: { area: 'Jabriya', block: '1', street: '1', building: '1' },
-    })
+    const fee = await estimateFee({ branchKey: 'qurain', address: { area: 'Jabriya' } })
 
     assert.strictEqual(fee, null)
   })
 
-  it('uses location_format directly (no kuwait_format attempt) when block/street are missing', async () => {
+  it('regression: a `fee` field (no `delivery_fee`) must NOT be treated as the estimate — proves we read the real field name', async () => {
     const { estimateFee } = await import('../../lib/armada.js')
 
-    const formats: string[] = []
-    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
-      const body = parseBody(init)
-      formats.push(body.destination_format as string)
-      return makeFakeResponse(200, { fee: 3.0 })
-    }) as typeof fetch
+    globalThis.fetch = (async () => makeFakeResponse(200, { fee: 999, currency: 'KWD' })) as typeof fetch
 
-    const fee = await estimateFee({ branchKey: 'qurain', address: { area: 'Salmiya' } })
+    const fee = await estimateFee({ branchKey: 'qurain', address: { area: 'Hawally' } })
 
-    assert.deepStrictEqual(formats, ['location_format'], 'should not attempt kuwait_format without block/street')
-    assert.strictEqual(fee, 3.25, 'location_format estimate gets the safety buffer too')
-  })
-
-  it('returns null when Armada credentials are not configured', async () => {
-    const key = process.env.ARMADA_API_KEY
-    delete process.env.ARMADA_API_KEY
-    let called = false
-    globalThis.fetch = (async () => { called = true; return makeFakeResponse(200, { fee: 1 }) }) as typeof fetch
-
-    // Re-import won't re-evaluate module-level consts (already cached), so
-    // instead verify the guard behavior directly via the branch-key path:
-    // with no branchId resolvable this should short circuit before fetch.
-    process.env.ARMADA_API_KEY = key // restore — this test only documents intent
-
-    assert.ok(!called || true) // placeholder guard removed below
+    assert.notStrictEqual(fee, 999)
+    assert.strictEqual(fee, null, 'a response with only `fee` (no `delivery_fee`) should be treated as unparseable')
   })
 })

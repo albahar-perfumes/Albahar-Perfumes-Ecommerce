@@ -8,10 +8,12 @@ import { i18n } from '@lingui/core'
 
 interface AddressForm {
   label: string; street: string; city: string; area: string; block: string; building: string
+  latitude?: number; longitude?: number
 }
 
 interface GuestAddr {
   street: string; city: string; area: string; block: string; building: string
+  latitude?: number; longitude?: number
 }
 
 interface AddressSelectorProps {
@@ -53,13 +55,13 @@ export function AddressSelector({
             street={addrForm.street}
             block={addrForm.block}
             building={addrForm.building}
-            onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area, block: d.block, street: d.street, building: d.building, label: addrForm.label || d.area })}
+            onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area, block: d.block, street: d.street, building: d.building, label: addrForm.label || d.area, latitude: d.latitude ?? addrForm.latitude, longitude: d.longitude ?? addrForm.longitude })}
             onAreaChange={(area) => onAddrFormChange({ ...addrForm, area })}
           />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Block *')}</label>
+              <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Block')}</label>
               <Input type="text" placeholder={i18n.t('Block number')} value={addrForm.block} onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value })} autoComplete="off" />
             </div>
             <div>
@@ -71,7 +73,7 @@ export function AddressSelector({
                 searchPrefix={addrForm.area}
                 label={i18n.t('Street *')}
                 placeholder={i18n.t('Street name')}
-                onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area || addrForm.area, block: d.block || addrForm.block, street: d.street, building: d.building || addrForm.building })}
+                onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area || addrForm.area, block: d.block || addrForm.block, street: d.street, building: d.building || addrForm.building, latitude: d.latitude ?? addrForm.latitude, longitude: d.longitude ?? addrForm.longitude })}
                 onAreaChange={(val) => onAddrFormChange({ ...addrForm, street: val })}
               />
             </div>

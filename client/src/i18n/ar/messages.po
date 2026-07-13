@@ -14,14 +14,45 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Type your area (e.g. Salmiya)"
-msgstr "اكتب منطقتك (مثال: السالمية)"
+#: src/pages/CheckoutPage.tsx
+msgid "Area and street are required"
+msgstr "المنطقة والشارع مطلوبان"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Couldn't load the area list automatically — please type your area, block and street."
-msgstr "تعذر تحميل قائمة المناطق تلقائيًا — يرجى كتابة المنطقة والقطعة والشارع يدويًا."
+msgid "Block number"
+msgstr "رقم القطعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street name"
+msgstr "اسم الشارع"
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Search your address..."
+msgstr "ابحث عن عنوانك..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Searching..."
+msgstr "جارٍ البحث..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+#: src/components/NominatimAreaInput.tsx
+msgid "OpenStreetMap"
+msgstr "OpenStreetMap"
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "Search area (e.g. Salmiya)..."
+msgstr "ابحث عن المنطقة (مثال: السالمية)..."
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "..."
+msgstr "..."
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -139,11 +170,6 @@ msgstr "تم الوصول للحد الأقصى لاستخدام الكوبون"
 #: src/pages/CheckoutPage.tsx
 msgid "Minimum order not met"
 msgstr "لم يتم تحقيق الحد الأدنى للطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area, block and street are required"
-msgstr "المنطقة والقطعة والشارع مطلوبة"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -937,13 +963,12 @@ msgid "City *"
 msgstr "المدينة *"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
+#: src/components/NominatimAreaInput.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Area *"
 msgstr "المنطقة *"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block *"
 msgstr "القطعة *"
@@ -1928,33 +1953,13 @@ msgstr "عنوان التوصيل"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Loading areas..."
-msgstr "جاري تحميل المناطق..."
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select area"
-msgstr "اختر المنطقة"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select block"
-msgstr "اختر القطعة"
+msgid "Save Address"
+msgstr "حفظ العنوان"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
 msgid "Street"
 msgstr "شارع"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Select street"
-msgstr "اختر الشارع"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Save Address"
-msgstr "حفظ العنوان"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2210,6 +2215,41 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Type your area (e.g. Salmiya)"
+#~ msgstr "اكتب منطقتك (مثال: السالمية)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Couldn't load the area list automatically — please type your area, block and street."
+#~ msgstr "تعذر تحميل قائمة المناطق تلقائيًا — يرجى كتابة المنطقة والقطعة والشارع يدويًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#~ msgid "Area, block and street are required"
+#~ msgstr "المنطقة والقطعة والشارع مطلوبة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Loading areas..."
+#~ msgstr "جاري تحميل المناطق..."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Select area"
+#~ msgstr "اختر المنطقة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Select block"
+#~ msgstr "اختر القطعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Select street"
+#~ msgstr "اختر الشارع"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
