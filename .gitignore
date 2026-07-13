@@ -50,6 +50,7 @@ server/reset_test_user.ts
 
 # AI tooling
 .opencode/
+.claude/
 openclaw/
 .aionrs/
 opencode.json
