@@ -46,7 +46,7 @@ export function ProfilePage() {
   const [error, setError] = useState<string | null>(null)
   const [showAddressForm, setShowAddressForm] = useState(false)
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null)
-  const [addrForm, setAddrForm] = useState({ label: '', street: '', city: '', area: '', block: '', building: '' })
+  const [addrForm, setAddrForm] = useState({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
   const [addrError, setAddrError] = useState('')
   const [saving, setSaving] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{ message: string; action: () => void } | null>(null)
@@ -95,7 +95,7 @@ export function ProfilePage() {
 
   function openNewAddress() {
     setEditingAddressId(null)
-    setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '' })
+    setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
     setAddrError('')
     setShowAddressForm(true)
   }
@@ -109,6 +109,8 @@ export function ProfilePage() {
       area: a.area || '',
       block: a.block || '',
       building: a.building || '',
+      floor: (a as any).floor || '',
+      apartment: (a as any).apartment || '',
     })
     setAddrError('')
     setShowAddressForm(true)
@@ -127,7 +129,7 @@ export function ProfilePage() {
     promise.then(() => {
       setShowAddressForm(false)
       setEditingAddressId(null)
-      setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '' })
+      setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
       setSaving(false)
       getMyAddresses().then(setAddresses).catch(console.error)
     }).catch((e) => {

@@ -100,6 +100,19 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
     },
   },
   {
+    name: '2026-07-15-add-floor-apartment',
+    run(db) {
+      for (const sql of [
+        'ALTER TABLE addresses ADD COLUMN floor TEXT',
+        'ALTER TABLE addresses ADD COLUMN apartment TEXT',
+      ]) {
+        try { db.exec(sql) } catch (e: any) {
+          if (!e.message?.includes('duplicate column name')) throw e
+        }
+      }
+    },
+  },
+  {
     name: '2025-01-05-add-slug',
     run(db) {
       try {

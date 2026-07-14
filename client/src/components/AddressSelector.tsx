@@ -7,7 +7,7 @@ import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
 interface AddressForm {
-  label: string; street: string; city: string; area: string; block: string; building: string
+  label: string; street: string; city: string; area: string; block: string; building: string; floor: string; apartment: string
   latitude?: number; longitude?: number
 }
 
@@ -79,7 +79,12 @@ export function AddressSelector({
             </div>
           </div>
 
-          <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value })} autoComplete="on" />
+          <Input type="text" placeholder={i18n.t('Building / House No.')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value })} autoComplete="on" />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input type="text" placeholder={i18n.t('Floor')} value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
+            <Input type="text" placeholder={i18n.t('Apartment')} value={addrForm.apartment} onChange={(e) => onAddrFormChange({ ...addrForm, apartment: e.target.value })} autoComplete="off" />
+          </div>
 
           <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} />
 

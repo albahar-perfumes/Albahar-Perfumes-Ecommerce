@@ -32,7 +32,7 @@ export function CheckoutPage() {
   const [notes, setNotes] = useState('')
   const [loadingAddr, setLoadingAddr] = useState(false)
   const [showAddrForm, setShowAddrForm] = useState(false)
-  const [addrForm, setAddrForm] = useState<{ label: string; street: string; city: string; area: string; block: string; building: string; latitude?: number; longitude?: number }>({ label: '', street: '', city: 'Kuwait', area: '', block: '', building: '' })
+  const [addrForm, setAddrForm] = useState<{ label: string; street: string; city: string; area: string; block: string; building: string; floor: string; apartment: string; latitude?: number; longitude?: number }>({ label: '', street: '', city: 'Kuwait', area: '', block: '', building: '', floor: '', apartment: '' })
   const [addrError, setAddrError] = useState('')
   const [savingAddr, setSavingAddr] = useState(false)
   const [guestMode, setGuestMode] = useState(false)
