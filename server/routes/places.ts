@@ -18,7 +18,8 @@ router.get('/places/autocomplete', async (req, res) => {
   }
 
   try {
-    const url = `${NOMINATIM}/search?q=${encodeURIComponent(input)}&format=json&countrycodes=kw&addressdetails=1&limit=5&accept-language=ar`
+    const lang = String(req.query.lang || 'ar')
+    const url = `${NOMINATIM}/search?q=${encodeURIComponent(input)}&format=json&countrycodes=kw&addressdetails=1&limit=5&accept-language=${lang}`
     const resp = await fetch(url, {
       signal: AbortSignal.timeout(8000),
       headers: { 'User-Agent': 'AlBaharPerfumes/1.0' },

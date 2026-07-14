@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useLingui } from '@lingui/react'
+import { useLocale } from '../contexts/LocaleContext'
 import { i18n } from '@lingui/core'
 
 interface PlacePrediction {
@@ -24,6 +25,7 @@ interface NominatimAreaInputProps {
 
 export function NominatimAreaInput({ area, street, block, building, searchPrefix, placeholder, label, onPlaceSelected, onAreaChange }: NominatimAreaInputProps) {
   useLingui()
+  const { locale } = useLocale()
   const [predictions, setPredictions] = useState<PlacePrediction[]>([])
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -58,7 +60,7 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
       const controller = new AbortController()
       abortRef.current = controller
       try {
-        const res = await fetch(`/api/places/autocomplete?input=${encodeURIComponent(q)}`, { signal: controller.signal })
+        const res = await fetch(`/api/places/autocomplete?input=${encodeURIComponent(q)}&lang=${locale}`, { signal: controller.signal })
         const json = await res.json() as { ok: boolean; data: PlacePrediction[] }
         setPredictions(json.ok ? json.data : [])
         setActiveIndex(-1)
