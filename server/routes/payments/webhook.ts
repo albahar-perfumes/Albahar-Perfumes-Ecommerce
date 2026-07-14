@@ -8,18 +8,20 @@ import { autoDispatchToArmada } from '../../lib/autoDispatch.js'
 
 const router = Router()
 
-router.post('/payment/webhook', (req, res) => {
-  const rawBody = (req as express.Request & { rawBody?: Buffer }).rawBody as Buffer | undefined
+const rawBodyCapture = express.raw({ type: '*/*', limit: '1mb' })
+
+router.post('/payment/webhook', rawBodyCapture, (req, res) => {
+  const rawBuf = (req as any).body as Buffer | undefined
   const upaySecret = process.env.UPAYMENTS_SECRET
 
-  if (upaySecret && rawBody) {
+  if (upaySecret && rawBuf && rawBuf.length > 0) {
     const sigHeader = (req.headers['x-upayments-signature'] || req.headers['X-UPAYMENTS-SIGNATURE']) as string | undefined
     if (!sigHeader) {
       console.error('uPayments webhook rejected: missing signature header')
       res.status(401).json({ success: false, error: 'Missing webhook signature' })
       return
     }
-    const computed = createHmac('sha256', upaySecret).update(rawBody).digest('hex')
+    const computed = createHmac('sha256', upaySecret).update(rawBuf).digest('hex')
     try {
       if (!timingSafeEqual(Buffer.from(sigHeader), Buffer.from(computed))) {
         console.error('uPayments webhook rejected: invalid HMAC signature')
@@ -35,10 +37,17 @@ router.post('/payment/webhook', (req, res) => {
     console.warn('uPayments webhook: UPAYMENTS_SECRET not set — HMAC verification skipped. Set UPAYMENTS_SECRET in .env.')
   }
 
-  let body = (req.body || {}) as Record<string, unknown>
-  // UPayments may send webhook as form-urlencoded or text/plain — parse raw body as fallback
-  if ((!body || Object.keys(body).length === 0) && rawBody) {
-    try { body = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown> } catch { /* ignore parse errors */ }
+  let body: Record<string, unknown> = {}
+  if (rawBuf && rawBuf.length > 0) {
+    const rawStr = rawBuf.toString('utf8')
+    // Try JSON first
+    try { body = JSON.parse(rawStr) as Record<string, unknown> } catch {
+      // Try form-urlencoded
+      try {
+        const params = new URLSearchParams(rawStr)
+        for (const [k, v] of params) body[k] = v
+      } catch { /* ignore */ }
+    }
   }
   const requestedOrderId = String(body.requested_order_id || body.merchant_requested_order_id || '')
   const trackId = String(body.track_id || '')
