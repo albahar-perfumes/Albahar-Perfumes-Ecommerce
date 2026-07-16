@@ -14,47 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area and street are required"
-msgstr "Area and street are required"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Block number"
-msgstr "Block number"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Street name"
-msgstr "Street name"
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Search your address..."
-msgstr "Search your address..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Searching..."
-msgstr "Searching..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-#: src/components/NominatimAreaInput.tsx
-msgid "OpenStreetMap"
-msgstr "OpenStreetMap"
-
-#. js-lingui-explicit-id
-#: src/components/NominatimAreaInput.tsx
-msgid "Search area (e.g. Salmiya)..."
-msgstr "Search area (e.g. Salmiya)..."
-
-#. js-lingui-explicit-id
-#: src/components/NominatimAreaInput.tsx
-msgid "..."
-msgstr "..."
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -170,6 +129,11 @@ msgstr "Coupon usage limit reached"
 #: src/pages/CheckoutPage.tsx
 msgid "Minimum order not met"
 msgstr "Minimum order not met"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Area and street are required"
+msgstr "Area and street are required"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -979,7 +943,6 @@ msgid "Block and street help us calculate your exact delivery fee"
 msgstr "Block and street help us calculate your exact delivery fee"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Building"
 msgstr "Building"
@@ -1953,6 +1916,31 @@ msgstr "Delivery Address"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
+msgid "Block number"
+msgstr "Block number"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street name"
+msgstr "Street name"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Building / House No."
+msgstr "Building / House No."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Floor"
+msgstr "Floor"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Apartment"
+msgstr "Apartment"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "Save Address"
 
@@ -2027,6 +2015,22 @@ msgid "All rights reserved"
 msgstr "All rights reserved"
 
 #. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Search your address..."
+msgstr "Search your address..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Searching..."
+msgstr "Searching..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+#: src/components/NominatimAreaInput.tsx
+msgid "OpenStreetMap"
+msgstr "OpenStreetMap"
+
+#. js-lingui-explicit-id
 #: src/components/Header.tsx
 msgid "Oud Oil"
 msgstr "Oud Oil"
@@ -2090,6 +2094,16 @@ msgstr "Switch to English"
 #: src/components/LocaleToggle.tsx
 msgid "Switch to Arabic"
 msgstr "Switch to Arabic"
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "Search area (e.g. Salmiya)..."
+msgstr "Search area (e.g. Salmiya)..."
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "..."
+msgstr "..."
 
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx

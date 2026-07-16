@@ -14,47 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area and street are required"
-msgstr "المنطقة والشارع مطلوبان"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Block number"
-msgstr "رقم القطعة"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Street name"
-msgstr "اسم الشارع"
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Search your address..."
-msgstr "ابحث عن عنوانك..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Searching..."
-msgstr "جارٍ البحث..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-#: src/components/NominatimAreaInput.tsx
-msgid "OpenStreetMap"
-msgstr "OpenStreetMap"
-
-#. js-lingui-explicit-id
-#: src/components/NominatimAreaInput.tsx
-msgid "Search area (e.g. Salmiya)..."
-msgstr "ابحث عن المنطقة (مثال: السالمية)..."
-
-#. js-lingui-explicit-id
-#: src/components/NominatimAreaInput.tsx
-msgid "..."
-msgstr "..."
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -170,6 +129,11 @@ msgstr "تم الوصول للحد الأقصى لاستخدام الكوبون"
 #: src/pages/CheckoutPage.tsx
 msgid "Minimum order not met"
 msgstr "لم يتم تحقيق الحد الأدنى للطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Area and street are required"
+msgstr "المنطقة والشارع مطلوبان"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -979,7 +943,6 @@ msgid "Block and street help us calculate your exact delivery fee"
 msgstr "القطعة والشارع يساعداننا في حساب رسوم التوصيل الدقيقة"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Building"
 msgstr "المبنى"
@@ -1953,6 +1916,31 @@ msgstr "عنوان التوصيل"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
+msgid "Block number"
+msgstr "رقم القطعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Street name"
+msgstr "اسم الشارع"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Building / House No."
+msgstr "رقم المبنى / المنزل"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Floor"
+msgstr "الطابق"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Apartment"
+msgstr "الشقة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "حفظ العنوان"
 
@@ -2027,6 +2015,22 @@ msgid "All rights reserved"
 msgstr "جميع الحقوق محفوظة"
 
 #. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Search your address..."
+msgstr "ابحث عن عنوانك..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+msgid "Searching..."
+msgstr "جارٍ البحث..."
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+#: src/components/NominatimAreaInput.tsx
+msgid "OpenStreetMap"
+msgstr "OpenStreetMap"
+
+#. js-lingui-explicit-id
 #: src/components/Header.tsx
 msgid "Oud Oil"
 msgstr "دهن العود"
@@ -2090,6 +2094,16 @@ msgstr "التبديل إلى الإنجليزية"
 #: src/components/LocaleToggle.tsx
 msgid "Switch to Arabic"
 msgstr "التبديل إلى العربية"
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "Search area (e.g. Salmiya)..."
+msgstr "ابحث عن المنطقة (مثال: السالمية)..."
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "..."
+msgstr "..."
 
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
