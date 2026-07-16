@@ -100,6 +100,19 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
     },
   },
   {
+    name: '2026-07-15-add-webhook-errors',
+    run(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS webhook_errors (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER,
+        track_id TEXT,
+        message TEXT NOT NULL,
+        details TEXT,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`)
+    },
+  },
+  {
     name: '2026-07-15-add-floor-apartment',
     run(db) {
       for (const sql of [

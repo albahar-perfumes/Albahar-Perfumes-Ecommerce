@@ -1,5 +1,6 @@
 import express, { Router } from 'express'
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import * as Sentry from '@sentry/node'
 import { getDb } from '../../db/index.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { verifyWithRetry, updateUpiFields } from './core.js'
@@ -10,6 +11,15 @@ const router = Router()
 
 const rawBodyCapture = express.raw({ type: '*/*', limit: '1mb' })
 
+function logError(orderId: number, trackId: string, msg: string, details?: unknown) {
+  const entry = `[WEBHOOK-ERROR] order=${orderId} track=${trackId} | ${msg}` + (details ? ` ${JSON.stringify(details)}` : '')
+  console.error(entry)
+  try {
+    const db = getDb()
+    db.prepare('INSERT INTO webhook_errors (order_id, track_id, message, details, created_at) VALUES (?, ?, ?, ?, datetime(\'now\'))').run(orderId, trackId, msg, details ? JSON.stringify(details) : null)
+  } catch { /* table may not exist on first run */ }
+}
+
 router.post('/payment/webhook', rawBodyCapture, (req, res) => {
   const rawBuf = (req as any).body as Buffer | undefined
   const upaySecret = process.env.UPAYMENTS_SECRET
@@ -17,19 +27,25 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
   if (upaySecret && rawBuf && rawBuf.length > 0) {
     const sigHeader = (req.headers['x-upayments-signature'] || req.headers['X-UPAYMENTS-SIGNATURE']) as string | undefined
     if (!sigHeader) {
-      console.error('uPayments webhook rejected: missing signature header')
+      const msg = 'uPayments webhook rejected: missing signature header'
+      console.error(msg)
+      Sentry.captureMessage(msg, 'warning')
       res.status(401).json({ success: false, error: 'Missing webhook signature' })
       return
     }
     const computed = createHmac('sha256', upaySecret).update(rawBuf).digest('hex')
     try {
       if (!timingSafeEqual(Buffer.from(sigHeader), Buffer.from(computed))) {
-        console.error('uPayments webhook rejected: invalid HMAC signature')
+        const msg = 'uPayments webhook rejected: invalid HMAC signature'
+        console.error(msg)
+        Sentry.captureMessage(msg, 'warning')
         res.status(401).json({ success: false, error: 'Invalid webhook signature' })
         return
       }
     } catch {
-      console.error('uPayments webhook rejected: HMAC comparison threw')
+      const msg = 'uPayments webhook rejected: HMAC comparison threw'
+      console.error(msg)
+      Sentry.captureMessage(msg, 'error')
       res.status(401).json({ success: false, error: 'Invalid webhook signature' })
       return
     }
@@ -98,11 +114,18 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
           try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch {  }
           void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
           void autoDispatchToArmada(orderId)
+        } else {
+          logError(orderId, trackId, 'CAPTURED verified but UPDATE returned 0 changes — possible race with callback', { upi_status: order.upi_status })
+          Sentry.captureMessage(`Webhook CAPTURED: UPDATE race for order ${orderId}`, 'error')
         }
       } else {
-        console.error(`Webhook CAPTURED unverifiable for order ${orderId}: track_id ${trackId}, verification returned ${JSON.stringify(statusData)} after retries. Order left in 'verifying' for manual admin review.`)
+        logError(orderId, trackId, 'CAPTURED unverifiable after retries', { statusData })
+        Sentry.captureMessage(`Webhook CAPTURED unverifiable: order ${orderId} track ${trackId}`, 'error')
       }
-    }).catch((err) => console.error(`Webhook verification threw for order ${orderId}:`, err))
+    }).catch((err) => {
+      logError(orderId, trackId, 'CAPTURED handler threw', { error: (err as Error).message })
+      Sentry.captureException(err)
+    })
   } else if (result === 'FAILED' || result === 'NOT_CAPTURED') {
     verifyWithRetry(trackId, orderId, 1).then(({ verified, statusData }) => {
       const trulyFailed = verified && statusData && (statusData.result === 'NOT_CAPTURED' || statusData.result === 'FAILED' || statusData.result === 'CANCELLED')
@@ -114,9 +137,13 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
         })
         txn()
       } else {
-        console.error(`Webhook says FAILED/NOT_CAPTURED but uPayments status API returns ${statusData?.result} for order ${orderId}. NOT cancelling — left for admin review.`)
+        logError(orderId, trackId, 'FAILED/NOT_CAPTURED contradicted by status API', { statusData })
+        Sentry.captureMessage(`Webhook FAILED/NOT_CAPTURED but API returned ${statusData?.result}: order ${orderId}`, 'error')
       }
-    }).catch((err) => console.error(`Webhook FAILED verification threw for order ${orderId}:`, err))
+    }).catch((err) => {
+      logError(orderId, trackId, 'FAILED handler threw', { error: (err as Error).message })
+      Sentry.captureException(err)
+    })
   }
 
   res.json({ success: true, message: 'Success' })
