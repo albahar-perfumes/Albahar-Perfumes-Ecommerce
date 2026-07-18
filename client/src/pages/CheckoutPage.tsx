@@ -107,7 +107,7 @@ export function CheckoutPage() {
 
   async function saveAddress() {
     if (!addrForm.street || !addrForm.area) {
-      setAddrError(i18n.t('Area and street are required'))
+      setAddrError(i18n.t('Area, street and block are required'))
       return
     }
     setSavingAddr(true)
