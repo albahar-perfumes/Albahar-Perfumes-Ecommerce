@@ -61,7 +61,7 @@ export function AddressSelector({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Block')}</label>
+              <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Block *')}</label>
               <Input type="text" placeholder={i18n.t('Block number')} value={addrForm.block} onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value })} autoComplete="off" />
             </div>
             <div>
@@ -79,11 +79,11 @@ export function AddressSelector({
             </div>
           </div>
 
-          <Input type="text" placeholder={i18n.t('Building / House No.')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value })} autoComplete="on" />
+          <Input type="text" placeholder={i18n.t('Building / House No. (optional)')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value })} autoComplete="on" />
 
           <div className="grid grid-cols-2 gap-3">
-            <Input type="text" placeholder={i18n.t('Floor')} value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
-            <Input type="text" placeholder={i18n.t('Apartment')} value={addrForm.apartment} onChange={(e) => onAddrFormChange({ ...addrForm, apartment: e.target.value })} autoComplete="off" />
+            <Input type="text" placeholder={i18n.t('Floor (optional)')} value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
+            <Input type="text" placeholder={i18n.t('Apartment (optional)')} value={addrForm.apartment} onChange={(e) => onAddrFormChange({ ...addrForm, apartment: e.target.value })} autoComplete="off" />
           </div>
 
           <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} />
