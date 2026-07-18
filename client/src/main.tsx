@@ -15,6 +15,10 @@ if (SENTRY_DSN) {
     dsn: SENTRY_DSN,
     integrations: [Sentry.browserTracingIntegration()],
     tracesSampleRate: 0.1,
+    ignoreErrors: [
+      /webkit\.messageHandlers/,
+      /hxp-chat-suppression/,
+    ],
   })
 }
 
