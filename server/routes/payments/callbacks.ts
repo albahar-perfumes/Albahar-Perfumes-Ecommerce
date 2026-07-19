@@ -9,7 +9,9 @@ const router = Router()
 
 router.get('/payment/return', async (req, res) => {
   const orderId = Number(req.query.order_id)
-  const sig = String(req.query.sig || '')
+  let sig = String(req.query.sig || '')
+  // uPayments sometimes appends extra params with '?' instead of '&', corrupting the sig
+  if (sig.includes('?')) sig = sig.split('?')[0]
 
   if (!orderId || !validateOrderSig(orderId, sig)) {
     res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
@@ -116,7 +118,8 @@ router.get('/payment/status', (req, res) => {
 
 router.get('/payment/cancel', (req, res) => {
   const orderId = Number(req.query.order_id)
-  const sig = String(req.query.sig || '')
+  let sig = String(req.query.sig || '')
+  if (sig.includes('?')) sig = sig.split('?')[0]
 
   if (!orderId || !validateOrderSig(orderId, sig)) {
     res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
