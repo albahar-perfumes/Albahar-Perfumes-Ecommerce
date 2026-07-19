@@ -68,6 +68,7 @@ export interface CreateDeliveryParams {
   customerName: string
   customerPhone: string
   amount: number
+  scheduledDate?: string
   address: {
     area?: string
     block?: string
@@ -118,7 +119,7 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
         first_line: [params.address.area, params.address.street].filter(Boolean).join(', '),
       }
 
-  const bodyObj = {
+  const bodyObj: Record<string, unknown> = {
     reference: `ALB-${params.orderId}`,
     payment: {
       amount: params.amount,
@@ -128,6 +129,9 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
     origin: { branch_id: branchId },
     destination_format: hasKuwaitAddress ? 'kuwait_format' : 'location_format',
     destination,
+  }
+  if (params.scheduledDate) {
+    bodyObj.scheduled_date = params.scheduledDate
   }
 
   const result = await armadaFetch('/v2/deliveries', 'POST', bodyObj)

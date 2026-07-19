@@ -30,6 +30,7 @@ export async function autoDispatchToArmada(orderId: number): Promise<void> {
       customerName,
       customerPhone,
       amount: total,
+      scheduledDate: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       address: {
         area: order.area as string | undefined,
         block: order.block as string | undefined,
