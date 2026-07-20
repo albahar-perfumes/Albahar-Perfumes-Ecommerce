@@ -63,6 +63,10 @@ export async function fetchApi<T>(path: string, init?: RequestInit, signal?: Abo
         throw new Error('Failed to read server response')
       }
       if (!res.ok) {
+        if (res.status === 401 && getTokenFromStorage()) {
+          localStorage.removeItem('token')
+          localStorage.removeItem('user')
+        }
         try {
           const eb = JSON.parse(text) as ApiResponse<T>
           throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`)
