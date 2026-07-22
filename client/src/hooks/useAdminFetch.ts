@@ -12,6 +12,7 @@ export function useAdminFetch<T>(
   const abortedRef = useRef(false)
 
   const load = useCallback(() => {
+    abortedRef.current = false
     setLoading(true)
     setError('')
     fetchFn()
