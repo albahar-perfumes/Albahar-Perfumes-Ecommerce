@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
 import { getPaymentOrderItems, createReview } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
+import { useAuth } from '../contexts/AuthContext'
 import { Stars } from './ReviewForm'
 import { Button } from './Button'
 import { Textarea } from './Input'
@@ -30,6 +31,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const { locale } = useLocale()
+  const { user } = useAuth()
 
   useEffect(() => {
     const ac = new AbortController()
@@ -58,6 +60,26 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
 
   if (loadError || items.length === 0) {
     return null
+  }
+
+  if (!user) {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div className="bg-surface rounded-lg p-6 sm:p-8 max-w-md w-full text-center animate-fade-in relative">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-3 right-3 text-ink-dim hover:text-ink p-1"
+            aria-label={i18n.t('Close')}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <div className="text-2xl mb-3">&#128274;</div>
+          <h2 className="text-lg font-semibold mb-2">{i18n.t('Please log in to leave a review')}</h2>
+          <Button onClick={onClose}>{i18n.t('Close')}</Button>
+        </div>
+      </div>
+    )
   }
 
   const item = items[currentIdx]
