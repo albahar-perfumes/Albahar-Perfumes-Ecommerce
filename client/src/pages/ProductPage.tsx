@@ -353,7 +353,7 @@ export function ProductPage() {
             )}
           </div>
           <div className="order-2">
-            <ReviewList key={reviewsKey} productId={product.id} />
+            <ReviewList productId={product.id} refreshToken={reviewsKey} />
           </div>
         </div>
       </div>

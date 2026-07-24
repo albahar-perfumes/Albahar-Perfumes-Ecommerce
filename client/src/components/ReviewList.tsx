@@ -11,7 +11,7 @@ function formatReviewDate(iso: string) {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-export function ReviewList({ productId }: { productId: number }) {
+export function ReviewList({ productId, refreshToken }: { productId: number; refreshToken?: number }) {
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -33,7 +33,7 @@ export function ReviewList({ productId }: { productId: number }) {
         if (!abortedRef.current) setLoading(false)
       })
     return () => { abortedRef.current = true }
-  }, [productId])
+  }, [productId, refreshToken])
 
   if (loading) {
     return (
@@ -58,7 +58,21 @@ export function ReviewList({ productId }: { productId: number }) {
         title={i18n.t('Failed to load reviews')}
         description={error}
         ctaText={i18n.t('Try Again')}
-        ctaOnClick={loadReviews}
+        ctaOnClick={() => {
+          abortedRef.current = false
+          setLoading(true)
+          setError('')
+          getReviews(productId)
+            .then((data) => {
+              if (!abortedRef.current) setReviews(data)
+            })
+            .catch(() => {
+              if (!abortedRef.current) setError(i18n.t('Failed to load reviews'))
+            })
+            .finally(() => {
+              if (!abortedRef.current) setLoading(false)
+            })
+        }}
       />
     )
   }

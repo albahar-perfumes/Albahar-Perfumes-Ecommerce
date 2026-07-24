@@ -22,7 +22,6 @@ router.get('/', (req, res) => {
   sql += ' ORDER BY r.created_at DESC LIMIT 20'
 
   const reviews = db.prepare(sql).all(...params)
-  res.set('Cache-Control', 'public, max-age=120')
   res.json({ ok: true, data: reviews })
 })
 
