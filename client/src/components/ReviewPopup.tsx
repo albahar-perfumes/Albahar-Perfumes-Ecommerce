@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
-import { getPaymentOrderItems, createReview } from '../lib/api'
+import { getPaymentOrderItems, createReview, createGuestReview } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { useAuth } from '../contexts/AuthContext'
 import { Stars } from './ReviewForm'
@@ -62,26 +62,6 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
     return null
   }
 
-  if (!user) {
-    return (
-      <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-        <div className="bg-surface rounded-lg p-6 sm:p-8 max-w-md w-full text-center animate-fade-in relative">
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute top-3 right-3 text-ink-dim hover:text-ink p-1"
-            aria-label={i18n.t('Close')}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-          <div className="text-2xl mb-3">&#128274;</div>
-          <h2 className="text-lg font-semibold mb-2">{i18n.t('Please log in to leave a review')}</h2>
-          <Button onClick={onClose}>{i18n.t('Close')}</Button>
-        </div>
-      </div>
-    )
-  }
-
   const item = items[currentIdx]
   if (!item) return null
 
@@ -118,12 +98,23 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
     setError('')
     setSubmitting(true)
     try {
-      const body: { product_id: number; rating: number; comment?: string } = {
-        product_id: item.product_id,
-        rating,
+      if (user) {
+        const body: { product_id: number; rating: number; comment?: string } = {
+          product_id: item.product_id,
+          rating,
+        }
+        if (comment.trim()) body.comment = comment.trim()
+        await createReview(body)
+      } else {
+        const body: { order_id: string; sig: string; product_id: number; rating: number; comment?: string } = {
+          order_id: orderId,
+          sig,
+          product_id: item.product_id,
+          rating,
+        }
+        if (comment.trim()) body.comment = comment.trim()
+        await createGuestReview(body)
       }
-      if (comment.trim()) body.comment = comment.trim()
-      await createReview(body)
       const next = new Set(submitted)
       next.add(currentIdx)
       setSubmitted(next)

@@ -39,3 +39,7 @@ export function getPaymentOrderItems(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
   return fetchApi<{ order_id: number; items: { product_id: number; quantity: number; name_en: string; name_ar: string }[] }>(`/payment/order-items?${params}`)
 }
+
+export function createGuestReview(data: { order_id: string; sig: string; product_id: number; rating: number; comment?: string }) {
+  return fetchApi<Review>('/reviews/guest', { method: 'POST', body: JSON.stringify(data) })
+}
