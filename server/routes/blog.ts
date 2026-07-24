@@ -6,7 +6,7 @@ const router = Router()
 router.get('/blog', (_req, res) => {
   const db = getDb()
   const posts = db.prepare(
-    'SELECT id, title_ar, title_en, slug, excerpt_ar, excerpt_en, image_url, published, created_at, updated_at FROM blog_posts ORDER BY created_at DESC LIMIT 20'
+    'SELECT id, title_ar, title_en, slug, excerpt_ar, excerpt_en, image_url, published, created_at, updated_at FROM blog_posts WHERE published = 1 ORDER BY created_at DESC LIMIT 20'
   ).all()
   res.json({ ok: true, data: posts })
 })

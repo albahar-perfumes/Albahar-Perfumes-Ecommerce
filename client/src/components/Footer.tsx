@@ -35,6 +35,7 @@ export function Footer() {
               <li><Link to="/complaints" className="hover:text-primary">{i18n.t('Complaints')}</Link></li>
               <li><Link to="/contact" className="hover:text-primary">{i18n.t('Contact Us')}</Link></li>
               <li><Link to="/terms" className="hover:text-primary">{i18n.t('Terms & Conditions')}</Link></li>
+              <li><Link to="/blog" className="hover:text-primary">{i18n.t('Blog')}</Link></li>
               <li><Link to="/nda-request" className="hover:text-primary">{i18n.t('NDA Request')}</Link></li>
             </ul>
           </div>
