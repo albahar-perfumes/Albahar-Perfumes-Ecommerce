@@ -116,6 +116,26 @@ router.get('/payment/status', (req, res) => {
   res.json({ ok: true, data: { status } })
 })
 
+router.get('/payment/order-items', (req, res) => {
+  const orderId = Number(req.query.order_id)
+  const sig = String(req.query.sig || '')
+  if (!orderId || !validateOrderSig(orderId, sig)) {
+    res.status(400).json({ ok: false, error: 'Invalid request' })
+    return
+  }
+  const db = getDb()
+  const order = db.prepare('SELECT id, status FROM orders WHERE id = ?').get(orderId) as
+    { id: number; status: string } | undefined
+  if (!order || order.status !== 'confirmed') {
+    res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+  const items = db.prepare(
+    'SELECT oi.product_id, oi.quantity, p.name_en, p.name_ar FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
+  ).all(orderId) as { product_id: number; quantity: number; name_en: string; name_ar: string }[]
+  res.json({ ok: true, data: { order_id: orderId, items } })
+})
+
 router.get('/payment/cancel', (req, res) => {
   const orderId = Number(req.query.order_id)
   let sig = String(req.query.sig || '')

@@ -14,6 +14,145 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Area, street and block are required"
+msgstr "Area, street and block are required"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Customer Reviews"
+msgstr "Customer Reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "{count} reviews"
+msgstr "{count} reviews"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Building / House No. (optional)"
+msgstr "Building / House No. (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Floor (optional)"
+msgstr "Floor (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Apartment (optional)"
+msgstr "Apartment (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Please log in to leave a review"
+msgstr "Please log in to leave a review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "You already reviewed this product"
+msgstr "You already reviewed this product"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Review submitted successfully"
+msgstr "Review submitted successfully"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Please select a rating"
+msgstr "Please select a rating"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Failed to submit review"
+msgstr "Failed to submit review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Write a Review"
+msgstr "Write a Review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Your Rating"
+msgstr "Your Rating"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Your Review (optional)"
+msgstr "Your Review (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Share your experience with this product..."
+msgstr "Share your experience with this product..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Submitting..."
+msgstr "Submitting..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Submit Review"
+msgstr "Submit Review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
+msgid "Try Again"
+msgstr "Try Again"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
+msgid "Be the first to review this product"
+msgstr "Be the first to review this product"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Thank you for your review!"
+msgstr "Thank you for your review!"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Your feedback helps other customers."
+msgstr "Your feedback helps other customers."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "How was your purchase?"
+msgstr "How was your purchase?"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Product {current} of {total}"
+msgstr "Product {current} of {total}"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Qty: {qty}"
+msgstr "Qty: {qty}"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Share your experience (optional)..."
+msgstr "Share your experience (optional)..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Skip"
+msgstr "Skip"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -129,11 +268,6 @@ msgstr "Coupon usage limit reached"
 #: src/pages/CheckoutPage.tsx
 msgid "Minimum order not met"
 msgstr "Minimum order not met"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area and street are required"
-msgstr "Area and street are required"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -933,6 +1067,7 @@ msgid "Area *"
 msgstr "Area *"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block *"
 msgstr "Block *"
@@ -974,7 +1109,6 @@ msgid "Default"
 msgstr "Default"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block"
 msgstr "Block"
@@ -1041,6 +1175,7 @@ msgstr "Cancel this order?"
 
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
+#: src/components/ReviewPopup.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "Loading..."
@@ -1712,6 +1847,7 @@ msgid "Delete this product?"
 msgstr "Delete this product?"
 
 #. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "Failed to load reviews"
 msgstr "Failed to load reviews"
@@ -1727,6 +1863,7 @@ msgid "Reviews"
 msgstr "Reviews"
 
 #. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "No reviews yet"
 msgstr "No reviews yet"
@@ -1926,21 +2063,6 @@ msgstr "Street name"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Building / House No."
-msgstr "Building / House No."
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Floor"
-msgstr "Floor"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Apartment"
-msgstr "Apartment"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "Save Address"
 
@@ -1971,6 +2093,7 @@ msgstr "Coupon applied"
 
 #. js-lingui-explicit-id
 #: src/components/CustomerReviews.tsx
+#: src/components/ReviewForm.tsx
 msgid "{count} out of 5 stars"
 msgstr "{count} out of 5 stars"
 
@@ -2229,6 +2352,26 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#~ msgid "Area and street are required"
+#~ msgstr "Area and street are required"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Building / House No."
+#~ msgstr "Building / House No."
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Floor"
+#~ msgstr "Floor"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Apartment"
+#~ msgstr "Apartment"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx

@@ -14,6 +14,145 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Area, street and block are required"
+msgstr "المنطقة والشارع والمبنى مطلوبة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Customer Reviews"
+msgstr "تقييمات العملاء"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "{count} reviews"
+msgstr "{count} تقييمات"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Building / House No. (optional)"
+msgstr "رقم المبنى / المنزل (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Floor (optional)"
+msgstr "الطابق (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Apartment (optional)"
+msgstr "الشقة (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Please log in to leave a review"
+msgstr "يرجى تسجيل الدخول لترك تقييم"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "You already reviewed this product"
+msgstr "لقد قمت بتقييم هذا المنتج بالفعل"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Review submitted successfully"
+msgstr "تم إرسال التقييم بنجاح"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Please select a rating"
+msgstr "يرجى اختيار التقييم"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Failed to submit review"
+msgstr "فشل إرسال التقييم"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Write a Review"
+msgstr "كتابة تقييم"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Your Rating"
+msgstr "تقييمك"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Your Review (optional)"
+msgstr "تقييمك (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Share your experience with this product..."
+msgstr "شارك تجربتك مع هذا المنتج..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Submitting..."
+msgstr "جارٍ الإرسال..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Submit Review"
+msgstr "إرسال التقييم"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
+msgid "Try Again"
+msgstr "حاول مرة أخرى"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
+msgid "Be the first to review this product"
+msgstr "كن أول من يقيم هذا المنتج"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Close"
+msgstr "إغلاق"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Thank you for your review!"
+msgstr "شكراً على تقييمك!"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Your feedback helps other customers."
+msgstr "ملاحظاتك تساعد العملاء الآخرين."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "How was your purchase?"
+msgstr "كيف كانت تجربة الشراء؟"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Product {current} of {total}"
+msgstr "المنتج {current} من {total}"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Qty: {qty}"
+msgstr "الكمية: {qty}"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Share your experience (optional)..."
+msgstr "شارك تجربتك (اختياري)..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Skip"
+msgstr "تخطي"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -129,11 +268,6 @@ msgstr "تم الوصول للحد الأقصى لاستخدام الكوبون"
 #: src/pages/CheckoutPage.tsx
 msgid "Minimum order not met"
 msgstr "لم يتم تحقيق الحد الأدنى للطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area and street are required"
-msgstr "المنطقة والشارع مطلوبان"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -933,6 +1067,7 @@ msgid "Area *"
 msgstr "المنطقة *"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block *"
 msgstr "القطعة *"
@@ -974,7 +1109,6 @@ msgid "Default"
 msgstr "افتراضي"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Block"
 msgstr "القطعة"
@@ -1041,6 +1175,7 @@ msgstr "إلغاء هذا الطلب؟"
 
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
+#: src/components/ReviewPopup.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "...جارٍ التحميل"
@@ -1712,6 +1847,7 @@ msgid "Delete this product?"
 msgstr "حذف هذا المنتج؟"
 
 #. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "Failed to load reviews"
 msgstr "فشل تحميل التقييمات"
@@ -1727,6 +1863,7 @@ msgid "Reviews"
 msgstr "التقييمات"
 
 #. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "No reviews yet"
 msgstr "لا توجد تقييمات بعد"
@@ -1926,21 +2063,6 @@ msgstr "اسم الشارع"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Building / House No."
-msgstr "رقم المبنى / المنزل"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Floor"
-msgstr "الطابق"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Apartment"
-msgstr "الشقة"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "حفظ العنوان"
 
@@ -1971,6 +2093,7 @@ msgstr "تم تطبيق الكوبون"
 
 #. js-lingui-explicit-id
 #: src/components/CustomerReviews.tsx
+#: src/components/ReviewForm.tsx
 msgid "{count} out of 5 stars"
 msgstr "{count} من 5 نجوم"
 
@@ -2229,6 +2352,26 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#~ msgid "Area and street are required"
+#~ msgstr "المنطقة والشارع مطلوبان"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Building / House No."
+#~ msgstr "رقم المبنى / المنزل"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Floor"
+#~ msgstr "الطابق"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Apartment"
+#~ msgstr "الشقة"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx

@@ -1,16 +1,19 @@
 import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
-import { getProduct, getProductVariants, getProducts } from '../lib/api'
+import { getProduct, getProductVariants, getProducts, getReviews } from '../lib/api'
 import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import type { Product, Variant } from '../lib/types'
+import type { Product, Variant, Review } from '../lib/types'
 import { getProductImages, getFirstImage } from '../lib/images'
 import { Button } from '../components/Button'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
 import { PageState } from '../components/PageState'
 import { Seo } from '../components/Seo'
+import { ReviewForm, Stars } from '../components/ReviewForm'
+import { ReviewList } from '../components/ReviewList'
+import { useAuth } from '../contexts/AuthContext'
 import { formatKWD } from '../lib/pricing'
 import { i18n } from '@lingui/core'
 
@@ -28,6 +31,9 @@ export function ProductPage() {
   const [justAdded, setJustAdded] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
+  const [reviews, setReviews] = useState<Review[]>([])
+  const [reviewsKey, setReviewsKey] = useState(0)
+  const { user } = useAuth()
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const handleAddToCart = () => {
@@ -70,6 +76,21 @@ export function ProductPage() {
     })
     return () => ac.abort()
   }, [slug])
+
+  useEffect(() => {
+    if (!product?.id) return
+    const ac = new AbortController()
+    getReviews(product.id, ac.signal)
+      .then((data) => setReviews(data))
+      .catch((e) => { if (e?.name !== 'AbortError') console.error('Reviews fetch failed', e) })
+    return () => ac.abort()
+  }, [product?.id, reviewsKey])
+
+  const userId = user?.id
+  const userReview = userId ? reviews.find((r) => r.user_id === userId) : undefined
+  const avgRating = reviews.length > 0
+    ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+    : 0
 
   useEffect(() => {
     if (!product?.category_id) return
@@ -174,6 +195,12 @@ export function ProductPage() {
             <p className="text-ink-dim line-through mb-4">
               {formatKWD(product.compare_at_price)}
             </p>
+          )}
+          {avgRating > 0 && (
+            <div className="flex items-center gap-2 mb-3">
+              <Stars rating={Math.round(avgRating)} size="sm" />
+              <span className="text-sm text-ink-dim">({reviews.length})</span>
+            </div>
           )}
           {product.concentration && (
             <p className="text-sm text-ink-muted mb-1">
@@ -304,6 +331,29 @@ export function ProductPage() {
                 />
               </picture>
             </div>
+          </div>
+        </div>
+      </div>
+      <div className="mt-12 sm:mt-16 border-t border-border pt-8 sm:pt-12">
+        <h2 className="text-xl sm:text-2xl font-semibold font-display mb-6">{i18n.t('Customer Reviews')}</h2>
+        <div className="grid lg:grid-cols-[1fr_2fr] gap-6 lg:gap-8">
+          <div className="order-1 lg:order-1">
+            <ReviewForm
+              productId={product.id}
+              productName={locale === 'ar' ? product.name_ar : product.name_en}
+              onReviewSubmitted={() => setReviewsKey((k) => k + 1)}
+              existingReviewId={userReview?.id}
+            />
+            {avgRating > 0 && (
+              <div className="bg-surface rounded-lg p-4 sm:p-6 mt-4 text-center">
+                <p className="text-3xl font-bold text-primary">{avgRating.toFixed(1)}</p>
+                <Stars rating={Math.round(avgRating)} size="sm" />
+                <p className="text-sm text-ink-dim mt-1">{i18n.t('{count} reviews', { count: reviews.length })}</p>
+              </div>
+            )}
+          </div>
+          <div className="order-2">
+            <ReviewList key={reviewsKey} productId={product.id} />
           </div>
         </div>
       </div>

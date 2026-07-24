@@ -3,6 +3,7 @@ import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
+import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { getPaymentStatus } from '../lib/api/checkout'
@@ -11,6 +12,7 @@ export function PaymentReturn() {
   useLingui()
   const [params] = useSearchParams()
   const [countdown, setCountdown] = useState(8)
+  const [popupDismissed, setPopupDismissed] = useState(false)
   const navigate = useNavigate()
   const { clearCart } = useCart()
 
@@ -94,6 +96,13 @@ export function PaymentReturn() {
             </Button>
           </Link>
         </div>
+        {status === 'success' && !popupDismissed && orderId && sig && (
+          <ReviewPopup
+            orderId={orderId}
+            sig={sig}
+            onClose={() => setPopupDismissed(true)}
+          />
+        )}
       </div>
     )
   }

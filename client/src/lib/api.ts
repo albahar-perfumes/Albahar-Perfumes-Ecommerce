@@ -6,7 +6,7 @@ export { getProducts, getFeaturedProducts, getProduct, getCategories, getProduct
 
 export { getMyOrders, createOrder, cancelMyOrder, getMyAddresses, createAddress, updateAddress, deleteAddress } from './api/orders'
 
-export { getReviews, validateCoupon, initiatePayment } from './api/checkout'
+export { getReviews, validateCoupon, initiatePayment, getPaymentStatus, createReview, getPaymentOrderItems } from './api/checkout'
 
 export { estimateDeliveryFee, dispatchDelivery, setDeliveryBranch, cancelDeliveryApi, retryDeliveryApi, getKuwaitAreas, getKuwaitAreaData } from './api/delivery'
 
