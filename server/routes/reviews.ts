@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
-import { validateOrderSig, signOrderId } from './payments/core.js'
+import { validateOrderSig } from './payments/core.js'
 
 const router = Router()
 
