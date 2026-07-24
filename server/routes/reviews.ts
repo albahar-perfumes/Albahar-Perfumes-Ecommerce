@@ -90,10 +90,14 @@ router.post('/guest', (req, res) => {
   }
 
   const db = getDb()
-  const order = db.prepare('SELECT user_id FROM orders WHERE id = ?').get(Number(order_id)) as
-    { user_id: number } | undefined
+  const order = db.prepare('SELECT user_id, status FROM orders WHERE id = ?').get(Number(order_id)) as
+    { user_id: number; status: string } | undefined
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+  if (order.status !== 'confirmed') {
+    res.status(400).json({ ok: false, error: 'Order must be paid and confirmed to leave a review' })
     return
   }
 
