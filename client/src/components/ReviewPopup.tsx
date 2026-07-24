@@ -48,6 +48,13 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
     return () => ac.abort()
   }, [orderId, sig])
 
+  useEffect(() => {
+    if (submitted.size > 0 && submitted.size >= items.length) {
+      const t = setTimeout(() => onClose(), 2000)
+      return () => clearTimeout(t)
+    }
+  }, [submitted.size, items.length, onClose])
+
   if (loading) {
     return (
       <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
