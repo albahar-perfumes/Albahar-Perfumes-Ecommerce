@@ -1,9 +1,6 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { getReviews } from '../lib/api'
-import type { Review } from '../lib/types'
-import { PageState } from './PageState'
 import { i18n } from '@lingui/core'
 
 const fallbackReviews = [
@@ -71,48 +68,20 @@ function Stars({ count }: { count: number }) {
 export function CustomerReviews() {
   useLingui()
   const { locale } = useLocale()
-  const [reviews, setReviews] = useState<Review[]>([])
-  const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    const ac = new AbortController()
-    let mounted = true
-    getReviews(undefined, ac.signal).then((r) => {
-      if (!mounted) return
-      if (r.length > 0) setReviews(r)
-    }).catch((e) => {
-      if (e?.name === 'AbortError') return
-      console.error('CustomerReviews fetch failed', e)
-    }).finally(() => {
-      if (mounted) setLoading(false)
-    })
-    return () => { ac.abort(); mounted = false }
-  }, [])
-
-  const items = useMemo(() => reviews.length > 0
-    ? reviews.filter((r) => r.comment?.trim()).map((r) => ({
-        id: r.id,
-        name: locale === 'ar' ? r.user_name_ar : r.user_name_en,
-        location: '',
-        rating: r.rating,
-        text: r.comment || '',
-      }))
-    : fallbackReviews.map((r, i) => ({
-        id: `fb-${i}`,
-        name: r.name,
-        location: r.location,
-        rating: r.rating,
-        text: locale === 'ar' ? r.textAr : r.textEn,
-      })), [reviews, locale])
-
-  if (items.length === 0 && !loading) return null
+  const items = useMemo(() => fallbackReviews.map((r, i) => ({
+    id: `fb-${i}`,
+    name: r.name,
+    location: r.location,
+    rating: r.rating,
+    text: locale === 'ar' ? r.textAr : r.textEn,
+  })), [locale])
 
   return (
-    <PageState loading={loading}>
-      <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
-        <h2 className="text-2xl font-semibold font-display text-center mb-16">
-          {i18n.t('What Our Customers Say')}
-        </h2>
+    <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
+      <h2 className="text-2xl font-semibold font-display text-center mb-16">
+        {i18n.t('What Our Customers Say')}
+      </h2>
         <div className="grid md:grid-cols-2 gap-10">
           {items.map((review) => (
             <div key={review.id} className="flex flex-col hover:-translate-y-0.5 transition-transform duration-200">
@@ -133,6 +102,5 @@ export function CustomerReviews() {
           ))}
         </div>
       </section>
-    </PageState>
-  )
+    )
 }
