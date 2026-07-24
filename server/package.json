@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "set \"PATH=C:\\Program Files\\nodejs;%PATH%\" && tsx watch src/index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json && node -e \"require('fs').mkdirSync('dist/db',{recursive:true});require('fs').copyFileSync('db/schema.sql','dist/db/schema.sql')\"",
+    "build": "tsc -p tsconfig.build.json && node -e \"require('fs').mkdirSync('dist/db',{recursive:true});require('fs').copyFileSync('db/schema.sql','dist/db/schema.sql');require('fs').cpSync('public','dist/public',{recursive:true})\"",
     "start": "node dist/src/index.js",
     "test": "set \"PATH=C:\\Program Files\\nodejs;%PATH%\" && tsx --test src/tests/*.test.ts",
     "test:watch": "set \"PATH=C:\\Program Files\\nodejs;%PATH%\" && tsx --test --watch src/tests/*.test.ts",
