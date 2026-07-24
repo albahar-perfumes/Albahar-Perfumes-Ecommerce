@@ -29,6 +29,10 @@ export interface Product {
   slug: string
   origin: string | null
   featured: number
+  meta_title_ar: string | null
+  meta_title_en: string | null
+  meta_description_ar: string | null
+  meta_description_en: string | null
   in_stock: boolean
   created_at: string
   updated_at: string
@@ -175,6 +179,25 @@ export interface InstagramPost {
   permalink: string
   display_order: number
   created_at: string
+}
+
+export interface BlogPost {
+  id: number
+  title_ar: string
+  title_en: string
+  slug: string
+  excerpt_ar: string | null
+  excerpt_en: string | null
+  body_ar: string
+  body_en: string
+  image_url: string | null
+  meta_title_ar: string | null
+  meta_title_en: string | null
+  meta_description_ar: string | null
+  meta_description_en: string | null
+  published: number
+  created_at: string
+  updated_at: string
 }
 
 export interface ApiResponse<T> {

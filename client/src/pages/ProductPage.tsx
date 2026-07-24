@@ -111,11 +111,16 @@ export function ProductPage() {
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
   const productImageUrl = firstImage ? `${siteUrl}${firstImage}` : undefined
 
+  const seoTitle = (locale === 'ar' ? (product.meta_title_ar || product.name_ar) : (product.meta_title_en || product.name_en))
+  const seoDescription = (locale === 'ar'
+    ? (product.meta_description_ar || product.description_ar)
+    : (product.meta_description_en || product.description_en))?.slice(0, 160)
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <Seo
-        title={locale === 'ar' ? product.name_ar : product.name_en}
-        description={(locale === 'ar' ? product.description_ar : product.description_en)?.slice(0, 160)}
+        title={seoTitle}
+        description={seoDescription}
         image={productImageUrl}
         jsonLd={{
           "@context": "https://schema.org",

@@ -11,6 +11,7 @@ const nav = [
   { path: '/admin/users', labelEn: 'Users', labelAr: 'المستخدمين' },
   { path: '/admin/reviews', labelEn: 'Reviews', labelAr: 'التقييمات' },
   { path: '/admin/instagram', labelEn: 'Instagram Feed', labelAr: 'إنستغرام' },
+  { path: '/admin/blog', labelEn: 'Blog', labelAr: 'المدونة' },
 ]
 
 export function AdminLayout() {

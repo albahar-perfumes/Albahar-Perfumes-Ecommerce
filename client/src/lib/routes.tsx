@@ -33,6 +33,9 @@ const AdminCategories = lazy(() => import('../pages/admin/AdminCategories'))
 const AdminUsers = lazy(() => import('../pages/admin/AdminUsers'))
 const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
 const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
+const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
+const BlogPage = lazy(() => import('../pages/BlogPage'))
+const BlogPostPage = lazy(() => import('../pages/BlogPostPage'))
 
 function Providers() {
   return (
@@ -67,6 +70,8 @@ export const router = createBrowserRouter(
         <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/blog" element={<Suspense fallback={null}><BlogPage /></Suspense>} />
+        <Route path="/blog/:slug" element={<Suspense fallback={null}><BlogPostPage /></Suspense>} />
         <Route path="/complaints" element={<ComplaintsPage />} />
         <Route path="/nda-request" element={<NdaPage />} />
         <Route path="/admin" element={<Suspense fallback={<div className="p-8 text-center text-ink-dim">{'Loading...'}</div>}><AdminLayout /></Suspense>}>
@@ -78,6 +83,7 @@ export const router = createBrowserRouter(
           <Route path="users" element={<Suspense fallback={null}><AdminUsers /></Suspense>} />
           <Route path="reviews" element={<Suspense fallback={null}><AdminReviews /></Suspense>} />
           <Route path="instagram" element={<Suspense fallback={null}><AdminInstagram /></Suspense>} />
+          <Route path="blog" element={<Suspense fallback={null}><AdminBlog /></Suspense>} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

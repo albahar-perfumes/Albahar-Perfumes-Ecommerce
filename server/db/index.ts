@@ -226,6 +226,39 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
       }
     },
   },
+  {
+    name: '2026-07-24-add-product-meta-and-blog',
+    run(db) {
+      for (const sql of [
+        'ALTER TABLE products ADD COLUMN meta_title_ar TEXT',
+        'ALTER TABLE products ADD COLUMN meta_title_en TEXT',
+        'ALTER TABLE products ADD COLUMN meta_description_ar TEXT',
+        'ALTER TABLE products ADD COLUMN meta_description_en TEXT',
+      ]) {
+        try { db.exec(sql) } catch (e: any) {
+          if (!e.message?.includes('duplicate column name')) throw e
+        }
+      }
+      db.exec(`CREATE TABLE IF NOT EXISTS blog_posts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title_ar TEXT NOT NULL,
+        title_en TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        excerpt_ar TEXT,
+        excerpt_en TEXT,
+        body_ar TEXT NOT NULL,
+        body_en TEXT NOT NULL,
+        image_url TEXT,
+        meta_title_ar TEXT,
+        meta_title_en TEXT,
+        meta_description_ar TEXT,
+        meta_description_en TEXT,
+        published INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

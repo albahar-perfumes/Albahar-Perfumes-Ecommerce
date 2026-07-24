@@ -30,6 +30,7 @@ import adminCategoryRoutes from '../routes/admin/categories.js'
 import adminUserRoutes from '../routes/admin/users.js'
 import adminReviewRoutes from '../routes/admin/reviews.js'
 import adminInstagramRoutes from '../routes/admin/instagram.js'
+import adminBlogRoutes from '../routes/admin/blog.js'
 import paymentCheckoutRoutes from '../routes/payments/checkout.js'
 import paymentCallbackRoutes from '../routes/payments/callbacks.js'
 import paymentWebhookRoutes from '../routes/payments/webhook.js'
@@ -38,6 +39,7 @@ import instagramRoutes from '../routes/instagram.js'
 import contactRoutes from '../routes/contact.js'
 import deliveryRoutes from '../routes/delivery.js'
 import placesRoutes from '../routes/places.js'
+import blogRoutes from '../routes/blog.js'
 import sitemapRoutes from '../routes/sitemap.js'
 import { checkWhatsAppConfig } from '../lib/whatsapp.js'
 
@@ -255,6 +257,7 @@ app.use('/api/admin', requireAdmin, adminCategoryRoutes)
 app.use('/api/admin', requireAdmin, adminUserRoutes)
 app.use('/api/admin', requireAdmin, adminReviewRoutes)
 app.use('/api/admin', requireAdmin, adminInstagramRoutes)
+app.use('/api/admin', requireAdmin, adminBlogRoutes)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)
 app.use('/api', paymentCallbackRoutes)
@@ -264,6 +267,7 @@ app.use('/api/instagram', instagramRoutes)
 app.use('/api', contactRoutes)
 app.use('/api', deliveryRoutes)
 app.use('/api', placesRoutes)
+app.use('/api', blogRoutes)
 
 const BOT_RE = /googlebot|twitterbot|facebookexternalhit|telegrambot|whatsapp|linkedinbot|slackbot|discordbot|pinterest|GPTBot|ClaudeBot|Google-Extended|ChatGPT-User|PerplexityBot|CCBot|Applebot|duckduckbot|yandex|baidu/i
 const SITE_URL = process.env.SERVER_URL || 'https://albaharperfumes.com'

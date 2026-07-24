@@ -12,7 +12,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import type { Product, Category } from '../../lib/types'
 import { i18n } from '@lingui/core'
 
-const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false }
+const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '' }
 
 export function AdminProducts() {
   useLingui()
@@ -98,6 +98,10 @@ export function AdminProducts() {
       body.images = uploadedFiles
     }
     if (form.wholesale_price) body.wholesale_price = Number(form.wholesale_price)
+    if (form.meta_title_ar) body.meta_title_ar = form.meta_title_ar
+    if (form.meta_title_en) body.meta_title_en = form.meta_title_en
+    if (form.meta_description_ar) body.meta_description_ar = form.meta_description_ar
+    if (form.meta_description_en) body.meta_description_en = form.meta_description_en
     createAdminProduct(body as Partial<Product>).then(() => {
       setShowForm(false)
       setForm(EMPTY_FORM)
@@ -161,6 +165,15 @@ export function AdminProducts() {
               {i18n.t('Featured')}
             </label>
           </div>
+          <details className="text-sm">
+            <summary className="text-primary cursor-pointer py-1">{i18n.t('SEO Fields (optional)')}</summary>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2 pt-2 border-t border-neutral-subtle">
+              <Input type="text" placeholder={i18n.t('Meta Title (EN)')} value={form.meta_title_en} onChange={(e) => setForm({ ...form, meta_title_en: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Meta Title (AR)')} value={form.meta_title_ar} onChange={(e) => setForm({ ...form, meta_title_ar: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Meta Description (EN)')} value={form.meta_description_en} onChange={(e) => setForm({ ...form, meta_description_en: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Meta Description (AR)')} value={form.meta_description_ar} onChange={(e) => setForm({ ...form, meta_description_ar: e.target.value })} />
+            </div>
+          </details>
           <Button onClick={createProduct}>{i18n.t('Create Product')}</Button>
         </div>
       )}
@@ -260,6 +273,29 @@ export function AdminProducts() {
                           </div>
                         </td>
                       </tr>
+                      <tr className="border-b border-neutral-subtle">
+                        <td colSpan={8} className="py-3 px-2">
+                          <label className="block text-xs font-medium mb-2">{i18n.t('SEO Fields')}</label>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Title (EN)')}</label>
+                              <Input type="text" value={editData.meta_title_en || ''} onChange={(e) => setEditData({ ...editData, meta_title_en: e.target.value })} />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Title (AR)')}</label>
+                              <Input type="text" value={editData.meta_title_ar || ''} onChange={(e) => setEditData({ ...editData, meta_title_ar: e.target.value })} />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Description (EN)')}</label>
+                              <Input type="text" value={editData.meta_description_en || ''} onChange={(e) => setEditData({ ...editData, meta_description_en: e.target.value })} />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Description (AR)')}</label>
+                              <Input type="text" value={editData.meta_description_ar || ''} onChange={(e) => setEditData({ ...editData, meta_description_ar: e.target.value })} />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
                     </>
                    )}
                 </Fragment>
@@ -273,7 +309,7 @@ export function AdminProducts() {
                   <td className="py-2">{p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>
                   <td className="py-2 flex gap-2">
-                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
+                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '', meta_title_ar: p.meta_title_ar || '', meta_title_en: p.meta_title_en || '', meta_description_ar: p.meta_description_ar || '', meta_description_en: p.meta_description_en || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
                     <Button onClick={() => confirmDelete(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
                   </td>
                 </tr>

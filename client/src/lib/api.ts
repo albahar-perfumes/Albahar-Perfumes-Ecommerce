@@ -40,4 +40,10 @@ export {
   saveAdminInstagramPosts,
   deleteAdminInstagramPost,
   updateAdminInstagramPostThumbnail,
+  getAdminBlogPosts,
+  createAdminBlogPost,
+  updateAdminBlogPost,
+  deleteAdminBlogPost,
 } from './api/admin'
+
+export { getBlogPosts, getBlogPost } from './api/blog'

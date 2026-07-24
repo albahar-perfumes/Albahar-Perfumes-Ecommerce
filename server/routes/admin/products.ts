@@ -37,7 +37,7 @@ router.get('/products', async (req, res) => {
 
 router.post('/products', (req, res) => {
   const db = getDb()
-  const { sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug: bodySlug, featured, origin } = req.body
+  const { sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug: bodySlug, featured, origin, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en } = req.body
   if (!sku || !name_ar || !name_en) {
     res.status(400).json({ ok: false, error: 'sku, name_ar, name_en required' })
     return
@@ -57,11 +57,12 @@ router.post('/products', (req, res) => {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
   try {
-    const result = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    const result = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       sku, name_ar, name_en, description_ar || '', description_en || '', typeof price === 'number' ? price : 0,
       wholesale_price ?? null, category_id || null, tags || null, concentration || null, volume || null,
       typeof stock === 'number' ? stock : 0, images ? JSON.stringify(images) : null, slug, featured ? 1 : 0, origin || null,
+      meta_title_ar || null, meta_title_en || null, meta_description_ar || null, meta_description_en || null,
     )
     const product = db.prepare('SELECT * FROM products WHERE id = ?').get(result.lastInsertRowid)
     indexProduct(product as Record<string, unknown>)
@@ -81,7 +82,7 @@ router.put('/products/:id', (req, res) => {
   }
   const body = req.body
   
-  const fields = ['sku', 'name_ar', 'name_en', 'description_ar', 'description_en', 'price', 'wholesale_price', 'category_id', 'tags', 'concentration', 'volume', 'stock', 'images', 'slug', 'featured', 'origin']
+  const fields = ['sku', 'name_ar', 'name_en', 'description_ar', 'description_en', 'price', 'wholesale_price', 'category_id', 'tags', 'concentration', 'volume', 'stock', 'images', 'slug', 'featured', 'origin', 'meta_title_ar', 'meta_title_en', 'meta_description_ar', 'meta_description_en']
   const updates = fields.filter((f) => body[f] !== undefined)
   if (updates.length === 0) {
     res.status(400).json({ ok: false, error: 'No fields to update' })

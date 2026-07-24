@@ -25,6 +25,10 @@ const testProduct = {
   in_stock: true,
   created_at: '',
   updated_at: '',
+  meta_title_ar: null,
+  meta_title_en: null,
+  meta_description_ar: null,
+  meta_description_en: null,
 }
 
 const testProduct2 = {

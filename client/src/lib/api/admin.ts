@@ -1,5 +1,5 @@
 import { fetchApi } from './core'
-import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost } from '../types'
+import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost } from '../types'
 
 export function getAdminStats(signal?: AbortSignal) {
   return fetchApi<AdminStats>('/admin/stats', undefined, signal)
@@ -112,4 +112,20 @@ export function deleteAdminInstagramPost(id: number, signal?: AbortSignal) {
 
 export function updateAdminInstagramPostThumbnail(id: number, thumbnail_url: string, signal?: AbortSignal) {
   return fetchApi<InstagramPost>(`/admin/instagram/posts/${id}`, { method: 'PATCH', body: JSON.stringify({ thumbnail_url }) }, signal)
+}
+
+export function getAdminBlogPosts(signal?: AbortSignal) {
+  return fetchApi<BlogPost[]>('/admin/blog', undefined, signal)
+}
+
+export function createAdminBlogPost(data: Partial<BlogPost>, signal?: AbortSignal) {
+  return fetchApi<BlogPost>('/admin/blog', { method: 'POST', body: JSON.stringify(data) }, signal)
+}
+
+export function updateAdminBlogPost(id: number, data: Partial<BlogPost>, signal?: AbortSignal) {
+  return fetchApi<BlogPost>(`/admin/blog/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
+}
+
+export function deleteAdminBlogPost(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/blog/${id}`, { method: 'DELETE' }, signal)
 }

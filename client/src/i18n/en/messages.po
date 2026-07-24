@@ -14,143 +14,150 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Area, street and block are required"
-msgstr "Area, street and block are required"
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/BlogPage.tsx
+msgid "Failed to load posts"
+msgstr "Failed to load posts"
 
 #. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Customer Reviews"
-msgstr "Customer Reviews"
+#: src/pages/BlogPage.tsx
+msgid "Blog"
+msgstr "Blog"
 
 #. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "{count} reviews"
-msgstr "{count} reviews"
+#: src/pages/BlogPage.tsx
+msgid "Latest articles and news from Al Bahar Perfumes"
+msgstr "Latest articles and news from Al Bahar Perfumes"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Building / House No. (optional)"
-msgstr "Building / House No. (optional)"
+#: src/pages/BlogPage.tsx
+msgid "Our Blog"
+msgstr "Our Blog"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Floor (optional)"
-msgstr "Floor (optional)"
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/BlogPage.tsx
+msgid "No posts yet"
+msgstr "No posts yet"
 
 #. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Apartment (optional)"
-msgstr "Apartment (optional)"
+#: src/pages/BlogPostPage.tsx
+msgid "Post not found"
+msgstr "Post not found"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-msgid "Please log in to leave a review"
-msgstr "Please log in to leave a review"
+#: src/pages/BlogPostPage.tsx
+msgid "Back to Blog"
+msgstr "Back to Blog"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-msgid "You already reviewed this product"
-msgstr "You already reviewed this product"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Title and body in both languages are required"
+msgstr "Title and body in both languages are required"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-msgid "Review submitted successfully"
-msgstr "Review submitted successfully"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Manage Blog"
+msgstr "Manage Blog"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-#: src/components/ReviewPopup.tsx
-msgid "Please select a rating"
-msgstr "Please select a rating"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Blog Posts"
+msgstr "Blog Posts"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-#: src/components/ReviewPopup.tsx
-msgid "Failed to submit review"
-msgstr "Failed to submit review"
+#: src/pages/admin/AdminBlog.tsx
+msgid "New Post"
+msgstr "New Post"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-msgid "Write a Review"
-msgstr "Write a Review"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Title (EN) *"
+msgstr "Title (EN) *"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-msgid "Your Rating"
-msgstr "Your Rating"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Title (AR) *"
+msgstr "Title (AR) *"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-msgid "Your Review (optional)"
-msgstr "Your Review (optional)"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Excerpt (EN)"
+msgstr "Excerpt (EN)"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-msgid "Share your experience with this product..."
-msgstr "Share your experience with this product..."
+#: src/pages/admin/AdminBlog.tsx
+msgid "Excerpt (AR)"
+msgstr "Excerpt (AR)"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-#: src/components/ReviewPopup.tsx
-msgid "Submitting..."
-msgstr "Submitting..."
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Title (EN)"
+msgstr "Meta Title (EN)"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-#: src/components/ReviewPopup.tsx
-msgid "Submit Review"
-msgstr "Submit Review"
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Title (AR)"
+msgstr "Meta Title (AR)"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
-msgid "Try Again"
-msgstr "Try Again"
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Description (EN)"
+msgstr "Meta Description (EN)"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
-msgid "Be the first to review this product"
-msgstr "Be the first to review this product"
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Description (AR)"
+msgstr "Meta Description (AR)"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Close"
-msgstr "Close"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Body (EN) *"
+msgstr "Body (EN) *"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Thank you for your review!"
-msgstr "Thank you for your review!"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Body (AR) *"
+msgstr "Body (AR) *"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Your feedback helps other customers."
-msgstr "Your feedback helps other customers."
+#: src/pages/admin/AdminBlog.tsx
+msgid "Published"
+msgstr "Published"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "How was your purchase?"
-msgstr "How was your purchase?"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Update Post"
+msgstr "Update Post"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Product {current} of {total}"
-msgstr "Product {current} of {total}"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Create Post"
+msgstr "Create Post"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Qty: {qty}"
-msgstr "Qty: {qty}"
+#: src/pages/admin/AdminBlog.tsx
+msgid "Draft"
+msgstr "Draft"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Share your experience (optional)..."
-msgstr "Share your experience (optional)..."
+#: src/pages/admin/AdminBlog.tsx
+msgid "Delete this post?"
+msgstr "Delete this post?"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Skip"
-msgstr "Skip"
+#: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields (optional)"
+msgstr "SEO Fields (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields"
+msgstr "SEO Fields"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -270,6 +277,12 @@ msgid "Minimum order not met"
 msgstr "Minimum order not met"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Area, street and block are required"
+msgstr "Area, street and block are required"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save failed"
@@ -826,6 +839,16 @@ msgstr "Trust badges"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Customer Reviews"
+msgstr "Customer Reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "{count} reviews"
+msgstr "{count} reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "You May Also Like"
 msgstr "You May Also Like"
 
@@ -974,6 +997,7 @@ msgid "Personal Info"
 msgstr "Personal Info"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
@@ -1013,6 +1037,7 @@ msgstr "Save"
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
 #: src/components/ConfirmDialog.tsx
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminOrders.tsx
@@ -1126,6 +1151,7 @@ msgid "Set as default"
 msgstr "Set as default"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminInstagram.tsx
@@ -1236,6 +1262,20 @@ msgstr "Already have an account?"
 #: src/pages/TermsPage.tsx
 msgid "Terms & Conditions"
 msgstr "Terms & Conditions"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Delete failed"
+msgstr "Delete failed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminInstagram.tsx
+msgid "Image URL"
+msgstr "Image URL"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
@@ -1351,13 +1391,6 @@ msgstr "—"
 #: src/pages/admin/AdminCategories.tsx
 msgid "Delete this category? Products in it will lose their category."
 msgstr "Delete this category? Products in it will lose their category."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/admin/AdminReviews.tsx
-msgid "Delete failed"
-msgstr "Delete failed"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1575,11 +1608,6 @@ msgstr "Some URLs could not be fetched:"
 #: src/pages/admin/AdminInstagram.tsx
 msgid "No Instagram posts configured. Add URLs above to show your feed."
 msgstr "No Instagram posts configured. Add URLs above to show your feed."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminInstagram.tsx
-msgid "Image URL"
-msgstr "Image URL"
 
 #. js-lingui-explicit-id
 #: src/components/InstagramFeed.tsx
@@ -2063,6 +2091,21 @@ msgstr "Street name"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
+msgid "Building / House No. (optional)"
+msgstr "Building / House No. (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Floor (optional)"
+msgstr "Floor (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+msgid "Apartment (optional)"
+msgstr "Apartment (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "Save Address"
 
@@ -2267,6 +2310,115 @@ msgstr "Accepted payment methods"
 #: src/components/ProductSection.tsx
 msgid "View All"
 msgstr "View All"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Please log in to leave a review"
+msgstr "Please log in to leave a review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "You already reviewed this product"
+msgstr "You already reviewed this product"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Review submitted successfully"
+msgstr "Review submitted successfully"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Please select a rating"
+msgstr "Please select a rating"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Failed to submit review"
+msgstr "Failed to submit review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Write a Review"
+msgstr "Write a Review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Your Rating"
+msgstr "Your Rating"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Your Review (optional)"
+msgstr "Your Review (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+msgid "Share your experience with this product..."
+msgstr "Share your experience with this product..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Submitting..."
+msgstr "Submitting..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Submit Review"
+msgstr "Submit Review"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
+msgid "Try Again"
+msgstr "Try Again"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewList.tsx
+msgid "Be the first to review this product"
+msgstr "Be the first to review this product"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Thank you for your review!"
+msgstr "Thank you for your review!"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Your feedback helps other customers."
+msgstr "Your feedback helps other customers."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "How was your purchase?"
+msgstr "How was your purchase?"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Product {current} of {total}"
+msgstr "Product {current} of {total}"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Qty: {qty}"
+msgstr "Qty: {qty}"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Share your experience (optional)..."
+msgstr "Share your experience (optional)..."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Skip"
+msgstr "Skip"
 
 #. js-lingui-explicit-id
 #: src/components/ServicesSection.tsx
