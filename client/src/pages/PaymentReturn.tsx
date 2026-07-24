@@ -11,7 +11,7 @@ import { getPaymentStatus } from '../lib/api/checkout'
 export function PaymentReturn() {
   useLingui()
   const [params] = useSearchParams()
-  const [countdown, setCountdown] = useState(30)
+  const [countdown, setCountdown] = useState(8)
   const [popupDismissed, setPopupDismissed] = useState(false)
   const countdownRef = useRef<ReturnType<typeof setInterval>>(undefined)
   const navigate = useNavigate()
@@ -65,19 +65,18 @@ export function PaymentReturn() {
   }, [status, orderId, sig])
 
   useEffect(() => {
-    if (status === 'success') {
-      clearCart()
-      countdownRef.current = setInterval(() => setCountdown((c) => {
-        if (c <= 1) { clearInterval(countdownRef.current); return 0 }
-        return c - 1
-      }), 1000)
-      return () => clearInterval(countdownRef.current)
-    }
+    if (status === 'success') clearCart()
   }, [status, clearCart])
 
   useEffect(() => {
-    if (popupDismissed && countdown <= 0) navigate('/profile')
-  }, [popupDismissed, countdown, navigate])
+    if (!popupDismissed) return
+    setCountdown(8)
+    countdownRef.current = setInterval(() => setCountdown((c) => {
+      if (c <= 1) { clearInterval(countdownRef.current); navigate('/profile'); return 0 }
+      return c - 1
+    }), 1000)
+    return () => clearInterval(countdownRef.current)
+  }, [popupDismissed, navigate])
 
   if (status === 'success') {
     return (
@@ -88,9 +87,11 @@ export function PaymentReturn() {
         <p className="text-ink-dim mb-1">
           {i18n.t('Order ID')}: #{orderId}
         </p>
-        <p className="text-ink-dim mb-6">
-          {i18n.t('Redirecting to orders page in')} {countdown} {i18n.t('seconds')}
-        </p>
+        {popupDismissed && (
+          <p className="text-ink-dim mb-6">
+            {i18n.t('Redirecting to orders page in')} {countdown} {i18n.t('seconds')}
+          </p>
+        )}
         <div className="flex gap-3 justify-center">
           <Button type="button" onClick={() => navigate('/profile')}>
             {i18n.t('View Orders')}
