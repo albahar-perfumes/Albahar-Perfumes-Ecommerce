@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { Seo } from '../components/Seo'
@@ -11,8 +11,9 @@ import { getPaymentStatus } from '../lib/api/checkout'
 export function PaymentReturn() {
   useLingui()
   const [params] = useSearchParams()
-  const [countdown, setCountdown] = useState(8)
+  const [countdown, setCountdown] = useState(30)
   const [popupDismissed, setPopupDismissed] = useState(false)
+  const countdownRef = useRef<ReturnType<typeof setInterval>>(undefined)
   const navigate = useNavigate()
   const { clearCart } = useCart()
 
@@ -66,13 +67,17 @@ export function PaymentReturn() {
   useEffect(() => {
     if (status === 'success') {
       clearCart()
-      const t = setInterval(() => setCountdown((c) => {
-        if (c <= 1) { clearInterval(t); navigate('/profile'); return 0 }
+      countdownRef.current = setInterval(() => setCountdown((c) => {
+        if (c <= 1) { clearInterval(countdownRef.current); return 0 }
         return c - 1
       }), 1000)
-      return () => clearInterval(t)
+      return () => clearInterval(countdownRef.current)
     }
-  }, [status, clearCart, navigate])
+  }, [status, clearCart])
+
+  useEffect(() => {
+    if (popupDismissed && countdown <= 0) navigate('/profile')
+  }, [popupDismissed, countdown, navigate])
 
   if (status === 'success') {
     return (
