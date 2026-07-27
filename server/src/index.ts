@@ -393,10 +393,10 @@ if (isProduction) {
     if (route) {
       const lang = (req.query.lang === 'en' || req.query.lang === 'ar') ? req.query.lang : 'ar'
       const file = join(prerenderDir, String(lang), `${route}.html`)
-      try {
+      if (existsSync(file)) {
         res.sendFile(file)
         return
-      } catch { /* fall through */ }
+      }
     }
 
     if (p.startsWith('/cart') || p.startsWith('/checkout') || p.startsWith('/login') || p.startsWith('/signup') || p.startsWith('/profile') || p.startsWith('/payment') || p.startsWith('/admin') || p.startsWith('/forgot-password') || p.startsWith('/complaints') || p.startsWith('/nda-request')) {
