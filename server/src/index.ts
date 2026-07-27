@@ -9,7 +9,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
 import rateLimit from 'express-rate-limit'
-import { initializeDb, closeDb, getDb } from '../db/index.js'
+import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
@@ -290,84 +290,12 @@ app.use('/api', deliveryRoutes)
 app.use('/api', placesRoutes)
 app.use('/api', blogRoutes)
 
-const BOT_RE = /googlebot|twitterbot|facebookexternalhit|telegrambot|whatsapp|linkedinbot|slackbot|discordbot|pinterest|GPTBot|ClaudeBot|Google-Extended|ChatGPT-User|PerplexityBot|CCBot|Applebot|duckduckbot|yandex|baidu/i
 const SITE_URL = process.env.SERVER_URL || 'https://albaharperfumes.com'
-
-const botCache = new Map<string, { html: string; ts: number }>()
-const BOT_CACHE_TTL = 300_000
-const botRequestCount = new Map<string, { count: number; reset: number }>()
-const BOT_MAX_RPM = 120
-
-setInterval(() => {
-  const cutoff = Date.now() - BOT_CACHE_TTL
-  for (const [k, v] of botCache) if (v.ts < cutoff) botCache.delete(k)
-  const ipCutoff = Date.now() - 120_000
-  for (const [k, v] of botRequestCount) if (v.reset < ipCutoff) botRequestCount.delete(k)
-}, 60_000).unref()
-
-function botSocialPreview(req: express.Request, res: express.Response, next: express.NextFunction) {
-  if (!BOT_RE.test(req.headers['user-agent'] || '')) return next()
-  const match = req.path.match(/^\/products\/(.+)$/)
-  if (!match) return next()
-
-  const slug = match[1]
-  const ip = req.ip || req.socket.remoteAddress || 'unknown'
-  const now = Date.now()
-  const entry = botRequestCount.get(ip)
-  if (entry) {
-    if (now - entry.reset > 60_000) { entry.count = 0; entry.reset = now }
-    else if (entry.count >= BOT_MAX_RPM) { res.status(429).end(); return }
-    entry.count++
-  } else {
-    if (botRequestCount.size >= 10_000) return next()
-    botRequestCount.set(ip, { count: 1, reset: now })
-  }
-
-  const cached = botCache.get(slug)
-  if (cached && now - cached.ts < BOT_CACHE_TTL) {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(cached.html)
-    return
-  }
-
-  try {
-    const db = getDb()
-    const product = db.prepare(
-      'SELECT name_ar, name_en, description_ar, description_en, images FROM products WHERE slug = ?'
-    ).get(slug) as Record<string, unknown> | undefined
-    if (!product) return next()
-    let ogImage = ''
-    const images = product.images as string | null
-    if (images) {
-      try {
-        const parsed = JSON.parse(images) as string[]
-        if (parsed.length > 0) ogImage = `${SITE_URL}/imgs/${parsed[0]}`
-      } catch {  }
-    }
-    const nameAr = (product.name_ar as string) || ''
-    const nameEn = (product.name_en as string) || ''
-    const descAr = ((product.description_ar as string) || '').slice(0, 200)
-    const descEn = ((product.description_en as string) || '').slice(0, 200)
-    const uaLocale = (req.headers['user-agent'] || '').includes('ar') ? 'ar' : 'en'
-    const name = uaLocale === 'ar' && nameAr ? nameAr : nameEn
-    const desc = uaLocale === 'ar' && descAr ? descAr : descEn
-    const title = `${name} — Al Bahar Perfumes`
-    const html = `<!doctype html><html><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(desc)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(desc)}">${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escapeHtml(ogImage)}">` : ''}<meta property="og:type" content="product"><meta property="og:url" content="${SITE_URL}/products/${escapeHtml(slug)}"><meta property="og:site_name" content="Al Bahar Perfumes"><link rel="canonical" href="${SITE_URL}/products/${escapeHtml(slug)}"><meta name="robots" content="index,follow"></head><body><h1>${escapeHtml(name)}</h1><p>${escapeHtml(desc)}</p></body></html>`
-    botCache.set(slug, { html, ts: now })
-    res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(html)
-  } catch { next() }
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
 
 if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
   const prerenderDir = join(clientDist, '__prerender')
 
-  // Serve prerendered SEO HTML for known routes, falling back to SPA
   const manifestPath = join(prerenderDir, 'manifest.json')
   let prerenderRoutes: Set<string> = new Set()
   let prerenderSlugs: { products: Set<string>; blog: Set<string> } = { products: new Set(), blog: new Set() }
@@ -377,8 +305,6 @@ if (isProduction) {
     manifest.products?.forEach((r: string) => prerenderSlugs.products.add(r.replace('/products/', '')))
     manifest.blog?.forEach((r: string) => prerenderSlugs.blog.add(r.replace('/blog/', '')))
   } catch { /* manifest not found, skip prerender */ }
-
-  app.use(botSocialPreview)
 
   app.get('/{*path}', (req, res, next) => {
     const p = req.path
