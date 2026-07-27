@@ -196,9 +196,14 @@ function main() {
     productCount = products.length
 
     // ── Blog post pages ──
-    const posts = db.prepare(
-      "SELECT id, title_ar, title_en, excerpt_ar, excerpt_en, image_url, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, created_at, updated_at FROM blog_posts WHERE published = 1"
-    ).all()
+    let posts = []
+    try {
+      posts = db.prepare(
+        "SELECT id, title_ar, title_en, excerpt_ar, excerpt_en, image_url, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, created_at, updated_at FROM blog_posts WHERE published = 1"
+      ).all()
+    } catch {
+      console.log('[prerender] blog_posts table not found — skipping blog prerender')
+    }
 
     for (const p of posts) {
       const slug = `blog-${p.slug}`
