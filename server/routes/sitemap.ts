@@ -7,6 +7,7 @@ router.get('/sitemap.xml', (_req, res) => {
   const db = getDb()
   const products = db.prepare("SELECT slug, updated_at FROM products WHERE stock > 0").all() as { slug: string; updated_at: string }[]
   const categories = db.prepare("SELECT slug FROM categories").all() as { slug: string }[]
+  const blogPosts = db.prepare("SELECT slug, updated_at FROM blog_posts WHERE published = 1").all() as { slug: string; updated_at: string }[]
 
   const baseUrl = 'https://albaharperfumes.com'
 
@@ -17,7 +18,16 @@ router.get('/sitemap.xml', (_req, res) => {
     { url: '/products', priority: '0.9', changefreq: 'daily' },
     { url: '/contact', priority: '0.5', changefreq: 'monthly' },
     { url: '/services', priority: '0.5', changefreq: 'monthly' },
+    { url: '/terms', priority: '0.3', changefreq: 'monthly' },
+    { url: '/blog', priority: '0.6', changefreq: 'weekly' },
   ]
+
+  const blogUrls: UrlEntry[] = blogPosts.map(p => ({
+    url: `/blog/${p.slug}`,
+    priority: '0.7',
+    changefreq: 'weekly',
+    lastmod: p.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+  }))
 
   const categoryUrls: UrlEntry[] = categories.map(c => ({
     url: `/products?category_slug=${c.slug}`,
@@ -32,7 +42,7 @@ router.get('/sitemap.xml', (_req, res) => {
     lastmod: p.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
   }))
 
-  const allUrls: UrlEntry[] = [...staticPages, ...categoryUrls, ...productUrls]
+  const allUrls: UrlEntry[] = [...staticPages, ...categoryUrls, ...productUrls, ...blogUrls]
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -1,7 +1,8 @@
 import './env.js'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync, existsSync } from 'node:fs'
+import { mkdirSync, existsSync, readFileSync } from 'node:fs'
+import { execSync } from 'node:child_process'
 import * as Sentry from '@sentry/node'
 import express from 'express'
 import cors from 'cors'
@@ -151,6 +152,18 @@ app.use('/api/admin/', adminLimiter)
 try {
   initializeDb()
   seedDatabase()
+
+  // Prerender SEO HTML pages from the database
+  if (isProduction) {
+    const prerenderScript = join(__dirname, '..', '..', 'prerender.mjs')
+    if (existsSync(prerenderScript)) {
+      try {
+        execSync(`node "${prerenderScript}"`, { stdio: 'inherit', timeout: 30000 })
+      } catch (e) {
+        console.error('Prerender failed (non-fatal):', (e as Error).message)
+      }
+    }
+  }
 } catch (e) {
   console.error('FATAL: Database initialization failed:', e)
   process.exit(1)
@@ -344,15 +357,59 @@ function escapeHtml(s: string): string {
 
 if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
+  const prerenderDir = join(clientDist, '__prerender')
+
+  // Serve prerendered SEO HTML for known routes, falling back to SPA
+  const manifestPath = join(prerenderDir, 'manifest.json')
+  let prerenderRoutes: Set<string> = new Set()
+  let prerenderSlugs: { products: Set<string>; blog: Set<string> } = { products: new Set(), blog: new Set() }
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
+    manifest.routes?.forEach((r: string) => prerenderRoutes.add(r))
+    manifest.products?.forEach((r: string) => prerenderSlugs.products.add(r.replace('/products/', '')))
+    manifest.blog?.forEach((r: string) => prerenderSlugs.blog.add(r.replace('/blog/', '')))
+  } catch { /* manifest not found, skip prerender */ }
+
   app.use(botSocialPreview)
+
+  app.get('/{*path}', (req, res, next) => {
+    const p = req.path
+    if (p.startsWith('/api/') || p.startsWith('/assets/') || p.startsWith('/imgs/') || p.startsWith('/instagram/')) {
+      return next()
+    }
+
+    let route: string | null = null
+    if (p === '/') route = 'index'
+    else if (prerenderRoutes.has(p)) route = p.replace(/^\//, '').replace(/\//g, '-')
+    else if (p.startsWith('/products/')) {
+      const slug = p.replace('/products/', '')
+      if (prerenderSlugs.products.has(slug)) route = `products-${slug}`
+    }
+    else if (p.startsWith('/blog/')) {
+      const slug = p.replace('/blog/', '')
+      if (prerenderSlugs.blog.has(slug)) route = `blog-${slug}`
+    }
+
+    if (route) {
+      const lang = (req.query.lang === 'en' || req.query.lang === 'ar') ? req.query.lang : 'ar'
+      const file = join(prerenderDir, String(lang), `${route}.html`)
+      try {
+        res.sendFile(file)
+        return
+      } catch { /* fall through */ }
+    }
+
+    if (p.startsWith('/cart') || p.startsWith('/checkout') || p.startsWith('/login') || p.startsWith('/signup') || p.startsWith('/profile') || p.startsWith('/payment') || p.startsWith('/admin') || p.startsWith('/forgot-password') || p.startsWith('/complaints') || p.startsWith('/nda-request')) {
+      return res.sendFile(join(clientDist, 'index.html'))
+    }
+
+    // Unknown path — let SPA handle it (404 handled by react-router)
+    res.sendFile(join(clientDist, 'index.html'))
+  })
+
   app.use(express.static(clientDist))
   app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
-  })
-  app.get('/collections', (_req, res) => res.redirect(301, '/products'))
-  app.get('/collections/{*path}', (_req, res) => res.redirect(301, '/products'))
-  app.get('/{*path}', (_req, res) => {
-    res.sendFile(join(clientDist, 'index.html'))
   })
 }
 
