@@ -9,10 +9,15 @@ import Database from 'better-sqlite3'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
-const CLIENT_DIST = join(ROOT, 'client', 'dist')
+const CLIENT_DIST = process.env.PRERENDER_CLIENT_DIST || join(ROOT, 'client', 'dist')
 const PRERENDER_DIR = join(CLIENT_DIST, '__prerender')
 const DB_PATH = process.env.DATABASE_PATH || join(ROOT, 'data', 'store.db')
 const SITE_URL = process.env.SITE_URL || 'https://albaharperfumes.com'
+
+if (!existsSync(CLIENT_DIST)) {
+  console.error(`[prerender] Client dist not found at ${CLIENT_DIST} — skipping prerender.`)
+  process.exit(0)
+}
 
 const VITE_HTML = readFileSync(join(CLIENT_DIST, 'index.html'), 'utf-8')
 const ASSET_TAGS = extractAssetTags(VITE_HTML)

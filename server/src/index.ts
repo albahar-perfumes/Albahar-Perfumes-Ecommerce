@@ -156,9 +156,17 @@ try {
   // Prerender SEO HTML pages from the database
   if (isProduction) {
     const prerenderScript = join(__dirname, '..', '..', 'prerender.mjs')
+    const prerenderClientDist = join(__dirname, '..', '..', 'client', 'dist')
     if (existsSync(prerenderScript)) {
       try {
-        execSync(`node "${prerenderScript}"`, { stdio: 'inherit', timeout: 30000 })
+        execSync(`node "${prerenderScript}"`, {
+          stdio: 'inherit',
+          timeout: 30000,
+          env: {
+            ...process.env,
+            PRERENDER_CLIENT_DIST: prerenderClientDist,
+          },
+        })
       } catch (e) {
         console.error('Prerender failed (non-fatal):', (e as Error).message)
       }
