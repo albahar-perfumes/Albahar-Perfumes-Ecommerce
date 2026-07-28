@@ -83,7 +83,7 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Naskh+Arabic:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap" rel="stylesheet" />
-    ${ASSET_TAGS.links.filter(l => l.includes('stylesheet') || l.includes('.css')).join('\n    ')}
+    ${ASSET_TAGS.links.filter(l => (l.includes('stylesheet') || l.includes('.css')) && !l.includes('fonts.googleapis.com')).join('\n    ')}
     <script>
       (function() {
         try {
