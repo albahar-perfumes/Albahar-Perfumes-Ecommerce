@@ -256,7 +256,7 @@ try {
 }
 app.use(express.static(publicDir))
 
-app.use('/sitemap.xml', sitemapRoutes)
+app.use('/', sitemapRoutes)
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true })
