@@ -123,7 +123,7 @@ function productJsonLd(p, slug, lang, reviewAgg) {
     "brand": { "@type": "Brand", "name": "Al Bahar Perfumes" },
     "offers": {
       "@type": "Offer",
-      "price": (p.price / 1000).toFixed(3),
+      "price": (p.price).toFixed(3),
       "priceCurrency": "KWD",
       "availability": p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       "url": `${SITE_URL}/products/${slug}`,
