@@ -13,6 +13,26 @@ export default defineConfig({
     tailwindcss(),
     lingui(),
     {
+      name: 'inject-tracking',
+      transformIndexHtml(html: string) {
+        const ga4Id = process.env.VITE_GA4_ID
+        const clarityId = process.env.VITE_CLARITY_ID
+        const tags: string[] = []
+
+        if (ga4Id) {
+          tags.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${ga4Id}"></script>`)
+          tags.push(`<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga4Id}')</script>`)
+        }
+        if (clarityId) {
+          tags.push(`<script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y)})(window,document,"clarity","script","${clarityId}")</script>`)
+        }
+
+        return tags.length > 0
+          ? html.replace('</head>', `  ${tags.join('\n  ')}\n  </head>`)
+          : html
+      },
+    },
+    {
       name: 'startup-message',
       configureServer(server: ViteDevServer) {
         server.httpServer?.once('listening', () => {

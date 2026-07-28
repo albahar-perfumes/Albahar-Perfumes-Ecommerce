@@ -165,6 +165,8 @@ try {
           env: {
             ...process.env,
             PRERENDER_CLIENT_DIST: prerenderClientDist,
+            VITE_GA4_ID: process.env.VITE_GA4_ID || '',
+            VITE_CLARITY_ID: process.env.VITE_CLARITY_ID || '',
           },
         })
       } catch (e) {

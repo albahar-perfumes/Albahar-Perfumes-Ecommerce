@@ -29,6 +29,8 @@ services:
         VITE_DELIVERY_FEE: ${VITE_DELIVERY_FEE:-0}
         VITE_WHATSAPP_NUMBER: ${VITE_WHATSAPP_NUMBER:-965XXXXXXXX}
         VITE_SENTRY_DSN: ${SENTRY_DSN:-}
+        VITE_GA4_ID: ${VITE_GA4_ID:-}
+        VITE_CLARITY_ID: ${VITE_CLARITY_ID:-}
     ports:
       - "127.0.0.1:3001:3001"
     environment:
@@ -56,6 +58,8 @@ services:
       - PORT=${PORT:-3001}
       - SENTRY_DSN=${SENTRY_DSN:-}
       - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - VITE_GA4_ID=${VITE_GA4_ID:-}
+      - VITE_CLARITY_ID=${VITE_CLARITY_ID:-}
     depends_on:
       elasticsearch:
         condition: service_healthy
