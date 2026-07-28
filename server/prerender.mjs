@@ -28,27 +28,34 @@ function extractAssetTags(html) {
   const links = []
   const headEnd = html.indexOf('</head>')
   const headContent = html.slice(0, headEnd)
-  for (const m of headContent.matchAll(/<script[^>]*>[^<]*<\/script>/g)) scripts.push(m[0])
+  // Only capture module scripts and CSS links, skip inline scripts (locale/theme)
+  for (const m of headContent.matchAll(/<script[^>]*src="[^"]*"[^>]*><\/script>/g)) scripts.push(m[0])
   for (const m of headContent.matchAll(/<link[^>]*>/g)) links.push(m[0])
   return { scripts, links }
 }
 
-function buildSpaShell({ scripts, links }) {
-  const fontLink = links.find(l => l.includes('fonts.googleapis.com'))
+function buildSpaShell({ links }) {
   const iconLink = links.find(l => l.includes('footer-logo') || l.includes('icon'))
-  return { fontLink: fontLink || '', iconLink: iconLink || '' }
+  return { iconLink: iconLink || '' }
 }
 
 function esc(s) {
   return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-function buildHtml({ lang, dir, title, description, ogImage, canonicalPath, jsonLd, hreflangEn, hreflangAr }) {
-  const altEn = hreflangEn || canonicalPath
-  const altAr = hreflangAr || canonicalPath
+function smartTrim(str, maxLen) {
+  const s = (str || '').replace(/\s+/g, ' ').trim()
+  if (s.length <= maxLen) return s
+  const cut = s.lastIndexOf(' ', maxLen)
+  return cut > maxLen / 2 ? s.slice(0, cut) : s.slice(0, maxLen)
+}
+
+function buildHtml({ lang, dir, title, description, ogImage, canonicalPath, jsonLd }) {
   const canonical = canonicalPath ? `${SITE_URL}${canonicalPath}` : SITE_URL
+  const enUrl = canonicalPath ? `${SITE_URL}${canonicalPath}?lang=en` : `${SITE_URL}?lang=en`
+  const arUrl = canonicalPath ? `${SITE_URL}${canonicalPath}?lang=ar` : `${SITE_URL}?lang=ar`
   title = esc(title || 'Al Bahar Perfumes')
-  description = esc((description || 'Premium oud, bakhoor, and perfume oils in Kuwait.').slice(0, 160))
+  description = esc(smartTrim(description, 160))
 
   return `<!doctype html>
 <html lang="${lang}" dir="${dir}">
@@ -69,14 +76,13 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
     <meta name="twitter:image" content="${esc(ogImage)}" />
 ` : ''}
     <link rel="canonical" href="${canonical}" />
-    <link rel="alternate" hreflang="en" href="${SITE_URL}${altEn}" />
-    <link rel="alternate" hreflang="ar" href="${SITE_URL}${altAr}" />
+    <link rel="alternate" hreflang="en" href="${enUrl}" />
+    <link rel="alternate" hreflang="ar" href="${arUrl}" />
     <link rel="alternate" hreflang="x-default" href="${canonical}" />
     ${SPA_SHELL.iconLink}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    ${SPA_SHELL.fontLink}
-    <!-- Vite assets -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Naskh+Arabic:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap" rel="stylesheet" />
     ${ASSET_TAGS.links.filter(l => l.includes('stylesheet') || l.includes('.css')).join('\n    ')}
     <script>
       (function() {
@@ -102,16 +108,17 @@ ${jsonLd}
 </html>`
 }
 
-function productJsonLd(p, slug, lang) {
+function productJsonLd(p, slug, lang, reviewAgg) {
   const name = esc(lang === 'ar' ? p.name_ar : p.name_en)
-  const desc = esc((lang === 'ar' ? p.description_ar : p.description_en || '').slice(0, 300))
+  const desc = esc(smartTrim(lang === 'ar' ? p.description_ar : p.description_en || '', 300))
   const img = p.images ? (() => { try { const arr = JSON.parse(p.images); return arr[0] || null } catch { return p.images } })() : null
   const imgUrl = img ? `${SITE_URL}${img.startsWith('/') ? '' : '/'}${img}` : null
-  return JSON.stringify({
+  const obj = {
     "@context": "https://schema.org",
     "@type": "Product",
     "name": name,
     "description": desc,
+    "sku": p.sku,
     ...(imgUrl ? { "image": imgUrl } : {}),
     "brand": { "@type": "Brand", "name": "Al Bahar Perfumes" },
     "offers": {
@@ -121,7 +128,15 @@ function productJsonLd(p, slug, lang) {
       "availability": p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       "url": `${SITE_URL}/products/${slug}`,
     },
-  }, null, 2)
+  }
+  if (reviewAgg && reviewAgg.count > 0) {
+    obj.aggregateRating = {
+      "@type": "AggregateRating",
+      "ratingValue": Math.round(reviewAgg.avg_rating * 10) / 10,
+      "reviewCount": reviewAgg.count,
+    }
+  }
+  return JSON.stringify(obj, null, 2)
 }
 
 function blogJsonLd(p, lang) {
@@ -181,18 +196,28 @@ function main() {
 
     // ── Product pages ──
     const products = db.prepare(
-      'SELECT id, name_ar, name_en, description_ar, description_en, price, stock, images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, compare_at_price FROM products WHERE stock > 0'
+      'SELECT id, sku, name_ar, name_en, description_ar, description_en, price, stock, images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, compare_at_price FROM products WHERE stock > 0'
     ).all()
+
+    const avgRatingStmt = db.prepare('SELECT AVG(rating) as avg_rating, COUNT(*) as count FROM reviews WHERE product_id = ?')
+    const reviewCache = new Map()
+    function getReviewAgg(productId) {
+      if (reviewCache.has(productId)) return reviewCache.get(productId)
+      const row = avgRatingStmt.get(productId)
+      reviewCache.set(productId, row)
+      return row
+    }
 
     for (const p of products) {
       const slug = `products-${p.slug}`
       for (const lang of ['en', 'ar']) {
         const dir = lang === 'ar' ? 'rtl' : 'ltr'
         const title = esc(lang === 'ar' ? (p.meta_title_ar || p.name_ar) : (p.meta_title_en || p.name_en))
-        const desc = (lang === 'ar' ? (p.meta_description_ar || p.description_ar) : (p.meta_description_en || p.description_en) || '').slice(0, 160)
+        const desc = smartTrim(lang === 'ar' ? (p.meta_description_ar || p.description_ar) : (p.meta_description_en || p.description_en) || '', 160)
         const img = p.images ? (() => { try { const arr = JSON.parse(p.images); return arr[0] || null } catch { return p.images } })() : null
         const ogImage = img ? `${SITE_URL}${img.startsWith('/') ? '' : '/'}${img}` : null
-        const jsonLd = productJsonLd(p, p.slug, lang)
+        const reviewAgg = getReviewAgg(p.id)
+        const jsonLd = productJsonLd(p, p.slug, lang, reviewAgg)
         const html = buildHtml({ lang, dir, title, description: desc, ogImage, canonicalPath: `/products/${p.slug}`, jsonLd })
         writeFile(join(PRERENDER_DIR, lang), `${slug}.html`, html)
         count++
@@ -215,7 +240,7 @@ function main() {
       for (const lang of ['en', 'ar']) {
         const dir = lang === 'ar' ? 'rtl' : 'ltr'
         const title = esc(lang === 'ar' ? (p.meta_title_ar || p.title_ar) : (p.meta_title_en || p.title_en))
-        const desc = (lang === 'ar' ? (p.meta_description_ar || p.excerpt_ar || p.title_ar) : (p.meta_description_en || p.excerpt_en || p.title_en) || '').slice(0, 160)
+        const desc = smartTrim(lang === 'ar' ? (p.meta_description_ar || p.excerpt_ar || p.title_ar) : (p.meta_description_en || p.excerpt_en || p.title_en) || '', 160)
         const ogImage = p.image_url || null
         const jsonLd = blogJsonLd(p, lang)
         const html = buildHtml({ lang, dir, title, description: desc, ogImage, canonicalPath: `/blog/${p.slug}`, jsonLd })
