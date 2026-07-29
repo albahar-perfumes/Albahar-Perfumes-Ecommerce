@@ -73,11 +73,6 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
   function selectPlace(p: PlacePrediction) {
     const addr = p.address || {}
     const part = (i: number) => p.description.split(',').map(s => s.trim())[i] || ''
-    // Capture the real geocoded coordinates from Nominatim — this is what
-    // makes the delivery fee estimate accurate (a precise point instead of
-    // a rough per-area guess). Previously these were discarded entirely,
-    // which meant every fee estimate fell back to an imprecise centroid or
-    // failed outright and defaulted to the flat delivery fee.
     const latitude = p.lat ? Number(p.lat) : undefined
     const longitude = p.lon ? Number(p.lon) : undefined
     onPlaceSelected({

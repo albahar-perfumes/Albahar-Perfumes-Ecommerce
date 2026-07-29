@@ -50,12 +50,6 @@ export async function autoDispatchToArmada(orderId: number): Promise<void> {
       'UPDATE orders SET delivery_id = ?, delivery_status = ?, delivery_tracking_url = ?, delivery_branch = ?, delivery_fee = ? WHERE id = ?'
     ).run(delivery.id, delivery.status, delivery.trackingLink, branch?.name || defaultBranchKey, delivery.deliveryFee, orderId)
 
-    // Reconcile: the customer was charged `shipping_fee` at checkout (an
-    // estimate). `delivery.deliveryFee` is the REAL fee Armada charges for
-    // the actual dispatched shipment. If the real fee is meaningfully higher
-    // than what was charged, log it loudly so this doesn't go unnoticed
-    // (this was previously silent and is the root cause of delivery fees
-    // being undercharged).
     const chargedFee = Number(order.shipping_fee ?? 0)
     const realFee = Number(delivery.deliveryFee ?? 0)
     if (realFee - chargedFee > 0.1) {

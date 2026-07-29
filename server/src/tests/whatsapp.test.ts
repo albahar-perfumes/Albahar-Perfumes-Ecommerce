@@ -139,7 +139,6 @@ describe('sendCallMeBot — success path', () => {
     await sendCallMeBot(long)
 
     const decoded = decodeURIComponent(capturedUrl)
-    // Message capped at 4000 chars before encoding
     assert.ok(decoded.length <= 4200, 'message should be truncated to ~4000 chars')
   })
 

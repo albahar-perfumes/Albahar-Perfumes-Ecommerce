@@ -56,9 +56,7 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
   let body: Record<string, unknown> = {}
   if (rawBuf && rawBuf.length > 0) {
     const rawStr = rawBuf.toString('utf8')
-    // Try JSON first
     try { body = JSON.parse(rawStr) as Record<string, unknown> } catch {
-      // Try form-urlencoded
       try {
         const params = new URLSearchParams(rawStr)
         for (const [k, v] of params) body[k] = v

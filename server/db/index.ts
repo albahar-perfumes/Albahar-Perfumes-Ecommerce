@@ -211,11 +211,6 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
   {
     name: '2026-07-13-add-address-coords',
     run(db) {
-      // Needed to fix the delivery fee always falling back to the flat
-      // DELIVERY_FEE default: the new Nominatim-based address picker
-      // geocodes a real point, but there was nowhere to store it, so it
-      // was discarded and every Armada estimate had to guess from a rough
-      // per-area centroid (or fail outright and use the flat fallback).
       for (const sql of [
         'ALTER TABLE addresses ADD COLUMN latitude REAL',
         'ALTER TABLE addresses ADD COLUMN longitude REAL',

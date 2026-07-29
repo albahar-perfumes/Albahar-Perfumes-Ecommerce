@@ -66,12 +66,6 @@ router.post('/checkout', async (req, res) => {
   let effectiveAddressId = address_id
 
   if (address?.street && !address_id) {
-    // BUG FIX: this used to require `block` too, which broke checkout
-    // outright (400 error) for addresses picked via the new Nominatim
-    // search — it very often can't determine a block number, and the UI
-    // already made that field optional/manual. Block is no longer
-    // mandatory; area (+ ideally coordinates) is enough to get a real
-    // delivery fee estimate.
     if (!address.area) {
       res.status(400).json({ ok: false, error: 'Street and area are required' })
       return

@@ -21,16 +21,6 @@ export function PaymentReturn() {
   const orderId = params.get('order_id') || ''
   const sig = params.get('sig') || ''
 
-  // BUG FIX: previously any non-success/non-cancelled status (in
-  // particular `pending`, returned whenever UPayments captured the payment
-  // but our own verification hadn't confirmed it yet at the moment of the
-  // browser redirect) fell through to a hard "Something went wrong" error.
-  // That caused customers to see an error message even though the money
-  // was genuinely deducted and UPayments had already issued an invoice —
-  // exactly the confusing situation reported by the client. `pending` is
-  // now its own state: we reassure the customer and poll the order status,
-  // since the asynchronous payment webhook normally confirms it within
-  // seconds.
   const [status, setStatus] = useState<'success' | 'cancelled' | 'pending' | 'error'>(
     initialStatus === 'success' || initialStatus === 'cancelled' || initialStatus === 'pending'
       ? initialStatus
@@ -53,7 +43,6 @@ export function PaymentReturn() {
           return
         }
       } catch {
-        // Ignore transient polling errors and keep trying until maxAttempts.
       }
       if (!cancelled && attempts < maxAttempts) {
         setTimeout(poll, 3000)

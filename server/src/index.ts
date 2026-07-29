@@ -84,9 +84,6 @@ if (!process.env.TOKEN_SECRET) {
   console.warn('⚠️  TOKEN_SECRET not set. Generated random dev secret (not suitable for production).')
 }
 
-// Surface WhatsApp misconfiguration at boot time (visible in `docker compose
-// logs`) instead of only discovering it when a real customer order fails to
-// send a confirmation with no trace anywhere.
 checkWhatsAppConfig()
 
 app.use(helmet({
@@ -153,7 +150,6 @@ try {
   initializeDb()
   seedDatabase()
 
-  // Prerender SEO HTML pages from the database
   if (isProduction) {
     const prerenderScript = join(__dirname, '..', '..', 'prerender.mjs')
     const prerenderClientDist = join(__dirname, '..', '..', 'client', 'dist')
@@ -339,7 +335,6 @@ if (isProduction) {
       return res.sendFile(join(clientDist, 'index.html'))
     }
 
-    // Unknown path — let SPA handle it (404 handled by react-router)
     res.sendFile(join(clientDist, 'index.html'))
   })
 

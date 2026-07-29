@@ -248,25 +248,6 @@ export async function estimateFee(params: {
   const areaName = (params.address.area || '').toLowerCase().trim()
   const coords = AREA_COORDS[areaName] || CENTER_KUWAIT
 
-  // IMPORTANT — verified against the REAL live Armada API on 2026-07-13
-  // (not just the published docs, which turned out to be inaccurate here):
-  //   - POST /v2/deliveries/estimate with destination_format=kuwait_format
-  //     returns 400 {"message":"destination_format: unsupported format"}.
-  //     The estimate endpoint only supports `location_format`. (This
-  //     matches the original developer's finding in commit 9ee89b2 — do
-  //     NOT re-attempt kuwait_format here, it always fails and just adds a
-  //     wasted request + noisy error log on every single estimate call.)
-  //   - The estimate response body is `{"delivery_fee": <number>, ...}` —
-  //     the SAME field name as the create-delivery response, NOT `fee` as
-  //     the OpenAPI spec at docs.armadadelivery.com/openapi/v2.yaml claims.
-  //     (A previous fix here incorrectly switched this to read `fee` based
-  //     on that spec, which silently broke every estimate and made
-  //     checkout always fall back to the flat DELIVERY_FEE env value —
-  //     that regression is fixed by reading `delivery_fee` again below.)
-  //
-  // Accuracy improvement: when the caller has a real geocoded lat/lng (e.g.
-  // from the Nominatim-based address search), use that exact point instead
-  // of the coarse per-area centroid table — it's a real point, not a guess.
   const hasRealCoords = typeof params.address.latitude === 'number' && typeof params.address.longitude === 'number'
 
   const destination = {
@@ -303,8 +284,6 @@ export async function estimateFee(params: {
     const json = (await res.json()) as { delivery_fee?: number; deliveryFee?: number }
     let fee = typeof json.delivery_fee === 'number' ? json.delivery_fee : typeof json.deliveryFee === 'number' ? json.deliveryFee : null
     if (fee !== null && !hasRealCoords) {
-      // Only the coarse per-area-centroid fallback needs a safety buffer —
-      // a real geocoded point doesn't need one.
       const bufferFils = Number(process.env.ARMADA_ESTIMATE_BUFFER_FILS || 250)
       fee = Math.round((fee + bufferFils / 1000) * 1000) / 1000
     }

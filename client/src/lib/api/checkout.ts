@@ -23,9 +23,6 @@ export function initiatePayment(data: {
   return fetchApi<{ url: string | null; order_id: number }>('/checkout', { method: 'POST', body: JSON.stringify(data) })
 }
 
-// Used by the /payment/return "pending" screen to detect when the async
-// webhook has finished confirming a payment that looked unresolved at the
-// moment of the browser redirect (see PaymentReturn.tsx).
 export function getPaymentStatus(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
   return fetchApi<{ status: 'success' | 'pending' | 'cancelled' }>(`/payment/status?${params}`)

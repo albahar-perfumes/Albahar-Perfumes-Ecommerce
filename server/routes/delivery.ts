@@ -89,8 +89,6 @@ router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
     'UPDATE orders SET delivery_id = ?, delivery_status = ?, delivery_tracking_url = ?, delivery_branch = ?, delivery_fee = ? WHERE id = ?'
   ).run(delivery.id, delivery.status, delivery.trackingLink, branch?.name || resolvedBranch, delivery.deliveryFee, order_id)
 
-  // Same reconciliation as auto-dispatch — surface delivery fee shortfalls
-  // instead of silently absorbing them.
   const chargedFee = Number(order.shipping_fee ?? 0)
   const realFee = Number(delivery.deliveryFee ?? 0)
   if (realFee - chargedFee > 0.1) {
@@ -244,10 +242,6 @@ router.post('/delivery/estimate', async (req, res) => {
       return
     }
   } else if (inlineAddr?.area) {
-    // BUG FIX: this used to require `block` too, which made the live fee
-    // preview 400 for any address picked via the new Nominatim search
-    // (it very often can't determine a block number). Block is optional
-    // now — area plus, ideally, coordinates is enough for a real estimate.
     address = {
       area: inlineAddr.area,
       block: inlineAddr.block || '',

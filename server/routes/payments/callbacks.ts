@@ -10,7 +10,6 @@ const router = Router()
 router.get('/payment/return', async (req, res) => {
   const orderId = Number(req.query.order_id)
   let sig = String(req.query.sig || '')
-  // uPayments sometimes appends extra params with '?' instead of '&', corrupting the sig
   if (sig.includes('?')) sig = sig.split('?')[0]
 
   if (!orderId || !validateOrderSig(orderId, sig)) {
@@ -81,21 +80,9 @@ router.get('/payment/return', async (req, res) => {
     statusLabel = 'cancelled'
   }
 
-  // Include the order signature so the frontend can safely poll
-  // /api/payment/status while showing a "confirming your payment" state
-  // instead of a false hard error (see PaymentReturn.tsx). This matters
-  // because `verifyWithRetry` above can fail even when UPayments has
-  // genuinely captured the payment (e.g. a transient network hiccup) — the
-  // asynchronous webhook (webhook.ts) usually completes the order moments
-  // later, and polling lets the customer see that success without a scary
-  // "something went wrong" message in between.
   res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=${statusLabel}&order_id=${orderId}&sig=${signOrderId(orderId)}`)
 })
 
-// Lightweight polling endpoint used by the /payment/return "pending" screen.
-// Lets the frontend detect when the async webhook (webhook.ts) finishes
-// confirming a payment that looked unresolved at the moment of the browser
-// redirect, without needing the customer to be logged in.
 router.get('/payment/status', (req, res) => {
   const orderId = Number(req.query.order_id)
   const sig = String(req.query.sig || '')

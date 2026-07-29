@@ -1,9 +1,6 @@
 import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert'
 
-// These are read into module-level consts on first import, so they must be
-// set before `armada.js` is ever imported. `tsx --test` runs each test file
-// in its own process, so this is safe and isolated from other test files.
 process.env.ARMADA_API_KEY = 'test-armada-key'
 process.env.ARMADA_API_SECRET = 'test-armada-secret'
 process.env.ARMADA_BRANCH_QURAIN = 'q'.repeat(24)
@@ -42,19 +39,6 @@ beforeEach(() => {
   globalThis.fetch = originalFetch
 })
 
-// IMPORTANT: verified directly against the REAL live Armada API on
-// 2026-07-13 (not just the published OpenAPI docs, which turned out to be
-// wrong here). Confirmed facts baked into these tests:
-//   - POST /v2/deliveries/estimate only supports destination_format =
-//     `location_format`. Sending `kuwait_format` returns
-//     400 {"message":"destination_format: unsupported format"}.
-//   - The estimate response body field is `delivery_fee` (the SAME name as
-//     the create-delivery response), NOT `fee` as the OpenAPI spec claims.
-// A previous fix here incorrectly "corrected" the field name to `fee` based
-// on that spec and also tried kuwait_format first — that combination made
-// every real estimate call return null and silently fall back to the flat
-// DELIVERY_FEE env value for every single order. These tests lock in the
-// verified-correct behavior so that regression can't silently come back.
 describe('estimateFee — matches the real (verified) Armada API, not the published docs', () => {
   it('uses location_format (only supported destination_format) and reads `delivery_fee`', async () => {
     const { estimateFee } = await import('../../lib/armada.js')
@@ -74,8 +58,6 @@ describe('estimateFee — matches the real (verified) Armada API, not the publis
 
     assert.strictEqual(callCount, 1, 'should make exactly one estimate call — no failing kuwait_format attempt first')
     assert.strictEqual(capturedBody.destination_format, 'location_format')
-    // No real lat/lng given here, so the area-centroid safety buffer (250
-    // fils, set in beforeEach-free default) applies: 2.75 + 0.250 = 3.0.
     assert.strictEqual(fee, 3.0)
   })
 
@@ -96,7 +78,6 @@ describe('estimateFee — matches the real (verified) Armada API, not the publis
     const destination = capturedBody.destination as Record<string, unknown>
     assert.strictEqual(destination.latitude, 29.3394)
     assert.strictEqual(destination.longitude, 48.0759)
-    // No safety buffer applied — a real geocoded point doesn't need one.
     assert.strictEqual(fee, 1.9)
   })
 
