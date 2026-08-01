@@ -91,12 +91,13 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'sha256-zxnOOql8t5bMCqko8Il2k1/g3RT9YnnyANUYmkWkJI0='"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.googletagmanager.com', 'https://www.clarity.ms'],
+      scriptSrcElem: ["'self'", "'unsafe-inline'", 'https://www.googletagmanager.com', 'https://www.clarity.ms'],
       styleSrc: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcElem: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcAttr: ["'unsafe-inline'"],
-      connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io'],
-      imgSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.clarity.ms'],
+      imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       baseUri: ["'self'"],
       formAction: ["'self'"],
