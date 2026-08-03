@@ -98,13 +98,6 @@ export function HomePage() {
       />
 
       <ProductSection
-        title={i18n.t('Musk Oils')}
-        products={featuredByCategory('musk-oils')}
-        linkTo="/products?category_slug=musk-oils"
-        loading={loading}
-      />
-
-      <ProductSection
         title={i18n.t('Natural Oud Oils')}
         products={featuredByCategory('oud-oils')}
         linkTo="/products?category_slug=oud-oils"
@@ -117,6 +110,13 @@ export function HomePage() {
         title={i18n.t('Incense')}
         products={featuredByCategory('incense')}
         linkTo="/products?category_slug=incense"
+        loading={loading}
+      />
+
+      <ProductSection
+        title={i18n.t('Musk Oils')}
+        products={featuredByCategory('musk-oils')}
+        linkTo="/products?category_slug=musk-oils"
         loading={loading}
       />
 
