@@ -130,7 +130,7 @@ export function Header() {
     { to: '/', label: i18n.t('Home') },
     { to: '/products?category_slug=oud-oils', label: i18n.t('Oud Oil') },
     { to: '/products?category_slug=musk-oils', label: i18n.t('Musk') },
-    { to: '/products?category_slug=bakhoor', label: i18n.t('Incense') },
+    { to: '/products?category_slug=incense', label: i18n.t('Incense') },
     { to: '/products?category_slug=flower-oils', label: i18n.t('Flower Oils') },
     { to: '/products?category_slug=perfumes', label: i18n.t('Perfumes') },
     { to: '/services', label: i18n.t('Services') },
