@@ -21,7 +21,7 @@ export function CartPage() {
         <EmptyState
           icon="🛍️"
           title={i18n.t('Your cart is empty')}
-          description={i18n.t('Discover our collection of premium oud, bakhoor, and musk oils.')}
+          description={i18n.t('Discover our collection of premium oud, incense, and musk oils.')}
           ctaText={i18n.t('Browse Products')}
           ctaTo="/products"
         />

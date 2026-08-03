@@ -97,12 +97,12 @@ export function HomePage() {
         loading={loading}
       />
 
-      <Banner src="/imgs/hero-banner.png" alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })} to="/products?category_slug=bakhoor" />
+      <Banner src="/imgs/hero-banner.png" alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })} to="/products?category_slug=incense" />
 
       <ProductSection
-        title={i18n.t('Bakhoor')}
-        products={featuredByCategory('bakhoor')}
-        linkTo="/products?category_slug=bakhoor"
+        title={i18n.t('Incense')}
+        products={featuredByCategory('incense')}
+        linkTo="/products?category_slug=incense"
         loading={loading}
       />
 

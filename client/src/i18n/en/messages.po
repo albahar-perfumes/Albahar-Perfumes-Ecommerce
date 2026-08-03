@@ -190,8 +190,8 @@ msgstr "Your cart is empty"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-msgid "Discover our collection of premium oud, bakhoor, and musk oils."
-msgstr "Discover our collection of premium oud, bakhoor, and musk oils."
+msgid "Discover our collection of premium oud, incense, and musk oils."
+msgstr "Discover our collection of premium oud, incense, and musk oils."
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
@@ -524,8 +524,8 @@ msgstr "Home"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
-msgstr "Premium oud, bakhoor, and perfume oils in Kuwait"
+msgid "Premium oud, incense, and perfume oils in Kuwait"
+msgstr "Premium oud, incense, and perfume oils in Kuwait"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
@@ -562,8 +562,8 @@ msgstr "{brand} banner"
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/HomePage.tsx
-msgid "Bakhoor"
-msgstr "Bakhoor"
+msgid "Incense"
+msgstr "Incense"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
@@ -866,8 +866,8 @@ msgstr "Products"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
-msgid "Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait"
-msgstr "Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait"
+msgid "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
+msgstr "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
@@ -2612,8 +2612,8 @@ msgstr "Why Choose {brand}?"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-#~ msgid "Bakhoor products banner"
-#~ msgstr "Bakhoor products banner"
+#~ msgid "Incense products banner"
+#~ msgstr "Incense products banner"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx

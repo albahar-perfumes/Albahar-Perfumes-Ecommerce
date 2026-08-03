@@ -8,7 +8,7 @@ const faqs = [
     qAr: 'ما هي أنواع العطور المتوفرة؟',
     qEn: 'What types of perfumes do you offer?',
     aAr: 'نقدم مجموعة واسعة من العطور تشمل دهن العود، والبخور، وزيوت المسك، والزيوت الزهرية. لدينا أيضاً عطور خاصة ومنتجات للامتثال والخدمات المهنية.',
-    aEn: 'We offer a wide range of perfumes including oud oils, bakhoor, musk oils, and flower oils. We also have signature perfumes and professional compliance services.',
+    aEn: 'We offer a wide range of perfumes including oud oils, incense, musk oils, and flower oils. We also have signature perfumes and professional compliance services.',
   },
   {
     qAr: 'هل تقومون بالتوصيل داخل الكويت؟',

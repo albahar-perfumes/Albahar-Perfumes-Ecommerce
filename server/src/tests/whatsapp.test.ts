@@ -47,7 +47,7 @@ describe('buildOrderNotification', () => {
     const msg = buildOrderNotification(
       { id: 42, total: 35.5 },
       { name_en: 'Ahmed', email: 'a@test.com' },
-      [{ name_en: 'Oud Oil', quantity: 2, unit_price: 15 }, { name_en: 'Bakhoor', quantity: 1, unit_price: 5.5 }],
+      [{ name_en: 'Oud Oil', quantity: 2, unit_price: 15 }, { name_en: 'Incense', quantity: 1, unit_price: 5.5 }],
       'Salmiya, Block 10, Street 5',
     )
     assert.ok(msg.includes('#42'), 'should include order number')
@@ -55,7 +55,7 @@ describe('buildOrderNotification', () => {
     assert.ok(msg.includes('a@test.com'), 'should include email')
     assert.ok(msg.includes('35.50 KWD'), 'should include formatted total')
     assert.ok(msg.includes('Oud Oil × 2'), 'should include item with quantity')
-    assert.ok(msg.includes('Bakhoor'), 'should include second item')
+    assert.ok(msg.includes('Incense'), 'should include second item')
     assert.ok(msg.includes('15.00'), 'should include unit price')
     assert.ok(msg.includes('Salmiya'), 'should include shipping address')
   })

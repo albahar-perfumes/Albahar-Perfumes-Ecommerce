@@ -18,7 +18,7 @@ export function WhyChooseUs() {
       titleAr: 'عود أصلي ١٠٠٪',
       titleEn: '100% Original Oud',
       descAr: 'تسوق العود والبخور والعطور العربية الأصلية في الكويت. نقدم عطورًا فاخرة بجودة عالية من مصادر موثوقة.',
-      descEn: 'Shop authentic oud, bakhoor, and Arabic perfumes in Kuwait. We offer high-quality luxury fragrances from trusted sources.',
+      descEn: 'Shop authentic oud, incense, and Arabic perfumes in Kuwait. We offer high-quality luxury fragrances from trusted sources.',
     },
     {
       titleAr: 'عطور عربية فاخرة',
@@ -30,7 +30,7 @@ export function WhyChooseUs() {
       titleAr: 'توصيل سريع داخل الكويت',
       titleEn: 'Fast Delivery in Kuwait',
       descAr: 'اطلب العود والبخور المفضل لديك عبر الإنترنت مع توصيل سريع داخل الكويت وخيارات دفع آمنة.',
-      descEn: 'Order your favorite oud and bakhoor online with fast delivery across Kuwait and secure payment options.',
+      descEn: 'Order your favorite oud and incense online with fast delivery across Kuwait and secure payment options.',
     },
   ]
 

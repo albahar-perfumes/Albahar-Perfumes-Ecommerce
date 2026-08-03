@@ -190,7 +190,7 @@ msgstr "سلة التسوق فارغة"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-msgid "Discover our collection of premium oud, bakhoor, and musk oils."
+msgid "Discover our collection of premium oud, incense, and musk oils."
 msgstr "اكتشف مجموعتنا من العود الفاخر والبخور وزيوت المسك."
 
 #. js-lingui-explicit-id
@@ -524,7 +524,7 @@ msgstr "الرئيسية"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
+msgid "Premium oud, incense, and perfume oils in Kuwait"
 msgstr "دهن عود، بخور، وزيت عطور فاخرة في الكويت"
 
 #. js-lingui-explicit-id
@@ -562,7 +562,7 @@ msgstr "لافتة {brand}"
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
 #: src/pages/HomePage.tsx
-msgid "Bakhoor"
+msgid "Incense"
 msgstr "بخور"
 
 #. js-lingui-explicit-id
@@ -866,7 +866,7 @@ msgstr "المنتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
-msgid "Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait"
+msgid "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 msgstr "تسوق أفضل العطور والعود والبخور وزيوت المسك في الكويت"
 
 #. js-lingui-explicit-id
@@ -2612,7 +2612,7 @@ msgstr "لماذا تختار {brand}؟"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-#~ msgid "Bakhoor products banner"
+#~ msgid "Incense products banner"
 #~ msgstr "لافتة منتجات البخور"
 
 #. js-lingui-explicit-id

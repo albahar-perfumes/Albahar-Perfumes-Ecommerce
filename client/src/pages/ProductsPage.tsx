@@ -102,7 +102,7 @@ export function ProductsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      <Seo title={pageTitle} description={i18n.t('Shop premium perfumes, oud, bakhoor, and musk oils in Kuwait')} />
+      <Seo title={pageTitle} description={i18n.t('Shop premium perfumes, oud, incense, and musk oils in Kuwait')} />
       <h1 className="text-3xl font-semibold font-display mb-6">{pageTitle}</h1>
 
       <button
