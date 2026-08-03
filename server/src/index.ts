@@ -97,7 +97,7 @@ app.use(helmet({
       styleSrcElem: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcAttr: ["'unsafe-inline'"],
       connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.clarity.ms', 'https://ad.doubleclick.net', 'https://www.google.com'],
-      imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', 'https://www.google.com'],
+      imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', 'https://www.google.com', 'https://www.googletagmanager.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       baseUri: ["'self'"],
       formAction: ["'self'"],
