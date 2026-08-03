@@ -14,12 +14,26 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Something went wrong"
+msgstr "حدث خطأ ما"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+msgid "Refresh Page"
+msgstr "تحديث الصفحة"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
 #: src/pages/BlogPage.tsx
 msgid "Failed to load posts"
 msgstr "فشل تحميل المقالات"
 
 #. js-lingui-explicit-id
+#: src/components/Footer.tsx
 #: src/pages/BlogPage.tsx
 msgid "Blog"
 msgstr "المدونة"
@@ -49,128 +63,6 @@ msgstr "المقال غير موجود"
 #: src/pages/BlogPostPage.tsx
 msgid "Back to Blog"
 msgstr "العودة للمدونة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Title and body in both languages are required"
-msgstr "العنوان والمحتوى باللغتين مطلوبان"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Manage Blog"
-msgstr "إدارة المدونة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Blog Posts"
-msgstr "مقالات المدونة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "New Post"
-msgstr "مقال جديد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Title (EN) *"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Title (AR) *"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Excerpt (EN)"
-msgstr "مقتطف (EN)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Excerpt (AR)"
-msgstr "مقتطف (AR)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Title (EN)"
-msgstr "عنوان ميتا (EN)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Title (AR)"
-msgstr "عنوان ميتا (AR)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Description (EN)"
-msgstr "وصف ميتا (EN)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Description (AR)"
-msgstr "وصف ميتا (AR)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Body (EN) *"
-msgstr "المحتوى (EN) *"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Body (AR) *"
-msgstr "المحتوى (AR) *"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Published"
-msgstr "منشور"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Update Post"
-msgstr "تحديث المقال"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Create Post"
-msgstr "إنشاء مقال"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Draft"
-msgstr "مسودة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Delete this post?"
-msgstr "حذف هذا المقال؟"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SEO Fields (optional)"
-msgstr "حقول SEO (اختياري)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SEO Fields"
-msgstr "حقول SEO"
-
-#. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-#: src/main.tsx
-#: src/pages/PaymentReturn.tsx
-msgid "Something went wrong"
-msgstr "حدث خطأ ما"
-
-#. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-#: src/main.tsx
-msgid "Refresh Page"
-msgstr "تحديث الصفحة"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -524,8 +416,8 @@ msgstr "الرئيسية"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Premium oud, incense, and perfume oils in Kuwait"
-msgstr "دهن عود، بخور، وزيت عطور فاخرة في الكويت"
+msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
@@ -1265,6 +1157,11 @@ msgstr "الشروط والأحكام"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
+msgid "Title and body in both languages are required"
+msgstr "العنوان والمحتوى باللغتين مطلوبان"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminReviews.tsx
@@ -1273,9 +1170,103 @@ msgstr "فشل الحذف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
+msgid "Manage Blog"
+msgstr "إدارة المدونة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Blog Posts"
+msgstr "مقالات المدونة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "New Post"
+msgstr "مقال جديد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Title (EN) *"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Title (AR) *"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Excerpt (EN)"
+msgstr "مقتطف (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Excerpt (AR)"
+msgstr "مقتطف (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminInstagram.tsx
 msgid "Image URL"
 msgstr "رابط الصورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Title (EN)"
+msgstr "عنوان ميتا (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Title (AR)"
+msgstr "عنوان ميتا (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Description (EN)"
+msgstr "وصف ميتا (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Description (AR)"
+msgstr "وصف ميتا (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Body (EN) *"
+msgstr "المحتوى (EN) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Body (AR) *"
+msgstr "المحتوى (AR) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Published"
+msgstr "منشور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Update Post"
+msgstr "تحديث المقال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Create Post"
+msgstr "إنشاء مقال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Draft"
+msgstr "مسودة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Delete this post?"
+msgstr "حذف هذا المقال؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
@@ -1834,6 +1825,11 @@ msgstr "مميز"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields (optional)"
+msgstr "حقول SEO (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Create Product"
 msgstr "إنشاء منتج"
 
@@ -1868,6 +1864,11 @@ msgstr "عرض المزيد"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Images"
 msgstr "صور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields"
+msgstr "حقول SEO"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2504,6 +2505,11 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Premium oud, incense, and perfume oils in Kuwait"
+#~ msgstr "دهن عود، بخور، وزيت عطور فاخرة في الكويت"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx

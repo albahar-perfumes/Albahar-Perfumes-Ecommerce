@@ -14,12 +14,26 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Something went wrong"
+msgstr "Something went wrong"
+
+#. js-lingui-explicit-id
+#: src/components/ErrorBoundary.tsx
+#: src/main.tsx
+msgid "Refresh Page"
+msgstr "Refresh Page"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
 #: src/pages/BlogPage.tsx
 msgid "Failed to load posts"
 msgstr "Failed to load posts"
 
 #. js-lingui-explicit-id
+#: src/components/Footer.tsx
 #: src/pages/BlogPage.tsx
 msgid "Blog"
 msgstr "Blog"
@@ -49,128 +63,6 @@ msgstr "Post not found"
 #: src/pages/BlogPostPage.tsx
 msgid "Back to Blog"
 msgstr "Back to Blog"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Title and body in both languages are required"
-msgstr "Title and body in both languages are required"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Manage Blog"
-msgstr "Manage Blog"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Blog Posts"
-msgstr "Blog Posts"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "New Post"
-msgstr "New Post"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Title (EN) *"
-msgstr "Title (EN) *"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Title (AR) *"
-msgstr "Title (AR) *"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Excerpt (EN)"
-msgstr "Excerpt (EN)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Excerpt (AR)"
-msgstr "Excerpt (AR)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Title (EN)"
-msgstr "Meta Title (EN)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Title (AR)"
-msgstr "Meta Title (AR)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Description (EN)"
-msgstr "Meta Description (EN)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Meta Description (AR)"
-msgstr "Meta Description (AR)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Body (EN) *"
-msgstr "Body (EN) *"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Body (AR) *"
-msgstr "Body (AR) *"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Published"
-msgstr "Published"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Update Post"
-msgstr "Update Post"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Create Post"
-msgstr "Create Post"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Draft"
-msgstr "Draft"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminBlog.tsx
-msgid "Delete this post?"
-msgstr "Delete this post?"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SEO Fields (optional)"
-msgstr "SEO Fields (optional)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SEO Fields"
-msgstr "SEO Fields"
-
-#. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-#: src/main.tsx
-#: src/pages/PaymentReturn.tsx
-msgid "Something went wrong"
-msgstr "Something went wrong"
-
-#. js-lingui-explicit-id
-#: src/components/ErrorBoundary.tsx
-#: src/main.tsx
-msgid "Refresh Page"
-msgstr "Refresh Page"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -524,8 +416,8 @@ msgstr "Home"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Premium oud, incense, and perfume oils in Kuwait"
-msgstr "Premium oud, incense, and perfume oils in Kuwait"
+msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
+msgstr "Premium oud, bakhoor, and perfume oils in Kuwait"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
@@ -1265,6 +1157,11 @@ msgstr "Terms & Conditions"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
+msgid "Title and body in both languages are required"
+msgstr "Title and body in both languages are required"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminReviews.tsx
@@ -1273,9 +1170,103 @@ msgstr "Delete failed"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
+msgid "Manage Blog"
+msgstr "Manage Blog"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Blog Posts"
+msgstr "Blog Posts"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "New Post"
+msgstr "New Post"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Title (EN) *"
+msgstr "Title (EN) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Title (AR) *"
+msgstr "Title (AR) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Excerpt (EN)"
+msgstr "Excerpt (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Excerpt (AR)"
+msgstr "Excerpt (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminInstagram.tsx
 msgid "Image URL"
 msgstr "Image URL"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Title (EN)"
+msgstr "Meta Title (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Title (AR)"
+msgstr "Meta Title (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Description (EN)"
+msgstr "Meta Description (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/AdminProducts.tsx
+msgid "Meta Description (AR)"
+msgstr "Meta Description (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Body (EN) *"
+msgstr "Body (EN) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Body (AR) *"
+msgstr "Body (AR) *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Published"
+msgstr "Published"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Update Post"
+msgstr "Update Post"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Create Post"
+msgstr "Create Post"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Draft"
+msgstr "Draft"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminBlog.tsx
+msgid "Delete this post?"
+msgstr "Delete this post?"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
@@ -1834,6 +1825,11 @@ msgstr "Featured"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields (optional)"
+msgstr "SEO Fields (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Create Product"
 msgstr "Create Product"
 
@@ -1868,6 +1864,11 @@ msgstr "Show more"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Images"
 msgstr "Images"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields"
+msgstr "SEO Fields"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2504,6 +2505,11 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Premium oud, incense, and perfume oils in Kuwait"
+#~ msgstr "Premium oud, incense, and perfume oils in Kuwait"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
