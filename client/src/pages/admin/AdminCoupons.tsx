@@ -53,8 +53,6 @@ export function AdminCoupons() {
         <Button onClick={() => setShowForm(!showForm)}>{showForm ? (i18n.t('Cancel')) : (i18n.t('Add Coupon'))}</Button>
       </div>
 
-      <PageState loading={loading} error={fetchError || actionError} empty={!loading && !fetchError && !actionError && (coupons || []).length === 0}>
-
       {showForm && (
         <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -75,6 +73,8 @@ export function AdminCoupons() {
           <Button onClick={createCoupon}>{i18n.t('Create Coupon')}</Button>
         </div>
       )}
+
+      <PageState loading={loading} error={fetchError || actionError} empty={!loading && !fetchError && !actionError && (coupons || []).length === 0}>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
