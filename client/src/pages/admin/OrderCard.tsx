@@ -46,7 +46,7 @@ export function OrderCard({
             <span className="text-sm font-semibold">{formatKWD(order.total)}</span>
           </div>
           <p className="text-sm">{locale === 'ar' ? order.user_name_ar : order.user_name_en} — {order.user_email}</p>
-          <p className="text-xs text-ink-dim">{order.created_at}</p>
+          <p className="text-xs text-ink-dim">{new Date(order.created_at + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait' })}</p>
           {order.payment_terms && (
             <p className="text-xs mt-1">
               <span className="text-ink-dim">{order.payment_terms.toUpperCase()}</span>
