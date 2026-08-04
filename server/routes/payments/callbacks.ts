@@ -8,7 +8,8 @@ import { autoDispatchToArmada } from '../../lib/autoDispatch.js'
 const router = Router()
 
 router.get('/payment/return', async (req, res) => {
-  const orderId = Number(req.query.order_id)
+  const rawOrderId = Array.isArray(req.query.order_id) ? req.query.order_id[0] : req.query.order_id
+  const orderId = Number(rawOrderId)
   let sig = String(req.query.sig || '')
   if (sig.includes('?')) sig = sig.split('?')[0]
   console.log(`[upi return] order_id=${orderId} sig=${sig.substring(0,20)}... fullQuery=${JSON.stringify(req.query)}`)
@@ -86,7 +87,8 @@ router.get('/payment/return', async (req, res) => {
 })
 
 router.get('/payment/status', (req, res) => {
-  const orderId = Number(req.query.order_id)
+  const rawOrderId = Array.isArray(req.query.order_id) ? req.query.order_id[0] : req.query.order_id
+  const orderId = Number(rawOrderId)
   const sig = String(req.query.sig || '')
   if (!orderId || !validateOrderSig(orderId, sig)) {
     res.status(400).json({ ok: false, error: 'Invalid request' })
@@ -106,7 +108,8 @@ router.get('/payment/status', (req, res) => {
 })
 
 router.get('/payment/order-items', (req, res) => {
-  const orderId = Number(req.query.order_id)
+  const rawOrderId = Array.isArray(req.query.order_id) ? req.query.order_id[0] : req.query.order_id
+  const orderId = Number(rawOrderId)
   const sig = String(req.query.sig || '')
   if (!orderId || !validateOrderSig(orderId, sig)) {
     res.status(400).json({ ok: false, error: 'Invalid request' })
@@ -126,7 +129,8 @@ router.get('/payment/order-items', (req, res) => {
 })
 
 router.get('/payment/cancel', (req, res) => {
-  const orderId = Number(req.query.order_id)
+  const rawOrderId = Array.isArray(req.query.order_id) ? req.query.order_id[0] : req.query.order_id
+  const orderId = Number(rawOrderId)
   let sig = String(req.query.sig || '')
   if (sig.includes('?')) sig = sig.split('?')[0]
   console.log(`[upi cancel] order_id=${orderId} sig=${sig.substring(0,20)}...`)
