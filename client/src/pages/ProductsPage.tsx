@@ -145,16 +145,20 @@ export function ProductsPage() {
               value={categorySlug || category}
               onChange={(e) => {
                 const val = e.target.value
-                if (val && categories.find((c) => String(c.id) === val)) {
-                  updateFilter('category', val)
-                  updateFilter('category_slug', '')
-                } else if (val) {
-                  updateFilter('category_slug', val)
-                  updateFilter('category', '')
-                } else {
-                  updateFilter('category', '')
-                  updateFilter('category_slug', '')
-                }
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev)
+                  if (!val) {
+                    next.delete('category')
+                    next.delete('category_slug')
+                  } else if (categories.find((c) => String(c.id) === val)) {
+                    next.set('category', val)
+                    next.delete('category_slug')
+                  } else {
+                    next.set('category_slug', val)
+                    next.delete('category')
+                  }
+                  return next
+                })
               }}
               className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
             >
