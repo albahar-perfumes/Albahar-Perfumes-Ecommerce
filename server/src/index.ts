@@ -92,12 +92,12 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.googletagmanager.com', 'https://*.clarity.ms'],
-      scriptSrcElem: ["'self'", "'unsafe-inline'", 'https://www.googletagmanager.com', 'https://*.clarity.ms'],
+      scriptSrcElem: ["'self'", "'unsafe-inline'", 'https://www.googletagmanager.com', 'https://*.clarity.ms', 'https://connect.facebook.net'],
       styleSrc: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcElem: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcAttr: ["'unsafe-inline'"],
       connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.clarity.ms', 'https://ad.doubleclick.net', 'https://www.google.com'],
-      imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', 'https://www.google.com', 'https://www.googletagmanager.com'],
+      imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', 'https://www.google.com', 'https://www.googletagmanager.com', 'https://www.facebook.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       baseUri: ["'self'"],
       formAction: ["'self'"],
@@ -164,6 +164,7 @@ try {
             PRERENDER_CLIENT_DIST: prerenderClientDist,
             VITE_GA4_ID: process.env.VITE_GA4_ID || '',
             VITE_CLARITY_ID: process.env.VITE_CLARITY_ID || '',
+            VITE_META_PIXEL_ID: process.env.VITE_META_PIXEL_ID || '',
           },
         })
       } catch (e) {
