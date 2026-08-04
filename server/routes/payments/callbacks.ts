@@ -129,8 +129,10 @@ router.get('/payment/cancel', (req, res) => {
   const orderId = Number(req.query.order_id)
   let sig = String(req.query.sig || '')
   if (sig.includes('?')) sig = sig.split('?')[0]
+  console.log(`[upi cancel] order_id=${orderId} sig=${sig.substring(0,20)}...`)
 
   if (!orderId || !validateOrderSig(orderId, sig)) {
+    console.log(`[upi cancel] VALIDATION FAILED`)
     res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
     return
   }
