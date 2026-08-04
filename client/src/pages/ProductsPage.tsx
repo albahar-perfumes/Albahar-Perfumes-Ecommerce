@@ -75,13 +75,12 @@ export function ProductsPage() {
   }, [q, category, categorySlug, sort, inStock, minPrice, maxPrice])
 
   function updateFilter(key: string, value: string) {
-    const next = new URLSearchParams(searchParams)
-    if (value) {
-      next.set(key, value)
-    } else {
-      next.delete(key)
-    }
-    setSearchParams(next)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (value) next.set(key, value)
+      else next.delete(key)
+      return next
+    })
   }
 
   function clearAllFilters() {
