@@ -11,8 +11,10 @@ router.get('/payment/return', async (req, res) => {
   const orderId = Number(req.query.order_id)
   let sig = String(req.query.sig || '')
   if (sig.includes('?')) sig = sig.split('?')[0]
+  console.log(`[upi return] order_id=${orderId} sig=${sig.substring(0,20)}... fullQuery=${JSON.stringify(req.query)}`)
 
   if (!orderId || !validateOrderSig(orderId, sig)) {
+    console.log(`[upi return] VALIDATION FAILED — order_id=${orderId} sigLen=${sig.length}`)
     res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Invalid+request`)
     return
   }
