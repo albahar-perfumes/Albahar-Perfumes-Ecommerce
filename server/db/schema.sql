@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS categories (
   name_en TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
   parent_id INTEGER REFERENCES categories(id),
-  created_at TEXT DEFAULT (datetime('now', '+3 hours'))
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS products (
@@ -30,8 +30,8 @@ CREATE TABLE IF NOT EXISTS products (
   meta_title_en TEXT,
   meta_description_ar TEXT,
   meta_description_en TEXT,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours')),
-  updated_at TEXT DEFAULT (datetime('now', '+3 hours'))
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS blog_posts (
@@ -49,8 +49,8 @@ CREATE TABLE IF NOT EXISTS blog_posts (
   meta_description_ar TEXT,
   meta_description_en TEXT,
   published INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours')),
-  updated_at TEXT DEFAULT (datetime('now', '+3 hours'))
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS product_variants (
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
   failed_attempts INTEGER NOT NULL DEFAULT 0,
   locked_until TEXT,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours'))
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS addresses (
@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS orders (
   address_id INTEGER REFERENCES addresses(id),
   shipping_address TEXT,
   notes TEXT,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours'))
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS order_items (
@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   user_id INTEGER NOT NULL REFERENCES users(id),
   rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
   comment TEXT,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours')),
+  created_at TEXT DEFAULT (datetime('now')),
   UNIQUE(product_id, user_id)
 );
 
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS coupons (
   used_count INTEGER NOT NULL DEFAULT 0,
   expires_at TEXT,
   active INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours'))
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS cart (
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS cart (
   product_id INTEGER NOT NULL REFERENCES products(id),
   variant_id INTEGER REFERENCES product_variants(id),
   quantity INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours')),
+  created_at TEXT DEFAULT (datetime('now')),
   UNIQUE(session_id, product_id, variant_id)
 );
 
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS instagram_posts (
   caption TEXT,
   permalink TEXT,
   display_order INTEGER DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now', '+3 hours'))
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
