@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { useAuth } from '../contexts/AuthContext'
@@ -6,6 +6,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey } from '../lib/pricing'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
+import { metaPixel } from '../lib/metaPixel'
 import { ProductImage } from '../components/ProductImage'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
@@ -80,6 +81,14 @@ export function CheckoutPage() {
   const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
   const effectiveFee = deliveryFee ?? 0
   const grandTotal = Math.max(0, subtotal - discount) + effectiveFee
+  const pixelFired = useRef(false)
+
+  useEffect(() => {
+    if (!pixelFired.current && grandTotal > 0) {
+      pixelFired.current = true
+      metaPixel.initiateCheckout(grandTotal / 1000)
+    }
+  }, [grandTotal])
 
   async function applyCoupon() {
     setCouponError('')

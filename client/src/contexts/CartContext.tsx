@@ -2,6 +2,7 @@ import { createContext, useContext, useCallback, useMemo, type ReactNode } from 
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import type { Product, Variant, CartItem } from '../lib/types'
 import { cartKey, itemPrice } from '../lib/pricing'
+import { metaPixel } from '../lib/metaPixel'
 
 interface CartContextValue {
   items: CartItem[]
@@ -20,6 +21,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback(
     (product: Product, variant?: Variant, quantity = 1) => {
       if (quantity < 1) return
+      const name = product.name_en
+      const value = (variant?.price ?? product.price ?? 0) / 1000
+      metaPixel.addToCart(name, product.sku, value)
       setItems((prev) => {
         const key = cartKey(product.id, variant?.id)
         const existing = prev.find((i) => cartKey(i.product.id, i.variant?.id) === key)

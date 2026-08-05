@@ -15,6 +15,7 @@ import { ReviewForm, Stars } from '../components/ReviewForm'
 import { ReviewList } from '../components/ReviewList'
 import { useAuth } from '../contexts/AuthContext'
 import { formatKWD } from '../lib/pricing'
+import { metaPixel } from '../lib/metaPixel'
 import { i18n } from '@lingui/core'
 
 export function ProductPage() {
@@ -76,6 +77,13 @@ export function ProductPage() {
     })
     return () => ac.abort()
   }, [slug])
+
+  useEffect(() => {
+    if (!product) return
+    const name = locale === 'ar' ? product.name_ar : product.name_en
+    const price = (product.price ?? 0) / 1000
+    metaPixel.viewContent(name, product.sku, price)
+  }, [product, locale])
 
   useEffect(() => {
     if (!product?.id) return

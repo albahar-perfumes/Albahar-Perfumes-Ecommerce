@@ -7,6 +7,7 @@ import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { getPaymentStatus } from '../lib/api/checkout'
+import { metaPixel } from '../lib/metaPixel'
 
 export function PaymentReturn() {
   useLingui()
@@ -54,8 +55,11 @@ export function PaymentReturn() {
   }, [status, orderId, sig])
 
   useEffect(() => {
-    if (status === 'success') clearCart()
-  }, [status, clearCart])
+    if (status === 'success') {
+      clearCart()
+      metaPixel.purchase(0, orderId)
+    }
+  }, [status, clearCart, orderId])
 
   useEffect(() => {
     if (!popupDismissed) return
