@@ -126,21 +126,6 @@ export function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [searchOpen, menuOpen])
 
-  useEffect(() => {
-    if (menuOpen) {
-      const scrollY = window.scrollY
-      document.body.style.position = 'fixed'
-      document.body.style.top = `-${scrollY}px`
-      document.body.style.width = '100%'
-      return () => {
-        document.body.style.position = ''
-        document.body.style.top = ''
-        document.body.style.width = ''
-        window.scrollTo(0, scrollY)
-      }
-    }
-  }, [menuOpen])
-
   const navLinks = useMemo(() => [
     { to: '/', label: i18n.t('Home') },
     { to: '/products?category_slug=oud-oils', label: i18n.t('Oud Oil') },
