@@ -133,6 +133,7 @@ export function Header() {
     { to: '/products?category_slug=incense', label: i18n.t('Incense') },
     { to: '/products?category_slug=flower-oils', label: i18n.t('Flower Oils') },
     { to: '/products?category_slug=perfumes', label: i18n.t('Perfumes') },
+    { to: '/products?category_slug=fragrance-oil', label: i18n.t('Fragrance Oil') },
     { to: '/services', label: i18n.t('Services') },
     { to: '/contact', label: i18n.t('Contact Us') },
   // eslint-disable-next-line react-hooks/exhaustive-deps
