@@ -144,7 +144,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-nav-bg">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-2">
+      <div className="max-w-8xl mx-auto px-4 h-16 flex items-center gap-2">
         <div className="flex items-center">
           <Link to="/" className="text-xl font-display font-normal tracking-tight shrink-0">
             {ALBAHAR_BRAND}

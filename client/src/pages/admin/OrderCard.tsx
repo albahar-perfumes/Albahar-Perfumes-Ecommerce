@@ -68,7 +68,7 @@ export function OrderCard({
               → {(() => { const next = nextOrderStatus(order.status); return next ? statusLabel(next) : null })()}
             </Button>
           )}
-          {order.status !== 'cancelled' && order.status !== 'delivered' && (
+          {order.status !== 'cancelled' && order.status !== 'delivered' && !order.delivery_id && (
             <Button onClick={() => actions.onCancel(order.id)} variant="ghost">{i18n.t('Cancel')}</Button>
           )}
           {order.payment_terms && order.payment_status !== 'paid' && (

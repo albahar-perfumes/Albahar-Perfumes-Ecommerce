@@ -342,7 +342,8 @@ router.post('/delivery/webhook', (req, res) => {
   db.prepare('UPDATE orders SET delivery_status = ? WHERE delivery_id = ?').run(newDeliveryStatus, deliveryId)
 
   if (newOrderStatus) {
-    db.prepare('UPDATE orders SET status = ? WHERE delivery_id = ?').run(newOrderStatus, deliveryId)
+    db.prepare('UPDATE orders SET status = ? WHERE delivery_id = ? AND status != ?')
+      .run(newOrderStatus, deliveryId, 'cancelled')
   }
 
   if (topic === 'delivery.en_route') {

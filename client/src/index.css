@@ -179,3 +179,14 @@ body {
   background-size: 200px;
   z-index: 5;
 }
+
+html {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+}
+
+html::-webkit-scrollbar { width: 5px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.12); border-radius: 10px; }
+html::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.22); }

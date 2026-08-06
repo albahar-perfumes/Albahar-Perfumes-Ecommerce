@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { getDb } from '../../db/index.js'
 import { parseOrderShipping } from '../../lib/createOrder.js'
 import { restoreStock } from '../../lib/inventory.js'
+import { cancelDelivery } from '../../lib/armada.js'
 import { enrichOrdersWithItems } from '../../lib/orders.js'
 
 const router = Router()
@@ -54,7 +55,7 @@ router.patch('/orders/:id/status', (req, res) => {
     res.status(400).json({ ok: false, error: `Invalid status. Must be one of: ${valid.join(', ')}` })
     return
   }
-  const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id))
+  const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   if (!existing) {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
@@ -65,6 +66,11 @@ router.patch('/orders/:id/status', (req, res) => {
       restoreStock(Number(req.params.id))
     }
   })()
+  if (status === 'cancelled' && existing.delivery_id) {
+    void cancelDelivery(String(existing.delivery_id), 'Order cancelled by admin').catch((e) => {
+      console.error(`Failed to cancel Armada delivery ${existing.delivery_id}:`, e)
+    })
+  }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   res.json({ ok: true, data: parseOrderShipping(order) })
 })
