@@ -275,6 +275,33 @@ export function AdminProducts() {
                       </tr>
                       <tr className="border-b border-neutral-subtle">
                         <td colSpan={8} className="py-3 px-2">
+                          <label className="block text-xs font-medium mb-2">{i18n.t('Extra Fields')}</label>
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Category')}</label>
+                              <select value={editData.category_id ?? ''} onChange={(e) => setEditData({ ...editData, category_id: e.target.value ? Number(e.target.value) : null })}
+                                className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary">
+                                <option value="">{i18n.t('No category')}</option>
+                                {categories.map((c) => <option key={c.id} value={c.id}>{locale === 'ar' ? c.name_ar : c.name_en}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Tags')}</label>
+                              <Input type="text" value={editData.tags as string ?? ''} onChange={(e) => setEditData({ ...editData, tags: e.target.value })} />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Concentration')}</label>
+                              <Input type="text" value={editData.concentration || ''} onChange={(e) => setEditData({ ...editData, concentration: e.target.value })} />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-ink-dim mb-1">{i18n.t('Volume')}</label>
+                              <Input type="text" value={editData.volume || ''} onChange={(e) => setEditData({ ...editData, volume: e.target.value })} />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                      <tr className="border-b border-neutral-subtle">
+                        <td colSpan={8} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('SEO Fields')}</label>
                           <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -309,7 +336,7 @@ export function AdminProducts() {
                   <td className="py-2">{p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>
                   <td className="py-2 flex gap-2">
-                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '', meta_title_ar: p.meta_title_ar || '', meta_title_en: p.meta_title_en || '', meta_description_ar: p.meta_description_ar || '', meta_description_en: p.meta_description_en || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
+                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '', category_id: p.category_id ?? undefined, tags: p.tags || '', concentration: p.concentration || '', volume: p.volume || '', meta_title_ar: p.meta_title_ar || '', meta_title_en: p.meta_title_en || '', meta_description_ar: p.meta_description_ar || '', meta_description_en: p.meta_description_en || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
                     <Button onClick={() => confirmDelete(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
                   </td>
                 </tr>

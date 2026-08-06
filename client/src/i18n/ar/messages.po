@@ -442,6 +442,12 @@ msgid "Retry"
 msgstr "إعادة المحاولة"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Perfumes"
+msgstr "عطور"
+
+#. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
 msgid "Natural Oud Oils"
 msgstr "دهن عود طبيعي"
@@ -461,12 +467,6 @@ msgstr "بخور"
 #: src/pages/HomePage.tsx
 msgid "Musk Oils"
 msgstr "دهن مسك"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-#: src/pages/HomePage.tsx
-msgid "Perfumes"
-msgstr "عطور"
 
 #. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
@@ -772,6 +772,7 @@ msgid "Search..."
 msgstr "بحث..."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "Category"
 msgstr "التصنيف"
@@ -1864,6 +1865,16 @@ msgstr "عرض المزيد"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Images"
 msgstr "صور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Extra Fields"
+msgstr "حقول إضافية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Tags"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx

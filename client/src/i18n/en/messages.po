@@ -442,6 +442,12 @@ msgid "Retry"
 msgstr "Retry"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/HomePage.tsx
+msgid "Perfumes"
+msgstr "Perfumes"
+
+#. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
 msgid "Natural Oud Oils"
 msgstr "Natural Oud Oils"
@@ -461,12 +467,6 @@ msgstr "Incense"
 #: src/pages/HomePage.tsx
 msgid "Musk Oils"
 msgstr "Musk Oils"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-#: src/pages/HomePage.tsx
-msgid "Perfumes"
-msgstr "Perfumes"
 
 #. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
@@ -772,6 +772,7 @@ msgid "Search..."
 msgstr "Search..."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "Category"
 msgstr "Category"
@@ -1864,6 +1865,16 @@ msgstr "Show more"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Images"
 msgstr "Images"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Extra Fields"
+msgstr "Extra Fields"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Tags"
+msgstr "Tags"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
