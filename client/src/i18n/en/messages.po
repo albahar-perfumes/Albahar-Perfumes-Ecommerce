@@ -14,11 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Fragrance Oil"
-msgstr "Fragrance Oil"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1892,6 +1887,21 @@ msgid "Delete this product?"
 msgstr "Delete this product?"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Previous"
+msgstr "Previous"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Page {page} of {total}"
+msgstr "Page {page} of {total}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Next"
+msgstr "Next"
+
+#. js-lingui-explicit-id
 #: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "Failed to load reviews"
@@ -2227,6 +2237,11 @@ msgstr "Musk"
 #: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "Flower Oils"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Fragrance Oil"
+msgstr "Fragrance Oil"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx

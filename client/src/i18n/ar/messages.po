@@ -14,11 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Fragrance Oil"
-msgstr "زيت العطور"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1879,7 +1874,7 @@ msgstr "حقول إضافية"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
 msgid "Tags"
-msgstr ""
+msgstr "الوسوم"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -1890,6 +1885,21 @@ msgstr "حقول SEO"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Delete this product?"
 msgstr "حذف هذا المنتج؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Previous"
+msgstr "السابق"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Page {page} of {total}"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Next"
+msgstr "التالي"
 
 #. js-lingui-explicit-id
 #: src/components/ReviewList.tsx
@@ -2227,6 +2237,11 @@ msgstr "المسك"
 #: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "دهن الورد"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Fragrance Oil"
+msgstr "زيت العطور"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
