@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef, Fragment } from 'react'
-import { getAdminProducts, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages } from '../../lib/api'
+import { getAdminProductsWithTotal, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
 import { parseImages } from '../../lib/parseImages'
 import { useLocale } from '../../contexts/LocaleContext'
@@ -32,27 +32,32 @@ export function AdminProducts() {
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [showMoreEdit, setShowMoreEdit] = useState(false)
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const PAGE_SIZE = 20
 
   const load = useCallback(() => {
     setLoading(true)
     setError('')
     Promise.all([
-      getAdminProducts(debouncedQ || undefined),
+      getAdminProductsWithTotal(debouncedQ || undefined, page, PAGE_SIZE),
       getCategories(),
-    ]).then(([prods, cats]) => {
-      setProducts(prods)
+    ]).then(([result, cats]) => {
+      setProducts(result.products)
+      setTotal(result.total)
       setCategories(cats)
     }).catch((e) => {
       if (e?.name === 'AbortError') return
       setError(i18n.t('Failed to load products'))
     }).finally(() => setLoading(false))
-  }, [debouncedQ])
+  }, [debouncedQ, page])
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
 
   useEffect(() => {
     clearTimeout(qTimer.current)
+    setPage(1)
     qTimer.current = setTimeout(() => setDebouncedQ(q), 300)
     return () => clearTimeout(qTimer.current)
   }, [q])
@@ -355,6 +360,20 @@ export function AdminProducts() {
           }}
           onCancel={() => setConfirmDeleteId(null)}
         />
+      )}
+
+      {total > PAGE_SIZE && (
+        <div className="mt-4 flex items-center justify-center gap-4">
+          <Button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} variant="outline">
+            {i18n.t('Previous')}
+          </Button>
+          <span className="text-sm text-ink-dim">
+            {i18n.t('Page {page} of {total}', { page, total: Math.ceil(total / PAGE_SIZE) })}
+          </span>
+          <Button onClick={() => setPage(p => p + 1)} disabled={page >= Math.ceil(total / PAGE_SIZE)} variant="outline">
+            {i18n.t('Next')}
+          </Button>
+        </div>
       )}
     </div>
   )

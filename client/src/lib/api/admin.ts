@@ -5,9 +5,24 @@ export function getAdminStats(signal?: AbortSignal) {
   return fetchApi<AdminStats>('/admin/stats', undefined, signal)
 }
 
-export function getAdminProducts(q?: string, signal?: AbortSignal) {
-  const qs = q ? `?q=${encodeURIComponent(q)}` : ''
+export function getAdminProducts(q?: string, page?: number, limit?: number, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  if (q) params.set('q', q)
+  if (page) params.set('page', String(page))
+  if (limit) params.set('limit', String(limit))
+  const qs = params.toString() ? `?${params}` : ''
   return fetchApi<Product[]>(`/admin/products${qs}`, undefined, signal)
+}
+
+export async function getAdminProductsWithTotal(q?: string, page?: number, limit?: number, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  if (q) params.set('q', q)
+  if (page) params.set('page', String(page))
+  if (limit) params.set('limit', String(limit))
+  const qs = params.toString() ? `?${params}` : ''
+  const res = await fetch(`/api/admin/products${qs}`, { signal })
+  const body = await res.json()
+  return { products: body.data as Product[], total: body.total as number, page: body.page as number, limit: body.limit as number }
 }
 
 export function createAdminProduct(data: Partial<Product>, signal?: AbortSignal) {

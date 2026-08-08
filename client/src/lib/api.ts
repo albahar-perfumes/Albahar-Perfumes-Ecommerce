@@ -15,6 +15,7 @@ export { uploadImages } from './api/upload'
 export {
   getAdminStats,
   getAdminProducts,
+  getAdminProductsWithTotal,
   createAdminProduct,
   updateAdminProduct,
   deleteAdminProduct,
