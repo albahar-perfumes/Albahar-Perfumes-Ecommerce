@@ -6,11 +6,17 @@ import { sendWhatsAppNotification } from './whatsapp.js'
 export async function autoDispatchToArmada(orderId: number): Promise<void> {
   try {
     const db = getDb()
+    const claimed = db.prepare(
+      "UPDATE orders SET delivery_id = 'reserving' WHERE id = ? AND status = 'confirmed' AND upi_status = 'paid' AND delivery_id IS NULL"
+    ).run(orderId)
+
+    if (claimed.changes === 0) return
+
     const order = db.prepare(
       `SELECT o.*, u.name_en, u.phone, a.street, a.city, a.area, a.block, a.building
        FROM orders o JOIN users u ON u.id = o.user_id
        LEFT JOIN addresses a ON a.id = o.address_id
-       WHERE o.id = ? AND o.status = 'confirmed' AND o.upi_status = 'paid' AND o.delivery_id IS NULL`
+       WHERE o.id = ?`
     ).get(orderId) as Record<string, unknown> | undefined
 
     if (!order) return

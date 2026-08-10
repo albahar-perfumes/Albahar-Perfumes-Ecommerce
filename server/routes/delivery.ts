@@ -294,6 +294,18 @@ router.get('/delivery/area/:areaName', (req, res) => {
 })
 
 router.post('/delivery/webhook', (req, res) => {
+  const webhookSecret = process.env.ARMADA_WEBHOOK_SECRET
+  if (webhookSecret) {
+    const provided = (req.headers['x-armada-webhook-secret'] || req.headers['X-ARMADA-WEBHOOK-SECRET']) as string | undefined
+    if (provided !== webhookSecret) {
+      console.warn('Armada webhook rejected: invalid or missing secret')
+      res.status(401).json({ error: 'Unauthorized' })
+      return
+    }
+  } else if (process.env.NODE_ENV === 'production') {
+    console.warn('Armada webhook: ARMADA_WEBHOOK_SECRET not set — accepting all webhooks. Set ARMADA_WEBHOOK_SECRET in .env.')
+  }
+
   res.sendStatus(200)
 
   const topic = req.headers['x-armada-webhook-topic'] as string | undefined

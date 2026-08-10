@@ -86,6 +86,13 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
     return
   }
 
+  if (!(order.total as number) || (order.total as number) <= 0) {
+    logError(orderId, trackId, 'Order total is zero or negative — refusing to confirm', { total: order.total })
+    Sentry.captureMessage(`Webhook rejected: order ${orderId} has invalid total ${order.total}`, 'error')
+    res.json({ success: true, message: 'Success' })
+    return
+  }
+
   updateUpiFields(db, orderId, {
     upi_track_id: trackId,
     upi_result: result,

@@ -11,6 +11,7 @@ import morgan from 'morgan'
 import rateLimit from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
+import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
 import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { requireAdmin } from '../middleware/auth.js'
@@ -150,6 +151,7 @@ app.use('/api/admin/', adminLimiter)
 try {
   initializeDb()
   seedDatabase()
+  startAbandonedOrderCleanup()
 
   if (isProduction) {
     const prerenderScript = join(__dirname, '..', '..', 'prerender.mjs')
