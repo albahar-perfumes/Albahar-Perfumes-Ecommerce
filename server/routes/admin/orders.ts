@@ -4,6 +4,7 @@ import { parseOrderShipping } from '../../lib/createOrder.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { cancelDelivery } from '../../lib/armada.js'
 import { logAdminAction } from '../../lib/audit.js'
+import { isValidTransition } from '../../lib/orderState.js'
 import { enrichOrdersWithItems } from '../../lib/orders.js'
 
 const router = Router()
@@ -59,6 +60,10 @@ router.patch('/orders/:id/status', (req, res) => {
   const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   if (!existing) {
     res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+  if (!isValidTransition(String(existing.status), status)) {
+    res.status(400).json({ ok: false, error: `Cannot transition from '${existing.status}' to '${status}'` })
     return
   }
   db.transaction(() => {
