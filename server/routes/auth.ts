@@ -32,8 +32,8 @@ function setTokenCookie(res: import('express').Response, token: string) {
   res.cookie('token', token, COOKIE_OPTIONS)
 }
 
-function withToken(res: import('express').Response, user: SafeUser) {
-  const token = signToken(user.id, user.email, user.role)
+function withToken(res: import('express').Response, user: SafeUser & { session_version?: number }) {
+  const token = signToken(user.id, user.email, user.role, user.session_version ?? 1)
   setTokenCookie(res, token)
   return {
     user,

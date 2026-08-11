@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { verifyToken } from '../lib/token.js'
+import { getDb } from '../db/index.js'
 
 function parseCookies(cookie: string | undefined): Record<string, string> {
   if (!cookie) return {}
@@ -17,7 +18,15 @@ export function sessionMiddleware(req: Request, _res: Response, next: NextFuncti
   if (token) {
     const payload = verifyToken(token)
     if (payload) {
-      req.user = { id: payload.id, email: payload.email, role: payload.role }
+      const db = getDb()
+      const user = db.prepare('SELECT session_version FROM users WHERE id = ?').get(payload.id) as { session_version: number } | undefined
+      if (user && user.session_version === payload.v) {
+        req.user = { id: payload.id, email: payload.email, role: payload.role }
+      } else if (!user) {
+        // user deleted
+      } else {
+        console.debug('sessionMiddleware: token version mismatch — session revoked')
+      }
     } else {
       console.debug('sessionMiddleware: invalid or expired token presented')
     }

@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
   failed_attempts INTEGER NOT NULL DEFAULT 0,
   locked_until TEXT,
+  session_version INTEGER NOT NULL DEFAULT 1,
   created_at TEXT DEFAULT (datetime('now'))
 );
 

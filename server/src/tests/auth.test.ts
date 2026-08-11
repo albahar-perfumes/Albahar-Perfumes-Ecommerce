@@ -37,7 +37,7 @@ describe('JWT Token', () => {
   })
 
   it('signs and verifies a valid token', () => {
-    const token = signToken(1, 'test@test.com', 'customer')
+    const token = signToken(1, 'test@test.com', 'customer', 1)
     const payload = verifyToken(token)
     assert.ok(payload, 'verifyToken should return payload for valid token')
     assert.strictEqual(payload!.id, 1)
@@ -63,7 +63,7 @@ describe('JWT Token', () => {
   })
 
   it('rejects a tampered token (wrong signature)', async () => {
-    const token = signToken(1, 'test@test.com', 'customer')
+    const token = signToken(1, 'test@test.com', 'customer', 1)
     const dot = token.lastIndexOf('.')
     const base = token.slice(0, dot)
     const fakeToken = `${base}.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`

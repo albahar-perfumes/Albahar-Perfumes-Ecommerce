@@ -30,4 +30,14 @@ router.patch('/users/:id/wholesale', (req, res) => {
   res.json({ ok: true, data: null })
 })
 
+router.post('/users/:id/revoke-sessions', (req, res) => {
+  const db = getDb()
+  const result = db.prepare('UPDATE users SET session_version = session_version + 1 WHERE id = ?').run(Number(req.params.id))
+  if (result.changes === 0) {
+    res.status(404).json({ ok: false, error: 'User not found' })
+    return
+  }
+  res.json({ ok: true, data: { message: 'All sessions revoked' } })
+})
+
 export default router

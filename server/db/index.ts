@@ -255,6 +255,14 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
     },
   },
   {
+    name: '2026-08-07-add-session-version',
+    run(db) {
+      try { db.exec('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1') } catch (e: any) {
+        if (!e.message?.includes('duplicate column name')) throw e
+      }
+    },
+  },
+  {
     name: '2026-08-07-add-audit-tables',
     run(db) {
       db.exec(`CREATE TABLE IF NOT EXISTS admin_audit (

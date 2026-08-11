@@ -20,14 +20,15 @@ interface TokenPayload {
   id: number
   email: string
   role: string
+  v: number
   iat: number
   exp: number
 }
 
-export function signToken(id: number, email: string, role: string): string {
+export function signToken(id: number, email: string, role: string, sessionVersion: number): string {
   const iat = Math.floor(Date.now() / 1000)
   const exp = iat + TOKEN_EXPIRY_SECONDS
-  const payload: TokenPayload = { id, email, role, iat, exp }
+  const payload: TokenPayload = { id, email, role, v: sessionVersion, iat, exp }
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
   const sig = createHmac('sha256', getSecret()).update(encoded).digest('base64url')
   return `${encoded}.${sig}`
