@@ -254,6 +254,30 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
       )`)
     },
   },
+  {
+    name: '2026-08-07-add-audit-tables',
+    run(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS admin_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        admin_id INTEGER NOT NULL REFERENCES users(id),
+        action TEXT NOT NULL,
+        target_type TEXT NOT NULL,
+        target_id INTEGER NOT NULL,
+        details TEXT,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`)
+      db.exec(`CREATE TABLE IF NOT EXISTS refund_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES orders(id),
+        admin_id INTEGER NOT NULL REFERENCES users(id),
+        amount INTEGER NOT NULL,
+        gateway_response TEXT,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`)
+      try { db.exec('CREATE INDEX IF NOT EXISTS idx_admin_audit_admin_id ON admin_audit(admin_id)') } catch {}
+      try { db.exec('CREATE INDEX IF NOT EXISTS idx_admin_audit_target ON admin_audit(target_type, target_id)') } catch {}
+    },
+  },
 ]
 
 export function initializeDb(): void {

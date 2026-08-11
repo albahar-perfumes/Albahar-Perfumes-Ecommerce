@@ -110,7 +110,13 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()')
   next()
 })
-app.use(morgan(isProduction ? 'combined' : 'dev'))
+morgan.token('redacted-url', (req) => {
+  const u = req.url || ''
+  return u.replace(/([?&]sig=)[^&\s]*/g, '$1REDACTED').replace(/([?&]token=)[^&\s]*/g, '$1REDACTED')
+})
+app.use(morgan(isProduction
+  ? ':remote-addr - :remote-user [:date[clf]] ":method :redacted-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
+  : 'dev'))
 app.use(cors({
   origin: process.env.ALLOWED_ORIGIN || process.env.SERVER_URL || 'http://localhost:5173',
   credentials: true,
@@ -131,6 +137,19 @@ const limiter = rateLimit({
   skip: (req) => req.path.startsWith('/api/auth/') || req.path.startsWith('/api/admin/') || req.path.startsWith('/api/health'),
 })
 app.use('/api/', limiter)
+
+const checkoutLimiter = rateLimit({ windowMs: 60_000, max: 5, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Too many checkout attempts. Please wait.' } })
+app.use('/api/checkout', checkoutLimiter)
+
+const couponLimiter = rateLimit({ windowMs: 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Too many coupon attempts.' } })
+app.use('/api/coupons/validate', couponLimiter)
+
+const contactLimiter = rateLimit({ windowMs: 15 * 60_000, max: 3, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Too many messages sent. Please wait.' } })
+app.use('/api/contact', contactLimiter)
+
+const webhookLimiter = rateLimit({ windowMs: 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Too many requests' } })
+app.use('/api/payment/webhook', webhookLimiter)
+app.use('/api/delivery/webhook', webhookLimiter)
 
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,

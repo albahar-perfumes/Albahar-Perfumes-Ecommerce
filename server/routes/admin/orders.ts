@@ -3,6 +3,7 @@ import { getDb } from '../../db/index.js'
 import { parseOrderShipping } from '../../lib/createOrder.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { cancelDelivery } from '../../lib/armada.js'
+import { logAdminAction } from '../../lib/audit.js'
 import { enrichOrdersWithItems } from '../../lib/orders.js'
 
 const router = Router()
@@ -66,6 +67,7 @@ router.patch('/orders/:id/status', (req, res) => {
       restoreStock(Number(req.params.id))
     }
   })()
+  logAdminAction((req.user!).id, `status_change:${status}`, 'order', Number(req.params.id))
   if (status === 'cancelled' && existing.delivery_id) {
     void cancelDelivery(String(existing.delivery_id), 'Order cancelled by admin').catch((e) => {
       console.error(`Failed to cancel Armada delivery ${existing.delivery_id}:`, e)

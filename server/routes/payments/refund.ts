@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { getDb } from '../../db/index.js'
 import { requireAdmin } from '../../middleware/auth.js'
 import { refundOrder } from './core.js'
+import { logRefund } from '../../lib/audit.js'
 
 const router = Router()
 
@@ -27,6 +28,8 @@ router.post('/payment/refund', requireAdmin, async (req, res) => {
 
   const db = getDb()
   db.prepare("UPDATE orders SET upi_status = 'refund_pending' WHERE id = ?").run(order_id)
+
+  logRefund(order_id, (req.user!).id, refundAmount, result.data)
 
   res.json({ ok: true, data: { order_id, refund_order_id: result.data?.refundOrderId ?? undefined, refund_arn: result.data?.refundArn ?? undefined } })
 })
