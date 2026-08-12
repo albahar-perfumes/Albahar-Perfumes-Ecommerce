@@ -26,7 +26,7 @@ before(() => {
 })
 
 describe('JWT Token', () => {
-  let signToken: (id: number, email: string, role: string) => string
+  let signToken: (id: number, email: string, role: string, sessionVersion: number) => string
   let verifyToken: (token: string) => ReturnType<typeof import('../../lib/token.js').verifyToken>
 
   before(async () => {

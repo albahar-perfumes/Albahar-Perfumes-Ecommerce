@@ -30,12 +30,12 @@ after(() => { TEST_DB.close() })
 describe('Phase 3 — QA (integration)', () => {
   describe('logger redaction', () => {
     it('redacts sensitive fields', () => {
-      const result = logger.info('test', { sig: 'abc123', token: 'secret', orderId: 5, amount: 100 })
+      logger.info('test', { sig: 'abc123', token: 'secret', orderId: 5, amount: 100 })
       assert.ok(true) // logger doesn't throw
     })
 
     it('redacts authorization header', () => {
-      const result = logger.warn('auth test', { authorization: 'Bearer xyz', user: 'test' })
+      logger.warn('auth test', { authorization: 'Bearer xyz', user: 'test' })
       assert.ok(true)
     })
 
