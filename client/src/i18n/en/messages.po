@@ -362,6 +362,7 @@ msgstr "Message sent! We'll get back to you soon"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
 #: src/pages/ContactPage.tsx
+#: src/pages/ForgotPasswordPage.tsx
 #: src/pages/LoginPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Email"
@@ -385,6 +386,7 @@ msgstr "Message"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
+#: src/pages/ForgotPasswordPage.tsx
 msgid "Sending..."
 msgstr "Sending..."
 
@@ -395,18 +397,39 @@ msgstr "Send Message"
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
+#: src/pages/ResetPasswordPage.tsx
+msgid "Network error. Please try again."
+msgstr "Network error. Please try again."
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
 msgid "Forgot Password"
 msgstr "Forgot Password"
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
-msgid "Password reset is coming soon. Please try again later."
-msgstr "Password reset is coming soon. Please try again later."
+msgid "Check Your Email"
+msgstr "Check Your Email"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "If an account exists for that email, we have sent a password reset link."
+msgstr "If an account exists for that email, we have sent a password reset link."
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
 msgid "Back to Login"
 msgstr "Back to Login"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Enter your email and we will send you a reset link."
+msgstr "Enter your email and we will send you a reset link."
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Send Reset Link"
+msgstr "Send Reset Link"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -1098,6 +1121,66 @@ msgstr "Cancel this order?"
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "Loading..."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Password must be at least 8 characters"
+msgstr "Password must be at least 8 characters"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Invalid or expired token"
+msgstr "Invalid or expired token"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Reset Password"
+msgstr "Reset Password"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Password Reset"
+msgstr "Password Reset"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Your password has been reset successfully."
+msgstr "Your password has been reset successfully."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Go to Login"
+msgstr "Go to Login"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Invalid Link"
+msgstr "Invalid Link"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "This password reset link is invalid."
+msgstr "This password reset link is invalid."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Request a new link"
+msgstr "Request a new link"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Enter your new password."
+msgstr "Enter your new password."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "New Password"
+msgstr "New Password"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Resetting..."
+msgstr "Resetting..."
 
 #. js-lingui-explicit-id
 #: src/pages/ServicesPage.tsx
@@ -2536,6 +2619,11 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+#~ msgid "Password reset is coming soon. Please try again later."
+#~ msgstr "Password reset is coming soon. Please try again later."
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx

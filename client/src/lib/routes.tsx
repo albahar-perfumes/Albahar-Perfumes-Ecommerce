@@ -36,6 +36,7 @@ const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
 const BlogPage = lazy(() => import('../pages/BlogPage'))
 const BlogPostPage = lazy(() => import('../pages/BlogPostPage'))
+const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'))
 
 function Providers() {
   return (
@@ -69,6 +70,7 @@ export const router = createBrowserRouter(
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<Suspense fallback={null}><ResetPasswordPage /></Suspense>} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/blog" element={<Suspense fallback={null}><BlogPage /></Suspense>} />
         <Route path="/blog/:slug" element={<Suspense fallback={null}><BlogPostPage /></Suspense>} />

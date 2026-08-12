@@ -362,6 +362,7 @@ msgstr "تم إرسال الرسالة! سنتواصل معك قريباً"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
 #: src/pages/ContactPage.tsx
+#: src/pages/ForgotPasswordPage.tsx
 #: src/pages/LoginPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Email"
@@ -385,6 +386,7 @@ msgstr "الرسالة"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
+#: src/pages/ForgotPasswordPage.tsx
 msgid "Sending..."
 msgstr "جارٍ الإرسال..."
 
@@ -395,18 +397,39 @@ msgstr "إرسال الرسالة"
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
+#: src/pages/ResetPasswordPage.tsx
+msgid "Network error. Please try again."
+msgstr "خطأ في الشبكة. يرجى المحاولة مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
 msgid "Forgot Password"
 msgstr "نسيت كلمة المرور"
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
-msgid "Password reset is coming soon. Please try again later."
-msgstr "إعادة تعيين كلمة المرور قادمة قريباً. يرجى المحاولة لاحقاً"
+msgid "Check Your Email"
+msgstr "تحقق من بريدك الإلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "If an account exists for that email, we have sent a password reset link."
+msgstr "إذا كان هناك حساب لهذا البريد الإلكتروني، فقد أرسلنا رابط إعادة تعيين كلمة المرور."
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
 msgid "Back to Login"
 msgstr "العودة لتسجيل الدخول"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Enter your email and we will send you a reset link."
+msgstr "أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين."
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Send Reset Link"
+msgstr "إرسال رابط التعيين"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -1098,6 +1121,66 @@ msgstr "إلغاء هذا الطلب؟"
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "...جارٍ التحميل"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Password must be at least 8 characters"
+msgstr "يجب أن تكون كلمة المرور 8 أحرف على الأقل"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Invalid or expired token"
+msgstr "الرمز غير صالح أو منتهي الصلاحية"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Reset Password"
+msgstr "إعادة تعيين كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Password Reset"
+msgstr "تم إعادة تعيين كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Your password has been reset successfully."
+msgstr "تم إعادة تعيين كلمة المرور بنجاح."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Go to Login"
+msgstr "الذهاب لتسجيل الدخول"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Invalid Link"
+msgstr "رابط غير صالح"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "This password reset link is invalid."
+msgstr "رابط إعادة تعيين كلمة المرور غير صالح."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Request a new link"
+msgstr "طلب رابط جديد"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Enter your new password."
+msgstr "أدخل كلمة المرور الجديدة."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "New Password"
+msgstr "كلمة المرور الجديدة"
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Resetting..."
+msgstr "جارٍ إعادة التعيين..."
 
 #. js-lingui-explicit-id
 #: src/pages/ServicesPage.tsx
@@ -2536,6 +2619,11 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+#~ msgid "Password reset is coming soon. Please try again later."
+#~ msgstr "إعادة تعيين كلمة المرور قادمة قريباً. يرجى المحاولة لاحقاً"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx

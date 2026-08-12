@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
+import { randomBytes } from 'node:crypto'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
 import { signToken } from '../lib/token.js'
+import { sendPasswordResetEmail } from '../lib/email.js'
 import { signupFormSchema, loginFormSchema } from '../src/lib/schemas.js'
 
 const router = Router()
@@ -167,6 +169,49 @@ router.put('/me', requireAuth, (req, res) => {
   db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
   const updated = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id)
   res.json({ ok: true, data: updated })
+})
+
+router.post('/forgot-password', (req, res) => {
+  const { email } = req.body as { email?: string }
+  if (!email) {
+    res.status(400).json({ ok: false, error: 'Email is required' })
+    return
+  }
+  const db = getDb()
+  const user = db.prepare('SELECT id, name_en FROM users WHERE email = ?').get(email) as { id: number; name_en: string } | undefined
+  if (!user) {
+    res.json({ ok: true, data: { message: 'If that email exists, a reset link has been sent.' } })
+    return
+  }
+  const token = randomBytes(32).toString('hex')
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+  db.prepare('INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, ?, ?)').run(user.id, token, expiresAt)
+  void sendPasswordResetEmail(email, token, user.name_en)
+  res.json({ ok: true, data: { message: 'If that email exists, a reset link has been sent.' } })
+})
+
+router.post('/reset-password', (req, res) => {
+  const { token, password } = req.body as { token?: string; password?: string }
+  if (!token || !password) {
+    res.status(400).json({ ok: false, error: 'Token and password are required' })
+    return
+  }
+  if (password.length < 8) {
+    res.status(400).json({ ok: false, error: 'Password must be at least 8 characters' })
+    return
+  }
+  const db = getDb()
+  const record = db.prepare('SELECT * FROM password_reset_tokens WHERE token = ? AND used = 0 AND expires_at > datetime(\'now\')').get(token) as Record<string, unknown> | undefined
+  if (!record) {
+    res.status(400).json({ ok: false, error: 'Invalid or expired token' })
+    return
+  }
+  const hash = bcrypt.hashSync(password, 10)
+  db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?').run(hash, record.user_id as number)
+    db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ?').run(record.id)
+  })()
+  res.json({ ok: true, data: { message: 'Password reset successful. You can now log in.' } })
 })
 
 export default router

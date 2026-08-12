@@ -62,6 +62,7 @@ services:
       - VITE_GA4_ID=${VITE_GA4_ID:-}
       - VITE_CLARITY_ID=${VITE_CLARITY_ID:-}
       - VITE_META_PIXEL_ID=${VITE_META_PIXEL_ID:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
     depends_on:
       elasticsearch:
         condition: service_healthy
