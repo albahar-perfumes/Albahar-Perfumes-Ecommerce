@@ -12,6 +12,7 @@ import rateLimit from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
+import { correlationMiddleware } from '../lib/logger.js'
 import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { requireAdmin } from '../middleware/auth.js'
@@ -117,6 +118,7 @@ morgan.token('redacted-url', (req) => {
 app.use(morgan(isProduction
   ? ':remote-addr - :remote-user [:date[clf]] ":method :redacted-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
   : 'dev'))
+app.use(correlationMiddleware)
 app.use(cors({
   origin: process.env.ALLOWED_ORIGIN || process.env.SERVER_URL || 'http://localhost:5173',
   credentials: true,

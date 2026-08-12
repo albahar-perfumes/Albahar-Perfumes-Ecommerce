@@ -4,8 +4,7 @@ import * as Sentry from '@sentry/node'
 import { getDb } from '../../db/index.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { verifyWithRetry, updateUpiFields } from './core.js'
-import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/whatsapp.js'
-import { autoDispatchToArmada } from '../../lib/autoDispatch.js'
+import { handlePaymentSuccess } from '../../lib/paymentOrchestrator.js'
 
 const router = Router()
 
@@ -103,29 +102,10 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
   db.prepare("UPDATE orders SET upi_status = 'verifying' WHERE id = ? AND upi_status = 'pending'").run(orderId)
 
   if (result === 'CAPTURED') {
-    verifyWithRetry(trackId, orderId).then(({ verified, statusData }) => {
-      if (verified && statusData && statusData.result === 'CAPTURED') {
-        const updated = db.prepare(`UPDATE orders SET upi_status = 'paid', status = 'confirmed',
-          upi_payment_id = COALESCE(upi_payment_id, ?),
-          upi_refund_order_id = COALESCE(upi_refund_order_id, ?)
-          WHERE id = ? AND upi_status = 'verifying'`).run(statusData.payment_id, statusData.refund_order_id, orderId)
-        if (updated.changes > 0) {
-          console.warn(`Order ${orderId} confirmed via verified webhook`)
-          const orderUser = db.prepare('SELECT name_en, email FROM users WHERE id = ?').get((order as Record<string, unknown>).user_id as number) as { name_en: string; email: string } | undefined
-          const orderItems = db.prepare(
-            'SELECT oi.quantity, oi.unit_price, p.name_en FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
-          ).all(orderId) as { name_en: string; quantity: number; unit_price: number }[]
-          let shippingAddress: string | undefined
-          try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch {  }
-          void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
-          void autoDispatchToArmada(orderId)
-        } else {
-          logError(orderId, trackId, 'CAPTURED verified but UPDATE returned 0 changes — possible race with callback', { upi_status: order.upi_status })
-          Sentry.captureMessage(`Webhook CAPTURED: UPDATE race for order ${orderId}`, 'error')
-        }
-      } else {
-        logError(orderId, trackId, 'CAPTURED unverifiable after retries', { statusData })
-        Sentry.captureMessage(`Webhook CAPTURED unverifiable: order ${orderId} track ${trackId}`, 'error')
+    handlePaymentSuccess(orderId, trackId, 'webhook').then((success) => {
+      if (!success) {
+        logError(orderId, trackId, 'CAPTURED handler: payment orchestrator returned false')
+        Sentry.captureMessage(`Webhook CAPTURED: orchestrator failed for order ${orderId}`, 'error')
       }
     }).catch((err) => {
       logError(orderId, trackId, 'CAPTURED handler threw', { error: (err as Error).message })
