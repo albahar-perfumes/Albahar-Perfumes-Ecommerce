@@ -1,9 +1,14 @@
+interface FacebookPixel {
+  fbq?: (action: string, event: string, params?: Record<string, unknown>) => void
+}
+
 function trackMetaEvent(event: string, params?: Record<string, unknown>) {
   try {
-    if (typeof window !== 'undefined' && (window as any).fbq) {
-      (window as any).fbq('track', event, params)
+    const w = window as unknown as FacebookPixel
+    if (typeof window !== 'undefined' && w.fbq) {
+      w.fbq('track', event, params)
     }
-  } catch { /* silently ignore if blocked */ }
+  } catch { /* fbq blocked or not loaded */ }
 }
 
 export const metaPixel = {

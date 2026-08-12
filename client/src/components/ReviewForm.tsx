@@ -33,7 +33,7 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
             className={`${s} ${interactive ? 'cursor-pointer hover:scale-110 transition-transform' : 'cursor-default'}`}
             onMouseEnter={() => interactive && setHover(star)}
             onMouseLeave={() => interactive && setHover(0)}
-            onClick={(e) => { e.stopPropagation(); interactive && onChange?.(star) }}
+            onClick={(e) => { e.stopPropagation(); if (interactive && onChange) onChange(star) }}
             aria-label={i18n.t('{count} out of 5 stars', { count: star })}
             tabIndex={interactive ? 0 : -1}
           >

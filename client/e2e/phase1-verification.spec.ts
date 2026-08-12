@@ -6,7 +6,6 @@ test.describe('Phase 1 — E2E verification', () => {
       await page.goto('/admin/products')
       await page.waitForLoadState('networkidle')
 
-      const prevBtn = page.locator('button', { hasText: 'Previous' })
       const nextBtn = page.locator('button', { hasText: 'Next' })
       const pageInfo = page.locator('text=Page')
 
