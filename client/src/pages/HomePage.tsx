@@ -12,10 +12,14 @@ import { Seo } from '../components/Seo'
 import { Banner } from '../components/Banner'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
+import { useTheme } from '../contexts/ThemeContext'
+import { useLocale } from '../contexts/LocaleContext'
 import { i18n } from '@lingui/core'
 
 export function HomePage() {
   useLingui()
+  const { locale } = useLocale()
+  const { isDark } = useTheme()
   const [categories, setCategories] = useState<Category[]>([])
   const [allFeatured, setAllFeatured] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -52,15 +56,17 @@ export function HomePage() {
     return allFeatured.filter((p) => p.category_id === cat.id)
   }
 
+  const heroBase = `${locale === 'ar' ? 'hero-ar' : 'hero-en'}-${isDark ? 'dark' : 'light'}`
+
   return (
     <div>
-        <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}/imgs/hero-main-new.webp`} />
+        <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}/imgs/${heroBase}.webp`} />
       <section className="relative overflow-hidden hero-grain">
         <picture>
-          <source srcSet="/imgs/hero-mobile-800x1000.webp 800w" media="(max-width: 767px)" type="image/webp" width="800" height="1000" />
-          <source srcSet="/imgs/hero-main-new.webp" type="image/webp" />
+          <source srcSet={`/imgs/${heroBase}-phone.webp`} media="(max-width: 767px)" type="image/webp" width="800" height="1000" />
+          <source srcSet={`/imgs/${heroBase}.webp`} type="image/webp" />
           <img
-            src="/imgs/hero-main-new.jpg"
+            src={`/imgs/${heroBase}.jpg`}
             alt=""
             className="w-full aspect-[4/5] max-h-[70vh] md:max-h-none md:h-auto md:aspect-[1920/750] object-cover animate-hero-zoom will-change-transform"
             loading="eager"
