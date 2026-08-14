@@ -19,6 +19,11 @@ if (SENTRY_DSN) {
       /webkit\.messageHandlers/,
       /hxp-chat-suppression/,
     ],
+    beforeSend(event) {
+      const frames = event.exception?.values?.flatMap(v => v.stacktrace?.frames ?? []) ?? []
+      if (frames.some(f => f.filename?.includes('cloudflareinsights.com'))) return null
+      return event
+    },
   })
 }
 
