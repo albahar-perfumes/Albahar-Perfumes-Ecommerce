@@ -1,7 +1,7 @@
 import './env.js'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync, existsSync, readFileSync } from 'node:fs'
+import { mkdirSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import * as Sentry from '@sentry/node'
 import express from 'express'
@@ -219,14 +219,14 @@ app.get('/imgs/:name.webp', async (req, res) => {
       res.sendFile(origPath)
       return
     }
-    const etag = `W/"wp-${base}-${req.query.w || '0'}"`
+    const etag = `W/"wp-${base}-${req.query.w || '0'}-${statSync(origPath).mtimeMs}"`
     if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
     try {
       const w = parseInt(req.query.w as string) || 0
       const pipeline = sharp(origPath).webp({ quality: 80 })
       if (w > 0) pipeline.resize(w)
       res.setHeader('Content-Type', 'image/webp')
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+      res.setHeader('Cache-Control', 'public, max-age=86400')
       res.setHeader('ETag', etag)
       pipeline.on('error', () => { if (!res.headersSent) res.status(500).end() })
       pipeline.pipe(res)
