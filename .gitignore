@@ -22,6 +22,9 @@ client/README.md
 # Duplicate asset dir (images live in data/imgs/)
 server/data/
 
+# Runtime data (database, uploads) — brand assets live in server/public/imgs/
+data/
+
 # Elasticsearch data volume
 esdata/
 
