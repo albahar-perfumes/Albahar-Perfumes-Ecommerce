@@ -203,7 +203,6 @@ try {
 void initEsIndex().then(() => bulkIndexAll())
 
 const dataImgsDir = join(__dirname, '..', '..', 'data', 'imgs')
-const publicImgsDir = join(__dirname, '..', 'public', 'imgs')
 try {
   mkdirSync(dataImgsDir, { recursive: true })
 } catch (e) {
@@ -213,28 +212,26 @@ try {
 import sharp from 'sharp'
 app.get('/imgs/:name.webp', async (req, res) => {
   const base = String(req.params.name)
-  for (const dir of [dataImgsDir, publicImgsDir]) {
-    for (const ext of ['.webp', '.jpg', '.jpeg', '.png']) {
-      const origPath = join(dir, base + ext)
-      if (!existsSync(origPath)) continue
-      if (ext === '.webp') {
-        res.sendFile(origPath)
-        return
-      }
-      const etag = `W/"wp-${base}-${req.query.w || '0'}-${statSync(origPath).mtimeMs}"`
-      if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
-      try {
-        const w = parseInt(req.query.w as string) || 0
-        const pipeline = sharp(origPath).webp({ quality: 80 })
-        if (w > 0) pipeline.resize(w)
-        res.setHeader('Content-Type', 'image/webp')
-        res.setHeader('Cache-Control', 'public, max-age=86400')
-        res.setHeader('ETag', etag)
-        pipeline.on('error', () => { if (!res.headersSent) res.status(500).end() })
-        pipeline.pipe(res)
-        return
-      } catch { break }
+  for (const ext of ['.webp', '.jpg', '.jpeg', '.png']) {
+    const origPath = join(dataImgsDir, base + ext)
+    if (!existsSync(origPath)) continue
+    if (ext === '.webp') {
+      res.sendFile(origPath)
+      return
     }
+    const etag = `W/"wp-${base}-${req.query.w || '0'}-${statSync(origPath).mtimeMs}"`
+    if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
+    try {
+      const w = parseInt(req.query.w as string) || 0
+      const pipeline = sharp(origPath).webp({ quality: 80 })
+      if (w > 0) pipeline.resize(w)
+      res.setHeader('Content-Type', 'image/webp')
+      res.setHeader('Cache-Control', 'public, max-age=86400')
+      res.setHeader('ETag', etag)
+      pipeline.on('error', () => { if (!res.headersSent) res.status(500).end() })
+      pipeline.pipe(res)
+      return
+    } catch { break }
   }
   res.status(404).end()
 })
