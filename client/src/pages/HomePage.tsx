@@ -67,7 +67,7 @@ export function HomePage() {
           <source srcSet={`/imgs/${heroBase}.webp`} type="image/webp" />
           <img
             src={`/imgs/${heroBase}.jpg`}
-            alt=""
+            alt={locale === 'ar' ? 'مجموعة العود والعطور الفاخرة من البحر للعطور' : 'Al Bahar Perfumes luxury oud and perfume collection'}
             className="w-full aspect-[4/5] max-h-[70vh] md:max-h-none md:h-auto md:aspect-[1920/750] object-cover animate-hero-zoom will-change-transform"
             loading="eager"
             fetchPriority="high"
@@ -75,10 +75,10 @@ export function HomePage() {
             height="750"
           />
         </picture>
-        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent flex items-center justify-center ltr:md:justify-start rtl:md:justify-end px-6 md:px-16">
-          <div className="text-center text-white max-w-2xl">
+        <div className="absolute inset-0 z-[1] bg-gradient-to-r rtl:bg-gradient-to-l from-black/70 via-black/40 to-transparent flex items-center justify-center ltr:md:justify-start rtl:md:justify-end px-6 md:px-16">
+          <div className="text-center text-white max-w-2xl [text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
             <h1 className="font-display text-[clamp(2.5rem,8vw,7rem)] font-black tracking-[-0.04em] leading-[0.9] mb-4 md:mb-6">{ALBAHAR_BRAND}</h1>
-            <p className="font-body text-sm md:text-lg font-medium text-white/85 tracking-[0.06em] uppercase mb-6 md:mb-10">{i18n.t('Luxury in Every Drop')}</p>
+            <p className="font-body text-sm md:text-lg font-medium text-white/90 tracking-[0.06em] uppercase mb-6 md:mb-10">{i18n.t('Luxury in Every Drop')}</p>
             <Link
               to="/products"
               className="bg-[var(--color-primary-button)] text-white px-6 py-2 md:px-8 md:py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block text-sm md:text-base"
