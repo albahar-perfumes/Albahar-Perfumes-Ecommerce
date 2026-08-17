@@ -22,7 +22,7 @@ export function Footer() {
           <div>
             <h3 className="font-semibold font-display mb-4">{i18n.t('Location')}</h3>
             <p className="text-sm text-ink-muted leading-relaxed break-words">
-              {i18n.t('Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street')}
+              {i18n.t('Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184')}
             </p>
           </div>
           <div>

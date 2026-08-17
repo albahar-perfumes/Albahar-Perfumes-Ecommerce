@@ -53,8 +53,9 @@ export function ContactPage() {
         <div>
           <h2 className="text-xl font-semibold font-display mb-4">{i18n.t('Our Location')}</h2>
           <div className="space-y-4 text-sm text-ink-muted leading-relaxed">
-            <p>{i18n.t('Kuwait, Capital Governorate, Sharq')}</p>
-            <p>{i18n.t('Silk Tower, Block 2, Jaber Al-Mubarak Street')}</p>
+            <p>{i18n.t('Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7')}</p>
+            <p>{i18n.t('Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)')}</p>
+            <p>{i18n.t('Ground Floor, Shop 2, Address Automated Number 20746184')}</p>
             <p>{i18n.t('Office hours: Sun–Thu, 9 AM – 6 PM')}</p>
           </div>
 

@@ -14,14 +14,24 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
-msgstr "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
+#: src/pages/ContactPage.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
+msgstr "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
 
 #. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Explore Collections"
-msgstr "Explore Collections"
+#: src/pages/ContactPage.tsx
+msgid "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
+msgstr "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "Ground Floor, Shop 2, Address Automated Number 20746184"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -340,16 +350,6 @@ msgstr "Our Location"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
-msgid "Kuwait, Capital Governorate, Sharq"
-msgstr "Kuwait, Capital Governorate, Sharq"
-
-#. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Silk Tower, Block 2, Jaber Al-Mubarak Street"
-msgstr "Silk Tower, Block 2, Jaber Al-Mubarak Street"
-
-#. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
 msgid "Office hours: Sun–Thu, 9 AM – 6 PM"
 msgstr "Office hours: Sun–Thu, 9 AM – 6 PM"
 
@@ -454,8 +454,8 @@ msgstr "Premium oud, bakhoor, and perfume oils in Kuwait"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Luxury in Every Drop"
-msgstr "Luxury in Every Drop"
+msgid "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
+msgstr "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
@@ -2287,11 +2287,6 @@ msgstr "Location"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
-msgid "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
-msgstr "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
-
-#. js-lingui-explicit-id
-#: src/components/Footer.tsx
 msgid "Support"
 msgstr "Support"
 
@@ -2629,6 +2624,31 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Explore Collections"
+#~ msgstr "Explore Collections"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+#~ msgid "Kuwait, Capital Governorate, Sharq"
+#~ msgstr "Kuwait, Capital Governorate, Sharq"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+#~ msgid "Silk Tower, Block 2, Jaber Al-Mubarak Street"
+#~ msgstr "Silk Tower, Block 2, Jaber Al-Mubarak Street"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Luxury in Every Drop"
+#~ msgstr "Luxury in Every Drop"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#~ msgid "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
+#~ msgstr "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx

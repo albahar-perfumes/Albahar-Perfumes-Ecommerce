@@ -14,14 +14,24 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
-msgstr "عود وبخور وزيوت عطرية أصيلة، مصنوعة في الكويت"
+#: src/pages/ContactPage.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
+msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧"
 
 #. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Explore Collections"
-msgstr "استكشف المجموعات"
+#: src/pages/ContactPage.tsx
+msgid "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
+msgstr "شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز)"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧ - شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز) - الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -340,16 +350,6 @@ msgstr "موقعنا"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
-msgid "Kuwait, Capital Governorate, Sharq"
-msgstr "الكويت، محافظة العاصمة، الشرق"
-
-#. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Silk Tower, Block 2, Jaber Al-Mubarak Street"
-msgstr "برج الحرير، بلوك 2، شارع جابر المبارك"
-
-#. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
 msgid "Office hours: Sun–Thu, 9 AM – 6 PM"
 msgstr "ساعات العمل: الأحد – الخميس، 9 صباحاً – 6 مساءً"
 
@@ -454,8 +454,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
-msgid "Luxury in Every Drop"
-msgstr "الفخامة في كل قطرة"
+msgid "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
+msgstr "عود وبخور وزيوت عطرية أصيلة، مصنوعة في الكويت"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
@@ -2287,11 +2287,6 @@ msgstr "الموقع"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
-msgid "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
-msgstr "الكويت، محافظة العاصمة، الشرق، برج الحرير، بلوك 2، شارع جابر المبارك"
-
-#. js-lingui-explicit-id
-#: src/components/Footer.tsx
 msgid "Support"
 msgstr "الدعم"
 
@@ -2629,6 +2624,31 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Explore Collections"
+#~ msgstr "استكشف المجموعات"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+#~ msgid "Kuwait, Capital Governorate, Sharq"
+#~ msgstr "الكويت، محافظة العاصمة، الشرق"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+#~ msgid "Silk Tower, Block 2, Jaber Al-Mubarak Street"
+#~ msgstr "برج الحرير، بلوك 2، شارع جابر المبارك"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Luxury in Every Drop"
+#~ msgstr "الفخامة في كل قطرة"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#~ msgid "Kuwait, Capital Governorate, Sharq, Silk Tower, Block 2, Jaber Al-Mubarak Street"
+#~ msgstr "الكويت، محافظة العاصمة، الشرق، برج الحرير، بلوك 2، شارع جابر المبارك"
 
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
