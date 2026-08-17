@@ -14,6 +14,16 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
+msgstr "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Explore Collections"
+msgstr "Explore Collections"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
