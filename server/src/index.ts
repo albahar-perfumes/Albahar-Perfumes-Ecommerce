@@ -102,8 +102,9 @@ app.use(helmet({
       imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', 'https://www.google.com', 'https://www.googletagmanager.com', 'https://www.facebook.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       baseUri: ["'self'"],
-      formAction: ["'self'"],
+      formAction: ["'self'", 'https://www.facebook.com'],
       frameAncestors: ["'none'"],
+      frameSrc: ['https://www.facebook.com', 'https://bid.g.doubleclick.net'],
     },
   },
 }))
