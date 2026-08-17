@@ -77,10 +77,9 @@ export function HomePage() {
         </picture>
         <div className="absolute inset-0 z-[1] bg-gradient-to-r rtl:bg-gradient-to-l from-black/30 via-black/10 to-transparent flex items-center justify-center ltr:md:justify-start rtl:md:justify-end px-6 md:px-16">
           <div className="text-center text-white max-w-2xl [text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
-            <p className="animate-hero-reveal font-body text-sm md:text-lg font-medium text-white/90 tracking-[0.06em] uppercase mb-4 md:mb-6">{i18n.t('Luxury in Every Drop')}</p>
-            <h1 className="animate-hero-reveal [animation-delay:0.12s] font-display text-[clamp(2.5rem,8vw,7rem)] font-black tracking-[-0.04em] leading-[0.9] mb-4 md:mb-6">{ALBAHAR_BRAND}</h1>
-            <p className="animate-hero-reveal [animation-delay:0.24s] font-body text-white/80 text-sm md:text-lg leading-relaxed mb-6 md:mb-10 max-w-xl mx-auto">{i18n.t('Authentic oud, bakhoor and perfume oils, crafted in Kuwait')}</p>
-            <div className="animate-hero-reveal [animation-delay:0.36s]">
+            <h1 className="animate-hero-reveal font-display text-[clamp(2.5rem,8vw,7rem)] font-black tracking-[-0.04em] leading-[0.9] mb-4 md:mb-6">{ALBAHAR_BRAND}</h1>
+            <p className="animate-hero-reveal [animation-delay:0.12s] font-body text-white/80 text-sm md:text-lg leading-relaxed mb-6 md:mb-10 max-w-xl mx-auto">{i18n.t('Authentic oud, bakhoor and perfume oils, crafted in Kuwait')}</p>
+            <div className="animate-hero-reveal [animation-delay:0.24s]">
               <Link
                 to="/products"
                 className="bg-[var(--color-primary-button)] text-white px-6 py-2 md:px-8 md:py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block text-sm md:text-base"
