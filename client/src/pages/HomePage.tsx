@@ -75,7 +75,7 @@ export function HomePage() {
             height="750"
           />
         </picture>
-        <div className="absolute inset-0 z-[1] bg-gradient-to-r rtl:bg-gradient-to-l from-black/70 via-black/40 to-transparent flex items-center justify-center ltr:md:justify-start rtl:md:justify-end px-6 md:px-16">
+        <div className="absolute inset-0 z-[1] flex items-center justify-center ltr:md:justify-start rtl:md:justify-end px-6 md:px-16">
           <div className="text-center text-white max-w-2xl [text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
             <h1 className="font-display text-[clamp(2.5rem,8vw,7rem)] font-black tracking-[-0.04em] leading-[0.9] mb-4 md:mb-6">{ALBAHAR_BRAND}</h1>
             <p className="font-body text-sm md:text-lg font-medium text-white/90 tracking-[0.06em] uppercase mb-6 md:mb-10">{i18n.t('Luxury in Every Drop')}</p>
