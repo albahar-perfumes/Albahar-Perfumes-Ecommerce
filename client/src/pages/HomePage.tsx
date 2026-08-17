@@ -61,33 +61,33 @@ export function HomePage() {
   return (
     <div>
         <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}/imgs/${heroBase}.webp`} />
-      <section className="relative hero-grain overflow-hidden">
-        <div className="grid md:grid-cols-2">
-          <div className="order-2 md:order-1 flex items-center bg-[#2D1F14] text-white px-7 py-14 md:px-14 md:py-20 md:min-h-[80vh]">
-            <div className="max-w-xl w-full">
-              <p className="animate-hero-reveal font-body text-[var(--color-accent)] text-sm md:text-base font-semibold tracking-[0.08em] uppercase mb-5">{i18n.t('Luxury in Every Drop')}</p>
-              <h1 className="animate-hero-reveal [animation-delay:0.12s] font-display text-[clamp(2.75rem,6vw,5.5rem)] font-black tracking-[-0.04em] leading-[0.95] mb-6">{ALBAHAR_BRAND}</h1>
-              <p className="animate-hero-reveal [animation-delay:0.24s] font-body text-white/75 text-base md:text-lg leading-relaxed mb-9 max-w-md">{i18n.t('Authentic oud, bakhoor and perfume oils, crafted in Kuwait')}</p>
-              <div className="animate-hero-reveal [animation-delay:0.36s] flex flex-wrap gap-3">
-                <Link to="/products" className="bg-[var(--color-accent)] text-[#1C1A18] px-7 py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block text-sm md:text-base font-semibold">{i18n.t('Shop Now')}</Link>
-                <Link to="/products?category_slug=oud-oils" className="border border-white/40 text-white px-7 py-3 rounded-md hover:bg-white/10 active:scale-[0.98] transition-all duration-200 ease-out inline-block text-sm md:text-base">{i18n.t('Explore Collections')}</Link>
-              </div>
+      <section className="relative overflow-hidden hero-grain">
+        <picture>
+          <source srcSet={`/imgs/${heroBase}-phone.webp`} media="(max-width: 767px)" type="image/webp" width="800" height="1000" />
+          <source srcSet={`/imgs/${heroBase}.webp`} type="image/webp" />
+          <img
+            src={`/imgs/${heroBase}.jpg`}
+            alt={locale === 'ar' ? 'مجموعة العود والعطور الفاخرة من البحر للعطور' : 'Al Bahar Perfumes luxury oud and perfume collection'}
+            className="w-full aspect-[4/5] max-h-[70vh] md:max-h-none md:h-auto md:aspect-[1920/750] object-cover animate-hero-zoom will-change-transform"
+            loading="eager"
+            fetchPriority="high"
+            width="1920"
+            height="750"
+          />
+        </picture>
+        <div className="absolute inset-0 z-[1] bg-gradient-to-r rtl:bg-gradient-to-l from-black/30 via-black/10 to-transparent flex items-center justify-center ltr:md:justify-start rtl:md:justify-end px-6 md:px-16">
+          <div className="text-center text-white max-w-2xl [text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
+            <p className="animate-hero-reveal font-body text-sm md:text-lg font-medium text-white/90 tracking-[0.06em] uppercase mb-4 md:mb-6">{i18n.t('Luxury in Every Drop')}</p>
+            <h1 className="animate-hero-reveal [animation-delay:0.12s] font-display text-[clamp(2.5rem,8vw,7rem)] font-black tracking-[-0.04em] leading-[0.9] mb-4 md:mb-6">{ALBAHAR_BRAND}</h1>
+            <p className="animate-hero-reveal [animation-delay:0.24s] font-body text-white/80 text-sm md:text-lg leading-relaxed mb-6 md:mb-10 max-w-xl mx-auto">{i18n.t('Authentic oud, bakhoor and perfume oils, crafted in Kuwait')}</p>
+            <div className="animate-hero-reveal [animation-delay:0.36s]">
+              <Link
+                to="/products"
+                className="bg-[var(--color-primary-button)] text-white px-6 py-2 md:px-8 md:py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block text-sm md:text-base"
+              >
+                {i18n.t('Shop Now')}
+              </Link>
             </div>
-          </div>
-          <div className="order-1 md:order-2 relative min-h-[50vh] md:min-h-[80vh] overflow-hidden">
-            <picture>
-              <source srcSet={`/imgs/${heroBase}-phone.webp`} media="(max-width: 767px)" type="image/webp" width="800" height="1000" />
-              <source srcSet={`/imgs/${heroBase}.webp`} type="image/webp" />
-              <img
-                src={`/imgs/${heroBase}.jpg`}
-                alt={locale === 'ar' ? 'مجموعة العود والعطور الفاخرة من البحر للعطور' : 'Al Bahar Perfumes luxury oud and perfume collection'}
-                className="absolute inset-0 w-full h-full object-cover animate-hero-zoom will-change-transform"
-                loading="eager"
-                fetchPriority="high"
-                width="1920"
-                height="750"
-              />
-            </picture>
           </div>
         </div>
       </section>
