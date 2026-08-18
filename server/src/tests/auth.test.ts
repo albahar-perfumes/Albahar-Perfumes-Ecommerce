@@ -75,6 +75,21 @@ describe('JWT Token', () => {
     const result = verifyToken('not-a-valid-token-at-all')
     assert.strictEqual(result, null, 'malformed token should return null')
   })
+
+  it('accepts a legacy token without the v field (backward compat)', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const iat = now - 10
+    const exp = now + 3600
+    const payload = JSON.stringify({ id: 1, email: 'x@x.com', role: 'admin', iat, exp })
+    const { createHmac } = await import('node:crypto')
+    const secret = process.env.TOKEN_SECRET || 'dev-secret'
+    const encoded = Buffer.from(payload).toString('base64url')
+    const sig = createHmac('sha256', secret).update(encoded).digest('base64url')
+    const token = `${encoded}.${sig}`
+    const result = verifyToken(token)
+    assert.ok(result, 'legacy token should still verify')
+    assert.strictEqual(result!.v, undefined, 'legacy token has no v field (session.ts defaults to 1)')
+  })
 })
 
 describe('requireAdmin middleware', () => {

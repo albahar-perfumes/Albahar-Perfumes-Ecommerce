@@ -36,21 +36,33 @@ export function signToken(id: number, email: string, role: string, sessionVersio
 
 export function verifyToken(token: string): TokenPayload | null {
   const dot = token.indexOf('.')
-  if (dot === -1) return null
+  if (dot === -1) {
+    console.warn('verifyToken: malformed token (missing separator)')
+    return null
+  }
   const encoded = token.slice(0, dot)
   const sig = token.slice(dot + 1)
   const expected = createHmac('sha256', getSecret()).update(encoded).digest('base64url')
   const sigBuf = Buffer.from(sig)
   const expBuf = Buffer.from(expected)
-  if (sigBuf.length !== expBuf.length) return null
+  if (sigBuf.length !== expBuf.length) {
+    console.warn('verifyToken: signature length mismatch')
+    return null
+  }
   const match = timingSafeEqual(sigBuf, expBuf)
-  if (!match) return null
+  if (!match) {
+    console.warn('verifyToken: signature mismatch (token signed with a different TOKEN_SECRET)')
+    return null
+  }
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString()) as TokenPayload
-    if (payload.exp < Math.floor(Date.now() / 1000)) return null
+    if (payload.exp < Math.floor(Date.now() / 1000)) {
+      console.warn('verifyToken: token expired')
+      return null
+    }
     return payload
   } catch (e) {
-    console.error('Token payload parse failed', e)
+    console.warn('verifyToken: payload parse failed', e)
     return null
   }
 }
