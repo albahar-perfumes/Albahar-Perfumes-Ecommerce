@@ -20,7 +20,7 @@ export function sessionMiddleware(req: Request, _res: Response, next: NextFuncti
     if (payload) {
       const db = getDb()
       const user = db.prepare('SELECT session_version FROM users WHERE id = ?').get(payload.id) as { session_version: number } | undefined
-      if (user && user.session_version === payload.v) {
+      if (user && user.session_version === (payload.v ?? 1)) {
         req.user = { id: payload.id, email: payload.email, role: payload.role }
       } else if (!user) {
         // user deleted
