@@ -8,8 +8,6 @@ import type Database from 'better-sqlite3'
 export const OIL_SIZES = [15, 30, 60, 120, 200]
 const BASE_ML = 15
 const DEFAULT_VARIANT_STOCK = 50
-/** Display label for the base (smallest) size, e.g. the product's `volume` field. */
-export const OIL_BASE_VOLUME_LABEL = '15ml'
 
 const DISCOUNT: Record<number, number> = { 15: 1, 30: 0.95, 60: 0.9, 120: 0.85, 200: 0.8 }
 
@@ -25,7 +23,9 @@ function oilVariantsFor(basePrice: number): OilVariantSpec[] {
     ml,
     name_ar: `${ml} مل`,
     name_en: `${ml} ml`,
-    price: Math.round(basePrice * (ml / BASE_ML) * DISCOUNT[ml]!),
+    // The 15ml option IS the product, so it keeps the price verbatim (no
+    // rounding); only the scaled sizes round.
+    price: ml === BASE_ML ? basePrice : Math.round(basePrice * (ml / BASE_ML) * DISCOUNT[ml]!),
   }))
 }
 

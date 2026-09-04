@@ -69,6 +69,18 @@ describe('variant-policy — corrective convergence', () => {
     db.close()
   })
 
+  it('fractional base price: the 15ml option keeps the product price verbatim, scaled sizes round', () => {
+    const db = buildWrongProductionState()
+    restoreMuskOilsFromPerfumeOils(db)
+    // 6.25 KWD product in the Fragrance Oils category.
+    insertProduct(db, 3, 'AB-EO-FRAC-015', 6.25, 8, '15ml', 40)
+    ensurePerfumeOilsCatalogue(db)
+
+    const variants = db.prepare("SELECT sku, price FROM product_variants WHERE product_id = (SELECT id FROM products WHERE sku = 'AB-EO-FRAC-015') ORDER BY price").all() as Array<{ sku: string; price: number }>
+    assert.deepStrictEqual(variants.map((v) => v.price), [6.25, 12, 23, 43, 67], '15ml = 6.25 exactly (no rounding); scaled sizes round')
+    db.close()
+  })
+
   it('the pair is idempotent — rerunning changes nothing', () => {
     const db = buildWrongProductionState()
     restoreMuskOilsFromPerfumeOils(db)
