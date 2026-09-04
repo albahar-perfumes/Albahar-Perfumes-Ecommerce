@@ -128,6 +128,13 @@ export function HomePage() {
         loading={loading}
       />
 
+      <ProductSection
+        title={i18n.t('Musk Oils')}
+        products={featuredByCategory('musk-oils')}
+        linkTo="/products?category_slug=musk-oils"
+        loading={loading}
+      />
+
       <ServicesSection />
       <WhyChooseUs />
       <InstagramFeed />

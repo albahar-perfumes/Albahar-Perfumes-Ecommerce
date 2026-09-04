@@ -14,26 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
-msgstr "بعض العناصر في سلتك لم تعد متوفرة بهذه الكمية — يرجى تعديل الأحجام أو الكميات"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "A product in your cart is now sold by size — please re-add it from its product page"
-msgstr "أحد المنتجات في سلتك أصبح يُباع بأحجام — يرجى إعادة إضافته من صفحة المنتج"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Sold out"
-msgstr "نفذ"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Only {qty} left in this size"
-msgstr "بقي {qty} فقط في هذا الحجم"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -219,6 +199,16 @@ msgstr "رقم الهاتف مطلوب للتوصيل"
 #: src/pages/CheckoutPage.tsx
 msgid "Payment gateway unreachable"
 msgstr "بوابة الدفع غير متاحة"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
+msgstr "بعض العناصر في سلتك لم تعد متوفرة بهذه الكمية — يرجى تعديل الأحجام أو الكميات"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "A product in your cart is now sold by size — please re-add it from its product page"
+msgstr "أحد المنتجات في سلتك أصبح يُباع بأحجام — يرجى إعادة إضافته من صفحة المنتج"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -518,6 +508,11 @@ msgid "Perfume Oils"
 msgstr "زيوت العطور"
 
 #. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Musk Oils"
+msgstr "دهن مسك"
+
+#. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
 msgid "Please enter a valid email address"
 msgstr "يرجى إدخال عنوان بريد إلكتروني صالح"
@@ -733,8 +728,18 @@ msgstr "الحجم / الكمية"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Sold out"
+msgstr "نفذ"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "Description"
 msgstr "الوصف"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Only {qty} left in this size"
+msgstr "بقي {qty} فقط في هذا الحجم"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
@@ -2379,6 +2384,11 @@ msgstr "دهن العود"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
+msgid "Musk"
+msgstr "المسك"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "دهن الورد"
 
@@ -2680,16 +2690,6 @@ msgstr "لماذا تختار {brand}؟"
 #: src/pages/admin/AdminOrders.tsx
 #~ msgid "Whole product"
 #~ msgstr "المنتج كامل"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-#~ msgid "Musk Oils"
-#~ msgstr "دهن مسك"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-#~ msgid "Musk"
-#~ msgstr "المسك"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx

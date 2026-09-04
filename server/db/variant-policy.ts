@@ -1,13 +1,13 @@
 import type Database from 'better-sqlite3'
 
-// Everything the system must know about perfume-oil size variants lives here:
-// the sizes, the price ladder, the SKU convention, the seed stock, and how an
-// existing database converges to this shape. The seed (fresh databases) and
-// the data migration (existing databases) are both thin callers.
+// Everything the system must know about perfume-oil (fragrance oil) size
+// variants lives here: the sizes, the price ladder, the SKU convention, the
+// stock defaults, and how databases converge to this shape. The data
+// migration is a thin caller, as is any future seeding.
 
 export const OIL_SIZES = [15, 30, 60, 120, 200]
 const BASE_ML = 15
-const OIL_VARIANT_STOCK = 50
+const DEFAULT_VARIANT_STOCK = 50
 /** Display label for the base (smallest) size, e.g. the product's `volume` field. */
 export const OIL_BASE_VOLUME_LABEL = '15ml'
 
@@ -37,47 +37,68 @@ export interface OilVariantRow {
   stock: number
 }
 
-// Insert-ready variant rows for a product: the SKU convention and seed stock
-// live here, not in the callers.
-export function oilVariantRows(product: { sku: string; price: number }): OilVariantRow[] {
+// Insert-ready variant rows for a product. The 15ml option IS the product, so
+// it inherits the product's own stock; larger sizes start at the default and
+// the admin adjusts per size.
+export function oilVariantRows(product: { sku: string; price: number; stock?: number | null }): OilVariantRow[] {
   return oilVariantsFor(product.price).map((v) => ({
     name_ar: v.name_ar,
     name_en: v.name_en,
     sku: `${product.sku}-${v.ml}`,
     price: v.price,
-    stock: OIL_VARIANT_STOCK,
+    stock: v.ml === BASE_ML ? (product.stock ?? DEFAULT_VARIANT_STOCK) : DEFAULT_VARIANT_STOCK,
   }))
 }
 
-// Converge an existing database to the perfume-oils catalogue: create the
-// category, move products out of the old musk-oils category, set the base
-// volume, and backfill variants. Idempotent; no-ops on an empty database
-// (fresh databases are seeded directly with the same policy).
+// Ensure the Perfume Oils catalogue: a legacy "Fragrance Oils " category
+// (trailing-space slug, as created in the admin) is renamed to
+// `perfume-oils`, and every product in the category gets the ml ladder.
+// Idempotent (INSERT OR IGNORE); no-ops when the category is absent or empty.
 export function ensurePerfumeOilsCatalogue(db: Database.Database): void {
-  // Retire the legacy category even on an empty database: a ghost musk-oils
-  // row (e.g. a crashed original seed) would otherwise survive next to the
-  // freshly seeded perfume-oils category and appear in the sitemap.
-  db.prepare("DELETE FROM categories WHERE slug = 'musk-oils' AND NOT EXISTS (SELECT 1 FROM products WHERE category_id = categories.id)").run()
-
-  const { n: productCount } = db.prepare('SELECT COUNT(*) AS n FROM products').get() as { n: number }
-  if (productCount === 0) return
-
-  let catId = (db.prepare("SELECT id FROM categories WHERE slug = 'perfume-oils'").get() as { id: number } | undefined)?.id
-  if (!catId) {
-    catId = Number(db.prepare("INSERT INTO categories (name_ar, name_en, slug) VALUES ('زيوت العطور', 'Perfume Oils', 'perfume-oils')").run().lastInsertRowid)
+  const legacy = db.prepare("SELECT id FROM categories WHERE TRIM(slug) = 'Fragrance Oils' COLLATE NOCASE").get() as { id: number } | undefined
+  const existing = db.prepare("SELECT id FROM categories WHERE slug = 'perfume-oils'").get() as { id: number } | undefined
+  if (legacy && !existing) {
+    db.prepare("UPDATE categories SET slug = 'perfume-oils', name_en = 'Perfume Oils', name_ar = 'زيوت العطور' WHERE id = ?").run(legacy.id)
   }
-  const musk = db.prepare("SELECT id FROM categories WHERE slug = 'musk-oils'").get() as { id: number } | undefined
-  if (musk && musk.id !== catId) {
-    db.prepare('UPDATE products SET category_id = ? WHERE category_id = ?').run(catId, musk.id)
-    db.prepare('DELETE FROM categories WHERE id = ?').run(musk.id)
-  }
-  db.prepare('UPDATE products SET volume = ? WHERE category_id = ?').run(OIL_BASE_VOLUME_LABEL, catId)
 
-  const oils = db.prepare('SELECT id, sku, price FROM products WHERE category_id = ?').all(catId) as { id: number; sku: string; price: number }[]
+  const cat = db.prepare("SELECT id FROM categories WHERE slug = 'perfume-oils'").get() as { id: number } | undefined
+  if (!cat) return
+
+  const products = db.prepare('SELECT id, sku, price, stock FROM products WHERE category_id = ?').all(cat.id) as { id: number; sku: string; price: number; stock: number | null }[]
   const insertVariant = db.prepare('INSERT OR IGNORE INTO product_variants (product_id, name_ar, name_en, price, stock, sku) VALUES (?, ?, ?, ?, ?, ?)')
-  for (const p of oils) {
+  for (const p of products) {
     for (const v of oilVariantRows(p)) {
       insertVariant.run(p.id, v.name_ar, v.name_en, v.price, v.stock, v.sku)
     }
+  }
+}
+
+// Undo the mis-applied convergence that briefly put the ml ladder on the musk
+// line: restore `musk-oils` (single 12ml bottle, no sizes) and free the
+// `perfume-oils` slug for the real Fragrance Oils category. No-ops unless a
+// MUSK-% product currently sits in perfume-oils (i.e. the wrong state exists).
+export function restoreMuskOilsFromPerfumeOils(db: Database.Database): void {
+  const wrong = db.prepare(`
+    SELECT 1 FROM products p JOIN categories c ON c.id = p.category_id
+    WHERE c.slug = 'perfume-oils' AND p.sku LIKE 'MUSK-%' LIMIT 1
+  `).get()
+  if (!wrong) return
+
+  const musk = db.prepare("SELECT id FROM categories WHERE slug = 'musk-oils'").get() as { id: number } | undefined
+  const muskId = musk?.id ?? Number(db.prepare("INSERT INTO categories (name_ar, name_en, slug) VALUES ('دهن المسك', 'Musk Oils', 'musk-oils')").run().lastInsertRowid)
+
+  const perfumeOils = db.prepare("SELECT id FROM categories WHERE slug = 'perfume-oils'").get() as { id: number }
+  db.prepare("UPDATE products SET category_id = ?, volume = '12ml' WHERE category_id = ? AND sku LIKE 'MUSK-%'").run(muskId, perfumeOils.id)
+
+  // Drop the musk size ladder — but never a variant an order references.
+  db.prepare(`
+    DELETE FROM product_variants
+    WHERE product_id IN (SELECT id FROM products WHERE category_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.variant_id = product_variants.id)
+  `).run(muskId)
+
+  const remaining = db.prepare('SELECT COUNT(*) AS n FROM products WHERE category_id = ?').get(perfumeOils.id) as { n: number }
+  if (remaining.n === 0) {
+    db.prepare('DELETE FROM categories WHERE id = ?').run(perfumeOils.id)
   }
 }

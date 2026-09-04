@@ -14,26 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
-msgstr "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "A product in your cart is now sold by size — please re-add it from its product page"
-msgstr "A product in your cart is now sold by size — please re-add it from its product page"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Sold out"
-msgstr "Sold out"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Only {qty} left in this size"
-msgstr "Only {qty} left in this size"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -219,6 +199,16 @@ msgstr "Phone number is required for delivery"
 #: src/pages/CheckoutPage.tsx
 msgid "Payment gateway unreachable"
 msgstr "Payment gateway unreachable"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
+msgstr "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "A product in your cart is now sold by size — please re-add it from its product page"
+msgstr "A product in your cart is now sold by size — please re-add it from its product page"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -518,6 +508,11 @@ msgid "Perfume Oils"
 msgstr "Perfume Oils"
 
 #. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+msgid "Musk Oils"
+msgstr "Musk Oils"
+
+#. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
 msgid "Please enter a valid email address"
 msgstr "Please enter a valid email address"
@@ -733,8 +728,18 @@ msgstr "Size / Quantity"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Sold out"
+msgstr "Sold out"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "Description"
 msgstr "Description"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Only {qty} left in this size"
+msgstr "Only {qty} left in this size"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
@@ -2379,6 +2384,11 @@ msgstr "Oud Oil"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
+msgid "Musk"
+msgstr "Musk"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "Flower Oils"
 
@@ -2680,16 +2690,6 @@ msgstr "Why Choose {brand}?"
 #: src/pages/admin/AdminOrders.tsx
 #~ msgid "Whole product"
 #~ msgstr "Whole product"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-#~ msgid "Musk Oils"
-#~ msgstr "Musk Oils"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-#~ msgid "Musk"
-#~ msgstr "Musk"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
