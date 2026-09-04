@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef, Fragment } from 'react'
-import { getAdminProductsWithTotal, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages } from '../../lib/api'
+import { getAdminProductsWithTotal, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages, getAdminProductVariants, createAdminVariant, updateAdminVariant, deleteAdminVariant } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
 import { parseImages } from '../../lib/parseImages'
 import { useLocale } from '../../contexts/LocaleContext'
@@ -9,7 +9,7 @@ import { PageState } from '../../components/PageState'
 import { Input, Textarea } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import type { Product, Category } from '../../lib/types'
+import type { Product, Category, AdminVariant } from '../../lib/types'
 import { i18n } from '@lingui/core'
 
 const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '' }
@@ -32,6 +32,9 @@ export function AdminProducts() {
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [showMoreEdit, setShowMoreEdit] = useState(false)
+  const [variants, setVariants] = useState<AdminVariant[]>([])
+  const [variantDrafts, setVariantDrafts] = useState<Record<number, { price: string; stock: string }>>({})
+  const [newVariant, setNewVariant] = useState({ name_en: '', name_ar: '', sku: '', price: '', stock: '0' })
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const PAGE_SIZE = 20
@@ -54,6 +57,56 @@ export function AdminProducts() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
+
+  const loadVariants = useCallback(() => {
+    if (editId == null) return
+    getAdminProductVariants(editId).then((vs) => {
+      setVariants(vs)
+      setVariantDrafts(Object.fromEntries(vs.map((v) => [v.id, { price: v.price == null ? '' : String(v.price), stock: String(v.stock) }])))
+    }).catch((e) => {
+      if (e?.name === 'AbortError') return
+      setError(i18n.t('Failed to load variants'))
+    })
+  }, [editId])
+
+  useEffect(() => {
+    if (editId != null && showMoreEdit) loadVariants()
+  }, [editId, showMoreEdit, loadVariants])
+
+  function saveVariant(v: AdminVariant) {
+    const draft = variantDrafts[v.id]
+    if (!draft) return
+    updateAdminVariant(v.id, { price: draft.price === '' ? null : Number(draft.price), stock: Number(draft.stock || 0) }).then(() => {
+      setError('')
+      loadVariants()
+    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Update failed'))))
+  }
+
+  function removeVariant(v: AdminVariant) {
+    deleteAdminVariant(v.id).then(() => {
+      setError('')
+      loadVariants()
+    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Delete failed'))))
+  }
+
+  function addVariant() {
+    if (editId == null) return
+    if (!newVariant.name_en.trim() || !newVariant.sku.trim()) {
+      setError(i18n.t('Variant name (EN) and SKU are required'))
+      return
+    }
+    createAdminVariant(editId, {
+      name_en: newVariant.name_en,
+      name_ar: newVariant.name_ar || newVariant.name_en,
+      sku: newVariant.sku,
+      price: newVariant.price === '' ? undefined : Number(newVariant.price),
+      stock: Number(newVariant.stock || 0),
+    }).then(() => {
+      setError('')
+      setNewVariant({ name_en: '', name_ar: '', sku: '', price: '', stock: '0' })
+      loadVariants()
+    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Creation failed'))))
+  }
 
   useEffect(() => {
     clearTimeout(qTimer.current)
@@ -212,7 +265,11 @@ export function AdminProducts() {
                     <td className="py-2"><Input type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
                     <td className="py-2"><Input type="number" value={editData.price ?? ''} onChange={(e) => setEditData({ ...editData, price: Number(e.target.value) })} /></td>
                     <td className="py-2"><Input type="number" value={editData.wholesale_price ?? ''} onChange={(e) => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} /></td>
-                    <td className="py-2"><Input type="number" value={editData.stock ?? ''} onChange={(e) => setEditData({ ...editData, stock: Number(e.target.value) })} /></td>
+                    <td className="py-2">
+                      {editData.has_variants
+                        ? <span className="text-xs text-ink-dim">{i18n.t('Managed per size')}</span>
+                        : <Input type="number" value={editData.stock ?? ''} onChange={(e) => setEditData({ ...editData, stock: Number(e.target.value) })} />}
+                    </td>
                     <td className="py-2">
                       <input type="checkbox" checked={!!editData.featured} onChange={(e) => setEditData({ ...editData, featured: e.target.checked ? 1 : 0 })} />
                     </td>
@@ -307,6 +364,32 @@ export function AdminProducts() {
                       </tr>
                       <tr className="border-b border-neutral-subtle">
                         <td colSpan={8} className="py-3 px-2">
+                          <label className="block text-xs font-medium mb-2">{i18n.t('Variants')}</label>
+                          {variants.length === 0 && <p className="text-xs text-ink-dim mb-2">{i18n.t('No variants')}</p>}
+                          <div className="space-y-2">
+                            {variants.map((v) => (
+                              <div key={v.id} className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs w-32 truncate" title={v.name_en}>{locale === 'ar' ? v.name_ar : v.name_en}</span>
+                                <span className="font-mono text-xs text-ink-dim w-32 truncate" title={v.sku}>{v.sku}</span>
+                                <Input type="number" className="w-24" placeholder={i18n.t('Price')} value={variantDrafts[v.id]?.price ?? ''} onChange={(e) => setVariantDrafts({ ...variantDrafts, [v.id]: { price: e.target.value, stock: variantDrafts[v.id]?.stock ?? String(v.stock) } })} />
+                                <Input type="number" className="w-20" placeholder={i18n.t('Stock')} value={variantDrafts[v.id]?.stock ?? ''} onChange={(e) => setVariantDrafts({ ...variantDrafts, [v.id]: { price: variantDrafts[v.id]?.price ?? (v.price == null ? '' : String(v.price)), stock: e.target.value } })} />
+                                <Button variant="ghost" onClick={() => saveVariant(v)}>{i18n.t('Save')}</Button>
+                                <Button variant="ghost" onClick={() => removeVariant(v)}>{i18n.t('Delete')}</Button>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-neutral-subtle">
+                            <Input type="text" className="w-36" placeholder={i18n.t('Variant name (EN)')} value={newVariant.name_en} onChange={(e) => setNewVariant({ ...newVariant, name_en: e.target.value })} />
+                            <Input type="text" className="w-36" placeholder={i18n.t('Variant name (AR)')} value={newVariant.name_ar} onChange={(e) => setNewVariant({ ...newVariant, name_ar: e.target.value })} />
+                            <Input type="text" className="w-36" placeholder={i18n.t('SKU')} value={newVariant.sku} onChange={(e) => setNewVariant({ ...newVariant, sku: e.target.value })} />
+                            <Input type="number" className="w-24" placeholder={i18n.t('Price')} value={newVariant.price} onChange={(e) => setNewVariant({ ...newVariant, price: e.target.value })} />
+                            <Input type="number" className="w-20" placeholder={i18n.t('Stock')} value={newVariant.stock} onChange={(e) => setNewVariant({ ...newVariant, stock: e.target.value })} />
+                            <Button variant="ghost" onClick={addVariant}>{i18n.t('Add Variant')}</Button>
+                          </div>
+                        </td>
+                      </tr>
+                      <tr className="border-b border-neutral-subtle">
+                        <td colSpan={8} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('SEO Fields')}</label>
                           <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -338,10 +421,10 @@ export function AdminProducts() {
                   <td className="py-2">{p.name_ar}</td>
                   <td className="py-2">{formatKWD(p.price)}</td>
                   <td className="py-2">{p.wholesale_price != null ? formatKWD(p.wholesale_price) : '—'}</td>
-                  <td className="py-2">{p.stock}</td>
+                  <td className="py-2">{p.effective_stock ?? p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>
                   <td className="py-2 flex gap-2">
-                     <Button onClick={() => { setEditId(p.id); setEditData({ sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '', category_id: p.category_id ?? undefined, tags: p.tags || '', concentration: p.concentration || '', volume: p.volume || '', meta_title_ar: p.meta_title_ar || '', meta_title_en: p.meta_title_en || '', meta_description_ar: p.meta_description_ar || '', meta_description_en: p.meta_description_en || '' }); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
+                      <Button onClick={() => { const base = { sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '', category_id: p.category_id ?? undefined, tags: p.tags || '', concentration: p.concentration || '', volume: p.volume || '', meta_title_ar: p.meta_title_ar || '', meta_title_en: p.meta_title_en || '', meta_description_ar: p.meta_description_ar || '', meta_description_en: p.meta_description_en || '', has_variants: !!p.has_variants }; if (p.has_variants) { const rest: Partial<Product> = { ...base }; delete rest.stock; setEditData(rest) } else { setEditData(base) } setEditId(p.id); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
                     <Button onClick={() => confirmDelete(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
                   </td>
                 </tr>

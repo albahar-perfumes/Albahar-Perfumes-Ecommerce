@@ -2,18 +2,19 @@ import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { sanitizeSearchQuery } from '../lib/search.js'
 import { searchProducts } from '../lib/elasticsearch.js'
+import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 
 const router = Router()
 
 function sanitizeProduct(p: Record<string, unknown>) {
-  const { wholesale_price, stock, ...rest } = p
-  return { ...rest, in_stock: (stock as number) > 0 }
+  const { wholesale_price: _wholesale, stock: _stock, has_stock, ...rest } = p
+  return { ...rest, in_stock: has_stock === 1 }
 }
 
 router.get('/', async (req, res) => {
   const { q, category, category_slug, min_price, max_price, sort, limit, offset } = req.query
   const db = getDb()
-  let sql = 'SELECT * FROM products WHERE 1=1'
+  let sql = `SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM products WHERE 1=1`
   const params: unknown[] = []
   let countSql = 'SELECT COUNT(*) as total FROM products WHERE 1=1'
   const countParams: unknown[] = []
@@ -85,8 +86,9 @@ router.get('/', async (req, res) => {
   }
 
   if (req.query.in_stock === '1') {
-    sql += ' AND stock > 0'
-    countSql += ' AND stock > 0'
+    const filter = ` AND (${EFFECTIVE_STOCK_SQL}) > 0`
+    sql += filter
+    countSql += filter
   }
 
   switch (sort) {
@@ -124,7 +126,7 @@ router.get('/', async (req, res) => {
 
 router.get('/featured', (_req, res) => {
   const db = getDb()
-  const products = db.prepare('SELECT * FROM products WHERE featured = 1').all()
+  const products = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM products WHERE featured = 1`).all()
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
 })
 
@@ -132,7 +134,7 @@ router.get('/:slug', (req, res) => {
   const db = getDb()
   const param = req.params.slug
   const id = Number(param)
-  const product = db.prepare('SELECT * FROM products WHERE id = ? OR slug = ?').get(isNaN(id) ? null : id, param)
+  const product = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM products WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param)
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
@@ -140,11 +142,8 @@ router.get('/:slug', (req, res) => {
   res.json({ ok: true, data: sanitizeProduct(product as Record<string, unknown>) })
 })
 
-function sanitizeVariant(v: Record<string, unknown>) {
-  const { stock, ...rest } = v
-  return rest
-}
-
+// Public variants expose the size's stock so the storefront can grey out
+// sold-out sizes and cap quantities. Checkout remains authoritative either way.
 router.get('/:slug/variants', (req, res) => {
   const db = getDb()
   const param = req.params.slug
@@ -157,7 +156,7 @@ router.get('/:slug/variants', (req, res) => {
   const variants = db
     .prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC')
     .all(product.id)
-  res.json({ ok: true, data: (variants as Record<string, unknown>[]).map(sanitizeVariant) })
+  res.json({ ok: true, data: variants })
 })
 
 export default router

@@ -321,8 +321,8 @@ if (isProduction) {
   const prerenderDir = join(clientDist, '__prerender')
 
   const manifestPath = join(prerenderDir, 'manifest.json')
-  let prerenderRoutes: Set<string> = new Set()
-  let prerenderSlugs: { products: Set<string>; blog: Set<string> } = { products: new Set(), blog: new Set() }
+  const prerenderRoutes: Set<string> = new Set()
+  const prerenderSlugs: { products: Set<string>; blog: Set<string> } = { products: new Set(), blog: new Set() }
   try {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
     manifest.routes?.forEach((r: string) => prerenderRoutes.add(r))

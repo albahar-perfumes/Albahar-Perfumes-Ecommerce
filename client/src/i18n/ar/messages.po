@@ -14,24 +14,24 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
-msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧"
+#: src/pages/CheckoutPage.tsx
+msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
+msgstr "بعض العناصر في سلتك لم تعد متوفرة بهذه الكمية — يرجى تعديل الأحجام أو الكميات"
 
 #. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
-msgstr "شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز)"
+#: src/pages/CheckoutPage.tsx
+msgid "A product in your cart is now sold by size — please re-add it from its product page"
+msgstr "أحد المنتجات في سلتك أصبح يُباع بأحجام — يرجى إعادة إضافته من صفحة المنتج"
 
 #. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+#: src/pages/ProductPage.tsx
+msgid "Sold out"
+msgstr "نفذ"
 
 #. js-lingui-explicit-id
-#: src/components/Footer.tsx
-msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧ - شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز) - الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+#: src/pages/ProductPage.tsx
+msgid "Only {qty} left in this size"
+msgstr "بقي {qty} فقط في هذا الحجم"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -350,6 +350,21 @@ msgstr "موقعنا"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
+msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
+msgstr "شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز)"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
 msgid "Office hours: Sun–Thu, 9 AM – 6 PM"
 msgstr "ساعات العمل: الأحد – الخميس، 9 صباحاً – 6 مساءً"
 
@@ -497,9 +512,10 @@ msgid "Incense"
 msgstr "بخور"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
-msgid "Musk Oils"
-msgstr "دهن مسك"
+msgid "Perfume Oils"
+msgstr "زيوت العطور"
 
 #. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
@@ -1839,6 +1855,16 @@ msgstr "تحديد هذا الطلب كمدفوع؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Failed to load variants"
+msgstr "فشل تحميل الخيارات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (EN) and SKU are required"
+msgstr "اسم الخيار (EN) ورمز SKU مطلوبان"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "SKU, Name (EN), and Name (AR) are required"
 msgstr "SKU، الاسم (إنجليزي)، والاسم (عربي) مطلوبون"
 
@@ -1946,6 +1972,11 @@ msgstr "جملة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Managed per size"
+msgstr "تُدار لكل حجم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Show less"
 msgstr "عرض أقل"
 
@@ -1968,6 +1999,31 @@ msgstr "حقول إضافية"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Tags"
 msgstr "الوسوم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variants"
+msgstr "الخيارات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "No variants"
+msgstr "لا توجد خيارات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (EN)"
+msgstr "اسم الخيار (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (AR)"
+msgstr "اسم الخيار (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Add Variant"
+msgstr "إضافة خيار"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2287,6 +2343,11 @@ msgstr "الموقع"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧ - شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز) - الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
 msgid "Support"
 msgstr "الدعم"
 
@@ -2318,18 +2379,8 @@ msgstr "دهن العود"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
-msgid "Musk"
-msgstr "المسك"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "دهن الورد"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Fragrance Oil"
-msgstr "زيت العطور"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -2624,6 +2675,21 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Whole product"
+#~ msgstr "المنتج كامل"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Musk Oils"
+#~ msgstr "دهن مسك"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Musk"
+#~ msgstr "المسك"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx

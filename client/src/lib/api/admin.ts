@@ -1,5 +1,21 @@
 import { fetchApi } from './core'
-import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost } from '../types'
+import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
+
+export function getAdminProductVariants(productId: number, signal?: AbortSignal) {
+  return fetchApi<AdminVariant[]>(`/admin/products/${productId}/variants`, undefined, signal)
+}
+
+export function createAdminVariant(productId: number, data: { name_ar: string; name_en: string; sku: string; price?: number; stock?: number }, signal?: AbortSignal) {
+  return fetchApi<AdminVariant>(`/admin/products/${productId}/variants`, { method: 'POST', body: JSON.stringify(data) }, signal)
+}
+
+export function updateAdminVariant(id: number, data: Partial<Pick<AdminVariant, 'name_ar' | 'name_en' | 'price' | 'stock'>>, signal?: AbortSignal) {
+  return fetchApi<AdminVariant>(`/admin/variants/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
+}
+
+export function deleteAdminVariant(id: number, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/variants/${id}`, { method: 'DELETE' }, signal)
+}
 
 export function getAdminStats(signal?: AbortSignal) {
   return fetchApi<AdminStats>('/admin/stats', undefined, signal)

@@ -89,7 +89,7 @@ export function createTestDb(): Database.Database {
     'ALTER TABLE addresses ADD COLUMN floor TEXT',
     'ALTER TABLE addresses ADD COLUMN apartment TEXT',
   ]) {
-    try { db.exec(sql) } catch {  }
+    try { db.exec(sql) } catch { /* column may already exist */ }
   }
   setTestDb(db)
   return db
@@ -205,6 +205,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   const paymentCallbackRoutes = await import('../../routes/payments/callbacks.js')
   const paymentWebhookRoutes = await import('../../routes/payments/webhook.js')
   const paymentRefundRoutes = await import('../../routes/payments/refund.js')
+  const sitemapRoutes = await import('../../routes/sitemap.js')
 
   const def = (m: any) => m.default || m
 
@@ -228,6 +229,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api', def(paymentCallbackRoutes))
   app.use('/api', def(paymentWebhookRoutes))
   app.use('/api', def(paymentRefundRoutes))
+  app.use('/', def(sitemapRoutes))
 
   app.use((req, res, next) => {
     if (req.path.startsWith('/api') && !res.headersSent) {

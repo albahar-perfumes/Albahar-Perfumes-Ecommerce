@@ -40,7 +40,10 @@ export function ProductPage() {
   const handleAddToCart = () => {
     const p = product
     if (!p) return
-    addItem(p, selectedVariant || undefined, quantity)
+    // Never offer more than the selected size has in stock — checkout is
+    // authoritative, but the PDP should not even try.
+    const qty = maxQuantity != null ? Math.min(quantity, maxQuantity) : quantity
+    addItem(p, selectedVariant || undefined, qty)
     setJustAdded(true)
     clearTimeout(addedTimer.current)
     addedTimer.current = setTimeout(() => setJustAdded(false), 1500)
@@ -68,7 +71,8 @@ export function ProductPage() {
     })
     getProductVariants(slug, ac.signal).then((v) => {
       setVariants(v)
-      if (v.length > 0) setSelectedVariant(v[0])
+      // Sync with stock: pre-select the first size that can actually ship.
+      if (v.length > 0) setSelectedVariant(v.find((x) => x.stock > 0) ?? v[0])
       done()
     }).catch((e) => {
       if (e?.name === 'AbortError') return
@@ -81,9 +85,9 @@ export function ProductPage() {
   useEffect(() => {
     if (!product) return
     const name = locale === 'ar' ? product.name_ar : product.name_en
-    const price = (product.price ?? 0) / 1000
+    const price = ((selectedVariant?.price ?? product.price) ?? 0) / 1000
     metaPixel.viewContent(name, product.sku, price)
-  }, [product, locale])
+  }, [product, selectedVariant, locale])
 
   useEffect(() => {
     if (!product?.id) return
@@ -114,6 +118,9 @@ export function ProductPage() {
   if (!product) return <PageState empty emptyMessage={i18n.t('Product not found')} />
 
   const displayPrice = selectedVariant?.price ?? product.price
+  // Size-availability sync: for variant products, quantity is capped at the
+  // selected size's stock; for plain products it isn't (product-level).
+  const maxQuantity = selectedVariant?.stock ?? null
   const images = getProductImages(product.images)
   const firstImage = getFirstImage(product.images)
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
@@ -220,7 +227,7 @@ export function ProductPage() {
               {i18n.t('Concentration')}: {product.concentration}
             </p>
           )}
-          {product.volume && (
+          {product.volume && variants.length === 0 && (
             <p className="text-sm text-ink-muted mb-4">
               {i18n.t('Volume')}: {product.volume}
             </p>
@@ -229,20 +236,28 @@ export function ProductPage() {
             <div className="mb-6">
               <h3 className="text-sm font-semibold mb-2">{i18n.t('Size / Quantity')}</h3>
               <div className="flex flex-wrap gap-2">
-                {variants.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => setSelectedVariant(v)}
-                    className={`px-4 py-2 rounded-lg border text-sm transition-colors ${
-                      selectedVariant?.id === v.id
-                        ? 'border-primary bg-primary-dim/20 text-primary font-semibold'
-                        : 'border-border hover:border-primary'
-                    }`}
-                  >
-                    {locale === 'ar' ? v.name_ar : v.name_en} — {formatKWD(v.price ?? product.price)}
-                  </button>
-                ))}
+                {variants.map((v) => {
+                  const soldOut = v.stock <= 0
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={soldOut}
+                      onClick={() => {
+                        setSelectedVariant(v)
+                        // Switching sizes pulls quantity down to the new size's stock.
+                        setQuantity((q) => Math.min(q, Math.max(v.stock, 1)))
+                      }}
+                      className={`px-4 py-2 rounded-lg border text-sm transition-colors ${
+                        selectedVariant?.id === v.id
+                          ? 'border-primary bg-primary-dim/20 text-primary font-semibold'
+                          : 'border-border hover:border-primary'
+                      } ${soldOut ? 'opacity-40 cursor-not-allowed line-through' : ''}`}
+                    >
+                      {locale === 'ar' ? v.name_ar : v.name_en} — {formatKWD(v.price ?? product.price)}{soldOut ? ` · ${i18n.t('Sold out')}` : ''}
+                    </button>
+                  )
+                })}
               </div>
             </div>
           )}
@@ -266,10 +281,13 @@ export function ProductPage() {
                 type="button"
                 onClick={() => setQuantity(q => q + 1)}
                 className="px-3 py-2 text-lg hover:bg-surface transition-colors"
-                disabled={!product.in_stock}
+                disabled={!product.in_stock || (maxQuantity != null && quantity >= maxQuantity)}
                 aria-label={i18n.t('Increase quantity')}
               >+</button>
             </div>
+            {maxQuantity != null && maxQuantity > 0 && quantity >= maxQuantity && (
+              <p className="text-xs text-ink-dim">{i18n.t('Only {qty} left in this size', { qty: maxQuantity })}</p>
+            )}
             {!product.in_stock ? (
               <Button type="button" disabled>
                 {i18n.t('Out of Stock')}
@@ -297,7 +315,7 @@ export function ProductPage() {
             <div className="flex items-center border border-border rounded-lg overflow-hidden">
               <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="px-2 py-2 text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
               <span className="px-2 py-2 min-w-[32px] text-center font-medium text-sm">{quantity}</span>
-              <button type="button" onClick={() => setQuantity(q => q + 1)} className="px-2 py-2 text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Increase quantity')}>+</button>
+              <button type="button" onClick={() => setQuantity(q => q + 1)} className="px-2 py-2 text-sm hover:bg-surface transition-colors" disabled={maxQuantity != null && quantity >= maxQuantity} aria-label={i18n.t('Increase quantity')}>+</button>
             </div>
             <Button type="button" onClick={handleAddToCart} className={`flex-1 ${justAdded ? '!bg-success !text-white border-success animate-cart-bounce' : ''}`}>
               {justAdded ? i18n.t('Added!') : i18n.t('Add to Cart')}

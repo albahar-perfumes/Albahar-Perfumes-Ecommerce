@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
+import { ensurePerfumeOilsCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 const DB_PATH = process.env.DATABASE_PATH
@@ -297,6 +297,16 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
         used INTEGER NOT NULL DEFAULT 0,
         created_at TEXT DEFAULT (datetime('now'))
       )`)
+    },
+  },
+  {
+    // Data migration: converge existing databases with the perfume-oils
+    // catalogue (category, base volume, ml-size variants). Fresh (empty)
+    // databases are handled by seedDatabase() instead, which runs after
+    // initializeDb(). The rules live in variant-policy.ts.
+    name: '2026-09-04-oil-variants',
+    run(db) {
+      ensurePerfumeOilsCatalogue(db)
     },
   },
 ]

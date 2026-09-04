@@ -186,7 +186,15 @@ export function CheckoutPage() {
         setPaying(false)
       }
     } catch (e) {
-      setPayError(e instanceof Error ? e.message : i18n.t('Payment failed'))
+      // Server stock/intake messages are technical: show them localized.
+      const raw = e instanceof Error ? e.message : ''
+      if (/insufficient stock|stock conflict/i.test(raw)) {
+        setPayError(i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities'))
+      } else if (/one of its sizes/i.test(raw)) {
+        setPayError(i18n.t('A product in your cart is now sold by size — please re-add it from its product page'))
+      } else {
+        setPayError(e instanceof Error ? e.message : i18n.t('Payment failed'))
+      }
       setPaying(false)
     }
   }

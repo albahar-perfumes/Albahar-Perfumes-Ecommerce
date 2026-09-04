@@ -14,24 +14,24 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
-msgstr "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
+#: src/pages/CheckoutPage.tsx
+msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
+msgstr "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
 
 #. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
-msgstr "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
+#: src/pages/CheckoutPage.tsx
+msgid "A product in your cart is now sold by size — please re-add it from its product page"
+msgstr "A product in your cart is now sold by size — please re-add it from its product page"
 
 #. js-lingui-explicit-id
-#: src/pages/ContactPage.tsx
-msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "Ground Floor, Shop 2, Address Automated Number 20746184"
+#: src/pages/ProductPage.tsx
+msgid "Sold out"
+msgstr "Sold out"
 
 #. js-lingui-explicit-id
-#: src/components/Footer.tsx
-msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
+#: src/pages/ProductPage.tsx
+msgid "Only {qty} left in this size"
+msgstr "Only {qty} left in this size"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -350,6 +350,21 @@ msgstr "Our Location"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
+msgstr "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
+msgstr "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "Ground Floor, Shop 2, Address Automated Number 20746184"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
 msgid "Office hours: Sun–Thu, 9 AM – 6 PM"
 msgstr "Office hours: Sun–Thu, 9 AM – 6 PM"
 
@@ -497,9 +512,10 @@ msgid "Incense"
 msgstr "Incense"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
-msgid "Musk Oils"
-msgstr "Musk Oils"
+msgid "Perfume Oils"
+msgstr "Perfume Oils"
 
 #. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
@@ -1839,6 +1855,16 @@ msgstr "Mark this order as paid?"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Failed to load variants"
+msgstr "Failed to load variants"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (EN) and SKU are required"
+msgstr "Variant name (EN) and SKU are required"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "SKU, Name (EN), and Name (AR) are required"
 msgstr "SKU, Name (EN), and Name (AR) are required"
 
@@ -1946,6 +1972,11 @@ msgstr "Wholesale"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Managed per size"
+msgstr "Managed per size"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Show less"
 msgstr "Show less"
 
@@ -1968,6 +1999,31 @@ msgstr "Extra Fields"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Tags"
 msgstr "Tags"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variants"
+msgstr "Variants"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "No variants"
+msgstr "No variants"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (EN)"
+msgstr "Variant name (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (AR)"
+msgstr "Variant name (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Add Variant"
+msgstr "Add Variant"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2287,6 +2343,11 @@ msgstr "Location"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
+msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
+msgstr "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
 msgid "Support"
 msgstr "Support"
 
@@ -2318,18 +2379,8 @@ msgstr "Oud Oil"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
-msgid "Musk"
-msgstr "Musk"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
 msgid "Flower Oils"
 msgstr "Flower Oils"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Fragrance Oil"
-msgstr "Fragrance Oil"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -2624,6 +2675,21 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Whole product"
+#~ msgstr "Whole product"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Musk Oils"
+#~ msgstr "Musk Oils"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Musk"
+#~ msgstr "Musk"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx

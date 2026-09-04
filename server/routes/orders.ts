@@ -1,9 +1,9 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
-import { createOrder, parseOrderShipping } from '../lib/createOrder.js'
+import { createOrder, parseOrderShipping, validateOrderItems } from '../lib/createOrder.js'
 import { restoreStock } from '../lib/inventory.js'
-import { enrichOrdersWithItems } from '../lib/orders.js'
+import { enrichOrdersWithItems, orderItemsFor } from '../lib/orders.js'
 
 const router = Router()
 
@@ -26,30 +26,17 @@ router.get('/:id', requireAuth, (req, res) => {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  const items = db.prepare(`SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en
-    FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?`).all(Number(req.params.id))
+  const items = orderItemsFor(db, [Number(req.params.id)])
   res.json({ ok: true, data: parseOrderShipping({ ...order, items } as Record<string, unknown>) })
 })
 
 router.post('/', requireAuth, (req, res) => {
   const { items, coupon_code, notes, address_id } = req.body
 
-  if (!items || !Array.isArray(items) || items.length === 0) {
-    res.status(400).json({ ok: false, error: 'Items required' })
+  const validated = validateOrderItems(items)
+  if ('error' in validated) {
+    res.status(400).json({ ok: false, error: validated.error })
     return
-  }
-
-  for (const item of items) {
-    if (typeof item.unit_price !== 'number' || item.unit_price < 0 ||
-        typeof item.quantity !== 'number' || item.quantity < 1 ||
-        typeof item.product_id !== 'number') {
-      res.status(400).json({ ok: false, error: 'Invalid item data' })
-      return
-    }
-    if (item.variant_id != null && typeof item.variant_id !== 'number') {
-      res.status(400).json({ ok: false, error: 'Invalid variant_id' })
-      return
-    }
   }
 
   if (address_id != null && typeof address_id !== 'number') {
@@ -61,7 +48,7 @@ router.post('/', requireAuth, (req, res) => {
   try {
     orderId = createOrder({
       userId: req.user!.id,
-      items,
+      items: validated.items,
       couponCode: coupon_code,
       notes,
       addressId: address_id,
@@ -78,12 +65,7 @@ router.post('/', requireAuth, (req, res) => {
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?
   `).get(orderId) as Record<string, unknown>
 
-  const orderItems = db.prepare(`
-    SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en
-    FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?
-  `).all(orderId)
-
-  res.status(201).json({ ok: true, data: parseOrderShipping({ ...order, items: orderItems }) })
+  res.status(201).json({ ok: true, data: parseOrderShipping({ ...order, items: orderItemsFor(db, [orderId]) }) })
 })
 
 router.patch('/:id/cancel', requireAuth, (req, res) => {

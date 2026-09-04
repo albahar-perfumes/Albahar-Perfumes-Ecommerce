@@ -5,7 +5,7 @@ build/
 *.db
 *.db-shm
 *.db-wal
-*.db.testing-backup
+*.db.*backup
 *.sqlite
 .DS_Store
 *.log

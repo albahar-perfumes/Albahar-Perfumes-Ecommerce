@@ -76,14 +76,56 @@ describe('createOrder transaction', () => {
 
   it('decrements product stock correctly', () => {
     const db = getDb()
-    const productBefore = db.prepare('SELECT stock FROM products WHERE id = 1').get() as { stock: number }
+    const productBefore = db.prepare('SELECT stock FROM products WHERE id = 2').get() as { stock: number }
     const result = createOrder({
       userId: 1,
-      items: [{ product_id: 1, quantity: 2, unit_price: 2500 }],
+      items: [{ product_id: 2, quantity: 2, unit_price: 1500 }],
     })
     assert.ok(result.orderId > 0, 'should create an order')
-    const productAfter = db.prepare('SELECT stock FROM products WHERE id = 1').get() as { stock: number }
+    const productAfter = db.prepare('SELECT stock FROM products WHERE id = 2').get() as { stock: number }
     assert.strictEqual(productAfter.stock, productBefore.stock - 2, 'stock should decrease by 2')
+  })
+
+  it('rejects a variant-less purchase of a product that has a size ladder', () => {
+    assert.throws(
+      () => createOrder({
+        userId: 1,
+        items: [{ product_id: 1, quantity: 1 }],
+      }),
+      /must be purchased through one of its sizes/,
+      'variant products must be consumed through the variant ledger',
+    )
+    const product = getDb().prepare('SELECT stock FROM products WHERE id = 1').get() as { stock: number }
+    assert.strictEqual(product.stock, 10, 'invisible product-level stock must not be consumed')
+  })
+
+  it('rejects a variant that belongs to another product', () => {
+    assert.throws(
+      () => createOrder({
+        userId: 1,
+        items: [{ product_id: 2, variant_id: 1, quantity: 1 }],
+      }),
+      /does not belong to product/,
+      'variant ownership must be enforced',
+    )
+    const stock = getDb().prepare('SELECT stock FROM product_variants WHERE id = 1').get() as { stock: number }
+    assert.strictEqual(stock.stock, 5, 'no stock should be decremented for a foreign variant')
+  })
+
+  it('restores only the bucket that acquire decremented', async () => {
+    const { restoreStock } = await import('../../lib/inventory.js')
+    const db = getDb()
+    const productBefore = db.prepare('SELECT stock FROM products WHERE id = 1').get() as { stock: number }
+    const variantBefore = db.prepare('SELECT stock FROM product_variants WHERE id = 1').get() as { stock: number }
+    const result = createOrder({
+      userId: 1,
+      items: [{ product_id: 1, variant_id: 1, quantity: 2 }],
+    })
+    restoreStock(result.orderId)
+    const productAfter = db.prepare('SELECT stock FROM products WHERE id = 1').get() as { stock: number }
+    const variantAfter = db.prepare('SELECT stock FROM product_variants WHERE id = 1').get() as { stock: number }
+    assert.strictEqual(productAfter.stock, productBefore.stock, 'product stock must not be inflated on cancel')
+    assert.strictEqual(variantAfter.stock, variantBefore.stock, 'variant stock must be fully restored')
   })
 
   it('decrements variant stock correctly', () => {
@@ -96,6 +138,21 @@ describe('createOrder transaction', () => {
     assert.ok(result.orderId > 0, 'should create an order')
     const variantAfter = db.prepare('SELECT stock FROM product_variants WHERE id = 1').get() as { stock: number }
     assert.strictEqual(variantAfter.stock, variantBefore.stock - 2, 'variant stock should decrease by 2')
+  })
+
+  it('prices a null-price variant at the product price, never 0', () => {
+    const db = getDb()
+    db.prepare('INSERT INTO product_variants (id, product_id, name_ar, name_en, price, stock, sku) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      2, 1, 'حجم بدون سعر', 'No Price', null, 5, 'SKU-001-NP',
+    )
+    const result = createOrder({
+      userId: 1,
+      items: [{ product_id: 1, variant_id: 2, quantity: 1 }],
+    })
+    assert.ok(result.orderId > 0, 'should create an order')
+    assert.strictEqual(result.grandTotal, 2500, 'unit price should fall back to the product price')
+    const item = db.prepare('SELECT unit_price FROM order_items WHERE order_id = ?').get(result.orderId) as { unit_price: number }
+    assert.strictEqual(item.unit_price, 2500, 'order item should record the product price')
   })
 
   it('throws and rolls back on insufficient product stock', () => {
@@ -121,7 +178,7 @@ describe('createOrder transaction', () => {
     const result = createOrder({
       userId: 1,
       couponCode: 'WELCOME10',
-      items: [{ product_id: 1, quantity: 1, unit_price: 2500 }],
+      items: [{ product_id: 1, variant_id: 1, quantity: 1 }],
     })
     assert.ok(result.orderId > 0)
     const couponAfter = db.prepare('SELECT used_count FROM coupons WHERE id = 1').get() as { used_count: number }
@@ -135,7 +192,7 @@ describe('createOrder transaction', () => {
     const result = createOrder({
       userId: 1,
       couponCode: 'FLAT5',
-      items: [{ product_id: 1, quantity: 1, unit_price: 2500 }],
+      items: [{ product_id: 1, variant_id: 1, quantity: 1 }],
     })
     assert.ok(result.orderId > 0)
     assert.strictEqual(result.discount, 0, 'discount should be 0 when usage limit exhausted')
@@ -150,10 +207,10 @@ describe('createOrder transaction', () => {
       couponCode: 'WELCOME10',
       shippingFee: 3,
       items: [
-        { product_id: 1, quantity: 2, unit_price: 2500 },
+        { product_id: 1, variant_id: 1, quantity: 2 },
       ],
     })
-    const subtotal = 2500 * 2
+    const subtotal = 2000 * 2
     const expectedDiscount = Math.round(subtotal * 0.10)
     const expectedTotal = subtotal - expectedDiscount + 3
     assert.strictEqual(result.grandTotal, expectedTotal, 'grandTotal should = subtotal - discount + shipping')
@@ -167,12 +224,12 @@ describe('createOrder transaction', () => {
     const db = getDb()
     const result = createOrder({
       userId: 1,
-      items: [{ product_id: 1, quantity: 3, unit_price: 2500 }],
+      items: [{ product_id: 1, variant_id: 1, quantity: 3 }],
     })
     const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(result.orderId) as any[]
     assert.strictEqual(items.length, 1)
     assert.strictEqual(items[0].product_id, 1)
     assert.strictEqual(items[0].quantity, 3)
-    assert.strictEqual(items[0].unit_price, 2500)
+    assert.strictEqual(items[0].unit_price, 2000)
   })
 })

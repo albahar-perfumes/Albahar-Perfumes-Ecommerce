@@ -122,9 +122,9 @@ export function HomePage() {
       />
 
       <ProductSection
-        title={i18n.t('Musk Oils')}
-        products={featuredByCategory('musk-oils')}
-        linkTo="/products?category_slug=musk-oils"
+        title={i18n.t('Perfume Oils')}
+        products={featuredByCategory('perfume-oils')}
+        linkTo="/products?category_slug=perfume-oils"
         loading={loading}
       />
 

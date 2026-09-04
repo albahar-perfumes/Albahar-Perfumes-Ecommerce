@@ -53,7 +53,7 @@ async function downloadImage(imageUrl: string, postId: string): Promise<string |
 }
 
 function extractPostId(postUrl: string): string | null {
-  const match = postUrl.match(/\/p\/([^\/?#]+)/)
+  const match = postUrl.match(/\/p\/([^/?#]+)/)
   return match?.[1] || null
 }
 

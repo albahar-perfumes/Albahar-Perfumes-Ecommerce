@@ -1,11 +1,11 @@
 import { Router } from 'express'
 import { getDb } from '../../db/index.js'
-import { parseOrderShipping } from '../../lib/createOrder.js'
+import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { cancelDelivery } from '../../lib/armada.js'
 import { logAdminAction } from '../../lib/audit.js'
 import { isValidTransition } from '../../lib/orderState.js'
-import { enrichOrdersWithItems } from '../../lib/orders.js'
+import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 
 const router = Router()
 
@@ -44,8 +44,7 @@ router.get('/orders/:id', (req, res) => {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  const items = db.prepare(`SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en, p.images
-    FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?`).all(Number(req.params.id))
+  const items = orderItemsFor(db, [Number(req.params.id)])
   res.json({ ok: true, data: parseOrderShipping({ ...(order as object), items } as Record<string, unknown>) })
 })
 
@@ -94,59 +93,27 @@ router.post('/orders/draft', (req, res) => {
     res.status(400).json({ ok: false, error: "payment_terms must be 'net30' or 'net60'" })
     return
   }
-  for (const item of items) {
-    if (typeof item.product_id !== 'number' || typeof item.quantity !== 'number' || item.quantity < 1) {
-      res.status(400).json({ ok: false, error: 'Each item needs numeric product_id and quantity >= 1' })
-      return
-    }
+  const validated = validateOrderItems(items)
+  if ('error' in validated) {
+    res.status(400).json({ ok: false, error: validated.error })
+    return
   }
 
-  const insertOrder = db.prepare(
-    'INSERT INTO orders (user_id, total, discount, shipping_fee, notes, status, payment_terms, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  )
-  const insertItem = db.prepare(
-    'INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
-  )
-
-  const productIds = items.map((i) => i.product_id)
-  const placeholders = productIds.map(() => '?').join(',')
-  const productRows = db.prepare(`SELECT id, price, wholesale_price, stock FROM products WHERE id IN (${placeholders})`).all(...productIds) as { id: number; price: number; wholesale_price: number | null; stock: number }[]
-  const productMap = new Map(productRows.map((p) => [p.id, p]))
-
-  const txn = db.transaction(() => {
-    let total = 0
-    for (const item of items) {
-      const product = productMap.get(item.product_id)
-      if (!product) throw new Error(`Product ${item.product_id} not found`)
-      if (product.stock < item.quantity) {
-        throw new Error(`Insufficient stock for product ${item.product_id}`)
-      }
-      const unitPrice = product.wholesale_price ?? product.price
-      total += unitPrice * Number(item.quantity)
-    }
-    const result = insertOrder.run(user_id, total, 0, 0, notes || null, 'pending', payment_terms || null, 'unpaid')
-    const orderId = result.lastInsertRowid as number
-    for (const item of items) {
-      const product = productMap.get(item.product_id)!
-      const unitPrice = product.wholesale_price ?? product.price
-      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, unitPrice)
-    }
-    for (const item of items) {
-      db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?').run(item.quantity, item.product_id)
-    }
-    return orderId
-  })
-
   try {
-    const orderId = txn()
+    // Same order-intake module as customer checkout: variant price, variant
+    // stock, and the atomic decrement all come from one implementation.
+    const { orderId } = createOrder({
+      userId: user_id,
+      items: validated.items,
+      notes,
+      wholesale: true,
+      paymentTerms: payment_terms || undefined,
+    })
     const order = db.prepare(`
       SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
       FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?
     `).get(orderId)
-    const orderItems = db.prepare(`
-      SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en
-      FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?
-    `).all(orderId)
+    const orderItems = orderItemsFor(db, [orderId])
     res.status(201).json({ ok: true, data: parseOrderShipping({ ...(order as object), items: orderItems } as Record<string, unknown>) })
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Draft order creation failed'

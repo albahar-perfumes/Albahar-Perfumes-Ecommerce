@@ -6,6 +6,25 @@ interface OrderItemInput {
   quantity: number
 }
 
+// Item validation is part of order intake's interface: every caller (customer
+// orders, guest checkout, admin drafts) crosses this one validator. Prices are
+// resolved server-side; no client-supplied unit_price is accepted.
+export function validateOrderItems(items: unknown): { error: string } | { items: OrderItemInput[] } {
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    return { error: 'Items required' }
+  }
+  for (const item of items) {
+    const it = item as Record<string, unknown>
+    if (typeof it.product_id !== 'number' || typeof it.quantity !== 'number' || it.quantity < 1) {
+      return { error: 'Invalid item data' }
+    }
+    if (it.variant_id != null && typeof it.variant_id !== 'number') {
+      return { error: 'Invalid variant_id' }
+    }
+  }
+  return { items: items as OrderItemInput[] }
+}
+
 interface CreateOrderParams {
   userId: number
   items: OrderItemInput[]
@@ -13,6 +32,9 @@ interface CreateOrderParams {
   notes?: string
   addressId?: number
   shippingFee?: number
+  /** Admin draft orders bill at the wholesale price when the product has one. */
+  wholesale?: boolean
+  paymentTerms?: 'net30' | 'net60'
 }
 
 interface CreateOrderResult {
@@ -33,7 +55,7 @@ export function parseOrderShipping<T extends Record<string, unknown>>(order: T):
 
 export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const db = getDb()
-  const { userId, items, couponCode, notes, addressId, shippingFee } = params
+  const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, paymentTerms } = params
   const fee = shippingFee ?? 0
 
   let shippingAddress: string | null = null
@@ -45,14 +67,14 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   }
 
   const insertOrder = db.prepare(
-    'INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes, payment_terms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )
   const insertItem = db.prepare(
     'INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
   )
-  const getStock = db.prepare('SELECT stock, price FROM products WHERE id = ?')
+  const getStock = db.prepare('SELECT stock, price, wholesale_price, EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id) AS has_variants FROM products WHERE products.id = ?')
   const decrStock = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?')
-  const getVariantStock = db.prepare('SELECT stock, price FROM product_variants WHERE id = ?')
+  const getVariantStock = db.prepare('SELECT pv.stock, pv.price, p.price AS product_price, p.wholesale_price FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE pv.id = ? AND pv.product_id = ?')
   const decrVariantStock = db.prepare('UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?')
 
   const txn = db.transaction(() => {
@@ -60,27 +82,44 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     const itemUnitPrices: number[] = []
     for (const item of items) {
       if (item.variant_id) {
-        const variant = getVariantStock.get(item.variant_id) as { stock: number; price: number | null } | undefined
-        if (!variant || variant.stock < item.quantity) {
+        // Ownership is part of the lookup: a variant of another product must
+        // never be billable or decrementable through this interface.
+        const variant = getVariantStock.get(item.variant_id, item.product_id) as { stock: number; price: number | null; product_price: number; wholesale_price: number | null } | undefined
+        if (!variant) {
+          throw new Error(`Variant ${item.variant_id} does not belong to product ${item.product_id}`)
+        }
+        if (variant.stock < item.quantity) {
           throw new Error(`Insufficient stock for variant ${item.variant_id}`)
         }
         const vUpdated = decrVariantStock.run(item.quantity, item.variant_id, item.quantity)
         if (vUpdated.changes === 0) {
           throw new Error(`Stock conflict for variant ${item.variant_id}`)
         }
-        itemUnitPrices.push(variant.price ?? 0)
-        total += (variant.price ?? 0) * item.quantity
+        // Null variant price falls back to the product (same fallback the
+        // client applies when displaying) — never billed as 0. Variant prices
+        // are fixed per-size retail prices: wholesale applies only to
+        // product-level lines (and to null-price variants via this fallback).
+        const unit = variant.price ?? (wholesale ? variant.wholesale_price ?? variant.product_price : variant.product_price)
+        itemUnitPrices.push(unit)
+        total += unit * item.quantity
       } else {
-        const product = getStock.get(item.product_id) as { stock: number; price: number } | undefined
+        const product = getStock.get(item.product_id) as { stock: number; price: number; wholesale_price: number | null; has_variants: number } | undefined
         if (!product || product.stock < item.quantity) {
           throw new Error(`Insufficient stock for product ${item.product_id}`)
+        }
+        // One stock ledger per product: a product with a size ladder must be
+        // consumed through its variants, never through the invisible
+        // product-level bucket.
+        if (product.has_variants) {
+          throw new Error(`Product ${item.product_id} must be purchased through one of its sizes`)
         }
         const updated = decrStock.run(item.quantity, item.product_id, item.quantity)
         if (updated.changes === 0) {
           throw new Error(`Stock conflict for product ${item.product_id}`)
         }
-        itemUnitPrices.push(product.price)
-        total += product.price * item.quantity
+        const unit = wholesale ? product.wholesale_price ?? product.price : product.price
+        itemUnitPrices.push(unit)
+        total += unit * item.quantity
       }
     }
     let discount = 0
@@ -92,7 +131,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
     const grandTotal = Math.max(total - discount + fee, 0)
 
-    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null)
+    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null, paymentTerms ?? null)
     const orderId = result.lastInsertRowid as number
 
     for (let i = 0; i < items.length; i++) {

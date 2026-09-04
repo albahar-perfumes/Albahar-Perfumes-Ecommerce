@@ -335,7 +335,9 @@ export function ProfilePage() {
                     <div className="text-xs text-ink-muted space-y-1">
                       {o.items.map((item) => (
                         <p key={item.id}>
-                          {locale === 'ar' ? item.product_name_ar : item.product_name_en} x{item.quantity} — {formatKWD(item.unit_price)}
+                          {locale === 'ar' ? item.product_name_ar : item.product_name_en}
+                          {(locale === 'ar' ? item.variant_name_ar : item.variant_name_en) && ` — ${locale === 'ar' ? item.variant_name_ar : item.variant_name_en}`}
+                          {' '}x{item.quantity} — {formatKWD(item.unit_price)}
                         </p>
                       ))}
                     </div>

@@ -63,6 +63,21 @@ describe('orders — create', () => {
     assert.ok(json.ok)
   })
 
+  it('creates order without client-supplied unit_price (server-side pricing)', async () => {
+    const res = await app.fetch('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        items: [{ product_id: 1, variant_id: 1, quantity: 1 }],
+        address_id: 1
+      }),
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+    })
+    assert.strictEqual(res.status, 201)
+    const json = await res.json() as any
+    assert.ok(json.ok)
+    assert.strictEqual(json.data.total, 2000, 'total should be billed at the server-resolved variant price')
+  })
+
   it('returns error for insufficient stock', async () => {
     const res = await app.fetch('/api/orders', {
       method: 'POST',

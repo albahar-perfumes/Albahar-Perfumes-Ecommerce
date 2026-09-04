@@ -90,7 +90,9 @@ export function OrderCard({
           <p className="text-xs text-ink-dim mb-1">{i18n.t('Items:')}</p>
           {order.items.map((item: OrderItem) => (
             <div key={item.id} className="text-xs text-ink-muted">
-              {locale === 'ar' ? item.product_name_ar : item.product_name_en} × {item.quantity} @ {formatKWD(item.unit_price)}
+              {locale === 'ar' ? item.product_name_ar : item.product_name_en}
+              {(locale === 'ar' ? item.variant_name_ar : item.variant_name_en) && ` — ${locale === 'ar' ? item.variant_name_ar : item.variant_name_en}`}
+              {' '}× {item.quantity} @ {formatKWD(item.unit_price)}
             </div>
           ))}
         </div>

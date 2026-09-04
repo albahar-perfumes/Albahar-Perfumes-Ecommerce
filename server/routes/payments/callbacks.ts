@@ -3,6 +3,7 @@ import { getDb } from '../../db/index.js'
 import { ALLOWED_ORIGIN, validateOrderSig, updateUpiFields, signOrderId } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { handlePaymentSuccess } from '../../lib/paymentOrchestrator.js'
+import { orderItemsFor } from '../../lib/orders.js'
 
 const router = Router()
 
@@ -105,9 +106,12 @@ router.get('/payment/order-items', (req, res) => {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  const items = db.prepare(
-    'SELECT oi.product_id, oi.quantity, p.name_en, p.name_ar FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
-  ).all(orderId) as { product_id: number; quantity: number; name_en: string; name_ar: string }[]
+  // Deliberate projection: only the columns the payment return page renders.
+  const items = orderItemsFor<{
+    product_id: number; quantity: number; name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null
+  }>(db, [orderId]).map(({ product_id, quantity, name_en, name_ar, variant_name_en, variant_name_ar }) => ({
+    product_id, quantity, name_en, name_ar, variant_name_en, variant_name_ar,
+  }))
   res.json({ ok: true, data: { order_id: orderId, items } })
 })
 

@@ -1,11 +1,12 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
+import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 
 const router = Router()
 
 router.get('/sitemap.xml', (_req, res) => {
   const db = getDb()
-  const products = db.prepare("SELECT slug, updated_at FROM products WHERE stock > 0").all() as { slug: string; updated_at: string }[]
+  const products = db.prepare(`SELECT slug, updated_at FROM products WHERE ${EFFECTIVE_STOCK_SQL} > 0`).all() as { slug: string; updated_at: string }[]
   const categories = db.prepare("SELECT slug FROM categories").all() as { slug: string }[]
   const blogPosts = db.prepare("SELECT slug, updated_at FROM blog_posts WHERE published = 1").all() as { slug: string; updated_at: string }[]
 

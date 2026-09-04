@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { getDb } from '../../db/index.js'
-import { createOrder } from '../../lib/createOrder.js'
+import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
+import { orderItemsFor } from '../../lib/orders.js'
 import { UPAY_API_KEY, SERVER_URL, signOrderId, upayCharge } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
 import { estimateFee } from '../../lib/armada.js'
@@ -11,18 +12,12 @@ router.post('/checkout', async (req, res) => {
   const { items, coupon_code, notes, address_id, guest_email, guest_name } = req.body
   const isGuest = !req.user
 
-  if (!items || !Array.isArray(items) || items.length === 0) {
-    res.status(400).json({ ok: false, error: 'Items required' })
+  const validated = validateOrderItems(items)
+  if ('error' in validated) {
+    res.status(400).json({ ok: false, error: validated.error })
     return
   }
-  const sanitizedItems: Array<{ product_id: number; variant_id?: number; quantity: number }> = []
-  for (const item of items) {
-    if (typeof item.quantity !== 'number' || item.quantity < 1 || typeof item.product_id !== 'number') {
-      res.status(400).json({ ok: false, error: 'Invalid item data' })
-      return
-    }
-    sanitizedItems.push({ product_id: item.product_id, quantity: item.quantity, ...(item.variant_id ? { variant_id: item.variant_id } : {}) })
-  }
+  const sanitizedItems = validated.items
 
   if (!UPAY_API_KEY) {
     res.status(500).json({ ok: false, error: 'Payment gateway not configured' })
@@ -39,7 +34,7 @@ router.post('/checkout', async (req, res) => {
   const db = getDb()
 
   let userId: number | null = req.user?.id ?? null
-  let userLocale = 'en'
+  let userLocale: string
 
   if (isGuest) {
     if (!guest_email) {
@@ -135,11 +130,18 @@ router.post('/checkout', async (req, res) => {
     name_ar: string; name_en: string; email: string; phone: string | null; locale: string
   }
 
-  const orderItems = db.prepare(
-    'SELECT oi.quantity, oi.unit_price, p.name_en, p.name_ar FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?'
-  ).all(orderId) as { name_en: string; name_ar: string; quantity: number; unit_price: number }[]
+  const orderItems = orderItemsFor<{
+    name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null; quantity: number; unit_price: number
+  }>(db, [orderId])
 
   const useAr = userLocale === 'ar'
+  // Gateway line items are self-describing: the variant size rides along with
+  // the product name.
+  const lineName = (i: typeof orderItems[number]) => {
+    const name = useAr ? i.name_ar : i.name_en
+    const variant = useAr ? i.variant_name_ar : i.variant_name_en
+    return variant ? `${name} (${variant})` : name
+  }
   const customerPhone = user.phone ? `+${user.phone.replace(/[^\d]/g, '')}` : ''
 
   const addressStr = fullAddr
@@ -149,7 +151,7 @@ router.post('/checkout', async (req, res) => {
   const idempotencyKey = `ALB-${orderId}-${Date.now()}`
   const upayBody: Record<string, unknown> = {
     products: orderItems.map((i) => ({
-      name: useAr ? i.name_ar : i.name_en,
+      name: lineName(i),
       description: `Order #${orderId}`,
       price: Number(i.unit_price),
       quantity: i.quantity,

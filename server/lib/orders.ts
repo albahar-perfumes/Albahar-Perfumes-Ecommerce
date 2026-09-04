@@ -1,14 +1,25 @@
 import type Database from 'better-sqlite3'
 
+// The one definition of "an order item with display names". Every reader of
+// order items (customer history, admin views, notifications, drafts) crosses
+// this interface instead of hand-writing the joins. The row shape is known at
+// runtime; pass T to get a typed projection without casts.
+export function orderItemsFor<T extends Record<string, unknown> = Record<string, unknown> & { order_id: number }>(
+  db: Database.Database,
+  orderIds: number[],
+): T[] {
+  if (orderIds.length === 0) return []
+  return db.prepare(`
+    SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en,
+           pv.name_ar as variant_name_ar, pv.name_en as variant_name_en
+    FROM order_items oi JOIN products p ON p.id = oi.product_id
+    LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+    WHERE oi.order_id IN (${orderIds.map(() => '?').join(',')})
+  `).all(...orderIds) as T[]
+}
+
 export function enrichOrdersWithItems(orders: Array<Record<string, unknown> & { id: number }>, db: Database.Database): Array<Record<string, unknown>> {
-  const orderIds = orders.map((o) => o.id)
-  const allItems = orderIds.length > 0
-    ? db.prepare(`
-        SELECT oi.*, p.name_ar as product_name_ar, p.name_en as product_name_en
-        FROM order_items oi JOIN products p ON p.id = oi.product_id
-        WHERE oi.order_id IN (${orderIds.map(() => '?').join(',')})
-      `).all(...orderIds) as Array<Record<string, unknown> & { order_id: number }>
-    : []
+  const allItems = orderItemsFor(db, orders.map((o) => o.id))
 
   const itemsByOrder = new Map<number, unknown[]>()
   for (const item of allItems) {

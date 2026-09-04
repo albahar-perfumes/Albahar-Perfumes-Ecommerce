@@ -129,11 +129,10 @@ export function Header() {
   const navLinks = useMemo(() => [
     { to: '/', label: i18n.t('Home') },
     { to: '/products?category_slug=oud-oils', label: i18n.t('Oud Oil') },
-    { to: '/products?category_slug=musk-oils', label: i18n.t('Musk') },
     { to: '/products?category_slug=incense', label: i18n.t('Incense') },
     { to: '/products?category_slug=flower-oils', label: i18n.t('Flower Oils') },
     { to: '/products?category_slug=perfumes', label: i18n.t('Perfumes') },
-    { to: '/products?category_slug=fragrance-oil', label: i18n.t('Fragrance Oil') },
+    { to: '/products?category_slug=perfume-oils', label: i18n.t('Perfume Oils') },
     { to: '/services', label: i18n.t('Services') },
     { to: '/contact', label: i18n.t('Contact Us') },
   // eslint-disable-next-line react-hooks/exhaustive-deps

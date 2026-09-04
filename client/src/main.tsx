@@ -18,6 +18,8 @@ if (SENTRY_DSN) {
     ignoreErrors: [
       /webkit\.messageHandlers/,
       /hxp-chat-suppression/,
+      /Java object is gone/,
+      /__call_labs_unified_bridge/,
     ],
     beforeSend(event) {
       const frames = event.exception?.values?.flatMap(v => v.stacktrace?.frames ?? []) ?? []

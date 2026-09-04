@@ -23,19 +23,20 @@ export interface Product {
   tags: string | null
   concentration: string | null
   volume: string | null
-  wholesale_price: number | null
   stock: number
+  /** Derived (variant stock when variants exist) — admin list only. */
+  effective_stock?: number
+  has_variants?: boolean
   images: string | null
   slug: string
-  origin: string | null
   featured: number
+  origin: string | null
   meta_title_ar: string | null
   meta_title_en: string | null
   meta_description_ar: string | null
   meta_description_en: string | null
-  in_stock: boolean
-  created_at: string
-  updated_at: string
+  wholesale_price?: number | null
+  in_stock?: boolean
 }
 
 export interface Category {
@@ -52,6 +53,8 @@ export interface Variant {
   name_ar: string
   name_en: string
   price: number | null
+  /** Public since the size-availability sync: lets the PDP grey out sold-out sizes. */
+  stock: number
   sku: string
 }
 
@@ -70,6 +73,8 @@ export interface OrderItem {
   unit_price: number
   product_name_ar: string
   product_name_en: string
+  variant_name_ar: string | null
+  variant_name_en: string | null
 }
 
 export interface Order {
@@ -166,6 +171,10 @@ export interface AdminReview extends Review {
   product_name_en: string
   user_name_ar: string
   user_name_en: string
+}
+
+export interface AdminVariant extends Variant {
+  stock: number
 }
 
 export interface InstagramPost {

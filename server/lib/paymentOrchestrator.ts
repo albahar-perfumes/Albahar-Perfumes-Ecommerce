@@ -2,6 +2,7 @@ import { getDb } from '../db/index.js'
 import { verifyWithRetry } from '../routes/payments/core.js'
 import { buildOrderNotification, sendWhatsAppNotification } from './whatsapp.js'
 import { autoDispatchToArmada } from './autoDispatch.js'
+import { orderItemsFor } from './orders.js'
 import { logger } from './logger.js'
 
 export async function handlePaymentSuccess(orderId: number, trackId: string, source: string): Promise<boolean> {
@@ -34,10 +35,11 @@ export async function handlePaymentSuccess(orderId: number, trackId: string, sou
 
   logger.info('Order confirmed via payment', { orderId, trackId, source })
   const orderUser = db.prepare('SELECT name_en, email FROM users WHERE id = ?').get(order.user_id as number) as { name_en: string; email: string } | undefined
-  const orderItems = db.prepare('SELECT oi.quantity, oi.unit_price, p.name_en FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?').all(orderId) as { name_en: string; quantity: number; unit_price: number }[]
+  const orderItems = orderItemsFor<{ name_en: string; variant_name_en: string | null; quantity: number; unit_price: number }>(db, [orderId])
+  const notificationItems = orderItems.map((i) => ({ ...i, name_en: i.variant_name_en ? `${i.name_en} (${i.variant_name_en})` : i.name_en }))
   let shippingAddress: string | undefined
   try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch { /* ignore */ }
-  void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, orderItems, shippingAddress))
+  void sendWhatsAppNotification(buildOrderNotification(order as { id: number; total: number }, orderUser, notificationItems, shippingAddress))
   void autoDispatchToArmada(orderId)
   return true
 }

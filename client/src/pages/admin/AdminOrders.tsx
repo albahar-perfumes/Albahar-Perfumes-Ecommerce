@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, getAdminProductVariants, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -11,7 +11,7 @@ import { Input } from '../../components/Input'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import { OrderCard } from './OrderCard'
-import type { AdminOrder, AdminUser, Product } from '../../lib/types'
+import type { AdminOrder, AdminUser, AdminVariant, Product } from '../../lib/types'
 import { i18n } from '@lingui/core'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 
@@ -40,7 +40,8 @@ export function AdminOrders() {
   const [products, setProducts] = useState<Product[]>([])
   const [draftUser, setDraftUser] = useState('')
   const [draftTerms, setDraftTerms] = useState('')
-  const [draftItems, setDraftItems] = useState<Array<{ product_id: string; quantity: string }>>([{ product_id: '', quantity: '1' }])
+  const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
+  const [variantOptions, setVariantOptions] = useState<Record<number, AdminVariant[]>>({})
   const [draftNotes, setDraftNotes] = useState('')
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
@@ -76,12 +77,34 @@ export function AdminOrders() {
   }
 
   function addDraftItem() {
-    setDraftItems([...draftItems, { product_id: '', quantity: '1' }])
+    setDraftItems([...draftItems, { product_id: '', variant_id: '', quantity: '1' }])
+  }
+
+  // Draft items can target a specific size. Products with a size ladder must
+  // be consumed through a size — there is no "whole product" option — so the
+  // first size is selected as soon as the ladder arrives.
+  function selectDraftProduct(idx: number, productId: string) {
+    const next = [...draftItems]
+    next[idx] = { ...next[idx], product_id: productId, variant_id: '' }
+    setDraftItems(next)
+    const id = Number(productId)
+    if (id && !variantOptions[id]) {
+      getAdminProductVariants(id).then((vs) => {
+        setVariantOptions((p) => ({ ...p, [id]: vs }))
+        if (vs.length > 0) {
+          setDraftItems((items) => items.map((it, i) => (i === idx && it.product_id === productId ? { ...it, variant_id: String(vs[0].id) } : it)))
+        }
+      }).catch(() => {})
+    }
   }
 
   function handleDraftSubmit() {
     if (!draftUser) { setDraftError(i18n.t('Select a wholesale customer')); return }
-    const items = draftItems.map((i) => ({ product_id: Number(i.product_id), quantity: Number(i.quantity) }))
+    const items = draftItems.map((i) => ({
+      product_id: Number(i.product_id),
+      variant_id: i.variant_id ? Number(i.variant_id) : undefined,
+      quantity: Number(i.quantity),
+    }))
     if (items.some((i) => !i.product_id || !i.quantity)) {
       setDraftError(i18n.t('Fill all products and quantities'))
       return
@@ -96,7 +119,7 @@ export function AdminOrders() {
       setShowDraft(false)
       setDraftUser('')
       setDraftTerms('')
-      setDraftItems([{ product_id: '', quantity: '1' }])
+      setDraftItems([{ product_id: '', variant_id: '', quantity: '1' }])
       setDraftNotes('')
       load()
     }).catch((e) => setDraftError(e instanceof Error ? e.message : (i18n.t('Failed to create order'))))
@@ -197,20 +220,29 @@ export function AdminOrders() {
           </select>
           <div className="space-y-2">
             {draftItems.map((item, idx) => (
-              <div key={idx} className="flex gap-2">
-                <select value={item.product_id} onChange={(e) => {
-                  const next = [...draftItems]
-                  next[idx] = { ...next[idx], product_id: e.target.value }
-                  setDraftItems(next)
-                }} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-1">
-                  <option value="">{i18n.t('Select product...')}</option>
-                  {products.map((p) => <option key={p.id} value={p.id}>{p.name_en} {p.wholesale_price != null ? `(${formatKWD(p.wholesale_price)})` : ''}</option>)}
-                </select>
-                <Input type="number" value={item.quantity} onChange={(e) => {
-                  const next = [...draftItems]
-                  next[idx] = { ...next[idx], quantity: e.target.value }
-                  setDraftItems(next)
-                }} placeholder={i18n.t('Qty')} className="w-20" />
+              <div key={idx} className="space-y-2">
+                <div className="flex gap-2">
+                  <select value={item.product_id} onChange={(e) => selectDraftProduct(idx, e.target.value)} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-1">
+                    <option value="">{i18n.t('Select product...')}</option>
+                    {products.map((p) => <option key={p.id} value={p.id}>{p.name_en} {p.wholesale_price != null ? `(${formatKWD(p.wholesale_price)})` : ''}</option>)}
+                  </select>
+                  <Input type="number" value={item.quantity} onChange={(e) => {
+                    const next = [...draftItems]
+                    next[idx] = { ...next[idx], quantity: e.target.value }
+                    setDraftItems(next)
+                  }} placeholder={i18n.t('Qty')} className="w-20" />
+                </div>
+                {item.product_id && (variantOptions[Number(item.product_id)]?.length ?? 0) > 0 && (
+                  <select value={item.variant_id} onChange={(e) => {
+                    const next = [...draftItems]
+                    next[idx] = { ...next[idx], variant_id: e.target.value }
+                    setDraftItems(next)
+                  }} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-1">
+                    {variantOptions[Number(item.product_id)].map((v) => (
+                      <option key={v.id} value={v.id}>{locale === 'ar' ? v.name_ar : v.name_en}</option>
+                    ))}
+                  </select>
+                )}
               </div>
             ))}
             <Button onClick={addDraftItem} variant="ghost">+ {i18n.t('Add item')}</Button>
