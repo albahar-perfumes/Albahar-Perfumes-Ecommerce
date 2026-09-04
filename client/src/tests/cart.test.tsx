@@ -45,6 +45,7 @@ const testVariant = {
   name_ar: 'صغير',
   name_en: 'Small',
   price: 2000,
+  stock: 10,
   sku: 'TST-001-S',
 }
 

@@ -23,7 +23,7 @@ describe('itemPrice', () => {
   it('returns variant price when variant exists', () => {
     const item = {
       product: { ...baseProduct, price: 2500 },
-      variant: { id: 1, product_id: 1, name_ar: '', name_en: 'Small', price: 2000, sku: 'T1-S' },
+      variant: { id: 1, product_id: 1, name_ar: '', name_en: 'Small', price: 2000, stock: 5, sku: 'T1-S' },
       quantity: 1,
     }
     expect(itemPrice(item)).toBe(2000)
@@ -32,7 +32,7 @@ describe('itemPrice', () => {
   it('uses product price when variant price is null', () => {
     const item = {
       product: { ...baseProduct, price: 2500 },
-      variant: { id: 1, product_id: 1, name_ar: '', name_en: 'Free', price: null, sku: 'T1-F' },
+      variant: { id: 1, product_id: 1, name_ar: '', name_en: 'Free', price: null, stock: 3, sku: 'T1-F' },
       quantity: 1,
     }
     expect(itemPrice(item)).toBe(2500)
