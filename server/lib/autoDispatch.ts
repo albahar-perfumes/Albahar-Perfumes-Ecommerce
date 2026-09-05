@@ -1,16 +1,18 @@
 import { getDb } from '../db/index.js'
 import { createDelivery, getBranches } from './armada.js'
 import type { BranchKey } from './armada.js'
-import { sendWhatsAppNotification } from './whatsapp.js'
 
-export async function autoDispatchToArmada(orderId: number): Promise<void> {
+// Attempts to dispatch a paid order to Armada. Returns the tracking block for
+// the merchant's WhatsApp message on success, or null when dispatch was
+// skipped/failed (the caller then sends the order notification alone).
+export async function autoDispatchToArmada(orderId: number): Promise<string | null> {
   try {
     const db = getDb()
     const claimed = db.prepare(
       "UPDATE orders SET delivery_id = 'reserving' WHERE id = ? AND status = 'confirmed' AND upi_status = 'paid' AND delivery_id IS NULL"
     ).run(orderId)
 
-    if (claimed.changes === 0) return
+    if (claimed.changes === 0) return null
 
     const order = db.prepare(
       `SELECT o.*, u.name_en, u.phone, a.street, a.city, a.area, a.block, a.building
@@ -19,10 +21,10 @@ export async function autoDispatchToArmada(orderId: number): Promise<void> {
        WHERE o.id = ?`
     ).get(orderId) as Record<string, unknown> | undefined
 
-    if (!order) return
+    if (!order) return null
     if (!order.phone) {
       console.warn(`Auto-dispatch: Order ${orderId} has no phone — skipping`)
-      return
+      return null
     }
 
     const defaultBranchKey = (process.env.ARMADA_DEFAULT_BRANCH || 'qurain') as BranchKey
@@ -47,7 +49,7 @@ export async function autoDispatchToArmada(orderId: number): Promise<void> {
 
     if (!delivery) {
       console.warn(`Auto-dispatch: Failed to create Armada delivery for order ${orderId}`)
-      return
+      return null
     }
 
     const branch = getBranches().find((b) => b.key === defaultBranchKey)
@@ -65,14 +67,13 @@ export async function autoDispatchToArmada(orderId: number): Promise<void> {
       )
     }
 
-    void sendWhatsAppNotification(
-      `🚚 تم إرسال الطلب #${orderId} للتوصيل من فرع ${branch?.name || defaultBranchKey}\n` +
+    console.warn(`Auto-dispatch: Order ${orderId} dispatched to Armada (${delivery.id})`)
+
+    return `🚚 تم إرسال الطلب للتوصيل من فرع ${branch?.name || defaultBranchKey}\n` +
       `كود التوصيل: ${delivery.code}\n` +
       `رابط التتبع: ${delivery.trackingLink}`
-    )
-
-    console.warn(`Auto-dispatch: Order ${orderId} dispatched to Armada (${delivery.id})`)
   } catch (err) {
     console.error(`Auto-dispatch failed for order ${orderId}:`, err)
+    return null
   }
 }
