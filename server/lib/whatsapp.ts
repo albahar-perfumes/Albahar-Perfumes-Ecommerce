@@ -1,8 +1,11 @@
-async function sendUltraMsg(message: string): Promise<boolean> {
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function sendUltraMsgOnce(message: string): Promise<{ delivered: boolean; retryable: boolean }> {
   const instance = process.env.ULTRAMSG_INSTANCE
   const token = process.env.ULTRAMSG_TOKEN
   const to = process.env.ULTRAMSG_TO
-  if (!instance || !token || !to) return false
+  // Not configured is a permanent skip, not a failure to retry.
+  if (!instance || !token || !to) return { delivered: false, retryable: false }
   try {
     const res = await fetch(`https://api.ultramsg.com/${instance}/messages/chat`, {
       method: 'POST',
@@ -18,17 +21,17 @@ async function sendUltraMsg(message: string): Promise<boolean> {
     try { json = await res.json() as { status?: string } } catch { /* non-JSON response */ }
     if (res.ok && json.status === 'success') {
       console.info('WhatsApp (UltraMsg) notification sent')
-      return true
+      return { delivered: true, retryable: false }
     }
     console.error('UltraMsg error:', res.status, json)
-    return false
+    return { delivered: false, retryable: true }
   } catch (err) {
     console.error('UltraMsg failed:', err)
-    return false
+    return { delivered: false, retryable: true }
   }
 }
 
-export async function sendCallMeBot(message: string): Promise<void> {
+async function sendCallMeBotOnce(message: string): Promise<{ delivered: boolean; retryable: boolean }> {
   const phone = process.env.WHATSAPP_NOTIFY_NUMBER
   const apikey = process.env.WHATSAPP_CALLMEBOT_APIKEY
   if (!phone || !apikey) {
@@ -38,32 +41,59 @@ export async function sendCallMeBot(message: string): Promise<void> {
       !apikey ? 'WHATSAPP_CALLMEBOT_APIKEY' : null,
       '— check the .env file on the server (docker compose exec app printenv | grep WHATSAPP) and restart with `docker compose up -d` (a plain `restart` does NOT reload changed .env values).',
     )
-    return
+    return { delivered: false, retryable: false }
   }
   try {
     const encoded = encodeURIComponent(message.substring(0, 4000))
     const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${encoded}&apikey=${apikey}`
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) })
     const body = await res.text()
-    if (body.includes('ERROR') || body.includes('invalid') || body.includes('Too many requests')) {
+    // A bad key never heals — retrying would be pointless. Rate limits and
+    // transient errors do heal, so they are marked retryable.
+    if (body.includes('invalid')) {
       console.error('CallMeBot error:', res.status, body)
-    } else {
-      console.info('WhatsApp (CallMeBot) notification sent')
+      return { delivered: false, retryable: false }
     }
+    if (body.includes('ERROR') || body.includes('Too many requests')) {
+      console.error('CallMeBot error:', res.status, body)
+      return { delivered: false, retryable: true }
+    }
+    console.info('WhatsApp (CallMeBot) notification sent')
+    return { delivered: true, retryable: false }
   } catch (err) {
     console.error('CallMeBot failed (network/DNS/timeout) — check the VPS can reach api.callmebot.com:', err)
+    return { delivered: false, retryable: true }
   }
 }
 
-export async function sendWhatsAppNotification(message: string): Promise<void> {
-  try {
-    const sent = await sendUltraMsg(message)
-    if (!sent) {
-      await sendCallMeBot(message)
+export async function sendCallMeBot(message: string): Promise<void> {
+  await sendCallMeBotOnce(message)
+}
+
+// Free-tier WhatsApp APIs throttle bursts: serialize sends (the order
+// notification and the dispatch message fire together on every paid order)
+// and retry transient failures so an order notification can't be silently
+// dropped by the dispatch message racing it.
+let sendChain: Promise<unknown> = Promise.resolve()
+
+async function deliverWithRetry(message: string, attempts = 3): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    const ultra = await sendUltraMsgOnce(message)
+    if (ultra.delivered) return
+    const callme = await sendCallMeBotOnce(message)
+    if (callme.delivered) return
+    if (attempt >= attempts || !(ultra.retryable || callme.retryable)) {
+      console.error(`WhatsApp notification gave up after ${attempt} attempt(s): "${message.substring(0, 80)}…"`)
+      return
     }
-  } catch (err) {
-    console.error('sendWhatsAppNotification failed unexpectedly:', err)
+    await sleep(1500 * attempt)
   }
+}
+
+export function sendWhatsAppNotification(message: string): Promise<void> {
+  const run = sendChain.then(() => deliverWithRetry(message))
+  sendChain = run.catch(() => { /* keep the chain alive for future sends */ })
+  return run
 }
 
 export function checkWhatsAppConfig(): void {
