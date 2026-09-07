@@ -18,7 +18,7 @@ if (SENTRY_DSN) {
     ignoreErrors: [
       /webkit\.messageHandlers/,
       /hxp-chat-suppression/,
-      /Java object is gone/,
+      /invoking postMessage/,
       /__call_labs_unified_bridge/,
     ],
     beforeSend(event) {
