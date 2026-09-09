@@ -31,6 +31,9 @@ let _mockMode: MockMode = 'success'
 export function setMockMode(mode: MockMode) { _mockMode = mode }
 export function getMockMode(): MockMode { return _mockMode }
 
+let _lastUpayChargeBody: Record<string, unknown> | null = null
+export function getLastUpayChargeBody(): Record<string, unknown> | null { return _lastUpayChargeBody }
+
 function setupGlobalMock() {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (input: any, init?: RequestInit): Promise<Response> => {
@@ -39,6 +42,7 @@ function setupGlobalMock() {
       if (_mockMode === 'fail') {
         return new Response(null, { status: 502, statusText: 'Bad Gateway' })
       }
+      try { _lastUpayChargeBody = JSON.parse(String(init?.body)) as Record<string, unknown> } catch { _lastUpayChargeBody = null }
       const body = JSON.stringify({ status: true, data: { link: 'https://sandbox.upayments.com/pay/fake-session-123', session_id: 'sess_fake_123' } })
       return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } })
     }

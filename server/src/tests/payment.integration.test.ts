@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
-import { createFullTestApp, setMockMode, type TestApp } from './helpers.js'
+import { createFullTestApp, setMockMode, getLastUpayChargeBody, type TestApp } from './helpers.js'
 import { createHmac } from 'node:crypto'
 
 function signOrderId(orderId: number): string {
@@ -47,6 +47,17 @@ describe('payment — checkout', () => {
     assert.ok(json.data.url, 'should return payment URL')
     assert.ok(json.data.url.includes('upayments.com'), 'URL should point to upayments')
     assert.ok(json.data.order_id > 0)
+
+    // Regression guard: the gateway line items must carry real product names.
+    // A projection-shape mismatch used to send `name: undefined`, which
+    // JSON-drops the key and makes uPayments reject the whole charge (422).
+    const charge = getLastUpayChargeBody() as { products: Array<{ name: string; quantity: number; price: number }> } | null
+    assert.ok(charge?.products?.length, 'charge body should contain products')
+    const first = charge.products[0]
+    assert.ok(typeof first.name === 'string' && first.name.length > 0 && first.name !== 'undefined',
+      `products[0].name should be a real product name, got ${JSON.stringify(first)}`)
+    assert.strictEqual(first.quantity, 1)
+    assert.ok(first.price > 0)
   })
 
   it('returns 400 for empty items', async () => {

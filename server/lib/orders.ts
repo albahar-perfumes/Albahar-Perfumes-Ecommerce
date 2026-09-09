@@ -2,8 +2,10 @@ import type Database from 'better-sqlite3'
 
 // The one definition of "an order item with display names". Every reader of
 // order items (customer history, admin views, notifications, drafts) crosses
-// this interface instead of hand-writing the joins. The row shape is known at
-// runtime; pass T to get a typed projection without casts.
+// this interface instead of hand-writing the joins. NOTE: T is a promise, not
+// a check — the SQL below is what actually ships, and its aliases are the
+// contract (product_name_en, variant_name_en, ...). New callers must use those
+// names; tsc cannot catch a mismatch.
 export function orderItemsFor<T extends Record<string, unknown> = Record<string, unknown> & { order_id: number }>(
   db: Database.Database,
   orderIds: number[],

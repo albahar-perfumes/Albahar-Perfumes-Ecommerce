@@ -131,14 +131,14 @@ router.post('/checkout', async (req, res) => {
   }
 
   const orderItems = orderItemsFor<{
-    name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null; quantity: number; unit_price: number
+    product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null; quantity: number; unit_price: number
   }>(db, [orderId])
 
   const useAr = userLocale === 'ar'
   // Gateway line items are self-describing: the variant size rides along with
   // the product name.
   const lineName = (i: typeof orderItems[number]) => {
-    const name = useAr ? i.name_ar : i.name_en
+    const name = useAr ? i.product_name_ar : i.product_name_en
     const variant = useAr ? i.variant_name_ar : i.variant_name_en
     return variant ? `${name} (${variant})` : name
   }
