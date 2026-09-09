@@ -60,6 +60,27 @@ describe('payment — checkout', () => {
     assert.ok(first.price > 0)
   })
 
+  it('returns order items with real product names for the review popup', async () => {
+    const res = await app.fetch('/api/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ items: [{ product_id: 1, variant_id: 1, quantity: 1 }], address_id: 1 })
+    })
+    const json = await res.json() as any
+    assert.ok(json.ok)
+    // Mirror the post-payment state: handlePaymentSuccess sets status='confirmed',
+    // and the order-items endpoint only serves confirmed orders.
+    app.db.prepare("UPDATE orders SET status = 'confirmed' WHERE id = ?").run(json.data.order_id)
+    const sig = signOrderId(json.data.order_id)
+    const itemsRes = await app.fetch(`/api/payment/order-items?order_id=${json.data.order_id}&sig=${sig}`)
+    assert.strictEqual(itemsRes.status, 200)
+    const data = await itemsRes.json() as any
+    const item = data.data.items[0]
+    assert.ok(typeof item.name_en === 'string' && item.name_en.length > 0 && item.name_en !== 'undefined',
+      `items[0].name_en should be a real product name, got ${JSON.stringify(item)}`)
+    assert.ok(typeof item.name_ar === 'string' && item.name_ar.length > 0)
+  })
+
   it('returns 400 for empty items', async () => {
     const res = await app.fetch('/api/checkout', {
       method: 'POST',

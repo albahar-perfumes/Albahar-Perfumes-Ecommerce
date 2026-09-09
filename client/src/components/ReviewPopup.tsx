@@ -12,6 +12,8 @@ interface OrderItem {
   quantity: number
   name_en: string
   name_ar: string
+  variant_name_en: string | null
+  variant_name_ar: string | null
 }
 
 interface ReviewPopupProps {
@@ -72,7 +74,8 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const item = items[currentIdx]
   if (!item) return null
 
-  const productName = locale === 'ar' ? item.name_ar : item.name_en
+  const variant = locale === 'ar' ? item.variant_name_ar : item.variant_name_en
+  const productName = [locale === 'ar' ? item.name_ar : item.name_en, variant].filter(Boolean).join(' — ')
   const isLast = currentIdx === items.length - 1
   const allSubmitted = submitted.size >= items.length
 
