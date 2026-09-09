@@ -81,7 +81,7 @@ export function HomePage() {
             <p className="animate-hero-reveal [animation-delay:0.12s] font-body text-white/80 text-sm md:text-lg leading-relaxed mb-6 md:mb-10 max-w-xl mx-auto">{i18n.t('Authentic oud, bakhoor and perfume oils, crafted in Kuwait')}</p>
             <div className="animate-hero-reveal [animation-delay:0.24s]">
               <Link
-                to="/products"
+                to="/products?category_slug=perfumes"
                 className="bg-[var(--color-primary-button)] text-white px-6 py-2 md:px-8 md:py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block text-sm md:text-base"
               >
                 {i18n.t('Shop Now')}
