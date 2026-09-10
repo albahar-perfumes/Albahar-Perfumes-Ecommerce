@@ -21,7 +21,8 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Search           | SQLite FTS5 (full-text search, Arabic + English)               |
 | Payments         | uPayments (KNET, Visa, Mastercard, Apple Pay, Google Pay)      |
 | Delivery         | Armada Delivery API v2                                         |
-| Notifications    | CallMeBot (WhatsApp)                                           |
+| Notifications    | WhatsApp — UltraMsg (primary) + CallMeBot (fallback), retries  |
+| Analytics        | GA4, Microsoft Clarity, Meta Pixel (injected at build)         |
 | CDN / Security   | Cloudflare (proxy, DDoS, SSL)                                  |
 | Error Tracking   | Sentry (client + server)                                       |
 | Containerisation | Docker + Docker Compose                                        |
@@ -33,18 +34,19 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 
 - Bilingual storefront — full Arabic (RTL) and English (LTR) support with instant toggle
 - Product catalog with categories, filters, FTS5 search in both languages
+- Size variants for perfume oils (15/30/60/120/200 ml) with an automatic price ladder and per-size stock ledger
 - Shopping cart with coupon/discount code support
 - Single-page checkout with uPayments hosted gateway
-- Order management with real-time delivery dispatch via Armada (3 Kuwait branches)
+- Order management with real-time delivery dispatch via Armada (3 Kuwait branches) and live per-order fee estimates
 - Customer accounts — order history, saved addresses
 - Product reviews and ratings
 - Admin CMS dashboard — products, orders, coupons, categories, users, reviews
 - B2B wholesale system with draft orders and Net 30/60 payment terms
 - Instagram feed integration (admin-managed, locally cached thumbnails)
-- WhatsApp notifications for new orders and contact form submissions via CallMeBot
+- One WhatsApp message per paid order to the store owner — customer details, total, products, address, plus Armada dispatch code and tracking link (UltraMsg with CallMeBot fallback, serialized sends with retry)
 - Contact Us page and Complaints page routing to WhatsApp
 - NDA request form
-- Sentry error monitoring on both client and server
+- Sentry error monitoring on both client and server (with in-app-browser noise filters)
 
 ---
 
@@ -55,18 +57,18 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 ├── client/                  # React + Vite frontend
 │   ├── src/
 │   │   ├── components/      # Shared UI components
-│   │   ├── contexts/        # React contexts (Auth, Cart, Locale)
+│   │   ├── contexts/        # React contexts (Auth, Cart, Locale, Theme)
+│   │   ├── i18n/            # LinguiJS translation catalogs (ar/, en/)
 │   │   ├── lib/             # API client, types, utilities
-│   │   ├── locales/         # LinguiJS translation catalogs (ar, en)
 │   │   └── pages/           # Page components + admin pages
 │   └── vite.config.ts
 ├── server/                  # Express backend
-│   ├── src/
-│   │   ├── db/              # SQLite schema, migrations, seed
-│   │   ├── lib/             # Shared libs (Armada, WhatsApp, order logic)
-│   │   ├── middleware/       # Auth middleware
-│   │   └── routes/          # API route handlers
-│   └── package.json
+│   ├── db/                  # SQLite schema, migrations, seed, variant policy
+│   ├── lib/                 # Shared libs (Armada, WhatsApp, order logic)
+│   ├── middleware/          # Auth middleware
+│   ├── routes/              # API route handlers (incl. payments/, admin/)
+│   ├── src/                 # Entry point (instrument.ts, index.ts) + tests/
+│   └── public/              # Served images
 ├── data/                    # SQLite database files (gitignored)
 ├── docker-compose.yml
 ├── Dockerfile
@@ -173,20 +175,30 @@ Copy `.env.example` to `.env` and fill in all values before running.
 | `ADMIN_PASSWORD`            | Admin account password — used on first DB seed only                                         |
 | `ALLOWED_ORIGIN`            | CORS allowed origin (`http://localhost:5173` in dev, `https://albaharperfumes.com` in prod) |
 | `SERVER_URL`                | Public server URL used for payment callback URLs                                            |
-| `DELIVERY_FEE`              | Delivery fee amount in KWD (server-side)                                                    |
+| `DELIVERY_FEE`              | Fallback flat fee in KWD, used only if the Armada live estimate fails (must match `VITE_DELIVERY_FEE`) |
 | `VITE_DELIVERY_FEE`         | Delivery fee amount in KWD (client-side, must match `DELIVERY_FEE`)                         |
+| `ARMADA_ESTIMATE_BUFFER_FILS` | Safety buffer (fils) added to area-centroid fee estimates; default 250                    |
 | `VITE_WHATSAPP_NUMBER`      | WhatsApp business number shown to customers (with country code, no +)                       |
+| `ULTRAMSG_INSTANCE`         | UltraMsg instance ID — primary WhatsApp provider                                            |
+| `ULTRAMSG_TOKEN`            | UltraMsg API token                                                                          |
+| `ULTRAMSG_TO`               | Store owner's number for WhatsApp order notifications                                       |
+| `WHATSAPP_NOTIFY_NUMBER`    | Store owner phone number for CallMeBot fallback notifications                               |
+| `WHATSAPP_CALLMEBOT_APIKEY` | CallMeBot API key (fallback provider) — see setup instructions below                        |
 | `UPAYMENTS_API_KEY`         | uPayments API key from merchant dashboard                                                   |
+| `UPAYMENTS_SECRET`          | uPayments HMAC secret for webhook signature verification                                    |
 | `UPAYMENTS_ENVIRONMENT`     | `production` for live, `sandbox` for testing                                                |
-| `WHATSAPP_NOTIFY_NUMBER`    | Store owner phone number for order/contact notifications (Kuwait format)                    |
-| `WHATSAPP_CALLMEBOT_APIKEY` | CallMeBot API key — see setup instructions below                                            |
 | `ARMADA_API_KEY`            | Armada delivery API key (starts with `main_`)                                               |
 | `ARMADA_API_SECRET`         | Armada delivery API secret (UUID format)                                                    |
 | `ARMADA_WEBHOOK_URL`        | Armada webhook callback URL (`https://albaharperfumes.com/api/delivery/webhook`)            |
 | `ARMADA_BRANCH_FAHAD`       | Armada branch ID for Fahad Al Ahmad location                                                |
 | `ARMADA_BRANCH_QURAIN`      | Armada branch ID for Qurain location                                                        |
 | `ARMADA_BRANCH_BNEID`       | Armada branch ID for Bneid Al Qar location                                                  |
-| `SENTRY_DSN`                | Sentry DSN for error tracking                                                               |
+| `SENTRY_DSN`                | Sentry DSN for server error tracking                                                        |
+| `VITE_SENTRY_DSN`           | Sentry DSN for client error tracking                                                        |
+| `SENTRY_AUTH_TOKEN`         | Optional — Sentry auth token for uploading sourcemaps at build time                         |
+| `VITE_GA4_ID`               | Google Analytics 4 measurement ID (injected at build)                                       |
+| `VITE_CLARITY_ID`           | Microsoft Clarity project ID (injected at build)                                            |
+| `VITE_META_PIXEL_ID`        | Meta (Facebook) Pixel ID (injected at build)                                                |
 
 ---
 
@@ -225,13 +237,25 @@ npm run dev   # fresh DB will be created and seeded automatically
 5. After deployment, paste `https://albaharperfumes.com/api/delivery/webhook` into the webhook URL field and enable all 5 events (Accepted, En_route, Completed, Failed, Canceled)
 6. Top up the Armada wallet before going live — delivery fees are charged per completed delivery
 
-### CallMeBot (WhatsApp notifications)
+### WhatsApp notifications (UltraMsg primary, CallMeBot fallback)
+
+The store owner gets **one WhatsApp message per paid order** containing the customer name, email, total, products, address, and the Armada dispatch code + tracking link. Contact form submissions and delivery status changes also send messages. Sends are serialized with automatic retries on transient failures; if both providers fail, the error is logged (visible in `docker compose logs app`).
+
+**UltraMsg (recommended primary):**
+
+1. Create an account at [ultramsg.com](https://ultramsg.com) and a WhatsApp instance
+2. Scan the QR code with the store owner's WhatsApp
+3. Set `ULTRAMSG_INSTANCE`, `ULTRAMSG_TOKEN`, and `ULTRAMSG_TO`
+
+**CallMeBot (fallback):**
 
 1. Save `+** *** ** ** **` as a contact on the store owner's WhatsApp
 2. Send the message: `I allow callmebot to send me messages`
 3. You will receive an API key within 2 minutes
 4. Set `WHATSAPP_NOTIFY_NUMBER` to the store owner's number (country code + number, no `+` or spaces)
 5. Set `WHATSAPP_CALLMEBOT_APIKEY` to the received key
+
+Both providers are optional; configure at least one. If UltraMsg is configured it takes priority, with CallMeBot as automatic fallback.
 
 ### Sentry (error tracking)
 
@@ -290,7 +314,7 @@ docker compose logs -f
 
 | Branch | Purpose                                                          |
 | ------ | ---------------------------------------------------------------- |
-| `main` | Production — auto-deployed to VPS                                |
+| `main` | Production — deployed to the VPS with `git pull` + `docker compose up -d --build` |
 | `dev`  | Development / staging — test changes here before merging to main |
 
 Workflow: feature branch → merge to `dev` → test → merge `dev` into `main` → deploy.
@@ -314,8 +338,11 @@ All API responses follow this shape:
 | GET    | `/api/categories`        | None     | List categories                    |
 | POST   | `/api/checkout`          | Customer | Create order + payment URL         |
 | GET    | `/api/payment/return`    | None     | uPayments redirect handler         |
+| GET    | `/api/payment/status`    | Signed   | Payment status poll (return page)  |
+| GET    | `/api/payment/order-items` | Signed | Order items for post-payment review popup |
 | POST   | `/api/payment/webhook`   | None     | uPayments webhook                  |
 | POST   | `/api/payment/refund`    | Admin    | Refund an order                    |
+| POST   | `/api/delivery/estimate` | None     | Armada fee estimate for an address |
 | POST   | `/api/delivery/dispatch` | Admin    | Dispatch Armada delivery           |
 | POST   | `/api/delivery/webhook`  | None     | Armada webhook                     |
 | POST   | `/api/contact`           | None     | Contact form submission            |
@@ -328,7 +355,7 @@ All API responses follow this shape:
 
 The app supports Arabic and English with full RTL layout for Arabic.
 
-Translation files are in `client/src/locales/`:
+Translation files are in `client/src/i18n/`:
 
 - `ar/messages.po` — Arabic translations
 - `en/messages.po` — English translations
