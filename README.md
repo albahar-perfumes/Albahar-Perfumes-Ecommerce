@@ -18,7 +18,8 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Frontend         | React 18, TypeScript, Vite, TailwindCSS, LinguiJS (AR/EN i18n) |
 | Backend          | Node.js, Express, TypeScript                                   |
 | Database         | SQLite via better-sqlite3                                      |
-| Search           | SQLite FTS5 (full-text search, Arabic + English)               |
+| Search           | Elasticsearch 8 (product search + suggestions, graceful fallback) + SQLite FTS5 |
+| Email            | Resend (password-reset emails)                                 |
 | Payments         | uPayments (KNET, Visa, Mastercard, Apple Pay, Google Pay)      |
 | Delivery         | Armada Delivery API v2                                         |
 | Notifications    | WhatsApp — UltraMsg (primary) + CallMeBot (fallback), retries  |
@@ -105,7 +106,7 @@ npm install --prefix server
 **3. Configure environment variables**
 
 ```bash
-cp .env
+cp .env.example .env
 # Edit .env with your values — see Environment Variables section below
 ```
 
@@ -128,15 +129,16 @@ The database is created automatically on first run at `data/store.db`. Migration
 
 ### Root
 
-| Script                 | Description                                      |
-| ---------------------- | ------------------------------------------------ |
-| `npm run dev`          | Start both client and server in development mode |
-| `npm run build`        | Build client for production                      |
-| `npm run typecheck`    | Run TypeScript checks on both client and server  |
-| `npm run test`         | Run full test suite (client + server)            |
-| `npm run lint`         | Lint both client and server                      |
-| `npm run i18n:extract` | Extract translation strings from source          |
-| `npm run i18n:compile` | Compile translation catalogs                     |
+| Script                 | Description                                                        |
+| ---------------------- | ------------------------------------------------------------------ |
+| `npm run dev`          | Start both client and server in development mode                   |
+| `npm run start`        | Start compiled production server                                   |
+| `npm run build`        | Compile i18n catalogs, build client and server for production      |
+| `npm run typecheck`    | Run TypeScript checks on both client and server                    |
+| `npm run test`         | Run full test suite (client + server)                              |
+| `npm run lint`         | Lint both client and server                                        |
+| `npm run i18n:extract` | Extract translation strings from source                            |
+| `npm run i18n:compile` | Compile translation catalogs                                       |
 
 ### Client (`cd client`)
 
@@ -196,6 +198,8 @@ Copy `.env.example` to `.env` and fill in all values before running.
 | `SENTRY_DSN`                | Sentry DSN for server error tracking                                                        |
 | `VITE_SENTRY_DSN`           | Sentry DSN for client error tracking                                                        |
 | `SENTRY_AUTH_TOKEN`         | Optional — Sentry auth token for uploading sourcemaps at build time                         |
+| `ELASTICSEARCH_URL`         | Elasticsearch endpoint — set automatically by docker-compose in production (`http://elasticsearch:9200`); leave unset in dev to use FTS5 only |
+| `RESEND_API_KEY`            | Resend API key for password-reset emails (email disabled if unset)                          |
 | `VITE_GA4_ID`               | Google Analytics 4 measurement ID (injected at build)                                       |
 | `VITE_CLARITY_ID`           | Microsoft Clarity project ID (injected at build)                                            |
 | `VITE_META_PIXEL_ID`        | Meta (Facebook) Pixel ID (injected at build)                                                |
@@ -257,16 +261,22 @@ The store owner gets **one WhatsApp message per paid order** containing the cust
 
 Both providers are optional; configure at least one. If UltraMsg is configured it takes priority, with CallMeBot as automatic fallback.
 
+### Resend (transactional email)
+
+1. Create an account at [resend.com](https://resend.com) and verify the sending domain (`albaharperfumes.com`)
+2. Create an API key and set `RESEND_API_KEY` in `.env`
+3. Used for password-reset emails; if unset, email sending is disabled with a console warning
+
 ### Sentry (error tracking)
 
 1. Create a project at [sentry.io](https://sentry.io) (free tier: 5,000 events/month)
-2. Copy the DSN and set as `SENTRY_DSN` in `.env`
+2. Set `SENTRY_DSN` (server) and `VITE_SENTRY_DSN` (client) in `.env`
 
 ---
 
 ## Production Deployment
 
-The app runs as a single Docker container behind Nginx with Cloudflare in front.
+The app runs as two Docker containers via Compose — `app` (Node API + built client) and `elasticsearch` (product search) — behind Nginx with Cloudflare in front.
 
 **Requirements:**
 
@@ -387,12 +397,15 @@ npm run test --prefix server
 
 Server tests use in-memory SQLite (`:memory:`) — they never touch the real database.
 
+Note: the production Docker build compiles the client with `tsc -b`, which also typechecks test fixtures. A local `tsc --noEmit` in `client/` does not — always let the client build (or `npm run typecheck --prefix client` with `tsc -b`) verify test files before shipping.
+
 ---
 
 ## Pre-Launch Checklist
 
 - [ ] `TOKEN_SECRET` set to a strong random value (`openssl rand -hex 32`)
 - [ ] `UPAYMENTS_API_KEY` set to production key
+- [ ] `UPAYMENTS_SECRET` set (webhook signature verification)
 - [ ] `UPAYMENTS_ENVIRONMENT=production`
 - [ ] `SERVER_URL=https://albaharperfumes.com`
 - [ ] `ALLOWED_ORIGIN=https://albaharperfumes.com`
