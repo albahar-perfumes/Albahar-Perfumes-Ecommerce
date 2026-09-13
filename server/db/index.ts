@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils } from './variant-policy.js'
+import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 const DB_PATH = process.env.DATABASE_PATH
@@ -318,6 +318,15 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
     run(db) {
       restoreMuskOilsFromPerfumeOils(db)
       ensurePerfumeOilsCatalogue(db)
+    },
+  },
+  {
+    // Incense is sold as single 12gm items: drop every piece-count ladder in
+    // the incense category (order-referenced variants survive) and normalize
+    // volumes to '12gm'. Price-preserving — see simplifyIncenseCatalogue.
+    name: '2026-09-14-simplify-incense',
+    run(db) {
+      simplifyIncenseCatalogue(db)
     },
   },
 ]

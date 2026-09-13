@@ -4,7 +4,7 @@ import Database from 'better-sqlite3'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils } from '../../db/variant-policy.js'
+import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from '../../db/variant-policy.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -125,4 +125,69 @@ describe('variant-policy — corrective convergence', () => {
   })
 
   after(() => { /* in-memory DBs are closed per test */ })
+})
+
+describe('variant-policy — incense simplification', () => {
+  // Incense with a piece ladder (1/3/5/10), a plain incense product, and an
+  // unrelated category whose products must be left untouched.
+  function buildIncenseState(): Database.Database {
+    const db = buildDb()
+    db.prepare("INSERT INTO categories (id, name_ar, name_en, slug) VALUES (3, 'بخور', 'Incense', 'incense')").run()
+    db.prepare("INSERT INTO categories (id, name_ar, name_en, slug) VALUES (1, 'عود', 'Oud Oils', 'oud-oils')").run()
+    insertProduct(db, 40, 'CHAAR-ROYAL', 25, 3, 'per piece')
+    insertProduct(db, 71, 'BAK-JHURAH', 13, 3, 'per piece')
+    insertProduct(db, 51, 'BAK-SUMBAWA', 18, 3, 'per piece')
+    insertProduct(db, 2, 'AB-OUD-3', 45, 1, '3ml')
+    // CHAAR-ROYAL: customers pay 22 for one piece, not the product's 25.
+    db.prepare("INSERT INTO product_variants (id, product_id, name_ar, name_en, price, stock, sku) VALUES (1, 40, '1 قطعة', '1 piece', 22, 50, 'CHAAR-R-1')").run()
+    db.prepare("INSERT INTO product_variants (id, product_id, name_ar, name_en, price, stock, sku) VALUES (2, 40, '3 قطع', '3 pieces', 71, 50, 'CHAAR-R-3')").run()
+    // JHUR: entry price 8 on the variant, product says 13.
+    db.prepare("INSERT INTO product_variants (id, product_id, name_ar, name_en, price, stock, sku) VALUES (3, 71, '1 قطعة', '1 piece', 8, 50, 'JHUR-1')").run()
+    return db
+  }
+
+  it('incense: all volumes become 12gm, ladders removed, prices preserved at the paid entry price', () => {
+    const db = buildIncenseState()
+    simplifyIncenseCatalogue(db)
+
+    const prods = db.prepare('SELECT id, price, volume FROM products WHERE category_id = 3 ORDER BY id').all() as Array<{ id: number; price: number; volume: string }>
+    assert.deepStrictEqual(prods.map((p) => p.volume), ['12gm', '12gm', '12gm'], 'every incense product shows 12gm')
+    const chaar = prods.find((p) => p.id === 40)!
+    assert.strictEqual(chaar.price, 22, 'product price becomes the price customers actually paid (1 piece)')
+    const jhur = prods.find((p) => p.id === 71)!
+    assert.strictEqual(jhur.price, 8, 'entry price preserved even when it differs a lot from product price')
+    assert.strictEqual((db.prepare('SELECT COUNT(*) n FROM product_variants WHERE product_id IN (40,71,51)').get() as { n: number }).n, 0, 'piece ladders gone')
+    const oud = db.prepare('SELECT volume, price FROM products WHERE id = 2').get() as { volume: string; price: number }
+    assert.strictEqual(oud.volume, '3ml', 'non-incense products untouched')
+    db.close()
+  })
+
+  it('never deletes an incense variant an order references', () => {
+    const db = buildIncenseState()
+    db.prepare("INSERT INTO users (id, email, password_hash, name_ar, name_en, role) VALUES (1, 'c@t.com', 'x', 'عميل', 'Customer', 'customer')").run()
+    db.prepare("INSERT INTO orders (id, user_id, total) VALUES (1, 1, 71)").run()
+    db.prepare('INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (1, 40, 2, 1, 71)').run()
+
+    simplifyIncenseCatalogue(db)
+
+    assert.ok(db.prepare('SELECT 1 FROM product_variants WHERE id = 2').get(), 'ordered 3-pieces variant kept for order history')
+    assert.ok(!db.prepare('SELECT 1 FROM product_variants WHERE id = 1').get(), 'unreferenced variants removed')
+    db.close()
+  })
+
+  it('idempotent — rerunning changes nothing', () => {
+    const db = buildIncenseState()
+    simplifyIncenseCatalogue(db)
+    const before = {
+      products: db.prepare('SELECT id, price, volume FROM products ORDER BY id').all(),
+      variants: db.prepare('SELECT id FROM product_variants ORDER BY id').all(),
+    }
+    simplifyIncenseCatalogue(db)
+    const after = {
+      products: db.prepare('SELECT id, price, volume FROM products ORDER BY id').all(),
+      variants: db.prepare('SELECT id FROM product_variants ORDER BY id').all(),
+    }
+    assert.deepStrictEqual(after, before, 'second run must be a no-op')
+    db.close()
+  })
 })

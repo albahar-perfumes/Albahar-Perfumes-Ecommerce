@@ -102,3 +102,29 @@ export function restoreMuskOilsFromPerfumeOils(db: Database.Database): void {
     db.prepare('DELETE FROM categories WHERE id = ?').run(perfumeOils.id)
   }
 }
+
+// Incense is sold as single 12gm items — no piece-count ladder. Every product
+// in the `incense` category gets volume '12gm'; its piece variants are deleted
+// (except any an order references). Price-preserving: a product that carried a
+// ladder keeps the price its customers actually paid (the '1 piece' variant
+// price), since the product price may have drifted from it.
+export function simplifyIncenseCatalogue(db: Database.Database): void {
+  const cat = db.prepare("SELECT id FROM categories WHERE slug = 'incense'").get() as { id: number } | undefined
+  if (!cat) return
+
+  db.prepare(
+    `UPDATE products SET price = COALESCE((
+       SELECT v.price FROM product_variants v
+       WHERE v.product_id = products.id AND v.name_en = '1 piece' LIMIT 1
+     ), price)
+     WHERE category_id = ?`
+  ).run(cat.id)
+
+  db.prepare("UPDATE products SET volume = '12gm' WHERE category_id = ?").run(cat.id)
+
+  db.prepare(`
+    DELETE FROM product_variants
+    WHERE product_id IN (SELECT id FROM products WHERE category_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.variant_id = product_variants.id)
+  `).run(cat.id)
+}
