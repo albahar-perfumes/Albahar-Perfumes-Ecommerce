@@ -103,11 +103,14 @@ export function restoreMuskOilsFromPerfumeOils(db: Database.Database): void {
   }
 }
 
-// Incense is sold as single 12gm items — no piece-count ladder. Every product
-// in the `incense` category gets volume '12gm'; its piece variants are deleted
-// (except any an order references). Price-preserving: a product that carried a
-// ladder keeps the price its customers actually paid (the '1 piece' variant
-// price), since the product price may have drifted from it.
+// Incense is sold as single 12gm items — no piece-count ladder, no size
+// picker on the product page. Every product in the `incense` category gets
+// volume '12gm' and all of its variants are deleted. Historical orders that
+// reference an incense variant keep their items (product, price, quantity) —
+// the variant_id is repointed to NULL so only the '1 piece' label is dropped.
+// Price-preserving: a product that carried a ladder keeps the price its
+// customers actually paid (the '1 piece' variant price), since the product
+// price may have drifted from it.
 export function simplifyIncenseCatalogue(db: Database.Database): void {
   const cat = db.prepare("SELECT id FROM categories WHERE slug = 'incense'").get() as { id: number } | undefined
   if (!cat) return
@@ -123,8 +126,11 @@ export function simplifyIncenseCatalogue(db: Database.Database): void {
   db.prepare("UPDATE products SET volume = '12gm' WHERE category_id = ?").run(cat.id)
 
   db.prepare(`
-    DELETE FROM product_variants
-    WHERE product_id IN (SELECT id FROM products WHERE category_id = ?)
-      AND NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.variant_id = product_variants.id)
+    UPDATE order_items SET variant_id = NULL
+    WHERE variant_id IN (SELECT v.id FROM product_variants v
+                         JOIN products p ON p.id = v.product_id
+                         WHERE p.category_id = ?)
   `).run(cat.id)
+
+  db.prepare('DELETE FROM product_variants WHERE product_id IN (SELECT id FROM products WHERE category_id = ?)').run(cat.id)
 }

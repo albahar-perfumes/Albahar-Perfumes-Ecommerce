@@ -162,7 +162,7 @@ describe('variant-policy — incense simplification', () => {
     db.close()
   })
 
-  it('never deletes an incense variant an order references', () => {
+  it('order references are repointed to NULL — history keeps the item, the picker disappears', () => {
     const db = buildIncenseState()
     db.prepare("INSERT INTO users (id, email, password_hash, name_ar, name_en, role) VALUES (1, 'c@t.com', 'x', 'عميل', 'Customer', 'customer')").run()
     db.prepare("INSERT INTO orders (id, user_id, total) VALUES (1, 1, 71)").run()
@@ -170,8 +170,12 @@ describe('variant-policy — incense simplification', () => {
 
     simplifyIncenseCatalogue(db)
 
-    assert.ok(db.prepare('SELECT 1 FROM product_variants WHERE id = 2').get(), 'ordered 3-pieces variant kept for order history')
-    assert.ok(!db.prepare('SELECT 1 FROM product_variants WHERE id = 1').get(), 'unreferenced variants removed')
+    assert.strictEqual((db.prepare('SELECT COUNT(*) n FROM product_variants WHERE product_id IN (40,71,51)').get() as { n: number }).n, 0, 'every incense variant removed, including order-referenced ones')
+    const item = db.prepare('SELECT product_id, variant_id, quantity, unit_price FROM order_items WHERE order_id = 1').get() as { product_id: number; variant_id: number | null; quantity: number; unit_price: number }
+    assert.strictEqual(item.product_id, 40, 'order item keeps the product')
+    assert.strictEqual(item.variant_id, null, 'variant label dropped')
+    assert.strictEqual(item.quantity, 1)
+    assert.strictEqual(item.unit_price, 71, 'billed price intact')
     db.close()
   })
 
