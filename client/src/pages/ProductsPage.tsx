@@ -230,7 +230,18 @@ export function ProductsPage() {
         </aside>
 
         <div className="flex-1">
-          <PageState loading={loading} error={error} empty={!loading && !error && products.length === 0} emptyMessage={i18n.t('No products found')}>
+          {loading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6" aria-hidden="true">
+              {Array.from({ length: PAGE_SIZE }).map((_, i) => (
+                <div key={i} className="bg-surface rounded-md p-3 sm:p-5 border border-border">
+                  <div className="aspect-[3/4] rounded mb-2 animate-pulse bg-border/60" />
+                  <div className="h-4 rounded animate-pulse bg-border/60 mb-1" />
+                  <div className="h-4 w-1/3 rounded animate-pulse bg-border/60" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <PageState error={error} empty={products.length === 0} emptyMessage={i18n.t('No products found')}>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
               {(products ?? []).slice(0, displayCount).map((product) => (
                 <ProductCard key={product.id} product={product} />
@@ -247,7 +258,8 @@ export function ProductsPage() {
                 </button>
               </div>
             )}
-          </PageState>
+            </PageState>
+          )}
         </div>
       </div>
     </div>
