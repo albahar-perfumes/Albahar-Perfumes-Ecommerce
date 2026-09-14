@@ -26,7 +26,7 @@ test.describe('Phase 3 — E2E', () => {
       await page.goto('/reset-password')
       await page.waitForLoadState('networkidle')
 
-      const invalidMsg = page.getByText(/Invalid Link|غير صالح/)
+      const invalidMsg = page.getByText(/Invalid Link|غير صالح/).first()
       await expect(invalidMsg).toBeVisible({ timeout: 5000 })
     })
 
@@ -45,7 +45,10 @@ test.describe('Phase 3 — E2E', () => {
   test.describe('CI verification', () => {
     test('workflow file exists', async () => {
       const fs = await import('fs')
-      const exists = fs.existsSync('.github/workflows/ci.yml')
+      const { fileURLToPath } = await import('url')
+      const { dirname, resolve } = await import('path')
+      const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+      const exists = fs.existsSync(resolve(repoRoot, '.github/workflows/ci.yml'))
       expect(exists).toBe(true)
     })
   })
