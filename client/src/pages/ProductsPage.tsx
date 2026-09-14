@@ -195,7 +195,7 @@ export function ProductsPage() {
                 placeholder={i18n.t('Min')}
                 value={minPrice}
                 onChange={(e) => updateFilter('min_price', e.target.value)}
-                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-sm focus:outline-none focus:border-primary"
+                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-base focus:outline-none focus:border-primary"
               />
               <span className="text-ink-dim">—</span>
               <input
@@ -204,7 +204,7 @@ export function ProductsPage() {
                 placeholder={i18n.t('Max')}
                 value={maxPrice}
                 onChange={(e) => updateFilter('max_price', e.target.value)}
-                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-sm focus:outline-none focus:border-primary"
+                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-base focus:outline-none focus:border-primary"
               />
             </div>
           </div>
