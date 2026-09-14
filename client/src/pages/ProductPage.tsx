@@ -313,9 +313,9 @@ export function ProductPage() {
           <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
             <p className="text-primary font-bold text-lg shrink-0 min-w-[80px]">{formatKWD(displayPrice)}</p>
             <div className="flex items-center border border-border rounded-lg overflow-hidden">
-              <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="px-2 py-2 text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
-              <span className="px-2 py-2 min-w-[32px] text-center font-medium text-sm">{quantity}</span>
-              <button type="button" onClick={() => setQuantity(q => q + 1)} className="px-2 py-2 text-sm hover:bg-surface transition-colors" disabled={maxQuantity != null && quantity >= maxQuantity} aria-label={i18n.t('Increase quantity')}>+</button>
+              <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
+              <span className="px-1 min-w-[32px] text-center font-medium text-sm">{quantity}</span>
+              <button type="button" onClick={() => setQuantity(q => q + 1)} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" disabled={maxQuantity != null && quantity >= maxQuantity} aria-label={i18n.t('Increase quantity')}>+</button>
             </div>
             <Button type="button" onClick={handleAddToCart} className={`flex-1 ${justAdded ? '!bg-success !text-white border-success animate-cart-bounce' : ''}`}>
               {justAdded ? i18n.t('Added!') : i18n.t('Add to Cart')}

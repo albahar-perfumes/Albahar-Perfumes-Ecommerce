@@ -85,7 +85,7 @@ export function LoginPage() {
             </button>
           </div>
           <div className="flex justify-end mt-1">
-            <Link to="/forgot-password" className="text-xs text-primary hover:underline">
+            <Link to="/forgot-password" className="inline-block py-2 text-xs text-primary hover:underline">
               {i18n.t('Forgot password?')}
             </Link>
           </div>

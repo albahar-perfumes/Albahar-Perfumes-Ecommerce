@@ -43,7 +43,9 @@ export function CartPage() {
               <ProductImage images={item.product.images} alt={locale === 'ar' ? item.product.name_ar : item.product.name_en} />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold break-words line-clamp-1 text-sm">{locale === 'ar' ? item.product.name_ar : item.product.name_en}</h3>
+              <Link to={`/products/${item.product.slug}`} className="font-semibold break-words line-clamp-1 text-sm hover:text-primary">
+                {locale === 'ar' ? item.product.name_ar : item.product.name_en}
+              </Link>
               {item.variant && (
                 <p className="text-xs text-ink-dim">{locale === 'ar' ? item.variant.name_ar : item.variant.name_en}</p>
               )}
@@ -55,7 +57,7 @@ export function CartPage() {
               <button
                 type="button"
                 onClick={() => updateQuantity(item.product.id, item.variant?.id, item.quantity - 1)}
-                className={`w-7 h-7 border rounded text-sm ${item.quantity <= 1 ? 'opacity-30 cursor-not-allowed' : ''}`}
+                className={`w-9 h-9 inline-flex items-center justify-center border rounded text-sm ${item.quantity <= 1 ? 'opacity-30 cursor-not-allowed' : ''}`}
                 disabled={item.quantity <= 1}
                 aria-label={i18n.t('Decrease quantity')}
               >
@@ -65,7 +67,7 @@ export function CartPage() {
               <button
                 type="button"
                 onClick={() => updateQuantity(item.product.id, item.variant?.id, item.quantity + 1)}
-                className="w-7 h-7 border rounded text-sm"
+                className="w-9 h-9 inline-flex items-center justify-center border rounded text-sm"
                 aria-label={i18n.t('Increase quantity')}
               >
                 +
@@ -74,7 +76,7 @@ export function CartPage() {
             <button
               type="button"
               onClick={() => removeItem(item.product.id, item.variant?.id)}
-              className="text-destructive hover:text-destructive/80 text-sm shrink-0"
+              className="w-9 h-9 inline-flex items-center justify-center text-destructive hover:text-destructive/80 text-sm shrink-0"
               aria-label={i18n.t('Remove')}
             >
               ✕

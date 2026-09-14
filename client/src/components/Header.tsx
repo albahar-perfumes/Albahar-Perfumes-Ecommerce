@@ -216,15 +216,15 @@ export function Header() {
         </nav>
 
         <div className="flex md:hidden items-center gap-2 ltr:ml-auto rtl:mr-auto">
-          <Link to="/cart" className="relative" aria-label={i18n.t('Cart')}>
+          <Link to="/cart" className="relative inline-flex items-center justify-center w-10 h-10 -m-1" aria-label={i18n.t('Cart')}>
             <CartIcon />
             {itemCount > 0 && (
-              <span key={itemCount} className="absolute -top-[0.3rem] ltr:-right-2.5 rtl:-left-2.5 bg-primary text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold leading-none animate-badge-pop">
+              <span key={itemCount} className="absolute top-1 ltr:right-1 rtl:left-1 bg-primary text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold leading-none animate-badge-pop">
                 {itemCount > 99 ? '99+' : itemCount}
               </span>
             )}
           </Link>
-          <button ref={menuToggleRef} type="button" onClick={() => setMenuOpen(!menuOpen)} className="p-2" aria-label={menuOpen ? i18n.t('Close menu') : i18n.t('Menu')} aria-expanded={menuOpen} aria-controls="mobile-nav">
+          <button ref={menuToggleRef} type="button" onClick={() => setMenuOpen(!menuOpen)} className="inline-flex items-center justify-center w-10 h-10" aria-label={menuOpen ? i18n.t('Close menu') : i18n.t('Menu')} aria-expanded={menuOpen} aria-controls="mobile-nav">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               {menuOpen ? (
                 <>

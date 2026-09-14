@@ -31,12 +31,12 @@ export function Footer() {
           </div>
           <div>
             <h3 className="font-semibold font-display mb-4">{i18n.t('Support')}</h3>
-            <ul className="space-y-2 text-sm text-ink-muted">
-              <li><Link to="/complaints" className="hover:text-primary">{i18n.t('Complaints')}</Link></li>
-              <li><Link to="/contact" className="hover:text-primary">{i18n.t('Contact Us')}</Link></li>
-              <li><Link to="/terms" className="hover:text-primary">{i18n.t('Terms & Conditions')}</Link></li>
-              <li><Link to="/blog" className="hover:text-primary">{i18n.t('Blog')}</Link></li>
-              <li><Link to="/nda-request" className="hover:text-primary">{i18n.t('NDA Request')}</Link></li>
+            <ul className="text-sm text-ink-muted">
+              <li><Link to="/complaints" className="inline-block py-1.5 hover:text-primary">{i18n.t('Complaints')}</Link></li>
+              <li><Link to="/contact" className="inline-block py-1.5 hover:text-primary">{i18n.t('Contact Us')}</Link></li>
+              <li><Link to="/terms" className="inline-block py-1.5 hover:text-primary">{i18n.t('Terms & Conditions')}</Link></li>
+              <li><Link to="/blog" className="inline-block py-1.5 hover:text-primary">{i18n.t('Blog')}</Link></li>
+              <li><Link to="/nda-request" className="inline-block py-1.5 hover:text-primary">{i18n.t('NDA Request')}</Link></li>
             </ul>
           </div>
         </div>
