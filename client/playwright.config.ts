@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './e2e',
+  // Mobile-audit specs run through e2e/mobile-sweep.config.ts on device profiles.
+  testIgnore: /(mobile-sweep|mobile-flows)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 1,

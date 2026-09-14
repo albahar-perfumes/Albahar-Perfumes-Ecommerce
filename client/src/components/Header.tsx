@@ -240,7 +240,7 @@ export function Header() {
         </div>
       </div>
 
-      <div id="mobile-nav" ref={menuRef} className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+      <div id="mobile-nav" ref={menuRef} className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
         <div className="overflow-hidden">
           <div className="border-t border-border bg-nav-bg">
             <div className="px-4 py-3">
