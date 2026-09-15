@@ -1,11 +1,20 @@
 import { Router } from 'express'
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import sharp from 'sharp'
 import { getDb } from '../../db/index.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const INSTAGRAM_DIR = join(__dirname, '..', '..', 'public', 'instagram')
+
+// Feed tiles render at ~180-400px squares; keep JPEGs small to protect mobile data.
+async function optimizeJpeg(buffer: Buffer): Promise<Buffer> {
+  return sharp(buffer)
+    .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 72, mozjpeg: true })
+    .toBuffer()
+}
 
 async function downloadFromMediaEndpoint(postId: string): Promise<string | null> {
   try {
@@ -21,7 +30,7 @@ async function downloadFromMediaEndpoint(postId: string): Promise<string | null>
     if (!res.ok) return null
     const filename = `${postId}.jpg`
     const filePath = join(INSTAGRAM_DIR, filename)
-    writeFileSync(filePath, Buffer.from(await res.arrayBuffer()))
+    writeFileSync(filePath, await optimizeJpeg(Buffer.from(await res.arrayBuffer())))
     return `/instagram/${filename}`
   } catch {
     return null
@@ -45,7 +54,12 @@ async function downloadImage(imageUrl: string, postId: string): Promise<string |
     const ext = contentType.includes('png') ? 'png' : 'jpg'
     const filename = `${postId}.${ext}`
     const filePath = join(INSTAGRAM_DIR, filename)
-    writeFileSync(filePath, Buffer.from(await imgRes.arrayBuffer()))
+    const raw = Buffer.from(await imgRes.arrayBuffer())
+    if (ext === 'jpg') {
+      writeFileSync(filePath, await optimizeJpeg(raw))
+    } else {
+      writeFileSync(filePath, raw)
+    }
     return `/instagram/${filename}`
   } catch {
     return null
