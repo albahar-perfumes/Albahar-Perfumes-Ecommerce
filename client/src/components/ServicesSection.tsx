@@ -12,7 +12,8 @@ export function ServicesSection() {
           src="/imgs/banner-musk.jpg"
           alt={i18n.t('Perfume compliance services banner')}
           className="w-full h-[280px] sm:h-[350px] md:h-[400px] lg:h-[550px] object-cover"
-          loading="lazy"
+          loading="eager"
+          fetchPriority="high"
         />
       </picture>
       <div className="absolute inset-0 bg-black/50 flex items-center justify-center">

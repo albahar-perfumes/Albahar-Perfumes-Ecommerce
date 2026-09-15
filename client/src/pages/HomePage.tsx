@@ -112,7 +112,14 @@ export function HomePage() {
         loading={loading}
       />
 
-      <Banner src="/imgs/hero-banner.png" alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })} to="/products?category_slug=incense" />
+      <Banner
+        src="/imgs/hero-banner.png"
+        alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })}
+        to="/products?category_slug=incense"
+        priority
+        webpSrcSet="/imgs/hero-banner-480w.webp 480w, /imgs/hero-banner-800w.webp 800w, /imgs/hero-banner-1200w.webp 1200w, /imgs/hero-banner-1600w.webp 1600w, /imgs/hero-banner.webp 3366w"
+        sizes="100vw"
+      />
 
       <ProductSection
         title={i18n.t('Incense')}
