@@ -256,9 +256,8 @@ export function Header() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={i18n.t('Search products...')}
                     aria-label={i18n.t('Search products...')}
-                  className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-3 rtl:pl-3 py-2 border border-border rounded-md bg-surface text-ink text-base focus:outline-none focus:border-primary"
-                  autoFocus
-                />
+                    className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-3 rtl:pl-3 py-2 border border-border rounded-md bg-surface text-ink text-base focus:outline-none focus:border-primary"
+                  />
                 <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={menuOpen && searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} anchorRef={mobileSearchRef} />
               </div>
             </form>

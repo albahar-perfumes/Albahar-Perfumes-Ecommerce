@@ -276,7 +276,7 @@ Both providers are optional; configure at least one. If UltraMsg is configured i
 
 ## Production Deployment
 
-The app runs as two Docker containers via Compose — `app` (Node API + built client) and `elasticsearch` (product search) — behind Nginx with Cloudflare in front.
+The app runs as two Docker containers via Compose - `app` (Node API + built client) and `elasticsearch` (product search) - behind Nginx with Cloudflare in front.
 
 **Requirements:**
 
@@ -284,6 +284,13 @@ The app runs as two Docker containers via Compose — `app` (Node API + built cl
 - Docker + Docker Compose installed
 - Nginx installed
 - Cloudflare account with domain connected
+
+**Hard-required environment variables in production** — the server exits at boot if any of these is missing (`server/src/index.ts`):
+
+- `TOKEN_SECRET` — real random value (`openssl rand -hex 32`; placeholder values are rejected)
+- `UPAYMENTS_API_KEY`
+- `ALLOWED_ORIGIN`
+- `SERVER_URL` — must start with `https://albaharperfumes`
 
 **Deploy:**
 

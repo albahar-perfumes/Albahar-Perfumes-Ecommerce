@@ -39,9 +39,8 @@ export function Banner({ src, alt, to, priority = false, webpSrcSet, sizes = '10
           rel="preload"
           as="image"
           type="image/webp"
-          // eslint-disable-next-line react-dom/no-unstable-list-keys
-          imagesrcset={webpSrcSet}
-          imagesizes={sizes}
+          imageSrcSet={webpSrcSet}
+          imageSizes={sizes}
           fetchPriority="high"
         />
       )}

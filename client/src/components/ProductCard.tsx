@@ -19,7 +19,8 @@ export const ProductCard = memo(function ProductCard({ product }: ProductCardPro
       <div className="aspect-[3/4] rounded mb-2 overflow-hidden">
         <ProductImage images={product.images} alt={locale === 'ar' ? product.name_ar : product.name_en} soldOut={!product.in_stock} />
       </div>
-      <h3 className="font-medium text-sm sm:text-base line-clamp-2 mb-1 leading-snug">{locale === 'ar' ? product.name_ar : product.name_en}</h3>
+      {/* Fixed 2-line name block keeps card heights consistent (and matches the loading skeleton). */}
+      <h3 className="font-medium text-sm sm:text-base line-clamp-2 mb-1 leading-snug min-h-[40px] sm:min-h-[44px]">{locale === 'ar' ? product.name_ar : product.name_en}</h3>
       <p className="text-primary font-bold text-sm sm:text-base">{formatKWD(product.price)}</p>
     </Link>
   )

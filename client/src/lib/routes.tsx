@@ -24,6 +24,10 @@ import { AuthProvider } from '../contexts/AuthContext'
 import { CartProvider } from '../contexts/CartContext'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 
+import { BlogPage } from '../pages/BlogPage'
+import { BlogPostPage } from '../pages/BlogPostPage'
+import { ResetPasswordPage } from '../pages/ResetPasswordPage'
+
 const AdminLayout = lazy(() => import('../pages/admin/AdminLayout'))
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'))
 const AdminProducts = lazy(() => import('../pages/admin/AdminProducts'))
@@ -34,9 +38,6 @@ const AdminUsers = lazy(() => import('../pages/admin/AdminUsers'))
 const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
 const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
-const BlogPage = lazy(() => import('../pages/BlogPage'))
-const BlogPostPage = lazy(() => import('../pages/BlogPostPage'))
-const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'))
 
 function Providers() {
   return (
@@ -70,10 +71,10 @@ export const router = createBrowserRouter(
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<Suspense fallback={null}><ResetPasswordPage /></Suspense>} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/terms" element={<TermsPage />} />
-        <Route path="/blog" element={<Suspense fallback={null}><BlogPage /></Suspense>} />
-        <Route path="/blog/:slug" element={<Suspense fallback={null}><BlogPostPage /></Suspense>} />
+        <Route path="/blog" element={<BlogPage />} />
+        <Route path="/blog/:slug" element={<BlogPostPage />} />
         <Route path="/complaints" element={<ComplaintsPage />} />
         <Route path="/nda-request" element={<NdaPage />} />
         <Route path="/admin" element={<Suspense fallback={<div className="p-8 text-center text-ink-dim">{'Loading...'}</div>}><AdminLayout /></Suspense>}>

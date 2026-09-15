@@ -250,3 +250,31 @@
   src: url('/fonts/playfair-display-600-normal-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* Metric-compatible fallbacks keep text layout stable while the real fonts
+   load or when they are skipped by font-display: optional. Values are derived
+   from each family's upm/ascent/descent/xAvgCharWidth vs local system fonts. */
+@font-face {
+  font-family: 'Noto Naskh Arabic Fallback';
+  src: local('Times New Roman');
+  size-adjust: 88.75%;
+  ascent-override: 94.88%;
+  descent-override: 56.27%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Playfair Display Fallback';
+  src: local('Times New Roman');
+  size-adjust: 64.48%;
+  ascent-override: 69.76%;
+  descent-override: 16.18%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  size-adjust: 137.51%;
+  ascent-override: 133.22%;
+  descent-override: 33.17%;
+  line-gap-override: 0%;
+}

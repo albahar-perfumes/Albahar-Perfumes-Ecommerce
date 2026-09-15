@@ -235,8 +235,11 @@ export function ProductsPage() {
               {Array.from({ length: PAGE_SIZE }).map((_, i) => (
                 <div key={i} className="bg-surface rounded-md p-3 sm:p-5 border border-border">
                   <div className="aspect-[3/4] rounded mb-2 animate-pulse bg-border/60" />
-                  <div className="h-4 rounded animate-pulse bg-border/60 mb-1" />
-                  <div className="h-4 w-1/3 rounded animate-pulse bg-border/60" />
+                  <div className="min-h-[40px] sm:min-h-[44px] mb-1">
+                    <div className="h-5 sm:h-[22px] rounded animate-pulse bg-border/60 mb-1" />
+                    <div className="h-5 sm:h-[22px] w-2/3 rounded animate-pulse bg-border/60" />
+                  </div>
+                  <div className="h-5 sm:h-6 w-1/3 rounded animate-pulse bg-border/60" />
                 </div>
               ))}
             </div>
