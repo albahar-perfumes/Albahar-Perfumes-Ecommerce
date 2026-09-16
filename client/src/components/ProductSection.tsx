@@ -28,12 +28,9 @@ export function ProductSection({ title, products, linkTo, max = 4, loading }: Pr
       </div>
     </section>
   )
-  if (products.length === 0) return (
-    <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
-      <h2 className="text-3xl font-medium font-display mb-6">{title}</h2>
-      <p className="text-ink-dim text-sm">{i18n.t('No products found')}</p>
-    </section>
-  )
+  // Hide sections whose category is empty (e.g. Perfume Oils before the
+  // client adds products) instead of showing a dead "No products found" block.
+  if (products.length === 0) return null
   const displayed = products.slice(0, max)
   return (
     <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">

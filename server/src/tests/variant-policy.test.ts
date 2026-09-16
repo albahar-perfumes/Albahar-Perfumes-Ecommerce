@@ -124,6 +124,22 @@ describe('variant-policy — corrective convergence', () => {
     db.close()
   })
 
+  it('re-creates a missing perfume-oils category on an existing database (nav links to it)', () => {
+    const db = buildWrongProductionState()
+    // Simulate the production state after the 2026-09-05 correction deleted
+    // the emptied category: legacy Fragrance Oils still present, no
+    // perfume-oils slug anywhere.
+    restoreMuskOilsFromPerfumeOils(db)
+    db.prepare('DELETE FROM categories WHERE slug = ?').run('perfume-oils')
+
+    ensurePerfumeOilsCatalogue(db)
+
+    const cat = db.prepare("SELECT name_en, name_ar FROM categories WHERE slug = 'perfume-oils'").get() as { name_en: string; name_ar: string }
+    assert.ok(cat, 'category restored on an existing database')
+    assert.strictEqual(cat.name_en, 'Perfume Oils')
+    db.close()
+  })
+
   after(() => { /* in-memory DBs are closed per test */ })
 })
 

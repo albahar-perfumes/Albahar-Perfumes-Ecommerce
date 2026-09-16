@@ -52,8 +52,10 @@ export function oilVariantRows(product: { sku: string; price: number; stock?: nu
 
 // Ensure the Perfume Oils catalogue: a legacy "Fragrance Oils " category
 // (trailing-space slug, as created in the admin) is renamed to
-// `perfume-oils`, and every product in the category gets the ml ladder.
-// Idempotent (INSERT OR IGNORE); no-ops when the category is absent or empty.
+// `perfume-oils`; a missing category is re-created (the storefront nav links
+// to it, so it must exist even before the client adds Fragrance Oils
+// products); and every product in the category gets the ml ladder.
+// Idempotent (INSERT OR IGNORE).
 export function ensurePerfumeOilsCatalogue(db: Database.Database): void {
   const legacy = db.prepare("SELECT id FROM categories WHERE TRIM(slug) = 'Fragrance Oils' COLLATE NOCASE").get() as { id: number } | undefined
   const existing = db.prepare("SELECT id FROM categories WHERE slug = 'perfume-oils'").get() as { id: number } | undefined
@@ -62,7 +64,14 @@ export function ensurePerfumeOilsCatalogue(db: Database.Database): void {
   }
 
   const cat = db.prepare("SELECT id FROM categories WHERE slug = 'perfume-oils'").get() as { id: number } | undefined
-  if (!cat) return
+  if (!cat) {
+    // Only converge existing databases. On a fresh/empty one, seedDatabase()
+    // owns the catalogue — don't invent state ahead of it.
+    const hasProducts = db.prepare('SELECT 1 FROM products LIMIT 1').get()
+    if (!hasProducts) return
+    db.prepare("INSERT OR IGNORE INTO categories (name_ar, name_en, slug) VALUES ('زيوت العطور', 'Perfume Oils', 'perfume-oils')").run()
+    return
+  }
 
   const products = db.prepare('SELECT id, sku, price, stock FROM products WHERE category_id = ?').all(cat.id) as { id: number; sku: string; price: number; stock: number | null }[]
   const insertVariant = db.prepare('INSERT OR IGNORE INTO product_variants (product_id, name_ar, name_en, price, stock, sku) VALUES (?, ?, ?, ?, ?, ?)')
@@ -75,8 +84,11 @@ export function ensurePerfumeOilsCatalogue(db: Database.Database): void {
 
 // Undo the mis-applied convergence that briefly put the ml ladder on the musk
 // line: restore `musk-oils` (single 12ml bottle, no sizes) and free the
-// `perfume-oils` slug for the real Fragrance Oils category. No-ops unless a
-// MUSK-% product currently sits in perfume-oils (i.e. the wrong state exists).
+// `perfume-oils` slug for the real Fragrance Oils category. Deleting the
+// emptied category is safe here: it only fires while the wrong musk state
+// exists, and `ensurePerfumeOilsCatalogue` re-creates the category when the
+// real one is absent. No-ops unless a MUSK-% product currently sits in
+// perfume-oils (i.e. the wrong state exists).
 export function restoreMuskOilsFromPerfumeOils(db: Database.Database): void {
   const wrong = db.prepare(`
     SELECT 1 FROM products p JOIN categories c ON c.id = p.category_id

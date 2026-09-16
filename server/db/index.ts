@@ -329,6 +329,15 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
       simplifyIncenseCatalogue(db)
     },
   },
+  {
+    // The 2026-09-05 correction deleted the empty perfume-oils category,
+    // which broke the storefront nav link. Keep the category in place
+    // (it awaits the real Fragrance Oils products) — see variant-policy.ts.
+    name: '2026-09-15-restore-perfume-oils-category',
+    run(db) {
+      ensurePerfumeOilsCatalogue(db)
+    },
+  },
 ]
 
 export function initializeDb(): void {

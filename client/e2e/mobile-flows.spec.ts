@@ -91,17 +91,16 @@ test('mobile menu scrolls to reveal bottom items on short viewports', async ({ p
   await expect(toggle).toBeVisible()
 })
 
-test('nav links match the live catalogue (no dead category links)', async ({ page }) => {
-  const hrefs = await page.evaluate(() =>
+test('nav links match the live catalogue', async ({ page }) => {
+  const navHrefs = await page.evaluate(() =>
     [...document.querySelectorAll('header a[href*="category_slug="]')].map((a) => (a as HTMLAnchorElement).getAttribute('href')),
   )
-  expect(new Set(hrefs)).toEqual(new Set([
-    '/products?category_slug=oud-oils',
-    '/products?category_slug=musk-oils',
-    '/products?category_slug=incense',
-    '/products?category_slug=flower-oils',
-    '/products?category_slug=perfumes',
-  ]))
+  // The nav derives category links from the same API the storefront uses.
+  const res = await page.evaluate(() => fetch('/api/categories').then((r) => r.json()))
+  const expected = (res.data as Array<{ slug: string }>)
+    .filter((c) => c.slug !== 'services')
+    .map((c) => `/products?category_slug=${c.slug}`)
+  expect(new Set(navHrefs)).toEqual(new Set(expected))
 })
 
 test('login form works on mobile viewport', async ({ page }) => {
