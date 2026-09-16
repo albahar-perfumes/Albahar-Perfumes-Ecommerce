@@ -73,6 +73,37 @@ test('dark mode toggle adds .dark and persists after reload', async ({ page }) =
   expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true)
 })
 
+test('mobile menu scrolls to reveal bottom items on short viewports', async ({ page }) => {
+  await openMobileMenu(page)
+  const result = await page.evaluate(() => {
+    const inner = (document.getElementById('mobile-nav') as HTMLElement).firstElementChild as HTMLElement
+    const overflows = inner.scrollHeight > inner.clientHeight + 2
+    if (overflows) inner.scrollTop = inner.scrollHeight
+    return { overflows, scrolled: inner.scrollTop > 0 }
+  })
+  // On short viewports the menu overflows and must be internally scrollable;
+  // on tall ones it simply fits.
+  if (result.overflows) {
+    expect(result.scrolled).toBe(true)
+  }
+  const toggle = page.locator('#mobile-nav button[aria-label*="الوضع"], #mobile-nav button[aria-label*="mode" i]').first()
+  await toggle.scrollIntoViewIfNeeded()
+  await expect(toggle).toBeVisible()
+})
+
+test('nav links match the live catalogue (no dead category links)', async ({ page }) => {
+  const hrefs = await page.evaluate(() =>
+    [...document.querySelectorAll('header a[href*="category_slug="]')].map((a) => (a as HTMLAnchorElement).getAttribute('href')),
+  )
+  expect(new Set(hrefs)).toEqual(new Set([
+    '/products?category_slug=oud-oils',
+    '/products?category_slug=musk-oils',
+    '/products?category_slug=incense',
+    '/products?category_slug=flower-oils',
+    '/products?category_slug=perfumes',
+  ]))
+})
+
 test('login form works on mobile viewport', async ({ page }) => {
   await page.goto('/login')
   await page.waitForLoadState('networkidle')

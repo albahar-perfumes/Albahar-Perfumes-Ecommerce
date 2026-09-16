@@ -8,6 +8,9 @@ import { LocaleToggle } from './LocaleToggle'
 import { ThemeToggle } from './ThemeToggle'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ALBAHAR_BRAND } from '../lib/config'
+import { ga4 } from '../lib/ga4'
+import { getCategories } from '../lib/api'
+import type { Category } from '../lib/types'
 import { i18n } from '@lingui/core'
 import { useSuggestions, SearchSuggestionsDropdown } from './SearchSuggestions'
 
@@ -52,6 +55,7 @@ export function Header() {
   function handleSearch(e: React.FormEvent) {
     e.preventDefault()
     if (searchQuery.trim()) {
+      ga4.search(searchQuery.trim())
       navigate(`/products?q=${encodeURIComponent(searchQuery.trim())}`)
       setSearchQuery('')
       setSearchOpen(false)
@@ -126,18 +130,27 @@ export function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [searchOpen, menuOpen])
 
+  // Category links come from the live catalogue so the nav never points at a
+  // category that no longer exists (e.g. perfume-oils before products are added).
+  const [categories, setCategories] = useState<Category[]>([])
+  useEffect(() => {
+    const ac = new AbortController()
+    getCategories(ac.signal).then((cats) => setCategories(cats ?? [])).catch((e) => {
+      if (e?.name === 'AbortError') return
+      console.error('Categories fetch failed', e)
+    })
+    return () => ac.abort()
+  }, [])
+
   const navLinks = useMemo(() => [
     { to: '/', label: i18n.t('Home') },
-    { to: '/products?category_slug=oud-oils', label: i18n.t('Oud Oil') },
-    { to: '/products?category_slug=musk-oils', label: i18n.t('Musk') },
-    { to: '/products?category_slug=incense', label: i18n.t('Incense') },
-    { to: '/products?category_slug=flower-oils', label: i18n.t('Flower Oils') },
-    { to: '/products?category_slug=perfumes', label: i18n.t('Perfumes') },
-    { to: '/products?category_slug=perfume-oils', label: i18n.t('Perfume Oils') },
+    ...categories.filter((c) => c.slug !== 'services').map((c) => ({
+      to: `/products?category_slug=${c.slug}`,
+      label: locale === 'ar' ? c.name_ar : c.name_en,
+    })),
     { to: '/services', label: i18n.t('Services') },
     { to: '/contact', label: i18n.t('Contact Us') },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [locale])
+  ], [locale, categories])
 
   const currentPath = location.pathname + location.search
   const isActive = (to: string) => to === '/' ? currentPath === '/' : currentPath.startsWith(to)
@@ -240,8 +253,10 @@ export function Header() {
         </div>
       </div>
 
-      <div id="mobile-nav" ref={menuRef} className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
-        <div className="overflow-hidden">
+      <div id="mobile-nav" ref={menuRef} className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+        {/* Inner wrapper clips during the collapse animation and scrolls when the
+            menu is taller than the viewport (small screens like 375x667). */}
+        <div className="overflow-x-hidden overflow-y-auto overscroll-contain max-h-[calc(100dvh-64px)]">
           <div className="border-t border-border bg-nav-bg">
             <div className="px-4 py-3">
               <form onSubmit={handleSearch}>
