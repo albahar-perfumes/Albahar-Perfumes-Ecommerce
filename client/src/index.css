@@ -30,9 +30,9 @@
   --color-warning: #EA580C;
   --color-info: #2563EB;
   --color-danger: #DC2626;
-  --font-display: 'Playfair Display', 'Playfair Display Fallback', 'Noto Naskh Arabic', 'Noto Naskh Arabic Fallback', Georgia, serif;
+  --font-display: 'Playfair Display', 'Noto Naskh Arabic', Georgia, serif;
 
-  --font-body: 'Noto Naskh Arabic', 'Noto Naskh Arabic Fallback', 'Inter', 'Inter Fallback', system-ui, -apple-system, sans-serif;
+  --font-body: 'Noto Naskh Arabic', 'Inter', system-ui, -apple-system, sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 10px;
