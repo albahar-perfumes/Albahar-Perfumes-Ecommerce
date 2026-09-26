@@ -23,7 +23,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (product: Product, variant?: Variant, quantity = 1) => {
       if (quantity < 1) return
       const name = product.name_en
-      const value = (variant?.price ?? product.price ?? 0) / 1000
+      const value = variant?.price ?? product.price ?? 0
       metaPixel.addToCart(name, product.sku, value)
       ga4.addToCart({
         item_id: String(product.id),

@@ -65,12 +65,12 @@ export function PaymentReturn() {
         const ga4Items = order.items.map((item) => ({
           item_id: String(item.product_id),
           item_name: item.name_en,
-          price: item.unit_price / 1000,
+          price: item.unit_price,
           quantity: item.quantity,
           ...(item.variant_name_en ? { item_variant: item.variant_name_en } : {}),
         }))
         const value = order.total != null
-          ? order.total / 1000
+          ? order.total
           : ga4Items.length > 0
             ? ga4Items.reduce((sum, i) => sum + i.price * (i.quantity ?? 1), 0)
             : undefined

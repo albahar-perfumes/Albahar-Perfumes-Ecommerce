@@ -239,7 +239,7 @@ npm run dev   # fresh DB will be created and seeded automatically
 3. Copy the `main_...` API key and UUID secret
 4. Find branch IDs under Branches section
 5. After deployment, paste `https://albaharperfumes.com/api/delivery/webhook` into the webhook URL field and enable all 5 events (Accepted, En_route, Completed, Failed, Canceled)
-6. Billing is **postpaid**: the wallet balance may go negative, and Armada sends a monthly invoice (no manual top-ups needed). Optionally set a low-balance threshold in the dashboard to get a `wallet.balance_low` webhook.
+6. Billing is **prepaid**: Armada rejects new deliveries when the wallet is below the minimum fee (1.500 KWD), so keep it topped up. Set a low-balance threshold in the dashboard to get a `wallet.balance_low` webhook (sent to WhatsApp).
 
 ### WhatsApp notifications (UltraMsg primary, CallMeBot fallback)
 
@@ -418,7 +418,7 @@ Note: the production Docker build compiles the client with `tsc -b`, which also 
 - [ ] `ALLOWED_ORIGIN=https://albaharperfumes.com`
 - [ ] `ADMIN_PASSWORD` set to a strong password
 - [ ] Armada Test mode flipped OFF in dashboard
-- [ ] Armada webhook URL registered in dashboard (postpaid billing — no wallet top-up needed)
+- [ ] Armada webhook URL registered in dashboard and wallet topped up (prepaid, minimum 1.500 KWD per delivery)
 - [ ] DNS propagated and confirmed on dnschecker.org
 - [ ] SSL certificate active (Cloudflare Origin Certificate)
 - [ ] `curl https://albaharperfumes.com/api/health` returns `{"ok":true}`

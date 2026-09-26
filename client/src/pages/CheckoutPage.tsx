@@ -87,13 +87,13 @@ export function CheckoutPage() {
   useEffect(() => {
     if (!pixelFired.current && grandTotal > 0) {
       pixelFired.current = true
-      metaPixel.initiateCheckout(grandTotal / 1000)
+      metaPixel.initiateCheckout(grandTotal)
       ga4.beginCheckout(
-        grandTotal / 1000,
+        grandTotal,
         items.map((item) => ({
           item_id: String(item.product.id),
           item_name: item.product.name_en,
-          price: itemPrice(item) / 1000,
+          price: itemPrice(item),
           quantity: item.quantity,
           ...(item.variant?.name_en ? { item_variant: item.variant.name_en } : {}),
         }))

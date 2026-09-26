@@ -86,7 +86,7 @@ export function ProductPage() {
   useEffect(() => {
     if (!product) return
     const name = locale === 'ar' ? product.name_ar : product.name_en
-    const price = ((selectedVariant?.price ?? product.price) ?? 0) / 1000
+    const price = selectedVariant?.price ?? product.price ?? 0
     metaPixel.viewContent(name, product.sku, price)
     ga4.viewItem({
       item_id: String(product.id),
