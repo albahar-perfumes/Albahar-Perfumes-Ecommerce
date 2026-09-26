@@ -10,6 +10,15 @@ const router = Router()
 
 const processedWebhooks = new Set<string>()
 
+// Order status each Armada delivery status moves the order to (webhook).
+const ORDER_STATUS_FOR_DELIVERY: Partial<Record<string, string>> = {
+  accepted: 'processing',
+  en_route: 'shipped',
+  completed: 'delivered',
+  failed: 'confirmed',
+  canceled: 'confirmed',
+}
+
 router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
   const { order_id, branch_key } = req.body as { order_id?: number; branch_key?: string }
 
@@ -363,16 +372,14 @@ router.post('/delivery/webhook', (req, res) => {
   }
   console.warn(`${logPrefix} → order ${order.id}`)
 
-  const statusMap: Record<string, string> = {
-    'delivery.accepted': 'processing',
-    'delivery.en_route': 'shipped',
-    'delivery.completed': 'delivered',
-    'delivery.failed': 'confirmed',
-    'delivery.canceled': 'confirmed',
-  }
-
-  const newDeliveryStatus = topic?.replace('delivery.', '') || (body.status as string)
-  const newOrderStatus = statusMap[topic || ''] || null
+  // Armada sends both `delivery.<status>` topics (per docs) and `order.updated`
+  // (seen from the dashboard test), so the payload status wins and the topic
+  // suffix is only a fallback.
+  const newDeliveryStatus = typeof body.status === 'string' && body.status
+    ? body.status
+    : topic?.startsWith('delivery.') ? topic.slice('delivery.'.length) : undefined
+  if (!newDeliveryStatus) return
+  const newOrderStatus = ORDER_STATUS_FOR_DELIVERY[newDeliveryStatus]
 
   const trackingLink = typeof body.trackingLink === 'string' && body.trackingLink ? body.trackingLink : null
   db.prepare('UPDATE orders SET delivery_status = ?, delivery_tracking_url = COALESCE(?, delivery_tracking_url) WHERE id = ?')
@@ -383,17 +390,20 @@ router.post('/delivery/webhook', (req, res) => {
       .run(newOrderStatus, order.id, 'cancelled')
   }
 
-  if (topic === 'delivery.en_route') {
-    const trackingUrl = (body.trackingLink || order.delivery_tracking_url) as string
+  // Only notify on an actual change, so one transition reported under both
+  // topics doesn't message the merchant twice.
+  if (newDeliveryStatus === order.delivery_status) return
+  if (newDeliveryStatus === 'en_route') {
+    const trackingUrl = trackingLink ?? (order.delivery_tracking_url as string | null)
     void sendWhatsAppNotification(
       `🚚 📦 الطلب #${order.id} في الطريق إليك!\n` +
       `تتبع السائق: ${trackingUrl || 'غير متوفر'}`
     )
   }
-  if (topic === 'delivery.completed') {
+  if (newDeliveryStatus === 'completed') {
     void sendWhatsAppNotification(`✅ تم توصيل الطلب #${order.id} بنجاح`)
   }
-  if (topic === 'delivery.failed') {
+  if (newDeliveryStatus === 'failed') {
     void sendWhatsAppNotification(`⚠️ تعذر توصيل الطلب #${order.id} — يرجى المراجعة في لوحة التحكم`)
   }
 })

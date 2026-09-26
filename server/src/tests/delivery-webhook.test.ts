@@ -65,6 +65,12 @@ describe('POST /delivery/webhook', () => {
     assert.deepStrictEqual(order(19), { status: 'shipped', delivery_id: 'NEWCODE', delivery_status: 'en_route', delivery_tracking_url: 'https://track/new' })
   })
 
+  it('reads the status from the payload for order.updated webhooks (dashboard test shape)', async () => {
+    await postWebhook('order.updated', { code: '8415615A15', status: 'completed' })
+
+    assert.deepStrictEqual(order(18), { status: 'delivered', delivery_id: '8415615A15', delivery_status: 'completed', delivery_tracking_url: 'https://track/old' })
+  })
+
   it('ignores deliveries that match no order', async () => {
     await postWebhook('delivery.completed', { id: '670f2a4e1f6b3c0012abcd14', code: 'UNKNOWN', reference: 'order-100245' })
 
