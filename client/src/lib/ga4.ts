@@ -1,6 +1,6 @@
 // GA4 e-commerce events via the gtag queue injected in vite.config.ts.
 // Mirrors metaPixel.ts: silently no-ops when the tag is absent or blocked.
-// Prices arrive in fils and are reported in KWD (x/1000), matching Meta.
+// Prices are stored and reported in KWD as-is (no fils conversion), matching Meta.
 // Event names and payloads follow Google's "GA4 e-commerce events" guide:
 // https://support.google.com/analytics/answer/9268036
 type Gtag = (command: string, eventName?: string, params?: Record<string, unknown>) => void
