@@ -6,6 +6,7 @@ import { Input } from '../components/Input'
 import { Button } from '../components/Button'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
+import { ga4 } from '../lib/ga4'
 import { i18n } from '@lingui/core'
 
 export function SignupPage() {
@@ -33,6 +34,7 @@ export function SignupPage() {
     setLoading(true)
     try {
       await signup({ email: form.email, password: form.password, name_ar: form.name_ar, name_en: form.name_en, phone: form.phone, locale: i18n.locale })
+      ga4.signUp()
       navigate(redirect)
     } catch (err) {
       setError(err instanceof Error ? err.message : i18n.t('Signup failed'))

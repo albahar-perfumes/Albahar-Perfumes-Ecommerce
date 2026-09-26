@@ -3,6 +3,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage'
 import type { Product, Variant, CartItem } from '../lib/types'
 import { cartKey, itemPrice } from '../lib/pricing'
 import { metaPixel } from '../lib/metaPixel'
+import { ga4 } from '../lib/ga4'
 
 interface CartContextValue {
   items: CartItem[]
@@ -24,6 +25,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const name = product.name_en
       const value = (variant?.price ?? product.price ?? 0) / 1000
       metaPixel.addToCart(name, product.sku, value)
+      ga4.addToCart({
+        item_id: String(product.id),
+        item_name: name,
+        price: value,
+        quantity,
+        ...(variant?.name_en ? { item_variant: variant.name_en } : {}),
+      })
       setItems((prev) => {
         const key = cartKey(product.id, variant?.id)
         const existing = prev.find((i) => cartKey(i.product.id, i.variant?.id) === key)

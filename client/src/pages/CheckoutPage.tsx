@@ -7,6 +7,7 @@ import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey } from '../lib/pricing'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
+import { ga4 } from '../lib/ga4'
 import { ProductImage } from '../components/ProductImage'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
@@ -87,8 +88,18 @@ export function CheckoutPage() {
     if (!pixelFired.current && grandTotal > 0) {
       pixelFired.current = true
       metaPixel.initiateCheckout(grandTotal / 1000)
+      ga4.beginCheckout(
+        grandTotal / 1000,
+        items.map((item) => ({
+          item_id: String(item.product.id),
+          item_name: item.product.name_en,
+          price: itemPrice(item) / 1000,
+          quantity: item.quantity,
+          ...(item.variant?.name_en ? { item_variant: item.variant.name_en } : {}),
+        }))
+      )
     }
-  }, [grandTotal])
+  }, [grandTotal, items])
 
   async function applyCoupon() {
     setCouponError('')

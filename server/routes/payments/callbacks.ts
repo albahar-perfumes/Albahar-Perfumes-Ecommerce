@@ -107,12 +107,15 @@ router.get('/payment/order-items', (req, res) => {
     return
   }
   // Deliberate projection: only the columns the payment return page renders.
+  // unit_price and order total are included so the client can report the
+  // confirmed purchase value to analytics (GA4/Meta) after payment success.
   const items = orderItemsFor<{
-    product_id: number; quantity: number; product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null
-  }>(db, [orderId]).map(({ product_id, quantity, product_name_en, product_name_ar, variant_name_en, variant_name_ar }) => ({
-    product_id, quantity, name_en: product_name_en, name_ar: product_name_ar, variant_name_en, variant_name_ar,
+    product_id: number; quantity: number; unit_price: number; product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null
+  }>(db, [orderId]).map(({ product_id, quantity, unit_price, product_name_en, product_name_ar, variant_name_en, variant_name_ar }) => ({
+    product_id, quantity, unit_price, name_en: product_name_en, name_ar: product_name_ar, variant_name_en, variant_name_ar,
   }))
-  res.json({ ok: true, data: { order_id: orderId, items } })
+  const orderRow = db.prepare('SELECT total FROM orders WHERE id = ?').get(orderId) as { total: number } | undefined
+  res.json({ ok: true, data: { order_id: orderId, total: orderRow?.total ?? null, items } })
 })
 
 router.get('/payment/cancel', (req, res) => {

@@ -68,6 +68,8 @@ audit-report.md
 score-plan.md
 QAReport.md
 payment-delivery-audit.md
+reports/
+research_notes/
 
 # AI agent context files at repo root
 AGENTS.md

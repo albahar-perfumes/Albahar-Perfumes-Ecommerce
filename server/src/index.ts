@@ -15,6 +15,7 @@ import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
 import { correlationMiddleware } from '../lib/logger.js'
 import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
+import { seoRedirects } from '../middleware/seo.js'
 import { requireAdmin } from '../middleware/auth.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
@@ -131,6 +132,7 @@ app.use(express.json({
   },
 }))
 app.use(sessionMiddleware)
+app.use(seoRedirects)
 
 const limiter = rateLimit({
   windowMs: 60 * 1000,

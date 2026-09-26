@@ -79,6 +79,10 @@ describe('payment — checkout', () => {
     assert.ok(typeof item.name_en === 'string' && item.name_en.length > 0 && item.name_en !== 'undefined',
       `items[0].name_en should be a real product name, got ${JSON.stringify(item)}`)
     assert.ok(typeof item.name_ar === 'string' && item.name_ar.length > 0)
+    assert.ok(typeof item.unit_price === 'number' && item.unit_price > 0,
+      `items[0].unit_price should be a positive price, got ${JSON.stringify(item)}`)
+    assert.ok(typeof data.data.total === 'number' && data.data.total > 0,
+      `data.total should be the order total, got ${JSON.stringify(data)}`)
   })
 
   it('returns 400 for empty items', async () => {

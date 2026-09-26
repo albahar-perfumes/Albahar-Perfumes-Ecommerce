@@ -16,6 +16,7 @@ import { ReviewList } from '../components/ReviewList'
 import { useAuth } from '../contexts/AuthContext'
 import { formatKWD } from '../lib/pricing'
 import { metaPixel } from '../lib/metaPixel'
+import { ga4 } from '../lib/ga4'
 import { i18n } from '@lingui/core'
 
 export function ProductPage() {
@@ -87,6 +88,12 @@ export function ProductPage() {
     const name = locale === 'ar' ? product.name_ar : product.name_en
     const price = ((selectedVariant?.price ?? product.price) ?? 0) / 1000
     metaPixel.viewContent(name, product.sku, price)
+    ga4.viewItem({
+      item_id: String(product.id),
+      item_name: name,
+      price,
+      ...(selectedVariant?.name_en ? { item_variant: selectedVariant.name_en } : {}),
+    })
   }, [product, selectedVariant, locale])
 
   useEffect(() => {

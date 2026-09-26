@@ -6,8 +6,9 @@ import { Button } from '../components/Button'
 import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
-import { getPaymentStatus } from '../lib/api/checkout'
+import { getPaymentStatus, getPaymentOrderItems } from '../lib/api/checkout'
 import { metaPixel } from '../lib/metaPixel'
+import { ga4 } from '../lib/ga4'
 
 export function PaymentReturn() {
   useLingui()
@@ -55,11 +56,34 @@ export function PaymentReturn() {
   }, [status, orderId, sig])
 
   useEffect(() => {
-    if (status === 'success') {
-      clearCart()
-      metaPixel.purchase(0, orderId)
-    }
-  }, [status, clearCart, orderId])
+    if (status !== 'success' || !orderId) return
+    // uPayments has confirmed the payment server-side (return callback
+    // verification or webhook → upi_status='paid') before we get here, so this
+    // is the authoritative moment to report the purchase — not a button click.
+    getPaymentOrderItems(orderId, sig)
+      .then((order) => {
+        const ga4Items = order.items.map((item) => ({
+          item_id: String(item.product_id),
+          item_name: item.name_en,
+          price: item.unit_price / 1000,
+          quantity: item.quantity,
+          ...(item.variant_name_en ? { item_variant: item.variant_name_en } : {}),
+        }))
+        const value = order.total != null
+          ? order.total / 1000
+          : ga4Items.length > 0
+            ? ga4Items.reduce((sum, i) => sum + i.price * (i.quantity ?? 1), 0)
+            : undefined
+        ga4.purchase(orderId, value, ga4Items)
+        metaPixel.purchase(value ?? 0, orderId)
+      })
+      .catch(() => {
+        // Order details unavailable — still report the conversion with what we know.
+        ga4.purchase(orderId, undefined, [])
+        metaPixel.purchase(0, orderId)
+      })
+      .finally(() => clearCart())
+  }, [status, orderId, sig, clearCart])
 
   useEffect(() => {
     if (!popupDismissed) return
