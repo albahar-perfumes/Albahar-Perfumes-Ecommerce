@@ -54,7 +54,8 @@ router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
     return
   }
 
-  const resolvedBranch = providedBranchKey || (order.delivery_branch as string | undefined)
+  // Orders whose auto-dispatch failed have no branch yet; use the same default.
+  const resolvedBranch = providedBranchKey || (order.delivery_branch as string | null) || process.env.ARMADA_DEFAULT_BRANCH || 'qurain'
   if (!resolvedBranch || !['fahad', 'qurain', 'bneid'].includes(resolvedBranch)) {
     res.status(400).json({ ok: false, error: 'No pickup branch selected — set delivery branch first' })
     return
@@ -319,6 +320,17 @@ router.post('/delivery/webhook', (req, res) => {
   if (processedWebhooks.size > 10000) {
     const entries = [...processedWebhooks]
     for (let i = 0; i < 500; i++) processedWebhooks.delete(entries[i])
+  }
+
+  if (topic === 'wallet.balance_low') {
+    const balance = Number(body.balance)
+    const threshold = Number(body.warningBalanceLevel)
+    if (!Number.isNaN(balance) && !Number.isNaN(threshold)) {
+      void sendWhatsAppNotification(
+        `⚠️ رصيد حساب أرمادا منخفض: ${balance.toFixed(3)} KWD (الحد الأدنى ${threshold.toFixed(3)} KWD)`
+      )
+    }
+    return
   }
 
   const deliveryId = body.id as string | undefined

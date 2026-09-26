@@ -139,7 +139,8 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
   const { res, json } = result
 
   if (!res.ok) {
-    console.error('Armada delivery creation failed:', res.status, json)
+    // Single line so `docker compose logs | grep` shows Armada's full reason.
+    console.error(`Armada delivery creation failed for ALB-${params.orderId}: ${res.status} ${JSON.stringify(json)}`)
     return null
   }
 
