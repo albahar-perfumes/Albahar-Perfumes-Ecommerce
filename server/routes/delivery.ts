@@ -313,7 +313,10 @@ router.post('/delivery/webhook', (req, res) => {
   const webhookId = req.headers['x-armada-webhook-id'] as string | undefined
   const body = req.body as Record<string, unknown>
 
-  if (!webhookId) return
+  if (!webhookId) {
+    console.warn(`Armada webhook ${topic ?? '(no topic)'} ignored: missing x-armada-webhook-id header`)
+    return
+  }
   if (processedWebhooks.has(webhookId)) return
   processedWebhooks.add(webhookId)
 
@@ -333,24 +336,32 @@ router.post('/delivery/webhook', (req, res) => {
     return
   }
 
-  const deliveryId = body.id as string | undefined
-  if (!deliveryId) return
+  // Armada's payload `id` is its internal id; `code` is what createDelivery
+  // stores as delivery_id (cancel/retry may later swap in the internal id), so
+  // match either, then fall back to our ALB-<orderId> reference.
+  const code = typeof body.code === 'string' ? body.code : undefined
+  const armadaId = typeof body.id === 'string' ? body.id : undefined
+  const reference = typeof body.reference === 'string' ? body.reference : undefined
+  const logPrefix = `Armada webhook ${topic ?? '(no topic)'} code=${code ?? '-'} id=${armadaId ?? '-'} ref=${reference ?? '-'} status=${String(body.status ?? '-')}`
 
   const db = getDb()
-  let order = db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(deliveryId) as Record<string, unknown> | undefined
+  let order = (code || armadaId)
+    ? db.prepare('SELECT * FROM orders WHERE delivery_id IN (?, ?)').get(code ?? null, armadaId ?? null) as Record<string, unknown> | undefined
+    : undefined
 
-  if (!order && body.reference) {
-    const ref = (body.reference as string)
-    const match = ref.match(/^ALB-(\d+)$/)
-    if (match) {
-      order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(match[1])) as Record<string, unknown> | undefined
-      if (order) {
-        db.prepare('UPDATE orders SET delivery_id = ? WHERE id = ?').run(deliveryId, Number(match[1]))
-      }
+  const refOrderId = reference?.match(/^ALB-(\d+)$/)?.[1]
+  if (!order && refOrderId) {
+    order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(refOrderId)) as Record<string, unknown> | undefined
+    if (order && (code || armadaId)) {
+      db.prepare('UPDATE orders SET delivery_id = ? WHERE id = ?').run(code ?? armadaId, order.id)
     }
   }
 
-  if (!order) return
+  if (!order) {
+    console.warn(`${logPrefix} → no matching order (content-type=${req.headers['content-type'] ?? '-'})`)
+    return
+  }
+  console.warn(`${logPrefix} → order ${order.id}`)
 
   const statusMap: Record<string, string> = {
     'delivery.accepted': 'processing',
@@ -363,11 +374,13 @@ router.post('/delivery/webhook', (req, res) => {
   const newDeliveryStatus = topic?.replace('delivery.', '') || (body.status as string)
   const newOrderStatus = statusMap[topic || ''] || null
 
-  db.prepare('UPDATE orders SET delivery_status = ? WHERE delivery_id = ?').run(newDeliveryStatus, deliveryId)
+  const trackingLink = typeof body.trackingLink === 'string' && body.trackingLink ? body.trackingLink : null
+  db.prepare('UPDATE orders SET delivery_status = ?, delivery_tracking_url = COALESCE(?, delivery_tracking_url) WHERE id = ?')
+    .run(newDeliveryStatus, trackingLink, order.id)
 
   if (newOrderStatus) {
-    db.prepare('UPDATE orders SET status = ? WHERE delivery_id = ? AND status != ?')
-      .run(newOrderStatus, deliveryId, 'cancelled')
+    db.prepare('UPDATE orders SET status = ? WHERE id = ? AND status != ?')
+      .run(newOrderStatus, order.id, 'cancelled')
   }
 
   if (topic === 'delivery.en_route') {
