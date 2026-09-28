@@ -9,12 +9,6 @@ function signOrderId(orderId: number): string {
     .digest('hex')
 }
 
-function signWebhook(body: string): string {
-  return createHmac('sha256', 'test-secret')
-    .update(Buffer.from(body))
-    .digest('hex')
-}
-
 describe('payment — checkout', () => {
   let app: TestApp
   let token: string
@@ -236,10 +230,9 @@ describe('payment — webhook', () => {
       payment_id: 'pay_webhook_123',
       refund_order_id: 'refund_webhook_123',
     })
-    const sig = signWebhook(body)
     const res = await app.fetch('/api/payment/webhook', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-upayments-signature': sig },
+      headers: { 'Content-Type': 'application/json' },
       body
     })
     assert.strictEqual(res.status, 200)

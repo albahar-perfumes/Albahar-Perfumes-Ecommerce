@@ -9,6 +9,8 @@ export const UPAY_API_BASE = process.env.UPAY_API_BASE || (
 )
 
 export const UPAY_API_KEY = process.env.UPAYMENTS_API_KEY || ''
+// "API Secret Key" from the uPayments dashboard (Merchant API Details), used to HMAC-sign requests.
+export const UPAY_API_SECRET = process.env.UPAYMENTS_SECRET || ''
 export const SERVER_URL = process.env.SERVER_URL || 'http://localhost:3001'
 export const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || 'http://localhost:5173'
 
@@ -29,20 +31,39 @@ export function validateOrderSig(orderId: number, sig: string): boolean {
   }
 }
 
+/**
+ * Builds uPayments auth headers. With a secret configured, every request is HMAC-signed:
+ * X-Signature = base64(HMAC_SHA256(timestamp + METHOD + path + body, secret)), where `path` is
+ * everything after /api/v1/ and `body` is the exact string sent (empty for GET).
+ * Signatures expire 1 minute after X-Timestamp, so build headers per attempt.
+ * Required by uPayments from 2027-01-01. https://developers.upayments.com/reference/hmac-authentication
+ */
+export function upayHeaders(method: 'GET' | 'POST', path: string, body = '', secret = UPAY_API_SECRET): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json', Authorization: `Bearer ${UPAY_API_KEY}` }
+  if (body) headers['Content-Type'] = 'application/json'
+  if (secret) {
+    const timestamp = String(Math.floor(Date.now() / 1000))
+    headers['X-Timestamp'] = timestamp
+    headers['X-Signature'] = createHmac('sha256', secret).update(timestamp + method + path + body).digest('base64')
+  }
+  return headers
+}
+
+/** POST/GET to `${UPAY_API_BASE}/api/v1/${path}` with signed headers. */
+function upayFetch(method: 'GET' | 'POST', path: string, body: string | undefined, timeoutMs: number): Promise<Response> {
+  return fetch(`${UPAY_API_BASE}/api/v1/${path}`, {
+    method,
+    headers: upayHeaders(method, path, body),
+    body,
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+}
+
 export async function upayCharge(body: Record<string, unknown>): Promise<{ url: string; session_id: string } | null> {
   const maxRetries = 3
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const res = await fetch(`${UPAY_API_BASE}/api/v1/charge`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${UPAY_API_KEY}`,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15000),
-      })
+      const res = await upayFetch('POST', 'charge', JSON.stringify(body), 15000)
       if (!res.ok) {
         const text = await res.text()
         console.error(`uPayments charge error (attempt ${attempt}/${maxRetries}):`, res.status, text)
@@ -67,20 +88,17 @@ export async function upayCharge(body: Record<string, unknown>): Promise<{ url: 
 
 export async function fetchPaymentStatus(
   trackId: string,
-): Promise<{ result: string; refund_order_id: string; payment_id: string; payment_type: string } | null> {
+): Promise<{ result: string; refund_order_id: string; payment_id: string; payment_type: string; merchant_requested_order_id?: string } | null> {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const res = await fetch(`${UPAY_API_BASE}/api/v1/get-payment-status/${encodeURIComponent(trackId)}`, {
-        headers: { Accept: 'application/json', Authorization: `Bearer ${UPAY_API_KEY}` },
-        signal: AbortSignal.timeout(10000),
-      })
+      const res = await upayFetch('GET', `get-payment-status/${encodeURIComponent(trackId)}`, undefined, 10000)
       if (!res.ok) {
         const text = await res.text()
         console.error('uPayments status check error:', res.status, text)
         if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
         return null
       }
-      const json = (await res.json()) as { status: boolean; data?: { transaction?: { result: string; refund_order_id: string; payment_id: string; payment_type: string } } }
+      const json = (await res.json()) as { status: boolean; data?: { transaction?: { result: string; refund_order_id: string; payment_id: string; payment_type: string; merchant_requested_order_id?: string } } }
       if (!json.status || !json.data?.transaction) {
         if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
         return null
@@ -90,6 +108,7 @@ export async function fetchPaymentStatus(
         refund_order_id: json.data.transaction.refund_order_id,
         payment_id: json.data.transaction.payment_id,
         payment_type: json.data.transaction.payment_type,
+        merchant_requested_order_id: json.data.transaction.merchant_requested_order_id,
       }
     } catch (e) {
       console.error('uPayments status check exception:', e)
@@ -108,6 +127,11 @@ export async function verifyWithRetry(
 ): Promise<{ verified: boolean; statusData: Awaited<ReturnType<typeof fetchPaymentStatus>> }> {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     const statusData = await fetchPaymentStatus(trackId)
+    // A track_id arrives via untrusted webhook/redirect params; refuse one that belongs to another order.
+    if (statusData?.merchant_requested_order_id && statusData.merchant_requested_order_id !== String(orderId)) {
+      console.error(`verifyWithRetry: track ${trackId} belongs to order ${statusData.merchant_requested_order_id}, not ${orderId}`)
+      return { verified: false, statusData: null }
+    }
     if (statusData) return { verified: true, statusData }
     console.warn(`verifyWithRetry attempt ${attempt}/${maxRetries} failed for order ${orderId}, retrying in ${baseDelayMs}ms...`)
     if (attempt < maxRetries) await new Promise((r) => setTimeout(r, baseDelayMs * attempt))
@@ -134,12 +158,7 @@ export async function refundOrder(
   if (!refundOrderId) return { ok: false, error: 'No refund_order_id available. Payment may not be completed.' }
   if (amount <= 0 || amount > Number(order.total)) return { ok: false, error: `Amount must be between 0.001 and ${order.total}` }
   try {
-    const res = await fetch(`${UPAY_API_BASE}/api/v1/create-refund`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${UPAY_API_KEY}` },
-      body: JSON.stringify({ orderId: refundOrderId, totalPrice: amount }),
-      signal: AbortSignal.timeout(15000),
-    })
+    const res = await upayFetch('POST', 'create-refund', JSON.stringify({ orderId: refundOrderId, totalPrice: amount }), 15000)
     const json = (await res.json()) as { status: boolean; message: string; data?: { orderId: string; refundOrderId: string; refundArn: string } }
     if (!json.status) return { ok: false, error: json.message || 'Refund request failed' }
     return { ok: true, data: json.data }

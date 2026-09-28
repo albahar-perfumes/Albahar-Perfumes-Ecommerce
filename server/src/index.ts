@@ -71,7 +71,7 @@ if (isProduction) {
     console.warn('⚠️  UPAYMENTS_API_KEY not set. Payment creation will fail.')
   }
   if (!process.env.UPAYMENTS_SECRET) {
-    console.warn('⚠️  UPAYMENTS_SECRET not set. Webhook verification may fail.')
+    console.warn('⚠️  UPAYMENTS_SECRET not set. API requests are unsigned; uPayments rejects them from 2027-01-01.')
   }
   if (!process.env.ARMADA_API_KEY || !process.env.ARMADA_API_SECRET) {
     console.warn('⚠️  ARMADA_API_KEY/SECRET not set. Delivery dispatch will be skipped.')

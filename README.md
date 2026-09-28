@@ -187,7 +187,7 @@ Copy `.env.example` to `.env` and fill in all values before running.
 | `WHATSAPP_NOTIFY_NUMBER`    | Store owner phone number for CallMeBot fallback notifications                               |
 | `WHATSAPP_CALLMEBOT_APIKEY` | CallMeBot API key (fallback provider) — see setup instructions below                        |
 | `UPAYMENTS_API_KEY`         | uPayments API key from merchant dashboard                                                   |
-| `UPAYMENTS_SECRET`          | uPayments HMAC secret for webhook signature verification                                    |
+| `UPAYMENTS_SECRET`          | uPayments API Secret Key; HMAC-signs API requests (mandatory from 2027-01-01)                |
 | `UPAYMENTS_ENVIRONMENT`     | `production` for live, `sandbox` for testing                                                |
 | `ARMADA_API_KEY`            | Armada delivery API key (starts with `main_`)                                               |
 | `ARMADA_API_SECRET`         | Armada delivery API secret (UUID format)                                                    |
@@ -412,7 +412,7 @@ Note: the production Docker build compiles the client with `tsc -b`, which also 
 
 - [ ] `TOKEN_SECRET` set to a strong random value (`openssl rand -hex 32`)
 - [ ] `UPAYMENTS_API_KEY` set to production key
-- [ ] `UPAYMENTS_SECRET` set (webhook signature verification)
+- [ ] `UPAYMENTS_SECRET` set (HMAC request signing, mandatory from 2027-01-01)
 - [ ] `UPAYMENTS_ENVIRONMENT=production`
 - [ ] `SERVER_URL=https://albaharperfumes.com`
 - [ ] `ALLOWED_ORIGIN=https://albaharperfumes.com`

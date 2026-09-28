@@ -1,5 +1,4 @@
 import express, { Router } from 'express'
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import * as Sentry from '@sentry/node'
 import { getDb } from '../../db/index.js'
 import { restoreStock } from '../../lib/inventory.js'
@@ -19,39 +18,11 @@ function logError(orderId: number, trackId: string, msg: string, details?: unkno
   } catch { /* table may not exist on first run */ }
 }
 
+// uPayments does not publish a webhook signature scheme, so the payload is an untrusted
+// trigger: success and failure are both confirmed via the HMAC-signed get-payment-status call
+// before any order changes state.
 router.post('/payment/webhook', rawBodyCapture, (req, res) => {
-  const rawBuf = (req as any).body as Buffer | undefined
-  const upaySecret = process.env.UPAYMENTS_SECRET
-
-  if (upaySecret && rawBuf && rawBuf.length > 0) {
-    const sigHeader = (req.headers['x-upayments-signature'] || req.headers['X-UPAYMENTS-SIGNATURE']) as string | undefined
-    if (!sigHeader) {
-      const msg = 'uPayments webhook rejected: missing signature header'
-      console.error(msg)
-      Sentry.captureMessage(msg, 'warning')
-      res.status(401).json({ success: false, error: 'Missing webhook signature' })
-      return
-    }
-    const computed = createHmac('sha256', upaySecret).update(rawBuf).digest('hex')
-    try {
-      if (!timingSafeEqual(Buffer.from(sigHeader), Buffer.from(computed))) {
-        const msg = 'uPayments webhook rejected: invalid HMAC signature'
-        console.error(msg)
-        Sentry.captureMessage(msg, 'warning')
-        res.status(401).json({ success: false, error: 'Invalid webhook signature' })
-        return
-      }
-    } catch {
-      const msg = 'uPayments webhook rejected: HMAC comparison threw'
-      console.error(msg)
-      Sentry.captureMessage(msg, 'error')
-      res.status(401).json({ success: false, error: 'Invalid webhook signature' })
-      return
-    }
-  } else if (!upaySecret && process.env.NODE_ENV === 'production') {
-    console.warn('uPayments webhook: UPAYMENTS_SECRET not set — HMAC verification skipped. Set UPAYMENTS_SECRET in .env.')
-  }
-
+  const rawBuf = Buffer.isBuffer(req.body) ? req.body : undefined
   let body: Record<string, unknown> = {}
   if (rawBuf && rawBuf.length > 0) {
     const rawStr = rawBuf.toString('utf8')
@@ -64,7 +35,8 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
   }
   const requestedOrderId = String(body.requested_order_id || body.merchant_requested_order_id || '')
   const trackId = String(body.track_id || '')
-  const result = String(body.result || '')
+  // Terminal "link expired" webhooks spell it "NOT CAPTURED"; normalise to NOT_CAPTURED.
+  const result = String(body.result || '').replace(' ', '_')
   const paymentType = String(body.payment_type || '')
   const paymentId = String(body.payment_id || '')
   const refundOrderId = String(body.refund_order_id || '')
@@ -113,8 +85,8 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
     })
   } else if (result === 'FAILED' || result === 'NOT_CAPTURED') {
     verifyWithRetry(trackId, orderId, 1).then(({ verified, statusData }) => {
-      const trulyFailed = verified && statusData && (statusData.result === 'NOT_CAPTURED' || statusData.result === 'FAILED' || statusData.result === 'CANCELLED')
-      if (trulyFailed || !verified) {
+      const trulyFailed = verified && statusData && ['NOT_CAPTURED', 'FAILED', 'CANCELLED'].includes(statusData.result.replace(' ', '_'))
+      if (trulyFailed) {
         const txn = db.transaction(() => {
           const updated = db.prepare("UPDATE orders SET upi_status = 'failed', status = 'cancelled' WHERE id = ? AND upi_status = 'verifying'").run(orderId)
           if (updated.changes === 0) return
@@ -122,8 +94,8 @@ router.post('/payment/webhook', rawBodyCapture, (req, res) => {
         })
         txn()
       } else {
-        logError(orderId, trackId, 'FAILED/NOT_CAPTURED contradicted by status API', { statusData })
-        Sentry.captureMessage(`Webhook FAILED/NOT_CAPTURED but API returned ${statusData?.result}: order ${orderId}`, 'error')
+        logError(orderId, trackId, 'FAILED/NOT_CAPTURED not confirmed by status API', { statusData })
+        Sentry.captureMessage(`Webhook FAILED/NOT_CAPTURED not confirmed, API returned ${statusData?.result}: order ${orderId}`, 'error')
       }
     }).catch((err) => {
       logError(orderId, trackId, 'FAILED handler threw', { error: (err as Error).message })
