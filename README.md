@@ -24,10 +24,12 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Delivery         | Armada Delivery API v2                                         |
 | Notifications    | WhatsApp — UltraMsg (primary) + CallMeBot (fallback), retries  |
 | Analytics        | GA4, Microsoft Clarity, Meta Pixel (injected at build)         |
+| Geocoding        | OpenStreetMap Nominatim (address autocomplete, proxied + cached) |
 | CDN / Security   | Cloudflare (proxy, DDoS, SSL)                                  |
 | Error Tracking   | Sentry (client + server)                                       |
 | Containerisation | Docker + Docker Compose                                        |
 | Hosting          | Contabo VPS, Ubuntu 24.04, Nginx reverse proxy                 |
+| Backups          | Backblaze B2 via rclone (SQLite snapshots, `scripts/backup-db.sh`) |
 
 ---
 
@@ -43,7 +45,9 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - Product reviews and ratings
 - Admin CMS dashboard — products, orders, coupons, categories, users, reviews
 - B2B wholesale system with draft orders and Net 30/60 payment terms
+- Blog with public listing and per-post pages (slug-based) plus full admin CRUD
 - Instagram feed integration (admin-managed, locally cached thumbnails)
+- Kuwait address autocomplete at checkout via OpenStreetMap Nominatim (server-side proxy, cached)
 - One WhatsApp message per paid order to the store owner — customer details, total, products, address, plus Armada dispatch code and tracking link (UltraMsg with CallMeBot fallback, serialized sends with retry)
 - Contact Us page and Complaints page routing to WhatsApp
 - NDA request form
@@ -70,7 +74,9 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 │   ├── routes/              # API route handlers (incl. payments/, admin/)
 │   ├── src/                 # Entry point (instrument.ts, index.ts) + tests/
 │   └── public/              # Served images
-├── data/                    # SQLite database files (gitignored)
+├── data/                    # SQLite DB + uploaded images (gitignored, bind-mounted in Docker)
+├── scripts/                 # Ops scripts (backup-db.sh: SQLite → Backblaze B2)
+├── .github/workflows/       # CI (typecheck, tests, client build)
 ├── docker-compose.yml
 ├── Dockerfile
 └── .env                     # Environment variables (gitignored)
@@ -147,7 +153,7 @@ The database is created automatically on first run at `data/store.db`. Migration
 | `npm run dev`          | Start Vite dev server on port 5173     |
 | `npm run build`        | Production build to `client/dist/`     |
 | `npm run preview`      | Preview production build locally       |
-| `npm run typecheck`    | TypeScript check                       |
+| `npm run typecheck`    | `tsc --noEmit` — see typechecking caveat under Testing |
 | `npm run test`         | Run Vitest test suite                  |
 | `npm run test:watch`   | Run Vitest in watch mode               |
 | `npm run i18n:extract` | Extract `t()` strings to `.po` files   |
@@ -170,6 +176,10 @@ The database is created automatically on first run at `data/store.db`. Migration
 
 Copy `.env.example` to `.env` and fill in all values before running.
 
+`.env.example` covers the core auth, payment, delivery and WhatsApp keys only. The observability and analytics keys below (`SENTRY_DSN`, `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `RESEND_API_KEY`, `ELASTICSEARCH_URL`, `VITE_GA4_ID`, `VITE_CLARITY_ID`, `VITE_META_PIXEL_ID`) are not in the template — add them by hand. Everything with a documented default is optional.
+
+**Production (Docker) caveat:** the container does not read `.env` directly. `.env` is excluded by `.dockerignore` and only `./data` is mounted, so the app sees **only the variables listed under `services.app.environment` (and the build `args`) in `docker-compose.yml`**. Adding a key to `.env` on the VPS has no effect unless it is also listed there. Currently **not** passed through: `ARMADA_WEBHOOK_SECRET`, `ARMADA_DEFAULT_BRANCH`, `ARMADA_ESTIMATE_BUFFER_FILS`, `SENTRY_AUTH_TOKEN`, `BCRYPT_ROUNDS`, `UPLOAD_*`, `VITE_SITE_URL`, `VITE_API_BASE` (the ones with defaults fall back to them). `DATABASE_PATH` is fixed to `/app/data/store.db`, and the client's Sentry DSN is built from `SENTRY_DSN`, so `VITE_SENTRY_DSN` is ignored in Docker builds.
+
 | Variable                    | Description                                                                                 |
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `TOKEN_SECRET`              | JWT signing secret — generate with `openssl rand -hex 32`. Required in production.          |
@@ -191,18 +201,28 @@ Copy `.env.example` to `.env` and fill in all values before running.
 | `UPAYMENTS_ENVIRONMENT`     | `production` for live, `sandbox` for testing                                                |
 | `ARMADA_API_KEY`            | Armada delivery API key (starts with `main_`)                                               |
 | `ARMADA_API_SECRET`         | Armada delivery API secret (UUID format)                                                    |
-| `ARMADA_WEBHOOK_URL`        | Armada webhook callback URL (`https://albaharperfumes.com/api/delivery/webhook`)            |
+| `ARMADA_WEBHOOK_URL`        | Reference only — the callback URL you paste into the Armada dashboard. Not read by the app. |
+| `ARMADA_WEBHOOK_SECRET`     | Shared secret checked against the `x-armada-webhook-secret` header on `/api/delivery/webhook`. If unset in production the endpoint accepts all webhooks and logs a warning. **Not yet passed through by `docker-compose.yml`**, so it has no effect in production until it is added there. |
+| `ARMADA_DEFAULT_BRANCH`     | Branch key used when an order has none (`fahad`, `qurain`, `bneid`); default `qurain`       |
 | `ARMADA_BRANCH_FAHAD`       | Armada branch ID for Fahad Al Ahmad location                                                |
 | `ARMADA_BRANCH_QURAIN`      | Armada branch ID for Qurain location                                                        |
 | `ARMADA_BRANCH_BNEID`       | Armada branch ID for Bneid Al Qar location                                                  |
 | `SENTRY_DSN`                | Sentry DSN for server error tracking                                                        |
-| `VITE_SENTRY_DSN`           | Sentry DSN for client error tracking                                                        |
+| `VITE_SENTRY_DSN`           | Sentry DSN for client error tracking (dev only; Docker builds use `SENTRY_DSN`)             |
 | `SENTRY_AUTH_TOKEN`         | Optional — Sentry auth token for uploading sourcemaps at build time                         |
 | `ELASTICSEARCH_URL`         | Elasticsearch endpoint — set automatically by docker-compose in production (`http://elasticsearch:9200`); leave unset in dev to use FTS5 only |
 | `RESEND_API_KEY`            | Resend API key for password-reset emails (email disabled if unset)                          |
 | `VITE_GA4_ID`               | Google Analytics 4 measurement ID (injected at build)                                       |
 | `VITE_CLARITY_ID`           | Microsoft Clarity project ID (injected at build)                                            |
 | `VITE_META_PIXEL_ID`        | Meta (Facebook) Pixel ID (injected at build)                                                |
+| `VITE_SITE_URL`             | Canonical site URL for SEO tags; default `https://albaharperfumes.com`                      |
+| `VITE_API_BASE`             | API base path for the client; default `/api`                                                |
+| `PORT`                      | Server listen port; default `3001`                                                          |
+| `DATABASE_PATH`             | Override the SQLite file location; default `data/store.db`                                  |
+| `BCRYPT_ROUNDS`             | Password hashing cost; default `10`                                                         |
+| `UPLOAD_DIR`                | Admin image upload directory; default `data/imgs`                                           |
+| `UPLOAD_MAX_FILE_SIZE`      | Max upload size in bytes; default `5242880` (5 MB)                                           |
+| `UPLOAD_MAX_FILE_COUNT`     | Max files per upload request; default `10`                                                  |
 
 ---
 
@@ -213,6 +233,12 @@ SQLite database stored at `data/store.db` (gitignored).
 **Migrations** run automatically on every server startup — no CLI command needed. The `_migrations` table tracks applied migrations and ensures idempotency.
 
 **Seed data** runs automatically on first startup when the database is empty. It creates the admin user and populates initial product catalog.
+
+**Backups** (production): `scripts/backup-db.sh` takes a consistent snapshot with `sqlite3 .backup` into `/home/deploy/backups`, keeps 7 days locally, then `rclone sync`s the snapshots to the Backblaze B2 bucket `albahar-perfumes-backups` (rclone remote `b2`). It is intended to run from cron every 6 hours; the crontab entry lives on the VPS, not in this repo. If rclone is missing or the sync fails, the local snapshot is kept and a warning is logged to `/home/deploy/backups/backup.log`.
+
+Only `store.db` is backed up. Uploaded images in `data/imgs` are not. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
+
+Setup, cron and restore steps are in the local, gitignored `VPS-SETUP.md` (Step 13).
 
 To reset the database during development:
 
@@ -239,7 +265,8 @@ npm run dev   # fresh DB will be created and seeded automatically
 3. Copy the `main_...` API key and UUID secret
 4. Find branch IDs under Branches section
 5. After deployment, paste `https://albaharperfumes.com/api/delivery/webhook` into the webhook URL field and enable all 5 events (Accepted, En_route, Completed, Failed, Canceled)
-6. Billing is **prepaid**: Armada rejects new deliveries when the wallet is below the minimum fee (1.500 KWD), so keep it topped up. Set a low-balance threshold in the dashboard to get a `wallet.balance_low` webhook (sent to WhatsApp).
+6. Set a shared secret in the dashboard and mirror it in `ARMADA_WEBHOOK_SECRET`. The webhook endpoint verifies it against the `x-armada-webhook-secret` header; leave it unset and the endpoint accepts any caller. It must also be added to `docker-compose.yml` to reach the container (see Environment Variables)
+7. Billing is **prepaid**: Armada rejects new deliveries when the wallet is below the minimum fee (1.500 KWD), so keep it topped up. Set a low-balance threshold in the dashboard to get a `wallet.balance_low` webhook (sent to WhatsApp).
 
 ### WhatsApp notifications (UltraMsg primary, CallMeBot fallback)
 
@@ -353,6 +380,14 @@ All API responses follow this shape:
 | GET    | `/api/products`          | None     | List products (paginated, max 100) |
 | GET    | `/api/products/:id`      | None     | Single product                     |
 | GET    | `/api/categories`        | None     | List categories                    |
+| GET    | `/api/search/suggest`    | None     | Search suggestions (Elasticsearch, FTS5 fallback) |
+| GET    | `/api/blog`              | None     | List published blog posts (latest 20) |
+| GET    | `/api/blog/:slug`        | None     | Single blog post by slug           |
+| GET    | `/api/places/autocomplete` | None   | Kuwait address autocomplete (Nominatim proxy) |
+| GET    | `/api/orders`            | Customer | Customer order history             |
+| GET    | `/api/addresses`         | Customer | Saved addresses                    |
+| GET    | `/api/reviews`           | None     | Product reviews                    |
+| POST   | `/api/coupons/validate`  | None     | Validate a discount code           |
 | POST   | `/api/checkout`          | Customer | Create order + payment URL         |
 | GET    | `/api/payment/return`    | None     | uPayments redirect handler         |
 | GET    | `/api/payment/status`    | Signed   | Payment status poll (return page)  |
@@ -364,6 +399,7 @@ All API responses follow this shape:
 | POST   | `/api/delivery/webhook`  | None     | Armada webhook                     |
 | POST   | `/api/contact`           | None     | Contact form submission            |
 | GET    | `/sitemap.xml`           | None     | XML sitemap                        |
+| GET    | `/robots.txt`            | None     | Robots file                        |
 | GET    | `/api/admin/*`           | Admin    | Admin management routes            |
 
 ---
@@ -404,7 +440,9 @@ npm run test --prefix server
 
 Server tests use in-memory SQLite (`:memory:`) — they never touch the real database.
 
-Note: the production Docker build compiles the client with `tsc -b`, which also typechecks test fixtures. A local `tsc --noEmit` in `client/` does not — always let the client build (or `npm run typecheck --prefix client` with `tsc -b`) verify test files before shipping.
+**CI** (`.github/workflows/ci.yml`, Node 22) runs on pushes to `main`/`dev` and PRs into `main`: server `tsc --noEmit` + tests; client i18n compile, `tsc -b --noEmit`, tests, and a production build.
+
+**Typechecking caveat:** `npm run typecheck --prefix client` runs `tsc --noEmit` against `client/tsconfig.json`, which is a solution-style config (`"files": []` + project references). `--noEmit` does not follow references, so this script currently reports success without checking any source. Only `tsc -b` (what `npm run build --prefix client` and the Docker build run) actually typechecks `client/src`, test files included. Verify client types with `npx tsc -b` or a full client build before shipping. CI already uses `tsc -b`.
 
 ---
 
@@ -419,6 +457,7 @@ Note: the production Docker build compiles the client with `tsc -b`, which also 
 - [ ] `ADMIN_PASSWORD` set to a strong password
 - [ ] Armada Test mode flipped OFF in dashboard
 - [ ] Armada webhook URL registered in dashboard and wallet topped up (prepaid, minimum 1.500 KWD per delivery)
+- [ ] `ARMADA_WEBHOOK_SECRET` set, listed in `docker-compose.yml`, and matching the value in the Armada dashboard
 - [ ] DNS propagated and confirmed on dnschecker.org
 - [ ] SSL certificate active (Cloudflare Origin Certificate)
 - [ ] `curl https://albaharperfumes.com/api/health` returns `{"ok":true}`
@@ -426,6 +465,7 @@ Note: the production Docker build compiles the client with `tsc -b`, which also 
 - [ ] Delivery dispatch tested from admin panel
 - [ ] WhatsApp notifications confirmed working
 - [ ] Sentry receiving events
+- [ ] rclone `b2` remote configured on the VPS, backup cron installed, and one restore from B2 tested
 
 ---
 
