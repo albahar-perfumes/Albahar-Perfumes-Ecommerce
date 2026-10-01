@@ -20,10 +20,25 @@ if (SENTRY_DSN) {
       /hxp-chat-suppression/,
       /invoking postMessage/,
       /__call_labs_unified_bridge/,
+      // Facebook/Instagram Android in-app browser bridge throws this from its injected
+      // navigation_performance_logger script when its Java bridge is GC'd (teardown race).
+      // Not our code; Sentry's own default filter only covers this from SDK 9.2.0.
+      /Java object is gone/i,
     ],
     beforeSend(event) {
       const frames = event.exception?.values?.flatMap(v => v.stacktrace?.frames ?? []) ?? []
       if (frames.some(f => f.filename?.includes('cloudflareinsights.com'))) return null
+      // TikTok in-app webview injects helper scripts that throw document-sourced
+      // SyntaxErrors inside the page (top frame is the HTML itself, no module).
+      // Same third-party-noise class as the Cloudflare/FB/Instagram filters above.
+      const topFrame = frames[0]
+      const browserName = event.contexts?.browser?.name ?? ''
+      if (
+        /TikTok/i.test(browserName) &&
+        event.exception?.values?.some(v => v.type === 'SyntaxError') &&
+        topFrame &&
+        (!topFrame.filename || topFrame.filename === event.request?.url)
+      ) return null
       return event
     },
   })
