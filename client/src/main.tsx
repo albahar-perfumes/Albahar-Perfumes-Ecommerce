@@ -32,7 +32,7 @@ if (SENTRY_DSN) {
       // SyntaxErrors inside the page (top frame is the HTML itself, no module).
       // Same third-party-noise class as the Cloudflare/FB/Instagram filters above.
       const topFrame = frames[0]
-      const browserName = event.contexts?.browser?.name ?? ''
+      const browserName = String(event.contexts?.browser?.name ?? '')
       if (
         /TikTok/i.test(browserName) &&
         event.exception?.values?.some(v => v.type === 'SyntaxError') &&
