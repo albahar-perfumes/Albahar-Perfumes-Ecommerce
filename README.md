@@ -15,14 +15,14 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 
 | Layer            | Technology                                                     |
 | ---------------- | -------------------------------------------------------------- |
-| Frontend         | React 18, TypeScript, Vite, TailwindCSS, LinguiJS (AR/EN i18n) |
+| Frontend         | React 19, TypeScript, Vite, TailwindCSS, LinguiJS (AR/EN i18n) |
 | Backend          | Node.js, Express, TypeScript                                   |
 | Database         | SQLite via better-sqlite3                                      |
 | Search           | Elasticsearch 8 (product search + suggestions, graceful fallback) + SQLite FTS5 |
 | Email            | Resend (password-reset emails)                                 |
 | Payments         | uPayments (KNET, Visa, Mastercard, Apple Pay, Google Pay)      |
 | Delivery         | Armada Delivery API v2                                         |
-| Notifications    | WhatsApp — UltraMsg (primary) + CallMeBot (fallback), retries  |
+| Notifications    | WhatsApp via Kapso (WhatsApp Cloud API), retries               |
 | Analytics        | GA4, Microsoft Clarity, Meta Pixel (injected at build)         |
 | Geocoding        | OpenStreetMap Nominatim (address autocomplete, proxied + cached) |
 | CDN / Security   | Cloudflare (proxy, DDoS, SSL)                                  |
@@ -48,7 +48,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - Blog with public listing and per-post pages (slug-based) plus full admin CRUD
 - Instagram feed integration (admin-managed, locally cached thumbnails)
 - Kuwait address autocomplete at checkout via OpenStreetMap Nominatim (server-side proxy, cached)
-- One WhatsApp message per paid order to the store owner — customer details, total, products, address, plus Armada dispatch code and tracking link (UltraMsg with CallMeBot fallback, serialized sends with retry)
+- One WhatsApp message per paid order to the store owner — customer details, total, products, address, plus Armada dispatch code and tracking link (sent through Kapso, serialized sends with retry)
 - Contact Us page and Complaints page routing to WhatsApp
 - NDA request form
 - Sentry error monitoring on both client and server (with in-app-browser noise filters)
@@ -191,11 +191,10 @@ Copy `.env.example` to `.env` and fill in all values before running.
 | `VITE_DELIVERY_FEE`         | Delivery fee amount in KWD (client-side, must match `DELIVERY_FEE`)                         |
 | `ARMADA_ESTIMATE_BUFFER_FILS` | Safety buffer (fils) added to area-centroid fee estimates; default 250                    |
 | `VITE_WHATSAPP_NUMBER`      | WhatsApp business number shown to customers (with country code, no +)                       |
-| `ULTRAMSG_INSTANCE`         | UltraMsg instance ID — primary WhatsApp provider                                            |
-| `ULTRAMSG_TOKEN`            | UltraMsg API token                                                                          |
-| `ULTRAMSG_TO`               | Store owner's number for WhatsApp order notifications                                       |
-| `WHATSAPP_NOTIFY_NUMBER`    | Store owner phone number for CallMeBot fallback notifications                               |
-| `WHATSAPP_CALLMEBOT_APIKEY` | CallMeBot API key (fallback provider) — see setup instructions below                        |
+| `KAPSO_API_KEY`             | Kapso project API key — see setup instructions below                                        |
+| `KAPSO_PHONE_NUMBER_ID`     | Kapso ID of the connected business number that sends the notifications                      |
+| `WHATSAPP_NOTIFY_NUMBER`    | Store owner's number that receives the notifications (not the business number itself)       |
+| `KAPSO_TEMPLATE_NAME`       | Optional — approved Arabic utility template used when the owner's 24-hour window is closed   |
 | `UPAYMENTS_API_KEY`         | uPayments API key from merchant dashboard                                                   |
 | `UPAYMENTS_SECRET`          | uPayments API Secret Key; HMAC-signs API requests (mandatory from 2027-01-01)                |
 | `UPAYMENTS_ENVIRONMENT`     | `production` for live, `sandbox` for testing                                                |
@@ -268,25 +267,27 @@ npm run dev   # fresh DB will be created and seeded automatically
 6. Set a shared secret in the dashboard and mirror it in `ARMADA_WEBHOOK_SECRET`. The webhook endpoint verifies it against the `x-armada-webhook-secret` header; leave it unset and the endpoint accepts any caller. It must also be added to `docker-compose.yml` to reach the container (see Environment Variables)
 7. Billing is **prepaid**: Armada rejects new deliveries when the wallet is below the minimum fee (1.500 KWD), so keep it topped up. Set a low-balance threshold in the dashboard to get a `wallet.balance_low` webhook (sent to WhatsApp).
 
-### WhatsApp notifications (UltraMsg primary, CallMeBot fallback)
+### WhatsApp notifications (Kapso)
 
-The store owner gets **one WhatsApp message per paid order** containing the customer name, email, total, products, address, and the Armada dispatch code + tracking link. Contact form submissions and delivery status changes also send messages. Sends are serialized with automatic retries on transient failures; if both providers fail, the error is logged (visible in `docker compose logs app`).
+The store owner gets **one WhatsApp message per paid order** containing the customer name, email, total, products, address, and the Armada dispatch code + tracking link. Contact form submissions and delivery status changes also send messages. They are sent from the store's business number through [Kapso](https://kapso.ai) (WhatsApp Cloud API) to the owner's own number. Sends are serialized with automatic retries on transient failures; a send that fails for good is logged (visible in `docker compose logs app`).
 
-**UltraMsg (recommended primary):**
+1. Create a Kapso account and project (Free plan: 1 connected number, 2,000 messages per month)
+2. Connected numbers → Connect new number → **WhatsApp Business App** (coexistence), and scan the QR code from the WhatsApp Business App on the business number. The owner keeps using the app on that number
+3. Set `KAPSO_PHONE_NUMBER_ID` to the connected number's ID (WhatsApp → Phone numbers)
+4. Create a project API key under Integrations → API keys and set `KAPSO_API_KEY`
+5. Set `WHATSAPP_NOTIFY_NUMBER` to the number that should receive the notifications (country code + number). It must be a different number from the business number: WhatsApp cannot message its own number
+6. From that number, send any WhatsApp message to the business number. This opens the 24-hour window that free-form messages need
+7. Run `server/node_modules/.bin/tsx test-kapso.ts` from the project root to send a test notification
 
-1. Create an account at [ultramsg.com](https://ultramsg.com) and a WhatsApp instance
-2. Scan the QR code with the store owner's WhatsApp
-3. Set `ULTRAMSG_INSTANCE`, `ULTRAMSG_TOKEN`, and `ULTRAMSG_TO`
+**The 24-hour window.** WhatsApp only delivers free-form messages to someone who messaged the business number in the last 24 hours. Outside that window a pre-approved template is required. To keep notifications arriving on quiet days, create a template in Kapso (category **Utility**, language **Arabic (ar)**, one positional body variable with fixed text before and after it), wait for Meta to approve it, and set `KAPSO_TEMPLATE_NAME` to its name. For example:
 
-**CallMeBot (fallback):**
+```
+إشعار من متجر البحر للعطور:
+{{1}}
+راجع لوحة التحكم للتفاصيل.
+```
 
-1. Save `+** *** ** ** **` as a contact on the store owner's WhatsApp
-2. Send the message: `I allow callmebot to send me messages`
-3. You will receive an API key within 2 minutes
-4. Set `WHATSAPP_NOTIFY_NUMBER` to the store owner's number (country code + number, no `+` or spaces)
-5. Set `WHATSAPP_CALLMEBOT_APIKEY` to the received key
-
-Both providers are optional; configure at least one. If UltraMsg is configured it takes priority, with CallMeBot as automatic fallback.
+The template version of a notification is the same content on a single line (template variables cannot hold line breaks) and is cut at 900 characters. Meta bills each template message at the utility rate; free-form messages are free up to Meta's monthly allowance of 1,000 per number.
 
 ### Resend (transactional email)
 

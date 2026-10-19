@@ -45,9 +45,8 @@ export async function handlePaymentSuccess(orderId: number, trackId: string, sou
   try { const a = JSON.parse(order.shipping_address as string); shippingAddress = [a.label, a.street, a.area, a.city].filter(Boolean).join(', ') } catch { /* ignore */ }
 
   // One message carries everything the merchant needs: order details plus the
-  // tracking block (or a dispatch-failed warning). CallMeBot silently drops
-  // messages occasionally, so the arriving message must never depend on a
-  // second send.
+  // tracking block (or a dispatch-failed warning). Any single send can fail,
+  // so the arriving message must never depend on a second send.
   const trackingBlock = await autoDispatchToArmada(orderId)
   const notification = buildOrderNotification(order as { id: number; total: number }, orderUser, notificationItems, shippingAddress)
   void sendWhatsAppNotification(trackingBlock ? `${notification}\n\n${trackingBlock}` : notification)

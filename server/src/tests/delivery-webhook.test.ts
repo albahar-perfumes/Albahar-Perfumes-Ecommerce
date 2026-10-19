@@ -7,7 +7,7 @@ import { setTestDb } from '../../db/index.js'
 import deliveryRoutes from '../../routes/delivery.js'
 
 // Keep WhatsApp side effects inert.
-for (const key of ['ULTRAMSG_INSTANCE', 'ULTRAMSG_TOKEN', 'ULTRAMSG_TO', 'WHATSAPP_NOTIFY_NUMBER', 'WHATSAPP_CALLMEBOT_APIKEY', 'ARMADA_WEBHOOK_SECRET']) {
+for (const key of ['KAPSO_API_KEY', 'KAPSO_PHONE_NUMBER_ID', 'WHATSAPP_NOTIFY_NUMBER', 'ARMADA_WEBHOOK_SECRET']) {
   delete process.env[key]
 }
 

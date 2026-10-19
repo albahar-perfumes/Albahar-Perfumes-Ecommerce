@@ -1,49 +1,49 @@
 import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert'
+import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/whatsapp.js'
 
 const originalFetch = globalThis.fetch
 
-function makeFakeResponse(status: number, body: string): Response {
-  return {
-    ok: status >= 200 && status < 300 && !body.includes('ERROR'),
-    status,
-    statusText: '',
-    text: async () => body,
-    json: async () => { try { return JSON.parse(body) } catch { return {} } },
-    headers: new Headers(),
-    redirected: false,
-    type: 'basic',
-    url: '',
-    clone: () => { throw new Error('not implemented') },
-    body: null,
-    bodyUsed: false,
-    bytes: async () => new Uint8Array(),
-    arrayBuffer: async () => new ArrayBuffer(0),
-    blob: async () => new Blob(),
-    formData: async () => new FormData(),
-  } as unknown as Response
+const KAPSO_ENV = ['KAPSO_API_KEY', 'KAPSO_PHONE_NUMBER_ID', 'KAPSO_TEMPLATE_NAME', 'WHATSAPP_NOTIFY_NUMBER']
+
+const sent = () => Response.json({ messaging_product: 'whatsapp', messages: [{ id: 'wamid.test' }] })
+const windowClosed = () => Response.json(
+  { error: { message: 'Cannot send non-template messages outside the 24-hour window.', type: 'MessageError', code: 131047 } },
+  { status: 422 },
+)
+
+interface SentRequest {
+  url: string
+  headers: Headers
+  body: {
+    to: string
+    type: string
+    text?: { body: string }
+    template?: { name: string; language: { code: string }; components: { parameters: { text: string }[] }[] }
+  }
 }
 
-function setEnv(phone: string, apikey: string) {
-  process.env.WHATSAPP_NOTIFY_NUMBER = phone
-  process.env.WHATSAPP_CALLMEBOT_APIKEY = apikey
-  delete process.env.ULTRAMSG_INSTANCE
-  delete process.env.ULTRAMSG_TOKEN
-  delete process.env.ULTRAMSG_TO
+// Replaces fetch with a stub answering from `responses` in order (the last
+// one repeats) and returns the requests it captured.
+function stubKapso(...responses: (() => Response)[]): SentRequest[] {
+  const requests: SentRequest[] = []
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    requests.push({ url: String(url), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) })
+    return (responses[requests.length - 1] ?? responses[responses.length - 1])()
+  }) as typeof fetch
+  return requests
 }
 
 beforeEach(() => {
   globalThis.fetch = originalFetch
-  delete process.env.WHATSAPP_NOTIFY_NUMBER
-  delete process.env.WHATSAPP_CALLMEBOT_APIKEY
-  delete process.env.ULTRAMSG_INSTANCE
-  delete process.env.ULTRAMSG_TOKEN
-  delete process.env.ULTRAMSG_TO
+  for (const key of KAPSO_ENV) delete process.env[key]
+  process.env.KAPSO_API_KEY = 'test-api-key'
+  process.env.KAPSO_PHONE_NUMBER_ID = '647015955153740'
+  process.env.WHATSAPP_NOTIFY_NUMBER = '+965 1234 5678'
 })
 
 describe('buildOrderNotification', () => {
-  it('formats order with all details', async () => {
-    const { buildOrderNotification } = await import('../../lib/whatsapp.js')
+  it('formats order with all details', () => {
     const msg = buildOrderNotification(
       { id: 42, total: 35.5 },
       { name_en: 'Ahmed', email: 'a@test.com' },
@@ -60,195 +60,104 @@ describe('buildOrderNotification', () => {
     assert.ok(msg.includes('Salmiya'), 'should include shipping address')
   })
 
-  it('handles missing user gracefully', async () => {
-    const { buildOrderNotification } = await import('../../lib/whatsapp.js')
-    const msg = buildOrderNotification(
-      { id: 1, total: 10 },
-      undefined,
-      [],
-    )
+  it('handles missing user gracefully', () => {
+    const msg = buildOrderNotification({ id: 1, total: 10 }, undefined, [])
     assert.ok(msg.includes('غير معروف'), 'should show unknown for missing user')
     assert.ok(msg.includes('غير محدد'), 'should show unspecified for missing address')
     assert.ok(msg.includes('#1'), 'should include order number')
     assert.ok(msg.includes('10.00'), 'should include total')
   })
 
-  it('handles empty items list', async () => {
-    const { buildOrderNotification } = await import('../../lib/whatsapp.js')
-    const msg = buildOrderNotification(
-      { id: 7, total: 0 },
-      { name_en: 'Guest', email: 'g@t.com' },
-      [],
-    )
+  it('handles empty items list', () => {
+    const msg = buildOrderNotification({ id: 7, total: 0 }, { name_en: 'Guest', email: 'g@t.com' }, [])
     assert.ok(msg.includes('(بدون منتجات)'), 'should show empty items placeholder')
     assert.ok(msg.includes('#7'), 'should include order number')
   })
 
-  it('always includes Arabic intro line', async () => {
-    const { buildOrderNotification } = await import('../../lib/whatsapp.js')
+  it('always includes Arabic intro line', () => {
     const msg = buildOrderNotification({ id: 1, total: 0 }, { name_en: 'X', email: 'x@y' }, [])
     assert.ok(msg.startsWith('🛍️ طلب جديد'), 'should start with Arabic order intro')
   })
 })
 
-describe('sendCallMeBot — success path', () => {
-  it('sends request with correctly formatted URL and returns void on success', async () => {
-    setEnv('96512345678', 'test-api-key-1234')
-    let capturedUrl = ''
-    globalThis.fetch = (async (url: string | URL, _init?: RequestInit) => {
-      capturedUrl = String(url)
-      return makeFakeResponse(200, 'Message queued. You have 30 messages remaining.')
-    }) as typeof fetch
+describe('sendWhatsAppNotification — Kapso request', () => {
+  it('posts free-form text to the business number with the API key', async () => {
+    const requests = stubKapso(sent)
 
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await sendCallMeBot('Hello world')
+    await sendWhatsAppNotification('Line 1\nLine 2')
 
-    assert.ok(capturedUrl.startsWith('https://api.callmebot.com/whatsapp.php'), 'should hit CallMeBot endpoint')
-    assert.ok(capturedUrl.includes('phone=96512345678'), 'should include phone number')
-    assert.ok(capturedUrl.includes('apikey=test-api-key-1234'), 'should include API key')
-    assert.ok(capturedUrl.includes('text=Hello%20world'), 'should URL-encode message')
-  })
-
-  it('encodes special characters and newlines in message', async () => {
-    setEnv('+96599999999', 'key-abc')
-    let capturedUrl = ''
-    globalThis.fetch = (async (url: string | URL) => {
-      capturedUrl = String(url)
-      return makeFakeResponse(200, 'OK')
-    }) as typeof fetch
-
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await sendCallMeBot('Line 1\nLine 2 & special? chars=val')
-
-    assert.ok(capturedUrl.includes('Line%201%0ALine%202'), 'should encode newlines as %0A')
-    assert.ok(capturedUrl.includes('%26'), 'should encode ampersand')
-    assert.ok(capturedUrl.includes('%3F'), 'should encode question mark')
-    assert.ok(capturedUrl.includes('%3D'), 'should encode equals sign')
+    assert.strictEqual(requests.length, 1)
+    assert.strictEqual(requests[0].url, 'https://api.kapso.ai/meta/whatsapp/v24.0/647015955153740/messages')
+    assert.strictEqual(requests[0].headers.get('X-API-Key'), 'test-api-key')
+    assert.strictEqual(requests[0].body.to, '96512345678', 'should strip + and spaces from the owner number')
+    assert.strictEqual(requests[0].body.type, 'text')
+    assert.strictEqual(requests[0].body.text?.body, 'Line 1\nLine 2')
   })
 
   it('truncates message to 4000 characters', async () => {
-    setEnv('+9651', 'k')
-    let capturedUrl = ''
-    globalThis.fetch = (async (url: string | URL) => {
-      capturedUrl = String(url)
-      return makeFakeResponse(200, 'OK')
-    }) as typeof fetch
+    const requests = stubKapso(sent)
 
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    const long = 'A'.repeat(5000)
-    await sendCallMeBot(long)
+    await sendWhatsAppNotification('A'.repeat(5000))
 
-    const decoded = decodeURIComponent(capturedUrl)
-    assert.ok(decoded.length <= 4200, 'message should be truncated to ~4000 chars')
+    assert.strictEqual(requests[0].body.text?.body.length, 4000)
   })
 
-  it('skips silently when env vars are not set', async () => {
-    delete process.env.WHATSAPP_NOTIFY_NUMBER
-    delete process.env.WHATSAPP_CALLMEBOT_APIKEY
-    let called = false
-    globalThis.fetch = (async () => { called = true; return makeFakeResponse(200, 'OK') }) as typeof fetch
+  it('skips the request when Kapso is not configured', async () => {
+    delete process.env.KAPSO_API_KEY
+    const requests = stubKapso(sent)
 
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await sendCallMeBot('should not be sent')
+    await sendWhatsAppNotification('should not be sent')
 
-    assert.ok(!called, 'should not call fetch when env vars missing')
-  })
-
-  it('skips when phone is set but API key is empty', async () => {
-    setEnv('+96512345678', '')
-    let called = false
-    globalThis.fetch = (async () => { called = true; return makeFakeResponse(200, 'OK') }) as typeof fetch
-
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await sendCallMeBot('msg')
-
-    assert.ok(!called, 'should not call fetch when API key is empty')
+    assert.strictEqual(requests.length, 0)
   })
 })
 
-describe('sendCallMeBot — resiliency path', () => {
-  it('does not throw on HTTP 500 error', async () => {
-    setEnv('+9651', 'k1')
-    globalThis.fetch = (async () => makeFakeResponse(500, 'Internal Server Error')) as typeof fetch
+describe('sendWhatsAppNotification — closed 24-hour window', () => {
+  it('falls back to the template with the message on one line', async () => {
+    process.env.KAPSO_TEMPLATE_NAME = 'owner_alert'
+    const requests = stubKapso(windowClosed, sent)
 
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await assert.doesNotReject(
-      sendCallMeBot('test'),
+    await sendWhatsAppNotification('طلب جديد #42\n\nالمنتجات:\n- Oud Oil × 2\t(15.00 KWD)')
+
+    assert.strictEqual(requests.length, 2)
+    assert.strictEqual(requests[1].body.type, 'template')
+    assert.strictEqual(requests[1].body.template?.name, 'owner_alert')
+    assert.strictEqual(requests[1].body.template?.language.code, 'ar')
+    assert.strictEqual(
+      requests[1].body.template?.components[0].parameters[0].text,
+      'طلب جديد #42 | المنتجات: | - Oud Oil × 2 (15.00 KWD)',
     )
   })
 
-  it('does not throw when CallMeBot returns ERROR in body', async () => {
-    setEnv('+9651', 'bad-key')
-    globalThis.fetch = (async () => makeFakeResponse(200, 'ERROR: invalid API key')) as typeof fetch
+  it('gives up without retrying when no template is configured', async () => {
+    const requests = stubKapso(windowClosed)
 
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await assert.doesNotReject(
-      sendCallMeBot('test'),
-    )
-  })
+    await sendWhatsAppNotification('test')
 
-  it('does not throw on network timeout / DNS failure', async () => {
-    setEnv('+9651', 'k2')
-    globalThis.fetch = (async () => { throw new Error('fetch failed: ENOTFOUND api.callmebot.com') }) as typeof fetch
-
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await assert.doesNotReject(
-      sendCallMeBot('test'),
-    )
-  })
-
-  it('does not throw on rate limit response', async () => {
-    setEnv('+9651', 'k3')
-    globalThis.fetch = (async () => makeFakeResponse(200, 'Too many requests. Try again later.')) as typeof fetch
-
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await assert.doesNotReject(
-      sendCallMeBot('test'),
-    )
-  })
-
-  it('does not throw on empty response body', async () => {
-    setEnv('+9651', 'k4')
-    globalThis.fetch = (async () => makeFakeResponse(200, '')) as typeof fetch
-
-    const { sendCallMeBot } = await import('../../lib/whatsapp.js')
-    await assert.doesNotReject(
-      sendCallMeBot('test'),
-    )
+    assert.strictEqual(requests.length, 1)
   })
 })
 
-describe('sendWhatsAppNotification — dual provider fallback', () => {
-  it('calls CallMeBot when UltraMsg is not configured', async () => {
-    setEnv('+9651', 'cb-key')
-    delete process.env.ULTRAMSG_INSTANCE
-    delete process.env.ULTRAMSG_TOKEN
-    delete process.env.ULTRAMSG_TO
+describe('sendWhatsAppNotification — failures', () => {
+  it('retries a rate-limited send', async () => {
+    const requests = stubKapso(() => Response.json({ error: 'Rate limit exceeded' }, { status: 429 }), sent)
 
-    let callMeBotCalled = false
-    globalThis.fetch = (async (url: string | URL) => {
-      const s = String(url)
-      if (s.includes('callmebot.com')) callMeBotCalled = true
-      return makeFakeResponse(200, 'OK')
-    }) as typeof fetch
+    await sendWhatsAppNotification('test')
 
-    const { sendWhatsAppNotification } = await import('../../lib/whatsapp.js')
-    await sendWhatsAppNotification('Order #99 confirmed')
-
-    assert.ok(callMeBotCalled, 'should call CallMeBot when UltraMsg is not configured')
+    assert.strictEqual(requests.length, 2)
   })
 
-  it('does not throw even when both providers fail', async () => {
-    setEnv('+9651', 'cb-key')
-    process.env.ULTRAMSG_INSTANCE = 'fake'
-    process.env.ULTRAMSG_TOKEN = 'fake-token'
-    process.env.ULTRAMSG_TO = '+9651'
+  it('does not retry a rejected API key', async () => {
+    const requests = stubKapso(() => Response.json({ error: { message: 'Invalid API key', code: 401 } }, { status: 401 }))
 
-    globalThis.fetch = (async () => { throw new Error('network down') }) as typeof fetch
+    await sendWhatsAppNotification('test')
 
-    const { sendWhatsAppNotification } = await import('../../lib/whatsapp.js')
-    await assert.doesNotReject(
-      sendWhatsAppNotification('test message'),
-    )
+    assert.strictEqual(requests.length, 1)
+  })
+
+  it('does not throw when the network is down', async () => {
+    globalThis.fetch = (async () => { throw new Error('fetch failed: ENOTFOUND api.kapso.ai') }) as typeof fetch
+
+    await assert.doesNotReject(sendWhatsAppNotification('test'))
   })
 })

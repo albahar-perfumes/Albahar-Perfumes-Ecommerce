@@ -1,88 +1,102 @@
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function sendUltraMsgOnce(message: string): Promise<{ delivered: boolean; retryable: boolean }> {
-  const instance = process.env.ULTRAMSG_INSTANCE
-  const token = process.env.ULTRAMSG_TOKEN
-  const to = process.env.ULTRAMSG_TO
-  // Not configured is a permanent skip, not a failure to retry.
-  if (!instance || !token || !to) return { delivered: false, retryable: false }
-  try {
-    const res = await fetch(`https://api.ultramsg.com/${instance}/messages/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token,
-        to,
-        body: message.substring(0, 4000),
-      }),
-      signal: AbortSignal.timeout(10000),
-    })
-    let json: { status?: string } = {}
-    try { json = await res.json() as { status?: string } } catch { /* non-JSON response */ }
-    if (res.ok && json.status === 'success') {
-      console.info('WhatsApp (UltraMsg) notification sent')
-      return { delivered: true, retryable: false }
-    }
-    console.error('UltraMsg error:', res.status, json)
-    return { delivered: false, retryable: true }
-  } catch (err) {
-    console.error('UltraMsg failed:', err)
-    return { delivered: false, retryable: true }
-  }
+// Kapso proxies the WhatsApp Cloud API: same payloads, authenticated with a
+// project API key instead of a Meta token.
+const KAPSO_API = 'https://api.kapso.ai/meta/whatsapp/v24.0'
+const REQUIRED_ENV = ['KAPSO_API_KEY', 'KAPSO_PHONE_NUMBER_ID', 'WHATSAPP_NOTIFY_NUMBER'] as const
+// Meta's code for a free-form message sent outside the 24-hour window.
+const WINDOW_CLOSED = 131047
+// A template body is capped at 1024 characters once its variable is filled in.
+const TEMPLATE_PARAM_MAX = 900
+
+// Kapso answers with Meta's `{ error: { code } }` shape for Meta rejections
+// and `{ error: string, code: string }` for its own (billing, rate limits).
+interface KapsoResponse {
+  messages?: { id: string }[]
+  error?: { message?: string; code?: number } | string
 }
 
-async function sendCallMeBotOnce(message: string): Promise<{ delivered: boolean; retryable: boolean }> {
-  const phone = process.env.WHATSAPP_NOTIFY_NUMBER
-  const apikey = process.env.WHATSAPP_CALLMEBOT_APIKEY
-  if (!phone || !apikey) {
+const missingEnv = () => REQUIRED_ENV.filter((key) => !process.env[key])
+
+async function postMessage(payload: Record<string, unknown>): Promise<{ status: number; body: KapsoResponse }> {
+  const res = await fetch(`${KAPSO_API}/${process.env.KAPSO_PHONE_NUMBER_ID}/messages`, {
+    method: 'POST',
+    headers: { 'X-API-Key': process.env.KAPSO_API_KEY ?? '', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: (process.env.WHATSAPP_NOTIFY_NUMBER ?? '').replace(/\D/g, ''),
+      ...payload,
+    }),
+    signal: AbortSignal.timeout(10000),
+  })
+  let body: KapsoResponse = {}
+  try { body = await res.json() as KapsoResponse } catch { /* non-JSON response */ }
+  return { status: res.status, body }
+}
+
+// Template variables reject newlines, tabs and long runs of spaces, so the
+// multi-line notification is collapsed onto one line.
+const toTemplateParam = (message: string) =>
+  message.split(/\n+/).map((line) => line.trim()).filter(Boolean).join(' | ').replace(/\s+/g, ' ').substring(0, TEMPLATE_PARAM_MAX)
+
+// Sends free-form text, which WhatsApp only delivers while the owner's 24-hour
+// window is open (they messaged the business number in the last day). Outside
+// it, falls back to the approved template named by KAPSO_TEMPLATE_NAME.
+async function sendKapsoOnce(message: string): Promise<{ delivered: boolean; retryable: boolean }> {
+  const missing = missingEnv()
+  // Not configured is a permanent skip, not a failure to retry.
+  if (missing.length) {
     console.error(
-      'CallMeBot NOT sent — missing env var(s):',
-      !phone ? 'WHATSAPP_NOTIFY_NUMBER' : null,
-      !apikey ? 'WHATSAPP_CALLMEBOT_APIKEY' : null,
-      '— check the .env file on the server (docker compose exec app printenv | grep WHATSAPP) and restart with `docker compose up -d` (a plain `restart` does NOT reload changed .env values).',
+      'WhatsApp notification NOT sent — missing env var(s):',
+      missing.join(', '),
+      '— check the .env file on the server (docker compose exec app printenv | grep -E "KAPSO|WHATSAPP") and restart with `docker compose up -d` (a plain `restart` does NOT reload changed .env values).',
     )
     return { delivered: false, retryable: false }
   }
   try {
-    const encoded = encodeURIComponent(message.substring(0, 4000))
-    const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${encoded}&apikey=${apikey}`
-    const res = await fetch(url, { signal: AbortSignal.timeout(10000) })
-    const body = await res.text()
-    // A bad key never heals — retrying would be pointless. Rate limits and
-    // transient errors do heal, so they are marked retryable.
-    if (body.includes('invalid')) {
-      console.error('CallMeBot error:', res.status, body)
-      return { delivered: false, retryable: false }
+    let res = await postMessage({ type: 'text', text: { body: message.substring(0, 4000) } })
+    if (res.status === 422 && typeof res.body.error === 'object' && res.body.error.code === WINDOW_CLOSED) {
+      const template = process.env.KAPSO_TEMPLATE_NAME
+      if (!template) {
+        console.error(
+          'WhatsApp notification NOT sent — the 24-hour window is closed. Send any message from WHATSAPP_NOTIFY_NUMBER to the business number to reopen it, or set KAPSO_TEMPLATE_NAME to an approved template.',
+        )
+        return { delivered: false, retryable: false }
+      }
+      res = await postMessage({
+        type: 'template',
+        template: {
+          name: template,
+          language: { code: 'ar' },
+          components: [{ type: 'body', parameters: [{ type: 'text', text: toTemplateParam(message) }] }],
+        },
+      })
     }
-    if (body.includes('ERROR') || body.includes('Too many requests')) {
-      console.error('CallMeBot error:', res.status, body)
-      return { delivered: false, retryable: true }
+    if (res.body.messages?.[0]?.id) {
+      console.info('WhatsApp (Kapso) notification sent')
+      return { delivered: true, retryable: false }
     }
-    console.info('WhatsApp (CallMeBot) notification sent')
-    return { delivered: true, retryable: false }
+    console.error('Kapso error:', res.status, res.body)
+    // Bad credentials, billing blocks and rejected payloads never heal on
+    // their own. In-flight conflicts, rate limits and server errors do.
+    return { delivered: false, retryable: res.status === 409 || res.status === 429 || res.status >= 500 }
   } catch (err) {
-    console.error('CallMeBot failed (network/DNS/timeout) — check the VPS can reach api.callmebot.com:', err)
+    console.error('Kapso failed (network/DNS/timeout) — check the VPS can reach api.kapso.ai:', err)
     return { delivered: false, retryable: true }
   }
 }
 
-export async function sendCallMeBot(message: string): Promise<void> {
-  await sendCallMeBotOnce(message)
-}
-
-// Free-tier WhatsApp APIs throttle bursts: serialize sends (the order
-// notification and the dispatch message fire together on every paid order)
-// and retry transient failures so an order notification can't be silently
-// dropped by the dispatch message racing it.
+// Kapso rejects a send while another message to the same recipient is still
+// in flight: serialize sends (the order notification and delivery updates can
+// fire together) and retry transient failures so a notification can't be
+// silently dropped.
 let sendChain: Promise<unknown> = Promise.resolve()
 
 async function deliverWithRetry(message: string, attempts = 3): Promise<void> {
   for (let attempt = 1; ; attempt++) {
-    const ultra = await sendUltraMsgOnce(message)
-    if (ultra.delivered) return
-    const callme = await sendCallMeBotOnce(message)
-    if (callme.delivered) return
-    if (attempt >= attempts || !(ultra.retryable || callme.retryable)) {
+    const result = await sendKapsoOnce(message)
+    if (result.delivered) return
+    if (attempt >= attempts || !result.retryable) {
       console.error(`WhatsApp notification gave up after ${attempt} attempt(s): "${message.substring(0, 80)}…"`)
       return
     }
@@ -97,26 +111,17 @@ export function sendWhatsAppNotification(message: string): Promise<void> {
 }
 
 export function checkWhatsAppConfig(): void {
-  const usingUltraMsg = !!(process.env.ULTRAMSG_INSTANCE && process.env.ULTRAMSG_TOKEN && process.env.ULTRAMSG_TO)
-  const phone = process.env.WHATSAPP_NOTIFY_NUMBER
-  const apikey = process.env.WHATSAPP_CALLMEBOT_APIKEY
-  const usingCallMeBot = !!(phone && apikey)
-
-  if (!usingUltraMsg && !usingCallMeBot) {
+  const missing = missingEnv()
+  if (missing.length) {
     console.error(
-      '⚠️  WhatsApp notifications are NOT configured — order confirmations will not be sent. ' +
-      'Set WHATSAPP_NOTIFY_NUMBER and WHATSAPP_CALLMEBOT_APIKEY in .env (or ULTRAMSG_* to use UltraMsg instead).',
+      `⚠️  WhatsApp notifications are NOT configured — order notifications will not be sent. Missing in .env: ${missing.join(', ')}.`,
     )
     return
   }
-  if (!usingUltraMsg && phone && !apikey) {
-    console.error('⚠️  WHATSAPP_NOTIFY_NUMBER is set but WHATSAPP_CALLMEBOT_APIKEY is missing — CallMeBot will not send.')
-  }
-  if (!usingUltraMsg && apikey && !phone) {
-    console.error('⚠️  WHATSAPP_CALLMEBOT_APIKEY is set but WHATSAPP_NOTIFY_NUMBER is missing — CallMeBot will not send.')
-  }
-  if (usingCallMeBot) {
-    console.info(`WhatsApp notifications: CallMeBot configured for ${phone.replace(/\d(?=\d{4})/g, '*')}`)
+  const phone = (process.env.WHATSAPP_NOTIFY_NUMBER ?? '').replace(/\d(?=\d{4})/g, '*')
+  console.info(`WhatsApp notifications: Kapso configured for ${phone}`)
+  if (!process.env.KAPSO_TEMPLATE_NAME) {
+    console.error('⚠️  KAPSO_TEMPLATE_NAME is not set — notifications only arrive within 24 hours of the owner messaging the business number.')
   }
 }
 
