@@ -129,6 +129,21 @@ describe('sendWhatsAppNotification — closed 24-hour window', () => {
     )
   })
 
+  it('falls back to the template when Kapso itself rejects the closed window', async () => {
+    process.env.KAPSO_TEMPLATE_NAME = 'owner_alert'
+    // Kapso pre-checks the window and answers in its own shape, without Meta's code.
+    const kapsoWindowClosed = () => Response.json(
+      { error: 'Cannot send non-template messages outside the 24-hour window.', next_steps: 'Send a WhatsApp template message to reopen the session.' },
+      { status: 422 },
+    )
+    const requests = stubKapso(kapsoWindowClosed, sent)
+
+    await sendWhatsAppNotification('test')
+
+    assert.strictEqual(requests.length, 2)
+    assert.strictEqual(requests[1].body.type, 'template')
+  })
+
   it('gives up without retrying when no template is configured', async () => {
     const requests = stubKapso(windowClosed)
 

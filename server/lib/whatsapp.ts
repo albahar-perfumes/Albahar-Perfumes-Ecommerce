@@ -18,6 +18,13 @@ interface KapsoResponse {
 
 const missingEnv = () => REQUIRED_ENV.filter((key) => !process.env[key])
 
+// Kapso usually pre-checks the window itself and answers with its own string
+// error; Meta's numeric code only comes through when the check is left to Meta.
+const isWindowClosed = ({ status, body }: { status: number; body: KapsoResponse }) =>
+  status === 422 && (typeof body.error === 'object'
+    ? body.error.code === WINDOW_CLOSED
+    : /24-hour window/i.test(body.error ?? ''))
+
 async function postMessage(payload: Record<string, unknown>): Promise<{ status: number; body: KapsoResponse }> {
   const res = await fetch(`${KAPSO_API}/${process.env.KAPSO_PHONE_NUMBER_ID}/messages`, {
     method: 'POST',
@@ -55,7 +62,7 @@ async function sendKapsoOnce(message: string): Promise<{ delivered: boolean; ret
   }
   try {
     let res = await postMessage({ type: 'text', text: { body: message.substring(0, 4000) } })
-    if (res.status === 422 && typeof res.body.error === 'object' && res.body.error.code === WINDOW_CLOSED) {
+    if (isWindowClosed(res)) {
       const template = process.env.KAPSO_TEMPLATE_NAME
       if (!template) {
         console.error(
