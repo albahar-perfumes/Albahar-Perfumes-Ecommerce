@@ -94,6 +94,28 @@ describe('sendWhatsAppNotification — Kapso request', () => {
     assert.strictEqual(requests[0].body.text?.body, 'Line 1\nLine 2')
   })
 
+  it('sends to every number in a comma-separated list', async () => {
+    process.env.WHATSAPP_NOTIFY_NUMBER = '+965 1234 5678, 96587654321'
+    const requests = stubKapso(sent)
+
+    await sendWhatsAppNotification('test')
+
+    assert.deepStrictEqual(requests.map((r) => r.body.to), ['96512345678', '96587654321'])
+  })
+
+  it('falls back to the template only for the number whose window is closed', async () => {
+    process.env.WHATSAPP_NOTIFY_NUMBER = '96512345678,96587654321'
+    process.env.KAPSO_TEMPLATE_NAME = 'owner_alert'
+    const requests = stubKapso(sent, windowClosed, sent)
+
+    await sendWhatsAppNotification('test')
+
+    assert.deepStrictEqual(
+      requests.map((r) => [r.body.to, r.body.type]),
+      [['96512345678', 'text'], ['96587654321', 'text'], ['96587654321', 'template']],
+    )
+  })
+
   it('truncates message to 4000 characters', async () => {
     const requests = stubKapso(sent)
 

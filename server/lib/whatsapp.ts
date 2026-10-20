@@ -18,6 +18,13 @@ interface KapsoResponse {
 
 const missingEnv = () => REQUIRED_ENV.filter((key) => !process.env[key])
 
+// WHATSAPP_NOTIFY_NUMBER holds one or more comma-separated owner numbers, in
+// any format ("+965 1234 5678, 96587654321"); Kapso wants digits only.
+const notifyNumbers = () =>
+  (process.env.WHATSAPP_NOTIFY_NUMBER ?? '').split(',').map((n) => n.replace(/\D/g, '')).filter(Boolean)
+
+const maskNumber = (number: string) => number.replace(/\d(?=\d{4})/g, '*')
+
 // Kapso usually pre-checks the window itself and answers with its own string
 // error; Meta's numeric code only comes through when the check is left to Meta.
 const isWindowClosed = ({ status, body }: { status: number; body: KapsoResponse }) =>
@@ -25,15 +32,11 @@ const isWindowClosed = ({ status, body }: { status: number; body: KapsoResponse 
     ? body.error.code === WINDOW_CLOSED
     : /24-hour window/i.test(body.error ?? ''))
 
-async function postMessage(payload: Record<string, unknown>): Promise<{ status: number; body: KapsoResponse }> {
+async function postMessage(to: string, payload: Record<string, unknown>): Promise<{ status: number; body: KapsoResponse }> {
   const res = await fetch(`${KAPSO_API}/${process.env.KAPSO_PHONE_NUMBER_ID}/messages`, {
     method: 'POST',
     headers: { 'X-API-Key': process.env.KAPSO_API_KEY ?? '', 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: (process.env.WHATSAPP_NOTIFY_NUMBER ?? '').replace(/\D/g, ''),
-      ...payload,
-    }),
+    body: JSON.stringify({ messaging_product: 'whatsapp', to, ...payload }),
     signal: AbortSignal.timeout(10000),
   })
   let body: KapsoResponse = {}
@@ -46,31 +49,21 @@ async function postMessage(payload: Record<string, unknown>): Promise<{ status: 
 const toTemplateParam = (message: string) =>
   message.split(/\n+/).map((line) => line.trim()).filter(Boolean).join(' | ').replace(/\s+/g, ' ').substring(0, TEMPLATE_PARAM_MAX)
 
-// Sends free-form text, which WhatsApp only delivers while the owner's 24-hour
-// window is open (they messaged the business number in the last day). Outside
-// it, falls back to the approved template named by KAPSO_TEMPLATE_NAME.
-async function sendKapsoOnce(message: string): Promise<{ delivered: boolean; retryable: boolean }> {
-  const missing = missingEnv()
-  // Not configured is a permanent skip, not a failure to retry.
-  if (missing.length) {
-    console.error(
-      'WhatsApp notification NOT sent — missing env var(s):',
-      missing.join(', '),
-      '— check the .env file on the server (docker compose exec app printenv | grep -E "KAPSO|WHATSAPP") and restart with `docker compose up -d` (a plain `restart` does NOT reload changed .env values).',
-    )
-    return { delivered: false, retryable: false }
-  }
+// Sends free-form text, which WhatsApp only delivers while the recipient's
+// 24-hour window is open (they messaged the business number in the last day).
+// Outside it, falls back to the approved template named by KAPSO_TEMPLATE_NAME.
+async function sendKapsoOnce(to: string, message: string): Promise<{ delivered: boolean; retryable: boolean }> {
   try {
-    let res = await postMessage({ type: 'text', text: { body: message.substring(0, 4000) } })
+    let res = await postMessage(to, { type: 'text', text: { body: message.substring(0, 4000) } })
     if (isWindowClosed(res)) {
       const template = process.env.KAPSO_TEMPLATE_NAME
       if (!template) {
         console.error(
-          'WhatsApp notification NOT sent — the 24-hour window is closed. Send any message from WHATSAPP_NOTIFY_NUMBER to the business number to reopen it, or set KAPSO_TEMPLATE_NAME to an approved template.',
+          `WhatsApp notification to ${maskNumber(to)} NOT sent — the 24-hour window is closed. Send any message from that number to the business number to reopen it, or set KAPSO_TEMPLATE_NAME to an approved template.`,
         )
         return { delivered: false, retryable: false }
       }
-      res = await postMessage({
+      res = await postMessage(to, {
         type: 'template',
         template: {
           name: template,
@@ -80,10 +73,10 @@ async function sendKapsoOnce(message: string): Promise<{ delivered: boolean; ret
       })
     }
     if (res.body.messages?.[0]?.id) {
-      console.info('WhatsApp (Kapso) notification sent')
+      console.info(`WhatsApp (Kapso) notification sent to ${maskNumber(to)}`)
       return { delivered: true, retryable: false }
     }
-    console.error('Kapso error:', res.status, res.body)
+    console.error(`Kapso error for ${maskNumber(to)}:`, res.status, res.body)
     // Bad credentials, billing blocks and rejected payloads never heal on
     // their own. In-flight conflicts, rate limits and server errors do.
     return { delivered: false, retryable: res.status === 409 || res.status === 429 || res.status >= 500 }
@@ -99,20 +92,36 @@ async function sendKapsoOnce(message: string): Promise<{ delivered: boolean; ret
 // silently dropped.
 let sendChain: Promise<unknown> = Promise.resolve()
 
-async function deliverWithRetry(message: string, attempts = 3): Promise<void> {
+async function deliverWithRetry(to: string, message: string, attempts = 3): Promise<void> {
   for (let attempt = 1; ; attempt++) {
-    const result = await sendKapsoOnce(message)
+    const result = await sendKapsoOnce(to, message)
     if (result.delivered) return
     if (attempt >= attempts || !result.retryable) {
-      console.error(`WhatsApp notification gave up after ${attempt} attempt(s): "${message.substring(0, 80)}…"`)
+      console.error(`WhatsApp notification to ${maskNumber(to)} gave up after ${attempt} attempt(s): "${message.substring(0, 80)}…"`)
       return
     }
     await sleep(1500 * attempt)
   }
 }
 
+// Each recipient is delivered independently: one failing number never blocks
+// the others.
+async function deliverToAll(message: string): Promise<void> {
+  const missing = missingEnv()
+  // Not configured is a permanent skip, not a failure to retry.
+  if (missing.length) {
+    console.error(
+      'WhatsApp notification NOT sent — missing env var(s):',
+      missing.join(', '),
+      '— check the .env file on the server (docker compose exec app printenv | grep -E "KAPSO|WHATSAPP") and restart with `docker compose up -d` (a plain `restart` does NOT reload changed .env values).',
+    )
+    return
+  }
+  for (const to of notifyNumbers()) await deliverWithRetry(to, message)
+}
+
 export function sendWhatsAppNotification(message: string): Promise<void> {
-  const run = sendChain.then(() => deliverWithRetry(message))
+  const run = sendChain.then(() => deliverToAll(message))
   sendChain = run.catch(() => { /* keep the chain alive for future sends */ })
   return run
 }
@@ -125,8 +134,7 @@ export function checkWhatsAppConfig(): void {
     )
     return
   }
-  const phone = (process.env.WHATSAPP_NOTIFY_NUMBER ?? '').replace(/\d(?=\d{4})/g, '*')
-  console.info(`WhatsApp notifications: Kapso configured for ${phone}`)
+  console.info(`WhatsApp notifications: Kapso configured for ${notifyNumbers().map(maskNumber).join(', ')}`)
   if (!process.env.KAPSO_TEMPLATE_NAME) {
     console.error('⚠️  KAPSO_TEMPLATE_NAME is not set — notifications only arrive within 24 hours of the owner messaging the business number.')
   }
