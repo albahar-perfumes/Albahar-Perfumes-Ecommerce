@@ -75,6 +75,7 @@ QAReport.md
 payment-delivery-audit.md
 reports/
 research_notes/
+docs/
 
 # AI agent context files at repo root
 AGENTS.md
