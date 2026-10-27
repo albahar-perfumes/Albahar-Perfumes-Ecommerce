@@ -195,6 +195,7 @@ Copy `.env.example` to `.env` and fill in all values before running.
 | `KAPSO_PHONE_NUMBER_ID`     | Kapso ID of the connected business number that sends the notifications                      |
 | `WHATSAPP_NOTIFY_NUMBER`    | Store owner's number that receives the notifications (not the business number itself)       |
 | `KAPSO_TEMPLATE_NAME`       | Optional — approved Arabic utility template used when the owner's 24-hour window is closed   |
+| `KAPSO_ORDER_TEMPLATE_NAME` | Optional — six-variable utility template for new-order alerts (order, total, customer, products, address, delivery) |
 | `UPAYMENTS_API_KEY`         | uPayments API key from merchant dashboard                                                   |
 | `UPAYMENTS_SECRET`          | uPayments API Secret Key; HMAC-signs API requests (mandatory from 2027-01-01)                |
 | `UPAYMENTS_ENVIRONMENT`     | `production` for live, `sandbox` for testing                                                |

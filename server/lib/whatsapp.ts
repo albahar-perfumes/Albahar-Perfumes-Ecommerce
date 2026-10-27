@@ -6,8 +6,25 @@ const KAPSO_API = 'https://api.kapso.ai/meta/whatsapp/v24.0'
 const REQUIRED_ENV = ['KAPSO_API_KEY', 'KAPSO_PHONE_NUMBER_ID', 'WHATSAPP_NOTIFY_NUMBER'] as const
 // Meta's code for a free-form message sent outside the 24-hour window.
 const WINDOW_CLOSED = 131047
-// A template body is capped at 1024 characters once its variable is filled in.
+// A template body is capped at 1024 characters once its variables are filled
+// in: this is the budget for all variables together.
 const TEMPLATE_PARAM_MAX = 900
+// Cap for each order template variable except the product list, which gets
+// whatever budget the others leave.
+const ORDER_PARAM_MAX = 200
+
+// The order template's body variables, in its order: order number, total,
+// customer, products, address, delivery.
+type OrderTemplateParams = [string, string, string, string, string, string]
+
+// An owner notification: free-form text, plus the order template variables
+// when it is a new-order alert.
+interface Alert {
+  text: string
+  templateParams?: OrderTemplateParams
+}
+
+export type OrderNotification = Required<Alert>
 
 // Kapso answers with Meta's `{ error: { code } }` shape for Meta rejections
 // and `{ error: string, code: string }` for its own (billing, rate limits).
@@ -46,17 +63,27 @@ async function postMessage(to: string, payload: Record<string, unknown>): Promis
 
 // Template variables reject newlines, tabs and long runs of spaces, so the
 // multi-line notification is collapsed onto one line.
-const toTemplateParam = (message: string) =>
-  message.split(/\n+/).map((line) => line.trim()).filter(Boolean).join(' | ').replace(/\s+/g, ' ').substring(0, TEMPLATE_PARAM_MAX)
+const toTemplateParam = (message: string, max = TEMPLATE_PARAM_MAX) =>
+  message.split(/\n+/).map((line) => line.trim()).filter(Boolean).join(' | ').replace(/\s+/g, ' ').substring(0, max)
+
+// Picks the approved template for a closed window: new-order alerts use the
+// six-variable KAPSO_ORDER_TEMPLATE_NAME when it is set; everything else (and
+// order alerts without it) use the one-variable KAPSO_TEMPLATE_NAME.
+function fallbackTemplate({ text, templateParams }: Alert): { name: string; params: string[] } | undefined {
+  const orderTemplate = process.env.KAPSO_ORDER_TEMPLATE_NAME
+  if (templateParams && orderTemplate) return { name: orderTemplate, params: templateParams }
+  const template = process.env.KAPSO_TEMPLATE_NAME
+  return template ? { name: template, params: [toTemplateParam(text)] } : undefined
+}
 
 // Sends free-form text, which WhatsApp only delivers while the recipient's
 // 24-hour window is open (they messaged the business number in the last day).
-// Outside it, falls back to the approved template named by KAPSO_TEMPLATE_NAME.
-async function sendKapsoOnce(to: string, message: string): Promise<{ delivered: boolean; retryable: boolean }> {
+// Outside it, falls back to an approved template (see fallbackTemplate).
+async function sendKapsoOnce(to: string, alert: Alert): Promise<{ delivered: boolean; retryable: boolean }> {
   try {
-    let res = await postMessage(to, { type: 'text', text: { body: message.substring(0, 4000) } })
+    let res = await postMessage(to, { type: 'text', text: { body: alert.text.substring(0, 4000) } })
     if (isWindowClosed(res)) {
-      const template = process.env.KAPSO_TEMPLATE_NAME
+      const template = fallbackTemplate(alert)
       if (!template) {
         console.error(
           `WhatsApp notification to ${maskNumber(to)} NOT sent — the 24-hour window is closed. Send any message from that number to the business number to reopen it, or set KAPSO_TEMPLATE_NAME to an approved template.`,
@@ -66,9 +93,9 @@ async function sendKapsoOnce(to: string, message: string): Promise<{ delivered: 
       res = await postMessage(to, {
         type: 'template',
         template: {
-          name: template,
+          name: template.name,
           language: { code: 'ar' },
-          components: [{ type: 'body', parameters: [{ type: 'text', text: toTemplateParam(message) }] }],
+          components: [{ type: 'body', parameters: template.params.map((text) => ({ type: 'text', text })) }],
         },
       })
     }
@@ -92,12 +119,12 @@ async function sendKapsoOnce(to: string, message: string): Promise<{ delivered: 
 // silently dropped.
 let sendChain: Promise<unknown> = Promise.resolve()
 
-async function deliverWithRetry(to: string, message: string, attempts = 3): Promise<void> {
+async function deliverWithRetry(to: string, alert: Alert, attempts = 3): Promise<void> {
   for (let attempt = 1; ; attempt++) {
-    const result = await sendKapsoOnce(to, message)
+    const result = await sendKapsoOnce(to, alert)
     if (result.delivered) return
     if (attempt >= attempts || !result.retryable) {
-      console.error(`WhatsApp notification to ${maskNumber(to)} gave up after ${attempt} attempt(s): "${message.substring(0, 80)}…"`)
+      console.error(`WhatsApp notification to ${maskNumber(to)} gave up after ${attempt} attempt(s): "${alert.text.substring(0, 80)}…"`)
       return
     }
     await sleep(1500 * attempt)
@@ -106,7 +133,7 @@ async function deliverWithRetry(to: string, message: string, attempts = 3): Prom
 
 // Each recipient is delivered independently: one failing number never blocks
 // the others.
-async function deliverToAll(message: string): Promise<void> {
+async function deliverToAll(alert: Alert): Promise<void> {
   const missing = missingEnv()
   // Not configured is a permanent skip, not a failure to retry.
   if (missing.length) {
@@ -117,11 +144,13 @@ async function deliverToAll(message: string): Promise<void> {
     )
     return
   }
-  for (const to of notifyNumbers()) await deliverWithRetry(to, message)
+  for (const to of notifyNumbers()) await deliverWithRetry(to, alert)
 }
 
-export function sendWhatsAppNotification(message: string): Promise<void> {
-  const run = sendChain.then(() => deliverToAll(message))
+// Takes plain text, or a new-order alert from buildOrderNotification.
+export function sendWhatsAppNotification(notification: string | OrderNotification): Promise<void> {
+  const alert = typeof notification === 'string' ? { text: notification } : notification
+  const run = sendChain.then(() => deliverToAll(alert))
   sendChain = run.catch(() => { /* keep the chain alive for future sends */ })
   return run
 }
@@ -140,19 +169,31 @@ export function checkWhatsAppConfig(): void {
   }
 }
 
+// Builds the new-order alert: the free-form text, plus the same details as the
+// order template's variables. `deliveryBlock` is the Armada dispatch result
+// from autoDispatchToArmada, when there is one.
 export function buildOrderNotification(
   order: { id: number; total: number },
   user: { name_en: string; email: string } | undefined,
   items: { name_en: string; quantity: number; unit_price: number }[],
   shippingAddress?: string,
-): string {
-  const itemsList = items.map((i) => `- ${i.name_en} × ${i.quantity} (${Number(i.unit_price).toFixed(2)} KWD)`).join('\n')
-  return (
+  deliveryBlock?: string | null,
+): OrderNotification {
+  const itemLines = items.map((i) => `${i.name_en} × ${i.quantity} (${Number(i.unit_price).toFixed(2)} KWD)`)
+  const total = Number(order.total).toFixed(2)
+  const text =
     `🛍️ طلب جديد #${order.id}\n` +
     `العميل: ${user?.name_en || 'غير معروف'}\n` +
     `الإيميل: ${user?.email || 'غير معروف'}\n` +
-    `المبلغ: ${Number(order.total).toFixed(2)} KWD\n` +
-    `المنتجات:\n${itemsList || '(بدون منتجات)'}\n` +
-    `العنوان: ${shippingAddress || 'غير محدد'}`
-  )
+    `المبلغ: ${total} KWD\n` +
+    `المنتجات:\n${itemLines.map((line) => `- ${line}`).join('\n') || '(بدون منتجات)'}\n` +
+    `العنوان: ${shippingAddress || 'غير محدد'}` +
+    (deliveryBlock ? `\n\n${deliveryBlock}` : '')
+
+  const customer = user?.email ? `${user.name_en || 'غير معروف'} (${user.email})` : user?.name_en || 'غير معروف'
+  const [id, amount, name, address, delivery] = [
+    String(order.id), total, customer, shippingAddress || 'غير محدد', deliveryBlock || 'لم يُرسل للتوصيل بعد',
+  ].map((param) => toTemplateParam(param, ORDER_PARAM_MAX))
+  const products = toTemplateParam(itemLines.join(', ') || 'بدون منتجات', TEMPLATE_PARAM_MAX - [id, amount, name, address, delivery].join('').length)
+  return { text, templateParams: [id, amount, name, products, address, delivery] }
 }

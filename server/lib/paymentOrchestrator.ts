@@ -48,7 +48,8 @@ export async function handlePaymentSuccess(orderId: number, trackId: string, sou
   // tracking block (or a dispatch-failed warning). Any single send can fail,
   // so the arriving message must never depend on a second send.
   const trackingBlock = await autoDispatchToArmada(orderId)
-  const notification = buildOrderNotification(order as { id: number; total: number }, orderUser, notificationItems, shippingAddress)
-  void sendWhatsAppNotification(trackingBlock ? `${notification}\n\n${trackingBlock}` : notification)
+  void sendWhatsAppNotification(
+    buildOrderNotification(order as { id: number; total: number }, orderUser, notificationItems, shippingAddress, trackingBlock),
+  )
   return true
 }
