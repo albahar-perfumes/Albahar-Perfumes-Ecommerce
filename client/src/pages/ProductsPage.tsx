@@ -12,13 +12,33 @@ import { PageState } from '../components/PageState'
 import { useSuggestions, SearchSuggestionsDropdown } from '../components/SearchSuggestions'
 import { i18n } from '@lingui/core'
 
+const PAGE_SIZE = 12
+
+// Last product list per API query, kept for the session. Returning to this page
+// (browser back from a product) then renders the full list on the first paint,
+// so ScrollRestoration can put the shopper back where they were.
+const productsCache = new Map<string, Product[]>()
+
+// Builds the /products API query string from the page's filter params.
+function productsQuery(searchParams: URLSearchParams): string {
+  const params = new URLSearchParams()
+  for (const key of ['q', 'category', 'category_slug', 'sort', 'min_price', 'max_price'] as const) {
+    const value = searchParams.get(key)
+    if (value) params.set(key, value)
+  }
+  if (searchParams.get('in_stock') === '1') params.set('in_stock', '1')
+  params.set('limit', '200')
+  return params.toString()
+}
+
 export function ProductsPage() {
   useLingui()
   const { locale } = useLocale()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [products, setProducts] = useState<Product[]>([])
+  const apiQuery = productsQuery(searchParams)
+  const [products, setProducts] = useState<Product[]>(() => productsCache.get(apiQuery) ?? [])
   const [categories, setCategories] = useState<Category[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !productsCache.has(apiQuery))
   const [error, setError] = useState('')
   const [categoryError, setCategoryError] = useState('')
   const [query, setQuery] = useState(searchParams.get('q') || '')
@@ -27,8 +47,8 @@ export function ProductsPage() {
   const [queryFocused, setQueryFocused] = useState(false)
   const blurTimer = useRef(0)
   const [showFilters, setShowFilters] = useState(false)
-  const [displayCount, setDisplayCount] = useState(12)
-  const PAGE_SIZE = 12
+  // Lives in the URL (?show=) so "Load More" progress survives browser back.
+  const displayCount = Math.max(PAGE_SIZE, Number(searchParams.get('show')) || PAGE_SIZE)
 
   const q = searchParams.get('q') || ''
   const category = searchParams.get('category') || ''
@@ -55,33 +75,42 @@ export function ProductsPage() {
 
   useEffect(() => {
     const ac = new AbortController()
+    const cached = productsCache.get(apiQuery)
+    // Cached lists show immediately and refresh quietly; otherwise show the skeleton.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true)
+    if (cached) setProducts(cached)
+    else setLoading(true)
     setError('')
-    setDisplayCount(PAGE_SIZE)
-    const params: Record<string, string> = {}
-    if (q) params.q = q
-    if (category) params.category = category
-    if (categorySlug) params.category_slug = categorySlug
-    if (sort) params.sort = sort
-    if (inStock === '1') params.in_stock = '1'
-    if (minPrice) params.min_price = minPrice
-    if (maxPrice) params.max_price = maxPrice
-    params.limit = '200'
-    getProducts(params, ac.signal).then((r) => setProducts(r ?? [])).catch((e) => {
+    getProducts(apiQuery, ac.signal).then((r) => {
+      const list = r ?? []
+      productsCache.set(apiQuery, list)
+      setProducts(list)
+    }).catch((e) => {
       if (e?.name === 'AbortError') return
-      setError(e instanceof Error ? e.message : (i18n.t('Failed to load products')))
-    }).finally(() => setLoading(false))
+      if (!cached) setError(e instanceof Error ? e.message : (i18n.t('Failed to load products')))
+    }).finally(() => {
+      if (!ac.signal.aborted) setLoading(false)
+    })
     return () => ac.abort()
-  }, [q, category, categorySlug, sort, inStock, minPrice, maxPrice])
+  }, [apiQuery])
 
+  // Changing any filter starts the list over at the first page.
   function updateFilter(key: string, value: string) {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       if (value) next.set(key, value)
       else next.delete(key)
+      next.delete('show')
       return next
     })
+  }
+
+  function loadMore() {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('show', String(displayCount + PAGE_SIZE))
+      return next
+    }, { replace: true, preventScrollReset: true })
   }
 
   function clearAllFilters() {
@@ -158,6 +187,7 @@ export function ProductsPage() {
                     next.set('category_slug', val)
                     next.delete('category')
                   }
+                  next.delete('show')
                   return next
                 })
               }}
@@ -254,7 +284,7 @@ export function ProductsPage() {
               <div className="text-center mt-8">
                 <button
                   type="button"
-                  onClick={() => setDisplayCount((prev) => prev + PAGE_SIZE)}
+                  onClick={loadMore}
                   className="px-6 py-2 border border-primary text-primary rounded-md hover:bg-primary-dim/20 transition-colors duration-200"
                 >
                   {i18n.t('Load More')}

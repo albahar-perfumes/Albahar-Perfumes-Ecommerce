@@ -1,7 +1,8 @@
 import { fetchApi } from './core'
 import type { Product, Category, Variant } from '../types'
 
-export function getProducts(params?: Record<string, string>, signal?: AbortSignal) {
+// `params` is either a key/value map or an already-encoded query string.
+export function getProducts(params?: Record<string, string> | string, signal?: AbortSignal) {
   const qs = params ? '?' + new URLSearchParams(params) : ''
   return fetchApi<Product[]>(`/products${qs}`, undefined, signal)
 }
