@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { ADMIN_EMAIL, ADMIN_PASSWORD } from './admin-credentials'
 
 // Functional flows on a real mobile profile. Complements the layout sweep:
 // here we prove the tap-driven UX actually works (menu, cart, locale, theme).
@@ -106,8 +107,8 @@ test('nav links match the live catalogue', async ({ page }) => {
 test('login form works on mobile viewport', async ({ page }) => {
   await page.goto('/login')
   await page.waitForLoadState('networkidle')
-  await page.locator('input[type="email"]').or(page.locator('input[id="login-email"]')).first().fill('albaharperfumes.kw@gmail.com')
-  await page.locator('input[type="password"]').or(page.locator('input[id="login-password"]')).first().fill('Me&You-78')
+  await page.locator('input[type="email"]').or(page.locator('input[id="login-email"]')).first().fill(ADMIN_EMAIL)
+  await page.locator('input[type="password"]').or(page.locator('input[id="login-password"]')).first().fill(ADMIN_PASSWORD)
   await page.locator('button[type="submit"]').click()
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15000 })
 })

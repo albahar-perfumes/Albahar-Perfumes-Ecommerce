@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { ADMIN_EMAIL, ADMIN_PASSWORD } from '../admin-credentials'
 
 test.describe('Authentication Lifecycle', () => {
   test('login page has email/password fields and submit button', async ({ page }) => {
@@ -23,8 +24,8 @@ test.describe('Authentication Lifecycle', () => {
   test('login as admin succeeds', async ({ page }) => {
     await page.goto('/login?redirect=/admin')
     await page.waitForLoadState('networkidle')
-    await page.locator('input[type="email"]').fill('albaharperfumes.kw@gmail.com')
-    await page.locator('input[type="password"]').fill('Me&You-78')
+    await page.locator('input[type="email"]').fill(ADMIN_EMAIL)
+    await page.locator('input[type="password"]').fill(ADMIN_PASSWORD)
     await page.locator('button[type="submit"]').click()
     await expect(page).toHaveURL(/\/admin/, { timeout: 10000 })
   })
@@ -54,8 +55,8 @@ test.describe('Authentication Lifecycle', () => {
   test('profile page shows user info when authenticated as admin', async ({ page }) => {
     await page.goto('/login?redirect=/profile')
     await page.waitForLoadState('networkidle')
-    await page.locator('input[type="email"]').fill('albaharperfumes.kw@gmail.com')
-    await page.locator('input[type="password"]').fill('Me&You-78')
+    await page.locator('input[type="email"]').fill(ADMIN_EMAIL)
+    await page.locator('input[type="password"]').fill(ADMIN_PASSWORD)
     await page.locator('button[type="submit"]').click()
     await expect(page).toHaveURL(/\/profile/, { timeout: 10000 })
     await expect(page.locator('body')).toContainText(/Al Bahar|البحر/, { timeout: 5000 })

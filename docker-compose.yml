@@ -41,7 +41,7 @@ services:
       - DATABASE_PATH=/app/data/store.db
       - DELIVERY_FEE=${DELIVERY_FEE:-0}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
-      - ADMIN_EMAIL=${ADMIN_EMAIL:-albaharperfumes.kw@gmail.com}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
       - UPAYMENTS_API_KEY=${UPAYMENTS_API_KEY:?UPAYMENTS_API_KEY is required}
       - UPAYMENTS_ENVIRONMENT=${UPAYMENTS_ENVIRONMENT:-production}
       - SERVER_URL=${SERVER_URL:-https://albaharperfumes.com}

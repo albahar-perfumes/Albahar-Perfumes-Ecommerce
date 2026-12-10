@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { ADMIN_EMAIL, ADMIN_PASSWORD } from './admin-credentials'
 
 test.describe('Phase 1 — E2E verification', () => {
   test.describe('Admin pagination', () => {
@@ -36,8 +37,8 @@ test.describe('Phase 1 — E2E verification', () => {
       // Admin area needs a session; log in first, then inspect the orders table.
       await page.goto('/login?redirect=/admin/orders')
       await page.waitForLoadState('networkidle')
-      await page.locator('input[id="login-email"]').or(page.locator('input[type="email"]')).first().fill('albaharperfumes.kw@gmail.com')
-      await page.locator('input[id="login-password"]').or(page.locator('input[type="password"]')).first().fill('Me&You-78')
+      await page.locator('input[id="login-email"]').or(page.locator('input[type="email"]')).first().fill(ADMIN_EMAIL)
+      await page.locator('input[id="login-password"]').or(page.locator('input[type="password"]')).first().fill(ADMIN_PASSWORD)
       await page.locator('button[type="submit"]').click()
       await expect(page).toHaveURL(/\/admin/, { timeout: 15000 })
       await page.waitForLoadState('networkidle')
