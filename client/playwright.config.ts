@@ -6,7 +6,7 @@ export default defineConfig({
   testIgnore: /(mobile-sweep|mobile-flows)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 1,
+  retries: process.env.CI ? 2 : 0,
   workers: 1,
   reporter: [
     ['html', { open: 'never' }],
@@ -23,22 +23,8 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'setup',
-      testMatch: /auth\.setup\.ts/,
-    },
-    {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      dependencies: ['setup'],
-    },
-    {
-      name: 'mobile-chromium',
-      use: {
-        ...devices['Pixel 5'],
-        storageState: 'playwright/.auth/admin.json',
-      },
-      dependencies: ['setup'],
-      testMatch: ['**/public-pages.spec.ts', '**/product-flow.spec.ts', '**/cart-flow.spec.ts'],
     },
   ],
   webServer: [

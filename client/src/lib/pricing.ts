@@ -4,6 +4,10 @@ export function itemPrice(item: CartItem): number {
   return item.variant?.price ?? item.product.price
 }
 
+export function cartTotal(items: CartItem[]): number {
+  return items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
+}
+
 export function cartKey(productId: number, variantId?: number): string {
   return variantId ? `${productId}-${variantId}` : `${productId}`
 }

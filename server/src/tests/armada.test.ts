@@ -7,118 +7,54 @@ process.env.ARMADA_BRANCH_QURAIN = 'q'.repeat(24)
 process.env.ARMADA_BRANCH_FAHAD = 'f'.repeat(24)
 process.env.ARMADA_BRANCH_BNEID = 'b'.repeat(24)
 
+const { estimateFee } = await import('../../lib/armada.js')
+
 const originalFetch = globalThis.fetch
 
-function makeFakeResponse(status: number, jsonBody: unknown): Response {
-  const text = JSON.stringify(jsonBody)
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    statusText: '',
-    text: async () => text,
-    json: async () => jsonBody,
-    headers: new Headers(),
-    redirected: false,
-    type: 'basic',
-    url: '',
-    clone: () => { throw new Error('not implemented') },
-    body: null,
-    bodyUsed: false,
-    bytes: async () => new Uint8Array(),
-    arrayBuffer: async () => new ArrayBuffer(0),
-    blob: async () => new Blob(),
-    formData: async () => new FormData(),
-  } as unknown as Response
-}
-
-function parseBody(init?: RequestInit): Record<string, unknown> {
-  try { return JSON.parse(String(init?.body || '{}')) } catch { return {} }
+// Stubs fetch with one JSON answer and returns the request bodies it received.
+function stubArmada(status: number, body: unknown): Record<string, unknown>[] {
+  const requests: Record<string, unknown>[] = []
+  globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+    requests.push(JSON.parse(String(init?.body || '{}')))
+    return Response.json(body, { status })
+  }) as typeof fetch
+  return requests
 }
 
 beforeEach(() => {
   globalThis.fetch = originalFetch
 })
 
-describe('estimateFee — matches the real (verified) Armada API, not the published docs', () => {
-  it('uses location_format (only supported destination_format) and reads `delivery_fee`', async () => {
-    const { estimateFee } = await import('../../lib/armada.js')
+describe('estimateFee matches the real (verified) Armada API, not the published docs', () => {
+  it('sends one location_format request and reads `delivery_fee`', async () => {
+    const requests = stubArmada(200, { delivery_fee: 2.75, currency: 'KWD' })
 
-    let capturedBody: Record<string, unknown> = {}
-    let callCount = 0
-    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
-      callCount++
-      capturedBody = parseBody(init)
-      return makeFakeResponse(200, { delivery_fee: 2.75, currency: 'KWD' })
-    }) as typeof fetch
+    const fee = await estimateFee({ branchKey: 'qurain', address: { area: 'Salmiya', block: '1', street: '2', building: '3' } })
 
-    const fee = await estimateFee({
-      branchKey: 'qurain',
-      address: { area: 'Salmiya', block: '1', street: '2', building: '3' },
-    })
-
-    assert.strictEqual(callCount, 1, 'should make exactly one estimate call — no failing kuwait_format attempt first')
-    assert.strictEqual(capturedBody.destination_format, 'location_format')
+    assert.strictEqual(requests.length, 1, 'no failing kuwait_format attempt first')
+    assert.strictEqual(requests[0].destination_format, 'location_format')
     assert.strictEqual(fee, 3.0)
   })
 
-  it('uses the real geocoded lat/lng when provided (e.g. from Nominatim), instead of the coarse area-centroid table', async () => {
-    const { estimateFee } = await import('../../lib/armada.js')
-
-    let capturedBody: Record<string, unknown> = {}
-    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
-      capturedBody = parseBody(init)
-      return makeFakeResponse(200, { delivery_fee: 1.9 })
-    }) as typeof fetch
-
-    const fee = await estimateFee({
-      branchKey: 'qurain',
-      address: { area: 'السالمية', latitude: 29.3394, longitude: 48.0759 },
-    })
-
-    const destination = capturedBody.destination as Record<string, unknown>
-    assert.strictEqual(destination.latitude, 29.3394)
-    assert.strictEqual(destination.longitude, 48.0759)
-    assert.strictEqual(fee, 1.9)
-  })
-
-  it('falls back to the approximate area-centroid (with safety buffer) when no real lat/lng is available', async () => {
-    const { estimateFee } = await import('../../lib/armada.js')
-
-    let capturedBody: Record<string, unknown> = {}
-    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
-      capturedBody = parseBody(init)
-      return makeFakeResponse(200, { delivery_fee: 2.0 })
-    }) as typeof fetch
+  it('uses real coordinates when known, else the area centroid plus a safety buffer', async () => {
+    let requests = stubArmada(200, { delivery_fee: 1.9 })
+    assert.strictEqual(await estimateFee({ branchKey: 'qurain', address: { area: 'السالمية', latitude: 29.3394, longitude: 48.0759 } }), 1.9)
+    assert.deepStrictEqual(
+      [(requests[0].destination as Record<string, unknown>).latitude, (requests[0].destination as Record<string, unknown>).longitude],
+      [29.3394, 48.0759],
+    )
 
     process.env.ARMADA_ESTIMATE_BUFFER_FILS = '250'
-    const fee = await estimateFee({
-      branchKey: 'qurain',
-      address: { area: 'Fahaheel' },
-    })
-
-    const destination = capturedBody.destination as Record<string, unknown>
-    assert.strictEqual(destination.latitude, 29.083, 'should use the Fahaheel centroid, not the generic Kuwait center')
-    assert.strictEqual(fee, 2.25, 'approximate fallback should add the safety buffer (2.0 + 0.250 KWD)')
+    requests = stubArmada(200, { delivery_fee: 2.0 })
+    assert.strictEqual(await estimateFee({ branchKey: 'qurain', address: { area: 'Fahaheel' } }), 2.25)
+    assert.strictEqual((requests[0].destination as Record<string, unknown>).latitude, 29.083, 'Fahaheel centroid, not the generic Kuwait center')
   })
 
-  it('returns null when the estimate request fails', async () => {
-    const { estimateFee } = await import('../../lib/armada.js')
+  it('returns null for failed requests and for a `fee` field without `delivery_fee`', async () => {
+    stubArmada(500, { message: 'down' })
+    assert.strictEqual(await estimateFee({ branchKey: 'qurain', address: { area: 'Jabriya' } }), null)
 
-    globalThis.fetch = (async () => makeFakeResponse(500, { message: 'down' })) as typeof fetch
-
-    const fee = await estimateFee({ branchKey: 'qurain', address: { area: 'Jabriya' } })
-
-    assert.strictEqual(fee, null)
-  })
-
-  it('regression: a `fee` field (no `delivery_fee`) must NOT be treated as the estimate — proves we read the real field name', async () => {
-    const { estimateFee } = await import('../../lib/armada.js')
-
-    globalThis.fetch = (async () => makeFakeResponse(200, { fee: 999, currency: 'KWD' })) as typeof fetch
-
-    const fee = await estimateFee({ branchKey: 'qurain', address: { area: 'Hawally' } })
-
-    assert.notStrictEqual(fee, 999)
-    assert.strictEqual(fee, null, 'a response with only `fee` (no `delivery_fee`) should be treated as unparseable')
+    stubArmada(200, { fee: 999, currency: 'KWD' })
+    assert.strictEqual(await estimateFee({ branchKey: 'qurain', address: { area: 'Hawally' } }), null)
   })
 })

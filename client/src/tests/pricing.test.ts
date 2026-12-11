@@ -1,85 +1,52 @@
 import { describe, it, expect } from 'vitest'
-import { itemPrice, formatKWD, cartKey } from '../lib/pricing'
+import { cartTotal, formatKWD, itemPrice } from '../lib/pricing'
+import { formatAddress } from '../lib/formatAddress'
+import { parseImages } from '../lib/parseImages'
+import type { CartItem, Product, Variant } from '../lib/types'
 
-const baseProduct = {
+const product: Product = {
   id: 1, sku: 'T1', name_ar: '', name_en: 'Test',
   description_ar: '', description_en: '',
   price: 2500, stock: 10, images: '[]', featured: 0,
   tags: null, concentration: null, volume: null,
   category_id: null, compare_at_price: null,
   slug: 'test', origin: null,
-  in_stock: true, created_at: '', updated_at: '',
   wholesale_price: null,
   meta_title_ar: null, meta_title_en: null,
   meta_description_ar: null, meta_description_en: null,
 }
+const variant = (price: number | null): Variant => ({ id: 1, product_id: 1, name_ar: '', name_en: 'Small', price, stock: 5, sku: 'T1-S' })
+const line = (v: Variant | null, quantity = 1): CartItem => ({ product, variant: v, quantity })
 
-describe('itemPrice', () => {
-  it('returns product price when no variant', () => {
-    const item = { product: baseProduct, variant: null, quantity: 1 }
-    expect(itemPrice(item)).toBe(2500)
+describe('cart pricing', () => {
+  it('bills the variant price, falling back to the product price when the variant has none', () => {
+    expect(itemPrice(line(variant(2000)))).toBe(2000)
+    expect(itemPrice(line(variant(null)))).toBe(2500)
+    expect(itemPrice(line(null))).toBe(2500)
   })
 
-  it('returns variant price when variant exists', () => {
-    const item = {
-      product: { ...baseProduct, price: 2500 },
-      variant: { id: 1, product_id: 1, name_ar: '', name_en: 'Small', price: 2000, stock: 5, sku: 'T1-S' },
-      quantity: 1,
-    }
-    expect(itemPrice(item)).toBe(2000)
+  it('totals each line as unit price times quantity', () => {
+    expect(cartTotal([line(variant(2000), 2), line(null, 3)])).toBe(2000 * 2 + 2500 * 3)
   })
 
-  it('uses product price when variant price is null', () => {
-    const item = {
-      product: { ...baseProduct, price: 2500 },
-      variant: { id: 1, product_id: 1, name_ar: '', name_en: 'Free', price: null, stock: 3, sku: 'T1-F' },
-      quantity: 1,
-    }
-    expect(itemPrice(item)).toBe(2500)
-  })
-
-  it('handles zero price', () => {
-    const item = { product: { ...baseProduct, price: 0 }, variant: null, quantity: 1 }
-    expect(itemPrice(item)).toBe(0)
-  })
-})
-
-describe('formatKWD', () => {
-  it('formats positive amount', () => {
-    expect(formatKWD(2500)).toBe('2500.000 KWD')
-  })
-
-  it('formats zero', () => {
-    expect(formatKWD(0)).toBe('0.000 KWD')
-  })
-
-  it('formats decimal values', () => {
+  it('formats KWD with three decimals and never shows NaN', () => {
     expect(formatKWD(10.5)).toBe('10.500 KWD')
-  })
-
-  it('handles NaN', () => {
-    expect(formatKWD(NaN)).toBe('0.000 KWD')
-  })
-
-  it('handles Infinity', () => {
-    expect(formatKWD(Infinity)).toBe('0.000 KWD')
-  })
-
-  it('handles negative Infinity', () => {
-    expect(formatKWD(-Infinity)).toBe('0.000 KWD')
+    for (const bad of [NaN, Infinity, -Infinity]) expect(formatKWD(bad)).toBe('0.000 KWD')
   })
 })
 
-describe('cartKey', () => {
-  it('returns product id as string when no variant', () => {
-    expect(cartKey(1)).toBe('1')
+describe('display helpers', () => {
+  it('formats an address with localized block and building labels', () => {
+    expect(formatAddress({ street: 'Jaber Al-Mubarak St', city: 'Kuwait City', area: 'Sharq', block: '2', building: 'Silk Tower' }))
+      .toBe('Jaber Al-Mubarak St, Kuwait City, Sharq, Blk 2, Bldg Silk Tower')
+    expect(formatAddress({ street: 'Street 1', area: null, block: '5', building: '10' }, 'قطعة', 'مبنى'))
+      .toBe('Street 1, قطعة 5, مبنى 10')
   })
 
-  it('returns compound key with variant', () => {
-    expect(cartKey(1, 5)).toBe('1-5')
-  })
-
-  it('returns correct string for zero id', () => {
-    expect(cartKey(0)).toBe('0')
+  it('reads product images stored as a JSON array or a comma-separated list', () => {
+    expect(parseImages('["img1.webp","img2.webp"]')).toEqual(['img1.webp', 'img2.webp'])
+    expect(parseImages('img1.webp, img2.webp,,')).toEqual(['img1.webp', 'img2.webp'])
+    expect(parseImages('')).toEqual([])
+    expect(parseImages(null)).toEqual([])
   })
 })

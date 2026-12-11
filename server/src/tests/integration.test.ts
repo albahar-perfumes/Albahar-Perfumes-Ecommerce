@@ -1,0 +1,7 @@
+// Runs every HTTP integration suite in one process, so the app's route modules
+// (and their heavy Sentry and Elasticsearch imports) load once instead of per file.
+import './integration/admin.js'
+import './integration/auth.js'
+import './integration/orders.js'
+import './integration/payment.js'
+import './integration/products.js'

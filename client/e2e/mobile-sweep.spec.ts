@@ -1,4 +1,4 @@
-import { test, expect, type Page, type CDPSession } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 export interface PageAudit {
   path: string
@@ -95,14 +95,6 @@ async function installTracking(page: Page): Promise<PageAudit> {
 }
 
 async function captureNetworkStats(page: Page, audit: PageAudit): Promise<void> {
-  // Chromium only (CDP). Other engines fall back to the resource timing API below.
-  let session: CDPSession | null = null
-  try {
-    session = await page.context().newCDPSession(page)
-  } catch {
-    session = null
-  }
-
   const stats = await page.evaluate(() => {
     const w = window as Window & { __lcpMs?: number }
     const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
@@ -205,11 +197,11 @@ async function auditLayout(page: Page, audit: PageAudit): Promise<void> {
   audit.imagesMissingDimensions = layout.imagesMissingDimensions
 }
 
-for (const path of PAGES) {
-  test(`mobile audit: ${path}`, async ({ page }) => {
-    const audit = await installTracking(page)
-    audit.path = path
-
+// One browser page walks every route; soft assertions report every broken page in one run.
+test('mobile audit: no JS errors or sideways scrolling', async ({ page }) => {
+  const audit = await installTracking(page)
+  for (const path of PAGES) {
+    Object.assign(audit, { path, pageErrors: [], consoleErrors: [], consoleWarnings: [], failedRequests: [] })
     await page.goto(path, { waitUntil: 'networkidle' })
     audit.title = await page.title()
 
@@ -221,8 +213,8 @@ for (const path of PAGES) {
 
     console.log(`AUDIT_JSON: ${JSON.stringify(audit)}`)
 
-    // Hard assertions: broken pages and sideways scrolling are always bugs.
-    expect(audit.pageErrors, `uncaught JS errors on ${path}`).toEqual([])
-    expect(audit.horizontalOverflow, `horizontal overflow on ${path}: ${JSON.stringify(audit.overflowElements.slice(0, 5))}`).toBe(false)
-  })
-}
+    // Broken pages and sideways scrolling are always bugs.
+    expect.soft(audit.pageErrors, `uncaught JS errors on ${path}`).toEqual([])
+    expect.soft(audit.horizontalOverflow, `horizontal overflow on ${path}: ${JSON.stringify(audit.overflowElements.slice(0, 5))}`).toBe(false)
+  }
+})

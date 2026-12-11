@@ -1,7 +1,7 @@
 import { createContext, useContext, useCallback, useMemo, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import type { Product, Variant, CartItem } from '../lib/types'
-import { cartKey, itemPrice } from '../lib/pricing'
+import { cartKey, cartTotal } from '../lib/pricing'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 
@@ -73,10 +73,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems([])
   }, [setItems])
 
-  const total = useMemo(
-    () => items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0),
-    [items]
-  )
+  const total = useMemo(() => cartTotal(items), [items])
 
   return (
     <CartContext.Provider

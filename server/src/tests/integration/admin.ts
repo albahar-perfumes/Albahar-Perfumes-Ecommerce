@@ -1,0 +1,87 @@
+import { describe, it, before, after } from 'node:test'
+import assert from 'node:assert'
+import { createFullTestApp, type TestApp } from '../helpers.js'
+
+describe('admin', () => {
+  let app: TestApp
+  let adminToken: string
+  let customerId: number
+
+  // Fixtures: product 1 has variants (stock 5+3) over a raw stock of 10; product 2 stock 5; product 3 stock 0.
+  before(async () => {
+    app = await createFullTestApp()
+    adminToken = (await app.loginAs('admin')).token
+    customerId = (await app.loginAs('customer')).userId
+  })
+  after(() => { app.server.close() })
+
+  const adminFetch = (path: string, init: RequestInit = {}) =>
+    app.fetch(path, { ...init, headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` } })
+
+  it('rejects customers from admin routes', async () => {
+    const { token } = await app.loginAs('customer')
+    const res = await app.fetch('/api/admin/stats', { headers: { 'Authorization': `Bearer ${token}` } })
+    assert.strictEqual(res.status, 403)
+  })
+
+  it('lists products with stock derived from variants when they exist', async () => {
+    const json = await (await adminFetch('/api/admin/products')).json() as any
+    const p1 = json.data.find((p: any) => p.id === 1)
+    assert.strictEqual(p1.effective_stock, 8, 'variant products show the sum of their sizes')
+    const p2 = json.data.find((p: any) => p.id === 2)
+    assert.strictEqual(p2.effective_stock, 5, 'products without variants fall back to products.stock')
+  })
+
+  it('rejects stock writes on variant-bearing products (sealed whole-product ledger)', async () => {
+    const res = await adminFetch('/api/admin/products/1', { method: 'PUT', body: JSON.stringify({ stock: 999 }) })
+    assert.strictEqual(res.status, 409)
+    assert.match((await res.json() as any).error, /managed per size/)
+    const product = app.db.prepare('SELECT stock FROM products WHERE id = 1').get() as { stock: number }
+    assert.strictEqual(product.stock, 10, 'the dead bucket must not have been written')
+
+    const ok = await adminFetch('/api/admin/products/2', { method: 'PUT', body: JSON.stringify({ stock: 7 }) })
+    assert.strictEqual(ok.status, 200, 'products without variants still accept stock writes')
+  })
+
+  it('bills draft orders at the variant retail price and decrements variant stock only', async () => {
+    // Variant prices are fixed retail prices: even with a wholesale price on
+    // the product, a variant line bills the variant price.
+    app.db.prepare('UPDATE products SET wholesale_price = 1800 WHERE id = 1').run()
+    const res = await adminFetch('/api/admin/orders/draft', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: customerId, items: [{ product_id: 1, variant_id: 1, quantity: 2 }] }),
+    })
+    assert.strictEqual(res.status, 201)
+    const json = await res.json() as any
+    assert.strictEqual(json.data.total, 4000, 'variant lines bill the variant retail price, not wholesale')
+    assert.strictEqual(json.data.items[0].variant_name_en, 'Small', 'draft should surface the variant name')
+
+    const variant = app.db.prepare('SELECT stock FROM product_variants WHERE id = 1').get() as { stock: number }
+    const product = app.db.prepare('SELECT stock FROM products WHERE id = 1').get() as { stock: number }
+    assert.strictEqual(variant.stock, 3, 'variant stock should decrease')
+    assert.strictEqual(product.stock, 10, 'product stock should not change for variant items')
+  })
+
+  it('bills draft orders at the wholesale price when one is set', async () => {
+    app.db.prepare('UPDATE products SET wholesale_price = 1200 WHERE id = 2').run()
+    const res = await adminFetch('/api/admin/orders/draft', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: customerId, items: [{ product_id: 2, quantity: 1 }], payment_terms: 'net30' }),
+    })
+    assert.strictEqual(res.status, 201)
+    const json = await res.json() as any
+    assert.strictEqual(json.data.total, 1200, 'draft should bill the wholesale price')
+    assert.strictEqual(json.data.payment_terms, 'net30')
+  })
+
+  it('counts low and out-of-stock products from the derived (variant-aware) stock', async () => {
+    const readStats = async () => (await (await adminFetch('/api/admin/stats')).json() as any).data as { lowStock: number; outOfStock: number }
+    app.db.prepare('UPDATE product_variants SET stock = 0 WHERE product_id = 1').run()
+    assert.strictEqual((await readStats()).outOfStock, 2, 'sold-out variant products count as out of stock')
+
+    app.db.prepare('UPDATE product_variants SET stock = 2 WHERE id = 1').run()
+    const stats = await readStats()
+    assert.strictEqual(stats.lowStock, 1, 'a variant product at 2 units is low stock')
+    assert.strictEqual(stats.outOfStock, 1)
+  })
+})

@@ -1,21 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createServer, type Server } from 'node:http'
 import Database from 'better-sqlite3'
 import express from 'express'
-import cors from 'cors'
-import helmet from 'helmet'
-import { setTestDb } from '../../db/index.js'
+import { initializeDb, setTestDb } from '../../db/index.js'
 import { sessionMiddleware } from '../../middleware/session.js'
 import { requireAdmin } from '../../middleware/auth.js'
-
 import { resetSecretForTesting } from '../../lib/token.js'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-
-export { after, before, beforeEach, describe, it } from 'node:test'
-export { default as assert } from 'node:assert'
 
 export type TestApp = {
   db: Database.Database
@@ -26,76 +15,33 @@ export type TestApp = {
   loginAs: (role: 'customer' | 'admin') => Promise<{ token: string; userId: number }>
 }
 
-type MockMode = 'success' | 'fail'
-let _mockMode: MockMode = 'success'
-export function setMockMode(mode: MockMode) { _mockMode = mode }
-export function getMockMode(): MockMode { return _mockMode }
-
 let _lastUpayChargeBody: Record<string, unknown> | null = null
 export function getLastUpayChargeBody(): Record<string, unknown> | null { return _lastUpayChargeBody }
 
+// Fakes uPayments: `charge` returns a payment link, `get-payment-status` reports
+// the payment as CAPTURED so payment confirmation completes without retries.
 function setupGlobalMock() {
   const originalFetch = globalThis.fetch
-  globalThis.fetch = async (input: any, init?: RequestInit): Promise<Response> => {
-    const urlStr = typeof input === 'string' ? input : 'url' in input ? (input as Request).url : String(input)
-    if (urlStr && urlStr.includes('upayments.com')) {
-      if (_mockMode === 'fail') {
-        return new Response(null, { status: 502, statusText: 'Bad Gateway' })
+  globalThis.fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (urlStr.includes('upayments.com')) {
+      if (urlStr.includes('/get-payment-status/')) {
+        return Response.json({ status: true, data: { transaction: { result: 'CAPTURED', refund_order_id: 'refund_fake_123', payment_id: 'pay_fake_123', payment_type: 'knet' } } })
       }
       try { _lastUpayChargeBody = JSON.parse(String(init?.body)) as Record<string, unknown> } catch { _lastUpayChargeBody = null }
-      const body = JSON.stringify({ status: true, data: { link: 'https://sandbox.upayments.com/pay/fake-session-123', session_id: 'sess_fake_123' } })
-      return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return Response.json({ status: true, data: { link: 'https://sandbox.upayments.com/pay/fake-session-123', session_id: 'sess_fake_123' } })
     }
     return originalFetch(input, init)
   }
-  return () => { globalThis.fetch = originalFetch }
 }
 
+// Builds the test database through the production schema and migrations, so
+// every integration run also proves the migrations apply to a fresh database.
 export function createTestDb(): Database.Database {
   const db = new Database(':memory:')
-  db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
-  const schema = readFileSync(resolve(__dirname, '..', '..', 'db', 'schema.sql'), 'utf-8')
-  db.exec(schema)
-  db.exec(`CREATE TABLE IF NOT EXISTS _migrations (
-    name TEXT PRIMARY KEY,
-    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`)
-  db.prepare('INSERT OR IGNORE INTO _migrations (name) VALUES (?)').run('2025-01-01-add-failed-attempts')
-  db.prepare('INSERT OR IGNORE INTO _migrations (name) VALUES (?)').run('2025-01-02-add-upi-columns')
-  db.prepare('INSERT OR IGNORE INTO _migrations (name) VALUES (?)').run('2025-01-03-add-upi-tracking')
-  db.prepare('INSERT OR IGNORE INTO _migrations (name) VALUES (?)').run('2025-01-04-add-origin')
-  db.prepare('INSERT OR IGNORE INTO _migrations (name) VALUES (?)').run('2025-01-06-add-user-locale')
-  db.prepare('INSERT OR IGNORE INTO _migrations (name) VALUES (?)').run('2025-01-08-add-delivery')
-  db.prepare('INSERT OR IGNORE INTO _migrations (name) VALUES (?)').run('2025-01-09-fix-address-fk')
-  for (const sql of [
-    'ALTER TABLE users ADD COLUMN is_wholesale INTEGER NOT NULL DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT \'ar\'',
-    'ALTER TABLE products ADD COLUMN wholesale_price INTEGER',
-    'ALTER TABLE products ADD COLUMN origin TEXT',
-    'ALTER TABLE orders ADD COLUMN upi_payment_id TEXT',
-    'ALTER TABLE orders ADD COLUMN upi_session_id TEXT',
-    'ALTER TABLE orders ADD COLUMN upi_status TEXT',
-    'ALTER TABLE orders ADD COLUMN upi_track_id TEXT',
-    'ALTER TABLE orders ADD COLUMN upi_result TEXT',
-    'ALTER TABLE orders ADD COLUMN upi_refund_order_id TEXT',
-    "ALTER TABLE orders ADD COLUMN payment_terms TEXT CHECK (payment_terms IS NULL OR payment_terms IN ('net30', 'net60'))",
-    "ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'overdue'))",
-    'ALTER TABLE orders ADD COLUMN delivery_id TEXT',
-    'ALTER TABLE orders ADD COLUMN delivery_status TEXT',
-    'ALTER TABLE orders ADD COLUMN delivery_tracking_url TEXT',
-    'ALTER TABLE orders ADD COLUMN delivery_branch TEXT',
-    'ALTER TABLE orders ADD COLUMN delivery_fee REAL',
-    'ALTER TABLE addresses ADD COLUMN block TEXT',
-    'ALTER TABLE addresses ADD COLUMN building TEXT',
-    'ALTER TABLE addresses ADD COLUMN latitude REAL',
-    'ALTER TABLE addresses ADD COLUMN longitude REAL',
-    'ALTER TABLE addresses ADD COLUMN floor TEXT',
-    'ALTER TABLE addresses ADD COLUMN apartment TEXT',
-  ]) {
-    try { db.exec(sql) } catch { /* column may already exist */ }
-  }
   setTestDb(db)
+  initializeDb()
   return db
 }
 
@@ -175,19 +121,8 @@ export async function createFullTestApp(): Promise<TestApp> {
 
   const app = express()
 
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
-  app.use(cors({ origin: true, credentials: true }))
-  app.use(express.json({
-    limit: '1mb',
-    verify: (req, _res, buf) => {
-      (req as any).rawBody = buf
-    },
-  }))
+  app.use(express.json({ limit: '1mb' }))
   app.use(sessionMiddleware)
-
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true })
-  })
 
   const productRoutes = await import('../../routes/products.js')
   const searchRoutes = await import('../../routes/search.js')
