@@ -26,6 +26,7 @@ server/data/
 # Admin-uploaded product images stay on the server. Images committed before
 # this rule remain tracked; new uploads are not.
 data/imgs/
+data/instagram/
 
 # Elasticsearch data volume
 esdata/

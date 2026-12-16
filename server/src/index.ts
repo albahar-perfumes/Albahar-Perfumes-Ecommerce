@@ -1,5 +1,5 @@
 import './env.js'
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { execSync } from 'node:child_process'
@@ -240,6 +240,11 @@ app.get('/imgs/:name.webp', async (req, res) => {
 })
 
 app.use('/imgs', express.static(dataImgsDir))
+
+// Instagram images uploaded in the admin live in data/instagram so they survive
+// a rebuild. Unmatched files fall through to the bundled server/public/instagram.
+const dataInstagramDir = resolve(process.env.INSTAGRAM_DIR || join(__dirname, '..', '..', 'data', 'instagram'))
+app.use('/instagram', express.static(dataInstagramDir))
 
 app.get('/robots.txt', (_req, res) => {
   res.type('text/plain')

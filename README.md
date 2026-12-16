@@ -340,9 +340,10 @@ curl http://localhost:3001/api/health
 **Update production:**
 
 ```bash
-git pull origin main
-docker compose up -d --build
+bash scripts/deploy.sh
 ```
+
+It backs up the database, pulls `main`, rebuilds and waits for the health check. Everything the store's staff create in the admin (products, text, orders, product and Instagram images) lives in `data/`, a mounted volume that a rebuild never touches.
 
 **View logs:**
 

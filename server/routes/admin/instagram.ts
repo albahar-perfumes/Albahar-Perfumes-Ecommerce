@@ -1,12 +1,14 @@
 import { Router } from 'express'
 import { writeFileSync, mkdirSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { getDb } from '../../db/index.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const INSTAGRAM_DIR = join(__dirname, '..', '..', 'public', 'instagram')
+// Saved under data/ (a mounted volume in Docker) so uploads survive a rebuild.
+// The server serves /instagram from here first, then from the images bundled in server/public.
+const INSTAGRAM_DIR = resolve(process.env.INSTAGRAM_DIR || join(__dirname, '..', '..', '..', 'data', 'instagram'))
 
 // Feed tiles render at ~180-400px squares; keep JPEGs small to protect mobile data.
 async function optimizeJpeg(buffer: Buffer): Promise<Buffer> {
