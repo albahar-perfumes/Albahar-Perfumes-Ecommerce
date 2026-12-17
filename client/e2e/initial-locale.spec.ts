@@ -10,10 +10,10 @@ for (const { name, stored, url, locale, denied } of [
   { name: 'unavailable browser storage', stored: null, url: '/?lang=en', locale: 'en', denied: true },
   { name: 'default language', stored: null, url: '/', locale: 'ar' },
 ]) {
-  test(name, async ({ page }) => {
+  test(name, async ({ page, baseURL }) => {
     await page.route('**/*', route => {
       const target = new URL(route.request().url())
-      if (target.origin !== 'http://127.0.0.1:5467') return route.abort()
+      if (target.origin !== baseURL) return route.abort()
       if (target.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
       if (target.pathname.startsWith('/imgs/')) return route.fulfill({ status: 204 })
       return route.continue()

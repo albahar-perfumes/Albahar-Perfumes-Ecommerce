@@ -1,3 +1,11 @@
+import type { Permission } from '../../../server/lib/permissions'
+
+export type { Permission }
+
+export function can(user: User | null, permission: Permission) {
+  return user?.role === 'owner' || (user?.role === 'staff' && !!user.permissions?.includes(permission))
+}
+
 // Profiles cached before the owner migration still have the old label until sign-in.
 export function hasAdminNavigation(role: User['role'] | 'admin') {
   return role === 'owner' || role === 'staff' || role === 'admin'
@@ -10,7 +18,7 @@ export interface User {
   name_en: string
   phone: string | null
   role: 'customer' | 'owner' | 'staff'
-  permissions: string[]
+  permissions: Permission[]
   locale: string
   is_wholesale: number
   created_at: string

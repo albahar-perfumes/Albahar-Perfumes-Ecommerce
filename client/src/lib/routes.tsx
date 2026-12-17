@@ -38,6 +38,7 @@ const AdminOrders = lazy(() => import('../pages/admin/AdminOrders'))
 const AdminCoupons = lazy(() => import('../pages/admin/AdminCoupons'))
 const AdminCategories = lazy(() => import('../pages/admin/AdminCategories'))
 const AdminUsers = lazy(() => import('../pages/admin/AdminUsers'))
+const AdminStaff = lazy(() => import('../pages/admin/AdminStaff'))
 const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
 const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
@@ -91,6 +92,7 @@ export const router = createBrowserRouter(
           <Route path="categories" element={<Suspense fallback={null}><AdminCategories /></Suspense>} />
           <Route path="coupons" element={<Suspense fallback={null}><AdminCoupons /></Suspense>} />
           <Route path="users" element={<Suspense fallback={null}><AdminUsers /></Suspense>} />
+          <Route path="staff" element={<Suspense fallback={null}><AdminStaff /></Suspense>} />
           <Route path="reviews" element={<Suspense fallback={null}><AdminReviews /></Suspense>} />
           <Route path="instagram" element={<Suspense fallback={null}><AdminInstagram /></Suspense>} />
             <Route path="blog" element={<Suspense fallback={null}><AdminBlog /></Suspense>} />

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAuth } from '../../contexts/AuthContext'
+import { can } from '../../lib/types'
 import { receiveSettlements, type OrderFilters } from '../../lib/api/admin'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -20,10 +21,13 @@ export function AdminOrders() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
-  const canSettle = user?.role === 'owner' || user?.permissions?.includes('mark_settlements_received')
+  const canSettle = can(user, 'mark_settlements_received')
+  const canView = can(user, 'view_orders')
+  const canCreate = can(user, 'create_manual_orders')
   const [filters, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
   const { data: orders, loading, error, reload: load, pagination } = useAdminPage(
-    (page, signal) => getAdminOrders(page, signal, filters), i18n.t('Failed to load orders'), JSON.stringify(filters)
+    (page, signal) => canView ? getAdminOrders(page, signal, filters) : Promise.resolve({ data: [], total: 0 }),
+    i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
   const [selected, setSelected] = useState<number[]>([])
   const [settling, setSettling] = useState(false)
@@ -200,7 +204,7 @@ export function AdminOrders() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Orders')}</h1>
         <div className="flex flex-wrap gap-2">
-          {['all', ...ORDER_STATUSES].map((s) => (
+          {canView && ['all', ...ORDER_STATUSES].map((s) => (
             <button
               key={s}
               type="button"
@@ -213,13 +217,13 @@ export function AdminOrders() {
               {statusLabel(s)}
             </button>
           ))}
-          <Button disabled={savingDraft} onClick={showDraft ? () => setShowDraft(false) : openDraftForm} variant="secondary" className="max-w-full wrap-normal">
+          {canCreate && <Button disabled={savingDraft} onClick={showDraft ? () => setShowDraft(false) : openDraftForm} variant="secondary" className="max-w-full wrap-normal">
             {showDraft ? (i18n.t('Cancel')) : (i18n.t('Wholesale Order'))}
-          </Button>
+          </Button>}
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3 text-sm mb-4 [&_select]:block [&_select]:min-h-11 [&_select]:mt-1 [&_select]:p-2 [&_select]:rounded-sm [&_select]:border [&_select]:border-border [&_select]:bg-surface-raised">
+      {canView && <div className="flex flex-wrap gap-3 text-sm mb-4 [&_select]:block [&_select]:min-h-11 [&_select]:mt-1 [&_select]:p-2 [&_select]:rounded-sm [&_select]:border [&_select]:border-border [&_select]:bg-surface-raised">
         <label>{i18n.t('Payment method')}
           <select value={filters.payment_method} onChange={e => filterBy('payment_method', e.target.value)}>
             <option value="all">{statusLabel('all')}</option>
@@ -237,7 +241,7 @@ export function AdminOrders() {
             {['all', 'pending', 'received'].map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}
           </select>
         </label>
-      </div>
+      </div>}
       <p role="status" className="text-sm mb-3">{settlementMessage}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
         <form className="sticky top-16 z-10 bg-surface p-3 flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
@@ -254,7 +258,7 @@ export function AdminOrders() {
       )}
       {advanceError && <p className="text-sm text-destructive mb-4">{advanceError}</p>}
 
-      {showDraft && (
+      {canCreate && showDraft && (
         <fieldset disabled={savingDraft} className="min-w-0 p-4 mb-6 rounded-md border border-border space-y-3">
           <h3 className="font-semibold">{i18n.t('Create Wholesale Order')}</h3>
           <select aria-label={i18n.t('Select wholesale customer...')} value={draftUser} onChange={(e) => setDraftUser(e.target.value)} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm w-full">
@@ -295,7 +299,7 @@ export function AdminOrders() {
           <Button onClick={handleDraftSubmit} className="max-w-full disabled:opacity-60">{i18n.t('Create Order')}</Button>
         </fieldset>
       )}
-      <PageState loading={loading} error={error}>
+      {canView && <PageState loading={loading} error={error}>
       <div className="space-y-3">
         {(orders || []).map((order) => (
           <OrderCard
@@ -336,7 +340,7 @@ export function AdminOrders() {
           <p className="text-center py-12 text-ink-dim">{i18n.t('No orders found')}</p>
         )}
       </div>
-      </PageState>
+      </PageState>}
       <AdminPagination {...pagination} setPage={changePage} />
       {confirmCancelId != null && (
         <ConfirmDialog

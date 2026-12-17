@@ -1,6 +1,7 @@
 import { createContext, useContext, useCallback, useEffect, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { loginApi, signupApi, logoutApi } from '../lib/api'
+import { getTokenFromStorage } from '../lib/api/core'
 import type { User } from '../lib/types'
 
 interface AuthContextValue {
@@ -15,7 +16,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useLocalStorage<User | null>('user', null)
+  const [user, setUser] = useLocalStorage<User | null>('user', null, true)
   const [token, setToken] = useLocalStorage<string | null>('token', null)
 
   const login = useCallback(async (email: string, password: string) => {
@@ -41,19 +42,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser])
 
   useEffect(() => {
+    function clearSession() {
+      setUser(null)
+      setToken(null)
+    }
     function handleStorage(e: StorageEvent) {
       if (e.key === 'token') {
         const raw = e.newValue
         if (!raw || raw === 'null') {
-          setUser(null)
-          setToken(null)
+          clearSession()
         } else {
-          setToken(raw)
+          setToken(getTokenFromStorage())
         }
       }
     }
     window.addEventListener('storage', handleStorage)
-    return () => window.removeEventListener('storage', handleStorage)
+    window.addEventListener('session-expired', clearSession)
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('session-expired', clearSession)
+    }
   }, [setUser, setToken])
 
   return (

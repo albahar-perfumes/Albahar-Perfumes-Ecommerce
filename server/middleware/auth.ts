@@ -6,6 +6,7 @@ export interface AuthUser {
   id: number
   email: string
   role: AccountRole
+  session_version: number
   permissions: readonly Permission[]
 }
 

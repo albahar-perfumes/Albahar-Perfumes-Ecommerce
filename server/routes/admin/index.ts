@@ -10,12 +10,13 @@ import instagram from './instagram.js'
 import orders from './orders.js'
 import products from './products.js'
 import reviews from './reviews.js'
+import staff from './staff.js'
 import stats from './stats.js'
 import upload from './upload.js'
 import users from './users.js'
 
 export function mountAdminRoutes(app: Express) {
-  const admin = [upload, stats, products, orders, coupons, categories, users, reviews, instagram, blog, adminSettings]
+  const admin = [upload, stats, products, orders, coupons, categories, users, staff, reviews, instagram, blog, adminSettings]
   app.use('/api/admin', ...admin.map(checkedAdminRouter))
   app.use('/api', checkedAdminRouter(adminDeliveryRoutes), checkedAdminRouter(refunds))
 }

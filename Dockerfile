@@ -8,6 +8,7 @@ WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY client/ ./
+COPY server/lib/permissions.ts /app/server/lib/permissions.ts
 ARG VITE_SITE_URL=https://albaharperfumes.com
 RUN npx lingui compile && npm run build
 

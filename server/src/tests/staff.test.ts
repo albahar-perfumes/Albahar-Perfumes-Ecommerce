@@ -1,0 +1,101 @@
+import { after, before, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { createFullTestApp, type TestApp } from './helpers.js'
+
+let app: TestApp
+let owner: Awaited<ReturnType<TestApp['loginAs']>>
+before(async () => {
+  app = await createFullTestApp()
+  owner = await app.loginAs('owner')
+})
+after(() => { app.server.close(); app.db.close() })
+
+const member = { name: 'Sam', phone: '+96555551234', email: 'sam@test.com', password: 'test-password', permissions: ['view_orders'] }
+const request = (token: string, path: string, method = 'GET', body?: object) =>
+  app.fetch(`/api/${path}`, { method, headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
+const login = (email: string) => request('', 'auth/login', 'POST', { email, password: member.password })
+
+it('lets a manager create a staff login with selected permissions and review the staff list', async () => {
+  const manager = await app.loginAs('staff', ['manage_staff', 'view_orders'])
+  const response = await request(manager.token, 'admin/staff', 'POST', member)
+  assert.equal(response.status, 201)
+  const { data: { user, token } } = await (await login(member.email)).json() as { data: { user: { id: number; role: string; permissions: string[] }; token: string } }
+  assert.equal(user.role, 'staff')
+  assert.deepEqual(user.permissions, ['view_orders'])
+  assert.equal((await request(token, 'admin/staff')).status, 403)
+  const { data } = await (await request(owner.token, 'admin/staff')).json() as { data: { id: number; role: string }[] }
+  assert.deepEqual(data.map(row => row.role), ['staff', 'staff'])
+  assert.deepEqual(data.find(row => row.id === user.id), {
+    id: user.id, name: member.name, phone: member.phone, email: member.email, permissions: ['view_orders'], disabled: false, role: 'staff',
+  })
+  assert.equal((await request(owner.token, 'admin/staff', 'POST', member)).status, 409)
+})
+
+it('restricts grants on creation and edit, including changes to a more privileged account', async () => {
+  const manager = await app.loginAs('staff', ['manage_staff'])
+  const editor = await app.loginAs('staff', ['manage_reviews'])
+  const email = 'new@test.com'
+  assert.equal((await request(manager.token, 'admin/staff', 'POST', { ...member, email })).status, 403)
+  assert.equal((await login(email)).status, 401)
+  const edit = (id: number, body: object) => request(manager.token, `admin/staff/${id}`, 'PATCH', body)
+  assert.equal((await edit(manager.userId, { permissions: ['manage_staff', 'view_orders'] })).status, 403)
+  assert.equal((await edit(editor.userId, { email })).status, 403)
+  for (const change of [{ disabled: true }, { permissions: [] }, { role: 'staff' }, { password: member.password }]) {
+    assert.equal((await edit(owner.userId, change)).status, 403)
+  }
+  assert.equal((await request(owner.token, `admin/staff/${owner.userId}`, 'PATCH', { disabled: true })).status, 403)
+  assert.equal((await request(owner.token, 'admin/staff', 'POST', { ...member, email, role: 'owner' })).status, 422)
+  assert.equal((await edit(manager.userId, { permissions: ['unknown'] })).status, 422)
+})
+
+it('ends every session on permission change and disable, and requires fresh login after reactivation', async () => {
+  const email = 'orders@test.com'
+  const created = await request(owner.token, 'admin/staff', 'POST', { ...member, email })
+  const { data: { id } } = await created.json() as { data: { id: number } }
+  const edit = (body: object) => request(owner.token, `admin/staff/${id}`, 'PATCH', body)
+  const session = async () => {
+    const response = await login(email)
+    assert.equal(response.status, 200)
+    const { data: { token } } = await response.json() as { data: { token: string } }
+    return (path = 'auth/me') => request(token, path)
+  }
+  const first = await session()
+  const second = await session()
+  assert.equal((await edit({ name: 'Aisha', permissions: ['view_orders'] })).status, 200)
+  assert.equal((await first('admin/orders')).status, 200)
+  assert.equal((await edit({ permissions: ['manage_reviews'] })).status, 200)
+  assert.equal((await first()).status, 401)
+  assert.equal((await second()).status, 401)
+  const fresh = await session()
+  assert.equal((await fresh('admin/orders')).status, 403)
+  assert.equal((await fresh('admin/reviews')).status, 200)
+  assert.equal((await edit({ disabled: true })).status, 200)
+  assert.equal((await fresh()).status, 401)
+  assert.equal((await login(email)).status, 401)
+  assert.equal((await edit({ disabled: false })).status, 200)
+  assert.equal((await fresh()).status, 401)
+  const reactivated = await session()
+  const profile = await (await reactivated()).json() as { data: { name_en: string } }
+  assert.equal(profile.data.name_en, 'Aisha')
+})
+
+it('keeps owner details and credentials out of account editing and recovery', async () => {
+  assert.equal((await request(owner.token, 'auth/me', 'PUT', { name_en: 'Replacement' })).status, 403)
+  app.db.prepare(`INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, 'old-link', datetime('now', '+1 hour'))`).run(owner.userId)
+  const result = await request('', 'auth/reset-password', 'POST', { token: 'old-link', password: member.password })
+  assert.equal(result.status, 400)
+  assert.equal((await request(owner.token, 'auth/me')).status, 200)
+})
+
+it('records who changed access and which grants changed without recording the password', async () => {
+  const manager = await app.loginAs('staff', ['manage_staff', 'view_orders'])
+  const created = await request(manager.token, 'admin/staff', 'POST', { ...member, email: 'audit@test.com' })
+  const { data: { id } } = await created.json() as { data: { id: number } }
+  assert.equal((await request(owner.token, `admin/staff/${id}`, 'PATCH', { permissions: [], disabled: true })).status, 200)
+  const events = app.db.prepare(`SELECT admin_id, action, details FROM admin_audit WHERE target_type = 'staff' AND target_id = ? ORDER BY id`)
+    .all(id) as { admin_id: number; action: string; details: string }[]
+  assert.deepEqual(events.map(e => [e.admin_id, e.action]), [[manager.userId, 'staff_create'], [owner.userId, 'staff_update']])
+  assert.deepEqual(JSON.parse(events[0].details).permissions, ['view_orders'])
+  assert.deepEqual(JSON.parse(events[1].details), { previousPermissions: ['view_orders'], permissions: [], disabled: true })
+  assert.ok(!JSON.stringify(events).includes(member.password))
+})

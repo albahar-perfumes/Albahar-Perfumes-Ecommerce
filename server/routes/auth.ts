@@ -2,6 +2,7 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { getDb } from '../db/index.js'
+import { auditStaff } from '../lib/audit.js'
 import { permissionsFor, requireAuth, type AuthUser } from '../middleware/auth.js'
 import type { AccountRole } from '../lib/permissions.js'
 import { signToken } from '../lib/token.js'
@@ -87,7 +88,7 @@ router.post('/login', async (req, res) => {
 
   const db = getDb()
   const user = db
-    .prepare('SELECT * FROM users WHERE email = ?')
+    .prepare('SELECT * FROM users WHERE email = ? AND disabled = 0')
     .get(email) as
     | (SafeUser & { password_hash: string; session_version: number; failed_attempts: number; locked_until: string | null })
     | undefined
@@ -141,6 +142,7 @@ router.get('/me', requireAuth, (req, res) => {
 })
 
 router.put('/me', requireAuth, (req, res) => {
+  if (req.user!.role !== 'customer') return res.status(403).json({ ok: false, error: 'Forbidden' })
   const { name_ar, name_en, phone } = req.body
   if (name_ar !== undefined && (typeof name_ar !== 'string' || name_ar.length > 100)) {
     res.status(422).json({ ok: false, error: 'Arabic name must be a string (max 100 chars)' })
@@ -180,7 +182,7 @@ router.post('/forgot-password', (req, res) => {
     return
   }
   const db = getDb()
-  const user = db.prepare('SELECT id, name_en FROM users WHERE email = ?').get(email) as { id: number; name_en: string } | undefined
+  const user = db.prepare("SELECT id, name_en FROM users WHERE email = ? AND role != 'owner' AND disabled = 0").get(email) as { id: number; name_en: string } | undefined
   if (!user) {
     res.json({ ok: true, data: { message: 'If that email exists, a reset link has been sent.' } })
     return
@@ -205,15 +207,18 @@ router.post('/reset-password', (req, res) => {
     return
   }
   const db = getDb()
-  const record = db.prepare('SELECT * FROM password_reset_tokens WHERE token = ? AND used = 0 AND expires_at > datetime(\'now\')').get(token) as Record<string, unknown> | undefined
+  const record = db.prepare(`SELECT t.id, t.user_id, u.role FROM password_reset_tokens t JOIN users u ON u.id = t.user_id
+    WHERE t.token = ? AND t.used = 0 AND t.expires_at > datetime('now') AND u.role != 'owner' AND u.disabled = 0`)
+    .get(token) as { id: number; user_id: number; role: AccountRole } | undefined
   if (!record) {
     res.status(400).json({ ok: false, error: 'Invalid or expired token' })
     return
   }
   const hash = bcrypt.hashSync(password, 10)
   db.transaction(() => {
-    db.prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?').run(hash, record.user_id as number)
+    db.prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?').run(hash, record.user_id)
     db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ?').run(record.id)
+    if (record.role === 'staff') auditStaff(record.user_id, record.user_id, 'staff_reset_password')
   })()
   res.json({ ok: true, data: { message: 'Password reset successful. You can now log in.' } })
 })

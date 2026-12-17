@@ -2,13 +2,16 @@ import { useLingui } from '@lingui/react'
 import { getAdminUsers, updateUserWholesale } from '../../lib/api'
 import { Seo } from '../../components/Seo'
 import { PageState } from '../../components/PageState'
-import type { AdminUser } from '../../lib/types'
+import { can, type AdminUser } from '../../lib/types'
+import { useAuth } from '../../contexts/AuthContext'
 import { i18n } from '@lingui/core'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { AdminPagination } from '../../components/AdminPagination'
 
 export function AdminUsers() {
   useLingui()
+  const { user } = useAuth()
+  const wholesale = can(user, 'edit_wholesale_prices')
   const { data: users, loading, error, reload: load, pagination } = useAdminPage(getAdminUsers, i18n.t('Failed to load users'))
 
   function toggleWholesale(u: AdminUser) {
@@ -32,7 +35,7 @@ export function AdminUsers() {
                 <th className="pb-2 font-semibold">{i18n.t('Name (EN)')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('Name (AR)')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('Role')}</th>
-                <th className="pb-2 font-semibold">{i18n.t('Wholesale')}</th>
+                {wholesale && <th className="pb-2 font-semibold">{i18n.t('Wholesale')}</th>}
                 <th className="pb-2 font-semibold">{i18n.t('Orders')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('Joined')}</th>
               </tr>
@@ -49,15 +52,15 @@ export function AdminUsers() {
                       {u.role === 'owner' ? i18n.t('Owner') : u.role === 'staff' ? i18n.t('Staff member') : i18n.t('Customer')}
                     </span>
                   </td>
-                  <td className="py-2">
-                    <input
+                  {wholesale && <td className="py-2">
+                    {u.role === 'customer' && <input
                       type="checkbox"
-                      disabled={u.role !== 'customer'}
+                      aria-label={`${i18n.t('Wholesale')}: ${u.email}`}
                       checked={!!u.is_wholesale}
                       onChange={() => toggleWholesale(u)}
                       className="scale-125"
-                    />
-                  </td>
+                    />}
+                  </td>}
                   <td className="py-2">{u.order_count}</td>
                   <td className="py-2 text-xs text-ink-dim">{u.created_at?.slice(0, 10)}</td>
                 </tr>
