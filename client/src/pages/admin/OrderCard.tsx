@@ -8,7 +8,7 @@ import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD } from '../../lib/pricing'
 import { deliveryLabel } from '../../lib/orderLabels'
 import { BRANCH_KEYS } from '../../lib/config'
-import type { AdminOrder, Permission } from '../../lib/types'
+import { can as hasPermission, type AdminOrder, type Permission } from '../../lib/types'
 import { OrderHistory } from './OrderHistory'
 import { OrderActions } from './OrderActions'
 
@@ -44,7 +44,7 @@ export function OrderCard({
   const [code, setCode] = useState('')
   const [note, setNote] = useState('')
   const [confirmAbsent, setConfirmAbsent] = useState(false)
-  const can = (permission: Permission) => user?.role === 'owner' || user?.permissions?.includes(permission)
+  const can = (permission: Permission) => hasPermission(user, permission)
   const pack = can('pack_and_book_courier')
   const cash = order.payment_method === 'cash_on_delivery'
   const { id, status, delivery_status: delivery, delivery_id: courier, payment_status: payment } = order

@@ -40,6 +40,10 @@ it('restricts grants on creation and edit, including changes to a more privilege
   const edit = (id: number, body: object) => request(manager.token, `admin/staff/${id}`, 'PATCH', body)
   assert.equal((await edit(manager.userId, { permissions: ['manage_staff', 'view_orders'] })).status, 403)
   assert.equal((await edit(editor.userId, { email })).status, 403)
+  assert.equal((await edit(editor.userId, { name: 'Dana' })).status, 200)
+  assert.equal((await edit(editor.userId, { permissions: [] })).status, 403)
+  assert.equal((await request(editor.token, 'auth/me', 'PUT', { phone: '55551000' })).status, 200)
+  assert.equal((await request(editor.token, 'admin/reviews')).status, 200)
   for (const change of [{ disabled: true }, { permissions: [] }, { role: 'staff' }, { password: member.password }]) {
     assert.equal((await edit(owner.userId, change)).status, 403)
   }

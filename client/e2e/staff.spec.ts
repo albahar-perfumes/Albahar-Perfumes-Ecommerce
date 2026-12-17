@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import type { Permission } from '../src/lib/types'
 
 class StaffSession {
   constructor(readonly page: Page) {}
 
-  async signIn(permissions: string[]) {
+  async signIn(permissions: Permission[]) {
     await this.page.addInitScript(grants => {
       localStorage.setItem('locale', JSON.stringify('en'))
       localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Sam', permissions: grants }))
@@ -67,6 +68,13 @@ test('a revoked session leaves the admin on its next request', async ({ page }) 
   await page.goto('/admin/staff')
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('button', { name: 'Add staff member' })).toHaveCount(0)
+})
+
+test('a migrated admin opens the screens in the current session', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ role: 'admin', id: 2 })))
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { ok: true, data: { id: 2, role: 'owner' } } }))
+  await page.goto('/admin/staff?lang=en')
+  await expect(page.getByRole('button', { name: 'Add staff member' })).toBeVisible()
 })
 
 test('a manager can assign only their permissions and cannot change wholesale status', async ({ page }) => {

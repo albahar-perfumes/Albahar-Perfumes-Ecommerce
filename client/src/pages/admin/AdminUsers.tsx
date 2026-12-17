@@ -4,12 +4,11 @@ import { Seo } from '../../components/Seo'
 import { PageState } from '../../components/PageState'
 import { can, type AdminUser } from '../../lib/types'
 import { useAuth } from '../../contexts/AuthContext'
-import { i18n } from '@lingui/core'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { AdminPagination } from '../../components/AdminPagination'
 
 export function AdminUsers() {
-  useLingui()
+  const { i18n } = useLingui()
   const { user } = useAuth()
   const wholesale = can(user, 'edit_wholesale_prices')
   const { data: users, loading, error, reload: load, pagination } = useAdminPage(getAdminUsers, i18n.t('Failed to load users'))

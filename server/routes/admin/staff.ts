@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { getDb } from '../../db/index.js'
 import { auditStaff } from '../../lib/audit.js'
 import { PERMISSIONS, type Permission } from '../../lib/permissions.js'
-import { permissionsFor, requirePermission } from '../../middleware/auth.js'
+import { permissionsFor, requirePermission, type AuthUser } from '../../middleware/auth.js'
 import { signupFormSchema } from '../../src/lib/schemas.js'
 
 const router = Router()
@@ -18,6 +18,10 @@ const fields = z.strictObject({
 const create = fields.extend({ password: signupFormSchema.shape.password })
 const edit = fields.extend({ disabled: z.boolean() }).partial()
 const forbidden = { ok: false, error: 'Forbidden' }
+
+function holdsAll(actor: AuthUser, permissions: readonly Permission[]) {
+  return permissions.every(p => actor.permissions.includes(p))
+}
 
 function setPermissions(id: number, permissions: Permission[]) {
   const db = getDb()
@@ -40,7 +44,7 @@ router.post('/staff', manage, async (req, res) => {
   const { name, email, phone, password, permissions } = parsed.data
   const db = getDb()
   const actor = req.user!
-  if (permissions.some(p => !actor.permissions.includes(p))) return res.status(403).json(forbidden)
+  if (!holdsAll(actor, permissions)) return res.status(403).json(forbidden)
   const hash = await bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS) || 10)
   // Disable and permission changes revoke the manager's session, even during hashing.
   if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND session_version = ? AND disabled = 0').get(actor.id, actor.session_version)) {
@@ -72,7 +76,8 @@ router.patch('/staff/:id', manage, (req, res) => {
   if (!parsed.success || !Object.keys(parsed.data).length) return res.status(422).json({ ok: false, error: 'Invalid staff details' })
   const current = permissionsFor(target)
   const { name, email, phone, disabled, permissions = current } = parsed.data
-  if (actor.id === id || [...current, ...permissions].some(p => !actor.permissions.includes(p))) {
+  const changesAccess = email !== undefined || disabled !== undefined || parsed.data.permissions !== undefined
+  if (actor.id === id || (changesAccess && !holdsAll(actor, [...current, ...permissions]))) {
     return res.status(403).json(forbidden)
   }
   const emailChanged = email !== undefined && email !== target.email

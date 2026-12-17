@@ -184,7 +184,7 @@ export function ProfilePage() {
         <div className="mb-8 p-4 border border-border rounded-md">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-semibold">{i18n.t('Personal Info')}</h2>
-            {user?.role === 'customer' && !editingInfo && (
+            {user?.role !== 'owner' && !editingInfo && (
               <button type="button" onClick={openEditInfo} className="text-sm text-ink-dim hover:text-ink">
                 ✏️ {i18n.t('Edit')}
               </button>

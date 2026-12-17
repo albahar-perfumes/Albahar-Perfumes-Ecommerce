@@ -13,7 +13,6 @@ import { Input, Textarea } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import type { Product, Category, AdminVariant } from '../../lib/types'
-import { i18n } from '@lingui/core'
 
 const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '' }
 
@@ -26,11 +25,12 @@ function invalidAmounts(price: number | undefined, stock: number | undefined, wh
 }
 
 export function AdminProducts() {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
   const wholesale = can(user, 'edit_wholesale_prices')
   const catalogue = can(user, 'edit_products_and_stock')
+  const columns = wholesale ? 8 : 7
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
@@ -61,6 +61,9 @@ export function AdminProducts() {
   const [loadingVariants, setLoadingVariants] = useState(false)
   const savingVariant = editId !== null && writes.pending.get(editId) === 'variant'
   const savingEdit = editId !== null && writes.pending.get(editId) === 'product'
+  const wholesaleInput = <Input aria-label={i18n.t('Wholesale Price')} className="min-w-32" disabled={savingEdit}
+    type="number" min="0" step="0.001" value={editData.wholesale_price ?? ''}
+    onChange={e => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} />
   const saveBlocked = savingEdit || uploadingEdit || loadingVariants || savingVariant
   const rowBusy = (id: number) => writes.pending.has(id) || loadedRevision !== writes.revision
   const [page, setPage] = useState(1)
@@ -92,7 +95,7 @@ export function AdminProducts() {
       setLoadError(i18n.t('Failed to load products'))
     }).finally(() => { if (!ac.signal.aborted) setLoading(false) })
     return () => ac.abort()
-  }, [debouncedQ, page, revision, writes.revision])
+  }, [debouncedQ, page, revision, writes.revision, i18n])
 
   function changeEditor(product?: Product) {
     if (product && rowBusy(product.id)) return
@@ -359,7 +362,7 @@ export function AdminProducts() {
                     <td className="py-2"><Input aria-label={i18n.t('Name (EN)')} disabled={savingEdit} type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
                     <td className="py-2"><Input aria-label={i18n.t('Name (AR)')} disabled={savingEdit} type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
                     <td className="py-2"><Input aria-label={i18n.t('Price')} disabled={savingEdit} type="number" min="0" step="0.001" value={editData.price ?? ''} onChange={(e) => setEditData({ ...editData, price: Number(e.target.value) })} /></td>
-                    {wholesale && <td className="py-2"><Input aria-label={i18n.t('Wholesale Price')} disabled={savingEdit} type="number" min="0" step="0.001" value={editData.wholesale_price ?? ''} onChange={(e) => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} /></td>}
+                    {wholesale && <td className="py-2">{wholesaleInput}</td>}
                     <td className="py-2">
                       {editData.has_variants
                         ? <span className="text-xs text-ink-dim">{i18n.t('Managed per size')}</span>
@@ -377,7 +380,7 @@ export function AdminProducts() {
                    {showMoreEdit && (
                     <>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={wholesale ? 8 : 7} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <label className="block text-xs font-medium mb-1">{i18n.t('Description (EN)')}</label>
@@ -391,7 +394,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={wholesale ? 8 : 7} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Images')}</label>
                           <div className="flex flex-wrap gap-3 mb-3">
                             {parseImages(editData.images).map((img: string, i: number) => (
@@ -444,7 +447,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={wholesale ? 8 : 7} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Extra Fields')}</label>
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                             <div>
@@ -471,7 +474,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={wholesale ? 8 : 7} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Variants')}</label>
                           <fieldset disabled={savingEdit || loadingVariants || savingVariant}>
                           {variants.length === 0 && <p className="text-xs text-ink-dim mb-2">{loadingVariants ? i18n.t('Loading...') : i18n.t('No variants')}</p>}
@@ -499,7 +502,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={wholesale ? 8 : 7} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('SEO Fields')}</label>
                           <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -531,7 +534,7 @@ export function AdminProducts() {
                   <td className="py-2">{p.name_ar}</td>
                   <td className="py-2">{formatKWD(p.price)}</td>
                   {wholesale && <td className="py-2">{editId === p.id
-                    ? <Input aria-label={i18n.t('Wholesale Price')} className="min-w-32" disabled={savingEdit} type="number" min="0" step="0.001" value={editData.wholesale_price ?? ''} onChange={e => setEditData({ wholesale_price: e.target.value ? Number(e.target.value) : null })} />
+                    ? wholesaleInput
                     : p.wholesale_price != null ? formatKWD(p.wholesale_price) : '—'}</td>}
                   <td className="py-2">{p.effective_stock ?? p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>

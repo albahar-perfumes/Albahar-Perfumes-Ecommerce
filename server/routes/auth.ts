@@ -142,7 +142,7 @@ router.get('/me', requireAuth, (req, res) => {
 })
 
 router.put('/me', requireAuth, (req, res) => {
-  if (req.user!.role !== 'customer') return res.status(403).json({ ok: false, error: 'Forbidden' })
+  if (req.user!.role === 'owner') return res.status(403).json({ ok: false, error: 'Forbidden' })
   const { name_ar, name_en, phone } = req.body
   if (name_ar !== undefined && (typeof name_ar !== 'string' || name_ar.length > 100)) {
     res.status(422).json({ ok: false, error: 'Arabic name must be a string (max 100 chars)' })
@@ -167,7 +167,12 @@ router.put('/me', requireAuth, (req, res) => {
     return
   }
   values.push(req.user!.id)
-  const result = db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
+  const actor = req.user!
+  const result = db.transaction(() => {
+    const result = db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
+    if (result.changes && actor.role === 'staff') auditStaff(actor.id, actor.id, 'staff_update', { name_ar, name_en, phone })
+    return result
+  })()
   if (!result.changes) {
     res.status(404).json({ ok: false, error: 'User not found' })
     return
