@@ -16,11 +16,11 @@ export function ProductSection({ title, products, linkTo, max = 4, loading }: Pr
   useLingui()
   if (loading && products.length === 0) return (
     <section className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
-      <h2 className="text-3xl font-medium font-display mb-6">{title}</h2>
+      <div className="h-9 mb-6" aria-hidden="true" />
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
         {Array.from({ length: max }).map((_, i) => (
-          <div key={i} className="bg-surface rounded-md p-6 animate-pulse">
-            <div className="aspect-square bg-surface-raised rounded mb-3" />
+          <div key={i} className="bg-surface rounded-md p-3 sm:p-5 border border-border" aria-hidden="true">
+            <div className="aspect-[3/4] bg-surface-raised rounded mb-2" />
             <div className="h-4 bg-surface-raised rounded w-3/4 mb-2" />
             <div className="h-4 bg-surface-raised rounded w-1/2" />
           </div>
@@ -44,7 +44,7 @@ export function ProductSection({ title, products, linkTo, max = 4, loading }: Pr
       </div>
       {linkTo && (
         <div className="text-center mt-8">
-          <Link to={linkTo} className="text-primary hover:underline">{i18n.t('View All')}</Link>
+          <Link to={linkTo} className="text-primary-text hover:underline">{i18n.t('View All')}</Link>
         </div>
       )}
     </section>

@@ -7,9 +7,10 @@ import { formatKWD } from '../lib/pricing'
 
 interface ProductCardProps {
   product: Product
+  priority?: boolean
 }
 
-export const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({ product, priority }: ProductCardProps) {
   const { locale } = useLocale()
   return (
     <Link
@@ -17,11 +18,11 @@ export const ProductCard = memo(function ProductCard({ product }: ProductCardPro
       className="block bg-surface rounded-md p-3 sm:p-5 border border-border hover:shadow-[0_2px_8px_oklch(0_0_0/0.08)] hover:-translate-y-0.5 transition-shadow transition-transform duration-200 will-change-transform"
     >
       <div className="aspect-[3/4] rounded mb-2 overflow-hidden">
-        <ProductImage images={product.images} alt={locale === 'ar' ? product.name_ar : product.name_en} soldOut={!product.in_stock} />
+        <ProductImage images={product.images} alt={locale === 'ar' ? product.name_ar : product.name_en} soldOut={!product.in_stock} priority={priority} />
       </div>
       {/* Fixed 2-line name block keeps card heights consistent (and matches the loading skeleton). */}
       <h3 className="font-medium text-sm sm:text-base line-clamp-2 mb-1 leading-snug min-h-[40px] sm:min-h-[44px]">{locale === 'ar' ? product.name_ar : product.name_en}</h3>
-      <p className="text-primary font-bold text-sm sm:text-base">{formatKWD(product.price)}</p>
+      <p className="text-primary-text font-bold text-sm sm:text-base">{formatKWD(product.price)}</p>
     </Link>
   )
 })

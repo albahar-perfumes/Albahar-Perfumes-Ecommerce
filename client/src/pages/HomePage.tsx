@@ -29,20 +29,18 @@ export function HomePage() {
   function loadProducts() {
     const ac = new AbortController()
     abortRef.current = ac
-    const currentAc = ac
-    Promise.allSettled([
-      getCategories(ac.signal).then(setCategories),
-      getFeaturedProducts(ac.signal).then(setAllFeatured),
-    ]).then((results) => {
-      if (currentAc !== abortRef.current) return
-      const failedCount = results.filter((r) => r.status === 'rejected').length
-      if (failedCount === results.length) setFetchError(true)
-    }).catch((e) => {
-      if (currentAc !== abortRef.current) return
-      console.error('Home fetch failed', e)
-      setFetchError(true)
-    }).finally(() => setLoading(false))
-    return () => ac.abort()
+    Promise.all([
+      getCategories(ac.signal),
+      getFeaturedProducts(ac.signal),
+    ]).then(([categories, products]) => {
+      if (ac.signal.aborted) return
+      setCategories(categories)
+      setAllFeatured(products)
+    }).catch(() => {
+      if (!ac.signal.aborted) setFetchError(true)
+    }).finally(() => {
+      if (!ac.signal.aborted) setLoading(false)
+    })
   }
 
   useEffect(() => {
@@ -94,7 +92,7 @@ export function HomePage() {
       {fetchError && (
         <div className="max-w-7xl mx-auto px-4 pt-8 text-center">
           <p className="text-ink-dim mb-3">{i18n.t('Failed to load products')}</p>
-          <button onClick={() => loadProducts()} className="text-primary hover:underline text-sm">{i18n.t('Retry')}</button>
+          <button onClick={() => { setFetchError(false); setLoading(true); loadProducts() }} className="text-primary-text hover:underline text-sm">{i18n.t('Retry')}</button>
         </div>
       )}
 
@@ -116,7 +114,6 @@ export function HomePage() {
         src="/imgs/hero-banner.png"
         alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })}
         to="/products?category_slug=incense"
-        priority
         webpSrcSet="/imgs/hero-banner-480w.webp 480w, /imgs/hero-banner-800w.webp 800w, /imgs/hero-banner-1200w.webp 1200w, /imgs/hero-banner-1600w.webp 1600w, /imgs/hero-banner.webp 3366w"
         sizes="100vw"
       />

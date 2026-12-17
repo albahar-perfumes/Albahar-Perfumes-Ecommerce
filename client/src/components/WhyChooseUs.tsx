@@ -34,7 +34,7 @@ export function WhyChooseUs() {
   ]
 
   return (
-    <section className="bg-primary text-white py-12 sm:py-20 [overflow-wrap:anywhere]">
+    <section className="bg-primary-button text-white py-12 sm:py-20 [overflow-wrap:anywhere]">
       <div className="max-w-6xl mx-auto px-4">
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-light font-display text-center mb-20 tracking-[-0.02em]">
           {i18n.t('Why Choose {brand}?', { brand: ALBAHAR_BRAND })}
@@ -46,7 +46,7 @@ export function WhyChooseUs() {
                 {icons[i]}
               </div>
               <h3 className="text-xl font-semibold font-display mb-3">{locale === 'ar' ? item.titleAr : item.titleEn}</h3>
-              <p className="text-base text-white/70 leading-relaxed max-w-[32ch]">{locale === 'ar' ? item.descAr : item.descEn}</p>
+              <p className="text-base text-white leading-relaxed max-w-[32ch]">{locale === 'ar' ? item.descAr : item.descEn}</p>
             </div>
           ))}
         </div>

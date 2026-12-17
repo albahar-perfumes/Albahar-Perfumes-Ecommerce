@@ -271,7 +271,7 @@ export function ProductPage() {
           )}
           <div className="mb-6">
             <details className="md:block" open>
-              <summary className="md:hidden text-sm font-semibold text-primary cursor-pointer py-1 select-none">{i18n.t('Description')}</summary>
+              <summary className="md:hidden text-sm font-semibold text-primary-text cursor-pointer py-1 select-none">{i18n.t('Description')}</summary>
               <div className="text-ink leading-relaxed whitespace-pre-line break-words mt-2">{locale === 'ar' ? product.description_ar : product.description_en}</div>
             </details>
           </div>

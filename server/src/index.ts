@@ -5,6 +5,7 @@ import { mkdirSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import * as Sentry from '@sentry/node'
 import express from 'express'
+import compression from 'compression'
 import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
@@ -131,6 +132,7 @@ app.use(express.json({
     ;(req as express.Request & { rawBody?: Buffer }).rawBody = buf
   },
 }))
+app.use(['/assets', '/api/products', '/api/categories'], compression())
 app.use(sessionMiddleware)
 app.use(seoRedirects)
 

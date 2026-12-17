@@ -92,7 +92,8 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
     <link rel="alternate" hreflang="ar" href="${arUrl}" />
     <link rel="alternate" hreflang="x-default" href="${canonical}" />
     ${SPA_SHELL.iconLink}
-    ${ASSET_TAGS.links.filter(l => l.includes('stylesheet') || l.includes('as="font"')).join('\n    ')}
+    ${ASSET_TAGS.links.filter(l => l.includes('stylesheet') || l.includes('modulepreload')).join('\n    ')}
+    ${canonicalPath.startsWith('/products/') && ogImage ? [800, 1600].map(w => `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${w === 800 ? '(width < 768px)' : '(min-width: 768px)'}" href="${esc(ogImage.slice(SITE_URL.length))}?w=${w}" />`).join('\n    ') : ''}
     <script>
       (function() {
         var locale = '${lang}'

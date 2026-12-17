@@ -282,8 +282,8 @@ export function ProductsPage() {
           ) : (
             <PageState error={error} empty={products.length === 0} emptyMessage={i18n.t('No products found')}>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
-              {(products ?? []).slice(0, displayCount).map((product) => (
-                <ProductCard key={product.id} product={product} />
+              {(products ?? []).slice(0, displayCount).map((product, index) => (
+                <ProductCard key={product.id} product={product} priority={index < 2} />
               ))}
             </div>
             {displayCount < products.length && (

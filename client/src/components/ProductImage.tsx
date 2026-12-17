@@ -9,9 +9,10 @@ interface ProductImageProps {
   soldOut?: boolean
   width?: number
   height?: number
+  priority?: boolean
 }
 
-export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut, width = 400, height = 500 }: ProductImageProps) {
+export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut, width = 400, height = 500, priority }: ProductImageProps) {
   useLingui()
   const imageSrc = getFirstImage(images)
   const base = getProductImages(images)[0]?.replace('/imgs/', '')?.split('.')[0] ?? ''
@@ -33,7 +34,7 @@ export function ProductImage({ images, alt, className = 'w-full h-full object-co
       <picture>
         <source srcSet={`/imgs/${base}.webp?w=${width * 2}`} media={`(min-width: 768px)`} type="image/webp" width={width} height={height} />
         <source srcSet={`/imgs/${base}.webp?w=${width}`} type="image/webp" width={width} height={height} />
-        <img src={imageSrc} alt={alt} className={className} loading="lazy" width={width} height={height} />
+        <img src={imageSrc} alt={alt} className={className} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} width={width} height={height} />
       </picture>
       {soldOut && (
         <div className="absolute inset-0 flex items-center justify-center" dir="ltr">

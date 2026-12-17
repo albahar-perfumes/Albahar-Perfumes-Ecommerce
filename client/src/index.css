@@ -20,6 +20,7 @@
   --color-surface-raised: #F5F2ED;
   --color-border: #BEB6AC;
   --color-primary: #A67C52;
+  --color-primary-text: #805630;
   --color-primary-hover: #8E6A44;
   --color-primary-button: #7A4E2D;
   --color-primary-dim: #D4BFA8;
@@ -65,6 +66,7 @@
   --color-surface-raised: #2D2A27;
   --color-border: #4A4540;
   --color-primary: #C49A6A;
+  --color-primary-text: var(--color-primary);
   --color-primary-hover: #D4AA7A;
   --color-primary-button: #8B5E3C;
   --color-primary-dim: #4A3D30;
