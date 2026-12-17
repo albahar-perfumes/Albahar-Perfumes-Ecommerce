@@ -20,7 +20,7 @@ export function OrderHistory({ order, locale, branchName }: { order: AdminOrder;
               <span>{(locale === 'ar' ? event.name_ar : event.name_en) || actors[event.actor]}</span>
               <time dateTime={event.created_at.replace(' ', 'T') + 'Z'}>{new Date(event.created_at + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait', dateStyle: 'short', timeStyle: 'short' })}</time>
             </div>
-            {event.field === 'settlement' && event.note && <p>{i18n.t('Received date')}: <bdi>{event.note}</bdi></p>}
+            {event.field === 'settlement' && event.new_value === 'received' && event.note && <p>{i18n.t('Received date')}: <bdi>{event.note}</bdi></p>}
             {event.method && event.amount != null ? <>
               <p><bdi>{formatKWD(event.amount)}</bdi> · {refundMethods()[event.method]}</p>
               <p dir="auto">{event.note}</p>

@@ -488,11 +488,16 @@ test('staff settle only the visible cash selection with one transfer date', asyn
       changes.push(route.request().postDataJSON())
       return route.fulfill({ json: { ok: true, data: null } })
     }
-    const data = [21, 22].map(id => ({ id, items: [], status: 'delivered', history: [], total: 12, created_at: '2026-01-01 22:00:00',
+    const history = [{ id: 1, field: 'settlement', new_value: 'pending', actor: 'system', note: 'migration', created_at: '2026-01-02 10:00:00' }]
+    if (changes.length) history.unshift({ id: 2, field: 'settlement', new_value: 'received', actor: 'staff', note: '2026-01-03', created_at: '2026-01-04 10:00:00' })
+    const data = [21, 22].map(id => ({ id, items: [], status: 'delivered', history, total: 12, created_at: '2026-01-01 22:00:00',
       payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: changes.length ? 'received' : 'pending' }))
     return route.fulfill({ json: { ok: true, data, total: data.length } })
   })
   await page.goto('/admin/orders')
+  const events = page.getByRole('article').getByRole('listitem')
+  await expect(events.getByText('Status at migration')).toHaveCount(2)
+  await expect(events.getByText(/Received date/)).toHaveCount(0)
   await page.getByRole('checkbox', { name: /21/ }).check()
   const filtered = page.waitForResponse('**/api/admin/orders?*payment_method=cash_on_delivery*')
   await page.getByRole('combobox', { name: 'Payment method' }).selectOption('cash_on_delivery')
@@ -503,7 +508,7 @@ test('staff settle only the visible cash selection with one transfer date', asyn
   await page.getByLabel('Received date').fill('2026-01-03')
   await page.getByRole('button', { name: 'Mark received' }).click()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
-  await expect(page.getByText('Received', { exact: true }).filter({ visible: true })).toHaveCount(2)
+  await expect(events.getByText('Received date: 2026-01-03')).toHaveCount(2)
   expect(changes).toEqual([{ order_ids: [21, 22], received_on: '2026-01-03' }])
 })
 
