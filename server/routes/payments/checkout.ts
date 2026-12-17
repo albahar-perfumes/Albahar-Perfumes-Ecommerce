@@ -5,6 +5,7 @@ import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { orderItemsFor } from '../../lib/orders.js'
 import { UPAY_API_KEY, SERVER_URL, signOrderId, upayCharge } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
+import { changeOrder } from '../../lib/orderState.js'
 import { estimateFee } from '../../lib/armada.js'
 import { getSettings } from '../../lib/settings.js'
 
@@ -171,8 +172,11 @@ router.post('/checkout', async (req, res) => {
   } else {
     try {
       const rollback = db.transaction(() => {
-        const updated = db.prepare("UPDATE orders SET upi_status = 'gateway_error', status = 'cancelled' WHERE id = ? AND status = 'pending' AND upi_status = 'pending'").run(orderId)
-        if (updated.changes) restoreStock(orderId)
+        const updated = db.prepare("UPDATE orders SET upi_status = 'gateway_error' WHERE id = ? AND status = 'placed' AND upi_status = 'pending'").run(orderId)
+        if (updated.changes) {
+          changeOrder(orderId, { status: 'cancelled' }, 'system')
+          restoreStock(orderId)
+        }
       })
       rollback()
     } catch (rollbackErr) {

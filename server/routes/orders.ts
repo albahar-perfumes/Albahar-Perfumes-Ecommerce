@@ -3,6 +3,7 @@ import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
 import { createOrder, parseOrderShipping, validateOrderItems } from '../lib/createOrder.js'
 import { restoreStock } from '../lib/inventory.js'
+import { changeOrder } from '../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../lib/orders.js'
 
 const router = Router()
@@ -75,15 +76,16 @@ router.patch('/:id/cancel', requireAuth, (req, res) => {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  if (order.status !== 'pending') {
-    res.status(400).json({ ok: false, error: 'Only pending orders can be cancelled' })
+  if (order.status !== 'placed') {
+    res.status(400).json({ ok: false, error: 'Only placed orders can be cancelled' })
     return
   }
   const txn = db.transaction(() => {
-    const updated = db.prepare(`UPDATE orders SET status = 'cancelled',
+    const updated = db.prepare(`UPDATE orders SET
       upi_status = CASE WHEN upi_status IN ('pending', 'verifying') THEN 'cancelled' ELSE upi_status END
-      WHERE id = ? AND status = 'pending'`).run(order.id)
+      WHERE id = ? AND status = 'placed'`).run(order.id)
     if (updated.changes === 0) return
+    changeOrder(Number(order.id), { status: 'cancelled' }, 'customer')
     restoreStock(order.id as number)
   })
   txn()

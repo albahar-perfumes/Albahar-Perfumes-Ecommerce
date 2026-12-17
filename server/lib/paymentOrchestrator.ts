@@ -1,6 +1,7 @@
 import { getDb } from '../db/index.js'
 import { verifiedPayment } from '../routes/payments/core.js'
 import { restoreStock } from './inventory.js'
+import { changeOrder } from './orderState.js'
 import { buildOrderNotification, sendWhatsAppNotification } from './whatsapp.js'
 import { autoDispatchToArmada } from './autoDispatch.js'
 import { orderItemsFor } from './orders.js'
@@ -48,9 +49,12 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
   )
   if (failed) {
     db.transaction(() => {
-      const updated = db.prepare(`UPDATE orders SET status = 'cancelled', upi_status = 'failed', upi_result = ?, upi_track_id = ?
-        WHERE id = ? AND status IN ('pending', 'confirmed') AND upi_status IN ('pending', 'verifying')`).run(result, verifiedTrack, orderId)
-      if (updated.changes) restoreStock(orderId)
+      const updated = db.prepare(`UPDATE orders SET upi_status = 'failed', upi_result = ?, upi_track_id = ?
+        WHERE id = ? AND status IN ('placed', 'confirmed') AND upi_status IN ('pending', 'verifying')`).run(result, verifiedTrack, orderId)
+      if (updated.changes) {
+        changeOrder(orderId, { status: 'cancelled' }, 'gateway')
+        restoreStock(orderId)
+      }
     })()
     return
   }
@@ -63,12 +67,12 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
   // capture once, without re-reserving inventory or booking a courier.
   const outcome = db.transaction(() => {
     const row = db.prepare(`UPDATE orders SET upi_status = 'paid',
-      status = CASE WHEN status = 'pending' AND upi_status IN ('pending', 'verifying') THEN 'confirmed' ELSE status END,
       upi_result = ?, upi_track_id = ?, upi_payment_id = ?, upi_refund_order_id = ?
       WHERE id = ? AND upi_status IN ('pending', 'verifying', 'failed', 'expired', 'cancelled', 'gateway_error')
       RETURNING status`).get(result, verifiedTrack, statusData.payment_id, statusData.refund_order_id, orderId) as { status: string } | undefined
     if (!row) return
-    if (['cancelled', 'expired', 'pending'].includes(row.status)) {
+    changeOrder(orderId, { payment_status: 'paid', status: row.status === 'placed' ? 'confirmed' : undefined }, 'gateway')
+    if (row.status === 'cancelled') {
       db.prepare('INSERT INTO webhook_errors (order_id, track_id, message) VALUES (?, ?, ?)')
         .run(orderId, verifiedTrack, 'Payment captured after closure. Review refund before fulfilment.')
       return 'review'

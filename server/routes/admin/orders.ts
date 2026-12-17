@@ -3,8 +3,7 @@ import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { restoreStock } from '../../lib/inventory.js'
-import { logAdminAction } from '../../lib/audit.js'
-import { isValidTransition } from '../../lib/orderState.js'
+import { changeOrder, historyFor, isFulfilment, isValidTransition } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 
 const router = Router()
@@ -34,7 +33,9 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
   params.push(limit, (page - 1) * limit)
   const orders = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { id: number }>
-  res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
+  const history = historyFor(orders.map(o => o.id))
+  const data = enrichOrdersWithItems(orders, db).map(o => parseOrderShipping({ ...o, history: history.get(Number(o.id)) ?? [] }))
+  res.json({ ok: true, data, total: countRow.total, page, limit })
 })
 
 router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
@@ -47,16 +48,16 @@ router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
     return
   }
   const items = orderItemsFor(db, [Number(req.params.id)])
-  res.json({ ok: true, data: parseOrderShipping({ ...(order as object), items } as Record<string, unknown>) })
+  const id = Number(req.params.id)
+  res.json({ ok: true, data: parseOrderShipping({ ...(order as object), items, history: historyFor([id]).get(id) ?? [] }) })
 })
 
 const changeStatus = requirePermission(req => req.body?.status === 'cancelled' ? 'cancel_orders' : 'pack_and_book_courier')
 router.patch('/orders/:id/status', changeStatus, (req, res) => {
   const db = getDb()
   const { status } = req.body
-  const valid = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']
-  if (!valid.includes(status)) {
-    res.status(400).json({ ok: false, error: `Invalid status. Must be one of: ${valid.join(', ')}` })
+  if (!isFulfilment(status)) {
+    res.status(400).json({ ok: false, error: 'Invalid fulfilment status' })
     return
   }
   const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
@@ -77,14 +78,14 @@ router.patch('/orders/:id/status', changeStatus, (req, res) => {
     return
   }
   db.transaction(() => {
-    db.prepare(`UPDATE orders SET status = ?,
-      upi_status = CASE WHEN ? = 'cancelled' AND upi_status IN ('pending', 'verifying') THEN 'cancelled' ELSE upi_status END
-      WHERE id = ?`).run(status, status, Number(req.params.id))
+    changeOrder(Number(req.params.id), { status }, { staffId: req.user!.id })
     if (status === 'cancelled') {
+      db.prepare(`UPDATE orders SET upi_status = 'cancelled' WHERE id = ? AND upi_status IN ('pending', 'verifying')`).run(req.params.id)
+    }
+    if (status === 'cancelled' || status === 'returned') {
       restoreStock(Number(req.params.id))
     }
   })()
-  logAdminAction((req.user!).id, `status_change:${status}`, 'order', Number(req.params.id))
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   res.json({ ok: true, data: parseOrderShipping(order) })
 })
@@ -101,7 +102,7 @@ router.get('/orders/draft/options', createManualOrders, (_req, res) => {
 
 router.post('/orders/draft', createManualOrders, (req, res) => {
   const db = getDb()
-  const { user_id, items, payment_terms, notes } = req.body
+  const { user_id, items, notes } = req.body
 
   if (!user_id || !items || !Array.isArray(items) || items.length === 0) {
     res.status(400).json({ ok: false, error: 'user_id and items array required' })
@@ -109,10 +110,6 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
   }
   if (!Number.isSafeInteger(user_id) || !db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'customer'").get(user_id)) {
     res.status(400).json({ ok: false, error: 'Customer required' })
-    return
-  }
-  if (payment_terms && !['net30', 'net60'].includes(payment_terms)) {
-    res.status(400).json({ ok: false, error: "payment_terms must be 'net30' or 'net60'" })
     return
   }
   const validated = validateOrderItems(items)
@@ -129,7 +126,7 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
       items: validated.items,
       notes,
       wholesale: true,
-      paymentTerms: payment_terms || undefined,
+      staffId: req.user!.id,
     })
     const order = db.prepare(`
       SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
@@ -151,7 +148,11 @@ router.patch('/orders/:id/pay', requirePermission('record_payments_and_refunds')
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  db.prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?").run(orderId)
+  if (order.payment_status !== 'pending' || order.upi_status || order.status === 'cancelled') {
+    res.status(409).json({ ok: false, error: 'Cannot record payment for this order' })
+    return
+  }
+  changeOrder(orderId, { payment_status: 'paid' }, { staffId: req.user!.id })
   res.json({ ok: true, data: null })
 })
 

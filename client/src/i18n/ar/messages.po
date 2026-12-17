@@ -14,105 +14,81 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminLayout.tsx
-#: src/pages/admin/AdminSettings.tsx
-msgid "Store settings"
-msgstr "إعدادات المتجر"
+#: src/lib/orderLabels.ts
+#: src/pages/ProfilePage.tsx
+msgid "Dispatched"
+msgstr "خرج للتوصيل"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Delivery and returns"
-msgstr "التوصيل والإرجاع"
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Placed orders"
+msgstr "الطلبات المستلمة"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Contact details"
-msgstr "بيانات التواصل"
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment"
+msgstr "الدفع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Social links"
-msgstr "روابط التواصل الاجتماعي"
+#: src/pages/admin/OrderHistory.tsx
+msgid "Armada"
+msgstr "أرمادا"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Announcement bar"
-msgstr "شريط الإعلان"
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment gateway"
+msgstr "بوابة الدفع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Save section"
-msgstr "حفظ القسم"
+#: src/pages/admin/OrderHistory.tsx
+msgid "System"
+msgstr "النظام"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Fallback delivery fee (KD)"
-msgstr "رسوم التوصيل البديلة بالدينار"
+#: src/pages/admin/OrderHistory.tsx
+msgid "Order history"
+msgstr "سجل الطلب"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Free delivery from (KD, optional)"
-msgstr "الحد الأدنى للتوصيل المجاني بالدينار، اختياري"
+#: src/pages/admin/OrderHistory.tsx
+msgid "Fulfilment"
+msgstr "حالة الطلب"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Cash order limit (KD)"
-msgstr "حد الدفع النقدي بالدينار"
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment timed out"
+msgstr "انتهت مهلة الدفع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Return window for sealed products (days)"
-msgstr "مهلة إرجاع المنتجات المغلقة بالأيام"
+#: src/pages/admin/OrderHistory.tsx
+msgid "Status at migration"
+msgstr "الحالة عند نقل البيانات"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Delivery estimate"
-msgstr "موعد التوصيل المتوقع"
+#: src/lib/orderLabels.ts
+msgid "Placed"
+msgstr "مستلم"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "WhatsApp with country code"
-msgstr "رقم واتساب مع رمز الدولة"
+#: src/lib/orderLabels.ts
+msgid "Packed"
+msgstr "مغلّف"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Show announcement"
-msgstr "عرض الإعلان"
+#: src/lib/orderLabels.ts
+msgid "Delivery failed"
+msgstr "تعذّر التوصيل"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Link (optional)"
-msgstr "الرابط، اختياري"
+#: src/lib/orderLabels.ts
+msgid "Returned"
+msgstr "مُرتجع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Arabic"
-msgstr "العربية"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "English"
-msgstr "الإنجليزية"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Settings saved"
-msgstr "تم حفظ الإعدادات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Could not save this section. Check the fields and try again."
-msgstr "تعذّر حفظ القسم. راجع الحقول وحاول مرة أخرى."
-
-#. js-lingui-explicit-id
-#: src/components/ReturnPolicy.tsx
-msgid "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
-msgstr "يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. يُردّ المبلغ في الفرع."
-
-#. js-lingui-explicit-id
-#: src/components/ReturnPolicy.tsx
-msgid "Contact us about returns."
-msgstr "تواصل معنا للاستفسار عن الإرجاع."
+#: src/lib/orderLabels.ts
+msgid "Refunded"
+msgstr "تم رد المبلغ"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -966,7 +942,7 @@ msgid "Category"
 msgstr "التصنيف"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 #: src/pages/ProductsPage.tsx
 msgid "All"
 msgstr "الكل"
@@ -1280,12 +1256,6 @@ msgstr "طلب"
 #: src/pages/ProfilePage.tsx
 msgid "Tracking"
 msgstr "التتبع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Shipped"
-msgstr "تم الشحن"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1780,11 +1750,6 @@ msgstr "الإيرادات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
-msgid "Pending Orders"
-msgstr "الطلبات المعلقة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
 msgid "Low Stock (<5)"
 msgstr "مخزون منخفض (<5)"
 
@@ -1870,29 +1835,10 @@ msgid "View on Instagram"
 msgstr "عرض على إنستغرام"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Pending"
-msgstr "معلق"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Confirmed"
-msgstr "مؤكد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Processing"
-msgstr "قيد المعالجة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Delivered"
-msgstr "تم التوصيل"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Cancelled"
-msgstr "ملغي"
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Store settings"
+msgstr "إعدادات المتجر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1960,21 +1906,6 @@ msgstr "إنشاء طلب جملة"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Select wholesale customer..."
 msgstr "اختر عميل جملة..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Payment terms (optional)"
-msgstr "شروط الدفع (اختياري)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Net 30"
-msgstr "صافي 30"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Net 60"
-msgstr "صافي 60"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2279,6 +2210,61 @@ msgid "Delete this review?"
 msgstr "حذف هذا التقييم؟"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Delivery and returns"
+msgstr "التوصيل والإرجاع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Contact details"
+msgstr "بيانات التواصل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Social links"
+msgstr "روابط التواصل الاجتماعي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Announcement bar"
+msgstr "شريط الإعلان"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Save section"
+msgstr "حفظ القسم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Fallback delivery fee (KD)"
+msgstr "رسوم التوصيل البديلة بالدينار"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Free delivery from (KD, optional)"
+msgstr "الحد الأدنى للتوصيل المجاني بالدينار، اختياري"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Cash order limit (KD)"
+msgstr "حد الدفع النقدي بالدينار"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Return window for sealed products (days)"
+msgstr "مهلة إرجاع المنتجات المغلقة بالأيام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Delivery estimate"
+msgstr "موعد التوصيل المتوقع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "WhatsApp with country code"
+msgstr "رقم واتساب مع رمز الدولة"
+
+#. js-lingui-explicit-id
 #: src/components/SocialIcons.tsx
 #: src/pages/admin/AdminSettings.tsx
 msgid "Instagram"
@@ -2301,6 +2287,36 @@ msgstr "فيسبوك"
 #: src/pages/admin/AdminSettings.tsx
 msgid "Snapchat"
 msgstr "سناب شات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Show announcement"
+msgstr "عرض الإعلان"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Link (optional)"
+msgstr "الرابط، اختياري"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Arabic"
+msgstr "العربية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "English"
+msgstr "الإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Settings saved"
+msgstr "تم حفظ الإعدادات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Could not save this section. Check the fields and try again."
+msgstr "تعذّر حفظ القسم. راجع الحقول وحاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
@@ -2339,11 +2355,13 @@ msgstr "المالك"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
+#: src/pages/admin/OrderHistory.tsx
 msgid "Staff member"
 msgstr "موظف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
+#: src/pages/admin/OrderHistory.tsx
 msgid "Customer"
 msgstr "عميل"
 
@@ -2351,16 +2369,6 @@ msgstr "عميل"
 #: src/pages/admin/OrderCard.tsx
 msgid "Payment received. Review this order for a refund."
 msgstr "تم استلام الدفعة. راجع الطلب للتحقق من استحقاق استرداد المبلغ."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Paid"
-msgstr "مدفوع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Unpaid"
-msgstr "غير مدفوع"
 
 #. js-lingui-explicit-id
 #: src/components/ConfirmDialog.tsx
@@ -2458,6 +2466,31 @@ msgstr "الطابق"
 #: src/lib/formatAddress.ts
 msgid "Apartment"
 msgstr "الشقة"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Confirmed"
+msgstr "مؤكد"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Delivered"
+msgstr "تم التوصيل"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cancelled"
+msgstr "ملغي"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Paid"
+msgstr "مدفوع"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Pending"
+msgstr "معلق"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2661,6 +2694,16 @@ msgid "View All"
 msgstr "عرض الكل"
 
 #. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
+msgstr "يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. يُردّ المبلغ في الفرع."
+
+#. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Contact us about returns."
+msgstr "تواصل معنا للاستفسار عن الإرجاع."
+
+#. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
 msgid "Please log in to leave a review"
 msgstr "يرجى تسجيل الدخول لترك تقييم"
@@ -2838,6 +2881,42 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProfilePage.tsx
+#~ msgid "Shipped"
+#~ msgstr "تم الشحن"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#~ msgid "Pending Orders"
+#~ msgstr "الطلبات المعلقة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Processing"
+#~ msgstr "قيد المعالجة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Payment terms (optional)"
+#~ msgstr "شروط الدفع (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Net 30"
+#~ msgstr "صافي 30"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Net 60"
+#~ msgstr "صافي 60"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Unpaid"
+#~ msgstr "غير مدفوع"
 
 #. js-lingui-explicit-id
 #: src/components/InstagramFeed.tsx

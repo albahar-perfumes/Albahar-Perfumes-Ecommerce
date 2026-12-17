@@ -1,3 +1,4 @@
+import { OrderHistory } from './OrderHistory'
 import { Button } from '../../components/Button'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD } from '../../lib/pricing'
@@ -34,8 +35,9 @@ export function OrderCard({
   dispatchLoading, cancellingDelivery, retryingDelivery, dispatchError,
 }: OrderCardProps) {
   return (
-    <div key={order.id} className="p-4 rounded-md border border-border">
-      <div className="flex items-start justify-between">
+    <div className="p-4 rounded-md border border-border grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+      <section className="min-w-0">
+      <div className="flex items-start justify-between flex-wrap gap-2">
         <div>
           <div className="flex items-center gap-3 mb-1">
             <span className="font-mono text-sm text-ink-dim">#{order.id}</span>
@@ -46,34 +48,26 @@ export function OrderCard({
           </div>
           <p className="text-sm">{locale === 'ar' ? order.user_name_ar : order.user_name_en} — {order.user_email}</p>
           <p className="text-xs text-ink-dim">{new Date(order.created_at + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait' })}</p>
-          {order.upi_status === 'paid' && ['cancelled', 'expired', 'pending'].includes(order.status) && (
+          {order.payment_status === 'paid' && ['cancelled', 'placed'].includes(order.status) && (
             <p className="text-warning text-sm">{i18n.t('Payment received. Review this order for a refund.')}</p>
           )}
-          {order.payment_terms && (
-            <p className="text-xs mt-1">
-              <span className="text-ink-dim">{order.payment_terms.toUpperCase()}</span>
-              {' — '}
-              <span className={order.payment_status === 'paid' ? 'text-success' : 'text-warning'}>
-                {order.payment_status === 'paid' ? (i18n.t('Paid')) : (i18n.t('Unpaid'))}
-              </span>
-            </p>
-          )}
+          <p className="mt-2 text-sm">{i18n.t('Payment')}: {statusLabel(order.payment_status)}</p>
         </div>
-        <div className="flex gap-2">
-          {order.status === 'pending' && !['pending', 'verifying', 'paid'].includes(order.upi_status ?? '') && (
+        <div className="flex flex-wrap gap-3">
+          {order.status === 'placed' && !['pending', 'verifying', 'paid'].includes(order.upi_status ?? '') && (
             <Button onClick={() => actions.onAdvance(order.id, order.status)} variant="ghost">
               {i18n.t('Confirm')}
             </Button>
           )}
-          {order.status !== 'pending' && order.status !== 'delivered' && order.status !== 'cancelled' && order.delivery_id !== 'reserving' && (
+          {order.status !== 'placed' && nextOrderStatus(order.status) && order.delivery_id !== 'reserving' && (
             <Button onClick={() => actions.onAdvance(order.id, order.status)} variant="ghost">
               → {(() => { const next = nextOrderStatus(order.status); return next ? statusLabel(next) : null })()}
             </Button>
           )}
-          {['pending', 'confirmed', 'processing'].includes(order.status) && (!order.delivery_id || order.delivery_status === 'canceled' || order.delivery_status === 'failed') && (
+          {['placed', 'confirmed', 'packed', 'delivery_failed'].includes(order.status) && (!order.delivery_id || order.delivery_status === 'canceled' || order.delivery_status === 'failed') && (
             <Button onClick={() => actions.onCancel(order.id)} variant="ghost">{i18n.t('Cancel')}</Button>
           )}
-          {order.payment_terms && order.payment_status !== 'paid' && (
+          {!order.upi_status && order.status !== 'cancelled' && order.payment_status === 'pending' && (
             <Button onClick={() => actions.onMarkPaid(order.id)} variant="ghost">{i18n.t('Mark Paid')}</Button>
           )}
         </div>
@@ -100,7 +94,7 @@ export function OrderCard({
         </div>
       )}
 
-      {order.status === 'confirmed' && order.upi_status === 'paid' && !order.delivery_id && (
+      {order.status === 'confirmed' && order.payment_status === 'paid' && !order.delivery_id && (
         <div className="mt-3 pt-3 border-t border-border">
           <p className="text-xs text-ink-dim mb-2 font-semibold">{i18n.t('Dispatch Delivery')}</p>
           <div className="flex gap-2 items-end flex-wrap">
@@ -162,6 +156,8 @@ export function OrderCard({
           </div>
         </div>
       )}
+      </section>
+      <OrderHistory order={order} locale={locale} />
     </div>
   )
 }

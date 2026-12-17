@@ -100,7 +100,7 @@ export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: 
   return fetchApi<null>(`/admin/users/${id}/wholesale`, { method: 'PATCH', body: JSON.stringify({ is_wholesale }) }, signal)
 }
 
-export function createDraftOrder(data: { user_id: number; items: Array<{ product_id: number; variant_id?: number; quantity: number }>; payment_terms?: string; notes?: string }, signal?: AbortSignal) {
+export function createDraftOrder(data: { user_id: number; items: Array<{ product_id: number; variant_id?: number; quantity: number }>; notes?: string }, signal?: AbortSignal) {
   return fetchApi<Order>('/admin/orders/draft', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 

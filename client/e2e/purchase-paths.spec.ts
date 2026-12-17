@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.context().route(url => url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname
     const responses: Record<string, unknown> = {
+      '/api/settings': { deliveryFee: 3, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال ٢٤ ساعة' }, announcement: { enabled: false } },
       '/api/coupons/validate': { valid: true, coupon: { type: 'percentage', value: 10 } },
       '/api/delivery/estimate': { fee: 3, is_fallback: true },
       '/api/places/search': [{ place_id: '1', description: 'Salmiya, Kuwait', address: { suburb: 'Salmiya', road: '3' }, lat: '29.339', lon: '48.076' }],
@@ -299,7 +300,7 @@ test('staff select a pickup branch before dispatch and can reach older orders', 
   await page.route('**/api/admin/orders**', async route => {
     const params = new URL(route.request().url()).searchParams
     const p = Number(params.get('page') || 1)
-    const data = [{ id: p, items: [], status: 'confirmed', upi_status: 'paid', total: 12, created_at: '2026-01-01' }]
+    const data = [{ id: p, items: [], status: 'confirmed', payment_status: 'paid', history: [], upi_status: 'paid', total: 12, created_at: '2026-01-01' }]
     await route.fulfill({ json: { ok: true, data, total: 2, page: p, limit: 1 } })
   })
   await page.goto('/admin/orders')

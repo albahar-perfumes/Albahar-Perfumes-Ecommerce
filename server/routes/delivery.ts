@@ -3,6 +3,7 @@ import { getDb } from '../db/index.js'
 import { requirePermission } from '../middleware/auth.js'
 import { cancelDelivery, retryDelivery, getBranches, getDelivery, getWallet, estimateFee } from '../lib/armada.js'
 import { getSettings } from '../lib/settings.js'
+import { changeOrder } from '../lib/orderState.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
 import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
@@ -17,18 +18,23 @@ const TERMINAL = ['completed', 'failed', 'canceled']
 
 function currentStep(order: Record<string, unknown>) {
   const delivery = DELIVERY_STEPS.indexOf(String(order.delivery_status))
-  if (order.status === 'shipped') return Math.max(delivery, DELIVERY_STEPS.indexOf('en_route'))
-  if (order.status === 'processing') return Math.max(delivery, DELIVERY_STEPS.indexOf('accepted'))
+  if (order.status === 'dispatched') return Math.max(delivery, DELIVERY_STEPS.indexOf('en_route'))
   return delivery
 }
 
-// Order status each Armada delivery status moves the order to (webhook).
-const ORDER_STATUS_FOR_DELIVERY: Partial<Record<string, string>> = {
-  accepted: 'processing',
-  en_route: 'shipped',
-  completed: 'delivered',
-  failed: 'confirmed',
-  canceled: 'confirmed',
+// Older orders can already have a courier while still confirmed. Account for
+// missed events in order, without allowing arbitrary jumps in staff actions.
+function advanceDelivery(id: number, current: unknown, status: string) {
+  if (!['confirmed', 'packed', 'dispatched'].includes(String(current))) return
+  if (current === 'confirmed' && ['accepted', 'en_route', 'completed'].includes(status)) {
+    changeOrder(id, { status: 'packed' }, 'armada')
+  }
+  if (status === 'en_route' || status === 'completed') changeOrder(id, { status: 'dispatched' }, 'armada')
+  if (status === 'completed') changeOrder(id, { status: 'delivered' }, 'armada')
+  if ((status === 'failed' || status === 'canceled') && current !== 'confirmed') {
+    changeOrder(id, { status: 'delivery_failed' }, 'armada')
+    changeOrder(id, { status: 'confirmed' }, 'armada')
+  }
 }
 
 // Some older rows store Armada's internal id. Replace it only when a lookup
@@ -40,11 +46,15 @@ function verifiedCode(live: Record<string, unknown>, stored: string) {
 
 // Only apply a provider response to the attempt and state that initiated it.
 function reconcileDelivery(order: Record<string, unknown>, code: string, status: string, trackingLink?: string | null) {
-  return getDb().prepare(`UPDATE orders SET delivery_id = ?, delivery_status = ?,
-    status = COALESCE(?, status), delivery_tracking_url = COALESCE(?, delivery_tracking_url)
-    WHERE id = ? AND delivery_id IS ? AND delivery_retry_attempt = ? AND delivery_status IS ? AND status = ?`)
-    .run(code, status, ORDER_STATUS_FOR_DELIVERY[status] ?? null, trackingLink ?? null,
-      order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status).changes > 0
+  const db = getDb()
+  return db.transaction(() => {
+    const updated = db.prepare(`UPDATE orders SET delivery_id = ?, delivery_status = ?,
+      delivery_tracking_url = COALESCE(?, delivery_tracking_url)
+      WHERE id = ? AND delivery_id IS ? AND delivery_retry_attempt = ? AND delivery_status IS ? AND status = ?`)
+      .run(code, status, trackingLink ?? null, order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status)
+    if (updated.changes) advanceDelivery(Number(order.id), order.status, status)
+    return updated.changes > 0
+  })()
 }
 
 adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_courier'), async (req, res) => {
@@ -176,7 +186,7 @@ adminDeliveryRoutes.post('/delivery/cancel', requirePermission('cancel_orders'),
   }
 
   const deliveryStatus = order.delivery_status as string
-  if (deliveryId === 'reserving' || !['confirmed', 'processing'].includes(String(order.status)) ||
+  if (deliveryId === 'reserving' || !['confirmed', 'packed'].includes(String(order.status)) ||
       !['pending', 'dispatched', 'accepted', 'waiting_pack', 'retry_unknown', 'retry_queued'].includes(deliveryStatus)) {
     res.status(409).json({ ok: false, error: 'Delivery cannot be cancelled in its current state' })
     return
@@ -431,9 +441,9 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
     throw new Error(`Conflicting Armada reference for order ${order.id}. Check the delivery code in the dashboard.`)
   }
   const current = String(order.delivery_status || '')
-  if (['cancelled', 'delivered', 'expired'].includes(String(order.status))) return
+  if (!['confirmed', 'packed', 'dispatched'].includes(String(order.status))) return
   if (current === 'completed' && newDeliveryStatus === 'completed') {
-    db.prepare("UPDATE orders SET status = 'delivered' WHERE id = ? AND delivery_status = 'completed'").run(order.id)
+    reconcileDelivery(order, code, 'completed')
     return
   }
   if (TERMINAL.includes(current)) return
@@ -451,7 +461,7 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
     const latest = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id) as Record<string, unknown> | undefined
     if (!latest || latest.delivery_retry_attempt !== order.delivery_retry_attempt ||
         (latest.delivery_id !== code && latest.delivery_id !== order.delivery_id) ||
-        !['confirmed', 'processing', 'shipped'].includes(String(latest.status)) ||
+        !['confirmed', 'packed', 'dispatched'].includes(String(latest.status)) ||
         TERMINAL.includes(String(latest.delivery_status)) || step <= currentStep(latest)) return
     if (!reconcileDelivery(latest, code, newDeliveryStatus, trackingLink)) return
     order = latest

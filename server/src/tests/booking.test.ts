@@ -40,7 +40,7 @@ for (const outcome of ['timeout', 'queued']) {
       assert.equal((await cancel()).status, 409)
       live = 'accepted'
       await event('accepted')
-      assert.deepEqual(app.db.prepare('SELECT status, delivery_status FROM orders WHERE id=1').get(), { status: 'processing', delivery_status: 'accepted' })
+      assert.deepEqual(app.db.prepare('SELECT status, delivery_status FROM orders WHERE id=1').get(), { status: 'packed', delivery_status: 'accepted' })
       live = 'failed'
       await event('failed')
       assert.equal((await cancel()).status, 200)
@@ -123,7 +123,7 @@ it('cancels a legacy booking only after verifying its public code', async () => 
   })
   const legacy = '0123456789abcdef01234567'
   app.db.prepare(`INSERT INTO orders (id, user_id, total, status, upi_status, delivery_id, delivery_status)
-    VALUES (1, 1, 15, 'processing', 'paid', ?, 'accepted')`).run(legacy)
+    VALUES (1, 1, 15, 'packed', 'paid', ?, 'accepted')`).run(legacy)
   const localFetch = globalThis.fetch
   const cancellations: string[] = []
   let id = 'unrelated'
@@ -175,7 +175,7 @@ it('keeps verified completion when acceptance arrives during the provider lookup
     await event('completed')
     await event('accepted')
     const state = () => app.db.prepare('SELECT status, delivery_status FROM orders WHERE id=1').get()
-    assert.deepEqual(state(), { status: 'processing', delivery_status: 'accepted' })
+    assert.deepEqual(state(), { status: 'packed', delivery_status: 'accepted' })
     release()
     await new Promise<void>(resolve => setImmediate(resolve))
     assert.deepEqual(state(), { status: 'delivered', delivery_status: 'completed' })

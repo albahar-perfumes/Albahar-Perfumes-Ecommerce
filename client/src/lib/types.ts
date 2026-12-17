@@ -93,8 +93,7 @@ export interface Order {
   address_id: number | null
   shipping_address: string | null
   notes: string | null
-  payment_terms: string | null
-  payment_status: string
+  payment_status: 'paid' | 'pending' | 'refunded'
   created_at: string
   items: OrderItem[]
   delivery_id?: string
@@ -154,6 +153,17 @@ export interface AdminStats {
 }
 
 export interface AdminOrder extends Order {
+  history: Array<{
+    id: number
+    actor: 'staff' | 'armada' | 'gateway' | 'customer' | 'system'
+    field: 'fulfilment' | 'payment'
+    old_value: string | null
+    new_value: string
+    name_ar: string | null
+    name_en: string | null
+    created_at: string
+    note: string | null
+  }>
   user_name_ar: string
   user_name_en: string
   user_email: string

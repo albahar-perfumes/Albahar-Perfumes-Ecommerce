@@ -3,7 +3,7 @@ import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, get
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
-import type { OrderStatus } from '../../lib/config'
+import { statusLabel } from '../../lib/orderLabels'
 import { formatKWD } from '../../lib/pricing'
 import { Seo } from '../../components/Seo'
 import { Button } from '../../components/Button'
@@ -14,19 +14,6 @@ import { OrderCard } from './OrderCard'
 import { i18n } from '@lingui/core'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { AdminPagination } from '../../components/AdminPagination'
-
-function statusLabel(s: string): string {
-  switch (s) {
-    case 'all': return i18n.t('All')
-    case 'pending': return i18n.t('Pending')
-    case 'confirmed': return i18n.t('Confirmed')
-    case 'processing': return i18n.t('Processing')
-    case 'shipped': return i18n.t('Shipped')
-    case 'delivered': return i18n.t('Delivered')
-    case 'cancelled': return i18n.t('Cancelled')
-    default: return s
-  }
-}
 
 export function AdminOrders() {
   useLingui()
@@ -43,7 +30,6 @@ export function AdminOrders() {
   const variantOptions: Record<number, typeof variants> = {}
   for (const variant of variants) (variantOptions[variant.product_id] ??= []).push(variant)
   const [draftUser, setDraftUser] = useState('')
-  const [draftTerms, setDraftTerms] = useState('')
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
   const [draftError, setDraftError] = useState('')
@@ -57,15 +43,18 @@ export function AdminOrders() {
   const [advanceError, setAdvanceError] = useState('')
 
   function advanceStatus(orderId: number, current: string) {
-    const idx = ORDER_STATUSES.indexOf(current as OrderStatus)
-    if (idx < 0 || idx >= ORDER_STATUSES.length - 1) return
-    updateOrderStatus(orderId, ORDER_STATUSES[idx + 1]).then(load).catch((e) => setAdvanceError(e instanceof Error ? e.message : i18n.t('Update failed')))
+    const next = nextOrderStatus(current)
+    if (next) updateOrderStatus(orderId, next).then(load).catch((e) => setAdvanceError(e instanceof Error ? e.message : i18n.t('Update failed')))
   }
 
-  function nextOrderStatus(current: string): string | null {
-    const idx = ORDER_STATUSES.indexOf(current as OrderStatus)
-    if (idx < 0 || idx >= ORDER_STATUSES.length - 1) return null
-    return ORDER_STATUSES[idx + 1]
+  function nextOrderStatus(s: string) {
+    switch (s) {
+      case 'placed': case 'delivery_failed': return 'confirmed'
+      case 'confirmed': return 'packed'
+      case 'packed': return 'dispatched'
+      case 'dispatched': return 'delivered'
+      default: return null
+    }
   }
 
   function cancelOrder(orderId: number) {
@@ -108,12 +97,10 @@ export function AdminOrders() {
     createDraftOrder({
       user_id: Number(draftUser),
       items,
-      payment_terms: draftTerms || undefined,
       notes: draftNotes || undefined,
     }).then(() => {
       setShowDraft(false)
       setDraftUser('')
-      setDraftTerms('')
       setDraftItems([{ product_id: '', variant_id: '', quantity: '1' }])
       setDraftNotes('')
       load()
@@ -213,11 +200,6 @@ export function AdminOrders() {
             <option value="">{i18n.t('Select wholesale customer...')}</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.name_en} ({u.email})</option>)}
           </select>
-          <select aria-label={i18n.t('Payment terms (optional)')} value={draftTerms} onChange={(e) => setDraftTerms(e.target.value)} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm w-full">
-            <option value="">{i18n.t('Payment terms (optional)')}</option>
-            <option value="net30">{i18n.t('Net 30')}</option>
-            <option value="net60">{i18n.t('Net 60')}</option>
-          </select>
           <div className="space-y-2">
             {draftItems.map((item, idx) => (
               <div key={idx} className="space-y-2">
@@ -299,7 +281,7 @@ export function AdminOrders() {
         <ConfirmDialog
           message={i18n.t('Mark this order as paid?')}
           onConfirm={() => {
-            markOrderPaid(confirmMarkPaidId).then(load).catch(console.error)
+            markOrderPaid(confirmMarkPaidId).then(load).catch(e => setAdvanceError(e.message))
             setConfirmMarkPaidId(null)
           }}
           onCancel={() => setConfirmMarkPaidId(null)}

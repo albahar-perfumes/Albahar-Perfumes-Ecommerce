@@ -2,6 +2,8 @@ import { Router } from 'express'
 import { requirePermission } from '../../middleware/auth.js'
 import { refundOrder } from './core.js'
 import { logRefund } from '../../lib/audit.js'
+import { getDb } from '../../db/index.js'
+import { changeOrder } from '../../lib/orderState.js'
 
 const router = Router()
 
@@ -25,7 +27,13 @@ router.post('/payment/refund', requirePermission('record_payments_and_refunds'),
     return
   }
 
-  logRefund(order_id, (req.user!).id, refundAmount, result.data)
+  const db = getDb()
+  db.transaction(() => {
+    logRefund(order_id, req.user!.id, refundAmount, result.data)
+    if (db.prepare("SELECT 1 FROM orders WHERE id=? AND total=? AND payment_status='paid'").get(order_id, refundAmount)) {
+      changeOrder(order_id, { payment_status: 'refunded' }, { staffId: req.user!.id })
+    }
+  })()
 
   res.json({ ok: true, data: { order_id, refund_order_id: result.data?.refundOrderId ?? undefined, refund_arn: result.data?.refundArn ?? undefined } })
 })

@@ -46,7 +46,7 @@ it('acknowledges before the signed read finishes, then applies only verified tra
   } finally { release() }
   await new Promise<void>(resolve => setImmediate(resolve))
   assert.deepEqual(app.armada.reads, ['/v2/deliveries/D18'])
-  assert.deepEqual(order(), { status: 'processing', delivery_id: 'D18', delivery_status: 'accepted', delivery_tracking_url: 'https://track.example/D18' })
+  assert.deepEqual(order(), { status: 'packed', delivery_id: 'D18', delivery_status: 'accepted', delivery_tracking_url: 'https://track.example/D18' })
 })
 
 it('ignores a conflicting report and cannot attach another delivery by callback reference', async () => {
@@ -78,7 +78,7 @@ it('requires a signed lookup of the stored legacy ID before adopting a public co
   }
   app.armada.deliveries.set('PUBLIC', { code: 'PUBLIC', status: 'accepted' })
   await event()
-  assert.deepEqual(order(), { status: 'processing', delivery_id: 'PUBLIC', delivery_status: 'accepted', delivery_tracking_url: null })
+  assert.deepEqual(order(), { status: 'packed', delivery_id: 'PUBLIC', delivery_status: 'accepted', delivery_tracking_url: null })
 })
 
 it('leaves the order alone on failure, allows redelivery, and never regresses completion', async () => {
@@ -125,5 +125,5 @@ it('verifies repeated location IDs separately and rejects an earlier retry failu
   assert.deepEqual(order(), original)
   app.armada.deliveries.set('D18', { code: 'D18', status: 'en_route' })
   await send('en_route')
-  assert.deepEqual(order(), { status: 'shipped', delivery_id: 'D18', delivery_status: 'en_route', delivery_tracking_url: null })
+  assert.deepEqual(order(), { status: 'dispatched', delivery_id: 'D18', delivery_status: 'en_route', delivery_tracking_url: null })
 })

@@ -25,13 +25,6 @@ export const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email').max(254),
 })
 
-export const checkUpdateSchema = z.object({
-  payment_status: z.enum(['pending', 'paid', 'failed']).optional(),
-  delivery_status: z.enum(['pending', 'created', 'en_route', 'completed', 'failed', 'canceled']).optional(),
-  tracking_number: z.string().max(100).optional(),
-  notes: z.string().max(1000).optional(),
-})
-
 export const complaintFormSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
   email: z.string().email('Invalid email').max(254),

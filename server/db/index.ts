@@ -404,6 +404,48 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       seedSettings(db)
     },
   },
+  {
+    name: '2026-12-17-order-history',
+    rebuildsParent: true,
+    run(db) {
+      db.exec(`CREATE TABLE orders_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER REFERENCES users(id),
+        status TEXT NOT NULL DEFAULT 'placed' CHECK (status IN ('placed','confirmed','packed','dispatched','delivered','delivery_failed','cancelled','returned')),
+        total INTEGER NOT NULL, discount INTEGER NOT NULL DEFAULT 0, coupon_id INTEGER REFERENCES coupons(id),
+        shipping_fee INTEGER NOT NULL DEFAULT 0, address_id INTEGER REFERENCES addresses(id) ON DELETE SET NULL,
+        shipping_address TEXT, notes TEXT, created_at TEXT DEFAULT (datetime('now')),
+        upi_payment_id TEXT, upi_session_id TEXT, upi_status TEXT,
+        payment_status TEXT NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending','paid','refunded')),
+        upi_track_id TEXT, upi_result TEXT, upi_refund_order_id TEXT,
+        delivery_id TEXT, delivery_status TEXT, delivery_tracking_url TEXT, delivery_branch TEXT,
+        delivery_fee REAL, delivery_retry_attempt INTEGER NOT NULL DEFAULT 0, upi_reference TEXT
+      );
+      INSERT INTO orders_new SELECT id, user_id,
+        CASE status WHEN 'pending' THEN 'placed' WHEN 'processing' THEN 'packed' WHEN 'shipped' THEN 'dispatched'
+          WHEN 'expired' THEN 'cancelled' ELSE status END,
+        total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes, created_at,
+        upi_payment_id, upi_session_id, upi_status, CASE WHEN upi_status='paid' THEN 'paid' ELSE 'pending' END,
+        upi_track_id, upi_result, upi_refund_order_id, delivery_id, delivery_status, delivery_tracking_url,
+        delivery_branch, delivery_fee, delivery_retry_attempt, upi_reference FROM orders;
+      UPDATE sqlite_sequence SET seq=max(seq, (SELECT seq FROM sqlite_sequence WHERE name='orders'))
+        WHERE name='orders_new' AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='orders');
+      CREATE TABLE order_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        field TEXT NOT NULL CHECK (field IN ('fulfilment','payment','settlement')),
+        old_value TEXT, new_value TEXT NOT NULL, actor TEXT NOT NULL, staff_id INTEGER REFERENCES users(id),
+        note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_order_history ON order_history(order_id,id);
+      INSERT INTO order_history (order_id,field,old_value,new_value,actor,note)
+        SELECT o.id,'fulfilment',o.status,n.status,'system','migration' FROM orders o JOIN orders_new n USING(id);
+      INSERT INTO order_history (order_id,field,old_value,new_value,actor,note)
+        SELECT o.id,'payment',o.payment_status,n.payment_status,'system','migration' FROM orders o JOIN orders_new n USING(id);
+      DROP TABLE orders;
+      ALTER TABLE orders_new RENAME TO orders;
+      CREATE INDEX idx_orders_user_id ON orders(user_id);`)
+    },
+  },
 ]
 
 export function initializeDb(): void {
