@@ -80,8 +80,11 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?)`
   )
   const insertItem = db.prepare(
-    `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price)
-     VALUES (?, ?, ?, ?, ?, (SELECT compare_at_price FROM products WHERE id=? AND compare_at_price>?))`
+    `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price, size_ar, size_en)
+     SELECT @orderId, p.id, v.id, @quantity, @unit,
+       CASE WHEN @retail AND p.compare_at_price>@unit THEN p.compare_at_price END,
+       coalesce(v.name_ar,p.volume,''), coalesce(v.name_en,p.volume,'')
+     FROM products p LEFT JOIN product_variants v ON v.id=@variant_id AND v.product_id=p.id WHERE p.id=@product_id`
   )
   const getStock = db.prepare('SELECT stock, price, wholesale_price, EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id) AS has_variants FROM products WHERE products.id = ?')
   const decrStock = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?')
@@ -157,8 +160,8 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
-      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, itemUnitPrices[i],
-        wholesale ? null : item.product_id, itemUnitPrices[i])
+      insertItem.run({ orderId, product_id: item.product_id, variant_id: item.variant_id || null,
+        quantity: item.quantity, unit: itemUnitPrices[i], retail: Number(!wholesale) })
     }
 
     return { orderId, grandTotal, discount }

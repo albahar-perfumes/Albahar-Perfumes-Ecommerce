@@ -34,6 +34,22 @@ describe('order invoices', () => {
   })
   after(() => app.server.close())
 
+  it('prints the sizes purchased after the catalogue changes and shows the amount actually refunded', async () => {
+    app.db.exec(`UPDATE products SET volume='30 ml' WHERE id=2`)
+    const placed = await app.fetch('/api/orders', { ...as(customer, 'POST'), body: JSON.stringify({
+      items: [{ product_id: 1, variant_id: 2, quantity: 1 }, { product_id: 2, quantity: 1 }],
+    }) })
+    const { data: { id, total } } = await placed.json() as { data: { id: number; total: number } }
+    app.db.exec(`UPDATE products SET volume='60 ml' WHERE id=2;
+      UPDATE product_variants SET name_en='New size' WHERE id=2;
+      UPDATE orders SET payment_status='refunded' WHERE id=${id};
+      INSERT INTO refund_audit(order_id,admin_id,amount,state) VALUES (${id},2,${total},'completed')`)
+    const text = await extract(await app.fetch(`/api/orders/${id}/invoice?lang=en`, as(customer)))
+    assert.match(text, /Large/)
+    assert.match(text, /30 ml/)
+    assert.ok(text.includes(`Refunded ${total.toFixed(3)} KWD`), text)
+  })
+
   it('records a WhatsApp handoff to the delivery phone without a server message or payment change', async () => {
     app.db.exec(`INSERT INTO orders(id,user_id,total,shipping_address,guest_locale)
       VALUES (39,1,15,'{"phone":"5000 0012"}','ar')`)
@@ -42,9 +58,9 @@ describe('order invoices', () => {
     const alerts = app.armada.alerts.length
     const response = await app.fetch(path, as(staff.token, 'POST'))
     assert.equal(response.status, 200)
-    const { data } = await response.json() as { data: { phone: string; url: string; locale: string } }
+    const { data } = await response.json() as { data: { phone: string; url: string; subject: string } }
     assert.equal(data.phone, '96550000012')
-    assert.equal(data.locale, 'ar')
+    assert.equal(data.subject, 'فاتورة البحر للعطور ALB-39')
     const link = new URL(data.url)
     assert.match(await extract(await app.fetch(link.pathname + link.search)), /ALB-39/)
     assert.equal(app.armada.alerts.length, alerts)

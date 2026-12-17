@@ -539,8 +539,14 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
     rebuildsParent: true,
     run(db) {
       db.exec(`ALTER TABLE order_items ADD COLUMN list_price REAL;
+        ALTER TABLE order_items ADD COLUMN size_ar TEXT;
+        ALTER TABLE order_items ADD COLUMN size_en TEXT;
+        UPDATE order_items SET (size_ar, size_en)=(SELECT coalesce(v.name_ar,p.volume,''),coalesce(v.name_en,p.volume,'')
+          FROM products p LEFT JOIN product_variants v ON v.id=order_items.variant_id WHERE p.id=order_items.product_id);
         ALTER TABLE orders ADD COLUMN discount_code TEXT;
         ALTER TABLE orders ADD COLUMN guest_locale TEXT CHECK (guest_locale IN ('ar','en'));
+        UPDATE orders SET guest_locale=(SELECT CASE WHEN locale='ar' THEN 'ar' ELSE 'en' END FROM users WHERE id=user_id)
+          WHERE user_id IN (SELECT id FROM users WHERE password_hash='');
         UPDATE orders SET discount_code=(SELECT code FROM coupons WHERE id=coupon_id) WHERE coupon_id IS NOT NULL;
         CREATE TABLE history_with_invoices (
           id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,

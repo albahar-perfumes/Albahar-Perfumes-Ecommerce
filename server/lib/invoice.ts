@@ -6,17 +6,27 @@ import { getSettings } from './settings.js'
 
 const money = (amount: number) => `${amount.toFixed(3)} KWD`
 
-type Order = { date: string; total: number; shipping_fee: number; payment_status: string; payment_method: string;
+type Order = { date: string; total: number; shipping_fee: number; payment_status: 'paid' | 'refunded' | 'pending'; payment_method: 'cash_on_delivery' | 'online';
   discount: number; discount_code: string | null }
 type Item = { quantity: number; unit_price: number; list_price: number | null; product_name_en: string; variant_name_en: string | null;
-  product_name_ar: string; variant_name_ar: string | null }
+  product_name_ar: string; variant_name_ar: string | null; size_ar: string | null; size_en: string | null }
 
-export function sendInvoice(res: Response, id: number, customerId?: number) {
+function invoiceData(id: number, customerId?: number) {
   const db = getDb()
   const order = db.prepare(`SELECT date(created_at,'+3 hours') AS date, total, shipping_fee, payment_status, payment_method, discount, discount_code
     FROM orders WHERE id=? AND (? IS NULL OR user_id=?)`).get(id, customerId ?? null, customerId ?? null) as Order | undefined
-  if (!order) return void res.status(404).json({ ok: false, error: 'Order not found' })
-  const settings = getSettings()
+  if (!order) return
+  const refunds = db.prepare(`SELECT state,amount FROM refund_audit WHERE order_id=? AND state!='rejected' ORDER BY id`)
+    .all(id) as { state: 'pending' | 'completed'; amount: number }[]
+  const refunded = refunds.reduce((sum, r) => r.state === 'completed' ? sum + Math.round(r.amount * 1000) : sum, 0)
+  const net = (Math.round(order.total * 1000) - refunded) / 1000
+  return { order, refunds, net, settings: getSettings(), items: orderItemsFor<Item>(db, [id]) }
+}
+
+export function sendInvoice(res: Response, id: number, customerId?: number) {
+  const data = invoiceData(id, customerId)
+  if (!data) return void res.status(404).json({ ok: false, error: 'Order not found' })
+  const { order, refunds, net, settings, items } = data
   const ar = res.req.query.lang === 'ar'
   const { pdf, row, rule } = invoiceLayout(id, ar)
   row(ar ? 'البحر للعطور' : 'Al Bahar Perfumes', ar ? 'فاتورة' : 'Invoice', 19)
@@ -25,8 +35,9 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
   row([settings.phone, settings.email].filter(Boolean).join('   '), order.date)
   rule()
   row(ar ? 'المنتج' : 'Item', ar ? 'المجموع' : 'Line total', 13)
-  for (const item of orderItemsFor<Item>(db, [id])) {
-    const name = ar ? [item.product_name_ar, item.variant_name_ar] : [item.product_name_en, item.variant_name_en]
+  for (const item of items) {
+    const name = ar ? [item.product_name_ar, item.size_ar ?? item.variant_name_ar]
+      : [item.product_name_en, item.size_en ?? item.variant_name_en]
     row(name.filter(Boolean).join(' · '), money(item.unit_price * item.quantity))
     if (item.list_price) row(ar ? 'تخفيض، السعر السابق' : 'Sale, previous unit price', money(item.list_price), 10)
     row(`${item.quantity} × ${money(item.unit_price)}`, '', 10)
@@ -39,18 +50,14 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
   row(ar ? 'الإجمالي' : 'Total', money(order.total), 14)
   const cash = order.payment_method === 'cash_on_delivery'
   row(ar ? 'طريقة الدفع' : 'Payment method', cash ? (ar ? 'الدفع عند الاستلام' : 'Cash on delivery') : (ar ? 'إلكتروني' : 'Online'))
-  const refunds = db.prepare(`SELECT state,amount FROM refund_audit WHERE order_id=? AND state!='rejected' ORDER BY id`)
-    .all(id) as { state: string; amount: number }[]
-  let net = Math.round(order.total * 1000)
   for (const refund of refunds) {
     if (refund.state === 'completed') {
       row(ar ? 'مبلغ مسترد' : 'Refund', money(-refund.amount))
-      net -= Math.round(refund.amount * 1000)
     } else row(ar ? 'استرداد قيد الانتظار' : 'Refund pending', money(refund.amount))
   }
   const state = order.payment_status === 'pending' ? (ar ? 'المبلغ المستحق' : 'Amount due')
     : order.payment_status === 'refunded' ? (ar ? 'تم الاسترداد' : 'Refunded') : (ar ? 'مدفوع' : 'Paid')
-  row(state, money(net / 1000), 14)
+  row(state, money(order.payment_status === 'refunded' ? order.total : net), 14)
   rule()
   row(ar ? `يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال ${settings.returnDays} يوما من الاستلام. يرد المبلغ في الفرع.`
     : `Return sealed products in their original condition within ${settings.returnDays} days of delivery. Refunds are available at the store.`)

@@ -8,7 +8,7 @@ export function InvoiceButtons({ id, admin = false, sig }: { id: number; admin?:
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  async function open(share: boolean) {
+  async function open(action: 'download' | 'share') {
     setBusy(true)
     setFailed(false)
     try {
@@ -20,7 +20,7 @@ export function InvoiceButtons({ id, admin = false, sig }: { id: number; admin?:
       }
       const blob = await fetchPdf(path)
       const name = `ALB-${id}.pdf`
-      if (share && navigator.canShare && navigator.share) {
+      if (action === 'share' && navigator.canShare && navigator.share) {
         const files = [new File([blob], name, { type: 'application/pdf' })]
         try {
           if (navigator.canShare({ files })) return await navigator.share({ files })
@@ -38,8 +38,8 @@ export function InvoiceButtons({ id, admin = false, sig }: { id: number; admin?:
   }
 
   return <div className="inline-flex flex-wrap gap-x-5 text-sm text-primary-text [&_button]:min-h-11 [&_button]:underline [&_button]:underline-offset-4" aria-busy={busy}>
-    <Button type="button" variant="ghost" disabled={busy} onClick={() => open(false)}>{i18n.t('Download invoice')}</Button>
-    {!admin && <Button type="button" variant="ghost" disabled={busy} onClick={() => open(true)}>{i18n.t('Share invoice')}</Button>}
+    <Button type="button" variant="ghost" disabled={busy} onClick={() => open('download')}>{i18n.t('Download invoice')}</Button>
+    {!admin && <Button type="button" variant="ghost" disabled={busy} onClick={() => open('share')}>{i18n.t('Share invoice')}</Button>}
     {failed && <p role="alert" className="text-destructive basis-full">{i18n.t('Could not open the invoice. Try again or contact the store.')}</p>}
   </div>
 }

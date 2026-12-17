@@ -22,9 +22,8 @@ export function InvoiceActions({ id, hasPhone, reload }: { id: number; hasPhone:
       if (channel === 'email') {
         await fetchApi(path, { method: 'POST' })
       } else {
-        const { url, phone, locale } = await fetchApi<{ url: string; phone: string; locale: string }>(path, { method: 'POST' })
-        const message = locale === 'ar' ? `فاتورة البحر للعطور ALB-${id}` : `Your Al Bahar Perfumes invoice ALB-${id}`
-        const chat = `https://wa.me/${phone}?text=${encodeURIComponent(`${message}\n${url}`)}`
+        const { url, phone, subject } = await fetchApi<{ url: string; phone: string; subject: string }>(path, { method: 'POST' })
+        const chat = `https://wa.me/${phone}?text=${encodeURIComponent(`${subject}\n${url}`)}`
         if (draft && !draft.closed) draft.location.replace(chat)
         else window.location.assign(chat)
       }

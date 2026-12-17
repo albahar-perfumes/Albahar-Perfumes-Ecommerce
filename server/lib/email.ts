@@ -12,11 +12,11 @@ function getResend(): Resend | null {
   return _resend
 }
 
-export async function sendInvoiceEmail(to: string, id: number, url: string, locale: string) {
+export async function sendInvoiceEmail(to: string, invoice: { subject: string; url: string; locale: 'ar' | 'en' }) {
   const resend = getResend()
   if (!resend) return false
+  const { subject, url, locale } = invoice
   const ar = locale === 'ar'
-  const subject = ar ? `فاتورة البحر للعطور ALB-${id}` : `Al Bahar Perfumes invoice ALB-${id}`
   const action = ar ? 'تحميل الفاتورة' : 'Download invoice'
   const help = ar ? 'إذا انتهت صلاحية الرابط، تواصل مع المتجر للحصول على رابط جديد.'
     : 'If this private link expires, contact the store for a new one.'

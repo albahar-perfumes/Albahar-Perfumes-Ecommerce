@@ -86,7 +86,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 
 ## Prerequisites
 
-- **Node.js** `>=20.0.0` (production Docker image uses `node:22-alpine`)
+- **Node.js** `>=20.19.0` (production Docker image uses `node:22-alpine`)
 - **npm** `10.x` (ships with Node 22)
 - **Docker** + **Docker Compose** (for production deployment)
 
@@ -382,10 +382,12 @@ Workflow: feature branch → merge to `dev` → test → merge `dev` into `main`
 
 ## API Overview
 
-All API responses follow this shape:
+JSON API responses follow this shape:
 
 - Success: `{ "ok": true, "data": ... }`
 - Error: `{ "ok": false, "error": "..." }`
+
+Invoice downloads return a private PDF attachment. An invalid or expired guest link opens a plain text 404 with instructions to contact the store.
 
 | Method | Path                     | Auth     | Description                        |
 | ------ | ------------------------ | -------- | ---------------------------------- |
@@ -401,6 +403,13 @@ All API responses follow this shape:
 | GET    | `/api/places/autocomplete` | None   | Kuwait address autocomplete (Nominatim proxy) |
 | GET    | `/api/orders`            | Customer | Customer order history             |
 | GET    | `/api/orders/:id/tracking` | Customer or signed guest | Show fulfilment progress for one order |
+| GET    | `/api/orders/:id/invoice` | Customer | Download the order invoice in `lang=ar` or `lang=en` |
+| GET    | `/api/orders/:id/invoice-link` | Signed guest | Get a link during the original access window |
+| GET    | `/api/orders/:id/guest-invoice` | Invoice token | Download without signing in |
+| GET    | `/api/admin/orders/:id/invoice` | View orders | Download any order invoice |
+| POST   | `/api/admin/orders/:id/invoice-link` | View orders | Create a private link |
+| POST   | `/api/admin/orders/:id/invoice-email` | View orders | Email a link to the customer |
+| POST   | `/api/admin/orders/:id/invoice-whatsapp` | View orders | Prepare the customer message for WhatsApp |
 | POST   | `/api/admin/orders/settlements` | Staff | Mark pending cash orders received with `order_ids` and `received_on` |
 | GET    | `/api/addresses`         | Customer | Saved addresses                    |
 | GET    | `/api/reviews`           | None     | Product reviews                    |

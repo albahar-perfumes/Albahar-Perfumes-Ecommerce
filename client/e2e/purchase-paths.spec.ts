@@ -55,7 +55,7 @@ test('staff open a WhatsApp draft in the customer language with the private invo
   await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
   const url = 'https://store.example.test/api/orders/731/guest-invoice?lang=ar&token=fixture'
   await page.route('**/api/admin/orders/731/invoice-whatsapp', route => route.fulfill({ json: { ok: true, data: {
-    url, phone: '96550000012', locale: 'ar',
+    url, phone: '96550000012', subject: 'فاتورة البحر للعطور ALB-731',
   } } }))
   await page.context().route('https://wa.me/**', route => route.fulfill({ body: 'Local WhatsApp fake' }))
   await page.goto('/admin/orders')
