@@ -5,15 +5,26 @@ import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/c
 import { cancelOrder } from '../../lib/cancelOrder.js'
 import { changeOrder, historyFor, isFulfilment, isValidTransition } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
+import { blockedPhones, deliveryPhone, orderPhone, updateRefusals } from '../../lib/refusals.js'
+import { receiveReturn, returnRequest } from '../../lib/returns.js'
+import { recordRefund, refundRequest } from '../../lib/refunds.js'
 
 const router = Router()
+
+function adminOrders(orders: Array<Record<string, unknown> & { id: number }>) {
+  const history = historyFor(orders.map(o => o.id))
+  const blocked = blockedPhones(orders.map(o => deliveryPhone(o.user_phone)))
+  return enrichOrdersWithItems(orders, getDb()).map(o => parseOrderShipping({
+    ...o, history: history.get(Number(o.id)) ?? [], cash_blocked: blocked.has(deliveryPhone(o.user_phone)),
+  }))
+}
 
 router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const { status, q } = req.query
 
   let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    COALESCE(CASE WHEN json_valid(o.shipping_address) THEN json_extract(o.shipping_address, '$.phone') END, u.phone) AS user_phone
+    ${orderPhone} AS user_phone
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
   if (status && status !== 'all') {
@@ -31,23 +42,51 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
   params.push(limit, (page - 1) * limit)
   const orders = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { id: number }>
-  const history = historyFor(orders.map(o => o.id))
-  const data = enrichOrdersWithItems(orders, db).map(o => parseOrderShipping({ ...o, history: history.get(Number(o.id)) ?? [] }))
+  const data = adminOrders(orders)
   res.json({ ok: true, data, total: countRow.total, page, limit })
 })
 
 router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    COALESCE(CASE WHEN json_valid(o.shipping_address) THEN json_extract(o.shipping_address, '$.phone') END, u.phone) AS user_phone, u.role as user_role
-    FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(Number(req.params.id))
+    ${orderPhone} AS user_phone, u.role as user_role
+    FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(Number(req.params.id)) as Record<string, unknown> & { id: number } | undefined
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  const items = orderItemsFor(db, [Number(req.params.id)])
-  const id = Number(req.params.id)
-  res.json({ ok: true, data: parseOrderShipping({ ...(order as object), items, history: historyFor([id]).get(id) ?? [] }) })
+  res.json({ ok: true, data: adminOrders([order])[0] })
+})
+
+router.post('/orders/:id/refusal', requirePermission('pack_and_book_courier'), (req, res) => {
+  if (!updateRefusals(Number(req.params.id), req.user!.id, 'refuse')) {
+    return void res.status(409).json({ ok: false, error: 'Cannot record this refusal' })
+  }
+  res.json({ ok: true, data: null })
+})
+
+router.post('/orders/:id/clear-cash-block', requirePermission('record_payments_and_refunds'), (req, res) => {
+  if (!updateRefusals(Number(req.params.id), req.user!.id, 'clear')) {
+    return void res.status(409).json({ ok: false, error: 'No cash block for this number' })
+  }
+  res.json({ ok: true, data: null })
+})
+
+router.post('/orders/:id/returns', requirePermission('record_payments_and_refunds'), (req, res) => {
+  const parsed = returnRequest.safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_RETURN' })
+  const error = receiveReturn(Number(req.params.id), req.user!.id, parsed.data)
+  if (error) return void res.status(409).json({ ok: false, error })
+  res.json({ ok: true, data: null })
+})
+
+router.post('/orders/:id/refunds', requirePermission('record_payments_and_refunds'), (req, res) => {
+  const parsed = refundRequest.safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid refund' })
+  if (!recordRefund(Number(req.params.id), req.user!.id, parsed.data)) {
+    return void res.status(409).json({ ok: false, error: 'REFUND_UNAVAILABLE' })
+  }
+  res.json({ ok: true, data: null })
 })
 
 const changeStatus = requirePermission(req => req.body?.status === 'cancelled' ? 'cancel_orders' : 'pack_and_book_courier')

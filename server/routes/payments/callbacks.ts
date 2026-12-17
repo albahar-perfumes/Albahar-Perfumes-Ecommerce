@@ -10,6 +10,8 @@ function paymentStatus(orderId: number) {
   const order = getDb().prepare('SELECT upi_status, status, payment_method, payment_status FROM orders WHERE id = ?').get(orderId) as
     { upi_status: string; status: string; payment_method: string; payment_status: string } | undefined
   if (!order) return null
+  if (order.payment_status === 'refunded') return 'refunded'
+  if (order.upi_status === 'refund_pending') return 'refund_pending'
   if (order.upi_status === 'paid') return ['cancelled', 'placed'].includes(order.status) ? 'review' : 'success'
   if (order.status === 'cancelled' || ['failed', 'cancelled', 'expired', 'gateway_error'].includes(order.upi_status)) return 'cancelled'
   if (order.payment_method === 'cash_on_delivery') return order.payment_status === 'paid' ? 'cash_paid' : 'cash_on_delivery'

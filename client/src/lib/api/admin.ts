@@ -1,4 +1,5 @@
 import { fetchApi, fetchPage } from './core'
+import type { RefundMethod, ReturnedItem } from '../types'
 import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
 export function getAdminProductVariants(productId: number, signal?: AbortSignal) {
@@ -106,6 +107,18 @@ export function createDraftOrder(data: { user_id: number; items: Array<{ product
 
 export function markOrderPaid(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/orders/${id}/pay`, { method: 'PATCH' }, signal)
+}
+
+type OrderAction = { action: 'refusal' | 'clear-cash-block' | 'check-refund' }
+  | { action: 'returns'; branch: string; sealed: true } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
+  | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
+  | { action: 'gateway'; amount: number; note: string }
+
+export function submitOrderAction(id: number, { action, ...data }: OrderAction) {
+  const gateway = action === 'gateway'
+  return fetchApi(gateway ? '/payment/refund' : `/admin/orders/${id}/${action}`, {
+    method: 'POST', body: JSON.stringify(gateway ? { ...data, order_id: id } : data),
+  })
 }
 
 export function getAdminReviews(page: number, signal: AbortSignal) {

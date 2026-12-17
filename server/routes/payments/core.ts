@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { getDb } from '../../db/index.js'
+import { reserveGatewayRefund } from '../../lib/refunds.js'
 
 export const UPAY_API_BASE = process.env.UPAY_API_BASE || (
   process.env.UPAYMENTS_ENVIRONMENT === 'production'
@@ -144,8 +145,7 @@ export async function refundOrder(
   }
   if (!refundOrderId) return { ok: false, error: 'No refund_order_id available. Payment may not be completed.' }
   if (!Number.isFinite(amount) || amount < 0.001 || amount > Number(order.total)) return { ok: false, error: `Amount must be between 0.001 and ${order.total}` }
-  const claim = db.prepare("UPDATE orders SET upi_status = 'refund_pending' WHERE id = ? AND upi_status = 'paid' AND total >= ?").run(orderId, amount)
-  if (!claim.changes) return { ok: false, error: 'Order no longer available for refund' }
+  if (!reserveGatewayRefund(orderId, amount)) return { ok: false, error: 'Order no longer available for refund' }
   try {
     const res = await upayFetch('POST', 'create-refund', JSON.stringify({ orderId: refundOrderId, totalPrice: amount }), 15000)
     const json = (await res.json()) as { status: boolean; message: string; data?: { orderId: string; refundOrderId: string; refundArn: string } }
@@ -161,6 +161,17 @@ export async function refundOrder(
     // A transport error does not prove the provider rejected the refund.
     return { ok: false, error: 'Refund unconfirmed. Check the payment provider before retrying.' }
   }
+}
+
+export async function refundCompleted(reference: string) {
+  try {
+    const res = await upayFetch('GET', `check-refund/${encodeURIComponent(reference)}`, undefined, 15000)
+    if (!res.ok) return false
+    const json = await res.json() as { status: boolean; data?: { refund?: { order_id: string; is_refunded: boolean; status: string }[] } }
+    const refunds = json.data?.refund
+    return json.status === true && Array.isArray(refunds) && refunds.some(r =>
+      r.order_id === reference && r.is_refunded === true && r.status === 'Completed')
+  } catch { return false }
 }
 
 // Legacy rows lack a merchant reference. Ask for the stored checkout session

@@ -9,11 +9,13 @@ import { formatKWD } from '../../lib/pricing'
 import { deliveryLabel } from '../../lib/orderLabels'
 import type { AdminOrder } from '../../lib/types'
 import { OrderHistory } from './OrderHistory'
+import { OrderActions } from './OrderActions'
 
 interface OrderCardProps {
   order: AdminOrder
   locale: string
   actions: {
+    reload: () => void
     onAdvance: (id: number, status: string) => void
     onCancel: (id: number) => void
     onMarkPaid: (id: number) => void
@@ -129,8 +131,10 @@ export function OrderCard({
             <Button onClick={() => actions.onMarkPaid(id)} variant="ghost">{i18n.t('Mark Paid')}</Button>
           )}
         </div>
+        <OrderActions order={order} locale={locale} pack={!!pack} payments={!!can('record_payments_and_refunds')}
+          reload={actions.reload} branchName={branchDisplayName} />
       </section>
-      <OrderHistory order={order} locale={locale} />
+      <OrderHistory order={order} locale={locale} branchName={branchDisplayName} />
     </article>
   )
 }

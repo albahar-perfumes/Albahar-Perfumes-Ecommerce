@@ -234,6 +234,7 @@ export function AdminOrders() {
             order={order}
             locale={locale}
             actions={{
+              reload: load,
               onAdvance: advanceStatus,
               onCancel: setConfirmCancelId,
               onMarkPaid: handleMarkPaid,

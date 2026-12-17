@@ -466,6 +466,39 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         CHECK (payment_method IN ('online','cash_on_delivery'))`)
     },
   },
+  {
+    name: '2026-12-17-delivery-refusals',
+    run(db) {
+      db.exec(`CREATE TABLE delivery_refusals (
+        order_id INTEGER NOT NULL REFERENCES orders(id), failure_id INTEGER NOT NULL,
+        phone TEXT NOT NULL, cleared INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(order_id, failure_id)
+      );
+      CREATE INDEX active_refusals ON delivery_refusals(phone) WHERE cleared=0`)
+    },
+  },
+  {
+    name: '2026-12-17-returns',
+    run(db) {
+      db.exec(`CREATE TABLE return_items (
+        history_id INTEGER NOT NULL REFERENCES order_history(id),
+        item_id INTEGER NOT NULL REFERENCES order_items(id), quantity INTEGER NOT NULL CHECK(quantity > 0),
+        PRIMARY KEY(history_id, item_id)
+      );
+      CREATE INDEX returns_by_item ON return_items(item_id)`)
+    },
+  },
+  {
+    name: '2026-12-17-refund-records',
+    run(db) {
+      db.exec(`ALTER TABLE refund_audit ADD COLUMN history_id INTEGER REFERENCES order_history(id);
+        ALTER TABLE refund_audit ADD COLUMN method TEXT NOT NULL DEFAULT 'original_card'
+          CHECK(method IN ('cash','bank_transfer','original_card','other'));
+        ALTER TABLE refund_audit ADD COLUMN pending INTEGER NOT NULL DEFAULT 1;
+        CREATE UNIQUE INDEX refund_event ON refund_audit(history_id);
+        CREATE INDEX refunds_by_order ON refund_audit(order_id)`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

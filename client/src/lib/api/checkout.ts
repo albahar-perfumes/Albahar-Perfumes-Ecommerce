@@ -30,7 +30,7 @@ export function initiatePayment(data: {
 
 export function getPaymentStatus(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
-  return fetchApi<{ status: 'success' | 'pending' | 'cancelled' | 'review' | 'cash_on_delivery' | 'cash_paid' }>(`/payment/status?${params}`)
+  return fetchApi<{ status: 'success' | 'pending' | 'cancelled' | 'review' | 'cash_on_delivery' | 'cash_paid' | 'refunded' | 'refund_pending' }>(`/payment/status?${params}`)
 }
 
 export function createReview(data: { product_id: number; rating: number; comment?: string }) {

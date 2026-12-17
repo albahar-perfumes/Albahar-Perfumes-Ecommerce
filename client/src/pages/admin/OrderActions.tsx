@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { i18n } from '@lingui/core'
+import { Button } from '../../components/Button'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { Input } from '../../components/Input'
+import { submitOrderAction } from '../../lib/api/admin'
+import { refundMethods } from '../../lib/orderLabels'
+import { formatKWD } from '../../lib/pricing'
+import type { AdminOrder, RefundMethod } from '../../lib/types'
+
+type Action = Parameters<typeof submitOrderAction>[1]
+type Props = {
+  order: AdminOrder
+  locale: string
+  pack: boolean
+  payments: boolean
+  reload: () => void
+  branchName: (key: string) => string
+}
+const select = 'block w-full min-h-12 mt-1 p-2 rounded-sm border border-border bg-surface-raised'
+
+export function OrderActions({ order, locale, pack, payments, reload, branchName }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [confirm, setConfirm] = useState<{ message: string; request: Action }>()
+  const [quantities, setQuantities] = useState<Record<number, string>>({})
+  const [method, setMethod] = useState<RefundMethod | 'gateway' | ''>('')
+  const history = order.history ?? []
+  const refused = history.find(h => ['delivery_failed', 'refused'].includes(h.new_value))?.new_value === 'refused'
+  const pending = order.upi_status === 'refund_pending'
+  const balance = (Math.round(order.total * 1000) - history.reduce((sum, h) => sum + Math.round((h.amount ?? 0) * 1000), 0)) / 1000
+  const returned = new Map<number, number>()
+  for (const event of history) {
+    for (const i of event.items ?? []) returned.set(i.item_id, (returned.get(i.item_id) ?? 0) + i.quantity)
+  }
+  const remaining = (order.items ?? []).map(item => ({ ...item, left: item.quantity - (returned.get(item.id) ?? 0) })).filter(i => i.left > 0)
+  const items = remaining.map(i => ({ item_id: i.id, quantity: Number(quantities[i.id]) })).filter(i => i.quantity > 0)
+  const full = remaining.every(i => Number(quantities[i.id]) === i.left)
+
+  async function submit(request: Action) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await submitOrderAction(order.id, request)
+      reload()
+    } catch (e) {
+      const code = e instanceof Error ? e.message : ''
+      setError(code === 'RETURN_WINDOW' ? i18n.t('This order has no verified delivery within the return window.')
+        : code === 'INVALID_RETURN' ? i18n.t('Check the remaining quantities before recording this return.')
+        : code === 'REFUND_UNCONFIRMED' || request.action === 'gateway' ? i18n.t('Refund unconfirmed. Check uPayments before trying again.')
+        : i18n.t('Refresh the order and check its history before trying again.'))
+      setBusy(false)
+    }
+  }
+
+  return <div className="text-sm empty:hidden [&_button]:min-h-11 [&_button:disabled]:opacity-60 [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:py-3">
+    {pack && order.status === 'delivery_failed' && !refused && order.user_phone && (
+      <Button variant="ghost" disabled={busy} onClick={() => setConfirm({ request: { action: 'refusal' },
+        message: i18n.t('Did the customer refuse delivery? Two refusals block cash on delivery for this number.') })}>{i18n.t('Mark as refused')}</Button>
+    )}
+    {order.cash_blocked && <div className="flex flex-wrap items-center gap-x-4">
+      <span>{i18n.t('Cash on delivery blocked')}</span>
+      {payments && <Button variant="ghost" disabled={busy} onClick={() => setConfirm({ request: { action: 'clear-cash-block' },
+        message: i18n.t('Restore cash on delivery for {phone}?', { phone: order.user_phone }) })}>{i18n.t('Restore cash on delivery')}</Button>}
+    </div>}
+    {payments && order.status === 'delivered' && remaining.length > 0 && <details>
+      <summary>{i18n.t('Record return')}</summary>
+      <form className="grid gap-2 pb-3" onSubmit={e => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        if (!data.has('sealed') || !items.length) return
+        void submit({ action: 'returns', branch: String(data.get('branch')), sealed: true, ...(full ? { kind: 'full' } : { kind: 'partial', items }) })
+      }}>
+        <label>{i18n.t('Return branch')}<select className={select} name="branch" required defaultValue="">
+          <option value="">{i18n.t('Select branch')}</option>
+          {['fahad', 'qurain', 'bneid'].map(key => <option key={key} value={key}>{branchName(key)}</option>)}
+        </select></label>
+        {remaining.map(item => <label key={item.id} className="flex items-center justify-between gap-3">
+          <span>{locale === 'ar' ? item.product_name_ar : item.product_name_en} {' '}
+            {locale === 'ar' ? item.variant_name_ar : item.variant_name_en} · {i18n.t('{count} remaining', { count: item.left })}</span>
+          <Input className="max-w-24 min-h-11" type="number" min={0} max={item.left} step={1} placeholder="0"
+            value={quantities[item.id] ?? ''} onChange={e => setQuantities({ ...quantities, [item.id]: e.target.value })} />
+        </label>)}
+        <label className="flex gap-3 items-center min-h-11"><input type="checkbox" name="sealed" required />{i18n.t('Received sealed at the branch')}</label>
+        <Button className="justify-self-start" disabled={busy || !items.length}>{full ? i18n.t('Return all remaining items') : i18n.t('Record partial return')}</Button>
+      </form>
+    </details>}
+    {payments && pending && <Button variant="ghost" disabled={busy} onClick={() => submit({ action: 'check-refund' })}>{i18n.t('Check uPayments refund')}</Button>}
+    {payments && order.payment_status === 'paid' && !pending && balance > 0 && <details>
+      <summary>{i18n.t('Record refund')}</summary>
+      <form className="grid gap-3 pb-3" onSubmit={e => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        const amount = Number(data.get('amount'))
+        const note = String(data.get('note')).trim()
+        if (!note) return setError(i18n.t('Enter a refund note.'))
+        if (method === 'gateway') setConfirm({ request: { action: 'gateway', amount, note },
+          message: i18n.t('Send a refund of {amount} through uPayments?', { amount: formatKWD(amount) }) })
+        else if (method) void submit({ action: 'refunds', amount, method, note })
+      }}>
+        <p>{i18n.t('Refundable balance')}: <bdi>{formatKWD(balance)}</bdi></p>
+        <label>{i18n.t('Amount in KWD')}<Input type="number" dir="ltr" name="amount" min="0.001" max={balance} step="0.001" required /></label>
+        <label>{i18n.t('Refund method')}<select className={select} required value={method} onChange={e => setMethod(e.target.value as typeof method)}>
+          <option value="">{i18n.t('Select method')}</option>
+          {Object.entries(refundMethods()).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {order.upi_status === 'paid' && <option value="gateway">{i18n.t('Send through uPayments')}</option>}
+        </select></label>
+        <label>{i18n.t('Refund note')}<Input name="note" required maxLength={500} dir="auto" /></label>
+        <Button className="justify-self-start" disabled={busy}>{method === 'gateway' ? i18n.t('Send through uPayments') : i18n.t('Record completed refund')}</Button>
+      </form>
+    </details>}
+    {error && <p role="alert" className="text-destructive">{error}</p>}
+    {confirm && <ConfirmDialog message={confirm.message} onCancel={() => setConfirm(undefined)}
+      onConfirm={() => { setConfirm(undefined); void submit(confirm.request) }} />}
+  </div>
+}

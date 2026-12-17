@@ -24,10 +24,10 @@ export function isFulfilment(value: unknown): value is Fulfilment {
   return typeof value === 'string' && Object.hasOwn(moves, value)
 }
 
-function record(id: number, field: 'payment' | 'fulfilment', old: string | null, next: string, actor: Actor, note?: string) {
+export function record(id: number, field: 'payment' | 'fulfilment', old: string | null, next: string, actor: Actor, note?: string) {
   const staff = typeof actor === 'object'
-  getDb().prepare(`INSERT INTO order_history (order_id, field, old_value, new_value, actor, staff_id, note)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, field, old, next, staff ? 'staff' : actor, staff ? actor.staffId : null, note ?? null)
+  return getDb().prepare(`INSERT INTO order_history (order_id, field, old_value, new_value, actor, staff_id, note)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, field, old, next, staff ? 'staff' : actor, staff ? actor.staffId : null, note ?? null).lastInsertRowid
 }
 
 // Called inside the stock and order creation transaction.
@@ -41,7 +41,7 @@ export function startOrder(id: number, staffId: number | undefined, method: 'onl
 
 export function changeOrder(id: number, change: Partial<State>, actor: Actor, note?: string) {
   const db = getDb()
-  db.transaction(() => {
+  return db.transaction(() => {
     const old = db.prepare('SELECT status, payment_status FROM orders WHERE id = ?').get(id) as State
     const { status, payment_status: payment } = change
     if (payment && payment !== old.payment_status) {
@@ -54,7 +54,7 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
     if (status && status !== old.status) {
       if (!isValidTransition(old.status, status)) throw new Error('Invalid fulfilment transition')
       db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, id)
-      record(id, 'fulfilment', old.status, status, actor, note)
+      return record(id, 'fulfilment', old.status, status, actor, note)
     }
   })()
 }
@@ -62,11 +62,14 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
 export function historyFor(ids: number[]) {
   const groups = new Map<number, unknown[]>()
   if (!ids.length) return groups
-  const events = getDb().prepare(`SELECT h.*, u.name_ar, u.name_en FROM order_history h LEFT JOIN users u ON h.staff_id=u.id
-    WHERE h.order_id IN (${ids.map(() => '?').join(',')}) ORDER BY h.id DESC`).all(...ids) as { order_id: number }[]
+  const events = getDb().prepare(`SELECT h.*, u.name_ar, u.name_en, r.amount, r.method,
+    (SELECT json_group_array(json_object('item_id',item_id,'quantity',quantity)) FROM return_items WHERE history_id=h.id) AS items
+    FROM order_history h LEFT JOIN users u ON h.staff_id=u.id
+    LEFT JOIN refund_audit r ON r.history_id=h.id
+    WHERE h.order_id IN (${ids.map(() => '?').join(',')}) ORDER BY h.id DESC`).all(...ids) as { order_id: number; items: string }[]
   for (const event of events) {
     if (!groups.has(event.order_id)) groups.set(event.order_id, [])
-    groups.get(event.order_id)!.push(event)
+    groups.get(event.order_id)!.push({ ...event, items: JSON.parse(event.items) })
   }
   return groups
 }
