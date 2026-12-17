@@ -1,15 +1,17 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 
 const router = Router()
+const editProducts = requirePermission('edit_products_and_stock')
 
-router.get('/categories', (_req, res) => {
+router.get('/categories', editProducts, (_req, res) => {
   const db = getDb()
   const categories = db.prepare('SELECT * FROM categories ORDER BY id ASC').all()
   res.json({ ok: true, data: categories })
 })
 
-router.post('/categories', (req, res) => {
+router.post('/categories', editProducts, (req, res) => {
   const db = getDb()
   const { name_ar, name_en, slug, parent_id } = req.body
   if (!name_ar || !name_en || !slug) {
@@ -27,7 +29,7 @@ router.post('/categories', (req, res) => {
   }
 })
 
-router.put('/categories/:id', (req, res) => {
+router.put('/categories/:id', editProducts, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!existing) {
@@ -50,7 +52,7 @@ router.put('/categories/:id', (req, res) => {
   }
 })
 
-router.delete('/categories/:id', (req, res) => {
+router.delete('/categories/:id', editProducts, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(req.params.id))
   if (!existing) {

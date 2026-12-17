@@ -1,0 +1,20 @@
+import type { Express } from 'express'
+import { checkedAdminRouter } from '../../middleware/auth.js'
+import { adminDeliveryRoutes } from '../delivery.js'
+import refunds from '../payments/refund.js'
+import blog from './blog.js'
+import categories from './categories.js'
+import coupons from './coupons.js'
+import instagram from './instagram.js'
+import orders from './orders.js'
+import products from './products.js'
+import reviews from './reviews.js'
+import stats from './stats.js'
+import upload from './upload.js'
+import users from './users.js'
+
+export function mountAdminRoutes(app: Express) {
+  const admin = [upload, stats, products, orders, coupons, categories, users, reviews, instagram, blog]
+  app.use('/api/admin', ...admin.map(checkedAdminRouter))
+  app.use('/api', checkedAdminRouter(adminDeliveryRoutes), checkedAdminRouter(refunds))
+}

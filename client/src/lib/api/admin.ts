@@ -88,19 +88,12 @@ export function getAdminUsers(page: number, signal: AbortSignal) {
   return fetchPage<AdminUser>(`/admin/users?page=${page}`, signal)
 }
 
-// The draft editor offers every wholesale customer and product, not just page one.
-async function draftOptions<T>(resource: 'products' | 'users') {
-  const items: T[] = []
-  for (let page = 1; ; page++) {
-    const { data, total } = await fetchPage<T>(`/admin/${resource}?page=${page}&limit=100`)
-    items.push(...data)
-    if (!data.length || items.length >= total) return items
-  }
-}
-
-export async function getDraftOptions() {
-  const [users, products] = await Promise.all([draftOptions<AdminUser>('users'), draftOptions<Product>('products')])
-  return { users: users.filter(user => user.is_wholesale), products }
+export function getDraftOptions() {
+  return fetchApi<{
+    users: Pick<AdminUser, 'id' | 'name_en' | 'email'>[]
+    products: Pick<Product, 'id' | 'name_en' | 'wholesale_price'>[]
+    variants: Pick<AdminVariant, 'id' | 'product_id' | 'name_ar' | 'name_en'>[]
+  }>('/admin/orders/draft/options')
 }
 
 export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: AbortSignal) {

@@ -10,7 +10,7 @@ for (const outcome of ['timeout', 'queued']) {
   it(`does not release stock on a stale failure after a ${outcome} retry`, async () => {
     const original = globalThis.fetch
     const app = await createFullTestApp()
-    const admin = await app.loginAs('admin')
+    const admin = await app.loginAs('owner')
     const headers = { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' }
     const cancel = () => app.fetch('/api/admin/orders/1/status', { method: 'PATCH', headers, body: JSON.stringify({ status: 'cancelled' }) })
     let sequence = 0
@@ -54,7 +54,7 @@ for (const outcome of ['timeout', 'queued']) {
 it('ignores a cancellation response from before the current retry', async () => {
   const original = globalThis.fetch
   const app = await createFullTestApp()
-  const admin = await app.loginAs('admin')
+  const admin = await app.loginAs('owner')
   const headers = { Authorization: `Bearer ${admin.token}` }
   const post = (action: string) => app.fetch(`/api/delivery/${action}`, { method: 'POST', headers, body: JSON.stringify({ order_id: 1 }) })
   app.db.exec(`INSERT INTO orders (id, user_id, total, status, upi_status, delivery_id, delivery_status)
@@ -93,7 +93,7 @@ it('ignores a cancellation response from before the current retry', async () => 
 it('applies the live delivery status and public code together during retry preflight', async () => {
   const original = globalThis.fetch
   const app = await createFullTestApp()
-  const admin = await app.loginAs('admin')
+  const admin = await app.loginAs('owner')
   const headers = { Authorization: `Bearer ${admin.token}` }
   app.db.exec(`INSERT INTO orders (id, user_id, total, status, upi_status, delivery_id, delivery_status)
     VALUES (1, 1, 15, 'confirmed', 'paid', 'abcdefabcdefabcdefabcdef', 'failed')`)
@@ -117,7 +117,7 @@ it('applies the live delivery status and public code together during retry prefl
 it('cancels a legacy booking only after verifying its public code', async () => {
   const original = globalThis.fetch
   const app = await createFullTestApp()
-  const admin = await app.loginAs('admin')
+  const admin = await app.loginAs('owner')
   const cancel = () => app.fetch('/api/delivery/cancel', {
     method: 'POST', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ order_id: 1 }),
   })
@@ -189,7 +189,7 @@ it('keeps verified completion when acceptance arrives during the provider lookup
 it('serializes staff dispatch and blocks cancellation until the courier is resolved', async () => {
   const original = globalThis.fetch
   const app = await createFullTestApp()
-  const admin = await app.loginAs('admin')
+  const admin = await app.loginAs('owner')
   const headers = { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' }
   const post = (path: string) => app.fetch(`/api/delivery/${path}`, { method: 'POST', headers, body: JSON.stringify({ order_id: 1 }) })
   const cancel = () => app.fetch('/api/admin/orders/1/status', { method: 'PATCH', headers, body: JSON.stringify({ status: 'cancelled' }) })

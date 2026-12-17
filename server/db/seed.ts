@@ -1233,11 +1233,9 @@ const VARIANTS: VariantSeed[] = []
 
 export function seedDatabase(): void {
   const db = getDb()
+  seedOwner()
   const count = db.prepare('SELECT COUNT(*) as count FROM products').get() as { count: number }
-  if (count.count > 0) {
-    seedAdmin()
-    return
-  }
+  if (count.count > 0) return
 
   const insertCategory = db.prepare('INSERT INTO categories (name_ar, name_en, slug) VALUES (?, ?, ?)')
   const insertProduct = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, compare_at_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -1270,23 +1268,19 @@ export function seedDatabase(): void {
 
   tx()
   console.warn(`Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, ${VARIANTS.length} variants.`)
-
-  seedAdmin()
 }
 
-function seedAdmin() {
+function seedOwner() {
   const db = getDb()
-  if (db.prepare("SELECT 1 FROM users WHERE role='admin' LIMIT 1").get()) return
-  const adminEmail = process.env.ADMIN_EMAIL
+  if (db.prepare("SELECT 1 FROM users WHERE role='owner'").get()) return
+  const adminEmail = process.env.ADMIN_EMAIL?.trim()
   const adminPassword = process.env.ADMIN_PASSWORD
   if (!adminEmail || !adminPassword) {
-    console.warn('ADMIN_EMAIL or ADMIN_PASSWORD not set. Skipping admin user seed.')
-    return
+    throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD are required to create the owner')
   }
-  const existingAdmin = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail)
-  if (!existingAdmin) {
-    const hash = bcrypt.hashSync(adminPassword, 10)
-    db.prepare('INSERT INTO users (email, password_hash, name_ar, name_en, role) VALUES (?, ?, ?, ?, ?)').run(adminEmail, hash, 'البحر للعطور', 'Al Bahar Perfumes', 'admin')
-    console.warn('Admin user seeded.')
+  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(adminEmail)) {
+    throw new Error('ADMIN_EMAIL already belongs to a non-owner account')
   }
+  const hash = bcrypt.hashSync(adminPassword, 10)
+  db.prepare('INSERT INTO users (email, password_hash, name_ar, name_en, role) VALUES (?, ?, ?, ?, ?)').run(adminEmail, hash, 'البحر للعطور', 'Al Bahar Perfumes', 'owner')
 }

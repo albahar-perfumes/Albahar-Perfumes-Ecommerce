@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -146,8 +147,9 @@ async function fetchInstagramThumbnail(postUrl: string): Promise<{ thumbnail: st
 }
 
 const router = Router()
+const manageContent = requirePermission('manage_pages_and_content')
 
-router.get('/instagram/posts', (_req, res) => {
+router.get('/instagram/posts', manageContent, (_req, res) => {
   try {
     const db = getDb()
     const rows = db.prepare(
@@ -160,7 +162,7 @@ router.get('/instagram/posts', (_req, res) => {
   }
 })
 
-router.post('/instagram/posts', async (req, res) => {
+router.post('/instagram/posts', manageContent, async (req, res) => {
   try {
     const { urls } = req.body as { urls?: string[] }
     if (!urls || !Array.isArray(urls) || urls.length === 0) {
@@ -216,7 +218,7 @@ router.post('/instagram/posts', async (req, res) => {
   }
 })
 
-router.patch('/instagram/posts/:id', async (req, res) => {
+router.patch('/instagram/posts/:id', manageContent, async (req, res) => {
   try {
     const { thumbnail_url } = req.body as { thumbnail_url?: string | null }
     const db = getDb()
@@ -243,7 +245,7 @@ router.patch('/instagram/posts/:id', async (req, res) => {
   }
 })
 
-router.delete('/instagram/posts/:id', (req, res) => {
+router.delete('/instagram/posts/:id', manageContent, (req, res) => {
   try {
     const db = getDb()
     const result = db.prepare('DELETE FROM instagram_posts WHERE id = ?').run(Number(req.params.id))

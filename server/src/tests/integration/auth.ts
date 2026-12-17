@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
 import { createFullTestApp, type TestApp } from '../helpers.js'
+import { PERMISSIONS } from '../../../lib/permissions.js'
 
 describe('auth', () => {
   let app: TestApp
@@ -10,6 +11,20 @@ describe('auth', () => {
 
   const post = (path: string, body: Record<string, unknown>) =>
     app.fetch(path, { method: 'POST', body: JSON.stringify(body) })
+
+  it('reports current permissions for each account, including changes since sign-in', async () => {
+    const me = async (token: string) => {
+      const res = await app.fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      assert.equal(res.status, 200)
+      return (await res.json() as { data: { permissions: string[] } }).data.permissions
+    }
+    assert.deepStrictEqual(await me((await app.loginAs('owner')).token), PERMISSIONS)
+    assert.deepStrictEqual(await me((await app.loginAs('customer')).token), [])
+    const staff = await app.loginAs('staff', ['manage_reviews'])
+    assert.deepStrictEqual(await me(staff.token), ['manage_reviews'])
+    app.db.prepare('DELETE FROM staff_permissions WHERE user_id = ?').run(staff.userId)
+    assert.deepStrictEqual(await me(staff.token), [])
+  })
 
   it('signs up a customer without exposing the password hash', async () => {
     const res = await post('/api/auth/signup', { email: 'new@test.com', password: 'password123', name_ar: 'مستخدم جديد', name_en: 'New User', phone: '+96512345678' })

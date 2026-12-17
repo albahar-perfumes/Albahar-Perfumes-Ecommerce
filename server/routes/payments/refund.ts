@@ -1,11 +1,11 @@
 import { Router } from 'express'
-import { requireAdmin } from '../../middleware/auth.js'
+import { requirePermission } from '../../middleware/auth.js'
 import { refundOrder } from './core.js'
 import { logRefund } from '../../lib/audit.js'
 
 const router = Router()
 
-router.post('/payment/refund', requireAdmin, async (req, res) => {
+router.post('/payment/refund', requirePermission('record_payments_and_refunds'), async (req, res) => {
   const { order_id, amount } = req.body as { order_id?: number; amount?: number }
 
   if (!order_id || typeof order_id !== 'number') {

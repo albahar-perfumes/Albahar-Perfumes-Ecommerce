@@ -1,9 +1,10 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 
 const router = Router()
 
-router.get('/reviews', (req, res) => {
+router.get('/reviews', requirePermission('manage_reviews'), (req, res) => {
   const db = getDb()
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
@@ -15,7 +16,7 @@ router.get('/reviews', (req, res) => {
   res.json({ ok: true, data: reviews, total: countRow.total, page, limit })
 })
 
-router.delete('/reviews/:id', (req, res) => {
+router.delete('/reviews/:id', requirePermission('manage_reviews'), (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM reviews WHERE id = ?').get(Number(req.params.id))
   if (!existing) {

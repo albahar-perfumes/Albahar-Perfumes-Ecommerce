@@ -2,7 +2,8 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { getDb } from '../db/index.js'
-import { requireAuth } from '../middleware/auth.js'
+import { permissionsFor, requireAuth, type AuthUser } from '../middleware/auth.js'
+import type { AccountRole } from '../lib/permissions.js'
 import { signToken } from '../lib/token.js'
 import { sendPasswordResetEmail } from '../lib/email.js'
 import { signupFormSchema, loginFormSchema } from '../src/lib/schemas.js'
@@ -18,7 +19,7 @@ type SafeUser = {
   email: string
   name_ar: string
   name_en: string
-  role: string
+  role: AccountRole
   locale: string
 }
 
@@ -38,7 +39,7 @@ function withToken(res: import('express').Response, user: SafeUser & { session_v
   const token = signToken(user.id, user.email, user.role, user.session_version ?? 1)
   setTokenCookie(res, token)
   return {
-    user,
+    user: { ...user, permissions: permissionsFor(user) },
     token,
   }
 }
@@ -88,7 +89,7 @@ router.post('/login', async (req, res) => {
   const user = db
     .prepare('SELECT * FROM users WHERE email = ?')
     .get(email) as
-    | { id: number; email: string; password_hash: string; name_ar: string; name_en: string; role: string; locale: string; failed_attempts: number; locked_until: string | null }
+    | (SafeUser & { password_hash: string; session_version: number; failed_attempts: number; locked_until: string | null })
     | undefined
 
   if (user) {
@@ -128,12 +129,15 @@ router.post('/logout', (_req, res) => {
   res.json({ ok: true, data: null })
 })
 
-router.get('/me', requireAuth, (req, res) => {
-  const db = getDb()
-  const user = db
+function profile({ id, permissions }: AuthUser) {
+  const user = getDb()
     .prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?')
-    .get(req.user!.id)
-  res.json({ ok: true, data: user })
+    .get(id) as SafeUser
+  return { ...user, permissions }
+}
+
+router.get('/me', requireAuth, (req, res) => {
+  res.json({ ok: true, data: profile(req.user!) })
 })
 
 router.put('/me', requireAuth, (req, res) => {
@@ -151,11 +155,6 @@ router.put('/me', requireAuth, (req, res) => {
     return
   }
   const db = getDb()
-  const user = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id) as Record<string, unknown>
-  if (!user) {
-    res.status(404).json({ ok: false, error: 'User not found' })
-    return
-  }
   const updates: string[] = []
   const values: unknown[] = []
   if (name_ar !== undefined) { updates.push('name_ar = ?'); values.push(name_ar) }
@@ -166,9 +165,12 @@ router.put('/me', requireAuth, (req, res) => {
     return
   }
   values.push(req.user!.id)
-  db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
-  const updated = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id)
-  res.json({ ok: true, data: updated })
+  const result = db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
+  if (!result.changes) {
+    res.status(404).json({ ok: false, error: 'User not found' })
+    return
+  }
+  res.json({ ok: true, data: profile(req.user!) })
 })
 
 router.post('/forgot-password', (req, res) => {

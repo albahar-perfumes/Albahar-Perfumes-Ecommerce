@@ -14,6 +14,21 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Product {line}"
+msgstr "المنتج {line}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Quantity {line}"
+msgstr "الكمية {line}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Size {line}"
+msgstr "الحجم {line}"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -2189,10 +2204,14 @@ msgid "Joined"
 msgstr "تاريخ الانضمام"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
 #: src/pages/admin/AdminUsers.tsx
-msgid "Admin"
-msgstr "مشرف"
+msgid "Owner"
+msgstr "المالك"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Staff member"
+msgstr "موظف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
@@ -2411,6 +2430,11 @@ msgstr "جميع الحقوق محفوظة"
 #: src/components/Header.tsx
 msgid "Clear"
 msgstr "مسح"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Admin"
+msgstr "مشرف"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx

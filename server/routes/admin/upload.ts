@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import multer from 'multer'
 import { randomUUID } from 'node:crypto'
 import { join, dirname, resolve } from 'node:path'
@@ -52,7 +53,7 @@ const upload = multer({
 
 const router = Router()
 
-router.post('/upload', upload.array('images', MAX_FILE_COUNT), async (req, res) => {
+router.post('/upload', requirePermission('edit_products_and_stock'), upload.array('images', MAX_FILE_COUNT), async (req, res) => {
   const files = req.files as Express.Multer.File[]
   if (!files || files.length === 0) {
     res.status(400).json({ ok: false, error: 'No files uploaded' })

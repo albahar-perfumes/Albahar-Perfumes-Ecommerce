@@ -4,8 +4,8 @@ import Database from 'better-sqlite3'
 import express from 'express'
 import { initializeDb, setTestDb } from '../../db/index.js'
 import { sessionMiddleware } from '../../middleware/session.js'
-import { requireAdmin } from '../../middleware/auth.js'
 import { resetSecretForTesting } from '../../lib/token.js'
+import type { AccountRole, Permission } from '../../lib/permissions.js'
 
 export type TestApp = {
   db: Database.Database
@@ -14,7 +14,7 @@ export type TestApp = {
   port: number
   armada: ReturnType<typeof setupGlobalMock>
   fetch: (path: string, init?: RequestInit) => Promise<Response>
-  loginAs: (role: 'customer' | 'admin') => Promise<{ token: string; userId: number }>
+  loginAs: (role: AccountRole, permissions?: readonly Permission[]) => Promise<{ token: string; userId: number }>
 }
 
 let _lastUpayChargeBody: Record<string, unknown> | null = null
@@ -114,7 +114,7 @@ export async function seedTestUsers(db: Database.Database) {
     1, 'customer@test.com', hash, 'عميل', 'Test Customer', 'customer',
   )
   db.prepare('INSERT INTO users (id, email, password_hash, name_ar, name_en, role) VALUES (?, ?, ?, ?, ?, ?)').run(
-    2, 'admin@test.com', hash, 'مدير', 'Test Admin', 'admin',
+    2, 'owner@test.com', hash, 'مدير', 'Test Owner', 'owner',
   )
 
   db.prepare('INSERT INTO addresses (id, user_id, label, street, city, area, is_default) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
@@ -173,18 +173,10 @@ export async function createFullTestApp(): Promise<TestApp> {
   const addressRoutes = await import('../../routes/addresses.js')
   const reviewRoutes = await import('../../routes/reviews.js')
   const couponRoutes = await import('../../routes/coupons.js')
-  const adminUploadRoutes = await import('../../routes/admin/upload.js')
-  const adminStatsRoutes = await import('../../routes/admin/stats.js')
-  const adminProductRoutes = await import('../../routes/admin/products.js')
-  const adminOrderRoutes = await import('../../routes/admin/orders.js')
-  const adminCouponRoutes = await import('../../routes/admin/coupons.js')
-  const adminCategoryRoutes = await import('../../routes/admin/categories.js')
-  const adminUserRoutes = await import('../../routes/admin/users.js')
-  const adminReviewRoutes = await import('../../routes/admin/reviews.js')
+  const { mountAdminRoutes } = await import('../../routes/admin/index.js')
   const paymentCheckoutRoutes = await import('../../routes/payments/checkout.js')
   const paymentCallbackRoutes = await import('../../routes/payments/callbacks.js')
   const paymentWebhookRoutes = await import('../../routes/payments/webhook.js')
-  const paymentRefundRoutes = await import('../../routes/payments/refund.js')
   const deliveryRoutes = await import('../../routes/delivery.js')
   const sitemapRoutes = await import('../../routes/sitemap.js')
 
@@ -198,18 +190,10 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api/addresses', def(addressRoutes))
   app.use('/api/reviews', def(reviewRoutes))
   app.use('/api/coupons', def(couponRoutes))
-  app.use('/api/admin', requireAdmin, def(adminUploadRoutes))
-  app.use('/api/admin', requireAdmin, def(adminStatsRoutes))
-  app.use('/api/admin', requireAdmin, def(adminProductRoutes))
-  app.use('/api/admin', requireAdmin, def(adminOrderRoutes))
-  app.use('/api/admin', requireAdmin, def(adminCouponRoutes))
-  app.use('/api/admin', requireAdmin, def(adminCategoryRoutes))
-  app.use('/api/admin', requireAdmin, def(adminUserRoutes))
-  app.use('/api/admin', requireAdmin, def(adminReviewRoutes))
+  mountAdminRoutes(app)
   app.use('/api', def(paymentCheckoutRoutes))
   app.use('/api', def(paymentCallbackRoutes))
   app.use('/api', def(paymentWebhookRoutes))
-  app.use('/api', def(paymentRefundRoutes))
   app.use('/api', deliveryRoutes.default)
   app.use('/', def(sitemapRoutes))
 
@@ -240,14 +224,21 @@ export async function createFullTestApp(): Promise<TestApp> {
     return fetch(url, { ...init, headers })
   }
 
-  const loginAs = async (role: 'customer' | 'admin'): Promise<{ token: string; userId: number }> => {
-    const email = role === 'admin' ? 'admin@test.com' : 'customer@test.com'
+  let staffCount = 0
+  const loginAs: TestApp['loginAs'] = async (role, permissions = []) => {
+    const email = role === 'staff' ? `staff${++staffCount}@test.com` : `${role}@test.com`
+    if (role === 'staff') {
+      const result = db.prepare(`INSERT INTO users (email, password_hash, name_ar, name_en, role)
+        SELECT ?, password_hash, 'موظف', 'Staff', 'staff' FROM users WHERE id=1`).run(email)
+      const grant = db.prepare('INSERT INTO staff_permissions (user_id, permission) VALUES (?, ?)')
+      for (const permission of permissions) grant.run(result.lastInsertRowid, permission)
+    }
     const resp = await customFetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password: 'password123' }),
     })
-    const json = await resp.json() as any
+    const json = await resp.json() as { ok: false; error: string } | { ok: true; data: { token: string; user: { id: number } } }
     if (!json.ok) throw new Error(`loginAs(${role}) failed: ${json.error}`)
     return { token: json.data.token, userId: json.data.user.id }
   }
