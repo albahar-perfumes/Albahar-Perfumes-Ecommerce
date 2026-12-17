@@ -33,6 +33,7 @@ function Checkout() {
   const { user } = useAuth()
   const { items, refreshPrices, clearCart } = useCart()
   const navigate = useNavigate()
+  const checkoutRef = useRef<HTMLDivElement>(null)
   const [cash, setCash] = useState(false)
   const [coupon, setCoupon] = useState('')
   const [applied, setApplied] = useState<{ code: string; discount: number; subtotal: number } | null>(null)
@@ -221,8 +222,9 @@ function Checkout() {
         phone: trimmedPhone || undefined,
         ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
       })
+      if (result.payment_method === 'cash_on_delivery') clearCart(items)
+      if (!checkoutRef.current) return
       if (result.payment_method === 'cash_on_delivery') {
-        clearCart()
         navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}&sig=${result.sig}`, { replace: true })
       } else if (result.url) {
         window.location.href = result.url
@@ -231,6 +233,7 @@ function Checkout() {
         setPaying(false)
       }
     } catch (e) {
+      if (!checkoutRef.current) return
       // Server stock/intake messages are technical: show them localized.
       const raw = e instanceof Error ? e.message : ''
       if (raw === 'CASH_PHONE') {
@@ -273,7 +276,7 @@ function Checkout() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
+    <div ref={checkoutRef} className="max-w-3xl mx-auto px-4 py-8">
       <Seo title={i18n.t('Checkout')} />
       <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Checkout')}</h1>
 

@@ -79,6 +79,30 @@ test('guest orders a product for cash at the limit and sees the confirmed order 
   expect(submissions).toMatchObject([{ payment_method: 'cash_on_delivery', expected_total: 100, items: [{ product_id: 1, quantity: 1 }] }])
 })
 
+test('a late cash confirmation preserves the new cart and current page', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/checkout', async route => {
+    await held
+    await route.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  })
+  await page.goto('/checkout')
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  const submitted = page.waitForRequest('**/api/checkout')
+  await page.getByRole('button', { name: /Place order/ }).click()
+  expect((await submitted).postDataJSON().items).toEqual([{ product_id: 1, quantity: 1 }])
+  await page.getByRole('link', { name: 'Cart', exact: true }).click()
+  await page.getByRole('button', { name: 'Increase quantity' }).click()
+  const completed = page.waitForResponse('**/api/checkout')
+  release()
+  await (await completed).finished()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(page).toHaveURL(/\/cart$/)
+  await expect(page.getByText('24.690 KWD').filter({ visible: true })).toBeVisible()
+})
+
 test('cash confirmation does not ask for another payment after cancellation', async ({ page }) => {
   await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
   await expect(page.getByRole('heading', { name: 'Order cancelled' })).toBeVisible()
