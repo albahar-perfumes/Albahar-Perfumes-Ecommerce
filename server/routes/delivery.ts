@@ -382,16 +382,19 @@ router.post('/delivery/webhook', async (req, res) => {
       return
     }
     const reported = req.body?.status ?? (topic.startsWith('delivery.') ? topic.slice(9) : undefined)
-    await verifyDelivery(code, reported)
+    await verifyDelivery(code, reported, req.body?.id)
   } catch (error) {
     processedWebhooks.delete(key)
     console.warn('Armada webhook verification failed', { topic, reason: error instanceof Error ? error.message : 'Unknown error' })
   }
 })
 
-async function verifyDelivery(code: string, reported: unknown) {
+async function verifyDelivery(code: string, reported: unknown, hintedId: unknown) {
   const db = getDb()
   let order = db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(code) as Record<string, unknown> | undefined
+  const legacyOrder = !order && typeof hintedId === 'string' && /^[a-f0-9]{24}$/i.test(hintedId)
+    ? db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(hintedId) as Record<string, unknown> | undefined
+    : undefined
   const source = await getDelivery(code)
   if (!source || source.code !== code || typeof source.status !== 'string' || !source.status) {
     throw new Error('Delivery lookup failed or returned a different delivery')
@@ -403,6 +406,17 @@ async function verifyDelivery(code: string, reported: unknown) {
   if (!order) {
     const legacy = typeof source.id === 'string' && /^[a-f0-9]{24}$/i.test(source.id) ? source.id : null
     order = db.prepare('SELECT * FROM orders WHERE delivery_id IN (?, ?)').get(code, legacy) as Record<string, unknown> | undefined
+    if (!order && legacyOrder && !source.id) {
+      // Some keys only return a code. Require the stored ID to resolve to that
+      // same code independently, never associate the two from the callback.
+      const stored = String(legacyOrder.delivery_id)
+      const live = await getDelivery(stored)
+      if (!live || live.code !== code || live.status !== newDeliveryStatus ||
+          (live.id && live.id !== stored) || (live.reference && live.reference !== `ALB-${legacyOrder.id}`)) {
+        throw new Error(`Cannot verify legacy Armada association for order ${legacyOrder.id}. Check the delivery code in the dashboard.`)
+      }
+      order = legacyOrder
+    }
     const reference = typeof source.reference === 'string' && source.reference.match(/^ALB-(\d+)$/)
     if (!order && reference) {
       order = db.prepare("SELECT * FROM orders WHERE id = ? AND delivery_id = 'reserving' AND status = 'confirmed' AND upi_status = 'paid'")

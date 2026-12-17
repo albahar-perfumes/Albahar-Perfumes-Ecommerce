@@ -135,9 +135,9 @@ export async function refundOrder(
   if (!order) return { ok: false, error: 'Order not found' }
   if (order.upi_status !== 'paid') return { ok: false, error: 'Order is not in a paid state — cannot refund' }
   let refundOrderId = order.upi_refund_order_id as string | null
-  if (!refundOrderId && order.upi_track_id) {
-    const status = await fetchPaymentStatus(order.upi_track_id as string)
-    if (status && status.result === 'CAPTURED' && matchesPayment(status, orderId, order)) {
+  if (!refundOrderId) {
+    const status = await verifiedPayment(orderId, order, String(order.upi_track_id || ''))
+    if (status?.result === 'CAPTURED') {
       refundOrderId = status.refund_order_id
       db.prepare('UPDATE orders SET upi_refund_order_id = ? WHERE id = ?').run(refundOrderId, orderId)
     }
@@ -163,13 +163,15 @@ export async function refundOrder(
   }
 }
 
-// The hosted checkout session changes when a card transaction starts. The
-// merchant reference survives both track and session lookups. Older orders
-// without that reference still need an exact match on the original session.
-export function matchesPayment(transaction: Transaction, orderId: number, order: Record<string, unknown>) {
-  const sameCharge = order.upi_reference
-    ? transaction.reference === order.upi_reference
-    : !!order.upi_session_id && transaction.session_id === order.upi_session_id
-  return sameCharge && String(transaction.merchant_requested_order_id) === String(orderId) &&
-    transaction.currency_type === 'KWD' && Math.round(Number(transaction.total_price) * 1000) === Math.round(Number(order.total) * 1000)
+// Legacy rows lack a merchant reference. Ask for the stored checkout session
+// directly: the transaction session can change and old track IDs came from callbacks.
+export async function verifiedPayment(orderId: number, order: Record<string, unknown>, trackId: string, attempts = 3) {
+  const session = String(order.upi_session_id || '')
+  const lookupTrack = order.upi_reference ? trackId : ''
+  if (!lookupTrack && !session) return null
+  const transaction = await fetchPaymentStatus(lookupTrack, session, attempts)
+  if (!transaction || String(transaction.merchant_requested_order_id) !== String(orderId) ||
+      (order.upi_reference && transaction.reference !== order.upi_reference) ||
+      transaction.currency_type !== 'KWD' || Math.round(Number(transaction.total_price) * 1000) !== Math.round(Number(order.total) * 1000)) return null
+  return transaction
 }

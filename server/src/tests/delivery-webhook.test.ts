@@ -61,6 +61,20 @@ it('ignores a conflicting report and cannot attach another delivery by callback 
   assert.equal(app.armada.alerts.length, 0)
 })
 
+it('requires a signed lookup of the stored legacy ID before adopting a public code', async () => {
+  const legacy = '1234567890abcdef12345678'
+  app.db.prepare('UPDATE orders SET delivery_id=? WHERE id=18').run(legacy)
+  const event = () => post({ id: legacy, code: 'PUBLIC', status: 'accepted' }, 'order.updated', 'legacy-18')
+  const initial = order()
+  app.armada.deliveries.set('PUBLIC', { code: 'PUBLIC', status: 'accepted' })
+  app.armada.deliveries.set(legacy, { code: 'OTHER', status: 'accepted' })
+  await event()
+  assert.deepEqual(order(), initial)
+  app.armada.deliveries.set(legacy, { code: 'PUBLIC', status: 'accepted' })
+  await event()
+  assert.deepEqual(order(), { status: 'processing', delivery_id: 'PUBLIC', delivery_status: 'accepted', delivery_tracking_url: null })
+})
+
 it('leaves the order alone on failure, allows redelivery, and never regresses completion', async () => {
   const original = order()
   app.armada.unavailable = true

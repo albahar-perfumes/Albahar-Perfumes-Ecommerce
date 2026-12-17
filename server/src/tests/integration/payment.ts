@@ -141,6 +141,37 @@ describe('payment', () => {
 
   const plainCheckout = () => checkout({ items: [{ product_id: 2, quantity: 1 }], address_id: 1 })
 
+  it('recovers legacy card attempts and refund IDs through the saved checkout session', async () => {
+    const id = Number(app.db.prepare(`INSERT INTO orders (user_id,total,status,upi_status,upi_session_id,upi_track_id)
+      VALUES (1,12,'pending','pending','legacy-session','old-track')`).run().lastInsertRowid)
+    const original = globalThis.fetch
+    const reads: string[] = []
+    const transaction = {
+      result: 'CAPTURED', merchant_requested_order_id: String(id), currency_type: 'KWD', total_price: '12.000',
+      session_id: 'rotated', track_id: 'card-track', payment_id: 'card-payment', refund_order_id: 'card-refund',
+    }
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/get-payment-status')) {
+        reads.push(new URL(String(url)).search)
+        return Response.json({ status: true, data: { transaction } })
+      }
+      if (String(url).endsWith('/create-refund')) {
+        assert.equal(JSON.parse(String(init?.body)).orderId, 'card-refund')
+        return Response.json({ status: true, data: { refundOrderId: 'request' } })
+      }
+      return original(url, init)
+    }
+    try {
+      await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=untrusted`)
+      assert.equal(orderRow(id).upi_status, 'paid')
+      assert.deepEqual(app.db.prepare('SELECT upi_track_id FROM orders WHERE id=?').get(id), { upi_track_id: 'card-track' })
+      app.db.prepare('UPDATE orders SET upi_refund_order_id=NULL WHERE id=?').run(id)
+      const { refundOrder } = await import('../../../routes/payments/core.js')
+      assert.equal((await refundOrder(id, 1)).ok, true)
+      assert.deepEqual(reads, ['?session_id=legacy-session', '?session_id=legacy-session'])
+    } finally { globalThis.fetch = original }
+  })
+
   it('accepts a rotated gateway session only for the exact checkout reference and amount', async () => {
     const { json } = await plainCheckout()
     const id = json.data.order_id

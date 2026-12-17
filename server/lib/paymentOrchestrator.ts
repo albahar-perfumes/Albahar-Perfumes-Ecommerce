@@ -1,5 +1,5 @@
 import { getDb } from '../db/index.js'
-import { fetchPaymentStatus, matchesPayment } from '../routes/payments/core.js'
+import { verifiedPayment } from '../routes/payments/core.js'
 import { restoreStock } from './inventory.js'
 import { buildOrderNotification, sendWhatsAppNotification } from './whatsapp.js'
 import { autoDispatchToArmada } from './autoDispatch.js'
@@ -33,14 +33,14 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
     trackId = session ? '' : String(order.upi_track_id || '')
   }
   if (!trackId && !session) return
-  const statusData = await fetchPaymentStatus(trackId, session, source === 'poll' ? 1 : 3)
-  if (!statusData || !matchesPayment(statusData, orderId, order)) {
+  const statusData = await verifiedPayment(orderId, order, trackId, source === 'poll' ? 1 : 3)
+  if (!statusData) {
     logger.warn('Payment status could not be confirmed', { orderId, source })
     return
   }
 
   const result = String(statusData.result || '').toUpperCase().replaceAll(' ', '_')
-  const verifiedTrack = statusData.track_id || trackId || null
+  const verifiedTrack = statusData.track_id || null
   // An unused payment link already reports NOT CAPTURED in the sandbox.
   const failed = statusData.isTerminalStatus !== false && (
     (['NOT_CAPTURED', 'ERROR'].includes(result) && statusData.isTerminalStatus === true) ||
