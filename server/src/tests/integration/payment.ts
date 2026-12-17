@@ -141,6 +141,32 @@ describe('payment', () => {
 
   const plainCheckout = () => checkout({ items: [{ product_id: 2, quantity: 1 }], address_id: 1 })
 
+  it('accepts a rotated gateway session only for the exact checkout reference and amount', async () => {
+    const { json } = await plainCheckout()
+    const id = json.data.order_id
+    const charge = getLastUpayChargeBody() as { reference: { id: string }; order: { amount: number } }
+    const original = globalThis.fetch
+    const transaction = {
+      merchant_requested_order_id: String(id), reference: 'other-charge', session_id: 'gateway-session-after-card-selection',
+      track_id: 'card-track', total_price: charge.order.amount.toFixed(3), currency_type: 'KWD', result: 'CAPTURED',
+      payment_id: 'qa-paid', refund_order_id: 'qa-refund',
+    }
+    globalThis.fetch = async (url, init) => String(url).includes('/get-payment-status')
+      ? Response.json({ status: true, data: { transaction } }) : original(url, init)
+    const verify = () => paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=card-track`)
+    try {
+      await verify()
+      assert.equal(orderRow(id).upi_status, 'pending')
+      transaction.reference = charge.reference.id
+      transaction.total_price = '0.001'
+      await verify()
+      assert.equal(orderRow(id).upi_status, 'pending')
+      transaction.total_price = charge.order.amount.toFixed(3)
+      await verify()
+      assert.equal(orderRow(id).upi_status, 'paid')
+    } finally { globalThis.fetch = original }
+  })
+
   it('uses the delivery phone for this purchase and allows a paid review after shipment', async () => {
     app.db.prepare("UPDATE users SET phone = '+96550000001' WHERE id = 1").run()
     const { json } = await checkout({ items: [{ product_id: 2, quantity: 1 }], address_id: 1, phone: '50000002' })

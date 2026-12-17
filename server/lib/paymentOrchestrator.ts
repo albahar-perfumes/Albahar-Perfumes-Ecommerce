@@ -1,5 +1,5 @@
 import { getDb } from '../db/index.js'
-import { fetchPaymentStatus } from '../routes/payments/core.js'
+import { fetchPaymentStatus, matchesPayment } from '../routes/payments/core.js'
 import { restoreStock } from './inventory.js'
 import { buildOrderNotification, sendWhatsAppNotification } from './whatsapp.js'
 import { autoDispatchToArmada } from './autoDispatch.js'
@@ -29,13 +29,12 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
     if (pollTimes.length >= 12 || inquiries.has(orderId)) return
     inquiries.set(orderId, now + 15_000)
     pollTimes.push(now)
-    trackId = String(order.upi_track_id || '')
+    // The checkout session includes later attempts after a declined card.
+    trackId = session ? '' : String(order.upi_track_id || '')
   }
   if (!trackId && !session) return
   const statusData = await fetchPaymentStatus(trackId, session, source === 'poll' ? 1 : 3)
-  if (!statusData || String(statusData.merchant_requested_order_id) !== String(orderId) ||
-      (session && String(statusData.session_id) !== session) ||
-      statusData.currency_type !== 'KWD' || Math.round(Number(statusData.total_price) * 1000) !== Math.round(Number(order.total) * 1000)) {
+  if (!statusData || !matchesPayment(statusData, orderId, order)) {
     logger.warn('Payment status could not be confirmed', { orderId, source })
     return
   }

@@ -91,6 +91,7 @@ interface Transaction {
   payment_id: string | null
   payment_type: string | null
   merchant_requested_order_id: string | number
+  reference?: string
   session_id?: string
   track_id?: string
   isTerminalStatus?: boolean
@@ -130,13 +131,13 @@ export async function refundOrder(
   amount: number,
 ): Promise<{ ok: boolean; error?: string; data?: { refundOrderId: string; refundArn: string } }> {
   const db = getDb()
-  const order = db.prepare("SELECT upi_refund_order_id, upi_track_id, upi_result, total, upi_status FROM orders WHERE id = ?").get(orderId) as Record<string, unknown> | undefined
+  const order = db.prepare("SELECT upi_refund_order_id, upi_track_id, upi_reference, upi_session_id, total, upi_status FROM orders WHERE id = ?").get(orderId) as Record<string, unknown> | undefined
   if (!order) return { ok: false, error: 'Order not found' }
   if (order.upi_status !== 'paid') return { ok: false, error: 'Order is not in a paid state — cannot refund' }
   let refundOrderId = order.upi_refund_order_id as string | null
   if (!refundOrderId && order.upi_track_id) {
     const status = await fetchPaymentStatus(order.upi_track_id as string)
-    if (status && String(status.merchant_requested_order_id) === String(orderId)) {
+    if (status && status.result === 'CAPTURED' && matchesPayment(status, orderId, order)) {
       refundOrderId = status.refund_order_id
       db.prepare('UPDATE orders SET upi_refund_order_id = ? WHERE id = ?').run(refundOrderId, orderId)
     }
@@ -160,4 +161,15 @@ export async function refundOrder(
     // A transport error does not prove the provider rejected the refund.
     return { ok: false, error: 'Refund unconfirmed. Check the payment provider before retrying.' }
   }
+}
+
+// The hosted checkout session changes when a card transaction starts. The
+// merchant reference survives both track and session lookups. Older orders
+// without that reference still need an exact match on the original session.
+export function matchesPayment(transaction: Transaction, orderId: number, order: Record<string, unknown>) {
+  const sameCharge = order.upi_reference
+    ? transaction.reference === order.upi_reference
+    : !!order.upi_session_id && transaction.session_id === order.upi_session_id
+  return sameCharge && String(transaction.merchant_requested_order_id) === String(orderId) &&
+    transaction.currency_type === 'KWD' && Math.round(Number(transaction.total_price) * 1000) === Math.round(Number(order.total) * 1000)
 }

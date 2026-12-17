@@ -57,8 +57,10 @@ function setupGlobalMock() {
         paymentFake.reads++
         const result = urlStr.endsWith('/terminal') ? 'ERROR' : paymentFake.captured ? 'CAPTURED' : urlStr.includes('?session_id=') ? 'NOT CAPTURED' : urlStr.endsWith('/failed') ? 'FAILED' : urlStr.endsWith('/processing') ? null : 'CAPTURED'
         const order = _lastUpayChargeBody?.order as { id: string; amount: number }
+        const reference = _lastUpayChargeBody?.reference as { id: string }
         return Response.json({ status: true, data: { transaction: {
-          result, isTerminalStatus: result === 'ERROR' ? true : undefined, merchant_requested_order_id: order.id, session_id: 'sess_fake_123',
+          result, isTerminalStatus: result === 'ERROR' ? true : undefined, merchant_requested_order_id: order.id, reference: reference.id,
+          session_id: result === 'NOT CAPTURED' ? 'sess_fake_123' : 'card-attempt-session',
           total_price: order.amount.toFixed(3), currency_type: 'KWD',
           refund_order_id: 'refund_fake_123', payment_id: 'pay_fake_123', payment_type: 'knet',
         } } })

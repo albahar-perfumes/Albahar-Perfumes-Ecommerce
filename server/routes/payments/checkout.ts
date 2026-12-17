@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { randomUUID } from 'node:crypto'
 import { getDb } from '../../db/index.js'
 import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { orderItemsFor } from '../../lib/orders.js'
@@ -119,7 +120,8 @@ router.post('/checkout', async (req, res) => {
     return
   }
 
-  db.prepare("UPDATE orders SET upi_status = 'pending' WHERE id = ?").run(orderId)
+  const paymentReference = randomUUID().replaceAll('-', '')
+  db.prepare("UPDATE orders SET upi_status = 'pending', upi_reference = ? WHERE id = ?").run(paymentReference, orderId)
 
   const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(orderId) as Record<string, unknown>
@@ -140,7 +142,6 @@ router.post('/checkout', async (req, res) => {
     ? `Area: ${fullAddr.area || ''}, Block: ${fullAddr.block || ''}, Street: ${fullAddr.street || ''}, Building: ${fullAddr.building || ''}${fullAddr.city ? `, City: ${fullAddr.city}` : ''}${fullAddr.label ? ` (${fullAddr.label})` : ''}`
     : ''
 
-  const idempotencyKey = `ALB-${orderId}-${Date.now()}`
   const upayBody: Record<string, unknown> = {
     products: orderItems.map((i) => ({
       name: lineName(i),
@@ -156,7 +157,7 @@ router.post('/checkout', async (req, res) => {
       amount: Number(order.total),
     },
     language: userLocale === 'ar' ? 'ar' : 'en',
-    reference: { id: idempotencyKey },
+    reference: { id: paymentReference },
     customer: { uniqueId: String(userId), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     cancelUrl: `${SERVER_URL}/api/payment/cancel?order_id=${orderId}&sig=${signOrderId(orderId)}`,

@@ -23,7 +23,8 @@ describe('createOrder', () => {
   it('retains order lines and restores foreign keys when rebuilding legacy orders', () => {
     const { orderId } = createOrder({ userId: 1, items: [{ product_id: 2, quantity: 2 }] })
     db.exec(`ALTER TABLE orders DROP COLUMN delivery_retry_attempt;
-      DELETE FROM _migrations WHERE name IN ('2025-01-09-fix-address-fk', '2026-12-16-delivery-retry-attempt')`)
+      ALTER TABLE orders DROP COLUMN upi_reference;
+      DELETE FROM _migrations WHERE name IN ('2025-01-09-fix-address-fk', '2026-12-16-delivery-retry-attempt', '2026-12-17-payment-reference')`)
     initializeDb()
     assert.deepEqual(db.prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?').all(orderId), [{ product_id: 2, quantity: 2 }])
     assert.equal(db.pragma('foreign_keys', { simple: true }), 1)

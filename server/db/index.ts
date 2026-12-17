@@ -342,6 +342,12 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       db.exec('ALTER TABLE orders ADD COLUMN delivery_retry_attempt INTEGER NOT NULL DEFAULT 0')
     },
   },
+  {
+    name: '2026-12-17-payment-reference',
+    run(db) {
+      db.exec('ALTER TABLE orders ADD COLUMN upi_reference TEXT')
+    },
+  },
 ]
 
 export function initializeDb(): void {
