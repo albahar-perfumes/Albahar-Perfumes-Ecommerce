@@ -307,10 +307,10 @@ test('staff select a pickup branch before dispatch and can reach older orders', 
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
   expect(bookings).toEqual([])
-  await page.getByRole('button', { name: 'Dispatch', exact: true }).click()
+  await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()
   await expect(page.getByText('Dispatch rejected')).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Pickup' })).toHaveValue('fahad')
-  await page.getByRole('button', { name: 'Dispatch', exact: true }).click()
+  await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()
   await expect.poll(() => bookings).toEqual([{ order_id: 2, branch_key: 'fahad' }, { order_id: 2, branch_key: 'fahad' }])
 })
 

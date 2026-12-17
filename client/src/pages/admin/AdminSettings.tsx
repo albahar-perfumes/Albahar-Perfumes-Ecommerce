@@ -15,7 +15,7 @@ export default function AdminSettings() {
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
-  if (!user?.permissions?.includes('edit_store_settings')) return <Navigate to="/admin" replace />
+  if (user?.role !== 'owner' && !user?.permissions?.includes('edit_store_settings')) return <Navigate to="/admin" replace />
   if (!settings) return failed ? <Button onClick={reload}>{i18n.t('Retry')}</Button> : <PageState loading />
 
   const sections = {

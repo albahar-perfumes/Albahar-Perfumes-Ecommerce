@@ -3,7 +3,6 @@ import { verifiedPayment } from '../routes/payments/core.js'
 import { restoreStock } from './inventory.js'
 import { changeOrder } from './orderState.js'
 import { buildOrderNotification, sendWhatsAppNotification } from './whatsapp.js'
-import { autoDispatchToArmada } from './autoDispatch.js'
 import { orderItemsFor } from './orders.js'
 import { logger } from './logger.js'
 
@@ -100,11 +99,7 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
       a.floor && `الطابق ${a.floor}`, a.apartment && `الشقة ${a.apartment}`, a.city].filter(Boolean).join(', ')
   } catch { /* Legacy orders may lack an address snapshot. */ }
 
-  // One message carries everything the merchant needs: order details plus the
-  // tracking block (or a dispatch-failed warning). Any single send can fail,
-  // so the arriving message must never depend on a second send.
-  const trackingBlock = await autoDispatchToArmada(orderId)
   void sendWhatsAppNotification(
-    buildOrderNotification(order as { id: number; total: number }, orderUser, notificationItems, shippingAddress, trackingBlock),
+    buildOrderNotification(order as { id: number; total: number }, orderUser, notificationItems, shippingAddress),
   )
 }

@@ -14,41 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Armada cancelled the booking. Book a new courier."
-msgstr "ألغت أرمادا الحجز. احجز مندوبًا جديدًا."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Staff cancelled the booking."
-msgstr "ألغى الموظف الحجز."
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Waiting for driver"
-msgstr "بانتظار السائق"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Driver coming to shop"
-msgstr "السائق في طريقه إلى الفرع"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Driver at shop"
-msgstr "السائق في الفرع"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Driver going to customer"
-msgstr "السائق في طريقه إلى العميل"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Not delivered"
-msgstr "لم يُسلّم"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1156,7 +1121,6 @@ msgid "Address"
 msgstr "العنوان"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Default"
 msgstr "افتراضي"
@@ -1205,6 +1169,7 @@ msgid "You haven't placed any orders yet. Start shopping to see your order histo
 msgstr "لم تقم بأي طلبات بعد. ابدأ التسوق لرؤية سجل طلباتك هنا."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Order"
 msgstr "طلب"
@@ -1846,9 +1811,8 @@ msgstr "إلغاء التوصيل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
-msgid "Retry Delivery"
-msgstr "إعادة التوصيل"
+msgid "Could not confirm this booking with Armada."
+msgstr "تعذّر تأكيد الحجز مع أرمادا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2330,8 +2294,9 @@ msgstr "عميل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Payment received. Review this order for a refund."
-msgstr "تم استلام الدفعة. راجع الطلب للتحقق من استحقاق استرداد المبلغ."
+#: src/pages/admin/OrderHistory.tsx
+msgid "Fulfilment"
+msgstr "حالة الطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2340,20 +2305,24 @@ msgid "Payment"
 msgstr "الدفع"
 
 #. js-lingui-explicit-id
-#: src/components/ConfirmDialog.tsx
 #: src/pages/admin/OrderCard.tsx
-msgid "Confirm"
-msgstr "تأكيد"
+msgid "Delivery Status"
+msgstr "حالة التوصيل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Mark Paid"
-msgstr "تحديد كمدفوع"
+msgid "Checking booking"
+msgstr "جارٍ التحقق من الحجز"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Ship to:"
-msgstr "الشحن إلى:"
+msgid "Not booked"
+msgstr "لم يُحجز بعد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Payment received. Review this order for a refund."
+msgstr "تم استلام الدفعة. راجع الطلب للتحقق من استحقاق استرداد المبلغ."
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2363,28 +2332,23 @@ msgstr "قطعة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Items:"
-msgstr "المنتجات:"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Dispatch Delivery"
-msgstr "إرسال الطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Pickup"
 msgstr "الاستلام من"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Dispatching..."
-msgstr "جاري الإرسال..."
+msgid "Select branch"
+msgstr "اختر الفرع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Dispatch"
-msgstr "إرسال"
+msgid "Booking courier..."
+msgstr "جارٍ حجز المندوب..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Packed, book courier"
+msgstr "تم التغليف، احجز المندوب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2393,23 +2357,13 @@ msgstr "لم يتأكد الحجز. تحقق من الحجز مع أرمادا �
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Delivery Status"
-msgstr "حالة التوصيل"
+msgid "Armada delivery code"
+msgstr "كود توصيل أرمادا"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Status"
-msgstr "الحالة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Retrying..."
-msgstr "جاري إعادة المحاولة..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Branch"
-msgstr "الفرع"
+msgid "Check booking"
+msgstr "تحقق من الحجز"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2418,8 +2372,24 @@ msgstr "الرسوم"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Return to confirmed"
+msgstr "إعادة الطلب إلى مؤكد"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Cancelling..."
 msgstr "جاري الإلغاء..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Mark Paid"
+msgstr "تحديد كمدفوع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
@@ -2443,13 +2413,18 @@ msgstr "سجل الطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
-msgid "Fulfilment"
-msgstr "حالة الطلب"
+msgid "Payment timed out"
+msgstr "انتهت مهلة الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
-msgid "Payment timed out"
-msgstr "انتهت مهلة الدفع"
+msgid "Armada cancelled the booking. Book a new courier."
+msgstr "ألغت أرمادا الحجز. احجز مندوبًا جديدًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Staff cancelled the booking."
+msgstr "ألغى الموظف الحجز."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
@@ -2468,8 +2443,33 @@ msgstr "الشقة"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
+msgid "Waiting for driver"
+msgstr "بانتظار السائق"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver coming to shop"
+msgstr "السائق في طريقه إلى الفرع"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver at shop"
+msgstr "السائق في الفرع"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver going to customer"
+msgstr "السائق في طريقه إلى العميل"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 msgid "Delivered"
 msgstr "تم التوصيل"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Not delivered"
+msgstr "لم يُسلّم"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -2915,6 +2915,52 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Retry Delivery"
+#~ msgstr "إعادة التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Ship to:"
+#~ msgstr "الشحن إلى:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Items:"
+#~ msgstr "المنتجات:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatch Delivery"
+#~ msgstr "إرسال الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatching..."
+#~ msgstr "جاري الإرسال..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatch"
+#~ msgstr "إرسال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Status"
+#~ msgstr "الحالة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Retrying..."
+#~ msgstr "جاري إعادة المحاولة..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Branch"
+#~ msgstr "الفرع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

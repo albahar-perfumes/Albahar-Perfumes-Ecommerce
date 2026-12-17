@@ -2,8 +2,8 @@ import { i18n } from '@lingui/core'
 
 export function deliveryLabel(status?: string) {
   switch (status) {
-    case 'pending': case 'dispatched': return i18n.t('Waiting for driver')
-    case 'accepted': return i18n.t('Driver coming to shop')
+    case 'pending': return i18n.t('Waiting for driver')
+    case 'dispatched': case 'accepted': return i18n.t('Driver coming to shop')
     case 'waiting_pack': return i18n.t('Driver at shop')
     case 'en_route': return i18n.t('Driver going to customer')
     case 'completed': return i18n.t('Delivered')

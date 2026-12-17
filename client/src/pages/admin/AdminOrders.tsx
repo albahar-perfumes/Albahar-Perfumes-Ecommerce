@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, checkDelivery } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -38,7 +38,6 @@ export function AdminOrders() {
   const [dispatching, setDispatching] = useState<number | null>(null)
   const [branches, setBranches] = useState<Record<number, string>>({})
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
-  const [retryingDelivery, setRetryingDelivery] = useState<number | null>(null)
   const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
   const [advanceError, setAdvanceError] = useState('')
 
@@ -50,7 +49,6 @@ export function AdminOrders() {
   function nextOrderStatus(s: string) {
     switch (s) {
       case 'placed': case 'delivery_failed': return 'confirmed'
-      case 'confirmed': return 'packed'
       case 'packed': return 'dispatched'
       case 'dispatched': return 'delivered'
       default: return null
@@ -115,7 +113,7 @@ export function AdminOrders() {
     setConfirmMarkPaidId(orderId)
   }
 
-  function handleDispatch(orderId: number, branchKey?: string) {
+  function handleDispatch(orderId: number, branchKey: string) {
     setDispatching(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
     dispatchDelivery(orderId, branchKey).then(() => {
@@ -154,17 +152,14 @@ export function AdminOrders() {
     })
   }
 
-  function handleRetryDelivery(orderId: number) {
-    setRetryingDelivery(orderId)
-    setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    retryDeliveryApi(orderId).then(() => {
-      setRetryingDelivery(null)
-      load()
-    }).catch((e) => {
-      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Retry Delivery') }))
-      setRetryingDelivery(null)
-      load()
-    })
+  async function handleCheck(orderId: number, code: string) {
+    setDispatching(orderId)
+    try {
+      await checkDelivery(orderId, code)
+      setDispatchError(p => ({ ...p, [orderId]: '' }))
+    } catch {
+      setDispatchError(p => ({ ...p, [orderId]: i18n.t('Could not confirm this booking with Armada.') }))
+    } finally { setDispatching(null); load() }
   }
 
   return (
@@ -247,16 +242,15 @@ export function AdminOrders() {
               onMarkPaid: handleMarkPaid,
               onDispatch: handleDispatch,
               onCancelDelivery: handleCancelDelivery,
-              onRetryDelivery: handleRetryDelivery,
+              onCheck: handleCheck,
             }}
             statusLabel={statusLabel}
             nextOrderStatus={nextOrderStatus}
             branchDisplayName={branchDisplayName}
-            branch={branches[order.id] ?? order.delivery_branch ?? ''}
+            branch={branches[order.id] ?? ''}
             setBranch={key => setBranches(previous => ({ ...previous, [order.id]: key }))}
             dispatchLoading={dispatching}
             cancellingDelivery={cancellingDelivery}
-            retryingDelivery={retryingDelivery}
             dispatchError={dispatchError}
           />
         ))}

@@ -8,8 +8,6 @@ import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 
 const router = Router()
 
-const BRANCH_KEYS = ['fahad', 'qurain', 'bneid'] as const
-
 router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const { status, q } = req.query
@@ -73,7 +71,7 @@ router.patch('/orders/:id/status', changeStatus, (req, res) => {
     res.status(409).json({ ok: false, error: 'Resolve the courier booking before changing this order' })
     return
   }
-  if (!isValidTransition(String(existing.status), status)) {
+  if (status === 'packed' || !isValidTransition(String(existing.status), status)) {
     res.status(400).json({ ok: false, error: `Cannot transition from '${existing.status}' to '${status}'` })
     return
   }
@@ -154,41 +152,6 @@ router.patch('/orders/:id/pay', requirePermission('record_payments_and_refunds')
   }
   changeOrder(orderId, { payment_status: 'paid' }, { staffId: req.user!.id })
   res.json({ ok: true, data: null })
-})
-
-router.patch('/orders/:id/branch', requirePermission('pack_and_book_courier'), (req, res) => {
-  const db = getDb()
-  const orderId = Number(req.params.id)
-  const { branch_key } = req.body as { branch_key?: string }
-
-  if (!branch_key || !BRANCH_KEYS.includes(branch_key as typeof BRANCH_KEYS[number])) {
-    res.status(400).json({ ok: false, error: 'branch_key must be fahad, qurain, or bneid' })
-    return
-  }
-
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as Record<string, unknown> | undefined
-  if (!order) {
-    res.status(404).json({ ok: false, error: 'Order not found' })
-    return
-  }
-
-  if (order.status !== 'confirmed') {
-    res.status(400).json({ ok: false, error: 'Order must be confirmed before selecting branch' })
-    return
-  }
-
-  if (order.upi_status !== 'paid') {
-    res.status(400).json({ ok: false, error: 'Order must be paid before selecting branch' })
-    return
-  }
-
-  if (order.delivery_id) {
-    res.status(400).json({ ok: false, error: 'Delivery already dispatched' })
-    return
-  }
-
-  db.prepare('UPDATE orders SET delivery_branch = ? WHERE id = ?').run(branch_key, orderId)
-  res.json({ ok: true, data: { branch_key } })
 })
 
 export default router

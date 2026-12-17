@@ -11,31 +11,21 @@ export function estimateDeliveryFee(
   return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify(body) }, signal)
 }
 
-export function dispatchDelivery(orderId: number, branchKey?: string) {
+export function dispatchDelivery(orderId: number, branchKey: string) {
   return fetchApi<{ delivery_id: string; tracking_url: string; fee: number; code: string }>(
     '/delivery/dispatch',
     { method: 'POST', body: JSON.stringify({ order_id: orderId, branch_key: branchKey }) }
   )
 }
 
-export function setDeliveryBranch(orderId: number, branchKey: string) {
-  return fetchApi<{ branch_key: string }>(
-    `/admin/orders/${orderId}/branch`,
-    { method: 'PATCH', body: JSON.stringify({ branch_key: branchKey }) }
-  )
+export function checkDelivery(orderId: number, code: string) {
+  return fetchApi<null>('/delivery/check', { method: 'POST', body: JSON.stringify({ order_id: orderId, code }) })
 }
 
 export function cancelDeliveryApi(orderId: number, reason: string) {
   return fetchApi<null>(
     '/delivery/cancel',
     { method: 'POST', body: JSON.stringify({ order_id: orderId, reason }) }
-  )
-}
-
-export function retryDeliveryApi(orderId: number) {
-  return fetchApi<null>(
-    '/delivery/retry',
-    { method: 'POST', body: JSON.stringify({ order_id: orderId }) }
   )
 }
 

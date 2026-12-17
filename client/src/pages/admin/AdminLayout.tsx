@@ -43,7 +43,7 @@ export function AdminLayout() {
             </Link>
           )
         })}
-        {user.permissions?.includes('edit_store_settings') && (
+        {(user.role === 'owner' || user.permissions?.includes('edit_store_settings')) && (
           <Link to="/admin/settings" className={`block px-3 py-2 rounded-lg text-sm ${location.pathname === '/admin/settings' ? 'bg-primary-dim/30 text-primary font-semibold' : 'hover:bg-surface'}`}>
             {i18n.t('Store settings')}
           </Link>

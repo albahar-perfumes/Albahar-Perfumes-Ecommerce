@@ -71,9 +71,7 @@ describe('admin', () => {
     for (const path of ['/api/delivery/cancel', '/api/payment/refund']) {
       assert.equal((await app.fetch(path, { method: 'POST', headers, body: '{}' })).status, 403)
     }
-    for (const path of ['/api/delivery/dispatch', '/api/delivery/retry']) {
-      assert.equal((await app.fetch(path, { method: 'POST', headers, body: '{}' })).status, 400)
-    }
+    assert.equal((await app.fetch('/api/delivery/dispatch', { method: 'POST', headers, body: '{}' })).status, 400)
   })
 
   it('requires the wholesale permission even when editing other product fields', async () => {

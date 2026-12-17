@@ -174,8 +174,7 @@ export function checkWhatsAppConfig(): void {
 }
 
 // Builds the new-order alert: the free-form text, plus the same details as the
-// order template's variables. `deliveryBlock` is the Armada dispatch result
-// from autoDispatchToArmada, when there is one.
+// order template's variables. New orders have no courier yet.
 export function buildOrderNotification(
   order: { id: number; total: number },
   user: { name_en: string; email: string } | undefined,

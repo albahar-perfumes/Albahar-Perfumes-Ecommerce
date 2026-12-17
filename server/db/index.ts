@@ -452,6 +452,13 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       db.exec('ALTER TABLE orders ADD COLUMN delivery_progress INTEGER NOT NULL DEFAULT -1')
     },
   },
+  {
+    name: '2026-12-17-staff-booking',
+    run(db) {
+      db.exec(`ALTER TABLE orders ADD COLUMN booking_staff_id INTEGER REFERENCES users(id);
+        ALTER TABLE orders ADD COLUMN booking_reference TEXT`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

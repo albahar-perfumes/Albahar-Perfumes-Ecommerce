@@ -24,6 +24,8 @@ export function getLastUpayChargeBody(): Record<string, unknown> | null { return
 // The sandbox returns a payment link containing the session id.
 function setupGlobalMock() {
   const armada = {
+    bookings: [] as Array<{ reference: string; origin: { branch_id: string }; payment: { amount: number; type: string }; destination: { contact_phone: string; street: string } }>,
+    book: (): Response | Promise<Response> => Response.json({ error: 'offline' }, { status: 503 }),
     deliveries: new Map<string, Record<string, unknown>>(),
     wallet: { balance: 10, warning_balance_level: 5, currency: 'KWD' },
     reads: [] as string[],
@@ -40,6 +42,10 @@ function setupGlobalMock() {
     }
     if (urlStr.startsWith('https://api.armadadelivery.com/')) {
       const path = new URL(urlStr).pathname
+      if (path === '/v2/deliveries' && init?.method === 'POST') {
+        armada.bookings.push(JSON.parse(String(init.body)))
+        return armada.book()
+      }
       if (init?.method !== 'GET') return Response.json({ error: 'offline' }, { status: 503 })
       const headers = new Headers(init.headers)
       const timestamp = headers.get('x-armada-timestamp')

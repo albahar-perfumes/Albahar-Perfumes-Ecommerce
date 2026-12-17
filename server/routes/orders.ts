@@ -7,13 +7,15 @@ import { changeOrder } from '../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../lib/orders.js'
 
 const router = Router()
+const customerFields = `o.id, o.user_id, o.status, o.payment_status, o.total, o.discount, o.coupon_id,
+  o.shipping_fee, o.address_id, o.shipping_address, o.notes, o.created_at, o.delivery_status, o.delivery_tracking_url`
 
 router.get('/', requireAuth, (req, res) => {
   const db = getDb()
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20))
   const orders = db.prepare(
-    'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?'
+    `SELECT ${customerFields} FROM orders o WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
   ).all(req.user!.id, limit, (page - 1) * limit) as Array<Record<string, unknown> & { id: number }>
   const countRow = db.prepare('SELECT COUNT(*) as total FROM orders WHERE user_id = ?').get(req.user!.id) as { total: number }
 
@@ -22,7 +24,7 @@ router.get('/', requireAuth, (req, res) => {
 
 router.get('/:id', requireAuth, (req, res) => {
   const db = getDb()
-  const order = db.prepare('SELECT * FROM orders WHERE id = ? AND user_id = ?').get(Number(req.params.id), req.user!.id) as Record<string, unknown> | undefined
+  const order = db.prepare(`SELECT ${customerFields} FROM orders o WHERE id = ? AND user_id = ?`).get(Number(req.params.id), req.user!.id) as Record<string, unknown> | undefined
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
@@ -62,7 +64,7 @@ router.post('/', requireAuth, (req, res) => {
 
   const db = getDb()
   const order = db.prepare(`
-    SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email
+    SELECT ${customerFields}, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?
   `).get(orderId) as Record<string, unknown>
 

@@ -14,41 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Armada cancelled the booking. Book a new courier."
-msgstr "Armada cancelled the booking. Book a new courier."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Staff cancelled the booking."
-msgstr "Staff cancelled the booking."
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Waiting for driver"
-msgstr "Waiting for driver"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Driver coming to shop"
-msgstr "Driver coming to shop"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Driver at shop"
-msgstr "Driver at shop"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Driver going to customer"
-msgstr "Driver going to customer"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Not delivered"
-msgstr "Not delivered"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1156,7 +1121,6 @@ msgid "Address"
 msgstr "Address"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Default"
 msgstr "Default"
@@ -1205,6 +1169,7 @@ msgid "You haven't placed any orders yet. Start shopping to see your order histo
 msgstr "You haven't placed any orders yet. Start shopping to see your order history here."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Order"
 msgstr "Order"
@@ -1846,9 +1811,8 @@ msgstr "Cancel Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
-msgid "Retry Delivery"
-msgstr "Retry Delivery"
+msgid "Could not confirm this booking with Armada."
+msgstr "Could not confirm this booking with Armada."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2330,8 +2294,9 @@ msgstr "Customer"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Payment received. Review this order for a refund."
-msgstr "Payment received. Review this order for a refund."
+#: src/pages/admin/OrderHistory.tsx
+msgid "Fulfilment"
+msgstr "Fulfilment"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2340,20 +2305,24 @@ msgid "Payment"
 msgstr "Payment"
 
 #. js-lingui-explicit-id
-#: src/components/ConfirmDialog.tsx
 #: src/pages/admin/OrderCard.tsx
-msgid "Confirm"
-msgstr "Confirm"
+msgid "Delivery Status"
+msgstr "Delivery Status"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Mark Paid"
-msgstr "Mark Paid"
+msgid "Checking booking"
+msgstr "Checking booking"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Ship to:"
-msgstr "Ship to:"
+msgid "Not booked"
+msgstr "Not booked"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Payment received. Review this order for a refund."
+msgstr "Payment received. Review this order for a refund."
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2363,28 +2332,23 @@ msgstr "Blk"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Items:"
-msgstr "Items:"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Dispatch Delivery"
-msgstr "Dispatch Delivery"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Pickup"
 msgstr "Pickup"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Dispatching..."
-msgstr "Dispatching..."
+msgid "Select branch"
+msgstr "Select branch"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Dispatch"
-msgstr "Dispatch"
+msgid "Booking courier..."
+msgstr "Booking courier..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Packed, book courier"
+msgstr "Packed, book courier"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2393,23 +2357,13 @@ msgstr "Booking unconfirmed. Check with Armada before requesting another driver.
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Delivery Status"
-msgstr "Delivery Status"
+msgid "Armada delivery code"
+msgstr "Armada delivery code"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Status"
-msgstr "Status"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Retrying..."
-msgstr "Retrying..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Branch"
-msgstr "Branch"
+msgid "Check booking"
+msgstr "Check booking"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2418,8 +2372,24 @@ msgstr "Fee"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Return to confirmed"
+msgstr "Return to confirmed"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Confirm"
+msgstr "Confirm"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Cancelling..."
 msgstr "Cancelling..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Mark Paid"
+msgstr "Mark Paid"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
@@ -2443,13 +2413,18 @@ msgstr "Order history"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
-msgid "Fulfilment"
-msgstr "Fulfilment"
+msgid "Payment timed out"
+msgstr "Payment timed out"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
-msgid "Payment timed out"
-msgstr "Payment timed out"
+msgid "Armada cancelled the booking. Book a new courier."
+msgstr "Armada cancelled the booking. Book a new courier."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Staff cancelled the booking."
+msgstr "Staff cancelled the booking."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
@@ -2468,8 +2443,33 @@ msgstr "Apartment"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
+msgid "Waiting for driver"
+msgstr "Waiting for driver"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver coming to shop"
+msgstr "Driver coming to shop"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver at shop"
+msgstr "Driver at shop"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver going to customer"
+msgstr "Driver going to customer"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 msgid "Delivered"
 msgstr "Delivered"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Not delivered"
+msgstr "Not delivered"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -2915,6 +2915,52 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Retry Delivery"
+#~ msgstr "Retry Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Ship to:"
+#~ msgstr "Ship to:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Items:"
+#~ msgstr "Items:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatch Delivery"
+#~ msgstr "Dispatch Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatching..."
+#~ msgstr "Dispatching..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatch"
+#~ msgstr "Dispatch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Status"
+#~ msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Retrying..."
+#~ msgstr "Retrying..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Branch"
+#~ msgstr "Branch"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

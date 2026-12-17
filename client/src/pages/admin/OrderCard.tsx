@@ -1,164 +1,123 @@
-import { OrderHistory } from './OrderHistory'
-import { deliveryLabel } from '../../lib/orderLabels'
+import { useState } from 'react'
+import { i18n } from '@lingui/core'
+import { useAuth } from '../../contexts/AuthContext'
 import { Button } from '../../components/Button'
+import { Input } from '../../components/Input'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD } from '../../lib/pricing'
-import { STATUS_COLORS } from '../../lib/config'
-import type { AdminOrder, OrderItem } from '../../lib/types'
-import { i18n } from '@lingui/core'
-
-interface OrderActions {
-  onAdvance: (id: number, status: string) => void
-  onCancel: (id: number) => void
-  onMarkPaid: (id: number) => void
-  onDispatch: (id: number, branchKey?: string) => void
-  onCancelDelivery: (id: number) => void
-  onRetryDelivery: (id: number) => void
-}
+import { deliveryLabel } from '../../lib/orderLabels'
+import type { AdminOrder } from '../../lib/types'
+import { OrderHistory } from './OrderHistory'
 
 interface OrderCardProps {
   order: AdminOrder
   locale: string
-  actions: OrderActions
+  actions: {
+    onAdvance: (id: number, status: string) => void
+    onCancel: (id: number) => void
+    onMarkPaid: (id: number) => void
+    onDispatch: (id: number, branch: string) => void
+    onCancelDelivery: (id: number) => void
+    onCheck: (id: number, code: string) => void
+  }
   statusLabel: (s: string) => string
   nextOrderStatus: (s: string) => string | null
-  branchDisplayName: (k: string) => string
+  branchDisplayName: (key: string) => string
   branch: string
   setBranch: (branch: string) => void
   dispatchLoading: number | null
   cancellingDelivery: number | null
-  retryingDelivery: number | null
   dispatchError: Record<number, string>
 }
 
 export function OrderCard({
   order, locale, actions, statusLabel, nextOrderStatus, branchDisplayName, branch, setBranch,
-  dispatchLoading, cancellingDelivery, retryingDelivery, dispatchError,
+  dispatchLoading, cancellingDelivery, dispatchError,
 }: OrderCardProps) {
+  const { user } = useAuth()
+  const [code, setCode] = useState('')
+  const can = (permission: string) => user?.role === 'owner' || user?.permissions?.includes(permission)
+  const pack = can('pack_and_book_courier')
+  const { id, status, delivery_status: delivery, delivery_id: courier, payment_status: payment } = order
+  const busy = dispatchLoading === id
+  const closed = !courier || delivery === 'failed' || delivery === 'canceled'
+  const next = nextOrderStatus(status)
+  const address = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address
   return (
-    <div className="p-4 rounded-md border border-border grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-      <section className="min-w-0">
-      <div className="flex items-start justify-between flex-wrap gap-2">
+    <article className="border-t border-border py-6 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <section className="min-w-0 space-y-4">
         <div>
-          <div className="flex items-center gap-3 mb-1">
-            <span className="font-mono text-sm text-ink-dim">#{order.id}</span>
-            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[order.status] || ''}`}>
-              {statusLabel(order.status)}
-            </span>
-            <span className="text-sm font-semibold">{formatKWD(order.total)}</span>
+          <div className="flex items-baseline flex-wrap justify-between gap-2">
+            <h2 className="text-xl font-display">{i18n.t('Order')} <bdi>#{id}</bdi></h2>
+            <bdi>{formatKWD(order.total)}</bdi>
           </div>
-          <p className="text-sm">{locale === 'ar' ? order.user_name_ar : order.user_name_en} — {order.user_email}</p>
-          <p className="text-xs text-ink-dim">{new Date(order.created_at + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait' })}</p>
-          {order.payment_status === 'paid' && ['cancelled', 'placed'].includes(order.status) && (
-            <p className="text-warning text-sm">{i18n.t('Payment received. Review this order for a refund.')}</p>
-          )}
-          <p className="mt-2 text-sm">{i18n.t('Payment')}: {statusLabel(order.payment_status)}</p>
+          <p className="text-sm mt-1">{locale === 'ar' ? order.user_name_ar : order.user_name_en} <bdi>{order.user_email}</bdi></p>
+          <p className="text-sm text-ink-muted">{new Date(order.created_at + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait' })}</p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          {order.status === 'placed' && !['pending', 'verifying', 'paid'].includes(order.upi_status ?? '') && (
-            <Button onClick={() => actions.onAdvance(order.id, order.status)} variant="ghost">
-              {i18n.t('Confirm')}
-            </Button>
-          )}
-          {order.status !== 'placed' && nextOrderStatus(order.status) && order.delivery_id !== 'reserving' && (
-            <Button onClick={() => actions.onAdvance(order.id, order.status)} variant="ghost">
-              → {(() => { const next = nextOrderStatus(order.status); return next ? statusLabel(next) : null })()}
-            </Button>
-          )}
-          {['placed', 'confirmed', 'packed', 'delivery_failed'].includes(order.status) && (!order.delivery_id || order.delivery_status === 'canceled' || order.delivery_status === 'failed') && (
-            <Button onClick={() => actions.onCancel(order.id)} variant="ghost">{i18n.t('Cancel')}</Button>
-          )}
-          {!order.upi_status && order.status !== 'cancelled' && order.payment_status === 'pending' && (
-            <Button onClick={() => actions.onMarkPaid(order.id)} variant="ghost">{i18n.t('Mark Paid')}</Button>
-          )}
-        </div>
-      </div>
-
-      {order.shipping_address && (
-        <div className="mt-3 pt-3 border-t border-border">
-          <p className="text-xs text-ink-dim mb-1">{i18n.t('Ship to:')}</p>
-          <p className="text-xs text-ink-muted">
-            {formatAddress(typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address, i18n.t('Blk'), i18n.t('Bldg'))}
-          </p>
-        </div>
-      )}
-      {order.items && order.items.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-border">
-          <p className="text-xs text-ink-dim mb-1">{i18n.t('Items:')}</p>
-          {order.items.map((item: OrderItem) => (
-            <div key={item.id} className="text-xs text-ink-muted">
-              {locale === 'ar' ? item.product_name_ar : item.product_name_en}
-              {(locale === 'ar' ? item.variant_name_ar : item.variant_name_en) && ` — ${locale === 'ar' ? item.variant_name_ar : item.variant_name_en}`}
-              {' '}× {item.quantity} @ {formatKWD(item.unit_price)}
-            </div>
+        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm [&_dt]:text-ink-muted [&_dd]:text-base">
+          <div><dt>{i18n.t('Fulfilment')}</dt><dd className="text-primary-text">{statusLabel(status)}</dd></div>
+          <div><dt>{i18n.t('Payment')}</dt><dd>{statusLabel(payment)}</dd></div>
+          <div><dt>{i18n.t('Delivery Status')}</dt><dd>{courier === 'reserving' ? i18n.t('Checking booking') : courier ? deliveryLabel(delivery) : i18n.t('Not booked')}</dd></div>
+        </dl>
+        {payment === 'paid' && ['cancelled', 'placed'].includes(status) && <p className="text-warning">{i18n.t('Payment received. Review this order for a refund.')}</p>}
+        <div className="border-t border-border pt-3 text-sm space-y-1">
+          {order.items?.map(item => (
+            <p key={item.id}>{locale === 'ar' ? item.product_name_ar : item.product_name_en} {' '}
+              {locale === 'ar' ? item.variant_name_ar : item.variant_name_en} × {item.quantity} @ {formatKWD(item.unit_price)}</p>
           ))}
+          {address && <p className="text-ink-muted">{formatAddress(address, i18n.t('Blk'), i18n.t('Bldg'))}</p>}
+          {order.user_phone && <bdi>{order.user_phone}</bdi>}
         </div>
-      )}
-
-      {order.status === 'confirmed' && order.payment_status === 'paid' && !order.delivery_id && (
-        <div className="mt-3 pt-3 border-t border-border">
-          <p className="text-xs text-ink-dim mb-2 font-semibold">{i18n.t('Dispatch Delivery')}</p>
+        {pack && status === 'confirmed' && payment === 'paid' && order.upi_status !== 'refund_pending' && closed && (
           <div className="flex gap-2 items-end flex-wrap">
-            <select aria-label={i18n.t('Pickup')} value={branch} onChange={e => setBranch(e.target.value)} disabled={dispatchLoading === order.id} className="p-2 rounded border border-border bg-surface-raised">
-              {!order.delivery_branch && <option value="">{i18n.t('Default')}</option>}
-              {['fahad', 'qurain', 'bneid'].map(key => <option key={key} value={key}>{branchDisplayName(key)}</option>)}
-            </select>
-            <Button onClick={() => actions.onDispatch(order.id, branch || undefined)} disabled={dispatchLoading === order.id}>
-              {dispatchLoading === order.id ? i18n.t('Dispatching...') : i18n.t('Dispatch')}
+            <label className="text-sm flex-1 min-w-36">{i18n.t('Pickup')}
+              <select value={branch} onChange={e => setBranch(e.target.value)} disabled={busy} className="block w-full min-h-12 mt-1 p-2 rounded-sm border border-border bg-surface-raised">
+                <option value="">{i18n.t('Select branch')}</option>
+                {['fahad', 'qurain', 'bneid'].map(key => <option key={key} value={key}>{branchDisplayName(key)}</option>)}
+              </select>
+            </label>
+            <Button className="max-w-full disabled:opacity-60" onClick={() => actions.onDispatch(id, branch)} disabled={busy || !branch}>
+              {busy ? i18n.t('Booking courier...') : i18n.t('Packed, book courier')}
             </Button>
           </div>
-          {dispatchError[order.id] && <p className="text-xs text-destructive mt-1">{dispatchError[order.id]}</p>}
-        </div>
-      )}
-
-      {order.delivery_id === 'reserving' ? (
-        <p className="text-warning text-sm">{order.delivery_status === 'booking_unknown' ? i18n.t('Booking unconfirmed. Check with Armada before requesting another driver.') : i18n.t('Dispatching...')}</p>
-      ) : order.delivery_id && (
-        <div className="mt-3 pt-3 border-t border-border">
-          <p className="text-xs text-ink-dim mb-1 font-semibold">{i18n.t('Delivery Status')}:</p>
-          <div className="space-y-1">
-            <p><span className="text-ink-dim">ID:</span> {order.delivery_id}</p>
-            <p>
-              <span className="text-ink-dim">{i18n.t('Status')}:</span>{' '}
-              <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${
-                order.delivery_status === 'completed' ? 'bg-success-subtle text-success' :
-                order.delivery_status === 'failed' || order.delivery_status === 'canceled' ? 'bg-error-subtle text-destructive' :
-                order.delivery_status === 'en_route' ? 'bg-info-subtle text-info' :
-                'bg-yellow-100 text-yellow-800'
-              }`}>
-                {order.delivery_status === 'retry_unknown' ? i18n.t('Booking unconfirmed. Check with Armada before requesting another driver.')
-                  : order.delivery_status === 'retrying' || order.delivery_status === 'retry_queued' ? i18n.t('Retrying...')
-                    : deliveryLabel(order.delivery_status)}
-              </span>
-            </p>
-            <p><span className="text-ink-dim">{i18n.t('Branch')}:</span> {order.delivery_branch || '—'}</p>
-            {order.delivery_fee != null && (
-              <p><span className="text-ink-dim">{i18n.t('Fee')}:</span> {formatKWD(order.delivery_fee)}</p>
-            )}
-            {order.delivery_tracking_url && (
-              <p>
-                <span className="text-ink-dim">{i18n.t('Tracking')}:</span>{' '}
-                <a href={order.delivery_tracking_url} target="_blank" rel="noreferrer" className="text-primary underline break-all">
-                  {order.delivery_tracking_url}
-                </a>
-              </p>
-            )}
-            {['pending', 'dispatched', 'accepted', 'waiting_pack', 'retry_unknown', 'retry_queued'].includes(order.delivery_status ?? '') && (
-              <Button onClick={() => actions.onCancelDelivery(order.id)} variant="ghost" disabled={cancellingDelivery === order.id}>
-                {cancellingDelivery === order.id ? (i18n.t('Cancelling...')) : (i18n.t('Cancel Delivery'))}
-              </Button>
-            )}
-            {order.delivery_status === 'failed' && order.status === 'confirmed' && (
-              <Button onClick={() => actions.onRetryDelivery(order.id)} variant="ghost" disabled={retryingDelivery === order.id}>
-                {retryingDelivery === order.id ? (i18n.t('Retrying...')) : (i18n.t('Retry Delivery'))}
-              </Button>
-            )}
-            {dispatchError[order.id] && <p className="text-xs text-destructive mt-1">{dispatchError[order.id]}</p>}
+        )}
+        {courier === 'reserving' ? (
+          <div className="space-y-2">
+            <p>{i18n.t('Booking unconfirmed. Check with Armada before requesting another driver.')}</p>
+            {pack && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); actions.onCheck(id, code.trim()) }}>
+              <label>{i18n.t('Armada delivery code')}<Input dir="ltr" value={code} onChange={e => setCode(e.target.value)} required /></label>
+              <Button variant="secondary" disabled={busy || !code.trim()}>{i18n.t('Check booking')}</Button>
+            </form>}
           </div>
+        ) : courier && (
+          <div className="text-sm flex flex-wrap gap-3 items-center">
+            <bdi>{courier}</bdi>
+            {order.delivery_branch && <span>{branchDisplayName(order.delivery_branch)}</span>}
+            {order.delivery_fee != null && <span>{i18n.t('Fee')}: {formatKWD(order.delivery_fee)}</span>}
+            {order.delivery_tracking_url && <a href={order.delivery_tracking_url} target="_blank" rel="noreferrer" className="underline text-primary-text">{i18n.t('Tracking')}</a>}
+          </div>
+        )}
+        {dispatchError[id] && <p role="alert" className="text-sm text-destructive">{dispatchError[id]}</p>}
+        <div className="flex flex-wrap gap-4 text-sm empty:hidden [&_button]:min-h-11">
+          {pack && next && courier !== 'reserving' && (status !== 'placed' || !order.upi_status) && (
+            <Button onClick={() => actions.onAdvance(id, status)} variant="ghost">
+              {status === 'delivery_failed' ? i18n.t('Return to confirmed') : status === 'placed' ? i18n.t('Confirm') : statusLabel(next)}
+            </Button>
+          )}
+          {can('cancel_orders') && ['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && closed && (
+            <Button onClick={() => actions.onCancel(id)} variant="ghost">{i18n.t('Cancel')}</Button>
+          )}
+          {can('cancel_orders') && courier && courier !== 'reserving' && ['pending', 'dispatched', 'accepted', 'waiting_pack', 'retry_unknown', 'retry_queued'].includes(delivery ?? '') && (
+            <Button onClick={() => actions.onCancelDelivery(id)} variant="ghost" disabled={cancellingDelivery === id}>
+              {cancellingDelivery === id ? i18n.t('Cancelling...') : i18n.t('Cancel Delivery')}
+            </Button>
+          )}
+          {can('record_payments_and_refunds') && !order.upi_status && status !== 'cancelled' && payment === 'pending' && (
+            <Button onClick={() => actions.onMarkPaid(id)} variant="ghost">{i18n.t('Mark Paid')}</Button>
+          )}
         </div>
-      )}
       </section>
       <OrderHistory order={order} locale={locale} />
-    </div>
+    </article>
   )
 }
