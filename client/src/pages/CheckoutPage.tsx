@@ -101,10 +101,12 @@ function Checkout() {
   const effectiveFee = free || quote?.address !== destination ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
   const grandTotal = Math.round((Math.max(0, subtotal - discount) + effectiveFee) * 1000) / 1000
   const limit = settings?.cashOrderLimit
-  const cashReason = limit == null || !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
-    : grandTotal > limit ? i18n.t('Your total exceeds the cash limit. Please pay online.')
+  const cashLimitError = i18n.t('Your total exceeds the cash limit. Please pay online.')
+  const cashAddressError = i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
+  const cashReason = !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
+    : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
-    : !quote.kuwait_address ? i18n.t('Cash on delivery is only available for verified Kuwait addresses.') : ''
+    : !quote.kuwait_address ? cashAddressError : ''
   const disabled = paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = paying ? i18n.t('Processing...') : cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
@@ -237,7 +239,7 @@ function Checkout() {
         setQuote(null)
         setRetry(n => n + 1)
         reloadSettings()
-        setPayError(raw === 'CASH_LIMIT' ? i18n.t('Your total exceeds the cash limit. Please pay online.') : i18n.t('Cash on delivery is only available for verified Kuwait addresses.'))
+        setPayError(raw === 'CASH_LIMIT' ? cashLimitError : cashAddressError)
       } else if (raw === 'COUPON_INVALID' || raw === 'CHECKOUT_TOTAL_CHANGED') {
         setApplied(null)
         setQuote(null)
@@ -384,7 +386,7 @@ function Checkout() {
           {i18n.t('Cash on delivery')}
         </label>
         <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
-          {limit != null && limit > 0 && <p>{i18n.t('Cash limit')}: <bdi>{formatKWD(limit)}</bdi></p>}
+          {limit != null && <p>{i18n.t('Cash limit')}: <bdi>{formatKWD(limit)}</bdi></p>}
           {cashReason && <p>{cashReason}</p>}
         </div>
       </fieldset>

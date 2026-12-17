@@ -14,21 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Order cancelled"
-msgstr "Order cancelled"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Checking your order…"
-msgstr "Checking your order…"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Could not confirm your order"
-msgstr "Could not confirm your order"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -164,23 +149,23 @@ msgstr "Failed to load data"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Cash on delivery is unavailable. Please pay online."
-msgstr "Cash on delivery is unavailable. Please pay online."
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "Your total exceeds the cash limit. Please pay online."
 msgstr "Your total exceeds the cash limit. Please pay online."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Select a Kuwait delivery address to pay in cash."
-msgstr "Select a Kuwait delivery address to pay in cash."
+msgid "Cash on delivery is only available for verified Kuwait addresses."
+msgstr "Cash on delivery is only available for verified Kuwait addresses."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Cash on delivery is only available for verified Kuwait addresses."
-msgstr "Cash on delivery is only available for verified Kuwait addresses."
+msgid "Cash on delivery is unavailable. Please pay online."
+msgstr "Cash on delivery is unavailable. Please pay online."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Select a Kuwait delivery address to pay in cash."
+msgstr "Select a Kuwait delivery address to pay in cash."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -699,9 +684,30 @@ msgid "Go Home"
 msgstr "Go Home"
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/PaymentReturn.tsx
+msgid "Delivered"
+msgstr "Delivered"
+
+#. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "Order confirmed"
 msgstr "Order confirmed"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Order cancelled"
+msgstr "Order cancelled"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Checking your order…"
+msgstr "Checking your order…"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Could not confirm your order"
+msgstr "Could not confirm your order"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -712,6 +718,19 @@ msgstr "Order ID"
 #: src/pages/PaymentReturn.tsx
 msgid "Pay the driver in cash when your order arrives."
 msgstr "Pay the driver in cash when your order arrives."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Payment"
+msgstr "Payment"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/PaymentReturn.tsx
+msgid "Paid"
+msgstr "Paid"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -2377,12 +2396,6 @@ msgstr "Fulfilment"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-#: src/pages/admin/OrderHistory.tsx
-msgid "Payment"
-msgstr "Payment"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Delivery Status"
 msgstr "Delivery Status"
 
@@ -2570,11 +2583,6 @@ msgstr "Driver going to customer"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Delivered"
-msgstr "Delivered"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
 msgid "Not delivered"
 msgstr "Not delivered"
 
@@ -2617,11 +2625,6 @@ msgstr "Delivery failed"
 #: src/lib/orderLabels.ts
 msgid "Returned"
 msgstr "Returned"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Paid"
-msgstr "Paid"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts

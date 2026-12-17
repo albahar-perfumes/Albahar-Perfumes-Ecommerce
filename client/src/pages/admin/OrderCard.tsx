@@ -27,13 +27,13 @@ interface OrderCardProps {
   branch: string
   setBranch: (branch: string) => void
   dispatchLoading: number | null
-  cancellingDelivery: number | null
+  cancellingOrderId: number | null
   dispatchError: Record<number, string>
 }
 
 export function OrderCard({
   order, locale, actions, statusLabel, nextOrderStatus, branchDisplayName, branch, setBranch,
-  dispatchLoading, cancellingDelivery, dispatchError,
+  dispatchLoading, cancellingOrderId, dispatchError,
 }: OrderCardProps) {
   const { user } = useAuth()
   const [code, setCode] = useState('')
@@ -43,7 +43,7 @@ export function OrderCard({
   const pack = can('pack_and_book_courier')
   const cash = order.payment_method === 'cash_on_delivery'
   const { id, status, delivery_status: delivery, delivery_id: courier, payment_status: payment } = order
-  const busy = dispatchLoading === id || cancellingDelivery === id
+  const busy = dispatchLoading === id || cancellingOrderId === id
   const reference = order.booking_reference ?? `ALB-${id}`
   const closed = !courier || delivery === 'failed' || delivery === 'canceled'
   const next = nextOrderStatus(status)
@@ -121,11 +121,11 @@ export function OrderCard({
             </Button>
           )}
           {can('cancel_orders') && ['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying' && (
-            <Button onClick={() => actions.onCancel(id)} variant="ghost" disabled={busy || cancellingDelivery !== null}>
-              {cancellingDelivery === id ? i18n.t('Cancelling...') : i18n.t('Cancel')}
+            <Button onClick={() => actions.onCancel(id)} variant="ghost" disabled={busy || cancellingOrderId !== null}>
+              {cancellingOrderId === id ? i18n.t('Cancelling...') : i18n.t('Cancel')}
             </Button>
           )}
-          {can('record_payments_and_refunds') && !order.upi_status && status !== 'cancelled' && payment === 'pending' && (
+          {can('record_payments_and_refunds') && !cash && !order.upi_status && status !== 'cancelled' && payment === 'pending' && (
             <Button onClick={() => actions.onMarkPaid(id)} variant="ghost">{i18n.t('Mark Paid')}</Button>
           )}
         </div>

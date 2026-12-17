@@ -123,7 +123,7 @@ router.post('/checkout', async (req, res) => {
   let orderId: number | undefined
   try {
     const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId,
-      shippingFee: actualDeliveryFee ?? getSettings().deliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, cash } })
+      shippingFee: actualDeliveryFee ?? getSettings().deliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'

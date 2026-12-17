@@ -35,7 +35,8 @@ it('checks the destination and final total before confirming a guest cash order 
   assert.match(await over.text(), /CASH_LIMIT/)
   assert.equal((await limit(15.345)).status, 200)
   for (const destination of [{ ...address, city: 'Dubai' }, { ...address, area: 'Riyadh' }, { ...address, country: 'SA' },
-    { ...address, latitude: 25.2, longitude: 55.3 }, { ...address, latitude: 28.99, longitude: 46.7 }]) {
+    { ...address, latitude: 25.2, longitude: 55.3 }, { ...address, latitude: 28.99, longitude: 46.7 },
+    { ...address, area: 'Riyadh', latitude: 29.339, longitude: 48.076 }]) {
     const quote = await app.fetch('/api/delivery/estimate', { method: 'POST', body: JSON.stringify({ address: destination }) })
     assert.equal((await quote.json() as { data: { kuwait_address: boolean } }).data.kuwait_address, false)
     const rejected = await checkout({ address: destination })
@@ -69,13 +70,18 @@ it('uses the saved destination and charges the same fee, then records cash once 
   assert.equal((await checkout({ address_id: foreign.id }, customer)).status, 400)
   assert.equal((await checkout({ address_id: 1, guest_email: 'customer@test.com' })).status, 400)
   const ids: number[] = []
+  let confirmation = ''
   for (const payment_method of ['online', 'cash_on_delivery']) {
     const result = await checkout({ address_id: 1, payment_method, expected_total: 15.345 }, customer)
     assert.equal(result.status, 200)
-    ids.push((await result.json() as { data: { order_id: number } }).data.order_id)
+    const { data } = await result.json() as { data: { order_id: number; sig?: string } }
+    ids.push(data.order_id)
+    if (data.sig) confirmation = `/api/payment/status?order_id=${data.order_id}&sig=${data.sig}`
   }
   const [online, id] = ids
   assert.equal((await read(online)).shipping_fee, (await read(id)).shipping_fee)
+  const prepay = await app.fetch(`/api/admin/orders/${id}/pay`, { method: 'PATCH', headers: owner })
+  assert.equal(prepay.status, 409, 'staff cannot bypass cash collection before delivery')
   app.armada.book = () => Response.json({ code: 'CASH1', status: 'pending' })
   const pack = await app.fetch('/api/delivery/dispatch', { method: 'POST', headers: owner, body: JSON.stringify({ order_id: id, branch_key: 'fahad' }) })
   assert.equal(pack.status, 200)
@@ -89,4 +95,5 @@ it('uses the saved destination and charges the same fee, then records cash once 
     assert.deepEqual([order.status, order.payment_status], index === 0 ? ['dispatched', 'pending'] : ['delivered', 'paid'])
   }
   assert.deepEqual((await read(id)).history.filter(e => e.new_value === 'paid').map(e => e.actor), ['armada'])
+  assert.deepEqual(await (await app.fetch(confirmation)).json(), { ok: true, data: { status: 'cash_paid' } })
 })

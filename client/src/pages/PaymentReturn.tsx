@@ -26,8 +26,8 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
   const orderId = params.get('order_id') || ''
   const sig = params.get('sig') || ''
 
-  const [status, setStatus] = useState<'success' | 'cancelled' | 'pending' | 'error' | 'review' | 'unconfirmed' | 'cash_on_delivery'>(
-    ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery'].includes(initialStatus) && orderId && sig ? 'pending'
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
+    ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid'].includes(initialStatus) && orderId && sig ? 'pending'
       : initialStatus === 'cancelled' ? 'cancelled' : 'error'
   )
 
@@ -101,15 +101,18 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
     return () => clearTimeout(timer)
   }, [popupDismissed, countdown, navigate])
 
-  if (status === 'cash_on_delivery' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
-    const title = status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
+  if (status === 'cash_on_delivery' || status === 'cash_paid' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
+    const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
       : status === 'pending' ? i18n.t('Checking your order…') : i18n.t('Could not confirm your order')
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <Seo title={title} />
-        <h1 className="text-2xl font-semibold font-display mb-2" aria-live="polite">{title}</h1>
+        <h1 className="text-2xl font-semibold font-display mb-2" aria-live="polite">
+          {status === 'pending' ? <><span className="sr-only">{title}</span><span aria-hidden="true" className="block mx-auto w-48 h-8 bg-surface-raised rounded-sm" /></> : title}
+        </h1>
         <p className="mb-2">{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
         {status === 'cash_on_delivery' && <p className="text-ink-muted">{i18n.t('Pay the driver in cash when your order arrives.')}</p>}
+        {status === 'cash_paid' && <p>{i18n.t('Payment')}: {i18n.t('Paid')}</p>}
         {status === 'unconfirmed' && <Button onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button>}
         <div className="mt-4"><Link to="/products" className="inline-flex min-h-11 items-center text-primary-text underline">{i18n.t('Continue Shopping')}</Link></div>
       </div>

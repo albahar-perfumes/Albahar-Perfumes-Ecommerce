@@ -146,7 +146,7 @@ router.patch('/orders/:id/pay', requirePermission('record_payments_and_refunds')
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  if (order.payment_status !== 'pending' || order.upi_status || order.status === 'cancelled') {
+  if (order.payment_status !== 'pending' || order.upi_status || order.status === 'cancelled' || order.payment_method === 'cash_on_delivery') {
     res.status(409).json({ ok: false, error: 'Cannot record payment for this order' })
     return
   }

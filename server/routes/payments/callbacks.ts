@@ -7,12 +7,13 @@ import { orderItemsFor } from '../../lib/orders.js'
 const router = Router()
 
 function paymentStatus(orderId: number) {
-  const order = getDb().prepare('SELECT upi_status, status, payment_method FROM orders WHERE id = ?').get(orderId) as
-    { upi_status: string; status: string; payment_method: string } | undefined
+  const order = getDb().prepare('SELECT upi_status, status, payment_method, payment_status FROM orders WHERE id = ?').get(orderId) as
+    { upi_status: string; status: string; payment_method: string; payment_status: string } | undefined
   if (!order) return null
   if (order.upi_status === 'paid') return ['cancelled', 'placed'].includes(order.status) ? 'review' : 'success'
   if (order.status === 'cancelled' || ['failed', 'cancelled', 'expired', 'gateway_error'].includes(order.upi_status)) return 'cancelled'
-  return order.payment_method === 'cash_on_delivery' ? 'cash_on_delivery' : 'pending'
+  if (order.payment_method === 'cash_on_delivery') return order.payment_status === 'paid' ? 'cash_paid' : 'cash_on_delivery'
+  return 'pending'
 }
 
 router.get(['/payment/return', '/payment/cancel'], async (req, res) => {

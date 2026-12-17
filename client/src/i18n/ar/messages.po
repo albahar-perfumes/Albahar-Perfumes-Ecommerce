@@ -14,21 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Order cancelled"
-msgstr "تم إلغاء الطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Checking your order…"
-msgstr "جارٍ التحقق من طلبك…"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Could not confirm your order"
-msgstr "تعذر تأكيد طلبك"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -164,23 +149,23 @@ msgstr "فشل تحميل البيانات"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Cash on delivery is unavailable. Please pay online."
-msgstr "الدفع عند الاستلام غير متاح. يرجى الدفع إلكترونيًا."
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "Your total exceeds the cash limit. Please pay online."
 msgstr "إجمالي طلبك يتجاوز حد الدفع النقدي. يرجى الدفع إلكترونيًا."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Select a Kuwait delivery address to pay in cash."
-msgstr "اختر عنوان توصيل داخل الكويت للدفع نقدًا."
+msgid "Cash on delivery is only available for verified Kuwait addresses."
+msgstr "الدفع عند الاستلام متاح فقط للعناوين التي تأكدنا من أنها داخل الكويت."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Cash on delivery is only available for verified Kuwait addresses."
-msgstr "الدفع عند الاستلام متاح فقط للعناوين التي تأكدنا من أنها داخل الكويت."
+msgid "Cash on delivery is unavailable. Please pay online."
+msgstr "الدفع عند الاستلام غير متاح. يرجى الدفع إلكترونيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Select a Kuwait delivery address to pay in cash."
+msgstr "اختر عنوان توصيل داخل الكويت للدفع نقدًا."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -699,9 +684,30 @@ msgid "Go Home"
 msgstr "العودة للرئيسية"
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/PaymentReturn.tsx
+msgid "Delivered"
+msgstr "تم التوصيل"
+
+#. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "Order confirmed"
 msgstr "تم تأكيد الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Order cancelled"
+msgstr "تم إلغاء الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Checking your order…"
+msgstr "جارٍ التحقق من طلبك…"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Could not confirm your order"
+msgstr "تعذر تأكيد طلبك"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -712,6 +718,19 @@ msgstr "رقم الطلب"
 #: src/pages/PaymentReturn.tsx
 msgid "Pay the driver in cash when your order arrives."
 msgstr "ادفع للمندوب نقدًا عند استلام طلبك."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Payment"
+msgstr "الدفع"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/PaymentReturn.tsx
+msgid "Paid"
+msgstr "مدفوع"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -2377,12 +2396,6 @@ msgstr "حالة الطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-#: src/pages/admin/OrderHistory.tsx
-msgid "Payment"
-msgstr "الدفع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Delivery Status"
 msgstr "حالة التوصيل"
 
@@ -2570,11 +2583,6 @@ msgstr "السائق في طريقه إلى العميل"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Delivered"
-msgstr "تم التوصيل"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
 msgid "Not delivered"
 msgstr "لم يُسلّم"
 
@@ -2617,11 +2625,6 @@ msgstr "تعذّر التوصيل"
 #: src/lib/orderLabels.ts
 msgid "Returned"
 msgstr "مُرتجع"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Paid"
-msgstr "مدفوع"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts

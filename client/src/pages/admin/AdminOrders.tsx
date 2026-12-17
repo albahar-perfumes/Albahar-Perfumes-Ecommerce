@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -37,7 +37,7 @@ export function AdminOrders() {
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
   const [dispatching, setDispatching] = useState<number | null>(null)
   const [branches, setBranches] = useState<Record<number, string>>({})
-  const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
+  const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null)
   const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
   const [advanceError, setAdvanceError] = useState('')
 
@@ -137,12 +137,13 @@ export function AdminOrders() {
   }
 
   function cancelOrder(orderId: number) {
-    setCancellingDelivery(orderId)
+    setCancellingOrderId(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
     updateOrderStatus(orderId, 'cancelled').catch((e) => {
-      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Update failed') }))
+      const message = e instanceof HttpError && e.status === 502 ? e.message : i18n.t('Update failed')
+      setDispatchError(p => ({ ...p, [orderId]: message }))
     }).finally(() => {
-      setCancellingDelivery(null)
+      setCancellingOrderId(null)
       load()
     })
   }
@@ -246,7 +247,7 @@ export function AdminOrders() {
             branch={branches[order.id] ?? ''}
             setBranch={key => setBranches(previous => ({ ...previous, [order.id]: key }))}
             dispatchLoading={dispatching}
-            cancellingDelivery={cancellingDelivery}
+            cancellingOrderId={cancellingOrderId}
             dispatchError={dispatchError}
           />
         ))}

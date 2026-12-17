@@ -427,6 +427,7 @@ test('staff select a pickup branch before dispatch and can reach older orders', 
   await page.goto('/admin/orders')
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByText('Cash on delivery')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mark Paid' })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
   expect(bookings).toEqual([])
   await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()

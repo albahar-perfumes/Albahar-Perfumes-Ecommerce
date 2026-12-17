@@ -32,7 +32,7 @@ interface CreateOrderParams {
   userId: number
   items: OrderItemInput[]
   couponCode?: string
-  checkout?: { expectedTotal?: number; phone?: string; cash?: boolean }
+  checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery' }
   notes?: string
   addressId?: number
   shippingFee?: number
@@ -62,7 +62,8 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, staffId } = params
 
   let shippingAddress: string | null = null
-  const cash = params.checkout?.cash === true
+  const method = params.checkout?.method ?? 'online'
+  const cash = method === 'cash_on_delivery'
   if (addressId) {
     const addr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(addressId, userId) as Record<string, unknown> | undefined
     if (cash && (!addr || !isKuwaitAddress(addr))) throw new Error('CASH_ADDRESS')
@@ -146,7 +147,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null)
     const orderId = result.lastInsertRowid as number
-    startOrder(orderId, staffId, cash ? 'cash_on_delivery' : 'online')
+    startOrder(orderId, staffId, method)
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
