@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, getAdminProductVariants, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -11,7 +11,6 @@ import { Input } from '../../components/Input'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import { OrderCard } from './OrderCard'
-import type { AdminUser, AdminVariant, Product } from '../../lib/types'
 import { i18n } from '@lingui/core'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { AdminPagination } from '../../components/AdminPagination'
@@ -37,12 +36,13 @@ export function AdminOrders() {
     (page, signal) => getAdminOrders(page, signal, filter), i18n.t('Failed to load orders'), filter
   )
   const [showDraft, setShowDraft] = useState(false)
-  const [users, setUsers] = useState<AdminUser[]>([])
-  const [products, setProducts] = useState<Product[]>([])
+  const [options, setOptions] = useState<Awaited<ReturnType<typeof getDraftOptions>>>()
+  const { users = [], products = [], variants = [] } = options ?? {}
+  const variantOptions: Record<number, typeof variants> = {}
+  for (const variant of variants) (variantOptions[variant.product_id] ??= []).push(variant)
   const [draftUser, setDraftUser] = useState('')
   const [draftTerms, setDraftTerms] = useState('')
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
-  const [variantOptions, setVariantOptions] = useState<Record<number, AdminVariant[]>>({})
   const [draftNotes, setDraftNotes] = useState('')
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
@@ -72,33 +72,20 @@ export function AdminOrders() {
 
   function openDraftForm() {
     setShowDraft(true)
-    getDraftOptions().then(options => {
-      setUsers(options.users)
-      setProducts(options.products)
-    }).catch(() => setDraftError(i18n.t('Failed to load data')))
+    setDraftError('')
+    getDraftOptions().then(setOptions).catch(() => setDraftError(i18n.t('Failed to load data')))
   }
 
   function addDraftItem() {
     setDraftItems([...draftItems, { product_id: '', variant_id: '', quantity: '1' }])
   }
 
-  // Draft items can target a specific size. Products with a size ladder must
-  // be consumed through a size — there is no "whole product" option — so the
-  // first size is selected as soon as the ladder arrives.
+  // Products with sizes require a size on every line.
   function selectDraftProduct(idx: number, productId: string) {
     const next = [...draftItems]
     const firstVariant = variantOptions[Number(productId)]?.[0]
     next[idx] = { ...next[idx], product_id: productId, variant_id: firstVariant ? String(firstVariant.id) : '' }
     setDraftItems(next)
-    const id = Number(productId)
-    if (id && !variantOptions[id]) {
-      getAdminProductVariants(id).then((vs) => {
-        setVariantOptions((p) => ({ ...p, [id]: vs }))
-        if (vs.length > 0) {
-          setDraftItems((items) => items.map((it, i) => (i === idx && it.product_id === productId ? { ...it, variant_id: String(vs[0].id) } : it)))
-        }
-      }).catch(() => {})
-    }
   }
 
   function handleDraftSubmit() {
@@ -210,7 +197,6 @@ export function AdminOrders() {
 
       {advanceError && <p className="text-sm text-destructive mb-4">{advanceError}</p>}
 
-      <PageState loading={loading} error={error}>
       {showDraft && (
         <div className="p-4 mb-6 rounded-md border border-border space-y-3">
           <h3 className="font-semibold">{i18n.t('Create Wholesale Order')}</h3>
@@ -243,7 +229,7 @@ export function AdminOrders() {
                     next[idx] = { ...next[idx], variant_id: e.target.value }
                     setDraftItems(next)
                   }} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-1">
-                    {variantOptions[Number(item.product_id)].map((v) => (
+                    {variantOptions[Number(item.product_id)]?.map((v) => (
                       <option key={v.id} value={v.id}>{locale === 'ar' ? v.name_ar : v.name_en}</option>
                     ))}
                   </select>
@@ -257,6 +243,7 @@ export function AdminOrders() {
           <Button onClick={handleDraftSubmit}>{i18n.t('Create Order')}</Button>
         </div>
       )}
+      <PageState loading={loading} error={error}>
       <div className="space-y-3">
         {(orders || []).map((order) => (
           <OrderCard

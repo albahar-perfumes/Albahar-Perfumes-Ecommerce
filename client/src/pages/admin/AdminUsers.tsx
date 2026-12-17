@@ -46,7 +46,7 @@ export function AdminUsers() {
                   <td className="py-2">{u.name_ar}</td>
                   <td className="py-2">
                     <span className={`text-xs px-2 py-0.5 rounded ${u.role !== 'customer' ? 'bg-primary-dim/30 text-primary' : 'bg-surface text-ink-muted'}`}>
-                      {u.role !== 'customer' ? (i18n.t('Admin')) : (i18n.t('Customer'))}
+                      {u.role === 'owner' ? i18n.t('Owner') : u.role === 'staff' ? i18n.t('Staff member') : i18n.t('Customer')}
                     </span>
                   </td>
                   <td className="py-2">

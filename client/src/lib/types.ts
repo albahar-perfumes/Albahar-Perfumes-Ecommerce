@@ -1,5 +1,5 @@
 // Profiles cached before the owner migration still have the old label until sign-in.
-export function hasAdminNavigation(role: string) {
+export function hasAdminNavigation(role: User['role'] | 'admin') {
   return role === 'owner' || role === 'staff' || role === 'admin'
 }
 

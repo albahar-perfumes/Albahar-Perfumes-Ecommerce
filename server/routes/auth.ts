@@ -2,7 +2,7 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { getDb } from '../db/index.js'
-import { permissionsFor, requireAuth } from '../middleware/auth.js'
+import { permissionsFor, requireAuth, type AuthUser } from '../middleware/auth.js'
 import type { AccountRole } from '../lib/permissions.js'
 import { signToken } from '../lib/token.js'
 import { sendPasswordResetEmail } from '../lib/email.js'
@@ -129,12 +129,15 @@ router.post('/logout', (_req, res) => {
   res.json({ ok: true, data: null })
 })
 
-router.get('/me', requireAuth, (req, res) => {
-  const db = getDb()
-  const user = db
+function profile({ id, permissions }: AuthUser) {
+  const user = getDb()
     .prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?')
-    .get(req.user!.id) as SafeUser
-  res.json({ ok: true, data: { ...user, permissions: req.user!.permissions } })
+    .get(id) as SafeUser
+  return { ...user, permissions }
+}
+
+router.get('/me', requireAuth, (req, res) => {
+  res.json({ ok: true, data: profile(req.user!) })
 })
 
 router.put('/me', requireAuth, (req, res) => {
@@ -152,11 +155,6 @@ router.put('/me', requireAuth, (req, res) => {
     return
   }
   const db = getDb()
-  const user = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id) as Record<string, unknown>
-  if (!user) {
-    res.status(404).json({ ok: false, error: 'User not found' })
-    return
-  }
   const updates: string[] = []
   const values: unknown[] = []
   if (name_ar !== undefined) { updates.push('name_ar = ?'); values.push(name_ar) }
@@ -167,9 +165,12 @@ router.put('/me', requireAuth, (req, res) => {
     return
   }
   values.push(req.user!.id)
-  db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
-  const updated = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id) as SafeUser
-  res.json({ ok: true, data: { ...updated, permissions: req.user!.permissions } })
+  const result = db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
+  if (!result.changes) {
+    res.status(404).json({ ok: false, error: 'User not found' })
+    return
+  }
+  res.json({ ok: true, data: profile(req.user!) })
 })
 
 router.post('/forgot-password', (req, res) => {

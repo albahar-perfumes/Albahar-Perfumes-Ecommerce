@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import Database from 'better-sqlite3'
 import { initializeDb, setTestDb } from '../../db/index.js'
 import { seedDatabase } from '../../db/seed.js'
+import { PERMISSIONS } from '../../lib/permissions.js'
 import { createTestDb } from './helpers.js'
 
 it('migrates the configured admin to owner and grants every permission to the other admins', t => {
@@ -32,7 +33,8 @@ it('migrates the configured admin to owner and grants every permission to the ot
     { id: 3, role: 'customer', session_version: 5 },
   ])
   assert.deepEqual(db.prepare('SELECT user_id FROM addresses').all(), [{ user_id: 3 }])
-  assert.deepEqual(db.prepare('SELECT user_id, count(*) AS grants FROM staff_permissions GROUP BY user_id').all(), [{ user_id: 1, grants: 15 }])
+  assert.deepEqual(db.prepare('SELECT permission FROM staff_permissions WHERE user_id=1 ORDER BY permission').pluck().all(), [...PERMISSIONS].sort())
+  assert.equal(db.prepare('SELECT 1 FROM staff_permissions WHERE user_id != 1').get(), undefined)
   assert.throws(() => db.exec("UPDATE users SET role='owner' WHERE id=1"), /UNIQUE/)
   assert.throws(() => db.exec("UPDATE users SET role='staff' WHERE id=2"), /owner/)
   assert.throws(() => db.exec('DELETE FROM users WHERE id=2'), /owner/)

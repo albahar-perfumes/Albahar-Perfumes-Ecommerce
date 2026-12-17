@@ -54,14 +54,15 @@ export function checkedAdminRouter(router: Router) {
   return router
 }
 
-export function requirePermission(permission: Permission | ((req: Request) => Permission)): RequestHandler {
+export function requirePermission(permission: Permission | ((req: Request) => Permission), ...alternatives: Permission[]): RequestHandler {
   const check: RequestHandler = (req, res, next) => {
     if (!req.user) {
       res.status(401).json({ ok: false, error: 'Unauthorized' })
       return
     }
     const required = typeof permission === 'function' ? permission(req) : permission
-    if (!req.user.permissions.includes(required)) {
+    const { permissions } = req.user
+    if (!permissions.includes(required) && !alternatives.some(other => permissions.includes(other))) {
       res.status(403).json({ ok: false, error: 'Forbidden' })
       return
     }

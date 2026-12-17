@@ -14,6 +14,16 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Owner"
+msgstr "Owner"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Staff member"
+msgstr "Staff member"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -2189,12 +2199,6 @@ msgid "Joined"
 msgstr "Joined"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
-#: src/pages/admin/AdminUsers.tsx
-msgid "Admin"
-msgstr "Admin"
-
-#. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
 msgid "Customer"
 msgstr "Customer"
@@ -2411,6 +2415,11 @@ msgstr "All rights reserved"
 #: src/components/Header.tsx
 msgid "Clear"
 msgstr "Clear"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Admin"
+msgstr "Admin"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx

@@ -89,12 +89,26 @@ router.patch('/orders/:id/status', changeStatus, (req, res) => {
   res.json({ ok: true, data: parseOrderShipping(order) })
 })
 
-router.post('/orders/draft', requirePermission('create_manual_orders'), (req, res) => {
+const createManualOrders = requirePermission('create_manual_orders')
+router.get('/orders/draft/options', createManualOrders, (_req, res) => {
+  const db = getDb()
+  const users = db.prepare(`SELECT id, name_en, email FROM users
+    WHERE role = 'customer' AND is_wholesale = 1 ORDER BY id DESC`).all()
+  const products = db.prepare('SELECT id, name_en, wholesale_price FROM products ORDER BY id DESC').all()
+  const variants = db.prepare('SELECT id, product_id, name_ar, name_en FROM product_variants ORDER BY price, id').all()
+  res.json({ ok: true, data: { users, products, variants } })
+})
+
+router.post('/orders/draft', createManualOrders, (req, res) => {
   const db = getDb()
   const { user_id, items, payment_terms, notes } = req.body
 
   if (!user_id || !items || !Array.isArray(items) || items.length === 0) {
     res.status(400).json({ ok: false, error: 'user_id and items array required' })
+    return
+  }
+  if (!Number.isSafeInteger(user_id) || !db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'customer'").get(user_id)) {
+    res.status(400).json({ ok: false, error: 'Customer required' })
     return
   }
   if (payment_terms && !['net30', 'net60'].includes(payment_terms)) {

@@ -8,6 +8,9 @@ import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
 
 const router = Router()
 const editProducts = requirePermission('edit_products_and_stock')
+const readProducts = requirePermission('edit_products_and_stock', 'edit_wholesale_prices')
+const editFields = requirePermission(req => Object.keys(req.body ?? {}).some(key => key !== 'wholesale_price')
+  ? 'edit_products_and_stock' : 'edit_wholesale_prices')
 const checkPrices = requirePermission(req => req.body?.wholesale_price !== undefined ? 'edit_wholesale_prices' : 'edit_products_and_stock')
 
 function validateAmounts({ price, wholesale_price, stock }: Record<string, unknown>): string | null {
@@ -22,7 +25,7 @@ function validateAmounts({ price, wholesale_price, stock }: Record<string, unkno
   return null
 }
 
-router.get('/products', editProducts, async (req, res) => {
+router.get('/products', readProducts, async (req, res) => {
   const db = getDb()
   const { q } = req.query
   // Unaliased `products` table: EFFECTIVE_STOCK_SQL references products.id.
@@ -75,7 +78,7 @@ router.post('/products', editProducts, checkPrices, (req, res) => {
   }
 })
 
-router.put('/products/:id', editProducts, checkPrices, (req, res) => {
+router.put('/products/:id', editFields, checkPrices, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id))
   if (!existing) {
@@ -147,7 +150,7 @@ router.delete('/products/:id', editProducts, (req, res) => {
 
 // ---- Variant CRUD: the runtime seam for humans to override policy output ----
 
-router.get('/products/:id/variants', editProducts, (req, res) => {
+router.get('/products/:id/variants', readProducts, (req, res) => {
   const db = getDb()
   const product = db.prepare('SELECT id FROM products WHERE id = ?').get(Number(req.params.id)) as { id: number } | undefined
   if (!product) {

@@ -85,6 +85,16 @@ describe('admin', () => {
     assert.equal((await app.fetch('/api/admin/products/2', { method: 'PUT', headers, body: '{"price":1500}' })).status, 200)
   })
 
+  it('lets a wholesale editor change only the wholesale price', async () => {
+    const { token } = await app.loginAs('staff', ['edit_wholesale_prices'])
+    const headers = { Authorization: `Bearer ${token}` }
+    const edit = (body: object) => app.fetch('/api/admin/products/3', { method: 'PUT', headers, body: JSON.stringify(body) })
+    assert.equal((await edit({ wholesale_price: 900 })).status, 200)
+    assert.equal((await edit({ wholesale_price: null, stock: 1 })).status, 403)
+    assert.equal((await edit({ price: 100 })).status, 403)
+    assert.equal((await app.fetch('/api/admin/products', { headers })).status, 200)
+  })
+
   it('does not let a staff manager change the owner or revoke their sessions', async () => {
     const { token } = await app.loginAs('staff', ['manage_staff', 'edit_wholesale_prices'])
     const headers = { Authorization: `Bearer ${token}` }
@@ -93,6 +103,22 @@ describe('admin', () => {
     assert.equal((await app.fetch(`${user}/wholesale`, { method: 'PATCH', headers, body: '{"is_wholesale":true}' })).status, 403)
     assert.equal((await app.fetch(`${user}/revoke-sessions`, { method: 'POST', headers })).status, 403)
     assert.equal((await adminFetch('/api/admin/users')).status, 200)
+  })
+
+  it('offers manual orders only customer and catalogue choices without staff or editing access', async () => {
+    const { token } = await app.loginAs('staff', ['create_manual_orders'])
+    const headers = { Authorization: `Bearer ${token}` }
+    app.db.prepare('UPDATE users SET is_wholesale=1 WHERE id=?').run(customerId)
+    assert.equal((await app.fetch('/api/admin/users', { headers })).status, 403)
+    assert.equal((await app.fetch('/api/admin/products', { headers })).status, 403)
+    const result = await app.fetch('/api/admin/orders/draft/options', { headers })
+    assert.equal(result.status, 200)
+    const { data } = await result.json() as { data: { users: unknown[]; products: { id: number }[]; variants: { product_id: number }[] } }
+    assert.deepStrictEqual(data.users, [{ id: customerId, email: 'customer@test.com', name_en: 'Test Customer' }])
+    assert.ok(data.products.some(product => product.id === 1))
+    assert.equal(data.variants.filter(variant => variant.product_id === 1).length, 2)
+    const body = JSON.stringify({ user_id: 2, items: [{ product_id: 2, quantity: 1 }] })
+    assert.equal((await app.fetch('/api/admin/orders/draft', { method: 'POST', headers, body })).status, 400)
   })
 
   it('lists products with stock derived from variants when they exist', async () => {
