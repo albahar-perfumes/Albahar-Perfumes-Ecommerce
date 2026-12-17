@@ -360,7 +360,17 @@ test('staff see the courier refusal and retry cancellation on the same order', a
   await page.goto('/admin/orders')
   const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
   const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ forcedColors: 'active' })
+  await page.addStyleTag({ content: 'html {font-size:200% !important}' })
   await cancel.click()
+  await expect(confirm).toBeVisible()
+  const lines = await page.getByRole('dialog').getByRole('button').evaluateAll(buttons => buttons.map(button => {
+    const range = document.createRange()
+    range.selectNodeContents(button)
+    return range.getClientRects().length
+  }))
+  expect(lines).toEqual([1, 1])
   await confirm.click()
   await expect(page.getByRole('alert')).toHaveText('Driver already collecting')
   await cancel.click()

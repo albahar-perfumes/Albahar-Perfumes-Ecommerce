@@ -208,8 +208,8 @@ export function getAreaData(areaName: string): AreaData | undefined {
   return KUWAIT_AREAS.find((a) => a.name.toLowerCase() === areaName.toLowerCase())
 }
 
-// Checkout defaults city to Kuwait, even for a manually typed area. Check
-// the area as well, and reject coordinates that contradict a local address.
+// Checkout defaults city to Kuwait, so a manually typed address without a
+// map location also needs a recognisable local area.
 const localAreas = new Set([
   ...getAreaNames().map(name => name.toLowerCase()),
   'السالمية', 'حولي', 'سلوى', 'الجابرية', 'بيان', 'مشرف', 'السرة', 'الفيحاء', 'الشامية', 'القادسية', 'الدسمة', 'شرق',
@@ -224,7 +224,7 @@ const localAreas = new Set([
   'salam', 'السلام', 'hitteen', 'حطين', 'zahra', 'الزهراء', 'shuhada', 'الشهداء', 'siddiq', 'الصديق', 'rumaithiya', 'الرميثية',
   'shaab', 'الشعب', 'mishrif', 'anjafa', 'أنجفة', 'mahbula', 'abu halifa', 'ابو حليفة',
   'sabah al salim', 'adan', 'العدان', 'qusour', 'القصور', 'mubarak al kabir', 'messila', 'المسيلة',
-  'fnaitees', 'الفنيطيس', 'abu fatira', 'أبو فطيرة', 'abu al hasaniya', 'أبو الحصانية', 'al fintas', 'al egaila',
+  'fnaitees', 'الفنيطيس', 'abu fatira', 'أبو فطيرة', 'abu al hasaniya', 'أبو الحصانية', 'al fintas', 'al egaila', 'masayel', 'المسايل',
   'jleeb al shuyoukh', 'جليب الشيوخ', 'omariya', 'العمرية', 'rabiya', 'ishbiliya', 'إشبيلية', 'riggae', 'الرقعي',
   'sabah al nasser', 'صباح الناصر', 'firdous', 'الفردوس', 'arifjan', 'عريفجان', 'riqqa', 'الرقة', 'hadiya', 'هدية',
   'daher', 'الظهر', 'jaber al ali', 'جابر العلي', 'sabahiya', 'الصباحية', 'fahad al ahmed', 'fahahel',
@@ -257,7 +257,7 @@ export function isKuwaitAddress(address: Record<string, unknown>) {
     if (value != null && (typeof value !== 'string' || !/^(kw|kwt|kuwait|الكويت)$/i.test(value.trim()))) return false
   }
   if (typeof city !== 'string' || (!/^(kuwait|الكويت)$/i.test(city.trim()) && !localAreas.has(city.trim().toLowerCase()))) return false
-  if (typeof area !== 'string' || !localAreas.has(area.trim().toLowerCase())) return false
-  if (latitude == null && longitude == null) return true
+  if (typeof area !== 'string' || !area.trim()) return false
+  if (latitude == null && longitude == null) return localAreas.has(area.trim().toLowerCase())
   return typeof latitude === 'number' && typeof longitude === 'number' && inKuwait(latitude, longitude)
 }

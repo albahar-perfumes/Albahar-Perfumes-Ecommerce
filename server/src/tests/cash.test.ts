@@ -36,7 +36,8 @@ it('checks the destination and final total before confirming a guest cash order 
   assert.equal((await limit(15.345)).status, 200)
   for (const destination of [{ ...address, city: 'Dubai' }, { ...address, area: 'Riyadh' }, { ...address, country: 'SA' },
     { ...address, latitude: 25.2, longitude: 55.3 }, { ...address, latitude: 28.99, longitude: 46.7 },
-    { ...address, area: 'Riyadh', latitude: 29.339, longitude: 48.076 }]) {
+    { ...address, city: 'Riyadh', latitude: 29.339, longitude: 48.076 },
+    { ...address, country_code: 'SA', latitude: 29.339, longitude: 48.076 }]) {
     const quote = await app.fetch('/api/delivery/estimate', { method: 'POST', body: JSON.stringify({ address: destination }) })
     assert.equal((await quote.json() as { data: { kuwait_address: boolean } }).data.kuwait_address, false)
     const rejected = await checkout({ address: destination })
@@ -96,4 +97,20 @@ it('uses the saved destination and charges the same fee, then records cash once 
   }
   assert.deepEqual((await read(id)).history.filter(e => e.new_value === 'paid').map(e => e.actor), ['armada'])
   assert.deepEqual(await (await app.fetch(confirmation)).json(), { ok: true, data: { status: 'cash_paid' } })
+})
+
+it('quotes and books a Kuwait map location even when the district spelling is missing from the area list', async () => {
+  const location = { latitude: 29.2392, longitude: 48.0778 }
+  for (const area of ['Masayel', 'المسايل', 'Al Masayel Block 2']) {
+    const destination = { ...address, ...location, area, building: '42' }
+    const quote = await app.fetch('/api/delivery/estimate', { method: 'POST', body: JSON.stringify({ address: destination }) })
+    assert.equal((await quote.json() as { data: { kuwait_address: boolean } }).data.kuwait_address, true)
+    const result = await checkout({ address: destination })
+    assert.equal(result.status, 200)
+    const { data } = await result.json() as { data: { order_id: number } }
+    app.armada.book = () => Response.json({ code: `D${data.order_id}`, status: 'pending' })
+    const pack = await app.fetch('/api/delivery/dispatch', { method: 'POST', headers: owner, body: JSON.stringify({ order_id: data.order_id, branch_key: 'fahad' }) })
+    assert.equal(pack.status, 200)
+    assert.partialDeepStrictEqual(app.armada.bookings.at(-1), { destination_format: 'location_format', destination: { ...location, first_line: `${area}, 1, 3, 42` } })
+  }
 })

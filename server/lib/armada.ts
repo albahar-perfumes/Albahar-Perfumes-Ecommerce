@@ -98,7 +98,10 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
     return { error: 'Pickup branch is not configured' }
   }
 
-  const hasKuwaitAddress = params.address.area && params.address.block && params.address.street
+  // A map pin can qualify a cash order even when the district name isn't in
+  // our catalogue. Send that same location rather than geocoding the name.
+  const cashLocation = params.paymentType === 'cash' && params.address.latitude != null && params.address.longitude != null
+  const hasKuwaitAddress = !cashLocation && params.address.area && params.address.block && params.address.street
 
   const destination = hasKuwaitAddress
     ? {
@@ -114,7 +117,7 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
         contact_phone: params.customerPhone,
         latitude: params.address.latitude || 29.3759,
         longitude: params.address.longitude || 47.9774,
-        first_line: [params.address.area, params.address.street].filter(Boolean).join(', '),
+        first_line: [params.address.area, params.address.block, params.address.street, params.address.building].filter(Boolean).join(', '),
       }
 
   const bodyObj: Record<string, unknown> = {
