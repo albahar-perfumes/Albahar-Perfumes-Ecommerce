@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
 import { createHmac } from 'node:crypto'
-import { createFullTestApp, getLastUpayChargeBody, type TestApp } from '../helpers.js'
+import { createFullTestApp, getLastUpayChargeBody, paymentFake, type TestApp } from '../helpers.js'
 
 // Mirrors signOrderId in routes/payments/core.ts. Importing that module here
 // would load it before createFullTestApp sets the uPayments env vars it reads.
@@ -60,10 +60,26 @@ describe('payment', () => {
     const { json } = await customerCheckout()
     assert.strictEqual(variantStock(), before - 1)
 
-    const ret = await paymentReturn(`order_id=${json.data.order_id}&sig=${signOrderId(json.data.order_id)}&result=FAILED`)
+    const ret = await paymentReturn(`order_id=${json.data.order_id}&sig=${signOrderId(json.data.order_id)}&result=FAILED&track_id=failed`)
     assert.match(ret.headers.get('location') ?? '', /status=cancelled/)
     assert.deepStrictEqual(orderRow(json.data.order_id), { status: 'cancelled', upi_status: 'failed' })
     assert.strictEqual(variantStock(), before)
+  })
+
+  it('keeps stock reserved for processing payments until a terminal result arrives', async () => {
+    const { json } = await customerCheckout()
+    const id = json.data.order_id
+    const reserved = variantStock()
+    const ret = await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&result=PENDING&track_id=processing`)
+    assert.match(ret.headers.get('location') ?? '', /status=pending/)
+    assert.strictEqual(orderRow(id).upi_status, 'pending')
+    assert.strictEqual(variantStock(), reserved)
+    const session = await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}`)
+    assert.match(session.headers.get('location') ?? '', /status=pending/)
+    assert.strictEqual(variantStock(), reserved, 'an unused sandbox payment link reports NOT CAPTURED')
+    paymentFake.captured = true
+    const status = await app.fetch(`/api/payment/status?order_id=${id}&sig=${signOrderId(id)}`)
+    assert.deepStrictEqual(await status.json(), { ok: true, data: { status: 'success' } })
   })
 
   it('rejects a return callback with a forged signature', async () => {
@@ -73,30 +89,190 @@ describe('payment', () => {
     assert.strictEqual(orderRow(json.data.order_id).upi_status, 'pending')
   })
 
-  it('confirms a webhook-reported capture only after the status API agrees', async () => {
-    const { json } = await customerCheckout()
-    // uPayments posts webhooks form-urlencoded, not JSON.
-    const res = await app.fetch('/api/payment/webhook', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ requested_order_id: String(json.data.order_id), track_id: 'track_webhook', result: 'CAPTURED' }).toString(),
+  for (const type of ['application/x-www-form-urlencoded', 'application/json']) {
+    it(`confirms a capture via ${type} after the status API agrees`, async () => {
+      const { json } = await checkout({ items: [{ product_id: 2, quantity: 1 }], address_id: 1 })
+      const event = { requested_order_id: String(json.data.order_id), track_id: 'track_webhook', result: 'CAPTURED' }
+      const res = await app.fetch('/api/payment/webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': type },
+        body: type === 'application/json' ? JSON.stringify(event) : new URLSearchParams(event).toString(),
+      })
+      assert.strictEqual(res.status, 200)
+      // The webhook answers immediately and confirms in the background.
+      for (let i = 0; i < 50 && orderRow(json.data.order_id).upi_status !== 'paid'; i++) {
+        await new Promise((r) => setTimeout(r, 10))
+      }
+      assert.strictEqual(orderRow(json.data.order_id).upi_status, 'paid')
     })
-    assert.strictEqual(res.status, 200)
-    // The webhook answers immediately and confirms in the background.
-    for (let i = 0; i < 50 && orderRow(json.data.order_id).upi_status !== 'paid'; i++) {
-      await new Promise((r) => setTimeout(r, 10))
-    }
-    assert.strictEqual(orderRow(json.data.order_id).upi_status, 'paid')
-  })
+  }
 
   it('accepts guest checkout with an email and inline address', async () => {
     const { res, json } = await checkout({
       items: [{ product_id: 1, variant_id: 1, quantity: 1 }],
       guest_email: 'guest@test.com',
-      address: { street: 'Salem Al-Mubarak St', city: 'Kuwait', area: 'Salmiya', block: '10', building: 'Bldg 5' },
+      address: { street: 'Salem Al-Mubarak St', city: 'Kuwait', area: 'Salmiya', block: '10', building: 'Bldg 5', floor: '4', apartment: '42' },
     }, null)
     assert.strictEqual(res.status, 200, JSON.stringify(json))
     assert.ok(json.data.order_id > 0)
+    const order = app.db.prepare('SELECT shipping_address FROM orders WHERE id = ?').get(json.data.order_id) as { shipping_address: string }
+    const address = JSON.parse(order.shipping_address)
+    assert.deepStrictEqual([address.floor, address.apartment], ['4', '42'])
+  })
+
+  it('restores stock once when the customer cancels and the gateway sends a cancellation later', async () => {
+    const before = variantStock()
+    const { json } = await customerCheckout()
+    const id = json.data.order_id
+    const cancel = await app.fetch(`/api/orders/${id}/cancel`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } })
+    assert.strictEqual(cancel.status, 200)
+    await app.fetch(`/api/payment/cancel?order_id=${id}&sig=${signOrderId(id)}`, { redirect: 'manual' })
+    assert.strictEqual(variantStock(), before)
+    const status = await app.fetch(`/api/payment/status?order_id=${id}&sig=${signOrderId(id)}`)
+    assert.deepStrictEqual(await status.json(), { ok: true, data: { status: 'cancelled' } })
+    for (let i = 0; i < 2; i++) {
+      const late = await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=late`)
+      assert.match(late.headers.get('location') ?? '', /status=review/)
+    }
+    assert.deepStrictEqual(orderRow(id), { status: 'cancelled', upi_status: 'paid' })
+    assert.strictEqual(variantStock(), before)
+    assert.strictEqual(app.db.prepare('SELECT * FROM webhook_errors WHERE order_id = ?').all(id).length, 1)
+  })
+
+  const plainCheckout = () => checkout({ items: [{ product_id: 2, quantity: 1 }], address_id: 1 })
+
+  it('recovers legacy card attempts and refund IDs through the saved checkout session', async () => {
+    const id = Number(app.db.prepare(`INSERT INTO orders (user_id,total,status,upi_status,upi_session_id,upi_track_id)
+      VALUES (1,12,'pending','pending','legacy-session','old-track')`).run().lastInsertRowid)
+    const original = globalThis.fetch
+    const reads: string[] = []
+    const transaction = {
+      result: 'CAPTURED', merchant_requested_order_id: String(id), currency_type: 'KWD', total_price: '12.000',
+      session_id: 'rotated', track_id: 'card-track', payment_id: 'card-payment', refund_order_id: 'card-refund',
+    }
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/get-payment-status')) {
+        reads.push(new URL(String(url)).search)
+        return Response.json({ status: true, data: { transaction } })
+      }
+      if (String(url).endsWith('/create-refund')) {
+        assert.equal(JSON.parse(String(init?.body)).orderId, 'card-refund')
+        return Response.json({ status: true, data: { refundOrderId: 'request' } })
+      }
+      return original(url, init)
+    }
+    try {
+      await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=untrusted`)
+      assert.equal(orderRow(id).upi_status, 'paid')
+      assert.deepEqual(app.db.prepare('SELECT upi_track_id FROM orders WHERE id=?').get(id), { upi_track_id: 'card-track' })
+      app.db.prepare('UPDATE orders SET upi_refund_order_id=NULL WHERE id=?').run(id)
+      const { refundOrder } = await import('../../../routes/payments/core.js')
+      assert.equal((await refundOrder(id, 1)).ok, true)
+      assert.deepEqual(reads, ['?session_id=legacy-session', '?session_id=legacy-session'])
+    } finally { globalThis.fetch = original }
+  })
+
+  it('accepts a rotated gateway session only for the exact checkout reference and amount', async () => {
+    const { json } = await plainCheckout()
+    const id = json.data.order_id
+    const charge = getLastUpayChargeBody() as { reference: { id: string }; order: { amount: number } }
+    const original = globalThis.fetch
+    const transaction = {
+      merchant_requested_order_id: String(id), reference: 'other-charge', session_id: 'gateway-session-after-card-selection',
+      track_id: 'card-track', total_price: charge.order.amount.toFixed(3), currency_type: 'KWD', result: 'CAPTURED',
+      payment_id: 'qa-paid', refund_order_id: 'qa-refund',
+    }
+    globalThis.fetch = async (url, init) => String(url).includes('/get-payment-status')
+      ? Response.json({ status: true, data: { transaction } }) : original(url, init)
+    const verify = () => paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=card-track`)
+    try {
+      await verify()
+      assert.equal(orderRow(id).upi_status, 'pending')
+      transaction.reference = charge.reference.id
+      transaction.total_price = '0.001'
+      await verify()
+      assert.equal(orderRow(id).upi_status, 'pending')
+      transaction.total_price = charge.order.amount.toFixed(3)
+      await verify()
+      assert.equal(orderRow(id).upi_status, 'paid')
+    } finally { globalThis.fetch = original }
+  })
+
+  it('uses the delivery phone for this purchase and allows a paid review after shipment', async () => {
+    app.db.prepare("UPDATE users SET phone = '+96550000001' WHERE id = 1").run()
+    const { json } = await checkout({ items: [{ product_id: 2, quantity: 1 }], address_id: 1, phone: '50000002' })
+    const id = json.data.order_id
+    const charge = getLastUpayChargeBody() as { customer: { mobile: string } }
+    assert.equal(charge.customer.mobile, '+96550000002')
+    assert.deepEqual(app.db.prepare('SELECT phone FROM users WHERE id=1').get(), { phone: '+96550000001' })
+    app.db.prepare("UPDATE orders SET status='shipped', upi_status='paid' WHERE id=?").run(id)
+    const res = await app.fetch('/api/reviews/guest', { method: 'POST', body: JSON.stringify({ order_id: id, sig: signOrderId(id), product_id: 2, rating: 5 }) })
+    assert.equal(res.status, 201)
+  })
+
+  it('does not open a payment link after the coupon is exhausted or the price changes', async () => {
+    const previousCharge = getLastUpayChargeBody()
+    const body = { items: [{ product_id: 2, quantity: 1 }], address_id: 1 }
+    for (const extra of [{ coupon_code: 'EXHAUSTED' }, { expected_total: 100 }]) {
+      const { res } = await checkout({ ...body, ...extra })
+      assert.strictEqual(res.status, 400)
+      assert.strictEqual(getLastUpayChargeBody(), previousCharge)
+    }
+  })
+
+  it('prevents admin confirmation before payment and releases stock once on terminal ERROR', async () => {
+    const { json } = await plainCheckout()
+    const id = json.data.order_id
+    const admin = await app.loginAs('admin')
+    const result = await app.fetch(`/api/admin/orders/${id}/status`, { method: 'PATCH', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ status: 'confirmed' }) })
+    assert.strictEqual(result.status, 400)
+    await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=terminal`)
+    assert.deepStrictEqual(orderRow(id), { status: 'cancelled', upi_status: 'failed' })
+  })
+
+  it('bounds provider inquiries during repeated browser polling', async () => {
+    const { json } = await plainCheckout()
+    const id = json.data.order_id
+    const before = paymentFake.reads
+    for (let n = 0; n < 3; n++) await app.fetch(`/api/payment/status?order_id=${id}&sig=${signOrderId(id)}`)
+    assert.strictEqual(paymentFake.reads - before, 1)
+  })
+
+  it('only submits a refund once across concurrent requests and lost responses', async () => {
+    const admin = await app.loginAs('admin')
+    const post = (id: number) => app.fetch('/api/payment/refund', { method: 'POST', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ order_id: id, amount: 10 }) })
+    const insert = app.db.prepare(`INSERT INTO orders (user_id, total, status, upi_status, upi_refund_order_id) VALUES (1, 10, 'delivered', 'paid', 'fake-refund')`)
+    const id = Number(insert.run().lastInsertRowid)
+    const original = globalThis.fetch
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    let started!: () => void
+    const ready = new Promise<void>(resolve => { started = resolve })
+    let calls = 0
+    let lost = false
+    globalThis.fetch = async (input, init) => {
+      if (!String(input).endsWith('/create-refund')) return original(input, init)
+      calls++
+      if (lost) throw new Error('Lost response')
+      started()
+      if (calls === 1) await held
+      return Response.json({ status: true, data: { refundOrderId: 'test', refundArn: '123' } })
+    }
+    try {
+      const first = post(id)
+      await Promise.race([ready, first.then(() => assert.fail('No refund request'))])
+      const second = await post(id)
+      release()
+      assert.equal((await first).status, 200)
+      assert.ok(!second.ok)
+      assert.equal(calls, 1)
+      assert.equal(app.db.prepare('SELECT * FROM refund_audit WHERE order_id=?').all(id).length, 1)
+      lost = true
+      const other = Number(insert.run().lastInsertRowid)
+      assert.ok(!(await post(other)).ok)
+      assert.ok(!(await post(other)).ok)
+      assert.equal(calls, 2)
+    } finally { release(); globalThis.fetch = original }
   })
 
   it('refuses refunds from customers', async () => {

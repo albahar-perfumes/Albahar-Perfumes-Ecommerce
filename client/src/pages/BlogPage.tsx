@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
@@ -14,19 +14,17 @@ export function BlogPage() {
   const [posts, setPosts] = useState<BlogPost[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const abortedRef = useRef(false)
 
   useEffect(() => {
-    abortedRef.current = false
-    setLoading(true)
-    getBlogPosts().then((d) => {
-      if (!abortedRef.current) setPosts(d)
+    const ac = new AbortController()
+    getBlogPosts(ac.signal).then((d) => {
+      if (!ac.signal.aborted) setPosts(d)
     }).catch(() => {
-      if (!abortedRef.current) setError(i18n.t('Failed to load posts'))
+      if (!ac.signal.aborted) setError(i18n.t('Failed to load posts'))
     }).finally(() => {
-      if (!abortedRef.current) setLoading(false)
+      if (!ac.signal.aborted) setLoading(false)
     })
-    return () => { abortedRef.current = true }
+    return () => ac.abort()
   }, [])
 
   return (

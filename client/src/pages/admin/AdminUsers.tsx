@@ -4,11 +4,12 @@ import { Seo } from '../../components/Seo'
 import { PageState } from '../../components/PageState'
 import type { AdminUser } from '../../lib/types'
 import { i18n } from '@lingui/core'
-import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { useAdminPage } from '../../hooks/useAdminFetch'
+import { AdminPagination } from '../../components/AdminPagination'
 
 export function AdminUsers() {
   useLingui()
-  const { data: users, loading, error, reload: load } = useAdminFetch<AdminUser[]>(getAdminUsers, [], i18n.t('Failed to load users'))
+  const { data: users, loading, error, reload: load, pagination } = useAdminPage(getAdminUsers, i18n.t('Failed to load users'))
 
   function toggleWholesale(u: AdminUser) {
     updateUserWholesale(u.id, !u.is_wholesale).then(load).catch(console.error)
@@ -64,6 +65,7 @@ export function AdminUsers() {
           </table>
         </div>
       </PageState>
+      <AdminPagination {...pagination} />
     </div>
   )
 }

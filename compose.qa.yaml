@@ -1,0 +1,81 @@
+name: albahar-isolated-qa
+services:
+  web:
+    image: nginx:alpine
+    ports: ['127.0.0.1:15386:80']
+    networks: [default, loopback]
+    depends_on:
+      app: { condition: service_healthy, restart: true }
+    configs:
+      - source: local-proxy
+        target: /etc/nginx/conf.d/default.conf
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1/api/health']
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: 'false'
+      ES_JAVA_OPTS: '-Xms256m -Xmx256m'
+      ingest.geoip.downloader.enabled: 'false'
+      cluster.routing.allocation.disk.threshold_enabled: 'false'
+    healthcheck:
+      test: ['CMD-SHELL', "curl -fsS http://localhost:9200/_cluster/health | grep -qE 'green|yellow'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  app:
+    build:
+      context: .
+      args:
+        VITE_DELIVERY_FEE: '3'
+        VITE_SITE_URL: https://albaharperfumes.invalid
+    environment:
+      NODE_ENV: production
+      TOKEN_SECRET: synthetic-disposable-store-qa-only-abcdef
+      ALLOWED_ORIGIN: http://127.0.0.1:15386
+      DATABASE_PATH: /app/data/db/store.db
+      SERVER_URL: https://albaharperfumes.invalid
+      SITE_URL: https://albaharperfumes.invalid
+      DELIVERY_FEE: '3'
+      UPAYMENTS_ENVIRONMENT: sandbox
+      UPAYMENTS_API_KEY: synthetic-disabled
+      UPAY_API_BASE: http://127.0.0.1:1
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      PORT: '3001'
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    volumes:
+      - qa-data:/app/data/db
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://127.0.0.1:3001/api/health']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+volumes:
+  qa-data:
+networks:
+  loopback: {}
+  default:
+    internal: true
+configs:
+  local-proxy:
+    content: |
+      # WebKit otherwise upgrades local HTTP asset URLs to HTTPS.
+      map $$upstream_http_content_security_policy $$qa_policy {
+        default $$upstream_http_content_security_policy;
+        "~^(.*);upgrade-insecure-requests$$" $$1;
+      }
+      server {
+        listen 80;
+        location / {
+          proxy_pass http://app:3001;
+          proxy_hide_header Content-Security-Policy;
+          add_header Content-Security-Policy $$qa_policy always;
+          proxy_set_header Host $$http_host;
+          proxy_set_header X-Forwarded-For $$remote_addr;
+        }
+      }

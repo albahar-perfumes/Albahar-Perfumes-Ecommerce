@@ -146,7 +146,7 @@ router.put('/me', requireAuth, (req, res) => {
     res.status(422).json({ ok: false, error: 'English name must be a string (max 100 chars)' })
     return
   }
-  if (phone !== undefined && (typeof phone !== 'string' || phone.length > 30 || !/^\+?\d{6,15}$/.test(phone.replace(/[\s-]/g, '')))) {
+  if (phone !== undefined && phone !== '' && (typeof phone !== 'string' || phone.length > 30 || !/^\+?\d{6,15}$/.test(phone.replace(/[\s-]/g, '')))) {
     res.status(422).json({ ok: false, error: 'Invalid phone number format' })
     return
   }
@@ -160,7 +160,7 @@ router.put('/me', requireAuth, (req, res) => {
   const values: unknown[] = []
   if (name_ar !== undefined) { updates.push('name_ar = ?'); values.push(name_ar) }
   if (name_en !== undefined) { updates.push('name_en = ?'); values.push(name_en) }
-  if (phone !== undefined) { updates.push('phone = ?'); values.push(phone.replace(/[\s-]/g, '')) }
+  if (phone !== undefined) { updates.push('phone = ?'); values.push(phone.replace(/[\s-]/g, '') || null) }
   if (updates.length === 0) {
     res.status(400).json({ ok: false, error: 'No fields to update' })
     return
@@ -186,7 +186,9 @@ router.post('/forgot-password', (req, res) => {
   const token = randomBytes(32).toString('hex')
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
   db.prepare('INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, ?, ?)').run(user.id, token, expiresAt)
-  void sendPasswordResetEmail(email, token, user.name_en)
+  void sendPasswordResetEmail(email, token, user.name_en).then(sent => {
+    if (!sent) console.error('Password reset email was not accepted for delivery', { userId: user.id })
+  })
   res.json({ ok: true, data: { message: 'If that email exists, a reset link has been sent.' } })
 })
 

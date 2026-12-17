@@ -29,20 +29,18 @@ export function HomePage() {
   function loadProducts() {
     const ac = new AbortController()
     abortRef.current = ac
-    const currentAc = ac
-    Promise.allSettled([
-      getCategories(ac.signal).then(setCategories),
-      getFeaturedProducts(ac.signal).then(setAllFeatured),
-    ]).then((results) => {
-      if (currentAc !== abortRef.current) return
-      const failedCount = results.filter((r) => r.status === 'rejected').length
-      if (failedCount === results.length) setFetchError(true)
-    }).catch((e) => {
-      if (currentAc !== abortRef.current) return
-      console.error('Home fetch failed', e)
-      setFetchError(true)
-    }).finally(() => setLoading(false))
-    return () => ac.abort()
+    Promise.all([
+      getCategories(ac.signal),
+      getFeaturedProducts(ac.signal),
+    ]).then(([categories, products]) => {
+      if (ac.signal.aborted) return
+      setCategories(categories)
+      setAllFeatured(products)
+    }).catch(() => {
+      if (!ac.signal.aborted) setFetchError(true)
+    }).finally(() => {
+      if (!ac.signal.aborted) setLoading(false)
+    })
   }
 
   useEffect(() => {
@@ -50,10 +48,15 @@ export function HomePage() {
     return () => abortRef.current?.abort()
   }, [])
 
-  function featuredByCategory(slug: string): Product[] {
-    const cat = categories.find((c) => c.slug === slug)
-    if (!cat) return []
-    return allFeatured.filter((p) => p.category_id === cat.id)
+  function featuredSections(entries: [string, string][]) {
+    return entries.map(([slug, title]) => {
+      const category = categories.find(c => c.slug === slug)
+      const products = category ? allFeatured.filter(p => p.category_id === category.id) : []
+      return { slug, title, products }
+    }).filter(section => loading || section.products.length).map(({ slug, title, products }, index) => (
+      // Keep each visible slot in place even when an earlier category is empty.
+      <ProductSection key={index} title={title} products={products} linkTo={`/products?category_slug=${slug}`} loading={loading} />
+    ))
   }
 
   const heroBase = `${locale === 'ar' ? 'hero-ar' : 'hero-en'}-${isDark ? 'dark' : 'light'}`
@@ -94,53 +97,28 @@ export function HomePage() {
       {fetchError && (
         <div className="max-w-7xl mx-auto px-4 pt-8 text-center">
           <p className="text-ink-dim mb-3">{i18n.t('Failed to load products')}</p>
-          <button onClick={() => loadProducts()} className="text-primary hover:underline text-sm">{i18n.t('Retry')}</button>
+          <button onClick={() => { setFetchError(false); setLoading(true); loadProducts() }} className="text-primary-text hover:underline text-sm">{i18n.t('Retry')}</button>
         </div>
       )}
 
-      <ProductSection
-        title={i18n.t('Perfumes')}
-        products={featuredByCategory('perfumes')}
-        linkTo="/products?category_slug=perfumes"
-        loading={loading}
-      />
-
-      <ProductSection
-        title={i18n.t('Natural Oud Oils')}
-        products={featuredByCategory('oud-oils')}
-        linkTo="/products?category_slug=oud-oils"
-        loading={loading}
-      />
+      {featuredSections([
+        ['perfumes', i18n.t('Perfumes')],
+        ['oud-oils', i18n.t('Natural Oud Oils')],
+      ])}
 
       <Banner
         src="/imgs/hero-banner.png"
         alt={i18n.t('{brand} banner', { brand: ALBAHAR_BRAND })}
         to="/products?category_slug=incense"
-        priority
         webpSrcSet="/imgs/hero-banner-480w.webp 480w, /imgs/hero-banner-800w.webp 800w, /imgs/hero-banner-1200w.webp 1200w, /imgs/hero-banner-1600w.webp 1600w, /imgs/hero-banner.webp 3366w"
         sizes="100vw"
       />
 
-      <ProductSection
-        title={i18n.t('Incense')}
-        products={featuredByCategory('incense')}
-        linkTo="/products?category_slug=incense"
-        loading={loading}
-      />
-
-      <ProductSection
-        title={i18n.t('Perfume Oils')}
-        products={featuredByCategory('perfume-oils')}
-        linkTo="/products?category_slug=perfume-oils"
-        loading={loading}
-      />
-
-      <ProductSection
-        title={i18n.t('Musk Oils')}
-        products={featuredByCategory('musk-oils')}
-        linkTo="/products?category_slug=musk-oils"
-        loading={loading}
-      />
+      {featuredSections([
+        ['incense', i18n.t('Incense')],
+        ['perfume-oils', i18n.t('Perfume Oils')],
+        ['musk-oils', i18n.t('Musk Oils')],
+      ])}
 
       <ServicesSection />
       <WhyChooseUs />

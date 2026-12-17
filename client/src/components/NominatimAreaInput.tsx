@@ -29,61 +29,58 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
   const [predictions, setPredictions] = useState<PlacePrediction[]>([])
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
-  const [typedValue, setTypedValue] = useState(area)
   const abortRef = useRef<AbortController | null>(null)
-  const timerRef = useRef(0)
   const containerRef = useRef<HTMLDivElement>(null)
+  const inputId = searchPrefix === undefined ? 'checkout-area' : 'checkout-street'
+
+  function dismiss() {
+    abortRef.current?.abort()
+    setLoading(false)
+    setPredictions([])
+    setActiveIndex(-1)
+  }
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setPredictions([])
+        dismiss()
       }
     }
     document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
+    return () => { document.removeEventListener('mousedown', handleClick); abortRef.current?.abort() }
   }, [])
 
-  useEffect(() => {
-    setTypedValue(area)
-  }, [area])
-
-  const effectiveValue = searchPrefix ? (typedValue && typedValue !== area ? typedValue : area) : (typedValue || area)
-
-  useEffect(() => {
-    const q = searchPrefix ? `${searchPrefix} ${typedValue}`.trim() : typedValue.trim()
-    if (q.length < 2 || (searchPrefix && typedValue.trim().length < 2)) { setPredictions([]); return }
+  async function search() {
+    const q = [searchPrefix, area].filter(Boolean).join(' ').trim()
+    if (q.length < 2 || !area.trim() || loading) return
+    dismiss()
+    const controller = new AbortController()
+    abortRef.current = controller
     setLoading(true)
-    clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(async () => {
-      if (abortRef.current) abortRef.current.abort()
-      const controller = new AbortController()
-      abortRef.current = controller
-      try {
-        const res = await fetch(`/api/places/autocomplete?input=${encodeURIComponent(q)}&lang=${locale}`, { signal: controller.signal })
-        const json = await res.json() as { ok: boolean; data: PlacePrediction[] }
-        setPredictions(json.ok ? json.data : [])
-        setActiveIndex(-1)
-      } catch {}
-      setLoading(false)
-    }, 300)
-    return () => clearTimeout(timerRef.current)
-  }, [typedValue, searchPrefix])
+    try {
+      const res = await fetch(`/api/places/search?input=${encodeURIComponent(q)}&lang=${locale}`, { signal: controller.signal })
+      const json = await res.json() as { ok: boolean; data: PlacePrediction[] }
+      if (!controller.signal.aborted) setPredictions(json.ok ? json.data : [])
+    } catch {
+      if (!controller.signal.aborted) setPredictions([])
+    } finally {
+      if (!controller.signal.aborted) setLoading(false)
+    }
+  }
 
   function selectPlace(p: PlacePrediction) {
     const addr = p.address || {}
-    const part = (i: number) => p.description.split(',').map(s => s.trim())[i] || ''
     const latitude = p.lat ? Number(p.lat) : undefined
     const longitude = p.lon ? Number(p.lon) : undefined
     onPlaceSelected({
-      area: addr.suburb || addr.neighbourhood || addr.city_district || addr.city || addr.town || addr.county || part(1) || typedValue,
-      block: addr.house_number || block,
+      area: addr.suburb || addr.neighbourhood || addr.city_district || searchPrefix || addr.city || addr.town || addr.county || (searchPrefix === undefined ? area : ''),
+      block,
       street: addr.road || addr.pedestrian || street,
-      building: addr.building || building,
+      building: addr.house_number || addr.building || building,
       latitude: Number.isFinite(latitude) ? latitude : undefined,
       longitude: Number.isFinite(longitude) ? longitude : undefined,
     })
-    setPredictions([])
+    dismiss()
   }
 
   function subText(p: PlacePrediction): string {
@@ -92,16 +89,16 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
     return parts.length > 0 ? parts.join(', ') : p.description
   }
 
-  const displayValue = searchPrefix && effectiveValue.startsWith(searchPrefix + ' ') ? effectiveValue.slice(searchPrefix.length + 1) : effectiveValue
-
   return (
     <div className="relative" ref={containerRef}>
-      <label className="text-sm text-ink-dim mb-1 block">{label || i18n.t('Area *')}</label>
+      <label htmlFor={inputId} className="text-sm text-ink-dim mb-1 block">{label || i18n.t('Area *')}</label>
+      <div className="relative">
       <input
+        id={inputId}
         type="text"
-        value={displayValue}
+        value={area}
         onChange={(e) => {
-          setTypedValue(e.target.value)
+          dismiss()
           onAreaChange(e.target.value)
         }}
         onKeyDown={(e) => {
@@ -110,15 +107,17 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
           else if (e.key === 'Enter' && activeIndex >= 0 && predictions[activeIndex]) {
             e.preventDefault()
             selectPlace(predictions[activeIndex])
-          } else if (e.key === 'Escape') setPredictions([])
+          } else if (e.key === 'Enter') { e.preventDefault(); void search() }
+          else if (e.key === 'Escape') dismiss()
         }}
         placeholder={placeholder || i18n.t('Search area (e.g. Salmiya)...')}
-        className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
+        className="w-full border border-border rounded-sm ps-[14px] pe-11 py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
         autoComplete="off"
       />
-      {loading && (
-        <span className="absolute right-3 top-[30px] text-xs text-ink-dim pointer-events-none">{i18n.t('...')}</span>
-      )}
+      <button type="button" className="absolute end-0 inset-y-0 w-11 grid place-items-center" onClick={search} disabled={loading || !area.trim()} aria-label={`${i18n.t('Search...')} ${label || i18n.t('Area *')}`}>
+        {loading ? i18n.t('...') : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>}
+      </button>
+      </div>
       {predictions.length > 0 && (
         <ul className="absolute z-50 left-0 right-0 top-full mt-1 bg-surface border border-border rounded-md shadow-lg max-h-52 overflow-y-auto">
           {predictions.map((p, i) => (

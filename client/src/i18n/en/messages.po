@@ -109,6 +109,7 @@ msgid "Increase quantity"
 msgstr "Increase quantity"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/CartPage.tsx
 msgid "Remove"
 msgstr "Remove"
@@ -137,6 +138,14 @@ msgstr "Continue Shopping"
 #: src/pages/CheckoutPage.tsx
 msgid "Checkout"
 msgstr "Checkout"
+
+#. js-lingui-explicit-id
+#: src/hooks/useAdminFetch.ts
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Failed to load data"
+msgstr "Failed to load data"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -202,6 +211,19 @@ msgstr "Payment gateway unreachable"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "The total changed. Review your cart and delivery fee before paying."
+msgstr "The total changed. Review your cart and delivery fee before paying."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/HomePage.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load products"
+msgstr "Failed to load products"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
 msgstr "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
 
@@ -230,6 +252,12 @@ msgstr "Browse products"
 #: src/pages/CheckoutPage.tsx
 msgid "Qty"
 msgstr "Qty"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/HomePage.tsx
+msgid "Retry"
+msgstr "Retry"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -279,11 +307,6 @@ msgstr "Processing..."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Continue"
-msgstr "Continue"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "Pay"
 msgstr "Pay"
 
@@ -320,6 +343,7 @@ msgstr "Failed to send message"
 #: src/components/Footer.tsx
 #: src/components/Header.tsx
 #: src/pages/ContactPage.tsx
+#: src/pages/PaymentReturn.tsx
 msgid "Contact Us"
 msgstr "Contact Us"
 
@@ -468,19 +492,6 @@ msgid "Shop Now"
 msgstr "Shop Now"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/HomePage.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Failed to load products"
-msgstr "Failed to load products"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Retry"
-msgstr "Retry"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
 msgid "Perfumes"
 msgstr "Perfumes"
@@ -496,13 +507,11 @@ msgid "{brand} banner"
 msgstr "{brand} banner"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
 msgid "Incense"
 msgstr "Incense"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
 msgid "Perfume Oils"
 msgstr "Perfume Oils"
@@ -655,13 +664,33 @@ msgstr "Confirming Your Payment"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
+msgid "Payment received for a closed order"
+msgstr "Payment received for a closed order"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment not yet confirmed"
+msgstr "Payment not yet confirmed"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
 msgid "Confirming your payment…"
 msgstr "Confirming your payment…"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
-msgid "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
-msgstr "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
+msgid "This page will update when we receive confirmation."
+msgstr "This page will update when we receive confirmation."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Please contact us with your order number before paying again."
+msgstr "Please contact us with your order number before paying again."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Check payment status"
+msgstr "Check payment status"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -821,6 +850,7 @@ msgid "Filters"
 msgstr "Filters"
 
 #. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
 #: src/pages/ProductsPage.tsx
 msgid "Search..."
 msgstr "Search..."
@@ -889,7 +919,6 @@ msgid "Clear All"
 msgstr "Clear All"
 
 #. js-lingui-explicit-id
-#: src/components/ProductSection.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "No products found"
@@ -1055,6 +1084,18 @@ msgid "Building"
 msgstr "Building"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Floor (optional)"
+msgstr "Floor (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Apartment (optional)"
+msgstr "Apartment (optional)"
+
+#. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "Update"
 msgstr "Update"
@@ -1076,6 +1117,7 @@ msgid "Address"
 msgstr "Address"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Default"
 msgstr "Default"
@@ -1149,6 +1191,7 @@ msgstr "Cancel this order?"
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
 #: src/components/ReviewPopup.tsx
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "Loading..."
@@ -1525,8 +1568,8 @@ msgstr "Percentage"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-msgid "Fixed (fils)"
-msgstr "Fixed (fils)"
+msgid "Fixed (KWD)"
+msgstr "Fixed (KWD)"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1535,8 +1578,8 @@ msgstr "Value"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-msgid "Min order (fils)"
-msgstr "Min order (fils)"
+msgid "Min order (KWD)"
+msgstr "Min order (KWD)"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1865,6 +1908,11 @@ msgstr "Failed to load variants"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Enter non-negative prices and whole stock quantities."
+msgstr "Enter non-negative prices and whole stock quantities."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Variant name (EN) and SKU are required"
 msgstr "Variant name (EN) and SKU are required"
 
@@ -2041,16 +2089,19 @@ msgid "Delete this product?"
 msgstr "Delete this product?"
 
 #. js-lingui-explicit-id
+#: src/components/AdminPagination.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Previous"
 msgstr "Previous"
 
 #. js-lingui-explicit-id
+#: src/components/AdminPagination.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Page {page} of {total}"
 msgstr "Page {page} of {total}"
 
 #. js-lingui-explicit-id
+#: src/components/AdminPagination.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Next"
 msgstr "Next"
@@ -2150,6 +2201,11 @@ msgstr "Customer"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Payment received. Review this order for a refund."
+msgstr "Payment received. Review this order for a refund."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Paid"
 msgstr "Paid"
 
@@ -2197,11 +2253,6 @@ msgstr "Pickup"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Change"
-msgstr "Change"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Dispatching..."
 msgstr "Dispatching..."
 
@@ -2212,8 +2263,8 @@ msgstr "Dispatch"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Branch code"
-msgstr "Branch code"
+msgid "Booking unconfirmed. Check with Armada before requesting another driver."
+msgstr "Booking unconfirmed. Check with Armada before requesting another driver."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2224,6 +2275,11 @@ msgstr "Delivery Status"
 #: src/pages/admin/OrderCard.tsx
 msgid "Status"
 msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Retrying..."
+msgstr "Retrying..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2246,14 +2302,14 @@ msgid "Cancelling..."
 msgstr "Cancelling..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Retrying..."
-msgstr "Retrying..."
+#: src/lib/formatAddress.ts
+msgid "Floor"
+msgstr "Floor"
 
 #. js-lingui-explicit-id
-#: src/hooks/useAdminFetch.ts
-msgid "Failed to load data"
-msgstr "Failed to load data"
+#: src/lib/formatAddress.ts
+msgid "Apartment"
+msgstr "Apartment"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2277,28 +2333,18 @@ msgstr "Building / House No. (optional)"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Floor (optional)"
-msgstr "Floor (optional)"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Apartment (optional)"
-msgstr "Apartment (optional)"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "Save Address"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Street"
-msgstr "Street"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 msgid "No saved addresses. Add one using the button above."
 msgstr "No saved addresses. Add one using the button above."
+
+#. js-lingui-explicit-id
+#: src/components/BackToTop.tsx
+msgid "Back to top"
+msgstr "Back to top"
 
 #. js-lingui-explicit-id
 #: src/components/CouponInput.tsx
@@ -2362,37 +2408,6 @@ msgid "All rights reserved"
 msgstr "All rights reserved"
 
 #. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Search your address..."
-msgstr "Search your address..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Searching..."
-msgstr "Searching..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-#: src/components/NominatimAreaInput.tsx
-msgid "OpenStreetMap"
-msgstr "OpenStreetMap"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Oud Oil"
-msgstr "Oud Oil"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Musk"
-msgstr "Musk"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Flower Oils"
-msgstr "Flower Oils"
-
-#. js-lingui-explicit-id
 #: src/components/Header.tsx
 msgid "Clear"
 msgstr "Clear"
@@ -2451,6 +2466,11 @@ msgstr "Search area (e.g. Salmiya)..."
 #: src/components/NominatimAreaInput.tsx
 msgid "..."
 msgstr "..."
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "OpenStreetMap"
+msgstr "OpenStreetMap"
 
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
@@ -2602,6 +2622,11 @@ msgid "Skip"
 msgstr "Skip"
 
 #. js-lingui-explicit-id
+#: src/components/SearchSuggestions.tsx
+msgid "Searching..."
+msgstr "Searching..."
+
+#. js-lingui-explicit-id
 #: src/components/ServicesSection.tsx
 msgid "Perfume compliance services banner"
 msgstr "Perfume compliance services banner"
@@ -2687,6 +2712,61 @@ msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#~ msgid "Fixed (fils)"
+#~ msgstr "Fixed (fils)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#~ msgid "Min order (fils)"
+#~ msgstr "Min order (fils)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Change"
+#~ msgstr "Change"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Branch code"
+#~ msgstr "Branch code"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+#~ msgid "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
+#~ msgstr "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#~ msgid "Continue"
+#~ msgstr "Continue"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Street"
+#~ msgstr "Street"
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+#~ msgid "Search your address..."
+#~ msgstr "Search your address..."
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Oud Oil"
+#~ msgstr "Oud Oil"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Musk"
+#~ msgstr "Musk"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Flower Oils"
+#~ msgstr "Flower Oils"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 #~ msgid "Whole product"
 #~ msgstr "Whole product"
@@ -2735,16 +2815,6 @@ msgstr "Why Choose {brand}?"
 #: src/components/AddressSelector.tsx
 #~ msgid "Building / House No."
 #~ msgstr "Building / House No."
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-#~ msgid "Floor"
-#~ msgstr "Floor"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-#~ msgid "Apartment"
-#~ msgstr "Apartment"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx

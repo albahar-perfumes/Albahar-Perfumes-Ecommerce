@@ -18,6 +18,21 @@ describe('admin', () => {
   const adminFetch = (path: string, init: RequestInit = {}) =>
     app.fetch(path, { ...init, headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` } })
 
+  it('averages only revenue orders and reports a filtered order count', async () => {
+    app.db.exec(`INSERT INTO orders (user_id, total, status) VALUES (1, 12.345, 'shipped'), (1, 1, 'cancelled'), (1, 2, 'pending')`)
+    const stats = await (await adminFetch('/api/admin/stats')).json() as { data: { averageOrderValue: number } }
+    const orders = await (await adminFetch('/api/admin/orders?status=shipped')).json() as { total: number }
+    assert.equal(stats.data.averageOrderValue, 12.345)
+    assert.equal(orders.total, 1)
+  })
+
+  it('counts only matching products, even beyond the last page of search results', async () => {
+    const res = await adminFetch('/api/admin/products?q=Musk&page=2&limit=1')
+    const result = await res.json() as { data: unknown[]; total: number }
+    assert.strictEqual(result.total, 1)
+    assert.deepStrictEqual(result.data, [])
+  })
+
   it('rejects customers from admin routes', async () => {
     const { token } = await app.loginAs('customer')
     const res = await app.fetch('/api/admin/stats', { headers: { 'Authorization': `Bearer ${token}` } })
@@ -30,6 +45,19 @@ describe('admin', () => {
     assert.strictEqual(p1.effective_stock, 8, 'variant products show the sum of their sizes')
     const p2 = json.data.find((p: any) => p.id === 2)
     assert.strictEqual(p2.effective_stock, 5, 'products without variants fall back to products.stock')
+  })
+
+  it('rejects invalid price and stock changes without changing the product', async () => {
+    const read = () => app.db.prepare('SELECT price, wholesale_price, stock FROM products WHERE id=2').get()
+    const before = read()
+    for (const invalid of [{ price: -1 }, { stock: -2 }, { stock: 1.5 }, { wholesale_price: -1 }, { price: null }, { stock: '3' }]) {
+      const res = await adminFetch('/api/admin/products/2', { method: 'PUT', body: JSON.stringify(invalid) })
+      assert.equal(res.status, 400, JSON.stringify(invalid))
+      assert.deepEqual(read(), before)
+    }
+    const overflow = await adminFetch('/api/admin/products/2', { method: 'PUT', body: '{"price":1e400}' })
+    assert.equal(overflow.status, 400)
+    assert.deepEqual(read(), before)
   })
 
   it('rejects stock writes on variant-bearing products (sealed whole-product ledger)', async () => {

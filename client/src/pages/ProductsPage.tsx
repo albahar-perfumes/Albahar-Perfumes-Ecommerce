@@ -9,7 +9,7 @@ import { Input } from '../components/Input'
 import { Button } from '../components/Button'
 import { Seo } from '../components/Seo'
 import { PageState } from '../components/PageState'
-import { useSuggestions, SearchSuggestionsDropdown } from '../components/SearchSuggestions'
+import { SearchSuggestionsDropdown } from '../components/SearchSuggestions'
 import { i18n } from '@lingui/core'
 
 const PAGE_SIZE = 12
@@ -20,14 +20,15 @@ const PAGE_SIZE = 12
 const productsCache = new Map<string, Product[]>()
 
 // Builds the /products API query string from the page's filter params.
-function productsQuery(searchParams: URLSearchParams): string {
+function productsQuery(searchParams: URLSearchParams, displayCount: number): string {
   const params = new URLSearchParams()
   for (const key of ['q', 'category', 'category_slug', 'sort', 'min_price', 'max_price'] as const) {
     const value = searchParams.get(key)
     if (value) params.set(key, value)
   }
   if (searchParams.get('in_stock') === '1') params.set('in_stock', '1')
-  params.set('limit', '200')
+  // Keep an extra product so the list knows when to offer Load More.
+  params.set('limit', String(Math.ceil((displayCount + 1) / 100) * 100))
   return params.toString()
 }
 
@@ -35,22 +36,23 @@ export function ProductsPage() {
   useLingui()
   const { locale } = useLocale()
   const [searchParams, setSearchParams] = useSearchParams()
-  const apiQuery = productsQuery(searchParams)
+  const show = Number(searchParams.get('show'))
+  const displayCount = Number.isSafeInteger(show) && show >= PAGE_SIZE ? show : PAGE_SIZE
+  const apiQuery = productsQuery(searchParams, displayCount)
   const [products, setProducts] = useState<Product[]>(() => productsCache.get(apiQuery) ?? [])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(() => !productsCache.has(apiQuery))
   const [error, setError] = useState('')
   const [categoryError, setCategoryError] = useState('')
-  const [query, setQuery] = useState(searchParams.get('q') || '')
-  const { suggestions, loading: suggestLoading, clear: clearSuggestions } = useSuggestions(query)
+  const q = searchParams.get('q') || ''
+  const [draft, setDraft] = useState({ committed: q, value: q })
+  const query = draft.committed === q ? draft.value : q
+  if (draft.committed !== q) setDraft({ committed: q, value: q })
   const productsSearchRef = useRef<HTMLInputElement>(null)
   const [queryFocused, setQueryFocused] = useState(false)
   const blurTimer = useRef(0)
   const [showFilters, setShowFilters] = useState(false)
-  // Lives in the URL (?show=) so "Load More" progress survives browser back.
-  const displayCount = Math.max(PAGE_SIZE, Number(searchParams.get('show')) || PAGE_SIZE)
 
-  const q = searchParams.get('q') || ''
   const category = searchParams.get('category') || ''
   const categorySlug = searchParams.get('category_slug') || ''
   const sort = searchParams.get('sort') || ''
@@ -82,6 +84,7 @@ export function ProductsPage() {
     else setLoading(true)
     setError('')
     getProducts(apiQuery, ac.signal).then((r) => {
+      if (ac.signal.aborted) return
       const list = r ?? []
       productsCache.set(apiQuery, list)
       setProducts(list)
@@ -115,12 +118,13 @@ export function ProductsPage() {
 
   function clearAllFilters() {
     setSearchParams(new URLSearchParams())
-    setQuery('')
+    setDraft({ committed: '', value: '' })
   }
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault()
-    updateFilter('q', query)
+    setQueryFocused(false)
+    updateFilter('q', query.trim())
   }
 
   const hasActiveFilters = q || category || categorySlug || sort || inStock || minPrice || maxPrice
@@ -155,17 +159,19 @@ export function ProductsPage() {
               <label htmlFor="products-search">
                 <span className="sr-only">{i18n.t('Search...')}</span>
                 <Input
+                  key={q}
                   ref={productsSearchRef}
                   id="products-search"
+                  autoComplete="off"
                   type="text"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => { setDraft({ committed: q, value: e.target.value }); setQueryFocused(true) }}
                   onFocus={() => { clearTimeout(blurTimer.current); setQueryFocused(true) }}
                   onBlur={() => { blurTimer.current = setTimeout(() => setQueryFocused(false), 200) }}
                   placeholder={i18n.t('Search...')}
                 />
               </label>
-              <SearchSuggestionsDropdown suggestions={suggestions} loading={suggestLoading} visible={queryFocused && query.length >= 2} locale={locale} onSelect={() => { clearSuggestions(); setQueryFocused(false); updateFilter('q', query) }} anchorRef={productsSearchRef} />
+              {queryFocused && <SearchSuggestionsDropdown query={query} locale={locale} onSelect={() => setQueryFocused(false)} anchorRef={productsSearchRef} />}
             </div>
           </form>
 
@@ -276,8 +282,8 @@ export function ProductsPage() {
           ) : (
             <PageState error={error} empty={products.length === 0} emptyMessage={i18n.t('No products found')}>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
-              {(products ?? []).slice(0, displayCount).map((product) => (
-                <ProductCard key={product.id} product={product} />
+              {(products ?? []).slice(0, displayCount).map((product, index) => (
+                <ProductCard key={product.id} product={product} priority={index < 2} heading="h2" />
               ))}
             </div>
             {displayCount < products.length && (

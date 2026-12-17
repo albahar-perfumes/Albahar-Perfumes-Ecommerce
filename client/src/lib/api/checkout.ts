@@ -15,9 +15,12 @@ export function validateCoupon(code: string, cartTotal?: number) {
 export function initiatePayment(data: {
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>
   coupon_code?: string
+  expected_total?: number
   notes?: string
   address_id?: number
-  address?: { label?: string; street: string; city: string; area: string; block?: string; building?: string; latitude?: number; longitude?: number }
+  address?: { label?: string; street: string; city: string; area: string; block?: string; building?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number }
+  guest_email?: string
+  guest_name?: string
   phone?: string
 }) {
   return fetchApi<{ url: string | null; order_id: number }>('/checkout', { method: 'POST', body: JSON.stringify(data) })
@@ -25,7 +28,7 @@ export function initiatePayment(data: {
 
 export function getPaymentStatus(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
-  return fetchApi<{ status: 'success' | 'pending' | 'cancelled' }>(`/payment/status?${params}`)
+  return fetchApi<{ status: 'success' | 'pending' | 'cancelled' | 'review' }>(`/payment/status?${params}`)
 }
 
 export function createReview(data: { product_id: number; rating: number; comment?: string }) {

@@ -1,9 +1,13 @@
+import { i18n } from '@lingui/core'
+
 interface AddressLike {
   street?: string | null
   city?: string | null
   area?: string | null
   block?: string | null
   building?: string | null
+  floor?: string | null
+  apartment?: string | null
 }
 
 export function formatAddress(a: AddressLike, blkLabel = 'Blk', bldgLabel = 'Bldg'): string {
@@ -13,5 +17,7 @@ export function formatAddress(a: AddressLike, blkLabel = 'Blk', bldgLabel = 'Bld
   if (a.area) parts.push(a.area)
   if (a.block) parts.push(`${blkLabel} ${a.block}`)
   if (a.building) parts.push(`${bldgLabel} ${a.building}`)
+  if (a.floor) parts.push(`${i18n.t('Floor')} ${a.floor}`)
+  if (a.apartment) parts.push(`${i18n.t('Apartment')} ${a.apartment}`)
   return parts.join(', ')
 }

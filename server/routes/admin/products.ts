@@ -1,11 +1,23 @@
 import { Router } from 'express'
 import { getDb } from '../../db/index.js'
-import { sanitizeSearchQuery } from '../../lib/search.js'
-import { searchProducts, indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
+import { productSearchFilter } from '../../lib/search.js'
+import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
 import { logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
 
 const router = Router()
+
+function validateAmounts({ price, wholesale_price, stock }: Record<string, unknown>): string | null {
+  for (const value of [price, wholesale_price === null ? undefined : wholesale_price]) {
+    if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+      return 'Prices must be non-negative numbers'
+    }
+  }
+  if (stock !== undefined && (typeof stock !== 'number' || !Number.isSafeInteger(stock) || stock < 0)) {
+    return 'Stock must be a non-negative whole number'
+  }
+  return null
+}
 
 router.get('/products', async (req, res) => {
   const db = getDb()
@@ -15,28 +27,13 @@ router.get('/products', async (req, res) => {
     ${EFFECTIVE_STOCK_SQL} AS effective_stock,
     EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id) AS has_variants
     FROM products LEFT JOIN categories c ON c.id = products.category_id`
-  const params: unknown[] = []
-  if (q) {
-    const sanitized = sanitizeSearchQuery(q as string)
-    if (sanitized) {
-      const ids = await searchProducts(sanitized)
-      if (ids !== null) {
-        if (ids.length > 0) {
-          const placeholders = ids.map(() => '?').join(',')
-          sql += ` WHERE products.id IN (${placeholders})`
-          params.push(...ids)
-        } else {
-          sql += ' WHERE 1=0'
-        }
-      }
-    }
-  }
+  const filter = q ? await productSearchFilter(String(q)) : { sql: '1', params: [] }
+  sql += ` WHERE ${filter.sql}`
   sql += ' ORDER BY products.id DESC LIMIT ? OFFSET ?'
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
-  params.push(limit, (page - 1) * limit)
-  const products = db.prepare(sql).all(...params)
-  const countRow = db.prepare('SELECT COUNT(*) as total FROM products').get() as { total: number }
+  const products = db.prepare(sql).all(...filter.params, limit, (page - 1) * limit)
+  const countRow = db.prepare(`SELECT COUNT(*) as total FROM products WHERE ${filter.sql}`).get(...filter.params) as { total: number }
   res.json({ ok: true, data: products, total: countRow.total, page, limit })
 })
 
@@ -47,12 +44,9 @@ router.post('/products', (req, res) => {
     res.status(400).json({ ok: false, error: 'sku, name_ar, name_en required' })
     return
   }
-  if (typeof price === 'number' && price < 0) {
-    res.status(400).json({ ok: false, error: 'Price cannot be negative' })
-    return
-  }
-  if (typeof stock === 'number' && stock < 0) {
-    res.status(400).json({ ok: false, error: 'Stock cannot be negative' })
+  const invalid = validateAmounts(req.body)
+  if (invalid) {
+    res.status(400).json({ ok: false, error: invalid })
     return
   }
   const slug = bodySlug || name_en.toLowerCase()
@@ -86,6 +80,11 @@ router.put('/products/:id', (req, res) => {
     return
   }
   const body = req.body
+  const invalid = validateAmounts(body)
+  if (invalid) {
+    res.status(400).json({ ok: false, error: invalid })
+    return
+  }
 
   // The whole-product ledger is sealed: a product with a size ladder cannot
   // consume or be written to through products.stock — sizes own it.
@@ -135,7 +134,7 @@ router.delete('/products/:id', (req, res) => {
     unindexProduct(id)
     res.json({ ok: true, data: null })
   } catch (e: unknown) {
-    if (e && typeof e === 'object' && 'code' in e && (e as Record<string, unknown>).code === 'SQLITE_CONSTRAINT') {
+    if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       res.status(409).json({ ok: false, error: 'Cannot delete product — it has order history' })
     } else {
       throw e
@@ -163,9 +162,7 @@ function validateVariantInput(body: Record<string, unknown>, { partial = false }
   if (!partial || body.name_ar !== undefined) {
     if (typeof body.name_ar !== 'string' || !body.name_ar.trim()) return 'name_ar required'
   }
-  if (body.price !== undefined && body.price !== null && (typeof body.price !== 'number' || body.price < 0)) return 'price must be a non-negative number'
-  if (body.stock !== undefined && (typeof body.stock !== 'number' || body.stock < 0 || !Number.isInteger(body.stock))) return 'stock must be a non-negative integer'
-  return null
+  return validateAmounts({ price: body.price ?? undefined, stock: body.stock })
 }
 
 router.post('/products/:id/variants', (req, res) => {
@@ -194,7 +191,7 @@ router.post('/products/:id/variants', (req, res) => {
     indexProduct(product)
     res.status(201).json({ ok: true, data: db.prepare('SELECT * FROM product_variants WHERE id = ?').get(result.lastInsertRowid) })
   } catch (e: unknown) {
-    if (e && typeof e === 'object' && 'code' in e && (e as Record<string, unknown>).code === 'SQLITE_CONSTRAINT') {
+    if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_UNIQUE') {
       res.status(409).json({ ok: false, error: 'Duplicate variant SKU' })
     } else {
       throw e
@@ -243,7 +240,7 @@ router.delete('/variants/:id', (req, res) => {
   try {
     db.prepare('DELETE FROM product_variants WHERE id = ?').run(existing.id)
   } catch (e: unknown) {
-    if (e && typeof e === 'object' && 'code' in e && (e as Record<string, unknown>).code === 'SQLITE_CONSTRAINT') {
+    if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       res.status(409).json({ ok: false, error: 'Cannot delete variant — it has order history' })
       return
     }

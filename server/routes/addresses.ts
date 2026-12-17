@@ -39,7 +39,7 @@ router.post('/', requireAuth, (req, res) => {
 
 router.put('/:id', requireAuth, (req, res) => {
   const db = getDb()
-  const existing = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(Number(req.params.id), req.user!.id)
+  const existing = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(Number(req.params.id), req.user!.id) as Record<string, unknown> | undefined
   if (!existing) {
     res.status(404).json({ ok: false, error: 'Address not found' })
     return
@@ -54,20 +54,22 @@ router.put('/:id', requireAuth, (req, res) => {
     if (is_default) {
       db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
     }
-    const newIsDefault = is_default !== undefined ? (is_default ? 1 : 0) : (existing as Record<string, unknown>).is_default
+    const newIsDefault = is_default !== undefined ? (is_default ? 1 : 0) : existing.is_default
+    const moved = ['city', 'street', 'area', 'block', 'building'].some(key =>
+      req.body[key] != null && req.body[key] !== (existing[key] ?? ''))
     db.prepare(
       'UPDATE addresses SET label = ?, street = ?, city = ?, area = ?, block = ?, building = ?, floor = ?, apartment = ?, latitude = ?, longitude = ?, is_default = ? WHERE id = ? AND user_id = ?'
     ).run(
-      label ?? (existing as Record<string, unknown>).label,
-      street ?? (existing as Record<string, unknown>).street,
-      city ?? (existing as Record<string, unknown>).city,
-      area ?? (existing as Record<string, unknown>).area,
-      block ?? (existing as Record<string, unknown>).block,
-      building ?? (existing as Record<string, unknown>).building,
-      floor ?? (existing as Record<string, unknown>).floor,
-      apartment ?? (existing as Record<string, unknown>).apartment,
-      hasCoords ? latitude : (existing as Record<string, unknown>).latitude,
-      hasCoords ? longitude : (existing as Record<string, unknown>).longitude,
+      label ?? existing.label,
+      street ?? existing.street,
+      city ?? existing.city,
+      area ?? existing.area,
+      block ?? existing.block,
+      building ?? existing.building,
+      floor ?? existing.floor,
+      apartment ?? existing.apartment,
+      hasCoords ? latitude : moved ? null : existing.latitude,
+      hasCoords ? longitude : moved ? null : existing.longitude,
       newIsDefault,
       Number(req.params.id),
       req.user!.id,

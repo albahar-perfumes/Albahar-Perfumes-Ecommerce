@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
@@ -12,24 +12,25 @@ import type { BlogPost } from '../lib/types'
 export function BlogPostPage() {
   useLingui()
   const { slug } = useParams()
+  return slug ? <Article key={slug} slug={slug} /> : <PageState empty emptyMessage={i18n.t('Post not found')} />
+}
+
+function Article({ slug }: { slug: string }) {
   const { locale } = useLocale()
   const [post, setPost] = useState<BlogPost | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const abortedRef = useRef(false)
 
   useEffect(() => {
-    if (!slug) return
-    abortedRef.current = false
-    setLoading(true)
-    getBlogPost(slug).then((d) => {
-      if (!abortedRef.current) setPost(d)
+    const ac = new AbortController()
+    getBlogPost(slug, ac.signal).then((d) => {
+      if (!ac.signal.aborted) setPost(d)
     }).catch(() => {
-      if (!abortedRef.current) setError(i18n.t('Post not found'))
+      if (!ac.signal.aborted) setError(i18n.t('Post not found'))
     }).finally(() => {
-      if (!abortedRef.current) setLoading(false)
+      if (!ac.signal.aborted) setLoading(false)
     })
-    return () => { abortedRef.current = true }
+    return () => ac.abort()
   }, [slug])
 
   if (loading) return <PageState loading />

@@ -1,4 +1,4 @@
-import { fetchApi } from './core'
+import { fetchApi, fetchPage } from './core'
 import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
 export function getAdminProductVariants(productId: number, signal?: AbortSignal) {
@@ -36,9 +36,8 @@ export async function getAdminProductsWithTotal(q?: string, page?: number, limit
   if (page) params.set('page', String(page))
   if (limit) params.set('limit', String(limit))
   const qs = params.toString() ? `?${params}` : ''
-  const res = await fetch(`/api/admin/products${qs}`, { signal })
-  const body = await res.json()
-  return { products: body.data as Product[], total: body.total as number, page: body.page as number, limit: body.limit as number }
+  const { data, ...pagination } = await fetchPage<Product>(`/admin/products${qs}`, signal)
+  return { products: data, ...pagination }
 }
 
 export function createAdminProduct(data: Partial<Product>, signal?: AbortSignal) {
@@ -53,12 +52,12 @@ export function deleteAdminProduct(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/products/${id}`, { method: 'DELETE' }, signal)
 }
 
-export function getAdminOrders(status?: string, q?: string, signal?: AbortSignal) {
-  const params = new URLSearchParams()
+export function getAdminOrders(page: number, signal: AbortSignal, status?: string, q?: string) {
+  const params = new URLSearchParams({ page: String(page) })
   if (status && status !== 'all') params.set('status', status)
   if (q) params.set('q', q)
   const qs = params.toString() ? `?${params}` : ''
-  return fetchApi<AdminOrder[]>(`/admin/orders${qs}`, undefined, signal)
+  return fetchPage<AdminOrder>(`/admin/orders${qs}`, signal)
 }
 
 export function getAdminOrder(id: number) {
@@ -69,8 +68,8 @@ export function updateOrderStatus(id: number, status: string, signal?: AbortSign
   return fetchApi<Order>(`/admin/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, signal)
 }
 
-export function getAdminCoupons(signal?: AbortSignal) {
-  return fetchApi<Coupon[]>('/admin/coupons', undefined, signal)
+export function getAdminCoupons(page: number, signal: AbortSignal) {
+  return fetchPage<Coupon>(`/admin/coupons?page=${page}`, signal)
 }
 
 export function createAdminCoupon(data: Partial<Coupon>, signal?: AbortSignal) {
@@ -85,8 +84,23 @@ export function deleteAdminCoupon(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/coupons/${id}`, { method: 'DELETE' }, signal)
 }
 
-export function getAdminUsers(signal?: AbortSignal) {
-  return fetchApi<AdminUser[]>('/admin/users', undefined, signal)
+export function getAdminUsers(page: number, signal: AbortSignal) {
+  return fetchPage<AdminUser>(`/admin/users?page=${page}`, signal)
+}
+
+// The draft editor offers every wholesale customer and product, not just page one.
+async function draftOptions<T>(resource: 'products' | 'users') {
+  const items: T[] = []
+  for (let page = 1; ; page++) {
+    const { data, total } = await fetchPage<T>(`/admin/${resource}?page=${page}&limit=100`)
+    items.push(...data)
+    if (!data.length || items.length >= total) return items
+  }
+}
+
+export async function getDraftOptions() {
+  const [users, products] = await Promise.all([draftOptions<AdminUser>('users'), draftOptions<Product>('products')])
+  return { users: users.filter(user => user.is_wholesale), products }
 }
 
 export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: AbortSignal) {
@@ -101,8 +115,8 @@ export function markOrderPaid(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/orders/${id}/pay`, { method: 'PATCH' }, signal)
 }
 
-export function getAdminReviews(signal?: AbortSignal) {
-  return fetchApi<AdminReview[]>('/admin/reviews', undefined, signal)
+export function getAdminReviews(page: number, signal: AbortSignal) {
+  return fetchPage<AdminReview>(`/admin/reviews?page=${page}`, signal)
 }
 
 export function deleteAdminReview(id: number, signal?: AbortSignal) {

@@ -10,15 +10,20 @@ LOG_FILE="$BACKUP_DIR/backup.log"
 
 # ── Init ────────────────────────────────────────────────────────
 mkdir -p "$BACKUP_DIR"
-TIMESTAMP=$(date +%Y%m%d-%H%M)
-BACKUP_FILE="$BACKUP_DIR/store-$TIMESTAMP.db"
+TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+# Keep incomplete files outside the rotation and sync pattern. Publish with
+# a hard link so concurrent runs cannot overwrite an existing restore point.
+TEMP_FILE=$(mktemp "$BACKUP_DIR/.store-$TIMESTAMP-XXXXXXXX")
+trap 'rm -f -- "$TEMP_FILE"' EXIT
+BACKUP_FILE="$BACKUP_DIR/${TEMP_FILE##*/.}.db"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE"; }
 
 # ── Step 1: Backup the live database ────────────────────────────
 log "Starting backup: $BACKUP_FILE"
 
-if sqlite3 "$DB_PATH" ".backup '$BACKUP_FILE'"; then
+if sqlite3 "$DB_PATH" ".backup '$TEMP_FILE'" && [[ -s "$TEMP_FILE" ]]; then
+  ln -- "$TEMP_FILE" "$BACKUP_FILE"
   SIZE=$(stat -c%s "$BACKUP_FILE" 2>/dev/null || stat -f%z "$BACKUP_FILE" 2>/dev/null || echo 0)
   log "Backup created: $BACKUP_FILE ($SIZE bytes)"
 else

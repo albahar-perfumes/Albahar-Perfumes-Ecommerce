@@ -5,9 +5,7 @@ export function useLocalStorage<T>(key: string, initialValue: T | (() => T), syn
     try {
       const jsonValue = localStorage.getItem(key)
       if (jsonValue != null) return JSON.parse(jsonValue) as T
-    } catch {
-      localStorage.removeItem(key)
-    }
+    } catch { /* Missing access or invalid JSON: use the in-memory default. */ }
     return typeof initialValue === 'function' ? (initialValue as () => T)() : initialValue
   })
 

@@ -45,17 +45,17 @@ beforeEach(() => {
 describe('buildOrderNotification', () => {
   it('fills the order template variables in template order, each on one line', () => {
     const { templateParams } = buildOrderNotification(
-      { id: 42, total: 35.5 },
+      { id: 42, total: 35.505 },
       { name_en: 'Ahmed', email: 'a@test.com' },
-      [{ name_en: 'Oud Oil', quantity: 2, unit_price: 15 }, { name_en: 'Incense', quantity: 1, unit_price: 5.5 }],
+      [{ name_en: 'Oud Oil', quantity: 2, unit_price: 15 }, { name_en: 'Incense', quantity: 1, unit_price: 5.505 }],
       'Salmiya, Block 10',
       '🚚 تم إرسال الطلب للتوصيل\nكود التوصيل: A1B2',
     )
     assert.deepStrictEqual(templateParams, [
       '42',
-      '35.50',
+      '35.505',
       'Ahmed (a@test.com)',
-      'Oud Oil × 2 (15.00 KWD), Incense × 1 (5.50 KWD)',
+      'Oud Oil × 2 (15.000 KWD), Incense × 1 (5.505 KWD)',
       'Salmiya, Block 10',
       '🚚 تم إرسال الطلب للتوصيل | كود التوصيل: A1B2',
     ])
@@ -154,11 +154,11 @@ describe('sendWhatsAppNotification', () => {
     it('retries rate limits but not permanent rejections', async (t) => {
       skipBackoff(t)
       let requests = stubKapso(() => Response.json({ error: 'Rate limit exceeded' }, { status: 429 }), sent)
-      await sendWhatsAppNotification('test')
+      assert.equal(await sendWhatsAppNotification('test'), true)
       assert.strictEqual(requests.length, 2)
 
       requests = stubKapso(() => Response.json({ error: { message: 'Invalid API key', code: 401 } }, { status: 401 }))
-      await sendWhatsAppNotification('test')
+      assert.equal(await sendWhatsAppNotification('test'), false)
       assert.strictEqual(requests.length, 1)
 
       requests = stubKapso(windowClosed)

@@ -1,7 +1,6 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
-import { sanitizeSearchQuery } from '../lib/search.js'
-import { searchProducts } from '../lib/elasticsearch.js'
+import { productSearchFilter } from '../lib/search.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 
 const router = Router()
@@ -20,23 +19,11 @@ router.get('/', async (req, res) => {
   const countParams: unknown[] = []
 
   if (q) {
-    const sanitized = sanitizeSearchQuery(q as string)
-    if (sanitized) {
-      const ids = await searchProducts(sanitized)
-      if (ids !== null) {
-        if (ids.length > 0) {
-          const placeholders = ids.map(() => '?').join(',')
-          const ftsCondition = ` AND id IN (${placeholders})`
-          sql += ftsCondition
-          countSql += ftsCondition
-          params.push(...ids)
-          countParams.push(...ids)
-        } else {
-          sql += ' AND 1=0'
-          countSql += ' AND 1=0'
-        }
-      }
-    }
+    const filter = await productSearchFilter(String(q))
+    sql += ` AND (${filter.sql})`
+    countSql += ` AND (${filter.sql})`
+    params.push(...filter.params)
+    countParams.push(...filter.params)
   }
 
   if (category_slug) {
@@ -93,13 +80,13 @@ router.get('/', async (req, res) => {
 
   switch (sort) {
     case 'price_asc':
-      sql += ' ORDER BY price ASC'
+      sql += ' ORDER BY price ASC, id DESC'
       break
     case 'price_desc':
-      sql += ' ORDER BY price DESC'
+      sql += ' ORDER BY price DESC, id DESC'
       break
     case 'newest':
-      sql += ' ORDER BY created_at DESC'
+      sql += ' ORDER BY created_at DESC, id DESC'
       break
     default:
       sql += ' ORDER BY id DESC'

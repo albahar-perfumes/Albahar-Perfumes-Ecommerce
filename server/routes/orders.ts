@@ -12,7 +12,7 @@ router.get('/', requireAuth, (req, res) => {
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20))
   const orders = db.prepare(
-    'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?'
+    'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?'
   ).all(req.user!.id, limit, (page - 1) * limit) as Array<Record<string, unknown> & { id: number }>
   const countRow = db.prepare('SELECT COUNT(*) as total FROM orders WHERE user_id = ?').get(req.user!.id) as { total: number }
 
@@ -80,7 +80,9 @@ router.patch('/:id/cancel', requireAuth, (req, res) => {
     return
   }
   const txn = db.transaction(() => {
-    const updated = db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ? AND status = 'pending'").run(order.id)
+    const updated = db.prepare(`UPDATE orders SET status = 'cancelled',
+      upi_status = CASE WHEN upi_status IN ('pending', 'verifying') THEN 'cancelled' ELSE upi_status END
+      WHERE id = ? AND status = 'pending'`).run(order.id)
     if (updated.changes === 0) return
     restoreStock(order.id as number)
   })

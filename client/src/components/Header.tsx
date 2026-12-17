@@ -12,7 +12,7 @@ import { ga4 } from '../lib/ga4'
 import { getCategories } from '../lib/api'
 import type { Category } from '../lib/types'
 import { i18n } from '@lingui/core'
-import { useSuggestions, SearchSuggestionsDropdown } from './SearchSuggestions'
+import { SearchSuggestionsDropdown } from './SearchSuggestions'
 
 function SearchIcon() {
   return (
@@ -44,11 +44,10 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const searchToggleRef = useRef<HTMLButtonElement>(null)
   const mobileSearchRef = useRef<HTMLInputElement>(null)
-  const blurTimeoutRef = useRef(0)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuToggleRef = useRef<HTMLButtonElement>(null)
-  const { suggestions, loading, clear: clearSuggestions } = useSuggestions(searchQuery)
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
 
@@ -67,13 +66,11 @@ export function Header() {
     setSearchQuery('')
     setSearchOpen(false)
     setMenuOpen(false)
-    clearSuggestions()
   }
 
   function closeSearch() {
     setSearchOpen(false)
     setSearchQuery('')
-    clearSuggestions()
   }
 
   useEffect(() => {
@@ -93,8 +90,6 @@ export function Header() {
     return () => document.removeEventListener('keydown', handleKey)
   }, [searchOpen])
 
-  useEffect(() => () => clearTimeout(blurTimeoutRef.current), [])
-
   useEffect(() => {
     let wasMobile = window.innerWidth < 768
     function handleResize() {
@@ -103,32 +98,25 @@ export function Header() {
         setMenuOpen(false)
         setSearchOpen(false)
         setSearchQuery('')
-        clearSuggestions()
         wasMobile = nowMobile
       }
     }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
-  }, [clearSuggestions])
+  }, [])
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       const target = e.target as Node
+      if (target instanceof Element && target.closest('[role="listbox"]')) return
       if (menuRef.current && !menuRef.current.contains(target) && !(menuToggleRef.current && menuToggleRef.current.contains(target))) {
         setMenuOpen(false)
       }
-      if (searchOpen && searchInputRef.current && !searchInputRef.current.contains(target)) {
-        const list = document.querySelector('[role="listbox"]')
-        if (list && !list.contains(target)) {
-          closeSearch()
-        } else if (!list) {
-          closeSearch()
-        }
-      }
+      if (searchOpen && !searchInputRef.current?.closest('form')?.contains(target)) closeSearch()
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [searchOpen, menuOpen])
+  }, [searchOpen])
 
   // Category links come from the live catalogue so the nav never points at a
   // category that no longer exists (e.g. perfume-oils before products are added).
@@ -164,8 +152,10 @@ export function Header() {
           </Link>
 
           <div className="hidden md:flex items-center ltr:ml-4 rtl:mr-4">
-              <div className={`overflow-hidden transition-[max-width,opacity] duration-300 ease-in-out ${searchOpen ? 'max-w-xs sm:max-w-sm opacity-100 w-full' : 'max-w-0 opacity-0'}`}>
-              <form onSubmit={handleSearch} className="relative w-full">
+              <div inert={!searchOpen} className={`overflow-hidden transition-[max-width,opacity] duration-300 ease-in-out ${searchOpen ? 'max-w-xs sm:max-w-sm opacity-100 w-full' : 'max-w-0 opacity-0'}`}>
+              <form onSubmit={handleSearch} className="relative w-full" onBlur={e => {
+                if (!e.currentTarget.contains(e.relatedTarget)) closeSearch()
+              }}>
                 <div className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 text-ink-dim pointer-events-none">
                   <SearchIcon />
                 </div>
@@ -174,23 +164,21 @@ export function Header() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => clearTimeout(blurTimeoutRef.current)}
-                  onBlur={() => { blurTimeoutRef.current = setTimeout(closeSearch, 200) }}
-                  onKeyDown={(e) => { if (e.key === 'Escape') closeSearch() }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { closeSearch(); requestAnimationFrame(() => searchToggleRef.current?.focus()) } }}
                   placeholder={i18n.t('Search products...')}
                   aria-label={i18n.t('Search products...')}
                   className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-10 rtl:pl-10 py-2 border border-border rounded-md bg-surface text-ink text-sm focus:outline-none focus:border-primary transition-colors"
                 />
                 {searchQuery && (
-                  <button type="button" onClick={() => { setSearchQuery(''); clearSuggestions() }} className="absolute ltr:right-3 rtl:left-3 top-1/2 -translate-y-1/2 text-ink-dim hover:text-ink transition-colors" aria-label={i18n.t('Clear')}>
+                  <button type="button" onClick={() => setSearchQuery('')} className="absolute ltr:right-3 rtl:left-3 top-1/2 -translate-y-1/2 text-ink-dim hover:text-ink transition-colors" aria-label={i18n.t('Clear')}>
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 )}
-                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={searchOpen && searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} anchorRef={searchInputRef} />
+                {searchOpen && <SearchSuggestionsDropdown query={searchQuery} locale={locale} onSelect={handleSearchResult} anchorRef={searchInputRef} />}
               </form>
             </div>
             {!searchOpen && (
-              <button type="button" onClick={() => { clearTimeout(blurTimeoutRef.current); setSearchOpen(true) }} className="p-2 text-ink-dim hover:text-ink transition-colors shrink-0" aria-label={i18n.t('Search products...')} aria-expanded={searchOpen}>
+              <button ref={searchToggleRef} type="button" onClick={() => setSearchOpen(true)} className="p-2 text-ink-dim hover:text-ink transition-colors shrink-0" aria-label={i18n.t('Search products...')} aria-expanded={searchOpen}>
                 <SearchIcon />
               </button>
             )}
@@ -253,7 +241,9 @@ export function Header() {
         </div>
       </div>
 
-      <div id="mobile-nav" ref={menuRef} className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+      <div id="mobile-nav" ref={menuRef} inert={!menuOpen} onKeyDown={e => {
+        if (e.key === 'Escape') { handleSearchResult(); menuToggleRef.current?.focus() }
+      }} className={`md:hidden grid transition-[grid-template-rows] duration-300 ease-out ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
         {/* Inner wrapper clips during the collapse animation and scrolls when the
             menu is taller than the viewport (small screens like 375x667). */}
         <div className="overflow-x-hidden overflow-y-auto overscroll-contain max-h-[calc(100dvh-64px)]">
@@ -273,7 +263,7 @@ export function Header() {
                     aria-label={i18n.t('Search products...')}
                     className="w-full ltr:pl-10 rtl:pr-10 ltr:pr-3 rtl:pl-3 py-2 border border-border rounded-md bg-surface text-ink text-base focus:outline-none focus:border-primary"
                   />
-                <SearchSuggestionsDropdown suggestions={suggestions} loading={loading} visible={menuOpen && searchQuery.length >= 2} locale={locale} onSelect={handleSearchResult} anchorRef={mobileSearchRef} />
+                {menuOpen && <SearchSuggestionsDropdown query={searchQuery} locale={locale} onSelect={handleSearchResult} anchorRef={mobileSearchRef} />}
               </div>
             </form>
           </div>

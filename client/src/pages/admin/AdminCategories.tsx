@@ -74,7 +74,7 @@ export function AdminCategories() {
         <Button onClick={() => { setShowForm(!showForm); if (!showForm) { setForm({ name_ar: '', name_en: '', slug: '', parent_id: '' }) } }}>{showForm ? (i18n.t('Cancel')) : (i18n.t('Add Category'))}</Button>
       </div>
 
-      <PageState loading={loading} error={fetchError || actionError} empty={!loading && (categories || []).length === 0}>
+      {actionError && <p role="alert" className="text-destructive mb-3">{actionError}</p>}
 
       {showForm && (
         <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3 max-w-md">
@@ -89,6 +89,7 @@ export function AdminCategories() {
         </div>
       )}
 
+      <PageState loading={loading} error={fetchError} empty={!loading && (categories || []).length === 0}>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

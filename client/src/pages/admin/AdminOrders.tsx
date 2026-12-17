@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getAdminUsers, getAdminProducts, getAdminProductVariants, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, getAdminProductVariants, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -11,9 +11,10 @@ import { Input } from '../../components/Input'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import { OrderCard } from './OrderCard'
-import type { AdminOrder, AdminUser, AdminVariant, Product } from '../../lib/types'
+import type { AdminUser, AdminVariant, Product } from '../../lib/types'
 import { i18n } from '@lingui/core'
-import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { useAdminPage } from '../../hooks/useAdminFetch'
+import { AdminPagination } from '../../components/AdminPagination'
 
 function statusLabel(s: string): string {
   switch (s) {
@@ -32,8 +33,8 @@ export function AdminOrders() {
   useLingui()
   const { locale } = useLocale()
   const [filter, setFilter] = useState('all')
-  const { data: orders, loading, error, reload: load } = useAdminFetch<AdminOrder[]>(
-    () => getAdminOrders(filter), [filter], i18n.t('Failed to load orders')
+  const { data: orders, loading, error, reload: load, pagination } = useAdminPage(
+    (page, signal) => getAdminOrders(page, signal, filter), i18n.t('Failed to load orders'), filter
   )
   const [showDraft, setShowDraft] = useState(false)
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -46,9 +47,8 @@ export function AdminOrders() {
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
-  const [, setSelectedBranches] = useState<Record<number, string>>({})
-  const [changingBranch, setChangingBranch] = useState<Record<number, boolean>>({})
   const [dispatching, setDispatching] = useState<number | null>(null)
+  const [branches, setBranches] = useState<Record<number, string>>({})
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
   const [retryingDelivery, setRetryingDelivery] = useState<number | null>(null)
   const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
@@ -72,8 +72,10 @@ export function AdminOrders() {
 
   function openDraftForm() {
     setShowDraft(true)
-    getAdminUsers().then((u) => setUsers(u.filter((x) => x.is_wholesale))).catch(console.error)
-    getAdminProducts().then(setProducts).catch(console.error)
+    getDraftOptions().then(options => {
+      setUsers(options.users)
+      setProducts(options.products)
+    }).catch(() => setDraftError(i18n.t('Failed to load data')))
   }
 
   function addDraftItem() {
@@ -85,7 +87,8 @@ export function AdminOrders() {
   // first size is selected as soon as the ladder arrives.
   function selectDraftProduct(idx: number, productId: string) {
     const next = [...draftItems]
-    next[idx] = { ...next[idx], product_id: productId, variant_id: '' }
+    const firstVariant = variantOptions[Number(productId)]?.[0]
+    next[idx] = { ...next[idx], product_id: productId, variant_id: firstVariant ? String(firstVariant.id) : '' }
     setDraftItems(next)
     const id = Number(productId)
     if (id && !variantOptions[id]) {
@@ -129,21 +132,22 @@ export function AdminOrders() {
     setConfirmMarkPaidId(orderId)
   }
 
-  function handleDispatch(orderId: number) {
+  function handleDispatch(orderId: number, branchKey?: string) {
     setDispatching(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    dispatchDelivery(orderId).then(() => {
+    dispatchDelivery(orderId, branchKey).then(() => {
       setDispatching(null)
-      setSelectedBranches((p) => { const n = { ...p }; delete n[orderId]; return n })
+      setBranches(previous => {
+        const next = { ...previous }
+        delete next[orderId]
+        return next
+      })
       load()
     }).catch((e) => {
       setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Dispatch failed') }))
       setDispatching(null)
+      load()
     })
-  }
-
-  function handleChangeBranch(orderId: number) {
-    setChangingBranch((p) => ({ ...p, [orderId]: true }))
   }
 
   function branchDisplayName(key: string): string {
@@ -176,6 +180,7 @@ export function AdminOrders() {
     }).catch((e) => {
       setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Retry Delivery') }))
       setRetryingDelivery(null)
+      load()
     })
   }
 
@@ -189,7 +194,7 @@ export function AdminOrders() {
             <button
               key={s}
               type="button"
-              onClick={() => setFilter(s)}
+              onClick={() => { pagination.setPage(1); setFilter(s) }}
               className={`px-3 py-1 text-sm rounded-full ${
                 filter === s ? 'bg-primary-dim/30 text-primary font-semibold' : 'hover:bg-surface'
               }`}
@@ -263,14 +268,14 @@ export function AdminOrders() {
               onCancel: cancelOrder,
               onMarkPaid: handleMarkPaid,
               onDispatch: handleDispatch,
-              onChangeBranch: handleChangeBranch,
               onCancelDelivery: handleCancelDelivery,
               onRetryDelivery: handleRetryDelivery,
             }}
             statusLabel={statusLabel}
             nextOrderStatus={nextOrderStatus}
             branchDisplayName={branchDisplayName}
-            changingBranch={changingBranch}
+            branch={branches[order.id] ?? order.delivery_branch ?? ''}
+            setBranch={key => setBranches(previous => ({ ...previous, [order.id]: key }))}
             dispatchLoading={dispatching}
             cancellingDelivery={cancellingDelivery}
             retryingDelivery={retryingDelivery}
@@ -283,11 +288,12 @@ export function AdminOrders() {
         )}
       </div>
       </PageState>
+      <AdminPagination {...pagination} />
       {confirmCancelId != null && (
         <ConfirmDialog
           message={i18n.t('Cancel this order?')}
           onConfirm={() => {
-            updateOrderStatus(confirmCancelId, 'cancelled').then(load).catch(console.error)
+            updateOrderStatus(confirmCancelId, 'cancelled').then(load).catch(e => setAdvanceError(e.message))
             setConfirmCancelId(null)
           }}
           onCancel={() => setConfirmCancelId(null)}

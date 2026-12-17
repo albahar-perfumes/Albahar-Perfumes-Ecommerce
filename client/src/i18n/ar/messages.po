@@ -109,6 +109,7 @@ msgid "Increase quantity"
 msgstr "زيادة الكمية"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/CartPage.tsx
 msgid "Remove"
 msgstr "إزالة"
@@ -137,6 +138,14 @@ msgstr "متابعة التسوق"
 #: src/pages/CheckoutPage.tsx
 msgid "Checkout"
 msgstr "إتمام الشراء"
+
+#. js-lingui-explicit-id
+#: src/hooks/useAdminFetch.ts
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Failed to load data"
+msgstr "فشل تحميل البيانات"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -202,6 +211,19 @@ msgstr "بوابة الدفع غير متاحة"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "The total changed. Review your cart and delivery fee before paying."
+msgstr "تغيّر المجموع. راجع سلة التسوق ورسوم التوصيل قبل الدفع."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/HomePage.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load products"
+msgstr "فشل تحميل المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities"
 msgstr "بعض العناصر في سلتك لم تعد متوفرة بهذه الكمية — يرجى تعديل الأحجام أو الكميات"
 
@@ -230,6 +252,12 @@ msgstr "تصفح المنتجات"
 #: src/pages/CheckoutPage.tsx
 msgid "Qty"
 msgstr "الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/HomePage.tsx
+msgid "Retry"
+msgstr "إعادة المحاولة"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -279,11 +307,6 @@ msgstr "جاري المعالجة..."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Continue"
-msgstr "متابعة"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
 msgid "Pay"
 msgstr "دفع"
 
@@ -320,6 +343,7 @@ msgstr "فشل إرسال الرسالة"
 #: src/components/Footer.tsx
 #: src/components/Header.tsx
 #: src/pages/ContactPage.tsx
+#: src/pages/PaymentReturn.tsx
 msgid "Contact Us"
 msgstr "اتصل بنا"
 
@@ -455,7 +479,7 @@ msgstr "الرئيسية"
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
 msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
-msgstr ""
+msgstr "عود وبخور وزيوت عطرية فاخرة في الكويت"
 
 #. js-lingui-explicit-id
 #: src/pages/HomePage.tsx
@@ -468,19 +492,6 @@ msgid "Shop Now"
 msgstr "تسوق الآن"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/HomePage.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Failed to load products"
-msgstr "فشل تحميل المنتجات"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Retry"
-msgstr "إعادة المحاولة"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
 msgid "Perfumes"
 msgstr "عطور"
@@ -496,13 +507,11 @@ msgid "{brand} banner"
 msgstr "لافتة {brand}"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
 msgid "Incense"
 msgstr "بخور"
 
 #. js-lingui-explicit-id
-#: src/components/Header.tsx
 #: src/pages/HomePage.tsx
 msgid "Perfume Oils"
 msgstr "زيوت العطور"
@@ -655,13 +664,33 @@ msgstr "تأكيد الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
+msgid "Payment received for a closed order"
+msgstr "استلمنا دفعتك لطلب مغلق"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment not yet confirmed"
+msgstr "لم يتأكد الدفع بعد"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
 msgid "Confirming your payment…"
 msgstr "جاري تأكيد الدفع…"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
-msgid "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
-msgstr "إذا تم خصم المبلغ من بطاقتك، فقد تمت عملية الدفع بنجاح — نحن فقط بصدد إنهاء التأكيد. سيتم تحديث هذه الصفحة تلقائيًا، وستصلك رسالة تأكيد على الواتساب قريبًا."
+msgid "This page will update when we receive confirmation."
+msgstr "ستتحدث هذه الصفحة تلقائياً عند تأكيد الدفع."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Please contact us with your order number before paying again."
+msgstr "يرجى التواصل معنا وتزويدنا برقم الطلب قبل الدفع مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Check payment status"
+msgstr "تحقق من حالة الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -821,6 +850,7 @@ msgid "Filters"
 msgstr "تصفية"
 
 #. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
 #: src/pages/ProductsPage.tsx
 msgid "Search..."
 msgstr "بحث..."
@@ -889,7 +919,6 @@ msgid "Clear All"
 msgstr "مسح الكل"
 
 #. js-lingui-explicit-id
-#: src/components/ProductSection.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "No products found"
@@ -1055,6 +1084,18 @@ msgid "Building"
 msgstr "المبنى"
 
 #. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Floor (optional)"
+msgstr "الطابق (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Apartment (optional)"
+msgstr "الشقة (اختياري)"
+
+#. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 msgid "Update"
 msgstr "تحديث"
@@ -1076,6 +1117,7 @@ msgid "Address"
 msgstr "العنوان"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Default"
 msgstr "افتراضي"
@@ -1149,6 +1191,7 @@ msgstr "إلغاء هذا الطلب؟"
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
 #: src/components/ReviewPopup.tsx
+#: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "...جارٍ التحميل"
@@ -1301,12 +1344,12 @@ msgstr "مقال جديد"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
 msgid "Title (EN) *"
-msgstr ""
+msgstr "العنوان بالإنجليزية *"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
 msgid "Title (AR) *"
-msgstr ""
+msgstr "العنوان بالعربية *"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
@@ -1525,8 +1568,8 @@ msgstr "نسبة مئوية"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-msgid "Fixed (fils)"
-msgstr "ثابت (فلس)"
+msgid "Fixed (KWD)"
+msgstr "مبلغ ثابت بالدينار الكويتي"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1535,8 +1578,8 @@ msgstr "القيمة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-msgid "Min order (fils)"
-msgstr "الحد الأدنى للطلب (فلس)"
+msgid "Min order (KWD)"
+msgstr "الحد الأدنى للطلب بالدينار الكويتي"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -1865,6 +1908,11 @@ msgstr "فشل تحميل الخيارات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Enter non-negative prices and whole stock quantities."
+msgstr "أدخل أسعاراً لا تقل عن صفر وكميات مخزون بأعداد صحيحة غير سالبة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Variant name (EN) and SKU are required"
 msgstr "اسم الخيار (EN) ورمز SKU مطلوبان"
 
@@ -2041,16 +2089,19 @@ msgid "Delete this product?"
 msgstr "حذف هذا المنتج؟"
 
 #. js-lingui-explicit-id
+#: src/components/AdminPagination.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Previous"
 msgstr "السابق"
 
 #. js-lingui-explicit-id
+#: src/components/AdminPagination.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Page {page} of {total}"
-msgstr ""
+msgstr "الصفحة {page} من {total}"
 
 #. js-lingui-explicit-id
+#: src/components/AdminPagination.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Next"
 msgstr "التالي"
@@ -2150,6 +2201,11 @@ msgstr "عميل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Payment received. Review this order for a refund."
+msgstr "تم استلام الدفعة. راجع الطلب للتحقق من استحقاق استرداد المبلغ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Paid"
 msgstr "مدفوع"
 
@@ -2197,11 +2253,6 @@ msgstr "الاستلام من"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Change"
-msgstr "تغيير"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Dispatching..."
 msgstr "جاري الإرسال..."
 
@@ -2212,8 +2263,8 @@ msgstr "إرسال"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Branch code"
-msgstr "رمز الفرع"
+msgid "Booking unconfirmed. Check with Armada before requesting another driver."
+msgstr "لم يتأكد الحجز. تحقق من الحجز مع أرمادا قبل طلب سائق آخر."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2224,6 +2275,11 @@ msgstr "حالة التوصيل"
 #: src/pages/admin/OrderCard.tsx
 msgid "Status"
 msgstr "الحالة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Retrying..."
+msgstr "جاري إعادة المحاولة..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2246,14 +2302,14 @@ msgid "Cancelling..."
 msgstr "جاري الإلغاء..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Retrying..."
-msgstr "جاري إعادة المحاولة..."
+#: src/lib/formatAddress.ts
+msgid "Floor"
+msgstr "الطابق"
 
 #. js-lingui-explicit-id
-#: src/hooks/useAdminFetch.ts
-msgid "Failed to load data"
-msgstr "فشل تحميل البيانات"
+#: src/lib/formatAddress.ts
+msgid "Apartment"
+msgstr "الشقة"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2277,28 +2333,18 @@ msgstr "رقم المبنى / المنزل (اختياري)"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Floor (optional)"
-msgstr "الطابق (اختياري)"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-msgid "Apartment (optional)"
-msgstr "الشقة (اختياري)"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 msgid "Save Address"
 msgstr "حفظ العنوان"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-msgid "Street"
-msgstr "شارع"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
 msgid "No saved addresses. Add one using the button above."
 msgstr "لا توجد عناوين محفوظة. أضف عنواناً باستخدام الزر أعلاه"
+
+#. js-lingui-explicit-id
+#: src/components/BackToTop.tsx
+msgid "Back to top"
+msgstr "العودة إلى أعلى الصفحة"
 
 #. js-lingui-explicit-id
 #: src/components/CouponInput.tsx
@@ -2362,37 +2408,6 @@ msgid "All rights reserved"
 msgstr "جميع الحقوق محفوظة"
 
 #. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Search your address..."
-msgstr "ابحث عن عنوانك..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-msgid "Searching..."
-msgstr "جارٍ البحث..."
-
-#. js-lingui-explicit-id
-#: src/components/GooglePlacesInput.tsx
-#: src/components/NominatimAreaInput.tsx
-msgid "OpenStreetMap"
-msgstr "OpenStreetMap"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Oud Oil"
-msgstr "دهن العود"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Musk"
-msgstr "المسك"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Flower Oils"
-msgstr "دهن الورد"
-
-#. js-lingui-explicit-id
 #: src/components/Header.tsx
 msgid "Clear"
 msgstr "مسح"
@@ -2451,6 +2466,11 @@ msgstr "ابحث عن المنطقة (مثال: السالمية)..."
 #: src/components/NominatimAreaInput.tsx
 msgid "..."
 msgstr "..."
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "OpenStreetMap"
+msgstr "OpenStreetMap"
 
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
@@ -2602,6 +2622,11 @@ msgid "Skip"
 msgstr "تخطي"
 
 #. js-lingui-explicit-id
+#: src/components/SearchSuggestions.tsx
+msgid "Searching..."
+msgstr "جارٍ البحث..."
+
+#. js-lingui-explicit-id
 #: src/components/ServicesSection.tsx
 msgid "Perfume compliance services banner"
 msgstr "لافتة خدمات الامتثال للعطور"
@@ -2687,6 +2712,61 @@ msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#~ msgid "Fixed (fils)"
+#~ msgstr "ثابت (فلس)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+#~ msgid "Min order (fils)"
+#~ msgstr "الحد الأدنى للطلب (فلس)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Change"
+#~ msgstr "تغيير"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Branch code"
+#~ msgstr "رمز الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+#~ msgid "If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly."
+#~ msgstr "إذا تم خصم المبلغ من بطاقتك، فقد تمت عملية الدفع بنجاح — نحن فقط بصدد إنهاء التأكيد. سيتم تحديث هذه الصفحة تلقائيًا، وستصلك رسالة تأكيد على الواتساب قريبًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#~ msgid "Continue"
+#~ msgstr "متابعة"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#~ msgid "Street"
+#~ msgstr "شارع"
+
+#. js-lingui-explicit-id
+#: src/components/GooglePlacesInput.tsx
+#~ msgid "Search your address..."
+#~ msgstr "ابحث عن عنوانك..."
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Oud Oil"
+#~ msgstr "دهن العود"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Musk"
+#~ msgstr "المسك"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Flower Oils"
+#~ msgstr "دهن الورد"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 #~ msgid "Whole product"
 #~ msgstr "المنتج كامل"
@@ -2735,16 +2815,6 @@ msgstr "لماذا تختار {brand}؟"
 #: src/components/AddressSelector.tsx
 #~ msgid "Building / House No."
 #~ msgstr "رقم المبنى / المنزل"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-#~ msgid "Floor"
-#~ msgstr "الطابق"
-
-#. js-lingui-explicit-id
-#: src/components/AddressSelector.tsx
-#~ msgid "Apartment"
-#~ msgstr "الشقة"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx

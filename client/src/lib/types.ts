@@ -105,6 +105,8 @@ export interface Address {
   area: string | null
   block: string | null
   building: string | null
+  floor: string | null
+  apartment: string | null
   latitude: number | null
   longitude: number | null
   is_default: number
@@ -139,6 +141,7 @@ export interface AdminStats {
   orderCount: number
   userCount: number
   revenue: number
+  averageOrderValue: number | null
   pendingOrders: number
   lowStock: number
   outOfStock: number
@@ -208,6 +211,9 @@ export interface BlogPost {
 
 export interface ApiResponse<T> {
   ok: boolean
+  total?: number
+  page?: number
+  limit?: number
   data?: T
   error?: string
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { Seo } from '../components/Seo'
@@ -11,11 +11,14 @@ import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 
 export function PaymentReturn() {
-  useLingui()
   const [params] = useSearchParams()
+  return <PaymentResult key={params.toString()} params={params} />
+}
+
+function PaymentResult({ params }: { params: URLSearchParams }) {
+  useLingui()
   const [countdown, setCountdown] = useState(8)
   const [popupDismissed, setPopupDismissed] = useState(false)
-  const countdownRef = useRef<ReturnType<typeof setInterval>>(undefined)
   const navigate = useNavigate()
   const { clearCart } = useCart()
 
@@ -23,15 +26,15 @@ export function PaymentReturn() {
   const orderId = params.get('order_id') || ''
   const sig = params.get('sig') || ''
 
-  const [status, setStatus] = useState<'success' | 'cancelled' | 'pending' | 'error'>(
-    initialStatus === 'success' || initialStatus === 'cancelled' || initialStatus === 'pending'
-      ? initialStatus
-      : 'error'
+  const [status, setStatus] = useState<'success' | 'cancelled' | 'pending' | 'error' | 'review' | 'unconfirmed'>(
+    ['success', 'pending', 'cancelled', 'review'].includes(initialStatus) && orderId && sig ? 'pending'
+      : initialStatus === 'cancelled' ? 'cancelled' : 'error'
   )
 
   useEffect(() => {
     if (status !== 'pending' || !orderId || !sig) return
     let cancelled = false
+    let timer: ReturnType<typeof setTimeout>
     let attempts = 0
     const maxAttempts = 20 // ~60s of polling (3s interval)
 
@@ -40,19 +43,20 @@ export function PaymentReturn() {
       try {
         const result = await getPaymentStatus(orderId, sig)
         if (cancelled) return
-        if (result.status === 'success' || result.status === 'cancelled') {
+        if (result.status !== 'pending') {
           setStatus(result.status)
           return
         }
       } catch {
+        // Retry transient failures until the confirmation window ends.
       }
-      if (!cancelled && attempts < maxAttempts) {
-        setTimeout(poll, 3000)
-      }
+      if (cancelled) return
+      if (attempts < maxAttempts) timer = setTimeout(poll, 3000)
+      else setStatus('unconfirmed')
     }
 
-    const t = setTimeout(poll, 3000)
-    return () => { cancelled = true; clearTimeout(t) }
+    timer = setTimeout(poll, 0)
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [status, orderId, sig])
 
   useEffect(() => {
@@ -60,6 +64,12 @@ export function PaymentReturn() {
     // uPayments has confirmed the payment server-side (return callback
     // verification or webhook → upi_status='paid') before we get here, so this
     // is the authoritative moment to report the purchase — not a button click.
+    const key = `purchase:${orderId}`
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, '1')
+    } catch { /* Storage is optional in private browsing. */ }
+    clearCart()
     getPaymentOrderItems(orderId, sig)
       .then((order) => {
         const ga4Items = order.items.map((item) => ({
@@ -82,18 +92,14 @@ export function PaymentReturn() {
         ga4.purchase(orderId, undefined, [])
         metaPixel.purchase(0, orderId)
       })
-      .finally(() => clearCart())
   }, [status, orderId, sig, clearCart])
 
   useEffect(() => {
     if (!popupDismissed) return
-    setCountdown(8)
-    countdownRef.current = setInterval(() => setCountdown((c) => {
-      if (c <= 1) { clearInterval(countdownRef.current); navigate('/profile'); return 0 }
-      return c - 1
-    }), 1000)
-    return () => clearInterval(countdownRef.current)
-  }, [popupDismissed, navigate])
+    if (countdown === 0) { navigate('/profile'); return }
+    const timer = setTimeout(() => setCountdown(c => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [popupDismissed, countdown, navigate])
 
   if (status === 'success') {
     return (
@@ -130,18 +136,19 @@ export function PaymentReturn() {
     )
   }
 
-  if (status === 'pending') {
+  if (status === 'pending' || status === 'unconfirmed' || status === 'review') {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <Seo title={i18n.t('Confirming Your Payment')} />
-        <div className="text-6xl mb-4 text-accent animate-pulse">⏳</div>
-        <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Confirming your payment…')}</h1>
+        <h1 className="text-2xl font-semibold font-display mb-2">{status === 'review' ? i18n.t('Payment received for a closed order') : status === 'unconfirmed' ? i18n.t('Payment not yet confirmed') : i18n.t('Confirming your payment…')}</h1>
         <p className="text-ink-dim mb-1">
           {i18n.t('Order ID')}: #{orderId}
         </p>
         <p className="text-ink-dim mb-6">
-          {i18n.t('If the amount was deducted from your card, your payment went through — we are just finishing the confirmation. This page will update automatically, and you will also receive a WhatsApp confirmation shortly.')}
+          {status === 'pending' ? i18n.t('This page will update when we receive confirmation.') : i18n.t('Please contact us with your order number before paying again.')}
         </p>
+        {status === 'unconfirmed' && <Button type="button" onClick={() => setStatus('pending')}>{i18n.t('Check payment status')}</Button>}
+        {status !== 'pending' && <Link className="mx-3 underline" to="/contact">{i18n.t('Contact Us')}</Link>}
         <Link to="/">
           <Button type="button" variant="secondary">
             {i18n.t('Back to Home')}

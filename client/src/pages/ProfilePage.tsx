@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
@@ -8,6 +8,7 @@ import { updateProfile } from '../lib/api/auth'
 import type { Order, Address } from '../lib/types'
 import { STATUS_COLORS } from '../lib/config'
 import { formatKWD } from '../lib/pricing'
+import { formatAddress } from '../lib/formatAddress'
 import { Seo } from '../components/Seo'
 import { PageState } from '../components/PageState'
 import { Input } from '../components/Input'
@@ -55,40 +56,38 @@ export function ProfilePage() {
   const [infoError, setInfoError] = useState('')
   const [savingInfo, setSavingInfo] = useState(false)
 
-  const loadData = useCallback((signal?: AbortSignal) => {
-    setLoading(true)
-    setError(null)
-    getMyOrders(signal, 1, 10).then((data: any) => {
-      if (Array.isArray(data)) { setOrders(data); setTotalOrders(data.length) }
-      else if (data?.data) { setOrders(data.data); setTotalOrders(data.total ?? data.data.length) }
-    }).catch((e) => {
-      if (e?.name === 'AbortError') return
-      setError(e instanceof Error ? e.message : (i18n.t('Failed to load orders')))
-    })
-    getMyAddresses(signal).then(setAddresses).catch((e) => {
-      if (e?.name === 'AbortError') return
-      console.error(e)
-    }).finally(() => setLoading(false))
-  }, [])
-
   useEffect(() => {
-    if (!user) {
+    if (!user?.id) {
       navigate('/login')
       return
     }
     const ac = new AbortController()
-    loadData(ac.signal)
+    const { signal } = ac
+    const history = getMyOrders(signal).then(({ data, total }) => {
+      if (signal.aborted) return
+      setOrders(data)
+      setTotalOrders(total)
+      setOrdersPage(1)
+      setError(null)
+    }).catch((e) => {
+      if (!signal.aborted) setError(e instanceof Error ? e.message : i18n.t('Failed to load orders'))
+    })
+    const addresses = getMyAddresses(signal).then(data => {
+      if (!signal.aborted) setAddresses(data)
+    }).catch(() => {
+      if (!signal.aborted) setAddrError(i18n.t('Failed to load data'))
+    })
+    Promise.all([history, addresses]).then(() => { if (!signal.aborted) setLoading(false) })
     return () => ac.abort()
-  }, [user, navigate, loadData])
+  }, [user?.id, navigate])
 
   function loadMoreOrders() {
     const nextPage = ordersPage + 1
     setLoadingMore(true)
-    getMyOrders(undefined, nextPage, 10).then((data: any) => {
-      const list = Array.isArray(data) ? data : (data?.data ?? [])
-      setOrders((prev) => [...prev, ...list])
+    getMyOrders(undefined, nextPage, 10).then(({ data, total }) => {
+      setOrders((prev) => [...prev, ...data])
       setOrdersPage(nextPage)
-      setTotalOrders(data?.total ?? list.length)
+      setTotalOrders(total)
       setLoadingMore(false)
     }).catch(() => setLoadingMore(false))
   }
@@ -109,8 +108,8 @@ export function ProfilePage() {
       area: a.area || '',
       block: a.block || '',
       building: a.building || '',
-      floor: (a as any).floor || '',
-      apartment: (a as any).apartment || '',
+      floor: a.floor || '',
+      apartment: a.apartment || '',
     })
     setAddrError('')
     setShowAddressForm(true)
@@ -139,7 +138,7 @@ export function ProfilePage() {
   }
 
   function setDefaultAddress(id: number) {
-    updateAddress(id, { is_default: true } as any).then(() => {
+    updateAddress(id, { is_default: true }).then(() => {
       getMyAddresses().then(setAddresses).catch(console.error)
     }).catch(console.error)
   }
@@ -240,11 +239,12 @@ export function ProfilePage() {
               {i18n.t('Addresses')}
               {addresses.length > 0 && <span className="text-sm font-normal text-ink-dim ml-2">({addresses.length})</span>}
             </h2>
-            <Button onClick={openNewAddress} variant="ghost">
+            <Button onClick={showAddressForm ? () => { setShowAddressForm(false); setAddrError('') } : openNewAddress} variant="ghost">
               {showAddressForm ? (i18n.t('Cancel')) : (i18n.t('Add Address'))}
             </Button>
           </div>
 
+          {!showAddressForm && addrError && <p className="text-destructive text-sm">{addrError}</p>}
           {showAddressForm && (
             <div className="p-4 mb-4 border border-border rounded-md space-y-3">
               <p className="text-sm font-semibold">
@@ -257,6 +257,8 @@ export function ProfilePage() {
               <Input type="text" placeholder={i18n.t('Block *')} value={addrForm.block} onChange={(e) => setAddrForm({ ...addrForm, block: e.target.value })} />
               <p className="text-xs text-ink-dim -mt-2">{i18n.t('Block and street help us calculate your exact delivery fee')}</p>
               <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Floor (optional)')} value={addrForm.floor} onChange={(e) => setAddrForm({ ...addrForm, floor: e.target.value })} />
+              <Input type="text" placeholder={i18n.t('Apartment (optional)')} value={addrForm.apartment} onChange={(e) => setAddrForm({ ...addrForm, apartment: e.target.value })} />
               {addrError && <p className="text-destructive text-sm">{addrError}</p>}
               <Button onClick={saveAddress} disabled={saving}>{editingAddressId ? i18n.t('Update') : i18n.t('Save')}</Button>
             </div>
@@ -284,9 +286,7 @@ export function ProfilePage() {
                       ) : null}
                     </div>
                     <p className="text-ink-muted">
-                      {[a.block && `${i18n.t('Block')} ${a.block}`, a.street, a.building && `${i18n.t('Bldg')} ${a.building}`, a.area, a.city]
-                        .filter(Boolean)
-                        .join(', ')}
+                      {formatAddress(a, i18n.t('Block'), i18n.t('Bldg'))}
                     </p>
                     <div className="flex items-center gap-3 mt-2">
                       {!a.is_default && (
@@ -351,10 +351,9 @@ export function ProfilePage() {
                       <button
                         type="button"
                         className="mt-2 text-sm text-destructive hover:underline"
-                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => cancelMyOrder(o.id).then(() => getMyOrders().then((data: any) => {
-                          const list = Array.isArray(data) ? data : (data?.data ?? [])
-                          setOrders(list)
-                        })).catch(console.error) })}
+                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => cancelMyOrder(o.id).then(() => {
+                          setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
+                        }).catch(e => setError(e.message)) })}
                       >
                         {i18n.t('Cancel')}
                       </button>

@@ -29,6 +29,7 @@ export function ContactPage() {
         body: JSON.stringify(form),
       })
       if (!res.ok) {
+        if (res.status === 503) throw new Error(i18n.t('Failed to send message'))
         const d = await res.json()
         throw new Error(d.error || i18n.t('Failed to send message'))
       }

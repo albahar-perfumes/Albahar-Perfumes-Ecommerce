@@ -38,7 +38,19 @@ function authHeaders(): Record<string, string> {
 }
 
 export async function fetchApi<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
-  const delays = [500, 1000]
+  const body = await request<T>(path, init, signal)
+  return body.data as T
+}
+
+export async function fetchPage<T>(path: string, signal?: AbortSignal) {
+  const body = await request<T[]>(path, undefined, signal)
+  if (!Array.isArray(body.data) || typeof body.total !== 'number') throw new Error('Invalid page response')
+  return { data: body.data, total: body.total, page: body.page, limit: body.limit }
+}
+
+async function request<T>(path: string, init?: RequestInit, signal = init?.signal ?? undefined) {
+  // A lost response does not mean the server failed to commit the write.
+  const delays = (init?.method ?? 'GET').toUpperCase() === 'GET' ? [500, 1000] : []
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const mergedInit = { ...init, signal }
@@ -82,13 +94,13 @@ export async function fetchApi<T>(path: string, init?: RequestInit, signal?: Abo
         throw new Error('Invalid server response format')
       }
       if (!body.ok) throw new Error(body.error || 'Request failed')
-      return body.data as T
+      return body
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err
       if (signal?.aborted) throw new DOMException('Request was cancelled', 'AbortError')
       if (err instanceof HttpError && err.status >= 400 && err.status < 500) throw err
       if (attempt < delays.length) {
-        console.warn(`fetchApi: ${path} failed (attempt ${attempt + 1}/${delays.length + 1}), retrying in ${delays[attempt]}ms...`)
+        console.warn(`fetchApi: ${path.split('?')[0]} failed (attempt ${attempt + 1}/${delays.length + 1}), retrying in ${delays[attempt]}ms...`)
         await new Promise(r => setTimeout(r, delays[attempt]))
       } else {
         throw err

@@ -46,12 +46,8 @@ if (SENTRY_DSN) {
 
 i18n.load('ar', arMessages)
 i18n.load('en', enMessages)
-let storedLocale: 'ar' | 'en' = 'ar'
-try {
-  const raw = localStorage.getItem('locale')
-  if (raw === 'en' || raw === 'ar') storedLocale = raw
-} catch { /* localStorage may be blocked */ }
-i18n.activate(storedLocale)
+// The initial HTML already resolved the saved preference and page language.
+i18n.activate(document.documentElement.lang === 'en' ? 'en' : 'ar')
 
 const root = document.getElementById('root')!
 

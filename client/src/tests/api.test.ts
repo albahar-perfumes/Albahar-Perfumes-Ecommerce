@@ -1,0 +1,33 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { initiatePayment } from '../lib/api/checkout'
+import { getMyOrders } from '../lib/api/orders'
+import { getAdminProductsWithTotal } from '../lib/api/admin'
+import { getProducts } from '../lib/api/products'
+
+afterEach(() => { vi.restoreAllMocks() })
+
+it('can load products past the server page cap without dropping filters', async () => {
+  const send = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ ok: true, data: Array.from({ length: 100 }, (_, id) => ({ id })), total: 101 }))
+    .mockResolvedValueOnce(Response.json({ ok: true, data: [{ id: 100 }], total: 101 }))
+  expect(await getProducts({ category: '3', limit: '200' })).toHaveLength(101)
+  expect(String(send.mock.calls[1][0])).toContain('category=3')
+  expect(String(send.mock.calls[1][0])).toContain('offset=100')
+})
+
+it('does not submit another order after losing the checkout response', async () => {
+  const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Disconnected'))
+  await expect(initiatePayment({ items: [{ product_id: 1, quantity: 1 }] })).rejects.toThrow('Disconnected')
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the full order count for Load More, including after a transient read failure', async () => {
+  vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Disconnected'))
+    .mockResolvedValueOnce(Response.json({ ok: true, data: [{ id: 11 }], total: 11, page: 2, limit: 10 }))
+  expect(await getMyOrders(undefined, 2)).toMatchObject({ data: [{ id: 11 }], total: 11 })
+})
+
+it('reports a failed admin catalogue request instead of rendering undefined products', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: false, error: 'Unavailable' }, { status: 400 }))
+  await expect(getAdminProductsWithTotal()).rejects.toThrow('Unavailable')
+})

@@ -4,6 +4,7 @@ import type { Product, Variant, CartItem } from '../lib/types'
 import { cartKey, cartTotal } from '../lib/pricing'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
+import { getProduct, getProductVariants } from '../lib/api/products'
 
 interface CartContextValue {
   items: CartItem[]
@@ -12,6 +13,7 @@ interface CartContextValue {
   updateQuantity: (productId: number, variantId: number | undefined, quantity: number) => void
   removeItem: (productId: number, variantId?: number) => void
   clearCart: () => void
+  refreshPrices: () => Promise<void>
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -24,7 +26,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (quantity < 1) return
       const name = product.name_en
       const value = variant?.price ?? product.price ?? 0
-      metaPixel.addToCart(name, product.sku, value)
+      metaPixel.addToCart(name, product.sku, value, quantity)
       ga4.addToCart({
         item_id: String(product.id),
         item_name: name,
@@ -75,9 +77,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const total = useMemo(() => cartTotal(items), [items])
 
+  async function refreshPrices() {
+    const ids = [...new Set(items.map(item => item.product.id))]
+    const prices = new Map(await Promise.all(ids.map(async id => {
+      const [product, variants] = await Promise.all([
+        getProduct(id), items.some(item => item.product.id === id && item.variant) ? getProductVariants(id) : [],
+      ])
+      return [id, { product, variants }] as const
+    })))
+    setItems(current => current.map(item => {
+      const latest = prices.get(item.product.id)
+      if (!latest) return item
+      const variant = latest.variants.find(v => v.id === item.variant?.id) ?? item.variant
+      return { ...item, product: latest.product, variant }
+    }))
+  }
+
   return (
     <CartContext.Provider
-      value={{ items, total, addItem, updateQuantity, removeItem, clearCart }}
+      value={{ items, total, addItem, updateQuantity, removeItem, clearCart, refreshPrices }}
     >
       {children}
     </CartContext.Provider>

@@ -6,13 +6,8 @@ import { NominatimAreaInput } from './NominatimAreaInput'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
-interface AddressForm {
+export interface AddressForm {
   label: string; street: string; city: string; area: string; block: string; building: string; floor: string; apartment: string
-  latitude?: number; longitude?: number
-}
-
-interface GuestAddr {
-  street: string; city: string; area: string; block: string; building: string
   latitude?: number; longitude?: number
 }
 
@@ -24,7 +19,7 @@ interface AddressSelectorProps {
   addrError: string
   savingAddr: boolean
   selectedAddress: number | null
-  guestAddress?: GuestAddr | null
+  guestAddress?: AddressForm | null
   onToggleForm: () => void
   onAddrFormChange: (f: AddressForm) => void
   onSaveAddress: () => void
@@ -41,7 +36,7 @@ export function AddressSelector({
     <div className="mb-6">
       <div className="flex items-center justify-between mb-2">
         <h3 className="font-semibold">{i18n.t('Delivery Address')}</h3>
-        <Button type="button" variant="ghost" onClick={onToggleForm}>
+        <Button type="button" variant="ghost" onClick={onToggleForm} disabled={loadingAddr || savingAddr}>
           {showAddrForm ? i18n.t('Cancel') : i18n.t('Add Address')}
         </Button>
       </div>
@@ -55,14 +50,14 @@ export function AddressSelector({
             street={addrForm.street}
             block={addrForm.block}
             building={addrForm.building}
-            onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area, block: d.block, street: d.street, building: d.building, label: addrForm.label || d.area, latitude: d.latitude ?? addrForm.latitude, longitude: d.longitude ?? addrForm.longitude })}
-            onAreaChange={(area) => onAddrFormChange({ ...addrForm, area })}
+            onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, ...d, label: addrForm.label || d.area })}
+            onAreaChange={(area) => onAddrFormChange({ ...addrForm, area, latitude: undefined, longitude: undefined })}
           />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-sm text-ink-dim mb-1 block">{i18n.t('Block *')}</label>
-              <Input type="text" placeholder={i18n.t('Block number')} value={addrForm.block} onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value })} autoComplete="off" />
+              <label htmlFor="checkout-block" className="text-sm text-ink-dim mb-1 block">{i18n.t('Block *')}</label>
+              <Input id="checkout-block" type="text" placeholder={i18n.t('Block number')} value={addrForm.block} onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="off" />
             </div>
             <div>
               <NominatimAreaInput
@@ -73,13 +68,13 @@ export function AddressSelector({
                 searchPrefix={addrForm.area}
                 label={i18n.t('Street *')}
                 placeholder={i18n.t('Street name')}
-                onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, area: d.area || addrForm.area, block: d.block || addrForm.block, street: d.street, building: d.building || addrForm.building, latitude: d.latitude ?? addrForm.latitude, longitude: d.longitude ?? addrForm.longitude })}
-                onAreaChange={(val) => onAddrFormChange({ ...addrForm, street: val })}
+                onPlaceSelected={(d) => onAddrFormChange({ ...addrForm, ...d, area: d.area || addrForm.area })}
+                onAreaChange={(street) => onAddrFormChange({ ...addrForm, street, latitude: undefined, longitude: undefined })}
               />
             </div>
           </div>
 
-          <Input type="text" placeholder={i18n.t('Building / House No. (optional)')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value })} autoComplete="on" />
+          <Input type="text" placeholder={i18n.t('Building / House No. (optional)')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="on" />
 
           <div className="grid grid-cols-2 gap-3">
             <Input type="text" placeholder={i18n.t('Floor (optional)')} value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
@@ -109,7 +104,7 @@ export function AddressSelector({
               <input type="radio" name="address" checked={selectedAddress === -1} onChange={() => onSelectAddress(-1)} className="mt-1" />
               <div className="text-sm">
                 <p className="font-medium">{i18n.t('Address')}</p>
-                <p className="text-ink-dim">{[guestAddress.area, i18n.t('Blk') + ' ' + guestAddress.block, i18n.t('Street') + ' ' + guestAddress.street, guestAddress.building].filter(Boolean).join(', ')}</p>
+                <p className="text-ink-dim">{formatAddress(guestAddress, i18n.t('Blk'), i18n.t('Bldg'))}</p>
               </div>
             </label>
           )}

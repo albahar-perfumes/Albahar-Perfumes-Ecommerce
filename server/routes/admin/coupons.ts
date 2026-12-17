@@ -7,7 +7,7 @@ router.get('/coupons', (req, res) => {
   const db = getDb()
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
-  const coupons = db.prepare('SELECT * FROM coupons ORDER BY created_at DESC LIMIT ? OFFSET ?').all(limit, (page - 1) * limit)
+  const coupons = db.prepare('SELECT * FROM coupons ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?').all(limit, (page - 1) * limit)
   const countRow = db.prepare('SELECT COUNT(*) as total FROM coupons').get() as { total: number }
   res.json({ ok: true, data: coupons, total: countRow.total, page, limit })
 })
@@ -66,6 +66,10 @@ router.delete('/coupons/:id', (req, res) => {
   const existing = db.prepare('SELECT * FROM coupons WHERE id = ?').get(Number(req.params.id))
   if (!existing) {
     res.status(404).json({ ok: false, error: 'Coupon not found' })
+    return
+  }
+  if (db.prepare('SELECT 1 FROM orders WHERE coupon_id = ? LIMIT 1').get(Number(req.params.id))) {
+    res.status(409).json({ ok: false, error: 'This coupon has order history. Deactivate it instead.' })
     return
   }
   db.prepare('DELETE FROM coupons WHERE id = ?').run(Number(req.params.id))

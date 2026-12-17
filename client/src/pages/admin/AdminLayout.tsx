@@ -42,7 +42,7 @@ export function AdminLayout() {
           )
         })}
       </aside>
-      <main className="flex-1 p-6">
+      <main className="min-w-0 flex-1 p-4 sm:p-6 [overflow-wrap:anywhere]">
         <Outlet />
       </main>
     </div>

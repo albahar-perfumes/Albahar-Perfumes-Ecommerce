@@ -132,14 +132,14 @@ export function AdminInstagram() {
                 </div>
               )}
               {!post.thumbnail_url && (
-                <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/60 to-transparent">
+                <div className="absolute z-10 bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/60 to-transparent">
                   <div className="flex gap-1">
                     <input
                       type="text"
                       value={manualUrl[post.id] ?? ''}
                       onChange={(e) => setManualUrl((prev) => ({ ...prev, [post.id]: e.target.value }))}
                       placeholder={i18n.t('Image URL')}
-                      className="flex-1 text-xs px-2 py-1 rounded border border-white/30 bg-white/90 text-black placeholder-gray-500"
+                      className="min-w-0 flex-1 text-xs px-2 py-1 rounded border border-white/30 bg-white/90 text-black placeholder-gray-500"
                     />
                     <button
                       onClick={() => handleManualThumbnail(post.id)}
@@ -151,7 +151,7 @@ export function AdminInstagram() {
                   </div>
                 </div>
               )}
-              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end p-2">
+              <div className="pointer-events-none absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end p-2">
                 <p className="text-white text-xs truncate opacity-0 group-hover:opacity-100 transition-opacity">
                   {post.caption
                     ? post.caption.length > 80

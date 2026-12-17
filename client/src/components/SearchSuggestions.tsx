@@ -1,100 +1,62 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
-import { getTokenFromStorage } from '../lib/api/core'
+import { Link, useNavigate } from 'react-router-dom'
+import { fetchApi } from '../lib/api/core'
+import { i18n } from '@lingui/core'
+import type { Product } from '../lib/types'
 
-interface Suggestion {
-  name_ar: string
-  name_en: string
-  slug: string
-  price: number
-  image: string | null
-}
-
-export function useSuggestions(query: string) {
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
-  const [loading, setLoading] = useState(false)
-  const abortRef = useRef<AbortController | null>(null)
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(0)
-
-  const fetchSuggestions = useCallback(async (q: string) => {
-    if (abortRef.current) abortRef.current.abort()
-    if (q.trim().length < 2) { setSuggestions([]); setLoading(false); return }
-    const controller = new AbortController()
-    abortRef.current = controller
-    setLoading(true)
-    try {
-      const token = getTokenFromStorage()
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-      if (token) headers['Authorization'] = `Bearer ${token}`
-      const res = await fetch(`/api/search/suggest?q=${encodeURIComponent(q)}`, { signal: controller.signal, credentials: 'include', headers })
-      if (!res.ok) { setSuggestions([]); return }
-      const json = await res.json() as { ok: boolean; data: Suggestion[] }
-      setSuggestions(json.ok ? json.data : [])
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setSuggestions([])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    clearTimeout(timerRef.current)
-    if (query.trim().length < 2) { setSuggestions([]); setLoading(false); return }
-    setLoading(true)
-    timerRef.current = setTimeout(() => {
-      fetchSuggestions(query)
-    }, 500)
-    return () => {
-      clearTimeout(timerRef.current)
-      abortRef.current?.abort()
-    }
-  }, [query, fetchSuggestions])
-
-  const clear = useCallback(() => setSuggestions([]), [])
-
-  return { suggestions, loading, clear }
-}
+type Suggestion = Pick<Product, 'name_ar' | 'name_en' | 'slug' | 'price'> & { image: string | null }
 
 interface SearchSuggestionsDropdownProps {
-  suggestions: Suggestion[]
-  loading: boolean
-  visible: boolean
+  query: string
   locale: string
   onSelect: () => void
   anchorRef: React.RefObject<HTMLInputElement | null>
 }
 
-export function SearchSuggestionsDropdown({ suggestions, loading, visible, locale, onSelect, anchorRef }: SearchSuggestionsDropdownProps) {
+export function SearchSuggestionsDropdown(props: SearchSuggestionsDropdownProps) {
+  const query = props.query.trim()
+  return query.length < 2 ? null : <Suggestions key={query} {...props} query={query} />
+}
+
+function Suggestions({ query, locale, onSelect, anchorRef }: SearchSuggestionsDropdownProps) {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
   const [pos, setPos] = useState({ top: 0, left: 0, width: 0 })
   const [activeIndex, setActiveIndex] = useState(-1)
 
   useEffect(() => {
-    setActiveIndex(-1)
-  }, [suggestions])
+    const ac = new AbortController()
+    const timer = setTimeout(() => {
+      fetchApi<Suggestion[]>(`/search/suggest?q=${encodeURIComponent(query)}`, undefined, ac.signal)
+        .then(setSuggestions).catch(() => setSuggestions([])).finally(() => setLoading(false))
+    }, 500)
+    return () => { clearTimeout(timer); ac.abort() }
+  }, [query])
 
   useEffect(() => {
-    if (!visible || !anchorRef.current) return
-    const el = anchorRef
+    const el = anchorRef.current
+    if (!el) return
     function update() {
-      if (!el.current) return
-      const r = el.current.getBoundingClientRect()
+      if (!el) return
+      const r = el.getBoundingClientRect()
       setPos({ top: r.bottom + 4, left: r.left, width: r.width })
     }
-    update()
     const observer = new ResizeObserver(update)
-    if (el.current) observer.observe(el.current)
+    observer.observe(el)
+    window.addEventListener('scroll', update, true)
     window.addEventListener('resize', update)
     return () => {
       window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
       observer.disconnect()
     }
-  }, [visible, anchorRef])
+  }, [anchorRef])
 
   useEffect(() => {
-    if (!visible) { setActiveIndex(-1); return }
     function handleKey(e: KeyboardEvent) {
+      if (e.target !== anchorRef.current) return
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         setActiveIndex((prev) => Math.min(prev + 1, suggestions.length - 1))
@@ -108,29 +70,30 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onSelect()
-        anchorRef.current?.blur()
       }
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [visible, activeIndex, suggestions, navigate, onSelect, anchorRef])
+  }, [activeIndex, suggestions, navigate, onSelect, anchorRef])
 
-  if (!visible || (suggestions.length === 0 && !loading)) return null
+  if (!pos.width || (suggestions.length === 0 && !loading)) return null
 
   return createPortal(
-    <ul role="listbox" className="fixed bg-surface border border-border rounded-md shadow-lg z-[100] max-h-64 overflow-y-auto" style={{ top: pos.top, left: pos.left, minWidth: Math.max(pos.width, 320) }}>
+    <ul role="listbox" className="fixed bg-surface border border-border rounded-md shadow-lg z-[100] max-h-64 overflow-y-auto" style={pos}>
       {loading && suggestions.length === 0 && (
-        <li className="px-4 py-3 text-sm text-ink-dim">{locale === 'ar' ? 'جاري البحث...' : 'Searching...'}</li>
+        <li className="px-4 py-3 text-sm text-ink-dim">{i18n.t('Searching...')}</li>
       )}
       {suggestions.map((s, i) => (
         <li
           key={s.slug}
           role="option"
           aria-selected={i === activeIndex}
-          onMouseDown={(e) => { e.preventDefault(); navigate(`/products/${s.slug}`); onSelect() }}
           onMouseEnter={() => setActiveIndex(i)}
-          className={`flex items-center gap-3 px-4 py-2.5 text-sm cursor-pointer border-b border-border last:border-b-0 ${i === activeIndex ? 'bg-primary/10 text-primary' : 'text-ink hover:bg-surface-alt'}`}
+          className={`border-b border-border last:border-b-0 ${i === activeIndex ? 'bg-primary/10 text-primary' : 'text-ink hover:bg-surface-alt'}`}
         >
+          <Link to={`/products/${s.slug}`} className="flex items-center gap-3 px-4 py-2.5 text-sm" tabIndex={-1}
+            onMouseDown={e => { if (e.button === 0 || e.button === 1) e.preventDefault() }}
+            onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect() }}>
           {s.image && (
             <picture>
               <source srcSet={`/imgs/${s.image.replace(/\.[^.]+$/, '')}.webp?w=80`} type="image/webp" width="40" height="40" />
@@ -143,6 +106,7 @@ export function SearchSuggestionsDropdown({ suggestions, loading, visible, local
             </span>
             <span className="text-ink-dim text-xs">{s.price.toFixed(3)} KWD</span>
           </div>
+          </Link>
         </li>
       ))}
     </ul>,

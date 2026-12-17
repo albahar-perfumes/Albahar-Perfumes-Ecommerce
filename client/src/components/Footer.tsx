@@ -12,7 +12,7 @@ export function Footer() {
         <div className="grid md:grid-cols-4 gap-8 min-w-0">
           <div>
             <picture>
-              <source srcSet="/imgs/footer-logo.webp" type="image/webp" />
+              <source srcSet="/imgs/footer-logo.webp?w=240" type="image/webp" />
               <img src="/imgs/footer-logo.png" alt={ALBAHAR_BRAND} className="h-12 w-auto max-w-[120px] mb-4" loading="lazy" width="120" height="48" />
             </picture>
             <p className="text-sm text-ink-muted leading-relaxed break-words">

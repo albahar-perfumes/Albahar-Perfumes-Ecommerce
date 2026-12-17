@@ -2,7 +2,7 @@ import { Router } from 'express'
 import multer from 'multer'
 import { randomUUID } from 'node:crypto'
 import { join, dirname, resolve } from 'node:path'
-import { unlink, open } from 'node:fs/promises'
+import { unlink, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
@@ -24,18 +24,9 @@ const MAGIC_BYTES: Record<string, number[]> = {
   gif: [0x47, 0x49, 0x46, 0x38],
 }
 
-async function validateMagicBytes(filePath: string, ext: string): Promise<boolean> {
+function validateMagicBytes(buf: Buffer, ext: string): boolean {
   const header = MAGIC_BYTES[ext]
-  if (!header) return false
-  try {
-    const fh = await open(filePath, 'r')
-    const buf = Buffer.alloc(header.length)
-    await fh.read(buf, 0, header.length, 0)
-    await fh.close()
-    return header.every((b, i) => buf[i] === b)
-  } catch {
-    return false
-  }
+  return !!header && header.every((b, i) => buf[i] === b)
 }
 
 const upload = multer({
@@ -71,35 +62,32 @@ router.post('/upload', upload.array('images', MAX_FILE_COUNT), async (req, res) 
   const filenames: string[] = []
 
   for (const file of files) {
-    const webpName = file.filename.replace(/\.[^.]+$/, '.webp')
+    const webpName = `${randomUUID()}.webp`
     const webpPath = join(UPLOAD_DIR, webpName)
 
     try {
       const ext = file.filename.split('.').pop()?.toLowerCase() || ''
-      if (ext && !(await validateMagicBytes(file.path, ext))) {
-        await unlink(file.path).catch(() => {})
-        continue
-      }
-
+      // Decode the size-limited input in memory so Windows can remove it even
+      // when the image library caches open files.
+      const bytes = await readFile(file.path)
+      if (!validateMagicBytes(bytes, ext)) continue
       const sharp = require('sharp')
-      const metadata = await sharp(file.path).metadata()
-      if (!metadata.format) {
-        await unlink(file.path).catch(() => {})
-        continue
-      }
-      await sharp(file.path)
+      await sharp(bytes)
         .webp({ quality: 85 })
         .toFile(webpPath)
-
-      await unlink(file.path)
-
       filenames.push(webpName)
     } catch (err) {
       console.error('WebP conversion failed for', file.filename, err)
+      await unlink(webpPath).catch(() => {})
+    } finally {
       await unlink(file.path).catch(() => {})
     }
   }
 
+  if (!filenames.length) {
+    res.status(422).json({ ok: false, error: 'No images could be processed' })
+    return
+  }
   res.json({ ok: true, data: filenames })
 })
 
