@@ -398,6 +398,12 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
     },
   },
   {
+    name: '2026-12-17-staff-access',
+    run(db) {
+      db.exec('ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0 CHECK (disabled = 0 OR (disabled = 1 AND role = \'staff\'))')
+    },
+  },
+  {
     name: '2026-12-17-store-settings',
     run(db) {
       db.exec('CREATE TABLE store_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)')

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test.beforeEach(async ({ page }) => {
-  await page.context().route(url => url.protocol.startsWith('http') && url.origin !== 'http://127.0.0.1:5467', route => route.abort())
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.context().route(url => url.protocol.startsWith('http') && url.origin !== baseURL, route => route.abort())
   await page.context().route('**/imgs/**', route => route.fulfill({ status: 204 }))
   await page.addInitScript(() => {
     localStorage.setItem('locale', JSON.stringify('en'))
@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('Enter activates the focused dialog button and never deletes on Cancel', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff' })))
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['manage_reviews'] })))
   let deleted = 0
   await page.route('**/api/admin/reviews**', async route => {
     if (route.request().method() === 'DELETE') deleted++
@@ -211,7 +211,7 @@ test('size changes stay with the current product and can be retried after reject
 
 test.describe('product editor', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff' })))
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_products_and_stock', 'edit_wholesale_prices'] })))
     const product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, effective_stock: 3 }
     await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: [product], total: 1 } }))
     await page.goto('/admin/products')
@@ -358,7 +358,9 @@ test.describe('product editor', () => {
 })
 
 test('a double-click submits one manual order with the selected size', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff' })))
+  const lists: string[] = []
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/admin/orders') lists.push(request.url()) })
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['create_manual_orders'] })))
   await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
     users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer' }],
     products: [{ id: 3, name_en: 'Oud' }],
@@ -386,6 +388,7 @@ test('a double-click submits one manual order with the selected size', async ({ 
   } finally { release() }
   await expect(save).toBeHidden()
   expect(orders).toEqual([{ user_id: 2, items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
+  expect(lists).toEqual([])
 })
 
 test('a settings refresh keeps edits by both staff members', async ({ page }) => {

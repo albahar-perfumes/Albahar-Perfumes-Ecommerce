@@ -3,6 +3,8 @@ import { getAdminProductsWithTotal, createAdminProduct, updateAdminProduct, dele
 import { formatKWD } from '../../lib/pricing'
 import { parseImages } from '../../lib/parseImages'
 import { useLocale } from '../../contexts/LocaleContext'
+import { useAuth } from '../../contexts/AuthContext'
+import { can } from '../../lib/types'
 import { useProductWrites } from '../../contexts/ProductWrites'
 import { useLingui } from '@lingui/react'
 import { Seo } from '../../components/Seo'
@@ -11,7 +13,6 @@ import { Input, Textarea } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import type { Product, Category, AdminVariant } from '../../lib/types'
-import { i18n } from '@lingui/core'
 
 const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '' }
 
@@ -24,8 +25,12 @@ function invalidAmounts(price: number | undefined, stock: number | undefined, wh
 }
 
 export function AdminProducts() {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
+  const { user } = useAuth()
+  const wholesale = can(user, 'edit_wholesale_prices')
+  const catalogue = can(user, 'edit_products_and_stock')
+  const columns = wholesale ? 8 : 7
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
@@ -56,6 +61,9 @@ export function AdminProducts() {
   const [loadingVariants, setLoadingVariants] = useState(false)
   const savingVariant = editId !== null && writes.pending.get(editId) === 'variant'
   const savingEdit = editId !== null && writes.pending.get(editId) === 'product'
+  const wholesaleInput = <Input aria-label={i18n.t('Wholesale Price')} className="min-w-32" disabled={savingEdit}
+    type="number" min="0" step="0.001" value={editData.wholesale_price ?? ''}
+    onChange={e => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} />
   const saveBlocked = savingEdit || uploadingEdit || loadingVariants || savingVariant
   const rowBusy = (id: number) => writes.pending.has(id) || loadedRevision !== writes.revision
   const [page, setPage] = useState(1)
@@ -87,7 +95,7 @@ export function AdminProducts() {
       setLoadError(i18n.t('Failed to load products'))
     }).finally(() => { if (!ac.signal.aborted) setLoading(false) })
     return () => ac.abort()
-  }, [debouncedQ, page, revision, writes.revision])
+  }, [debouncedQ, page, revision, writes.revision, i18n])
 
   function changeEditor(product?: Product) {
     if (product && rowBusy(product.id)) return
@@ -277,12 +285,12 @@ export function AdminProducts() {
       <Seo title={i18n.t('Manage Products')} />
       <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Products')}</h1>
-        <Button disabled={creating || uploading} onClick={() => { setShowForm(!showForm); setUploadedFiles([]); setForm(EMPTY_FORM); setError('') }}>{showForm ? i18n.t('Cancel') : i18n.t('Add Product')}</Button>
+        {catalogue && <Button disabled={creating || uploading} onClick={() => { setShowForm(!showForm); setUploadedFiles([]); setForm(EMPTY_FORM); setError('') }}>{showForm ? i18n.t('Cancel') : i18n.t('Add Product')}</Button>}
       </div>
 
       {error && <p role="alert" className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
 
-      {showForm && (
+      {catalogue && showForm && (
         <fieldset disabled={creating} className="min-w-0 p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             <Input type="text" placeholder={i18n.t('SKU *')} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
@@ -291,7 +299,7 @@ export function AdminProducts() {
             <Textarea placeholder={i18n.t('Description (EN)')} value={form.description_en} onChange={(e) => setForm({ ...form, description_en: e.target.value })} className="min-h-[96px] resize-y" />
             <Textarea placeholder={i18n.t('Description (AR)')} value={form.description_ar} onChange={(e) => setForm({ ...form, description_ar: e.target.value })} className="min-h-[96px] resize-y" />
             <Input type="number" placeholder={i18n.t('Price')} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-            <Input type="number" placeholder={i18n.t('Wholesale Price')} value={form.wholesale_price} onChange={(e) => setForm({ ...form, wholesale_price: e.target.value })} />
+            {wholesale && <Input type="number" placeholder={i18n.t('Wholesale Price')} value={form.wholesale_price} onChange={(e) => setForm({ ...form, wholesale_price: e.target.value })} />}
             <Input type="number" placeholder={i18n.t('Stock')} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
             <select aria-label={i18n.t('Category')} value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} className="px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm">
               <option value="">{i18n.t('No category')}</option>
@@ -339,7 +347,7 @@ export function AdminProducts() {
               <th className="pb-2 font-semibold">{i18n.t('Name (EN)')}</th>
               <th className="pb-2 font-semibold">{i18n.t('Name (AR)')}</th>
               <th className="pb-2 font-semibold">{i18n.t('Price')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Wholesale')}</th>
+              {wholesale && <th className="pb-2 font-semibold">{i18n.t('Wholesale')}</th>}
               <th className="pb-2 font-semibold">{i18n.t('Stock')}</th>
               <th className="pb-2 font-semibold">{i18n.t('Featured')}</th>
               <th className="pb-2 font-semibold">{i18n.t('Actions')}</th>
@@ -347,14 +355,14 @@ export function AdminProducts() {
           </thead>
           <tbody>
             {products.map((p) => (
-              editId === p.id ? (
+              catalogue && editId === p.id ? (
                 <Fragment key={p.id}>
                   <tr className="border-b border-neutral-subtle [&_input:not([type=checkbox])]:min-w-[8rem] [&_input[type=text]]:min-w-[10rem]">
                     <td className="py-2"><Input aria-label={i18n.t('SKU')} disabled={savingEdit} type="text" value={editData.sku || ''} onChange={(e) => setEditData({ ...editData, sku: e.target.value })} /></td>
                     <td className="py-2"><Input aria-label={i18n.t('Name (EN)')} disabled={savingEdit} type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
                     <td className="py-2"><Input aria-label={i18n.t('Name (AR)')} disabled={savingEdit} type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
                     <td className="py-2"><Input aria-label={i18n.t('Price')} disabled={savingEdit} type="number" min="0" step="0.001" value={editData.price ?? ''} onChange={(e) => setEditData({ ...editData, price: Number(e.target.value) })} /></td>
-                    <td className="py-2"><Input aria-label={i18n.t('Wholesale Price')} disabled={savingEdit} type="number" min="0" step="0.001" value={editData.wholesale_price ?? ''} onChange={(e) => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} /></td>
+                    {wholesale && <td className="py-2">{wholesaleInput}</td>}
                     <td className="py-2">
                       {editData.has_variants
                         ? <span className="text-xs text-ink-dim">{i18n.t('Managed per size')}</span>
@@ -372,7 +380,7 @@ export function AdminProducts() {
                    {showMoreEdit && (
                     <>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={8} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <label className="block text-xs font-medium mb-1">{i18n.t('Description (EN)')}</label>
@@ -386,7 +394,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={8} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Images')}</label>
                           <div className="flex flex-wrap gap-3 mb-3">
                             {parseImages(editData.images).map((img: string, i: number) => (
@@ -439,7 +447,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={8} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Extra Fields')}</label>
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                             <div>
@@ -466,7 +474,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={8} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Variants')}</label>
                           <fieldset disabled={savingEdit || loadingVariants || savingVariant}>
                           {variants.length === 0 && <p className="text-xs text-ink-dim mb-2">{loadingVariants ? i18n.t('Loading...') : i18n.t('No variants')}</p>}
@@ -494,7 +502,7 @@ export function AdminProducts() {
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
-                        <td colSpan={8} className="py-3 px-2">
+                        <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('SEO Fields')}</label>
                           <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -525,12 +533,17 @@ export function AdminProducts() {
                   <td className="py-2">{p.name_en}</td>
                   <td className="py-2">{p.name_ar}</td>
                   <td className="py-2">{formatKWD(p.price)}</td>
-                  <td className="py-2">{p.wholesale_price != null ? formatKWD(p.wholesale_price) : '—'}</td>
+                  {wholesale && <td className="py-2">{editId === p.id
+                    ? wholesaleInput
+                    : p.wholesale_price != null ? formatKWD(p.wholesale_price) : '—'}</td>}
                   <td className="py-2">{p.effective_stock ?? p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>
                   <td className="py-2 flex gap-2">
-                    <Button onClick={() => changeEditor(p)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Edit')}</Button>
-                    <Button onClick={() => confirmDelete(p.id)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
+                    {editId === p.id ? <>
+                      <Button onClick={saveEdit} disabled={saveBlocked}>{i18n.t('Save')}</Button>
+                      <Button onClick={() => changeEditor()} variant="ghost">{i18n.t('Cancel')}</Button>
+                    </> : <Button onClick={() => changeEditor(p)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Edit')}</Button>}
+                    {catalogue && <Button onClick={() => confirmDelete(p.id)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Delete')}</Button>}
                   </td>
                 </tr>
               )

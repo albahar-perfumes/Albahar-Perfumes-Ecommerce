@@ -34,6 +34,7 @@ msgstr "فشل تحميل المقالات"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
+#: src/pages/admin/AdminLayout.tsx
 #: src/pages/BlogPage.tsx
 msgid "Blog"
 msgstr "المدونة"
@@ -317,6 +318,7 @@ msgid "Email *"
 msgstr "البريد الإلكتروني *"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/ContactPage.tsx
 msgid "Name"
@@ -462,6 +464,7 @@ msgstr "تم إرسال الرسالة! سنتواصل معك قريباً"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/AdminStaff.tsx
 #: src/pages/admin/AdminUsers.tsx
 #: src/pages/ContactPage.tsx
 #: src/pages/ForgotPasswordPage.tsx
@@ -477,6 +480,7 @@ msgstr "الموضوع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/AdminStaff.tsx
 #: src/pages/ContactPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Phone"
@@ -608,6 +612,7 @@ msgid "Login to your {brand} account"
 msgstr "تسجيل الدخول إلى حسابك في {brand}"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
 #: src/pages/LoginPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Password"
@@ -976,6 +981,7 @@ msgstr "فشل تحميل التصنيفات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "Products"
@@ -1118,6 +1124,7 @@ msgstr "المعلومات الشخصية"
 #: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminStaff.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Edit"
 msgstr "تعديل"
@@ -1149,6 +1156,7 @@ msgstr "جارٍ الحفظ..."
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminInstagram.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminStaff.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Save"
 msgstr "حفظ"
@@ -1161,6 +1169,7 @@ msgstr "حفظ"
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminStaff.tsx
 #: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Cancel"
@@ -1321,6 +1330,7 @@ msgstr "إلغاء هذا الطلب؟"
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
 #: src/components/ReviewPopup.tsx
+#: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminSettings.tsx
 #: src/pages/ProfilePage.tsx
@@ -1589,6 +1599,7 @@ msgstr "إدارة التصنيفات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
+#: src/pages/admin/AdminLayout.tsx
 msgid "Categories"
 msgstr "التصنيفات"
 
@@ -1679,6 +1690,7 @@ msgstr "إدارة الكوبونات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminLayout.tsx
 msgid "Coupons"
 msgstr "الكوبونات"
 
@@ -1789,6 +1801,7 @@ msgstr "مرحباً"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminUsers.tsx
 msgid "Orders"
@@ -1851,6 +1864,7 @@ msgstr "إدارة تغذية إنستغرام"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminInstagram.tsx
+#: src/pages/admin/AdminLayout.tsx
 msgid "Instagram Feed"
 msgstr "تغذية إنستغرام"
 
@@ -1897,9 +1911,37 @@ msgstr "عرض على إنستغرام"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
+msgid "Dashboard"
+msgstr "لوحة التحكم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminStaff.tsx
+msgid "Staff"
+msgstr "الموظفون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Users"
+msgstr "المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Reviews"
+msgstr "التقييمات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminSettings.tsx
 msgid "Store settings"
 msgstr "إعدادات المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+msgid "You do not have access to this page. Ask the owner for permission."
+msgstr "ليس لديك صلاحية لفتح هذه الصفحة. اطلب من المالك منحك الصلاحية."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2052,6 +2094,11 @@ msgstr "تحديد هذا الطلب كمدفوع؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Wholesale Price"
+msgstr "سعر الجملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Failed to load variants"
 msgstr "فشل تحميل الخيارات"
 
@@ -2099,11 +2146,6 @@ msgstr "الوصف (إنجليزي)"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Description (AR)"
 msgstr "الوصف (عربي)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Wholesale Price"
-msgstr "سعر الجملة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2267,11 +2309,6 @@ msgid "Manage Reviews"
 msgstr "إدارة التقييمات"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminReviews.tsx
-msgid "Reviews"
-msgstr "التقييمات"
-
-#. js-lingui-explicit-id
 #: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "No reviews yet"
@@ -2417,6 +2454,171 @@ msgid "Could not save this section. Check the fields and try again."
 msgstr "تعذّر حفظ القسم. راجع الحقول وحاول مرة أخرى."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "View orders"
+msgstr "عرض الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Pack orders and book couriers"
+msgstr "تجهيز الطلبات وحجز المندوب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Cancel orders"
+msgstr "إلغاء الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Record payments and refunds"
+msgstr "تسجيل المدفوعات والمبالغ المستردة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Mark settlements received"
+msgstr "تأكيد استلام التسويات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Create manual orders"
+msgstr "إنشاء طلبات يدوية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Edit products and stock"
+msgstr "تعديل المنتجات والمخزون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Edit wholesale prices"
+msgstr "تعديل أسعار الجملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Manage sales and discount codes"
+msgstr "إدارة العروض وأكواد الخصم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "View partner reports"
+msgstr "عرض تقارير الشركاء"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Manage pages and content"
+msgstr "إدارة الصفحات والمحتوى"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Manage documents and library"
+msgstr "إدارة المستندات والمكتبة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Manage reviews"
+msgstr "إدارة التقييمات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Manage staff"
+msgstr "إدارة الموظفين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Edit store settings"
+msgstr "تعديل إعدادات المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Add staff member"
+msgstr "إضافة موظف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "This email is already registered."
+msgstr "هذا البريد مسجل بالفعل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Enter a name, a valid email and a phone number with 7 to 15 digits."
+msgstr "أدخل الاسم وبريدًا صالحًا ورقم هاتف من 7 إلى 15 رقمًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "You cannot make this change. Ask the owner."
+msgstr "ليس لديك صلاحية لهذا التغيير. راجع المالك."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Could not save. Check the details and try again."
+msgstr "تعذر الحفظ. تحقق من البيانات وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "New password (optional)"
+msgstr "كلمة مرور جديدة (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Ask the owner to change this email or permissions."
+msgstr "اطلب من المالك تغيير البريد الإلكتروني أو الصلاحيات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Permissions"
+msgstr "الصلاحيات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Select View orders to use packing, cancellation, payment and settlement controls."
+msgstr "اختر «عرض الطلبات» لاستخدام أدوات التجهيز والإلغاء والدفع والتسوية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Changing the email, password or permissions signs this person out on all devices."
+msgstr "تغيير البريد الإلكتروني أو كلمة المرور أو الصلاحيات يُنهي جميع جلسات الموظف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Could not load staff. Refresh the page."
+msgstr "تعذر تحميل الموظفين. أعد تحميل الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "No staff members yet."
+msgstr "لا يوجد موظفون بعد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Disabled"
+msgstr "معطّل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "No permissions"
+msgstr "بلا صلاحيات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Enable"
+msgstr "تفعيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Disable"
+msgstr "تعطيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Allow {name} to sign in again?"
+msgstr "هل تريد السماح للموظف {name} بتسجيل الدخول مجددًا؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Disable {name} and sign them out on all devices now?"
+msgstr "هل تريد تعطيل حساب {name} وإنهاء جميع جلساته الآن؟"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
 msgid "Failed to load users"
 msgstr "فشل تحميل المستخدمين"
@@ -2425,11 +2627,6 @@ msgstr "فشل تحميل المستخدمين"
 #: src/pages/admin/AdminUsers.tsx
 msgid "Manage Users"
 msgstr "إدارة المستخدمين"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Users"
-msgstr "المستخدمين"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx

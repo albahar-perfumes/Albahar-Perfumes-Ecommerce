@@ -1,5 +1,10 @@
 import { getDb } from '../db/index.js'
 
+export function auditStaff(actor: number, id: number, action: 'staff_create' | 'staff_update' | 'staff_reset_password' | 'staff_revoke_sessions', details?: object) {
+  getDb().prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
+    VALUES (?, ?, 'staff', ?, ?)`).run(actor, action, id, details ? JSON.stringify(details) : null)
+}
+
 export function logAdminAction(adminId: number, action: string, targetType: string, targetId: number, details?: Record<string, unknown>): void {
   try {
     const db = getDb()

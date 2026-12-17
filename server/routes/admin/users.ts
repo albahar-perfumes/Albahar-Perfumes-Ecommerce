@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
+import { auditStaff } from '../../lib/audit.js'
 
 const router = Router()
 
@@ -40,8 +41,13 @@ router.patch('/users/:id/wholesale', requirePermission('edit_wholesale_prices'),
 
 router.post('/users/:id/revoke-sessions', requirePermission('manage_staff'), protectOwner, (req, res) => {
   const db = getDb()
-  const result = db.prepare('UPDATE users SET session_version = session_version + 1 WHERE id = ?').run(Number(req.params.id))
-  if (result.changes === 0) {
+  const id = Number(req.params.id)
+  const updated = db.transaction(() => {
+    const row = db.prepare('UPDATE users SET session_version = session_version + 1 WHERE id = ? RETURNING role').get(id) as { role: string } | undefined
+    if (row?.role === 'staff') auditStaff(req.user!.id, id, 'staff_revoke_sessions')
+    return row
+  })()
+  if (!updated) {
     res.status(404).json({ ok: false, error: 'User not found' })
     return
   }

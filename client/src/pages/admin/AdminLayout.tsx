@@ -1,57 +1,58 @@
 import { Outlet, Link, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { hasAdminNavigation } from '../../lib/types'
-import { useLocale } from '../../contexts/LocaleContext'
-import { i18n } from '@lingui/core'
+import { can, hasAdminNavigation, type Permission } from '../../lib/types'
+import { useLingui } from '@lingui/react'
+import { useEffect } from 'react'
+import { fetchApi } from '../../lib/api/core'
+import type { User } from '../../lib/types'
+import { useAdminFetch } from '../../hooks/useAdminFetch'
 
-const nav = [
-  { path: '/admin', labelEn: 'Dashboard', labelAr: 'لوحة التحكم' },
-  { path: '/admin/products', labelEn: 'Products', labelAr: 'المنتجات' },
-  { path: '/admin/categories', labelEn: 'Categories', labelAr: 'التصنيفات' },
-  { path: '/admin/orders', labelEn: 'Orders', labelAr: 'الطلبات' },
-  { path: '/admin/coupons', labelEn: 'Coupons', labelAr: 'الكوبونات' },
-  { path: '/admin/users', labelEn: 'Users', labelAr: 'المستخدمين' },
-  { path: '/admin/reviews', labelEn: 'Reviews', labelAr: 'التقييمات' },
-  { path: '/admin/instagram', labelEn: 'Instagram Feed', labelAr: 'إنستغرام' },
-  { path: '/admin/blog', labelEn: 'Blog', labelAr: 'المدونة' },
-]
+function RefreshLegacyProfile() {
+  const { updateUser } = useAuth()
+  const { i18n } = useLingui()
+  const { data, error } = useAdminFetch(signal => fetchApi<User>('/auth/me', undefined, signal))
+  useEffect(() => { if (data) updateUser(data) }, [data, updateUser])
+  return error ? <Navigate to="/login" replace /> : <p role="status">{i18n.t('Loading...')}</p>
+}
 
 export function AdminLayout() {
   const { user } = useAuth()
-  const { locale } = useLocale()
-  const location = useLocation()
+  const { i18n } = useLingui()
+  const path = useLocation().pathname.toLowerCase().replace(/\/+$/, '')
 
   if (!user) return <Navigate to="/login" replace />
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
+  if (user.role !== 'staff' && user.role !== 'owner') return <RefreshLegacyProfile />
+  const nav: { path: string; label: string; any: Permission[] }[] = [
+    { path: '/admin', label: i18n.t('Dashboard'), any: ['view_orders'] },
+    { path: '/admin/products', label: i18n.t('Products'), any: ['edit_products_and_stock', 'edit_wholesale_prices'] },
+    { path: '/admin/categories', label: i18n.t('Categories'), any: ['edit_products_and_stock'] },
+    { path: '/admin/orders', label: i18n.t('Orders'), any: ['view_orders', 'create_manual_orders'] },
+    { path: '/admin/coupons', label: i18n.t('Coupons'), any: ['manage_sales_and_discount_codes'] },
+    { path: '/admin/staff', label: i18n.t('Staff'), any: ['manage_staff'] },
+    { path: '/admin/users', label: i18n.t('Users'), any: ['manage_staff'] },
+    { path: '/admin/reviews', label: i18n.t('Reviews'), any: ['manage_reviews'] },
+    { path: '/admin/instagram', label: i18n.t('Instagram Feed'), any: ['manage_pages_and_content'] },
+    { path: '/admin/blog', label: i18n.t('Blog'), any: ['manage_pages_and_content'] },
+    { path: '/admin/settings', label: i18n.t('Store settings'), any: ['edit_store_settings'] },
+  ]
+  const visible = nav.filter(item => item.any.some(permission => can(user, permission)))
+  if (path === '/admin' && visible.length && visible[0].path !== path) return <Navigate to={visible[0].path} replace />
 
   return (
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)]">
-      <aside className={`w-full md:w-56 shrink-0 p-4 space-y-1 ltr:border-r rtl:border-l border-border md:border-b-0`}>
-        {nav.map((item) => {
-          const active = item.path === '/admin' ? location.pathname === '/admin' : location.pathname.startsWith(item.path)
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              aria-current={active ? 'page' : undefined}
-              className={`flex min-h-11 items-center px-3 py-2 rounded-lg text-sm ${
-                active
-                  ? 'bg-primary-dim/30 text-primary-text font-semibold'
-                  : 'hover:bg-surface'
-              }`}
-            >
-              {locale === 'ar' ? item.labelAr : item.labelEn}
-            </Link>
-          )
-        })}
-        {(user.role === 'owner' || user.permissions?.includes('edit_store_settings')) && (
-          <Link to="/admin/settings" aria-current={location.pathname === '/admin/settings' ? 'page' : undefined} className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm aria-[current=page]:bg-primary-dim/30 aria-[current=page]:text-primary-text aria-[current=page]:font-semibold hover:bg-surface">
-            {i18n.t('Store settings')}
+      <aside className="flex flex-wrap md:block w-full md:w-56 shrink-0 p-4 md:space-y-1 md:border-e border-border">
+        {visible.map(item => (
+          <Link key={item.path} to={item.path} aria-current={item.path === path ? 'page' : undefined}
+            className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm aria-[current=page]:bg-primary-dim/30 aria-[current=page]:text-primary-text aria-[current=page]:font-semibold hover:bg-surface">
+            {item.label}
           </Link>
-        )}
+        ))}
       </aside>
       <main className="min-w-0 flex-1 p-4 sm:p-6 [overflow-wrap:anywhere]">
-        <Outlet />
+        {visible.some(item => item.path === path) ? <Outlet key={user.id} /> : (
+          <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
+        )}
       </main>
     </div>
   )

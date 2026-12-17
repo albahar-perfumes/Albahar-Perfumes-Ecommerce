@@ -75,9 +75,10 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
         throw new Error('Failed to read server response')
       }
       if (!res.ok) {
-        if (res.status === 401 && getTokenFromStorage()) {
+        if (res.status === 401 && mergedHeaders.Authorization && mergedHeaders.Authorization === `Bearer ${getTokenFromStorage()}`) {
           localStorage.removeItem('token')
           localStorage.removeItem('user')
+          window.dispatchEvent(new Event('session-expired'))
         }
         try {
           const eb = JSON.parse(text) as ApiResponse<T>
