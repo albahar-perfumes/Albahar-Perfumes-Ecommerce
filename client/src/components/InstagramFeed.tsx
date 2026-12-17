@@ -4,7 +4,10 @@ import type { InstagramPost } from '../lib/types'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
+import { useSettings } from '../contexts/SettingsContext'
+
 export function InstagramFeed() {
+  const { settings } = useSettings()
   useLingui()
   const [posts, setPosts] = useState<InstagramPost[]>([])
   const [loading, setLoading] = useState(true)
@@ -49,7 +52,7 @@ export function InstagramFeed() {
         <InstagramIcon className="text-ink-dim" />
         <h2 className="text-2xl font-semibold font-display text-center">
           <a
-            href="https://www.instagram.com/albaharperfumes/"
+            href={settings?.instagram}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-primary transition-colors"
@@ -64,12 +67,12 @@ export function InstagramFeed() {
           <InstagramIcon className="text-ink-dim" />
           <p className="text-lg">
             <a
-              href="https://www.instagram.com/albaharperfumes/"
+              href={settings?.instagram}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-primary transition-colors"
             >
-              {i18n.t('Follow us @albaharperfumes')}
+              {i18n.t('Follow Us on Instagram')}
             </a>
           </p>
         </div>
@@ -117,7 +120,7 @@ export function InstagramFeed() {
           </div>
           <div className="text-center mt-6">
             <a
-              href="https://www.instagram.com/albaharperfumes/"
+              href={settings?.instagram}
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary hover:underline text-sm"

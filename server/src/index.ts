@@ -18,6 +18,7 @@ import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
+import { settings } from '../routes/settings.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
@@ -296,6 +297,7 @@ app.use('/api/orders', orderRoutes)
 app.use('/api/addresses', addressRoutes)
 app.use('/api/reviews', reviewRoutes)
 mountAdminRoutes(app)
+app.use('/api', settings)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)
 app.use('/api', paymentCallbackRoutes)

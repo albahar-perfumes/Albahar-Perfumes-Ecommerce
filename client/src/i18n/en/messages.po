@@ -14,19 +14,105 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Product {line}"
-msgstr "Product {line}"
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Store settings"
+msgstr "Store settings"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Quantity {line}"
-msgstr "Quantity {line}"
+#: src/pages/admin/AdminSettings.tsx
+msgid "Delivery and returns"
+msgstr "Delivery and returns"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Size {line}"
-msgstr "Size {line}"
+#: src/pages/admin/AdminSettings.tsx
+msgid "Contact details"
+msgstr "Contact details"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Social links"
+msgstr "Social links"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Announcement bar"
+msgstr "Announcement bar"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Save section"
+msgstr "Save section"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Fallback delivery fee (KD)"
+msgstr "Fallback delivery fee (KD)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Free delivery from (KD, optional)"
+msgstr "Free delivery from (KD, optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Cash order limit (KD)"
+msgstr "Cash order limit (KD)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Return window for sealed products (days)"
+msgstr "Return window for sealed products (days)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Delivery estimate"
+msgstr "Delivery estimate"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "WhatsApp with country code"
+msgstr "WhatsApp with country code"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Show announcement"
+msgstr "Show announcement"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Link (optional)"
+msgstr "Link (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Arabic"
+msgstr "Arabic"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "English"
+msgstr "English"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Settings saved"
+msgstr "Settings saved"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Could not save this section. Check the fields and try again."
+msgstr "Could not save this section. Check the fields and try again."
+
+#. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
+msgstr "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
+
+#. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Contact us about returns."
+msgstr "Contact us about returns."
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -269,6 +355,7 @@ msgid "Qty"
 msgstr "Qty"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 msgid "Retry"
@@ -414,6 +501,7 @@ msgid "Message sent! We'll get back to you soon"
 msgstr "Message sent! We'll get back to you soon"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/admin/AdminUsers.tsx
 #: src/pages/ContactPage.tsx
 #: src/pages/ForgotPasswordPage.tsx
@@ -428,6 +516,7 @@ msgid "Subject"
 msgstr "Subject"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/ContactPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Phone"
@@ -1013,6 +1102,7 @@ msgid "Phone (+965 XXXXXXXX)"
 msgstr "Phone (+965 XXXXXXXX)"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Saving..."
 msgstr "Saving..."
@@ -1888,8 +1978,23 @@ msgstr "Net 60"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Product {line}"
+msgstr "Product {line}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Select product..."
 msgstr "Select product..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Quantity {line}"
+msgstr "Quantity {line}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Size {line}"
+msgstr "Size {line}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2172,6 +2277,30 @@ msgstr "Date"
 #: src/pages/admin/AdminReviews.tsx
 msgid "Delete this review?"
 msgstr "Delete this review?"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Instagram"
+msgstr "Instagram"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "TikTok"
+msgstr "TikTok"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Facebook"
+msgstr "Facebook"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Snapchat"
+msgstr "Snapchat"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
@@ -2458,11 +2587,6 @@ msgstr "Follow Us on Instagram"
 
 #. js-lingui-explicit-id
 #: src/components/InstagramFeed.tsx
-msgid "Follow us @albaharperfumes"
-msgstr "Follow us @albaharperfumes"
-
-#. js-lingui-explicit-id
-#: src/components/InstagramFeed.tsx
 msgid "View all on Instagram"
 msgstr "View all on Instagram"
 
@@ -2671,26 +2795,6 @@ msgid "Explore Compliance Services"
 msgstr "Explore Compliance Services"
 
 #. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "Instagram"
-msgstr "Instagram"
-
-#. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "Facebook"
-msgstr "Facebook"
-
-#. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "Snapchat"
-msgstr "Snapchat"
-
-#. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "TikTok"
-msgstr "TikTok"
-
-#. js-lingui-explicit-id
 #: src/components/ThemeToggle.tsx
 msgid "Light Mode"
 msgstr "Light Mode"
@@ -2734,6 +2838,11 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+#~ msgid "Follow us @albaharperfumes"
+#~ msgstr "Follow us @albaharperfumes"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx

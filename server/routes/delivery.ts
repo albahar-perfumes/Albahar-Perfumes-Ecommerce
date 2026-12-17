@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requirePermission } from '../middleware/auth.js'
-import { cancelDelivery, retryDelivery, getBranches, getDelivery, getWallet, estimateFee, fallbackDeliveryFee } from '../lib/armada.js'
+import { cancelDelivery, retryDelivery, getBranches, getDelivery, getWallet, estimateFee } from '../lib/armada.js'
+import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
 import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
@@ -321,7 +322,7 @@ router.post('/delivery/estimate', async (req, res) => {
   res.json({
     ok: true,
     data: {
-      fee: fee ?? fallbackDeliveryFee(),
+      fee: fee ?? getSettings().deliveryFee,
       is_estimate: fee !== null,
       is_fallback: fee === null,
     },

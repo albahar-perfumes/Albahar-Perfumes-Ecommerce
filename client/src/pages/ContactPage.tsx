@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { SocialIcons } from '../components/SocialIcons'
+import { useSettings } from '../contexts/SettingsContext'
 import { Seo } from '../components/Seo'
 import { Input, Textarea } from '../components/Input'
 import { Button } from '../components/Button'
@@ -9,6 +10,7 @@ import { i18n } from '@lingui/core'
 
 export function ContactPage() {
   useLingui()
+  const { settings } = useSettings()
   const [form, setForm] = useState({ name: '', email: '', subject: '', phone: '', message: '' })
   const [sent, setSent] = useState(false)
   const [sending, setSending] = useState(false)
@@ -58,6 +60,8 @@ export function ContactPage() {
             <p>{i18n.t('Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)')}</p>
             <p>{i18n.t('Ground Floor, Shop 2, Address Automated Number 20746184')}</p>
             <p>{i18n.t('Office hours: Sun–Thu, 9 AM – 6 PM')}</p>
+            {settings && <p><a dir="ltr" className="underline" href={`tel:${settings.phone}`}>{settings.phone}</a></p>}
+            {settings?.email && <p><a dir="ltr" className="underline break-all" href={`mailto:${settings.email}`}>{settings.email}</a></p>}
           </div>
 
           <h2 className="text-xl font-semibold font-display mt-8 mb-4">{i18n.t('Follow Us')}</h2>

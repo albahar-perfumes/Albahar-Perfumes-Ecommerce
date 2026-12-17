@@ -1,0 +1,62 @@
+import { z } from 'zod'
+import { getDb } from '../db/index.js'
+
+const money = z.number().min(0).max(999999).multipleOf(0.001)
+const phone = z.string().trim().regex(/^\+?[1-9]\d{7,14}$/)
+const social = z.string().trim().max(1024).url().regex(/^https:\/\//i)
+const text = z.string().trim().min(1).max(240)
+const announcement = z.object({
+  enabled: z.boolean(), ar: text.or(z.literal('')), en: text.or(z.literal('')),
+  link: z.union([z.literal(''), social, z.string().max(1024).regex(/^\/(?!\/)[^\s\\]*$/)]),
+}).strict().refine(a => !a.enabled || (a.ar && a.en))
+
+// Only these keys can be read publicly or written through the settings form.
+const publicSettings = z.object({
+  whatsapp: phone.transform(n => n.replace(/^\+/, '')), phone, email: z.string().trim().max(254).email().or(z.literal('')),
+  instagram: social, facebook: social, snapchat: social, tiktok: social,
+  deliveryFee: money, freeDeliveryThreshold: money.nullable(), cashOrderLimit: money,
+  returnDays: z.number().int().min(1).max(3650),
+  deliveryEstimate: z.object({ ar: text, en: text }).strict(), announcement,
+})
+export const settingsPatch = publicSettings.partial().strict().refine(p => Object.keys(p).length > 0)
+type Settings = z.infer<typeof publicSettings>
+type Db = ReturnType<typeof getDb>
+const cache = new WeakMap<Db, Settings>()
+
+export function seedSettings(db: Db) {
+  const whatsapp = publicSettings.shape.whatsapp.safeParse(process.env.VITE_WHATSAPP_NUMBER).data ?? '96597266637'
+  const fee = Number(process.env.VITE_DELIVERY_FEE?.trim() || process.env.DELIVERY_FEE?.trim() || 3)
+  const defaults: Settings = {
+    whatsapp, phone: `+${whatsapp}`, email: '',
+    tiktok: 'https://www.tiktok.com/@albaharcompany', instagram: 'https://www.instagram.com/albaharperfumes/',
+    facebook: 'https://www.facebook.com/AlBaharPerfumes78/', snapchat: 'https://www.snapchat.com/@albaharscent',
+    deliveryFee: money.safeParse(fee).data ?? 3, freeDeliveryThreshold: null, cashOrderLimit: 100, returnDays: 14,
+    deliveryEstimate: { ar: 'التوصيل خلال ٢٤ ساعة', en: 'Delivery within 24 hours' },
+    announcement: { enabled: false, ar: '', en: '', link: '' },
+  }
+  const seed = db.prepare('INSERT OR IGNORE INTO store_settings (key, value) VALUES (?, ?)')
+  for (const [key, value] of Object.entries(defaults)) seed.run(key, JSON.stringify(value))
+}
+
+export function getSettings() {
+  const db = getDb()
+  const cached = cache.get(db)
+  if (cached) return cached
+  const rows = db.prepare('SELECT key, value FROM store_settings').all() as { key: string; value: string }[]
+  const settings = publicSettings.parse(Object.fromEntries(rows.filter(r => Object.hasOwn(publicSettings.shape, r.key))
+    .map(r => [r.key, JSON.parse(r.value)])))
+  cache.set(db, settings)
+  return settings
+}
+
+export function saveSettings(changes: Partial<Settings>, staffId: number) {
+  const db = getDb()
+  db.transaction(() => {
+    const write = db.prepare('UPDATE store_settings SET value = ? WHERE key = ?')
+    for (const [key, value] of Object.entries(changes)) write.run(JSON.stringify(value), key)
+    db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
+      VALUES (?, 'edit_store_settings', 'store_settings', 1, ?)`).run(staffId, JSON.stringify(changes))
+  })()
+  cache.delete(db)
+  return getSettings()
+}

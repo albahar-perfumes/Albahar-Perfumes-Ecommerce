@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Input, Textarea } from './Input'
 import { Button } from './Button'
 import { useLingui } from '@lingui/react'
-import { WHATSAPP_NUMBER } from '../lib/config'
+import { useSettings } from '../contexts/SettingsContext'
 import { i18n } from '@lingui/core'
 
 interface Field {
@@ -23,6 +23,7 @@ interface WhatsAppFormProps {
 
 export function WhatsAppForm({ fields, messageTemplate }: WhatsAppFormProps) {
   useLingui()
+  const whatsapp = useSettings().settings?.whatsapp
   const [form, setForm] = useState<Record<string, string>>({})
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
@@ -34,7 +35,7 @@ export function WhatsAppForm({ fields, messageTemplate }: WhatsAppFormProps) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!WHATSAPP_NUMBER) {
+    if (!whatsapp) {
       setError(i18n.t('WhatsApp is not configured'))
       return
     }
@@ -44,7 +45,7 @@ export function WhatsAppForm({ fields, messageTemplate }: WhatsAppFormProps) {
       return
     }
     const text = encodeURIComponent(messageTemplate(form))
-    const w = window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, '_blank', 'noopener,noreferrer')
+    const w = window.open(`https://wa.me/${whatsapp}?text=${text}`, '_blank', 'noopener,noreferrer')
     if (w) setSent(true)
   }
 

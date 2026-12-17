@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
+import { useSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
@@ -28,6 +29,7 @@ export function CheckoutPage() {
 function Checkout() {
   useLingui()
   const { locale } = useLocale()
+  const { settings, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
   const { items, refreshPrices } = useCart()
   const [coupon, setCoupon] = useState('')
@@ -92,8 +94,10 @@ function Checkout() {
   const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
   const couponApplied = applied?.subtotal === subtotal ? applied.code : ''
   const discount = couponApplied && applied ? applied.discount : 0
-  const effectiveFee = quote?.address === destination ? quote.fee : 0
-  const feeIsFallback = quote?.address === destination && quote.is_fallback
+  const threshold = settings?.freeDeliveryThreshold
+  const free = threshold != null && Math.round((subtotal - discount) * 1000) >= Math.round(threshold * 1000)
+  const feeIsFallback = !free && quote?.address === destination && quote.is_fallback
+  const effectiveFee = free || quote?.address !== destination ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
   const grandTotal = Math.max(0, subtotal - discount) + effectiveFee
   const pixelFired = useRef(false)
 
@@ -221,6 +225,7 @@ function Checkout() {
         setRetry(n => n + 1)
         setPayError(raw === 'COUPON_INVALID' ? i18n.t('Invalid coupon') : i18n.t('The total changed. Review your cart and delivery fee before paying.'))
         if (raw === 'CHECKOUT_TOTAL_CHANGED') {
+          reloadSettings()
           try { await refreshPrices() } catch { setPayError(i18n.t('Failed to load products')) }
         }
       } else if (/insufficient stock|stock conflict/i.test(raw)) {
@@ -269,6 +274,7 @@ function Checkout() {
         ))}
       </div>
 
+      {settings && <p className="mb-2 text-ink-muted">{settings.deliveryEstimate[locale]}</p>}
       <OrderSummary
         subtotal={subtotal}
         discount={discount}

@@ -167,11 +167,6 @@ function setCachedEstimate(key: string, fee: number): void {
   }
 }
 
-export function fallbackDeliveryFee(): number {
-  const fee = Number(process.env.DELIVERY_FEE?.trim() || 3)
-  return Number.isFinite(fee) && fee >= 0 ? fee : 3
-}
-
 export async function estimateFee(params: {
   branchKey?: BranchKey
   address: {

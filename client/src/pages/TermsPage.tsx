@@ -1,3 +1,4 @@
+import { ReturnPolicy } from '../components/ReturnPolicy'
 import { useLocale } from '../contexts/LocaleContext'
 import { Seo } from '../components/Seo'
 import { useLingui } from '@lingui/react'
@@ -24,7 +25,7 @@ export function TermsPage() {
           <h2 className="text-xl font-semibold font-display mt-6">الشحن والتوصيل</h2>
           <p>نقوم بالتوصيل داخل دولة الكويت. قد تختلف أوقات التوصيل حسب الموقع وتوافر المخزون.</p>
           <h2 className="text-xl font-semibold font-display mt-6">الإرجاع والاستبدال</h2>
-          <p>نظراً لطبيعة المنتجات (العطور والزيوت)، لا يمكن إرجاع أو استبدال المنتجات إلا في حالة وجود عيب تصنيعي. يرجى التواصل معنا خلال 7 أيام من الاستلام.</p>
+          <p><ReturnPolicy /></p>
           <h2 className="text-xl font-semibold font-display mt-6">تعديل الشروط</h2>
           <p>نحتفظ بالحق في تعديل هذه الشروط في أي وقت. سيتم نشر التعديلات على هذه الصفحة.</p>
           <h2 className="text-xl font-semibold font-display mt-6">اتصل بنا</h2>
@@ -42,7 +43,7 @@ export function TermsPage() {
           <h2 className="text-xl font-semibold font-display mt-6">Shipping and Delivery</h2>
           <p>We deliver within Kuwait. Delivery times may vary based on location and stock availability.</p>
           <h2 className="text-xl font-semibold font-display mt-6">Returns and Exchanges</h2>
-          <p>Due to the nature of our products (perfumes and oils), returns or exchanges are only accepted in case of manufacturing defects. Please contact us within 7 days of receipt.</p>
+          <p><ReturnPolicy /></p>
           <h2 className="text-xl font-semibold font-display mt-6">Modifications</h2>
           <p>We reserve the right to modify these terms at any time. Changes will be posted on this page.</p>
           <h2 className="text-xl font-semibold font-display mt-6">Contact Us</h2>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ReturnPolicy } from '../components/ReturnPolicy'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
@@ -25,8 +26,8 @@ const faqs = [
   {
     qAr: 'هل يمكنني إرجاع المنتج؟',
     qEn: 'Can I return a product?',
-    aAr: 'نظراً لطبيعة المنتجات (العطور والزيوت)، لا يمكن إرجاع أو استبدال المنتجات إلا في حالة وجود عيب تصنيعي. يرجى التواصل معنا خلال 7 أيام من الاستلام.',
-    aEn: 'Due to the nature of our products (perfumes and oils), returns or exchanges are only accepted in case of manufacturing defects. Please contact us within 7 days of receipt.',
+    aAr: <ReturnPolicy />,
+    aEn: <ReturnPolicy />,
   },
   {
     qAr: 'هل لديكم خدمة تصميم عطور خاصة؟',

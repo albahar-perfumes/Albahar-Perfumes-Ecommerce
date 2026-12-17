@@ -31,7 +31,6 @@ services:
     build:
       context: .
       args:
-        VITE_DELIVERY_FEE: '3'
         VITE_SITE_URL: https://albaharperfumes.invalid
     environment:
       NODE_ENV: production

@@ -2,6 +2,7 @@ import { Outlet, Link, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { hasAdminNavigation } from '../../lib/types'
 import { useLocale } from '../../contexts/LocaleContext'
+import { i18n } from '@lingui/core'
 
 const nav = [
   { path: '/admin', labelEn: 'Dashboard', labelAr: 'لوحة التحكم' },
@@ -42,6 +43,11 @@ export function AdminLayout() {
             </Link>
           )
         })}
+        {user.permissions?.includes('edit_store_settings') && (
+          <Link to="/admin/settings" className={`block px-3 py-2 rounded-lg text-sm ${location.pathname === '/admin/settings' ? 'bg-primary-dim/30 text-primary font-semibold' : 'hover:bg-surface'}`}>
+            {i18n.t('Store settings')}
+          </Link>
+        )}
       </aside>
       <main className="min-w-0 flex-1 p-4 sm:p-6 [overflow-wrap:anywhere]">
         <Outlet />

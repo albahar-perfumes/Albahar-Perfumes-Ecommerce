@@ -187,10 +187,10 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `ADMIN_PASSWORD`            | Required to create a new owner. Upgrades keep the existing password.                         |
 | `ALLOWED_ORIGIN`            | CORS allowed origin (`http://localhost:5173` in dev, `https://albaharperfumes.com` in prod) |
 | `SERVER_URL`                | Public server URL used for payment callback URLs                                            |
-| `DELIVERY_FEE`              | Fallback flat fee in KWD, used only if the Armada live estimate fails (must match `VITE_DELIVERY_FEE`) |
-| `VITE_DELIVERY_FEE`         | Delivery fee amount in KWD (client-side, must match `DELIVERY_FEE`)                         |
+| `DELIVERY_FEE`              | Initial fallback fee in KWD if `VITE_DELIVERY_FEE` is unset. Edit it in Store settings after setup. |
+| `VITE_DELIVERY_FEE`         | Initial fallback fee in KWD. The server reads it once when it creates Store settings. |
 | `ARMADA_ESTIMATE_BUFFER_FILS` | Safety buffer (fils) added to area-centroid fee estimates; default 250                    |
-| `VITE_WHATSAPP_NUMBER`      | WhatsApp business number shown to customers (with country code, no +)                       |
+| `VITE_WHATSAPP_NUMBER`      | Initial public WhatsApp number with country code. The server reads it once when it creates Store settings. |
 | `KAPSO_API_KEY`             | Kapso project API key — see setup instructions below                                        |
 | `KAPSO_PHONE_NUMBER_ID`     | Kapso ID of the connected business number that sends the notifications                      |
 | `WHATSAPP_NOTIFY_NUMBER`    | Store owner's number that receives the notifications (not the business number itself)       |

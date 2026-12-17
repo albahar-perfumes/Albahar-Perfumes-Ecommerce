@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PERMISSIONS } from '../lib/permissions.js'
+import { seedSettings } from '../lib/settings.js'
 import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -394,6 +395,13 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         )`)
       const grant = db.prepare("INSERT INTO staff_permissions SELECT id, ? FROM users WHERE role='staff'")
       for (const permission of PERMISSIONS) grant.run(permission)
+    },
+  },
+  {
+    name: '2026-12-17-store-settings',
+    run(db) {
+      db.exec('CREATE TABLE store_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+      seedSettings(db)
     },
   },
 ]
