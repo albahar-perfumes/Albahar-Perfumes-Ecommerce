@@ -71,6 +71,12 @@ it('requires a signed lookup of the stored legacy ID before adopting a public co
   await event()
   assert.deepEqual(order(), initial)
   app.armada.deliveries.set(legacy, { code: 'PUBLIC', status: 'accepted' })
+  for (const conflict of [{ reference: 'ALB-19' }, { id: 'abcdefabcdefabcdefabcdef' }]) {
+    app.armada.deliveries.set('PUBLIC', { code: 'PUBLIC', status: 'accepted', ...conflict })
+    await event()
+    assert.deepEqual(order(), initial)
+  }
+  app.armada.deliveries.set('PUBLIC', { code: 'PUBLIC', status: 'accepted' })
   await event()
   assert.deepEqual(order(), { status: 'processing', delivery_id: 'PUBLIC', delivery_status: 'accepted', delivery_tracking_url: null })
 })

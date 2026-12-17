@@ -397,7 +397,8 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
     : undefined
   const source = await getDelivery(code)
   if (!source || source.code !== code || typeof source.status !== 'string' || !source.status) {
-    throw new Error('Delivery lookup failed or returned a different delivery')
+    const candidate = order ?? legacyOrder
+    throw new Error(`Delivery lookup failed or returned a different delivery${candidate ? ` for order ${candidate.id}` : ''}`)
   }
   const newDeliveryStatus = source.status
   if (reported !== undefined && reported !== newDeliveryStatus) return
@@ -406,11 +407,11 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
   if (!order) {
     const legacy = typeof source.id === 'string' && /^[a-f0-9]{24}$/i.test(source.id) ? source.id : null
     order = db.prepare('SELECT * FROM orders WHERE delivery_id IN (?, ?)').get(code, legacy) as Record<string, unknown> | undefined
-    if (!order && legacyOrder && !source.id) {
+    if (!order && legacyOrder) {
       // Some keys only return a code. Require the stored ID to resolve to that
       // same code independently, never associate the two from the callback.
       const stored = String(legacyOrder.delivery_id)
-      const live = await getDelivery(stored)
+      const live = source.id ? null : await getDelivery(stored)
       if (!live || live.code !== code || live.status !== newDeliveryStatus ||
           (live.id && live.id !== stored) || (live.reference && live.reference !== `ALB-${legacyOrder.id}`)) {
         throw new Error(`Cannot verify legacy Armada association for order ${legacyOrder.id}. Check the delivery code in the dashboard.`)
@@ -423,7 +424,10 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
         .get(Number(reference[1])) as Record<string, unknown> | undefined
     }
   }
-  if (!order || (source.reference && source.reference !== `ALB-${order.id}`)) return
+  if (!order) return
+  if (source.reference && source.reference !== `ALB-${order.id}`) {
+    throw new Error(`Conflicting Armada reference for order ${order.id}. Check the delivery code in the dashboard.`)
+  }
   const current = String(order.delivery_status || '')
   if (['cancelled', 'delivered', 'expired'].includes(String(order.status))) return
   if (current === 'completed' && newDeliveryStatus === 'completed') {

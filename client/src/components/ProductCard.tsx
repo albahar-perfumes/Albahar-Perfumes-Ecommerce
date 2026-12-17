@@ -22,7 +22,7 @@ export const ProductCard = memo(function ProductCard({ product, priority, headin
         <ProductImage images={product.images} alt={locale === 'ar' ? product.name_ar : product.name_en} soldOut={!product.in_stock} priority={priority} />
       </div>
       {/* Fixed 2-line name block keeps card heights consistent (and matches the loading skeleton). */}
-      <Heading className="font-medium text-sm sm:text-base line-clamp-2 mb-1 leading-snug min-h-[40px] sm:min-h-[44px]">{locale === 'ar' ? product.name_ar : product.name_en}</Heading>
+      <Heading className="font-medium text-sm sm:text-base line-clamp-2 mb-1 leading-snug min-h-[max(40px,2lh)] sm:min-h-[max(44px,2lh)]">{locale === 'ar' ? product.name_ar : product.name_en}</Heading>
       <p className="text-primary-text font-bold text-sm sm:text-base">{formatKWD(product.price)}</p>
     </Link>
   )
