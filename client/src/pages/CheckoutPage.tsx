@@ -206,6 +206,9 @@ function Checkout() {
 
     setPaying(true)
     setPayError('')
+    // The browser can change routes before React detaches the checkout form.
+    const checkoutPath = window.location.pathname
+    const stillHere = () => checkoutRef.current !== null && window.location.pathname === checkoutPath
     try {
       const result = await initiatePayment({
         payment_method: cash ? 'cash_on_delivery' : 'online',
@@ -223,7 +226,7 @@ function Checkout() {
         ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
       })
       if (result.payment_method === 'cash_on_delivery') clearCart(items)
-      if (!checkoutRef.current) return
+      if (!stillHere()) return
       if (result.payment_method === 'cash_on_delivery') {
         navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}&sig=${result.sig}`, { replace: true })
       } else if (result.url) {
@@ -233,7 +236,7 @@ function Checkout() {
         setPaying(false)
       }
     } catch (e) {
-      if (!checkoutRef.current) return
+      if (!stillHere()) return
       // Server stock/intake messages are technical: show them localized.
       const raw = e instanceof Error ? e.message : ''
       if (raw === 'CASH_PHONE') {

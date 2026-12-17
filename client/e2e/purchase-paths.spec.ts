@@ -103,6 +103,31 @@ test('a late cash confirmation preserves the new cart and current page', async (
   await expect(page.getByText('24.690 KWD').filter({ visible: true })).toBeVisible()
 })
 
+test('cash confirmation cannot redirect a Cart click before the cart renders', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' }))
+    const fetch = window.fetch.bind(window)
+    window.fetch = (input, init) => {
+      if (input !== '/api/checkout') return fetch(input, init)
+      return new Promise<Response>(resolve => {
+        document.addEventListener('click', event => {
+          if (event.target instanceof Element && event.target.closest('a[href="/cart"]')) {
+            queueMicrotask(() => resolve(Response.json({ ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } })))
+          }
+        })
+      })
+    }
+  })
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
+  await page.goto('/checkout')
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order/ }).click()
+  await expect(page.getByRole('button', { name: /Processing/ })).toBeDisabled()
+  await page.getByRole('link', { name: 'Cart', exact: true }).click()
+  await expect(page.getByText('Your cart is empty')).toBeVisible()
+  await expect(page).toHaveURL(/\/cart$/)
+})
+
 test('cash confirmation does not ask for another payment after cancellation', async ({ page }) => {
   await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
   await expect(page.getByRole('heading', { name: 'Order cancelled' })).toBeVisible()
