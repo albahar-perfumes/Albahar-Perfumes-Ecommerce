@@ -124,7 +124,7 @@ export default function AdminStaff() {
               <p className="text-sm text-ink-muted mt-2">{i18n.t('Select View orders to use packing, cancellation, payment and settlement controls.')}</p>}
           </fieldset>}
           {person && !readOnlyAccess && <p className="text-sm text-ink-muted">{i18n.t('Changing the email, password or permissions signs this person out on all devices.')}</p>}
-          <div className="flex gap-5">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 [&_button]:min-h-11 [&_button]:shrink-0">
             <Button type="submit" disabled={saving}>{i18n.t('Save')}</Button>
             <Button type="button" variant="ghost" onClick={() => show(null)}>{i18n.t('Cancel')}</Button>
           </div>
