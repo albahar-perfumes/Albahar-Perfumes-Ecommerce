@@ -14,81 +14,39 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/ProfilePage.tsx
-msgid "Dispatched"
-msgstr "خرج للتوصيل"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-msgid "Placed orders"
-msgstr "الطلبات المستلمة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/OrderHistory.tsx
-msgid "Payment"
-msgstr "الدفع"
+msgid "Armada cancelled the booking. Book a new courier."
+msgstr "ألغت أرمادا الحجز. احجز مندوبًا جديدًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
-msgid "Armada"
-msgstr "أرمادا"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Payment gateway"
-msgstr "بوابة الدفع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "System"
-msgstr "النظام"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Order history"
-msgstr "سجل الطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Fulfilment"
-msgstr "حالة الطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Payment timed out"
-msgstr "انتهت مهلة الدفع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Status at migration"
-msgstr "الحالة عند نقل البيانات"
+msgid "Staff cancelled the booking."
+msgstr "ألغى الموظف الحجز."
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Placed"
-msgstr "مستلم"
+msgid "Waiting for driver"
+msgstr "بانتظار السائق"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Packed"
-msgstr "مغلّف"
+msgid "Driver coming to shop"
+msgstr "السائق في طريقه إلى الفرع"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Delivery failed"
-msgstr "تعذّر التوصيل"
+msgid "Driver at shop"
+msgstr "السائق في الفرع"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Returned"
-msgstr "مُرتجع"
+msgid "Driver going to customer"
+msgstr "السائق في طريقه إلى العميل"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Refunded"
-msgstr "تم رد المبلغ"
+msgid "Not delivered"
+msgstr "لم يُسلّم"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -1750,6 +1708,11 @@ msgstr "الإيرادات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
+msgid "Placed orders"
+msgstr "الطلبات المستلمة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
 msgid "Low Stock (<5)"
 msgstr "مخزون منخفض (<5)"
 
@@ -2371,6 +2334,12 @@ msgid "Payment received. Review this order for a refund."
 msgstr "تم استلام الدفعة. راجع الطلب للتحقق من استحقاق استرداد المبلغ."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment"
+msgstr "الدفع"
+
+#. js-lingui-explicit-id
 #: src/components/ConfirmDialog.tsx
 #: src/pages/admin/OrderCard.tsx
 msgid "Confirm"
@@ -2439,11 +2408,6 @@ msgstr "جاري إعادة المحاولة..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Unknown"
-msgstr "غير معروف"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Branch"
 msgstr "الفرع"
 
@@ -2458,6 +2422,41 @@ msgid "Cancelling..."
 msgstr "جاري الإلغاء..."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Armada"
+msgstr "أرمادا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment gateway"
+msgstr "بوابة الدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "System"
+msgstr "النظام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Order history"
+msgstr "سجل الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Fulfilment"
+msgstr "حالة الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment timed out"
+msgstr "انتهت مهلة الدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Status at migration"
+msgstr "الحالة عند نقل البيانات"
+
+#. js-lingui-explicit-id
 #: src/lib/formatAddress.ts
 msgid "Floor"
 msgstr "الطابق"
@@ -2466,11 +2465,6 @@ msgstr "الطابق"
 #: src/lib/formatAddress.ts
 msgid "Apartment"
 msgstr "الشقة"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Confirmed"
-msgstr "مؤكد"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -2484,6 +2478,41 @@ msgstr "ملغي"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
+msgid "Unknown"
+msgstr "غير معروف"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Placed"
+msgstr "مستلم"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Confirmed"
+msgstr "مؤكد"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Packed"
+msgstr "مغلّف"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Dispatched"
+msgstr "خرج للتوصيل"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Delivery failed"
+msgstr "تعذّر التوصيل"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Returned"
+msgstr "مُرتجع"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 msgid "Paid"
 msgstr "مدفوع"
 
@@ -2491,6 +2520,11 @@ msgstr "مدفوع"
 #: src/lib/orderLabels.ts
 msgid "Pending"
 msgstr "معلق"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Refunded"
+msgstr "تم رد المبلغ"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx

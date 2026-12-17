@@ -19,6 +19,8 @@ export function OrderHistory({ order, locale }: { order: AdminOrder; locale: str
               <time dateTime={event.created_at.replace(' ', 'T') + 'Z'}>{new Date(event.created_at + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait', dateStyle: 'short', timeStyle: 'short' })}</time>
             </div>
             {event.note === 'expired' && <p>{i18n.t('Payment timed out')}</p>}
+            {event.note === 'courier_cancelled' && <p>{i18n.t('Armada cancelled the booking. Book a new courier.')}</p>}
+            {event.note === 'staff_cancelled' && <p>{i18n.t('Staff cancelled the booking.')}</p>}
             {event.note === 'migration' && <p>{i18n.t('Status at migration')}</p>}
           </li>
         ))}

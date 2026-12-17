@@ -40,7 +40,7 @@ for (const outcome of ['timeout', 'queued']) {
       assert.equal((await cancel()).status, 409)
       live = 'accepted'
       await event('accepted')
-      assert.deepEqual(app.db.prepare('SELECT status, delivery_status FROM orders WHERE id=1').get(), { status: 'packed', delivery_status: 'accepted' })
+      assert.deepEqual(app.db.prepare('SELECT status, delivery_status FROM orders WHERE id=1').get(), { status: 'confirmed', delivery_status: 'accepted' })
       live = 'failed'
       await event('failed')
       assert.equal((await cancel()).status, 200)
@@ -78,6 +78,8 @@ it('ignores a cancellation response from before the current retry', async () => 
     const old = post('cancel')
     await Promise.race([started, old.then(res => assert.fail(`Cancellation returned early: ${res.status}`))])
     await app.fetch('/api/delivery/webhook', { method: 'POST', headers: { 'x-armada-webhook-id': 'failed-before-cancel', 'x-armada-webhook-topic': 'order.updated' }, body: JSON.stringify({ code: 'D1', status: 'failed' }) })
+    const reopen = await app.fetch('/api/admin/orders/1/status', { method: 'PATCH', headers, body: '{"status":"confirmed"}' })
+    assert.equal(reopen.status, 200)
     assert.equal((await post('retry')).status, 200)
     release()
     assert.equal((await old).status, 409)
@@ -175,7 +177,7 @@ it('keeps verified completion when acceptance arrives during the provider lookup
     await event('completed')
     await event('accepted')
     const state = () => app.db.prepare('SELECT status, delivery_status FROM orders WHERE id=1').get()
-    assert.deepEqual(state(), { status: 'packed', delivery_status: 'accepted' })
+    assert.deepEqual(state(), { status: 'confirmed', delivery_status: 'accepted' })
     release()
     await new Promise<void>(resolve => setImmediate(resolve))
     assert.deepEqual(state(), { status: 'delivered', delivery_status: 'completed' })

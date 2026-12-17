@@ -446,6 +446,12 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       CREATE INDEX idx_orders_user_id ON orders(user_id);`)
     },
   },
+  {
+    name: '2026-12-17-courier-progress',
+    run(db) {
+      db.exec('ALTER TABLE orders ADD COLUMN delivery_progress INTEGER NOT NULL DEFAULT -1')
+    },
+  },
 ]
 
 export function initializeDb(): void {

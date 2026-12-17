@@ -17,7 +17,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
 import { i18n } from '@lingui/core'
 
-import { statusLabel } from '../lib/orderLabels'
+import { deliveryLabel, statusLabel } from '../lib/orderLabels'
 
 export function ProfilePage() {
   useLingui()
@@ -330,7 +330,7 @@ export function ProfilePage() {
                     <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
                     {o.delivery_tracking_url && (
                       <a href={o.delivery_tracking_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-xs text-primary hover:underline">
-                        {i18n.t('Tracking')} → {o.delivery_status || i18n.t('Dispatched')}
+                        {i18n.t('Tracking')}: {deliveryLabel(o.delivery_status)}
                       </a>
                     )}
                     {o.status === 'placed' && (

@@ -19,7 +19,7 @@ beforeEach(() => {
   app.armada.hold = undefined
   app.db.exec(`DELETE FROM orders;
     INSERT INTO orders (id,user_id,total,status,upi_status,delivery_id,delivery_status) VALUES
-    (18,1,12,'confirmed','paid','D18','pending'),(19,1,12,'confirmed','paid',NULL,NULL)`)
+    (18,1,12,'packed','paid','D18','pending'),(19,1,12,'confirmed','paid',NULL,NULL)`)
 })
 
 async function post(body: Record<string, unknown>, topic = 'order.updated', id = `wh_${++sequence}`, secret = '') {
@@ -34,6 +34,51 @@ async function post(body: Record<string, unknown>, topic = 'order.updated', id =
 function order(id = 18) {
   return app.db.prepare('SELECT status, delivery_id, delivery_status, delivery_tracking_url FROM orders WHERE id = ?').get(id)
 }
+
+async function detail() {
+  const { token } = await app.loginAs('owner')
+  const res = await app.fetch('/api/admin/orders/18', { headers: { Authorization: `Bearer ${token}` } })
+  return (await res.json() as { data: { status: string; delivery_status: string; history: { new_value: string; actor: string; note: string }[] } }).data
+}
+
+async function update(status: string) {
+  app.armada.deliveries.set('D18', { code: 'D18', status })
+  await post({ code: 'D18', status })
+}
+
+it('keeps courier progress separate, preserves unknown labels and records failure once', async () => {
+  for (const s of ['dispatched', 'accepted', 'waiting_pack', 'backup_driver']) {
+    await update(s)
+    const data = await detail()
+    assert.equal(data.delivery_status, s)
+    assert.equal(data.status, 'packed')
+    assert.deepEqual(data.history, [])
+  }
+  await update('accepted')
+  assert.equal((await detail()).delivery_status, 'backup_driver')
+  await update('en_route')
+  await update('waiting_pack')
+  assert.equal((await detail()).status, 'dispatched')
+  await update('failed')
+  const failed = await detail()
+  assert.equal(failed.status, 'delivery_failed')
+  assert.deepEqual(failed.history.map(h => h.new_value), ['delivery_failed', 'dispatched'])
+  const count = app.armada.alerts.length
+  await update('failed')
+  await update('completed')
+  assert.deepEqual(await detail(), failed)
+  assert.equal(app.armada.alerts.length, count)
+})
+
+it('records one explanation when Armada cancels and returns the order to confirmed', async () => {
+  await update('canceled')
+  await update('canceled')
+  const data = await detail()
+  assert.equal(data.status, 'confirmed')
+  assert.equal(data.history[0].actor, 'armada')
+  assert.equal(data.history[0].note, 'courier_cancelled')
+  assert.equal(data.history.filter(event => event.note === 'courier_cancelled').length, 1)
+})
 
 it('acknowledges before the signed read finishes, then applies only verified tracking and status', { timeout: 6000 }, async () => {
   let release!: () => void

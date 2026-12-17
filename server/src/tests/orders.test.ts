@@ -30,7 +30,7 @@ describe('createOrder', () => {
         upi_payment_id TEXT, upi_session_id TEXT, upi_status TEXT, payment_terms TEXT, payment_status TEXT,
         upi_track_id TEXT, upi_result TEXT, upi_refund_order_id TEXT, delivery_id TEXT, delivery_status TEXT,
         delivery_tracking_url TEXT, delivery_branch TEXT, delivery_fee REAL, delivery_retry_attempt INTEGER DEFAULT 0, upi_reference TEXT);
-      DELETE FROM _migrations WHERE name='2026-12-17-order-history';
+      DELETE FROM _migrations WHERE name IN ('2026-12-17-order-history','2026-12-17-courier-progress');
       INSERT INTO orders (user_id,total,status,upi_status,payment_status) VALUES
       (1,1,'pending','pending','paid'),(1,2,'confirmed','paid','unpaid'),(1,3,'processing',NULL,'overdue'),
       (1,4,'shipped','paid','paid'),(1,5,'delivered','paid','paid'),(1,6,'cancelled','paid','unpaid'),(1,7,'expired','failed','unpaid');

@@ -3,7 +3,7 @@ import { getDb } from '../db/index.js'
 import { requirePermission } from '../middleware/auth.js'
 import { cancelDelivery, retryDelivery, getBranches, getDelivery, getWallet, estimateFee } from '../lib/armada.js'
 import { getSettings } from '../lib/settings.js'
-import { changeOrder } from '../lib/orderState.js'
+import { changeOrder, releaseBooking } from '../lib/orderState.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
 import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
@@ -17,24 +17,22 @@ const DELIVERY_STEPS = ['pending', 'dispatched', 'accepted', 'waiting_pack', 'en
 const TERMINAL = ['completed', 'failed', 'canceled']
 
 function currentStep(order: Record<string, unknown>) {
-  const delivery = DELIVERY_STEPS.indexOf(String(order.delivery_status))
+  const delivery = Math.max(Number(order.delivery_progress ?? -1), DELIVERY_STEPS.indexOf(String(order.delivery_status)))
   if (order.status === 'dispatched') return Math.max(delivery, DELIVERY_STEPS.indexOf('en_route'))
   return delivery
 }
 
 // Older orders can already have a courier while still confirmed. Account for
 // missed events in order, without allowing arbitrary jumps in staff actions.
-function advanceDelivery(id: number, current: unknown, status: string) {
+function advanceDelivery(id: number, current: unknown, status: string, staffId?: number) {
   if (!['confirmed', 'packed', 'dispatched'].includes(String(current))) return
-  if (current === 'confirmed' && ['accepted', 'en_route', 'completed'].includes(status)) {
+  if (current === 'confirmed' && ['failed', 'en_route', 'completed'].includes(status)) {
     changeOrder(id, { status: 'packed' }, 'armada')
   }
   if (status === 'en_route' || status === 'completed') changeOrder(id, { status: 'dispatched' }, 'armada')
   if (status === 'completed') changeOrder(id, { status: 'delivered' }, 'armada')
-  if ((status === 'failed' || status === 'canceled') && current !== 'confirmed') {
-    changeOrder(id, { status: 'delivery_failed' }, 'armada')
-    changeOrder(id, { status: 'confirmed' }, 'armada')
-  }
+  if (status === 'failed') changeOrder(id, { status: 'delivery_failed' }, 'armada')
+  if (status === 'canceled') releaseBooking(id, staffId)
 }
 
 // Some older rows store Armada's internal id. Replace it only when a lookup
@@ -45,14 +43,15 @@ function verifiedCode(live: Record<string, unknown>, stored: string) {
 }
 
 // Only apply a provider response to the attempt and state that initiated it.
-function reconcileDelivery(order: Record<string, unknown>, code: string, status: string, trackingLink?: string | null) {
+function reconcileDelivery(order: Record<string, unknown>, code: string, status: string, trackingLink?: string | null, staffId?: number) {
   const db = getDb()
   return db.transaction(() => {
     const updated = db.prepare(`UPDATE orders SET delivery_id = ?, delivery_status = ?,
-      delivery_tracking_url = COALESCE(?, delivery_tracking_url)
+      delivery_progress = max(delivery_progress, ?), delivery_tracking_url = COALESCE(?, delivery_tracking_url)
       WHERE id = ? AND delivery_id IS ? AND delivery_retry_attempt = ? AND delivery_status IS ? AND status = ?`)
-      .run(code, status, trackingLink ?? null, order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status)
-    if (updated.changes) advanceDelivery(Number(order.id), order.status, status)
+      .run(code, status, Math.max(currentStep(order), DELIVERY_STEPS.indexOf(status)), trackingLink ?? null,
+        order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status)
+    if (updated.changes) advanceDelivery(Number(order.id), order.status, status, staffId)
     return updated.changes > 0
   })()
 }
@@ -221,7 +220,7 @@ adminDeliveryRoutes.post('/delivery/cancel', requirePermission('cancel_orders'),
     return
   }
 
-  if (!reconcileDelivery(order, code, 'canceled')) {
+  if (!reconcileDelivery(order, code, 'canceled', null, req.user!.id)) {
     res.status(409).json({ ok: false, error: 'Delivery changed during cancellation' })
     return
   }
@@ -447,6 +446,7 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
     return
   }
   if (TERMINAL.includes(current)) return
+  if (current === newDeliveryStatus && order.delivery_id === code) return
   const unresolved = ['retrying', 'retry_unknown', 'retry_queued'].includes(current)
   if (unresolved && !DELIVERY_STEPS.includes(newDeliveryStatus) && newDeliveryStatus !== 'canceled') return
   const step = DELIVERY_STEPS.indexOf(newDeliveryStatus)

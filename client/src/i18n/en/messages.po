@@ -14,81 +14,39 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/ProfilePage.tsx
-msgid "Dispatched"
-msgstr "Dispatched"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-msgid "Placed orders"
-msgstr "Placed orders"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/OrderHistory.tsx
-msgid "Payment"
-msgstr "Payment"
+msgid "Armada cancelled the booking. Book a new courier."
+msgstr "Armada cancelled the booking. Book a new courier."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
-msgid "Armada"
-msgstr "Armada"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Payment gateway"
-msgstr "Payment gateway"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "System"
-msgstr "System"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Order history"
-msgstr "Order history"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Fulfilment"
-msgstr "Fulfilment"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Payment timed out"
-msgstr "Payment timed out"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Status at migration"
-msgstr "Status at migration"
+msgid "Staff cancelled the booking."
+msgstr "Staff cancelled the booking."
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Placed"
-msgstr "Placed"
+msgid "Waiting for driver"
+msgstr "Waiting for driver"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Packed"
-msgstr "Packed"
+msgid "Driver coming to shop"
+msgstr "Driver coming to shop"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Delivery failed"
-msgstr "Delivery failed"
+msgid "Driver at shop"
+msgstr "Driver at shop"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Returned"
-msgstr "Returned"
+msgid "Driver going to customer"
+msgstr "Driver going to customer"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-msgid "Refunded"
-msgstr "Refunded"
+msgid "Not delivered"
+msgstr "Not delivered"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -1750,6 +1708,11 @@ msgstr "Revenue"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
+msgid "Placed orders"
+msgstr "Placed orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
 msgid "Low Stock (<5)"
 msgstr "Low Stock (<5)"
 
@@ -2371,6 +2334,12 @@ msgid "Payment received. Review this order for a refund."
 msgstr "Payment received. Review this order for a refund."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment"
+msgstr "Payment"
+
+#. js-lingui-explicit-id
 #: src/components/ConfirmDialog.tsx
 #: src/pages/admin/OrderCard.tsx
 msgid "Confirm"
@@ -2439,11 +2408,6 @@ msgstr "Retrying..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Unknown"
-msgstr "Unknown"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Branch"
 msgstr "Branch"
 
@@ -2458,6 +2422,41 @@ msgid "Cancelling..."
 msgstr "Cancelling..."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Armada"
+msgstr "Armada"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment gateway"
+msgstr "Payment gateway"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "System"
+msgstr "System"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Order history"
+msgstr "Order history"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Fulfilment"
+msgstr "Fulfilment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment timed out"
+msgstr "Payment timed out"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Status at migration"
+msgstr "Status at migration"
+
+#. js-lingui-explicit-id
 #: src/lib/formatAddress.ts
 msgid "Floor"
 msgstr "Floor"
@@ -2466,11 +2465,6 @@ msgstr "Floor"
 #: src/lib/formatAddress.ts
 msgid "Apartment"
 msgstr "Apartment"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Confirmed"
-msgstr "Confirmed"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -2484,6 +2478,41 @@ msgstr "Cancelled"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
+msgid "Unknown"
+msgstr "Unknown"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Placed"
+msgstr "Placed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Confirmed"
+msgstr "Confirmed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Packed"
+msgstr "Packed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Dispatched"
+msgstr "Dispatched"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Delivery failed"
+msgstr "Delivery failed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Returned"
+msgstr "Returned"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 msgid "Paid"
 msgstr "Paid"
 
@@ -2491,6 +2520,11 @@ msgstr "Paid"
 #: src/lib/orderLabels.ts
 msgid "Pending"
 msgstr "Pending"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Refunded"
+msgstr "Refunded"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx

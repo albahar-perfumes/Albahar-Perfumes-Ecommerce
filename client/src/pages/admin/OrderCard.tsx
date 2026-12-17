@@ -1,4 +1,5 @@
 import { OrderHistory } from './OrderHistory'
+import { deliveryLabel } from '../../lib/orderLabels'
 import { Button } from '../../components/Button'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD } from '../../lib/pricing'
@@ -127,7 +128,7 @@ export function OrderCard({
               }`}>
                 {order.delivery_status === 'retry_unknown' ? i18n.t('Booking unconfirmed. Check with Armada before requesting another driver.')
                   : order.delivery_status === 'retrying' || order.delivery_status === 'retry_queued' ? i18n.t('Retrying...')
-                    : order.delivery_status || i18n.t('Unknown')}
+                    : deliveryLabel(order.delivery_status)}
               </span>
             </p>
             <p><span className="text-ink-dim">{i18n.t('Branch')}:</span> {order.delivery_branch || '—'}</p>
