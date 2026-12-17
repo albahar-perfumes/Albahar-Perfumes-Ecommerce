@@ -7,6 +7,7 @@ import { Input } from '../../components/Input'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD } from '../../lib/pricing'
 import { deliveryLabel } from '../../lib/orderLabels'
+import { BRANCH_KEYS } from '../../lib/config'
 import type { AdminOrder } from '../../lib/types'
 import { OrderHistory } from './OrderHistory'
 import { OrderActions } from './OrderActions'
@@ -15,7 +16,7 @@ interface OrderCardProps {
   order: AdminOrder
   locale: string
   actions: {
-    reload: () => void
+    reload: (message?: string) => void
     onAdvance: (id: number, status: string) => void
     onCancel: (id: number) => void
     onMarkPaid: (id: number) => void
@@ -81,7 +82,7 @@ export function OrderCard({
             <label className="text-sm flex-1 min-w-36">{i18n.t('Pickup')}
               <select value={branch} onChange={e => setBranch(e.target.value)} disabled={busy} className="block w-full min-h-12 mt-1 p-2 rounded-sm border border-border bg-surface-raised">
                 <option value="">{i18n.t('Select branch')}</option>
-                {['fahad', 'qurain', 'bneid'].map(key => <option key={key} value={key}>{branchDisplayName(key)}</option>)}
+                {BRANCH_KEYS.map(key => <option key={key} value={key}>{branchDisplayName(key)}</option>)}
               </select>
             </label>
             <Button className="max-w-full disabled:opacity-60" onClick={() => actions.onDispatch(id, branch)} disabled={busy || !branch}>

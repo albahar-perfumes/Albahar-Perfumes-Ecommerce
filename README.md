@@ -399,11 +399,16 @@ All API responses follow this shape:
 | POST   | `/api/coupons/validate`  | None     | Validate a discount code           |
 | POST   | `/api/checkout`          | Guest or customer | Start online payment or confirm a cash order |
 | PATCH  | `/api/admin/orders/:id/status` | Staff | Change fulfilment or cancel the order and its delivery |
+| POST   | `/api/admin/orders/:id/refusal` | Staff | Record a refusal once per failed delivery. Two refusals block cash for the delivery phone. |
+| POST   | `/api/admin/orders/:id/clear-cash-block` | Staff | Reset refusals for the phone and restore cash on delivery |
+| POST   | `/api/admin/orders/:id/returns` | Staff | Receive sealed items at a branch within the return window and restore stock |
+| POST   | `/api/admin/orders/:id/refunds` | Staff | Record money already returned to the customer |
+| POST   | `/api/admin/orders/:id/check-refund` | Staff | Verify a pending refund against uPayments before counting it toward the order total |
 | GET    | `/api/payment/return`    | None     | uPayments redirect handler         |
 | GET    | `/api/payment/status`    | Signed   | Payment status poll (return page)  |
 | GET    | `/api/payment/order-items` | Signed | Order items for post-payment review popup |
 | POST   | `/api/payment/webhook`   | None     | uPayments webhook                  |
-| POST   | `/api/payment/refund`    | Admin    | Refund an order                    |
+| POST   | `/api/payment/refund`    | Staff    | Request a uPayments refund with up to two decimal places |
 | POST   | `/api/delivery/estimate` | None     | Armada fee estimate for an address |
 | GET    | `/api/settings`          | None     | Public store settings              |
 | PATCH  | `/api/admin/settings`    | Admin    | Save store settings                |

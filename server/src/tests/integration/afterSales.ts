@@ -135,13 +135,14 @@ describe('staff order actions', () => {
         sent++
         return Response.json({ status: true, data: { orderId: 'request', refundOrderId: 'refund' } })
       }
-      if (String(url).endsWith('/check-refund/request')) return Response.json({ status: true,
+      if (String(url).endsWith('/check-refund/provider-order')) return Response.json({ status: true,
         data: { refund: [{ order_id: match ? 'request' : 'other', status: 'Completed', is_refunded: true }] } })
       return original(url, init)
     }
     try {
       assert.equal((await post(id, 'refunds', manual)).status, 200)
       assert.equal((await gateway(12)).status, 400)
+      assert.equal((await gateway(9.999)).status, 400)
       assert.equal((await gateway(10)).status, 200)
       assert.equal(sent, 1)
       assert.equal((await post(id, 'refunds', manual)).status, 409)
@@ -154,5 +155,10 @@ describe('staff order actions', () => {
       assert.equal(order.payment_status, 'refunded')
       assert.deepEqual(order.history.map(h => h.new_value), ['refunded', 'refund_confirmed', 'refund_pending', 'refund'])
     } finally { globalThis.fetch = original }
+  })
+
+  it('does not refund a paid order while the courier is still delivering it', async () => {
+    const id = Number(app.db.prepare(`INSERT INTO orders(user_id,status,payment_status,total) VALUES (1,'dispatched','paid',20)`).run().lastInsertRowid)
+    assert.equal((await post(id, 'refunds', { amount: 20, method: 'cash', note: 'Not yet returned' })).status, 409)
   })
 })

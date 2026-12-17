@@ -7,7 +7,7 @@ import { changeOrder, historyFor, isFulfilment, isValidTransition } from '../../
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 import { blockedPhones, deliveryPhone, orderPhone, updateRefusals } from '../../lib/refusals.js'
 import { receiveReturn, returnRequest } from '../../lib/returns.js'
-import { recordRefund, refundRequest } from '../../lib/refunds.js'
+import { recordRefund, refundableBalance, refundRequest } from '../../lib/refunds.js'
 
 const router = Router()
 
@@ -24,7 +24,7 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const { status, q } = req.query
 
   let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    ${orderPhone} AS user_phone
+    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
   if (status && status !== 'all') {
@@ -49,7 +49,7 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
 router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    ${orderPhone} AS user_phone, u.role as user_role
+    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, u.role as user_role
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(Number(req.params.id)) as Record<string, unknown> & { id: number } | undefined
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })

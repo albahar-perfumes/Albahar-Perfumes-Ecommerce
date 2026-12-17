@@ -234,7 +234,10 @@ export function AdminOrders() {
             order={order}
             locale={locale}
             actions={{
-              reload: load,
+              reload: (message = '') => {
+                setDispatchError(previous => ({ ...previous, [order.id]: message }))
+                load()
+              },
               onAdvance: advanceStatus,
               onCancel: setConfirmCancelId,
               onMarkPaid: handleMarkPaid,

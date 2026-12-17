@@ -33,7 +33,7 @@ const pack = (body: object = { branch_key: 'fahad' }, auth = headers) => app.fet
 const change = (status: string) => app.fetch('/api/admin/orders/1/status', { headers, method: 'PATCH', body: JSON.stringify({ status }) })
 async function read() {
   const response = await app.fetch('/api/admin/orders/1', { headers })
-  return (await response.json() as { data: { status: string; delivery_id: string; delivery_status: string; delivery_branch: string; history: { staff_id: number; new_value: string }[] } }).data
+  return (await response.json() as { data: { status: string; user_phone: string; delivery_id: string; delivery_status: string; delivery_branch: string; history: { staff_id: number; new_value: string }[] } }).data
 }
 
 it('waits for staff to pack after capture and books the chosen branch once', async () => {
@@ -160,4 +160,13 @@ it('reads back a lost booking, alerts each owner once and ignores the old delive
   assert.equal(app.armada.bookings.length, 2)
   assert.notEqual(app.armada.bookings[1].reference, reference)
   assert.deepEqual(current.history.map(e => e.new_value), ['packed', 'confirmed', 'delivery_failed', 'packed'])
+})
+
+it('keeps the phone sent to the courier on older orders after a customer updates their profile', async () => {
+  app.db.exec(`UPDATE orders SET shipping_address=json_remove(shipping_address,'$.phone');
+    UPDATE users SET phone='50000001' WHERE id=1`)
+  assert.equal((await pack()).status, 200)
+  app.db.exec("UPDATE users SET phone='50000002' WHERE id=1")
+  await notify('D1', 'failed', app.armada.bookings[0].reference)
+  assert.equal((await read()).user_phone, '50000001')
 })

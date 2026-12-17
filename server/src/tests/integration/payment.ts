@@ -174,9 +174,10 @@ describe('payment', () => {
       await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=untrusted`)
       assert.equal(orderRow(id).upi_status, 'paid')
       assert.deepEqual(app.db.prepare('SELECT upi_track_id FROM orders WHERE id=?').get(id), { upi_track_id: 'card-track' })
-      app.db.prepare('UPDATE orders SET upi_refund_order_id=NULL WHERE id=?').run(id)
-      const { refundOrder } = await import('../../../routes/payments/core.js')
-      assert.equal((await refundOrder(id, 1)).ok, true)
+      app.db.prepare("UPDATE orders SET upi_refund_order_id=NULL, status='cancelled' WHERE id=?").run(id)
+      const admin = await app.loginAs('owner')
+      assert.equal((await app.fetch('/api/payment/refund', { method: 'POST', headers: { Authorization: `Bearer ${admin.token}` },
+        body: JSON.stringify({ order_id: id, amount: 1 }) })).status, 200)
       assert.deepEqual(reads, ['?session_id=legacy-session', '?session_id=legacy-session'])
     } finally { globalThis.fetch = original }
   })
@@ -250,7 +251,7 @@ describe('payment', () => {
   it('only submits a refund once across concurrent requests and lost responses', async () => {
     const admin = await app.loginAs('owner')
     const post = (id: number) => app.fetch('/api/payment/refund', { method: 'POST', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ order_id: id, amount: 10 }) })
-    const insert = app.db.prepare(`INSERT INTO orders (user_id, total, status, payment_status, upi_status, upi_refund_order_id) VALUES (1, 10, 'delivered', 'paid', 'paid', 'fake-refund')`)
+    const insert = app.db.prepare(`INSERT INTO orders (user_id, total, status, payment_status, upi_status, upi_refund_order_id) VALUES (1, 10, 'returned', 'paid', 'paid', 'fake-refund')`)
     const id = Number(insert.run().lastInsertRowid)
     const original = globalThis.fetch
     let release!: () => void
@@ -260,6 +261,8 @@ describe('payment', () => {
     let calls = 0
     let lost = false
     globalThis.fetch = async (input, init) => {
+      if (String(input).endsWith('/check-refund/fake-refund')) return Response.json({ status: true,
+        data: { refund: [{ order_id: 'verified-request', status: 'Completed', is_refunded: true }] } })
       if (!String(input).endsWith('/create-refund')) return original(input, init)
       calls++
       if (lost) throw new Error('Lost response')
@@ -288,6 +291,12 @@ describe('payment', () => {
       assert.ok(!(await post(other)).ok)
       assert.ok(!(await post(other)).ok)
       assert.equal(calls, 2)
+      const check = (reference: string) => app.fetch(`/api/admin/orders/${other}/check-refund`, { method: 'POST',
+        headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ reference }) })
+      assert.equal((await check('incorrect')).status, 409)
+      assert.equal((await check('verified-request')).status, 200)
+      const status = await app.fetch(`/api/payment/status?order_id=${other}&sig=${signOrderId(other)}`)
+      assert.deepEqual(await status.json(), { ok: true, data: { status: 'refunded' } })
     } finally { release(); globalThis.fetch = original }
   })
 

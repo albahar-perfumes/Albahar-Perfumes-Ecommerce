@@ -34,6 +34,7 @@ export function statusLabel(s: string): string {
     case 'cash_restored': return i18n.t('Cash on delivery restored')
     case 'refund': return i18n.t('Refund')
     case 'refund_pending': return i18n.t('Refund pending')
+    case 'refund_rejected': return i18n.t('uPayments rejected the refund')
     case 'refund_confirmed': return i18n.t('uPayments confirmed the refund')
     case 'paid': return i18n.t('Paid')
     case 'pending': return i18n.t('Pending')

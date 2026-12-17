@@ -14,192 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Cash on delivery is unavailable for this number. Please pay online."
-msgstr "الدفع عند الاستلام غير متاح لهذا الرقم. يرجى الدفع إلكترونيًا."
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/PaymentReturn.tsx
-msgid "Refund pending"
-msgstr "رد المبلغ قيد الانتظار"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "This order has no verified delivery within the return window."
-msgstr "لا يمكن التحقق من تاريخ التوصيل ضمن مهلة الإرجاع."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Check the remaining quantities before recording this return."
-msgstr "راجع الكميات المتبقية قبل تسجيل الإرجاع."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refund unconfirmed. Check uPayments before trying again."
-msgstr "لم يتأكد رد المبلغ. تحقّق من uPayments قبل المحاولة مجددًا."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refresh the order and check its history before trying again."
-msgstr "حدّث الطلب وراجع سجله قبل المحاولة مجددًا."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
-msgstr "هل رفض العميل استلام الطلب؟ يُوقف الدفع عند الاستلام لهذا الرقم بعد رفضين."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Mark as refused"
-msgstr "تسجيل رفض الاستلام"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Cash on delivery blocked"
-msgstr "الدفع عند الاستلام موقوف"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Restore cash on delivery for {phone}?"
-msgstr "هل تريد إعادة تفعيل الدفع عند الاستلام للرقم {phone}؟"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Restore cash on delivery"
-msgstr "إعادة تفعيل الدفع عند الاستلام"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record return"
-msgstr "تسجيل إرجاع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Return branch"
-msgstr "فرع الإرجاع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "{count} remaining"
-msgstr "المتبقي: {count}"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Received sealed at the branch"
-msgstr "استلمت المنتجات مغلقة في الفرع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Return all remaining items"
-msgstr "إرجاع كل المنتجات المتبقية"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record partial return"
-msgstr "تسجيل إرجاع جزئي"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Check uPayments refund"
-msgstr "التحقق من رد المبلغ عبر uPayments"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record refund"
-msgstr "تسجيل رد مبلغ"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Enter a refund note."
-msgstr "أدخل ملاحظة عن رد المبلغ."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Send a refund of {amount} through uPayments?"
-msgstr "هل تريد رد {amount} عبر uPayments؟"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refundable balance"
-msgstr "المبلغ المتبقي القابل للرد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Amount in KWD"
-msgstr "المبلغ بالدينار الكويتي"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refund method"
-msgstr "طريقة رد المبلغ"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Select method"
-msgstr "اختر طريقة الرد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Send through uPayments"
-msgstr "رد المبلغ عبر uPayments"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refund note"
-msgstr "ملاحظة رد المبلغ"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record completed refund"
-msgstr "تسجيل مبلغ تم رده"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Cash"
-msgstr "نقدًا"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Bank transfer"
-msgstr "تحويل بنكي"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Original card"
-msgstr "البطاقة المستخدمة للدفع"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Other"
-msgstr "أخرى"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Partial return"
-msgstr "إرجاع جزئي"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Refused delivery"
-msgstr "رفض العميل الاستلام"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Cash on delivery restored"
-msgstr "تمت إعادة تفعيل الدفع عند الاستلام"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Refund"
-msgstr "رد مبلغ"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "uPayments confirmed the refund"
-msgstr "أكّدت uPayments رد المبلغ"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -347,6 +161,11 @@ msgstr "الدفع عند الاستلام متاح فقط للعناوين ال
 #: src/pages/CheckoutPage.tsx
 msgid "Cash on delivery is unavailable. Please pay online."
 msgstr "الدفع عند الاستلام غير متاح. يرجى الدفع إلكترونيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is unavailable for this number. Please pay online."
+msgstr "الدفع عند الاستلام غير متاح لهذا الرقم. يرجى الدفع إلكترونيًا."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -923,6 +742,12 @@ msgstr "مدفوع"
 #: src/pages/PaymentReturn.tsx
 msgid "Refunded"
 msgstr "تم رد المبلغ"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/PaymentReturn.tsx
+msgid "Refund pending"
+msgstr "رد المبلغ قيد الانتظار"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -2582,9 +2407,144 @@ msgstr "عميل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderActions.tsx
+msgid "Refund unconfirmed. Check uPayments before trying again."
+msgstr "لم يتأكد رد المبلغ. تحقّق من uPayments قبل المحاولة مجددًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "This order has no verified delivery within the return window."
+msgstr "لا يمكن التحقق من تاريخ التوصيل ضمن مهلة الإرجاع."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Check the remaining quantities before recording this return."
+msgstr "راجع الكميات المتبقية قبل تسجيل الإرجاع."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refresh the order and check its history before trying again."
+msgstr "حدّث الطلب وراجع سجله قبل المحاولة مجددًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
+msgstr "هل رفض العميل استلام الطلب؟ يُوقف الدفع عند الاستلام لهذا الرقم بعد رفضين."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Mark as refused"
+msgstr "تسجيل رفض الاستلام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Cash on delivery blocked"
+msgstr "الدفع عند الاستلام موقوف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Restore cash on delivery for {phone}?"
+msgstr "هل تريد إعادة تفعيل الدفع عند الاستلام للرقم {phone}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Restore cash on delivery"
+msgstr "إعادة تفعيل الدفع عند الاستلام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record return"
+msgstr "تسجيل إرجاع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Return branch"
+msgstr "فرع الإرجاع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
 #: src/pages/admin/OrderCard.tsx
 msgid "Select branch"
 msgstr "اختر الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "{count} remaining"
+msgstr "المتبقي: {count}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Received sealed at the branch"
+msgstr "استلمت المنتجات مغلقة في الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Return all remaining items"
+msgstr "إرجاع كل المنتجات المتبقية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record partial return"
+msgstr "تسجيل إرجاع جزئي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refund order ID from uPayments"
+msgstr "رقم طلب رد المبلغ من uPayments"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Check uPayments refund"
+msgstr "التحقق من رد المبلغ عبر uPayments"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record refund"
+msgstr "تسجيل رد مبلغ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Enter a refund note."
+msgstr "أدخل ملاحظة عن رد المبلغ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Send a refund of {amount} through uPayments?"
+msgstr "هل تريد رد {amount} عبر uPayments؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refundable balance"
+msgstr "المبلغ المتبقي القابل للرد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Amount in KWD"
+msgstr "المبلغ بالدينار الكويتي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refund method"
+msgstr "طريقة رد المبلغ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Select method"
+msgstr "اختر طريقة الرد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Send through uPayments"
+msgstr "رد المبلغ عبر uPayments"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refund note"
+msgstr "ملاحظة رد المبلغ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record completed refund"
+msgstr "تسجيل مبلغ تم رده"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2756,6 +2716,26 @@ msgstr "الشقة"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
+msgid "Cash"
+msgstr "نقدًا"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Bank transfer"
+msgstr "تحويل بنكي"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Original card"
+msgstr "البطاقة المستخدمة للدفع"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Other"
+msgstr "أخرى"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 msgid "Waiting for driver"
 msgstr "بانتظار السائق"
 
@@ -2818,6 +2798,36 @@ msgstr "تعذّر التوصيل"
 #: src/lib/orderLabels.ts
 msgid "Returned"
 msgstr "مُرتجع"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Partial return"
+msgstr "إرجاع جزئي"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Refused delivery"
+msgstr "رفض العميل الاستلام"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cash on delivery restored"
+msgstr "تمت إعادة تفعيل الدفع عند الاستلام"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Refund"
+msgstr "رد مبلغ"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "uPayments rejected the refund"
+msgstr "رفضت uPayments طلب رد المبلغ"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "uPayments confirmed the refund"
+msgstr "أكّدت uPayments رد المبلغ"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts

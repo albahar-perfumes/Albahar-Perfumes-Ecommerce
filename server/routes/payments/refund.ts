@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { requirePermission } from '../../middleware/auth.js'
 import { refundCompleted, refundOrder } from './core.js'
-import { pendingRequest, recordGatewayRequest, refundRequest, settleGatewayRefund } from '../../lib/refunds.js'
+import { pendingRequest, refundRequest, settleGatewayRefund } from '../../lib/refunds.js'
 
 const router = Router()
 
@@ -13,14 +13,11 @@ router.post('/payment/refund', requirePermission('record_payments_and_refunds'),
     return
   }
 
-  const result = await refundOrder(order_id, parsed.data.amount)
+  const result = await refundOrder(order_id, parsed.data.amount, req.user!.id, parsed.data.note)
   if (!result.ok) {
     res.status(400).json({ ok: false, error: result.error })
     return
   }
-
-  // A successful create-refund response acknowledges initiation, not settlement.
-  recordGatewayRequest(order_id, req.user!.id, parsed.data.amount, parsed.data.note, result.data)
 
   res.json({ ok: true, data: { order_id, refund_order_id: result.data?.refundOrderId ?? undefined, refund_arn: result.data?.refundArn ?? undefined } })
 })
@@ -28,7 +25,9 @@ router.post('/payment/refund', requirePermission('record_payments_and_refunds'),
 router.post('/admin/orders/:id/check-refund', requirePermission('record_payments_and_refunds'), async (req, res) => {
   const id = Number(req.params.id)
   const pending = pendingRequest(id)
-  if (!pending?.reference || !await refundCompleted(pending.reference) || !settleGatewayRefund(id, pending.id, req.user!.id)) {
+  const reference = pending?.reference ?? req.body?.reference
+  if (!pending?.lookup || typeof reference !== 'string' || !reference || reference.length > 255 ||
+    !await refundCompleted(pending.lookup, reference) || !settleGatewayRefund(id, pending.id, reference, req.user!.id)) {
     return void res.status(409).json({ ok: false, error: 'REFUND_UNCONFIRMED' })
   }
   res.json({ ok: true, data: null })

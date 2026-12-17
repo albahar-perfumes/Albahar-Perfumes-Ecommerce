@@ -158,6 +158,7 @@ export type ReturnedItem = { item_id: number; quantity: number }
 
 export interface AdminOrder extends Order {
   cash_blocked: boolean
+  refundable_fils: number | null
   history: Array<{
     id: number
     actor: 'staff' | 'armada' | 'gateway' | 'customer' | 'system'
@@ -171,6 +172,7 @@ export interface AdminOrder extends Order {
     items: ReturnedItem[]
     amount: number | null
     method: RefundMethod | null
+    needs_reference: number | null
   }>
   user_name_ar: string
   user_name_en: string

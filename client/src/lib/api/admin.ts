@@ -109,7 +109,8 @@ export function markOrderPaid(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/orders/${id}/pay`, { method: 'PATCH' }, signal)
 }
 
-type OrderAction = { action: 'refusal' | 'clear-cash-block' | 'check-refund' }
+type OrderAction = { action: 'refusal' | 'clear-cash-block' }
+  | { action: 'check-refund'; reference?: string }
   | { action: 'returns'; branch: string; sealed: true } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
   | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
   | { action: 'gateway'; amount: number; note: string }

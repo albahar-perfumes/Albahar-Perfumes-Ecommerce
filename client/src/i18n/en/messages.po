@@ -14,192 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Cash on delivery is unavailable for this number. Please pay online."
-msgstr "Cash on delivery is unavailable for this number. Please pay online."
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/PaymentReturn.tsx
-msgid "Refund pending"
-msgstr "Refund pending"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "This order has no verified delivery within the return window."
-msgstr "This order has no verified delivery within the return window."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Check the remaining quantities before recording this return."
-msgstr "Check the remaining quantities before recording this return."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refund unconfirmed. Check uPayments before trying again."
-msgstr "Refund unconfirmed. Check uPayments before trying again."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refresh the order and check its history before trying again."
-msgstr "Refresh the order and check its history before trying again."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
-msgstr "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Mark as refused"
-msgstr "Mark as refused"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Cash on delivery blocked"
-msgstr "Cash on delivery blocked"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Restore cash on delivery for {phone}?"
-msgstr "Restore cash on delivery for {phone}?"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Restore cash on delivery"
-msgstr "Restore cash on delivery"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record return"
-msgstr "Record return"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Return branch"
-msgstr "Return branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "{count} remaining"
-msgstr "{count} remaining"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Received sealed at the branch"
-msgstr "Received sealed at the branch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Return all remaining items"
-msgstr "Return all remaining items"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record partial return"
-msgstr "Record partial return"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Check uPayments refund"
-msgstr "Check uPayments refund"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record refund"
-msgstr "Record refund"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Enter a refund note."
-msgstr "Enter a refund note."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Send a refund of {amount} through uPayments?"
-msgstr "Send a refund of {amount} through uPayments?"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refundable balance"
-msgstr "Refundable balance"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Amount in KWD"
-msgstr "Amount in KWD"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refund method"
-msgstr "Refund method"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Select method"
-msgstr "Select method"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Send through uPayments"
-msgstr "Send through uPayments"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Refund note"
-msgstr "Refund note"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-msgid "Record completed refund"
-msgstr "Record completed refund"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Cash"
-msgstr "Cash"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Bank transfer"
-msgstr "Bank transfer"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Original card"
-msgstr "Original card"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Other"
-msgstr "Other"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Partial return"
-msgstr "Partial return"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Refused delivery"
-msgstr "Refused delivery"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Cash on delivery restored"
-msgstr "Cash on delivery restored"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Refund"
-msgstr "Refund"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "uPayments confirmed the refund"
-msgstr "uPayments confirmed the refund"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -347,6 +161,11 @@ msgstr "Cash on delivery is only available for verified Kuwait addresses."
 #: src/pages/CheckoutPage.tsx
 msgid "Cash on delivery is unavailable. Please pay online."
 msgstr "Cash on delivery is unavailable. Please pay online."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is unavailable for this number. Please pay online."
+msgstr "Cash on delivery is unavailable for this number. Please pay online."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -923,6 +742,12 @@ msgstr "Paid"
 #: src/pages/PaymentReturn.tsx
 msgid "Refunded"
 msgstr "Refunded"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/PaymentReturn.tsx
+msgid "Refund pending"
+msgstr "Refund pending"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -2582,9 +2407,144 @@ msgstr "Customer"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderActions.tsx
+msgid "Refund unconfirmed. Check uPayments before trying again."
+msgstr "Refund unconfirmed. Check uPayments before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "This order has no verified delivery within the return window."
+msgstr "This order has no verified delivery within the return window."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Check the remaining quantities before recording this return."
+msgstr "Check the remaining quantities before recording this return."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refresh the order and check its history before trying again."
+msgstr "Refresh the order and check its history before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
+msgstr "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Mark as refused"
+msgstr "Mark as refused"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Cash on delivery blocked"
+msgstr "Cash on delivery blocked"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Restore cash on delivery for {phone}?"
+msgstr "Restore cash on delivery for {phone}?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Restore cash on delivery"
+msgstr "Restore cash on delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record return"
+msgstr "Record return"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Return branch"
+msgstr "Return branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
 #: src/pages/admin/OrderCard.tsx
 msgid "Select branch"
 msgstr "Select branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "{count} remaining"
+msgstr "{count} remaining"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Received sealed at the branch"
+msgstr "Received sealed at the branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Return all remaining items"
+msgstr "Return all remaining items"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record partial return"
+msgstr "Record partial return"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refund order ID from uPayments"
+msgstr "Refund order ID from uPayments"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Check uPayments refund"
+msgstr "Check uPayments refund"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record refund"
+msgstr "Record refund"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Enter a refund note."
+msgstr "Enter a refund note."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Send a refund of {amount} through uPayments?"
+msgstr "Send a refund of {amount} through uPayments?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refundable balance"
+msgstr "Refundable balance"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Amount in KWD"
+msgstr "Amount in KWD"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refund method"
+msgstr "Refund method"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Select method"
+msgstr "Select method"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Send through uPayments"
+msgstr "Send through uPayments"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Refund note"
+msgstr "Refund note"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Record completed refund"
+msgstr "Record completed refund"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2756,6 +2716,26 @@ msgstr "Apartment"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
+msgid "Cash"
+msgstr "Cash"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Bank transfer"
+msgstr "Bank transfer"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Original card"
+msgstr "Original card"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Other"
+msgstr "Other"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 msgid "Waiting for driver"
 msgstr "Waiting for driver"
 
@@ -2818,6 +2798,36 @@ msgstr "Delivery failed"
 #: src/lib/orderLabels.ts
 msgid "Returned"
 msgstr "Returned"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Partial return"
+msgstr "Partial return"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Refused delivery"
+msgstr "Refused delivery"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cash on delivery restored"
+msgstr "Cash on delivery restored"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Refund"
+msgstr "Refund"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "uPayments rejected the refund"
+msgstr "uPayments rejected the refund"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "uPayments confirmed the refund"
+msgstr "uPayments confirmed the refund"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts

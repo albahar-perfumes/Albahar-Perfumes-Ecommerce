@@ -60,13 +60,13 @@ export function deliveryAddress(order: Record<string, unknown>): (CreateDelivery
 export async function bookDelivery(params: Omit<CreateDeliveryParams, 'reference' | 'paymentType'>, staffId: number) {
   const db = getDb()
   const { orderId, branchKey } = params
-  const claim = db.prepare(`UPDATE orders SET delivery_id='reserving', delivery_status=NULL,
+  const claim = db.prepare(`UPDATE orders SET delivery_id='reserving', delivery_status=NULL, booking_phone=?,
     delivery_progress=-1, delivery_tracking_url=NULL, delivery_fee=NULL, delivery_branch=?, booking_staff_id=?,
     delivery_retry_attempt=delivery_retry_attempt+1, booking_reference='ALB-' || id || '-' || (delivery_retry_attempt+1)
     WHERE id=? AND status='confirmed' AND upi_status IS NOT 'refund_pending'
       AND (payment_status='paid' OR (payment_method='cash_on_delivery' AND payment_status='pending'))
       AND (delivery_id IS NULL OR delivery_status IN ('failed','canceled'))
-    RETURNING booking_reference, payment_status`).get(branchKey, staffId, orderId) as { booking_reference: string; payment_status: 'paid' | 'pending' } | undefined
+    RETURNING booking_reference, payment_status`).get(params.customerPhone, branchKey, staffId, orderId) as { booking_reference: string; payment_status: 'paid' | 'pending' } | undefined
   if (!claim) return 'busy' as const
   const reference = claim.booking_reference
   const delivery = await createDelivery({ ...params, reference, paymentType: claim.payment_status === 'pending' ? 'cash' : 'paid' })

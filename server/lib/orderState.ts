@@ -63,6 +63,7 @@ export function historyFor(ids: number[]) {
   const groups = new Map<number, unknown[]>()
   if (!ids.length) return groups
   const events = getDb().prepare(`SELECT h.*, u.name_ar, u.name_en, r.amount, r.method,
+    (r.state='pending' AND r.provider_reference IS NULL) AS needs_reference,
     (SELECT json_group_array(json_object('item_id',item_id,'quantity',quantity)) FROM return_items WHERE history_id=h.id) AS items
     FROM order_history h LEFT JOIN users u ON h.staff_id=u.id
     LEFT JOIN refund_audit r ON r.history_id=h.id

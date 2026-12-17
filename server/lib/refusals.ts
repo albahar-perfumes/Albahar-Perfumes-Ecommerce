@@ -7,8 +7,9 @@ export function deliveryPhone(value: unknown) {
   return digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
 }
 
-export const orderPhone = `COALESCE(CASE WHEN json_valid(o.shipping_address)
-  THEN nullif(json_extract(o.shipping_address, '$.phone'),'') END, u.phone)`
+export const orderPhone = `COALESCE(o.booking_phone, CASE WHEN json_valid(o.shipping_address)
+  THEN nullif(json_extract(o.shipping_address, '$.phone'),'') END,
+  CASE WHEN o.status <> 'delivery_failed' THEN u.phone END)`
 
 export function blockedPhones(phones: string[]) {
   if (!phones.length) return new Set<string>()
