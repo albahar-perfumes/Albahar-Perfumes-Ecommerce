@@ -17,7 +17,7 @@ export function currentStep(order: Record<string, unknown>) {
 function advanceDelivery(id: number, current: unknown, status: string, staffId?: number) {
   if (!['confirmed', 'packed', 'dispatched'].includes(String(current))) return
   if (current === 'confirmed' && ['failed', 'en_route', 'completed'].includes(status)) {
-    changeOrder(id, { status: 'packed' }, 'armada')
+    changeOrder(id, { status: 'packed' }, 'system', 'legacy_booking')
   }
   if (status === 'en_route' || status === 'completed') changeOrder(id, { status: 'dispatched' }, 'armada')
   if (status === 'completed') changeOrder(id, { status: 'delivered' }, 'armada')

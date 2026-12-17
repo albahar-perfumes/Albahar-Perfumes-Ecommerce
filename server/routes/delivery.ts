@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requirePermission } from '../middleware/auth.js'
-import { cancelDelivery, getDelivery, getWallet, estimateFee } from '../lib/armada.js'
+import { cancelDelivery, getDelivery, getWallet, estimateFee, isDeliveryCode } from '../lib/armada.js'
 import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
@@ -15,13 +15,13 @@ const processedWebhooks = new Set<string>()
 // Some older rows store Armada's internal id. Replace it only when a lookup
 // ties that exact id to the public code for subsequent requests.
 function verifiedCode(live: Record<string, unknown>, stored: string) {
-  if (typeof live.code !== 'string' || !live.code.trim()) return null
+  if (!isDeliveryCode(live.code)) return null
   return live.code === stored || live.id === stored ? live.code : null
 }
 
 adminDeliveryRoutes.post('/delivery/check', requirePermission('pack_and_book_courier'), async (req, res) => {
   const { order_id, code } = req.body
-  if (!Number.isSafeInteger(order_id) || typeof code !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(code) || code === 'reserving') {
+  if (!Number.isSafeInteger(order_id) || !isDeliveryCode(code)) {
     return void res.status(400).json({ ok: false, error: 'Invalid order or courier code' })
   }
   const db = getDb()
@@ -266,7 +266,7 @@ router.post('/delivery/webhook', async (req, res) => {
   const wallet = topic === 'wallet.balance_low'
   if (!wallet && !location && topic !== 'order.updated' && !topic.startsWith('delivery.')) return
   const code = req.body?.code
-  if (!wallet && (typeof code !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(code) || code === 'reserving')) return
+  if (!wallet && !isDeliveryCode(code)) return
 
   // Location notifications may reuse an ID. Failed lookups must remain retryable.
   const key = `${topic}:${id}`
@@ -345,12 +345,12 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
   const unresolved = ['retrying', 'retry_unknown', 'retry_queued'].includes(current)
   if (unresolved && !DELIVERY_STEPS.includes(newDeliveryStatus) && newDeliveryStatus !== 'canceled') return
   const step = DELIVERY_STEPS.indexOf(newDeliveryStatus)
-  if (step >= 0 && step < currentStep(order)) return
+  if (step >= 0 && step <= currentStep(order) && order.delivery_id === code) return
 
   const trackingLink = trackingUrl(source)
   if (!reconcileDelivery(order, code, newDeliveryStatus, trackingLink)) {
     // Only replay forward progress on the same attempt after a concurrent update.
-    if (step < 0 && !TERMINAL.includes(newDeliveryStatus)) return
+    if (step < 0 && newDeliveryStatus !== 'failed') return
     const latest = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id) as Record<string, unknown> | undefined
     if (!latest || latest.delivery_retry_attempt !== order.delivery_retry_attempt ||
         (latest.delivery_id !== code && latest.delivery_id !== order.delivery_id) ||
@@ -363,7 +363,7 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
   // Only notify on an actual change, so one transition reported under both
   // topics doesn't message the merchant twice.
   if (newDeliveryStatus === order.delivery_status) return
-  if (newDeliveryStatus === 'en_route') {
+  if (newDeliveryStatus === 'en_route' && currentStep(order) < step) {
     const trackingUrl = trackingLink ?? (order.delivery_tracking_url as string | null)
     void sendWhatsAppNotification(
       `🚚 📦 الطلب #${order.id} في الطريق إليك!\n` +

@@ -58,6 +58,11 @@ it('keeps courier progress separate, preserves unknown labels and records failur
   assert.equal((await detail()).delivery_status, 'backup_driver')
   await update('en_route')
   await update('waiting_pack')
+  const dispatchedAlerts = app.armada.alerts.length
+  await update('backup_driver')
+  await update('en_route')
+  assert.equal(app.armada.alerts.length, dispatchedAlerts)
+  assert.equal((await detail()).delivery_status, 'backup_driver')
   assert.equal((await detail()).status, 'dispatched')
   await update('failed')
   const failed = await detail()
@@ -68,6 +73,17 @@ it('keeps courier progress separate, preserves unknown labels and records failur
   await update('completed')
   assert.deepEqual(await detail(), failed)
   assert.equal(app.armada.alerts.length, count)
+})
+
+it('does not replay an older cancellation after a concurrent dispatch', async () => {
+  let release!: () => void
+  app.armada.hold = new Promise<void>(resolve => { release = resolve })
+  await update('canceled')
+  app.armada.hold = undefined
+  await update('en_route')
+  release()
+  await new Promise<void>(resolve => setImmediate(resolve))
+  assert.equal((await detail()).status, 'dispatched')
 })
 
 it('records one explanation when Armada cancels and returns the order to confirmed', async () => {

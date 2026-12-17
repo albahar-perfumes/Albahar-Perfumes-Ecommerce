@@ -43,7 +43,7 @@ export function AdminOrders() {
 
   function advanceStatus(orderId: number, current: string) {
     const next = nextOrderStatus(current)
-    if (next) updateOrderStatus(orderId, next).then(load).catch((e) => setAdvanceError(e instanceof Error ? e.message : i18n.t('Update failed')))
+    if (next) updateOrderStatus(orderId, next).then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
   }
 
   function nextOrderStatus(s: string) {
@@ -173,8 +173,9 @@ export function AdminOrders() {
               key={s}
               type="button"
               onClick={() => { pagination.setPage(1); setFilter(s) }}
-              className={`px-3 py-1 text-sm rounded-full whitespace-nowrap ${
-                filter === s ? 'bg-primary-dim/30 text-primary font-semibold' : 'hover:bg-surface'
+              aria-pressed={filter === s}
+              className={`min-h-11 px-3 py-1 text-sm rounded-sm whitespace-nowrap ${
+                filter === s ? 'bg-primary-dim/30 text-primary-text font-semibold' : 'hover:bg-surface'
               }`}
             >
               {statusLabel(s)}
@@ -265,7 +266,7 @@ export function AdminOrders() {
         <ConfirmDialog
           message={i18n.t('Cancel this order?')}
           onConfirm={() => {
-            updateOrderStatus(confirmCancelId, 'cancelled').then(load).catch(e => setAdvanceError(e.message))
+            updateOrderStatus(confirmCancelId, 'cancelled').then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
             setConfirmCancelId(null)
           }}
           onCancel={() => setConfirmCancelId(null)}
@@ -275,7 +276,7 @@ export function AdminOrders() {
         <ConfirmDialog
           message={i18n.t('Mark this order as paid?')}
           onConfirm={() => {
-            markOrderPaid(confirmMarkPaidId).then(load).catch(e => setAdvanceError(e.message))
+            markOrderPaid(confirmMarkPaidId).then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
             setConfirmMarkPaidId(null)
           }}
           onCancel={() => setConfirmMarkPaidId(null)}

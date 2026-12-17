@@ -52,10 +52,10 @@ function setupGlobalMock() {
       const expected = createHmac('sha256', 'test-armada-secret').update(`${timestamp}.GET.${path}.`).digest('hex')
       if (!timestamp || headers.get('Authorization') !== 'Key test-armada-key' || headers.get('x-armada-signature') !== expected) return new Response(null, { status: 401 })
       armada.reads.push(path)
+      const delivery = armada.deliveries.get(path.slice('/v2/deliveries/'.length))
       await armada.hold
       if (armada.unavailable) return new Response(null, { status: 503 })
       if (path === '/v2/wallet') return Response.json(armada.wallet)
-      const delivery = armada.deliveries.get(path.slice('/v2/deliveries/'.length))
       return delivery ? Response.json(delivery) : new Response(null, { status: 404 })
     }
     if (urlStr.includes('upayments.com')) {

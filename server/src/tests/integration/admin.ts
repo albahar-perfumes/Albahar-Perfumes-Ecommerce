@@ -181,6 +181,7 @@ describe('admin', () => {
     assert.strictEqual(json.data.total, 1200, 'draft should bill the wholesale price')
     assert.equal(json.data.status, 'confirmed')
     assert.equal(json.data.payment_status, 'pending')
+    assert.equal(json.data.shipping_address.street, 'Test Street 123')
     const path = `/api/admin/orders/${json.data.id}`
     assert.equal((await adminFetch(`${path}/status`, { method: 'PATCH', body: '{"status":"delivered"}' })).status, 400)
     assert.equal((await adminFetch(`${path}/pay`, { method: 'PATCH' })).status, 200)

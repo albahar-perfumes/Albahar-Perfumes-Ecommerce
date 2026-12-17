@@ -4,7 +4,6 @@ import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
-import { PageState } from '../../components/PageState'
 import { useAuth } from '../../contexts/AuthContext'
 import { useSettings, type StoreSettings } from '../../contexts/SettingsContext'
 
@@ -16,7 +15,12 @@ export default function AdminSettings() {
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
   if (user?.role !== 'owner' && !user?.permissions?.includes('edit_store_settings')) return <Navigate to="/admin" replace />
-  if (!settings) return failed ? <Button onClick={reload}>{i18n.t('Retry')}</Button> : <PageState loading />
+  if (!settings) return failed ? <Button onClick={reload}>{i18n.t('Retry')}</Button> : (
+    <div className="space-y-4" role="status" aria-label={i18n.t('Loading...')}>
+      <div className="w-48 h-9 rounded-sm bg-surface" />
+      <div className="h-48 rounded-sm bg-surface" />
+    </div>
+  )
 
   const sections = {
     delivery: i18n.t('Delivery and returns'), contact: i18n.t('Contact details'),

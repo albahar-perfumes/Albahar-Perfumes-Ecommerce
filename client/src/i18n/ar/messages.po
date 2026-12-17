@@ -14,6 +14,11 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Existing courier booking"
+msgstr "حجز توصيل سابق"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1190,6 +1195,7 @@ msgstr "إلغاء هذا الطلب؟"
 #: src/components/PageState.tsx
 #: src/components/ReviewPopup.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "...جارٍ التحميل"

@@ -33,9 +33,10 @@ export function AdminLayout() {
             <Link
               key={item.path}
               to={item.path}
-              className={`block px-3 py-2 rounded-lg text-sm ${
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-11 items-center px-3 py-2 rounded-lg text-sm ${
                 active
-                  ? 'bg-primary-dim/30 text-primary font-semibold'
+                  ? 'bg-primary-dim/30 text-primary-text font-semibold'
                   : 'hover:bg-surface'
               }`}
             >
@@ -44,7 +45,7 @@ export function AdminLayout() {
           )
         })}
         {(user.role === 'owner' || user.permissions?.includes('edit_store_settings')) && (
-          <Link to="/admin/settings" className={`block px-3 py-2 rounded-lg text-sm ${location.pathname === '/admin/settings' ? 'bg-primary-dim/30 text-primary font-semibold' : 'hover:bg-surface'}`}>
+          <Link to="/admin/settings" aria-current={location.pathname === '/admin/settings' ? 'page' : undefined} className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm aria-[current=page]:bg-primary-dim/30 aria-[current=page]:text-primary-text aria-[current=page]:font-semibold hover:bg-surface">
             {i18n.t('Store settings')}
           </Link>
         )}

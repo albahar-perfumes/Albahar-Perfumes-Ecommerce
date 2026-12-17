@@ -60,8 +60,8 @@ export function ContactPage() {
             <p>{i18n.t('Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)')}</p>
             <p>{i18n.t('Ground Floor, Shop 2, Address Automated Number 20746184')}</p>
             <p>{i18n.t('Office hours: Sun–Thu, 9 AM – 6 PM')}</p>
-            {settings && <p><a dir="ltr" className="underline" href={`tel:${settings.phone}`}>{settings.phone}</a></p>}
-            {settings?.email && <p><a dir="ltr" className="underline break-all" href={`mailto:${settings.email}`}>{settings.email}</a></p>}
+            {settings && <p><a dir="ltr" className="inline-flex min-h-11 items-center underline" href={`tel:${settings.phone}`}>{settings.phone}</a></p>}
+            {settings?.email && <p><a dir="ltr" className="inline-flex min-h-11 items-center underline break-all" href={`mailto:${settings.email}`}>{settings.email}</a></p>}
           </div>
 
           <h2 className="text-xl font-semibold font-display mt-8 mb-4">{i18n.t('Follow Us')}</h2>

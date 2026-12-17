@@ -70,12 +70,14 @@ it('requires a branch, a confirmed order and packing permission, and keeps a rej
   assert.equal(order.status, 'packed')
   assert.equal(order.delivery_branch, 'fahad')
   assert.deepEqual(order.history.map(e => [e.new_value, e.staff_id]), [['packed', staffId]])
+  assert.equal((await change('delivery_failed')).status, 400, 'staff cannot bypass the active courier')
+  assert.equal((await change('dispatched')).status, 400)
   assert.equal((await pack()).ok, false)
   assert.equal(app.armada.bookings.length, 2)
   assert.deepEqual(app.armada.bookings[1].destination, { street: 'Old street', area: 'Salwa', block: '9', building: '12', floor: '4', apartment: '42', contact_name: 'Test Customer', contact_phone: '+96550000002' })
 })
 
-it('does not turn an unpaid order into a cash collection or send it as prepaid', async () => {
+it('does not turn a pending payment into a cash collection or send it as prepaid', async () => {
   app.db.exec("UPDATE orders SET payment_status='pending', upi_status=NULL WHERE id=1")
   assert.equal((await pack()).status, 400)
   assert.equal(app.armada.bookings.length, 0)

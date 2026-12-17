@@ -274,7 +274,7 @@ describe('payment', () => {
       release()
       assert.equal((await first).status, 200)
       const detail = await app.fetch(`/api/admin/orders/${id}`, { headers: { Authorization: `Bearer ${admin.token}` } })
-      assert.equal((await detail.json() as { data: { payment_status: string } }).data.payment_status, 'refunded')
+      assert.equal((await detail.json() as { data: { payment_status: string } }).data.payment_status, 'paid', 'refund initiation is not settlement')
       assert.ok(!second.ok)
       assert.equal(calls, 1)
       assert.equal(app.db.prepare('SELECT * FROM refund_audit WHERE order_id=?').all(id).length, 1)

@@ -71,7 +71,8 @@ router.patch('/orders/:id/status', changeStatus, (req, res) => {
     res.status(409).json({ ok: false, error: 'Resolve the courier booking before changing this order' })
     return
   }
-  if (status === 'packed' || !isValidTransition(String(existing.status), status)) {
+  const manualProgress = !existing.delivery_id && (status === 'dispatched' || status === 'delivered')
+  if ((!manualProgress && status !== 'confirmed' && status !== 'cancelled') || !isValidTransition(String(existing.status), status)) {
     res.status(400).json({ ok: false, error: `Cannot transition from '${existing.status}' to '${status}'` })
     return
   }
@@ -79,8 +80,6 @@ router.patch('/orders/:id/status', changeStatus, (req, res) => {
     changeOrder(Number(req.params.id), { status }, { staffId: req.user!.id })
     if (status === 'cancelled') {
       db.prepare(`UPDATE orders SET upi_status = 'cancelled' WHERE id = ? AND upi_status IN ('pending', 'verifying')`).run(req.params.id)
-    }
-    if (status === 'cancelled' || status === 'returned') {
       restoreStock(Number(req.params.id))
     }
   })()
@@ -119,8 +118,10 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
   try {
     // Same order-intake module as customer checkout: variant price, variant
     // stock, and the atomic decrement all come from one implementation.
+    const addressId = db.prepare('SELECT id FROM addresses WHERE user_id=? AND is_default=1 LIMIT 1').pluck().get(user_id) as number | undefined
     const { orderId } = createOrder({
       userId: user_id,
+      addressId,
       items: validated.items,
       notes,
       wholesale: true,

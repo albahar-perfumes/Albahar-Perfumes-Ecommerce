@@ -59,7 +59,7 @@ export function OrderCard({
           <div><dt>{i18n.t('Payment')}</dt><dd>{statusLabel(payment)}</dd></div>
           <div><dt>{i18n.t('Delivery Status')}</dt><dd>{courier === 'reserving' ? i18n.t('Checking booking') : courier ? deliveryLabel(delivery) : i18n.t('Not booked')}</dd></div>
         </dl>
-        {payment === 'paid' && ['cancelled', 'placed'].includes(status) && <p className="text-warning">{i18n.t('Payment received. Review this order for a refund.')}</p>}
+        {payment === 'paid' && ['cancelled', 'placed'].includes(status) && <p className="text-primary-text font-semibold">{i18n.t('Payment received. Review this order for a refund.')}</p>}
         <div className="border-t border-border pt-3 text-sm space-y-1">
           {order.items?.map(item => (
             <p key={item.id}>{locale === 'ar' ? item.product_name_ar : item.product_name_en} {' '}
@@ -90,7 +90,7 @@ export function OrderCard({
             </form>}
           </div>
         ) : courier && (
-          <div className="text-sm flex flex-wrap gap-3 items-center">
+          <div className="text-sm flex flex-wrap gap-3 items-center [&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11">
             <bdi>{courier}</bdi>
             {order.delivery_branch && <span>{branchDisplayName(order.delivery_branch)}</span>}
             {order.delivery_fee != null && <span>{i18n.t('Fee')}: {formatKWD(order.delivery_fee)}</span>}
@@ -99,7 +99,7 @@ export function OrderCard({
         )}
         {dispatchError[id] && <p role="alert" className="text-sm text-destructive">{dispatchError[id]}</p>}
         <div className="flex flex-wrap gap-4 text-sm empty:hidden [&_button]:min-h-11">
-          {pack && next && courier !== 'reserving' && (status !== 'placed' || !order.upi_status) && (
+          {pack && next && closed && (status !== 'placed' || !order.upi_status) && (
             <Button onClick={() => actions.onAdvance(id, status)} variant="ghost">
               {status === 'delivery_failed' ? i18n.t('Return to confirmed') : status === 'placed' ? i18n.t('Confirm') : statusLabel(next)}
             </Button>

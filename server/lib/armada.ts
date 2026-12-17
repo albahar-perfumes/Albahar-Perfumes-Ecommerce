@@ -12,6 +12,10 @@ const BRANCHES = {
 
 export type BranchKey = keyof typeof BRANCHES
 
+export function isDeliveryCode(code: unknown): code is string {
+  return typeof code === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(code) && code !== 'reserving'
+}
+
 export function getBranches() {
   return [
     { key: 'fahad' as const, name: 'Fahad Al Ahmad', id: BRANCHES.fahad },
@@ -137,8 +141,7 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
       return { error: typeof reason === 'string' && reason.trim() ? reason.slice(0, 500) : `Armada returned ${res.status}` }
     }
     const json = await res.json() as Record<string, unknown>
-    if (typeof json.code !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(json.code) || json.code === 'reserving' ||
-        (json.reference && json.reference !== params.reference)) return 'unknown'
+    if (!isDeliveryCode(json.code) || (json.reference && json.reference !== params.reference)) return 'unknown'
     const logistics = json.logistics as Record<string, unknown> | undefined
 
     return {
@@ -336,7 +339,7 @@ async function signedRead(path: string): Promise<Record<string, unknown> | null>
 }
 
 export function getDelivery(deliveryId: string) {
-  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(deliveryId)) return Promise.resolve(null)
+  if (!isDeliveryCode(deliveryId)) return Promise.resolve(null)
   return signedRead(`/v2/deliveries/${deliveryId}`)
 }
 
