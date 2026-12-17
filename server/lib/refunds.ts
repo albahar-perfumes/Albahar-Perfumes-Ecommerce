@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { changeOrder, record } from './orderState.js'
+import { changeOrder, matchesRevision, record } from './orderState.js'
 
 export const refundRequest = z.object({
   amount: z.number().positive().multipleOf(0.001).refine(n => Number.isSafeInteger(Math.round(n * 1000))),
@@ -19,24 +19,25 @@ function refundableFils(id: number) {
   return getDb().prepare(`SELECT ${refundableBalance} FROM orders o WHERE o.id=?`).pluck().get(id) as number | null | undefined
 }
 
-export function recordRefund(id: number, staffId: number, refund: z.infer<typeof refundRequest>) {
+export function recordRefund(id: number, staffId: number, refund: z.infer<typeof refundRequest>, revision: string | undefined) {
   const db = getDb()
   return db.transaction(() => {
+    if (!matchesRevision(id, revision)) return 'STALE_ORDER'
     const balance = refundableFils(id)
     const fils = Math.round(refund.amount * 1000)
-    if (balance == null || balance < fils) return false
+    if (balance == null || balance < fils) return 'REFUND_UNAVAILABLE'
     const actor = { staffId }
     const event = record(id, 'payment', null, 'refund', actor, refund.note)
     db.prepare(`INSERT INTO refund_audit(order_id,admin_id,amount,method,history_id,state)
       VALUES (?,?,?,?,?,'completed')`).run(id, staffId, refund.amount, refund.method, event)
     if (balance === fils) changeOrder(id, { payment_status: 'refunded' }, actor)
-    return true
   }).immediate()
 }
 
-export function reserveGatewayRefund(id: number, amount: number, staffId: number, note: string) {
+export function reserveGatewayRefund(id: number, amount: number, staffId: number, note: string, revision?: string) {
   const db = getDb()
   return db.transaction(() => {
+    if (revision !== undefined && !matchesRevision(id, revision)) return false
     if ((refundableFils(id) ?? 0) < Math.round(amount * 1000)) return false
     if (!db.prepare("UPDATE orders SET upi_status='refund_pending' WHERE id=? AND upi_status='paid'").run(id).changes) return false
     const event = record(id, 'payment', null, 'refund_pending', { staffId }, note)

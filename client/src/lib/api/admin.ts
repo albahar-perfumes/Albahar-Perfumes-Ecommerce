@@ -115,10 +115,12 @@ type OrderAction = { action: 'refusal' | 'clear-cash-block' }
   | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
   | { action: 'gateway'; amount: number; note: string }
 
-export function submitOrderAction(id: number, { action, ...data }: OrderAction) {
+export function submitOrderAction(order: AdminOrder, { action, ...data }: OrderAction) {
+  const { id, history } = order
   const gateway = action === 'gateway'
   return fetchApi(gateway ? '/payment/refund' : `/admin/orders/${id}/${action}`, {
-    method: 'POST', body: JSON.stringify(gateway ? { ...data, order_id: id } : data),
+    method: 'POST', headers: { 'If-Match': `"${history?.[0]?.id ?? 0}"` },
+    body: JSON.stringify(gateway ? { ...data, order_id: id } : data),
   })
 }
 

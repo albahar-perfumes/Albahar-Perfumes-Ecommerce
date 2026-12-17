@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { i18n } from '@lingui/core'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -20,8 +20,19 @@ type Props = {
 }
 const select = 'block w-full min-h-12 mt-1 p-2 rounded-sm border border-border bg-surface-raised'
 
+// Navigation can unmount an order while its request is still in flight.
+const pendingWrites = new Map<number, Promise<unknown>>()
+
 export function OrderActions({ order, locale, pack, payments, reload, branchName }: Props) {
-  const [busy, setBusy] = useState(false)
+  const [previousWrite] = useState(() => pendingWrites.get(order.id))
+  const [busy, setBusy] = useState(!!previousWrite)
+  useEffect(() => {
+    if (!previousWrite) return
+    let mounted = true
+    const refresh = () => { if (mounted) reload() }
+    previousWrite.then(refresh, refresh)
+    return () => { mounted = false }
+  }, [previousWrite, reload])
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState<{ message: string; request: Action }>()
   const [quantities, setQuantities] = useState<Record<number, string>>({})
@@ -40,11 +51,13 @@ export function OrderActions({ order, locale, pack, payments, reload, branchName
   const full = remaining.every(i => Number(quantities[i.id]) === i.left)
 
   async function submit(request: Action) {
-    if (busy) return
+    if (busy || pendingWrites.has(order.id)) return
     setBusy(true)
     setError('')
     try {
-      await submitOrderAction(order.id, request)
+      const write = submitOrderAction(order, request)
+      pendingWrites.set(order.id, write)
+      await write
       reload()
     } catch (e) {
       // A lost response can still leave a pending request that needs a status check.
@@ -58,6 +71,8 @@ export function OrderActions({ order, locale, pack, payments, reload, branchName
         : code === 'REFUND_UNCONFIRMED' ? i18n.t('Refund unconfirmed. Check uPayments before trying again.')
         : i18n.t('Refresh the order and check its history before trying again.'))
       setBusy(false)
+    } finally {
+      pendingWrites.delete(order.id)
     }
   }
 

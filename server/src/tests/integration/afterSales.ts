@@ -14,13 +14,16 @@ describe('staff order actions', () => {
   after(() => app.server.close())
 
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
-  const post = (id: number, action: string, body = {}, token = cashier) => app.fetch(`/api/admin/orders/${id}/${action}`, {
-    method: 'POST', headers: auth(token), body: JSON.stringify(body),
-  })
+  async function post(id: number, action: string, body = {}, token = cashier) {
+    const revision = (await detail(id)).history[0]?.id ?? 0
+    return app.fetch(`/api/admin/orders/${id}/${action}`, {
+      method: 'POST', headers: { ...auth(token), 'If-Match': `"${revision}"` }, body: JSON.stringify(body),
+    })
+  }
   async function detail(id: number) {
     const result = await app.fetch(`/api/admin/orders/${id}`, { headers: auth(cashier) })
     return (await result.json() as { data: { status: string; payment_status: string; items: { id: number; quantity: number }[];
-      history: { new_value: string; actor: string; note: string; amount: number; method: string; items?: { item_id: number; quantity: number }[] }[] } }).data
+      history: { id: number; new_value: string; actor: string; note: string; amount: number; method: string; items?: { item_id: number; quantity: number }[] }[] } }).data
   }
 
   it('counts each failed delivery once across phone formats and accounts, then lets a cashier reset cash access', async () => {
@@ -160,5 +163,24 @@ describe('staff order actions', () => {
   it('does not refund a paid order while the courier is still delivering it', async () => {
     const id = Number(app.db.prepare(`INSERT INTO orders(user_id,status,payment_status,total) VALUES (1,'dispatched','paid',20)`).run().lastInsertRowid)
     assert.equal((await post(id, 'refunds', { amount: 20, method: 'cash', note: 'Not yet returned' })).status, 409)
+  })
+
+  it('accepts each receipt or payout once per order revision, even if the original response was lost', async () => {
+    const id = Number(app.db.prepare(`INSERT INTO orders(user_id,status,payment_status,total) VALUES (1,'delivered','paid',30)`).run().lastInsertRowid)
+    app.db.prepare(`INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'fulfilment','delivered','armada')`).run(id)
+    app.db.prepare('INSERT INTO order_items(order_id,product_id,quantity,unit_price) VALUES (?,2,3,10)').run(id)
+    const initial = await detail(id)
+    const receipt = { kind: 'partial', sealed: true, branch: 'fahad', items: [{ item_id: initial.items[0].id, quantity: 1 }] }
+    const payout = { amount: 5, method: 'cash', note: 'Branch payout' }
+    for (const [action, data] of [['returns', receipt], ['refunds', payout]] as const) {
+      const write = (revision: number) => app.fetch(`/api/admin/orders/${id}/${action}`, {
+        method: 'POST', headers: { ...auth(cashier), 'If-Match': `"${revision}"` }, body: JSON.stringify(data),
+      })
+      const revision = (await detail(id)).history[0].id
+      assert.equal((await write(revision)).status, 200)
+      assert.equal((await write(revision)).status, 412)
+      assert.equal((await write((await detail(id)).history[0].id)).status, 200)
+    }
+    assert.deepEqual((await detail(id)).history.map(h => h.new_value), ['refund', 'refund', 'partial_return', 'partial_return', 'delivered'])
   })
 })

@@ -75,17 +75,16 @@ router.post('/orders/:id/clear-cash-block', requirePermission('record_payments_a
 router.post('/orders/:id/returns', requirePermission('record_payments_and_refunds'), (req, res) => {
   const parsed = returnRequest.safeParse(req.body)
   if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_RETURN' })
-  const error = receiveReturn(Number(req.params.id), req.user!.id, parsed.data)
-  if (error) return void res.status(409).json({ ok: false, error })
+  const error = receiveReturn(Number(req.params.id), req.user!.id, parsed.data, req.get('If-Match'))
+  if (error) return void res.status(error === 'STALE_ORDER' ? 412 : 409).json({ ok: false, error })
   res.json({ ok: true, data: null })
 })
 
 router.post('/orders/:id/refunds', requirePermission('record_payments_and_refunds'), (req, res) => {
   const parsed = refundRequest.safeParse(req.body)
   if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid refund' })
-  if (!recordRefund(Number(req.params.id), req.user!.id, parsed.data)) {
-    return void res.status(409).json({ ok: false, error: 'REFUND_UNAVAILABLE' })
-  }
+  const error = recordRefund(Number(req.params.id), req.user!.id, parsed.data, req.get('If-Match'))
+  if (error) return void res.status(error === 'STALE_ORDER' ? 412 : 409).json({ ok: false, error })
   res.json({ ok: true, data: null })
 })
 

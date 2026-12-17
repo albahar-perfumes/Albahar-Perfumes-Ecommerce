@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { getDb } from '../db/index.js'
 import { getSettings } from './settings.js'
 import { restoreStock, type StockLine } from './inventory.js'
-import { changeOrder, record } from './orderState.js'
+import { changeOrder, matchesRevision, record } from './orderState.js'
 
 const receipt = z.object({ sealed: z.literal(true), branch: z.enum(['fahad', 'qurain', 'bneid']) })
 const units = z.number().int().positive()
@@ -11,9 +11,10 @@ export const returnRequest = z.union([
   receipt.extend({ kind: z.literal('partial'), items: z.array(z.object({ item_id: units, quantity: units })).min(1) }).strict(),
 ])
 
-export function receiveReturn(id: number, staffId: number, request: z.infer<typeof returnRequest>) {
+export function receiveReturn(id: number, staffId: number, request: z.infer<typeof returnRequest>, revision: string | undefined) {
   const db = getDb()
   return db.transaction(() => {
+    if (!matchesRevision(id, revision)) return 'STALE_ORDER'
     const order = db.prepare(`SELECT status, (SELECT created_at FROM order_history WHERE order_id=orders.id
       AND field='fulfilment' AND new_value='delivered' AND note IS NOT 'migration' ORDER BY id DESC LIMIT 1) AS delivered
       FROM orders WHERE id=?`).get(id) as { status: string; delivered: string | null } | undefined

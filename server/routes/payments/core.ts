@@ -132,6 +132,7 @@ export async function refundOrder(
   amount: number,
   staffId: number,
   note: string,
+  revision?: string,
 ): Promise<{ ok: boolean; error?: string; data?: { refundOrderId: string; refundArn: string } }> {
   const db = getDb()
   const order = db.prepare("SELECT upi_refund_order_id, upi_track_id, upi_reference, upi_session_id, total, upi_status FROM orders WHERE id = ?").get(orderId) as Record<string, unknown> | undefined
@@ -147,7 +148,7 @@ export async function refundOrder(
   }
   if (!refundOrderId) return { ok: false, error: 'No refund_order_id available. Payment may not be completed.' }
   if (amount < 0.01 || amount > 99999999.99 || Math.round(amount * 100) / 100 !== amount) return { ok: false, error: 'Invalid gateway amount' }
-  const requestId = reserveGatewayRefund(orderId, amount, staffId, note)
+  const requestId = reserveGatewayRefund(orderId, amount, staffId, note, revision)
   if (!requestId) return { ok: false, error: 'Order no longer available for refund' }
   try {
     const res = await upayFetch('POST', 'create-refund', JSON.stringify({ orderId: refundOrderId, totalPrice: amount }), 15000)

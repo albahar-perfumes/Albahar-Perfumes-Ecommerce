@@ -13,7 +13,7 @@ router.post('/payment/refund', requirePermission('record_payments_and_refunds'),
     return
   }
 
-  const result = await refundOrder(order_id, parsed.data.amount, req.user!.id, parsed.data.note)
+  const result = await refundOrder(order_id, parsed.data.amount, req.user!.id, parsed.data.note, req.get('If-Match'))
   if (!result.ok) {
     res.status(400).json({ ok: false, error: result.error })
     return

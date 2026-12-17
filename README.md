@@ -423,6 +423,8 @@ All API responses follow this shape:
 
 ---
 
+For branch returns and manual refunds, send `If-Match` with the latest order history event ID in double quotes, or `"0"` for an empty history. If the server returns 412, refresh the order and review the last action before retrying.
+
 ## Localisation
 
 The app supports Arabic and English with full RTL layout for Arabic.

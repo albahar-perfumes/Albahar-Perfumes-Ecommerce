@@ -59,6 +59,13 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
   })()
 }
 
+// The last event identifies the exact stock and refund balance staff saw.
+// Check under the same write lock that records the next event.
+export function matchesRevision(id: number, tag: string | undefined) {
+  const revision = getDb().prepare('SELECT coalesce(max(id),0) FROM order_history WHERE order_id=?').pluck().get(id)
+  return tag === `"${revision}"`
+}
+
 export function historyFor(ids: number[]) {
   const groups = new Map<number, unknown[]>()
   if (!ids.length) return groups
