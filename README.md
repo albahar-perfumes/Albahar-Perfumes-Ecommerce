@@ -153,7 +153,7 @@ The database is created automatically on first run at `data/store.db`. Migration
 | `npm run dev`          | Start Vite dev server on port 5173     |
 | `npm run build`        | Production build to `client/dist/`     |
 | `npm run preview`      | Preview production build locally       |
-| `npm run typecheck`    | `tsc --noEmit` — see typechecking caveat under Testing |
+| `npm run typecheck`    | Check the client TypeScript projects with `tsc -b` |
 | `npm run test`         | Run Vitest test suite                  |
 | `npm run test:watch`   | Run Vitest in watch mode               |
 | `npm run i18n:extract` | Extract `t()` strings to `.po` files   |
@@ -178,7 +178,7 @@ Copy `.env.example` to `.env` and fill in all values before running.
 
 `.env.example` covers the core auth, payment, delivery and WhatsApp keys only. The observability and analytics keys below (`SENTRY_DSN`, `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `RESEND_API_KEY`, `ELASTICSEARCH_URL`, `VITE_GA4_ID`, `VITE_CLARITY_ID`, `VITE_META_PIXEL_ID`) are not in the template — add them by hand. Everything with a documented default is optional.
 
-**Production (Docker) caveat:** the container does not read `.env` directly. `.env` is excluded by `.dockerignore` and only `./data` is mounted, so the app sees **only the variables listed under `services.app.environment` (and the build `args`) in `docker-compose.yml`**. Adding a key to `.env` on the VPS has no effect unless it is also listed there. Currently **not** passed through: `ARMADA_WEBHOOK_SECRET`, `ARMADA_DEFAULT_BRANCH`, `ARMADA_ESTIMATE_BUFFER_FILS`, `SENTRY_AUTH_TOKEN`, `BCRYPT_ROUNDS`, `UPLOAD_*`, `VITE_SITE_URL`, `VITE_API_BASE` (the ones with defaults fall back to them). `DATABASE_PATH` is fixed to `/app/data/store.db`, and the client's Sentry DSN is built from `SENTRY_DSN`, so `VITE_SENTRY_DSN` is ignored in Docker builds.
+Docker excludes `.env` from the image. Set runtime variables under `services.app.environment` and build arguments under `build.args` in `docker-compose.yml`. The container uses `/app/data/store.db`. Docker builds use `SENTRY_DSN` for the client's Sentry DSN.
 
 | Variable                    | Description                                                                                 |
 | --------------------------- | ------------------------------------------------------------------------------------------- |
@@ -202,7 +202,7 @@ Copy `.env.example` to `.env` and fill in all values before running.
 | `ARMADA_API_KEY`            | Armada delivery API key (starts with `main_`)                                               |
 | `ARMADA_API_SECRET`         | Armada delivery API secret (UUID format)                                                    |
 | `ARMADA_WEBHOOK_URL`        | Reference only — the callback URL you paste into the Armada dashboard. Not read by the app. |
-| `ARMADA_WEBHOOK_SECRET`     | Shared secret checked against the `x-armada-webhook-secret` header on `/api/delivery/webhook`. If unset in production the endpoint accepts all webhooks and logs a warning. **Not yet passed through by `docker-compose.yml`**, so it has no effect in production until it is added there. |
+| `ARMADA_WEBHOOK_SECRET`     | Optional. If set, the sender must supply the same value in `x-armada-webhook-secret`. The server checks delivery and wallet data with signed Armada requests either way. |
 | `ARMADA_DEFAULT_BRANCH`     | Branch key used when an order has none (`fahad`, `qurain`, `bneid`); default `qurain`       |
 | `ARMADA_BRANCH_FAHAD`       | Armada branch ID for Fahad Al Ahmad location                                                |
 | `ARMADA_BRANCH_QURAIN`      | Armada branch ID for Qurain location                                                        |
@@ -255,7 +255,7 @@ npm run dev   # fresh DB will be created and seeded automatically
 
 1. Create an account at [uPayments](https://upayments.com)
 2. Get your API key from the merchant dashboard
-3. For sandbox testing use API key `jtest123`
+3. Use a separate sandbox key and signing secret for test payments.
 4. Test cards: KNET `8888880000000001`, Mastercard `5123450000000008` (expiry `01/39` = approved, `05/39` = declined)
 
 ### Armada Delivery
@@ -265,7 +265,7 @@ npm run dev   # fresh DB will be created and seeded automatically
 3. Copy the `main_...` API key and UUID secret
 4. Find branch IDs under Branches section
 5. After deployment, paste `https://albaharperfumes.com/api/delivery/webhook` into the webhook URL field and enable all 5 events (Accepted, En_route, Completed, Failed, Canceled)
-6. Set a shared secret in the dashboard and mirror it in `ARMADA_WEBHOOK_SECRET`. The webhook endpoint verifies it against the `x-armada-webhook-secret` header; leave it unset and the endpoint accepts any caller. It must also be added to `docker-compose.yml` to reach the container (see Environment Variables)
+6. Set `ARMADA_WEBHOOK_SECRET` only if the sender supplies the matching header. After acknowledgment, the server reads the delivery or wallet directly from Armada. A conflicting status, failed lookup or unverified order association leaves the order unchanged. Check the provider dashboard for unresolved bookings before retrying.
 7. Billing is **prepaid**: Armada rejects new deliveries when the wallet is below the minimum fee (1.500 KWD), so keep it topped up. Set a low-balance threshold in the dashboard to get a `wallet.balance_low` webhook (sent to WhatsApp).
 
 ### WhatsApp notifications (Kapso)
@@ -443,9 +443,30 @@ npm run test --prefix server
 
 Server tests use in-memory SQLite (`:memory:`) — they never touch the real database.
 
-**CI** (`.github/workflows/ci.yml`, Node 22) runs on pushes to `main`/`dev` and PRs into `main`: server `tsc --noEmit` + tests; client i18n compile, `tsc -b --noEmit`, tests, and a production build.
+CI uses Node 22 to lint, typecheck and test both projects. It builds the client and runs the isolated purchase and locale checks in Chromium, Firefox and WebKit. To run the browser checks locally after installing client dependencies:
 
-**Typechecking caveat:** `npm run typecheck --prefix client` runs `tsc --noEmit` against `client/tsconfig.json`, which is a solution-style config (`"files": []` + project references). `--noEmit` does not follow references, so this script currently reports success without checking any source. Only `tsc -b` (what `npm run build --prefix client` and the Docker build run) actually typechecks `client/src`, test files included. Verify client types with `npx tsc -b` or a full client build before shipping. CI already uses `tsc -b`.
+```bash
+cd client
+npm run i18n:compile
+npx playwright install --with-deps chromium firefox webkit
+npx playwright test -c e2e/isolated.config.ts --fully-parallel --workers=3
+```
+
+### Isolated staging
+
+Run `bash scripts/qa.sh up` at the repository root with Docker Compose and Linux containers. The script builds the committed revision, so commit changes before testing them. It archives only the app sources, build files and tracked images. It uses a dedicated SQLite volume and Elasticsearch service. The container network blocks external calls. Provider keys and the local `.env` are excluded.
+
+Open `http://127.0.0.1:15386/` and `/?lang=en` in separate fresh browser contexts. Check the hero image, search in each language, load more products, open a product, and use Back. Run mobile Lighthouse on `/`, `/products` and a product detail URL. Record LCP, CLS and contrast for each. Run `bash scripts/qa.sh down` to stop the project and keep its database. Use synthetic customers only.
+
+### Provider and device checks
+
+Keep provider tests separate from local staging. Use a disposable database and a private test receiver with HTTPS. Never point sandbox callbacks at the live store.
+
+* For uPayments, set `UPAYMENTS_ENVIRONMENT=sandbox`, `UPAYMENTS_API_KEY` and `UPAYMENTS_SECRET` in the test process. Leave delivery credentials unset. Use the [sandbox cards](https://developers.upayments.com/reference/test-cards) and the Mastercard test emulator. Verify the order, merchant reference, KWD amount and currency on the signed status response. The card session ID can differ from the checkout session ID. Replay the callback and check that the order confirms once. Submit one refund through the admin route. Query `check-refund` with the original transaction's `refund_order_id`. A pending refund is not proof of settlement.
+* For Armada, use a separate Test mode account, branch and callback URL. Verify `test_mode: true` and compare the simulated delivery code and status with the signed lookup. Confirm the order advances once per change. The offline checks in `server/src/tests/delivery-webhook.test.ts` cover conflicting reports, unavailable reads, repeated IDs and low balances.
+* Use a test Resend key and inbox for password reset. Use a separate Kapso sender and test recipient for order and delivery notifications. Verify receipt and check that a repeated callback sends no duplicate.
+* For recovery, create a SQLite `.backup` of a synthetic database. Use `rclone copyto` with a dedicated test bucket and unique object name. Download to a new file, compare checksums, run `PRAGMA integrity_check` and compare order and stock counts. The scheduled backup script targets production.
+* On a physical iPhone, open the HTTPS test site in Safari. Check both languages, saved theme, keyboard and address entry, product navigation, payment return and Back. Record the iOS version and result separately from WebKit CI.
 
 ---
 
@@ -460,7 +481,7 @@ Server tests use in-memory SQLite (`:memory:`) — they never touch the real dat
 - [ ] `ADMIN_PASSWORD` set to a strong password
 - [ ] Armada Test mode flipped OFF in dashboard
 - [ ] Armada webhook URL registered in dashboard and wallet topped up (prepaid, minimum 1.500 KWD per delivery)
-- [ ] `ARMADA_WEBHOOK_SECRET` set, listed in `docker-compose.yml`, and matching the value in the Armada dashboard
+- [ ] If configured, `ARMADA_WEBHOOK_SECRET` matches the header sent by the provider
 - [ ] DNS propagated and confirmed on dnschecker.org
 - [ ] SSL certificate active (Cloudflare Origin Certificate)
 - [ ] `curl https://albaharperfumes.com/api/health` returns `{"ok":true}`
