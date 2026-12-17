@@ -28,7 +28,7 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
     ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
-  for (const field of ['status', 'payment_method', 'settlement_status']) {
+  for (const field of ['status', 'payment_method', 'payment_status', 'settlement_status']) {
     const value = req.query[field]
     if (typeof value !== 'string' || !value || value === 'all') continue
     sql += ` AND o.${field} = ?`
@@ -70,7 +70,7 @@ router.post('/orders/settlements', requirePermission('mark_settlements_received'
   const parsed = settlementRequest.safeParse(req.body)
   if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid settlement' })
   if (!receiveSettlements(parsed.data.order_ids, parsed.data.received_on, req.user!.id)) {
-    return void res.status(409).json({ ok: false, error: 'Only pending cash orders can be settled' })
+    return void res.status(409).json({ ok: false, error: 'Check the order dates and pending settlements' })
   }
   res.json({ ok: true, data: null })
 })

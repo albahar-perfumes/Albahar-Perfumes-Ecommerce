@@ -523,7 +523,9 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         ALTER TABLE orders ADD COLUMN settlement_status TEXT GENERATED ALWAYS AS (
           CASE WHEN payment_method='cash_on_delivery' THEN
             CASE WHEN settlement_received_on IS NULL THEN 'pending' ELSE 'received' END
-          END) VIRTUAL`)
+          END) VIRTUAL;
+        INSERT INTO order_history(order_id,field,new_value,actor,note)
+          SELECT id,'settlement','pending','system','migration' FROM orders WHERE payment_method='cash_on_delivery'`)
     },
   },
 ]

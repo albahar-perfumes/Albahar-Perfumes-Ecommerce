@@ -39,11 +39,16 @@ router.get('/:id/tracking', (req, res) => {
     { id: number; status: string; delivery_tracking_url: string | null } | undefined
   if (!order) return void res.status(404).json({ ok: false, error: 'Order not found' })
 
-  const events = db.prepare(`SELECT new_value AS status, created_at AS time FROM order_history
-    WHERE order_id=? AND field='fulfilment' AND note IS NOT 'migration' ORDER BY id`).all(id) as { status: string; time: string }[]
-  const steps = events.filter(event => isFulfilment(event.status))
-  // Cash and manual orders are placed and confirmed in the same transaction.
-  if (steps[0]?.status === 'confirmed') steps.unshift({ status: 'placed', time: steps[0].time })
+  const events = db.prepare(`SELECT new_value AS status, created_at AS time, old_value IS NULL AS initial
+    FROM order_history WHERE order_id=? AND field='fulfilment' AND note IS NOT 'migration' ORDER BY id`)
+    .all(id) as { status: string; time: string; initial: number }[]
+  const steps = []
+  for (const { status, time, initial } of events) {
+    if (!isFulfilment(status)) continue
+    // Cash and manual orders are placed and confirmed in the same transaction.
+    if (initial && status === 'confirmed') steps.push({ status: 'placed', time })
+    steps.push({ status, time })
+  }
   res.json({ ok: true, data: { ...order, steps } })
 })
 

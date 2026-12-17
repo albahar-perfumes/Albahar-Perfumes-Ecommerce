@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { i18n } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { useAuth } from '../../contexts/AuthContext'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -40,6 +40,7 @@ export function OrderCard({
   dispatchLoading, cancellingOrderId, dispatchError,
 }: OrderCardProps) {
   const { user } = useAuth()
+  const { i18n } = useLingui()
   const [code, setCode] = useState('')
   const [note, setNote] = useState('')
   const [confirmAbsent, setConfirmAbsent] = useState(false)

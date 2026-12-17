@@ -488,7 +488,7 @@ test('staff settle only the visible cash selection with one transfer date', asyn
       changes.push(route.request().postDataJSON())
       return route.fulfill({ json: { ok: true, data: null } })
     }
-    const data = [21, 22].map(id => ({ id, items: [], status: 'delivered', history: [], total: 12, created_at: '2026-01-01',
+    const data = [21, 22].map(id => ({ id, items: [], status: 'delivered', history: [], total: 12, created_at: '2026-01-01 22:00:00',
       payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: changes.length ? 'received' : 'pending' }))
     return route.fulfill({ json: { ok: true, data, total: data.length } })
   })
@@ -499,6 +499,7 @@ test('staff settle only the visible cash selection with one transfer date', asyn
   await filtered
   await expect(page.getByRole('checkbox', { name: /21/ })).not.toBeChecked()
   for (const id of [21, 22]) await page.getByRole('checkbox', { name: new RegExp(String(id)) }).check()
+  await expect(page.getByLabel('Received date')).toHaveAttribute('min', '2026-01-02')
   await page.getByLabel('Received date').fill('2026-01-03')
   await page.getByRole('button', { name: 'Mark received' }).click()
   await expect(page.getByRole('checkbox')).toHaveCount(0)

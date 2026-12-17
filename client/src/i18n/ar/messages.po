@@ -781,6 +781,11 @@ msgstr "تم الدفع بنجاح!"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
+msgid "Redirecting to orders page in"
+msgstr "جارٍ التوجيه إلى صفحة الطلبات خلال"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
 msgid "Opening order tracking in"
 msgstr "ستفتح صفحة تتبّع الطلب خلال"
 
@@ -788,6 +793,11 @@ msgstr "ستفتح صفحة تتبّع الطلب خلال"
 #: src/pages/PaymentReturn.tsx
 msgid "seconds"
 msgstr "ثواني"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "View Orders"
+msgstr "عرض الطلبات"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -1956,6 +1966,11 @@ msgstr "طلب جملة"
 #: src/pages/admin/OrderCard.tsx
 msgid "Online"
 msgstr "دفع إلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Payment status"
+msgstr "حالة الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -3281,16 +3296,6 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-#~ msgid "Redirecting to orders page in"
-#~ msgstr "جارٍ التوجيه إلى صفحة الطلبات خلال"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-#~ msgid "View Orders"
-#~ msgstr "عرض الطلبات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

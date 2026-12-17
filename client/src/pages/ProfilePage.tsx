@@ -15,12 +15,11 @@ import { Input } from '../components/Input'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
-import { i18n } from '@lingui/core'
 
 import { customerStatusLabel } from '../lib/orderLabels'
 
 export function ProfilePage() {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user, logout, updateUser } = useAuth()
   const navigate = useNavigate()
@@ -65,7 +64,7 @@ export function ProfilePage() {
     })
     Promise.all([history, addresses]).then(() => { if (!signal.aborted) setLoading(false) })
     return () => ac.abort()
-  }, [user?.id, navigate])
+  }, [user?.id, navigate, i18n])
 
   function loadMoreOrders() {
     const nextPage = ordersPage + 1

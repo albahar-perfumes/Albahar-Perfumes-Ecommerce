@@ -5,7 +5,7 @@ import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
 import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
-import { i18n } from '@lingui/core'
+import { useAuth } from '../contexts/AuthContext'
 import { getPaymentStatus, getPaymentOrderItems } from '../lib/api/checkout'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
@@ -16,7 +16,8 @@ export function PaymentReturn() {
 }
 
 function PaymentResult({ params }: { params: URLSearchParams }) {
-  useLingui()
+  const { i18n } = useLingui()
+  const { user } = useAuth()
   const [countdown, setCountdown] = useState(8)
   const [popupDismissed, setPopupDismissed] = useState(false)
   const navigate = useNavigate()
@@ -98,10 +99,10 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
 
   useEffect(() => {
     if (!popupDismissed) return
-    if (countdown === 0) { navigate(tracking); return }
+    if (countdown === 0) { navigate(user ? '/profile' : tracking); return }
     const timer = setTimeout(() => setCountdown(c => c - 1), 1000)
     return () => clearTimeout(timer)
-  }, [popupDismissed, countdown, navigate, tracking])
+  }, [popupDismissed, countdown, navigate, tracking, user])
 
   if (status === 'cash_on_delivery' || status === 'cash_paid' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
@@ -144,11 +145,12 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         </p>
         {popupDismissed && (
           <p className="text-ink-dim mb-6">
-            {i18n.t('Opening order tracking in')} {countdown} {i18n.t('seconds')}
+            {user ? i18n.t('Redirecting to orders page in') : i18n.t('Opening order tracking in')} {countdown} {i18n.t('seconds')}
           </p>
         )}
-        <div className="flex gap-3 justify-center">
+        <div className="flex flex-wrap gap-3 justify-center">
           {trackOrder}
+          {user && <Button type="button" onClick={() => navigate('/profile')}>{i18n.t('View Orders')}</Button>}
           <Link to="/products">
             <Button type="button" variant="secondary">
               {i18n.t('Continue Shopping')}

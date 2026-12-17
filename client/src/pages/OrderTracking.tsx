@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { PageState } from '../components/PageState'
 import { Seo } from '../components/Seo'
@@ -21,7 +20,7 @@ export function OrderTracking() {
 }
 
 function TrackingDetails({ id, sig }: { id: number; sig: string }) {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
   const [order, setOrder] = useState<Tracking | null>()
   useEffect(() => {
@@ -46,8 +45,8 @@ function TrackingDetails({ id, sig }: { id: number; sig: string }) {
                 className="relative border-s border-border last:border-transparent ps-6 pb-7 flex items-baseline justify-between gap-x-4 gap-y-1 flex-wrap">
                 <span aria-hidden="true" className={`absolute top-1.5 -start-1.5 size-3 rounded-full border ${upcoming ? 'bg-bg border-ink-muted' : 'bg-primary-text border-primary-text'} ${current ? 'outline-1 outline-offset-3 outline-primary-text' : ''}`} />
                 <span className={current ? 'text-primary-text font-semibold' : upcoming ? 'text-ink-muted' : ''}>{customerStatusLabel(status)}</span>
-                {time && <time className="text-sm text-ink-muted tabular-nums" dateTime={time.replace(' ', 'T') + 'Z'}>
-                  {new Date(time.replace(' ', 'T') + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait', dateStyle: 'medium', timeStyle: 'short' })}
+                {time && <time className="text-sm text-ink-muted tabular-nums" dateTime={time}>
+                  {new Date(time).toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait', dateStyle: 'medium', timeStyle: 'short' })}
                 </time>}
               </li>
             ))}
@@ -62,7 +61,7 @@ function TrackingDetails({ id, sig }: { id: number; sig: string }) {
 }
 
 function timeline(order: Tracking) {
-  const steps = order.steps.map(({ status, time }) => ({ status, time, current: false, upcoming: false }))
+  const steps = order.steps.map(({ status, time }) => ({ status, time: time.replace(' ', 'T') + 'Z', current: false, upcoming: false }))
   // Imported orders can have a current state without a recorded transition time.
   if (steps.at(-1)?.status !== order.status) steps.push({ status: order.status, time: '', current: false, upcoming: false })
   steps[steps.length - 1].current = true

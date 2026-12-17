@@ -781,6 +781,11 @@ msgstr "Payment Successful!"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
+msgid "Redirecting to orders page in"
+msgstr "Redirecting to orders page in"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
 msgid "Opening order tracking in"
 msgstr "Opening order tracking in"
 
@@ -788,6 +793,11 @@ msgstr "Opening order tracking in"
 #: src/pages/PaymentReturn.tsx
 msgid "seconds"
 msgstr "seconds"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "View Orders"
+msgstr "View Orders"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -1956,6 +1966,11 @@ msgstr "Wholesale Order"
 #: src/pages/admin/OrderCard.tsx
 msgid "Online"
 msgstr "Online"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Payment status"
+msgstr "Payment status"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -3281,16 +3296,6 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-#~ msgid "Redirecting to orders page in"
-#~ msgstr "Redirecting to orders page in"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-#~ msgid "View Orders"
-#~ msgstr "View Orders"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

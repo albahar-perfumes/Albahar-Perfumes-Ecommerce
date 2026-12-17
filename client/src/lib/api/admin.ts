@@ -1,4 +1,5 @@
 import { fetchApi, fetchPage } from './core'
+import type { OrderStatus } from '../config'
 import type { RefundMethod, ReturnedItem } from '../types'
 import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
@@ -53,7 +54,14 @@ export function deleteAdminProduct(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/products/${id}`, { method: 'DELETE' }, signal)
 }
 
-export function getAdminOrders(page: number, signal: AbortSignal, filters: { status: string; payment_method: string; settlement_status: string }) {
+export type OrderFilters = {
+  status: OrderStatus | 'all'
+  payment_method: Order['payment_method'] | 'all'
+  payment_status: Order['payment_status'] | 'all'
+  settlement_status: NonNullable<AdminOrder['settlement_status']> | 'all'
+}
+
+export function getAdminOrders(page: number, signal: AbortSignal, filters: OrderFilters) {
   const params = new URLSearchParams({ page: String(page) })
   for (const [key, value] of Object.entries(filters)) if (value !== 'all') params.set(key, value)
   return fetchPage<AdminOrder>(`/admin/orders?${params}`, signal)

@@ -14,6 +14,7 @@ before(async () => {
 after(() => app.server.close())
 
 const auth = ({ token }: { token: string }) => ({ Authorization: `Bearer ${token}` })
+const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuwait' })
 async function checkout(payment_method = 'cash_on_delivery') {
   const response = await app.fetch('/api/checkout', { method: 'POST', headers: auth(customer),
     body: JSON.stringify({ address_id: 1, phone: '50000002', payment_method, items: [{ product_id: 2, quantity: 1 }] }) })
@@ -34,7 +35,8 @@ it('counts only matching orders when filtering payment method and settlement tog
   }
   assert.deepEqual(await list('payment_method=online'), [1, online.order_id])
   assert.deepEqual(await list('settlement_status=pending'), [1, cash.order_id])
-  assert.equal((await receive([cash.order_id], '2025-02-28')).status, 200)
+  assert.deepEqual(await list('payment_status=paid&payment_method=cash_on_delivery'), [0])
+  assert.equal((await receive([cash.order_id], today)).status, 200)
   assert.deepEqual(await list('payment_method=online&settlement_status=received'), [0])
   assert.deepEqual(await list('status=confirmed&payment_method=cash_on_delivery&settlement_status=received'), [1, cash.order_id])
 })
@@ -44,27 +46,40 @@ it('records one transfer on each cash order or rejects the whole selection', asy
   const second = await checkout()
   const online = await checkout('online')
   const ids = [first.order_id, second.order_id]
-  const date = '2025-02-28'
+  const date = today
   const cashier = await app.loginAs('staff', ['view_orders', 'record_payments_and_refunds'])
   assert.equal((await receive(ids, date, cashier)).status, 403)
   assert.equal((await receive(ids, '2025-02-29')).status, 400)
   assert.equal((await receive(ids, '2999-01-01')).status, 400)
+  assert.equal((await receive(ids, '2000-01-01')).status, 409)
   assert.equal((await receive([...ids, online.order_id], date)).status, 409)
   assert.equal((await receive(ids, date)).status, 200)
-  assert.equal((await receive(ids, '2025-03-01')).status, 409)
+  assert.equal((await receive(ids, date)).status, 409)
   for (const id of ids) {
     const response = await app.fetch(`/api/admin/orders/${id}`, { headers: auth(staff) })
     const { data } = await response.json() as { data: { history: { field: string }[] } }
     assert.partialDeepStrictEqual(data, { settlement_status: 'received', settlement_received_on: date, payment_status: 'pending' })
     const history = data.history.filter(e => e.field === 'settlement')
-    assert.equal(history.length, 1)
+    assert.equal(history.length, 2)
     assert.partialDeepStrictEqual(history[0], { actor: 'staff', staff_id: staff.userId, old_value: 'pending', new_value: 'received', note: date })
   }
 })
 
+it('does not date a migrated order at its later confirmation', async () => {
+  const id = app.db.prepare(`INSERT INTO orders(user_id,total,status) VALUES (1,5,'placed')`).run().lastInsertRowid
+  app.db.prepare(`INSERT INTO order_history(order_id,field,old_value,new_value,actor,note)
+    VALUES (?,'fulfilment','pending','placed','system','migration')`).run(id)
+  const owner = await app.loginAs('owner')
+  const result = await app.fetch(`/api/admin/orders/${id}/status`, { method: 'PATCH', headers: auth(owner), body: '{"status":"confirmed"}' })
+  assert.equal(result.status, 200)
+  const response = await app.fetch(`/api/orders/${id}/tracking`, { headers: auth(customer) })
+  const { data } = await response.json() as { data: { steps: { status: string }[] } }
+  assert.deepEqual(data.steps.map(step => step.status), ['confirmed'])
+})
+
 it('shares only fulfilment times with the customer and signed guest, even after settlement', async () => {
   const { order_id: id, sig } = await checkout()
-  assert.equal((await receive([id], '2025-02-28')).status, 200)
+  assert.equal((await receive([id], today)).status, 200)
   const path = `/api/orders/${id}/tracking`
   const signed = `${path}?sig=${sig}`
   const other = await app.loginAs('owner')
@@ -81,6 +96,6 @@ it('shares only fulfilment times with the customer and signed guest, even after 
   for (const url of ['/api/orders', `/api/orders/${id}`, `/api/payment/status?order_id=${id}&sig=${sig}`]) {
     const response = await app.fetch(url, { headers: auth(customer) })
     assert.equal(response.status, 200)
-    assert.doesNotMatch(await response.text(), /settlement|received_on|2025-02-28/i)
+    assert.doesNotMatch(await response.text(), /settlement|received_on/i)
   }
 })

@@ -52,7 +52,9 @@ it('checks the destination and final total before confirming a guest cash order 
   assert.ok(!data.url)
   const order = await read(data.order_id)
   assert.deepEqual([order.status, order.payment_status, order.payment_method, order.shipping_fee, order.total], ['confirmed', 'pending', 'cash_on_delivery', 3, 15.345])
-  assert.deepEqual(order.history.map(e => [e.new_value, e.actor]), [['pending', 'customer'], ['confirmed', 'customer']])
+  assert.deepEqual(order.history.map(e => [e.field, e.new_value, e.actor]), [
+    ['settlement', 'pending', 'system'], ['payment', 'pending', 'customer'], ['fulfilment', 'confirmed', 'customer'],
+  ])
   assert.equal(app.armada.alerts.length, 1)
   assert.ok(app.armada.alerts[0].includes(`#${data.order_id}`))
   assert.match(app.armada.alerts[0], /الدفع عند الاستلام/)

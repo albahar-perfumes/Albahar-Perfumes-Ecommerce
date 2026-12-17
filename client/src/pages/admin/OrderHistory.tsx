@@ -1,9 +1,10 @@
-import { i18n } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { refundMethods, statusLabel } from '../../lib/orderLabels'
 import { formatKWD } from '../../lib/pricing'
 import type { AdminOrder } from '../../lib/types'
 
 export function OrderHistory({ order, locale, branchName }: { order: AdminOrder; locale: string; branchName: (key: string) => string }) {
+  const { i18n } = useLingui()
   const actors = { armada: i18n.t('Armada'), staff: i18n.t('Staff member'), gateway: i18n.t('Payment gateway'), customer: i18n.t('Customer'), system: i18n.t('System') }
   return (
     <section className="border-border border-t pt-4 lg:border-t-0 lg:pt-0 lg:border-s lg:ps-6">

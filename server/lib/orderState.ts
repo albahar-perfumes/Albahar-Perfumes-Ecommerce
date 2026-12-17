@@ -37,6 +37,7 @@ export function startOrder(id: number, staffId: number | undefined, method: 'onl
   getDb().prepare('UPDATE orders SET status = ?, payment_method = ? WHERE id = ?').run(initial, method, id)
   record(id, 'fulfilment', null, initial, actor)
   record(id, 'payment', null, 'pending', actor)
+  if (method === 'cash_on_delivery') record(id, 'settlement', null, 'pending', 'system')
 }
 
 export function changeOrder(id: number, change: Partial<State>, actor: Actor, note?: string) {
@@ -63,8 +64,8 @@ export function receiveSettlements(ids: number[], receivedOn: string, staffId: n
   const db = getDb()
   return db.transaction(() => {
     const selection = ids.map(() => '?').join(',')
-    const pending = db.prepare(`SELECT count(*) FROM orders WHERE settlement_status='pending' AND id IN (${selection})`)
-      .pluck().get(...ids)
+    const pending = db.prepare(`SELECT count(*) FROM orders WHERE settlement_status='pending'
+      AND date(created_at, '+3 hours') <= ? AND id IN (${selection})`).pluck().get(receivedOn, ...ids)
     if (pending !== ids.length) return false
     db.prepare(`UPDATE orders SET settlement_received_on=? WHERE id IN (${selection})`).run(receivedOn, ...ids)
     for (const id of ids) record(id, 'settlement', 'pending', 'received', { staffId }, receivedOn)
