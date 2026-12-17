@@ -2,6 +2,7 @@ import { Outlet, Link, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { hasAdminNavigation } from '../../lib/types'
 import { useLocale } from '../../contexts/LocaleContext'
+import { i18n } from '@lingui/core'
 
 const nav = [
   { path: '/admin', labelEn: 'Dashboard', labelAr: 'لوحة التحكم' },
@@ -32,9 +33,10 @@ export function AdminLayout() {
             <Link
               key={item.path}
               to={item.path}
-              className={`block px-3 py-2 rounded-lg text-sm ${
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-11 items-center px-3 py-2 rounded-lg text-sm ${
                 active
-                  ? 'bg-primary-dim/30 text-primary font-semibold'
+                  ? 'bg-primary-dim/30 text-primary-text font-semibold'
                   : 'hover:bg-surface'
               }`}
             >
@@ -42,6 +44,11 @@ export function AdminLayout() {
             </Link>
           )
         })}
+        {(user.role === 'owner' || user.permissions?.includes('edit_store_settings')) && (
+          <Link to="/admin/settings" aria-current={location.pathname === '/admin/settings' ? 'page' : undefined} className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm aria-[current=page]:bg-primary-dim/30 aria-[current=page]:text-primary-text aria-[current=page]:font-semibold hover:bg-surface">
+            {i18n.t('Store settings')}
+          </Link>
+        )}
       </aside>
       <main className="min-w-0 flex-1 p-4 sm:p-6 [overflow-wrap:anywhere]">
         <Outlet />

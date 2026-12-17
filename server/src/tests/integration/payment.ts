@@ -47,6 +47,15 @@ describe('payment', () => {
     assert.strictEqual(ret.status, 302)
     assert.match(ret.headers.get('location') ?? '', /status=success/)
     assert.deepStrictEqual(orderRow(orderId), { status: 'confirmed', upi_status: 'paid' })
+    const admin = await app.loginAs('owner')
+    const response = await app.fetch(`/api/admin/orders/${orderId}`, { headers: { Authorization: `Bearer ${admin.token}` } })
+    const { data } = await response.json() as { data: { payment_status: string; history: Array<{ actor: string; field: string; old_value: string | null; new_value: string; created_at: string }> } }
+    assert.equal(data.payment_status, 'paid')
+    assert.ok(data.history.every(event => event.created_at))
+    assert.deepEqual(data.history.map(h => [h.actor, h.field, h.old_value, h.new_value]), [
+      ['gateway', 'fulfilment', 'placed', 'confirmed'], ['gateway', 'payment', 'pending', 'paid'],
+      ['customer', 'payment', null, 'pending'], ['customer', 'fulfilment', null, 'placed'],
+    ])
 
     const items = await (await app.fetch(`/api/payment/order-items?order_id=${orderId}&sig=${sig}`)).json() as any
     assert.strictEqual(items.data.items[0].name_en, 'Test Oud')
@@ -143,7 +152,7 @@ describe('payment', () => {
 
   it('recovers legacy card attempts and refund IDs through the saved checkout session', async () => {
     const id = Number(app.db.prepare(`INSERT INTO orders (user_id,total,status,upi_status,upi_session_id,upi_track_id)
-      VALUES (1,12,'pending','pending','legacy-session','old-track')`).run().lastInsertRowid)
+      VALUES (1,12,'placed','pending','legacy-session','old-track')`).run().lastInsertRowid)
     const original = globalThis.fetch
     const reads: string[] = []
     const transaction = {
@@ -205,7 +214,7 @@ describe('payment', () => {
     const charge = getLastUpayChargeBody() as { customer: { mobile: string } }
     assert.equal(charge.customer.mobile, '+96550000002')
     assert.deepEqual(app.db.prepare('SELECT phone FROM users WHERE id=1').get(), { phone: '+96550000001' })
-    app.db.prepare("UPDATE orders SET status='shipped', upi_status='paid' WHERE id=?").run(id)
+    app.db.prepare("UPDATE orders SET status='dispatched', payment_status='paid', upi_status='paid' WHERE id=?").run(id)
     const res = await app.fetch('/api/reviews/guest', { method: 'POST', body: JSON.stringify({ order_id: id, sig: signOrderId(id), product_id: 2, rating: 5 }) })
     assert.equal(res.status, 201)
   })
@@ -241,7 +250,7 @@ describe('payment', () => {
   it('only submits a refund once across concurrent requests and lost responses', async () => {
     const admin = await app.loginAs('owner')
     const post = (id: number) => app.fetch('/api/payment/refund', { method: 'POST', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ order_id: id, amount: 10 }) })
-    const insert = app.db.prepare(`INSERT INTO orders (user_id, total, status, upi_status, upi_refund_order_id) VALUES (1, 10, 'delivered', 'paid', 'fake-refund')`)
+    const insert = app.db.prepare(`INSERT INTO orders (user_id, total, status, payment_status, upi_status, upi_refund_order_id) VALUES (1, 10, 'delivered', 'paid', 'paid', 'fake-refund')`)
     const id = Number(insert.run().lastInsertRowid)
     const original = globalThis.fetch
     let release!: () => void
@@ -264,6 +273,8 @@ describe('payment', () => {
       const second = await post(id)
       release()
       assert.equal((await first).status, 200)
+      const detail = await app.fetch(`/api/admin/orders/${id}`, { headers: { Authorization: `Bearer ${admin.token}` } })
+      assert.equal((await detail.json() as { data: { payment_status: string } }).data.payment_status, 'paid', 'refund initiation is not settlement')
       assert.ok(!second.ok)
       assert.equal(calls, 1)
       assert.equal(app.db.prepare('SELECT * FROM refund_audit WHERE order_id=?').all(id).length, 1)

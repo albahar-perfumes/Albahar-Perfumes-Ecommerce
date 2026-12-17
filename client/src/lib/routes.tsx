@@ -22,6 +22,7 @@ import { LocaleProvider } from '../contexts/LocaleContext'
 import { ThemeProvider } from '../contexts/ThemeContext'
 import { AuthProvider } from '../contexts/AuthContext'
 import { CartProvider } from '../contexts/CartContext'
+import { SettingsProvider } from '../contexts/SettingsContext'
 import { ProductWritesProvider } from '../contexts/ProductWrites'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 
@@ -39,6 +40,7 @@ const AdminUsers = lazy(() => import('../pages/admin/AdminUsers'))
 const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
 const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
+const AdminSettings = lazy(() => import('../pages/admin/AdminSettings'))
 
 function Providers() {
   return (
@@ -48,7 +50,7 @@ function Providers() {
           <CartProvider>
             <ProductWritesProvider>
               <ErrorBoundary>
-                <Outlet />
+                <SettingsProvider><Outlet /></SettingsProvider>
               </ErrorBoundary>
             </ProductWritesProvider>
           </CartProvider>
@@ -89,7 +91,8 @@ export const router = createBrowserRouter(
           <Route path="users" element={<Suspense fallback={null}><AdminUsers /></Suspense>} />
           <Route path="reviews" element={<Suspense fallback={null}><AdminReviews /></Suspense>} />
           <Route path="instagram" element={<Suspense fallback={null}><AdminInstagram /></Suspense>} />
-          <Route path="blog" element={<Suspense fallback={null}><AdminBlog /></Suspense>} />
+            <Route path="blog" element={<Suspense fallback={null}><AdminBlog /></Suspense>} />
+            <Route path="settings" element={<AdminSettings />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

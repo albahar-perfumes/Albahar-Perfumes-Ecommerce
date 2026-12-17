@@ -45,10 +45,10 @@ describe('session tokens', () => {
 
 describe('order status transitions', () => {
   it('follows the fulfilment path and refuses to reopen finished orders', () => {
-    for (const [from, to] of [['pending', 'confirmed'], ['confirmed', 'processing'], ['processing', 'shipped'], ['shipped', 'delivered'], ['pending', 'cancelled']]) {
+    for (const [from, to] of [['placed', 'confirmed'], ['confirmed', 'packed'], ['packed', 'dispatched'], ['dispatched', 'delivered'], ['placed', 'cancelled'], ['dispatched', 'delivery_failed'], ['delivery_failed', 'confirmed'], ['delivered', 'returned']]) {
       assert.ok(isValidTransition(from, to), `${from} -> ${to}`)
     }
-    for (const [from, to] of [['delivered', 'cancelled'], ['cancelled', 'pending'], ['shipped', 'pending'], ['nonexistent', 'confirmed']]) {
+    for (const [from, to] of [['delivered', 'cancelled'], ['cancelled', 'placed'], ['dispatched', 'confirmed'], ['confirmed', 'delivered'], ['returned','confirmed'], ['nonexistent', 'confirmed']]) {
       assert.strictEqual(isValidTransition(from, to), false, `${from} -> ${to}`)
     }
   })

@@ -25,7 +25,8 @@ router.post('/payment/refund', requirePermission('record_payments_and_refunds'),
     return
   }
 
-  logRefund(order_id, (req.user!).id, refundAmount, result.data)
+  // A successful create-refund response acknowledges initiation, not settlement.
+  logRefund(order_id, req.user!.id, refundAmount, result.data)
 
   res.json({ ok: true, data: { order_id, refund_order_id: result.data?.refundOrderId ?? undefined, refund_arn: result.data?.refundArn ?? undefined } })
 })

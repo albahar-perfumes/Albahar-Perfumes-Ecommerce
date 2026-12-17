@@ -1,19 +1,82 @@
-const VALID_TRANSITIONS: Record<string, string[]> = {
-  pending: ['confirmed', 'cancelled', 'expired'],
-  confirmed: ['processing', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
-  delivered: [],
+import { getDb } from '../db/index.js'
+
+const moves = {
+  placed: ['confirmed', 'cancelled'],
+  confirmed: ['packed', 'cancelled'],
+  packed: ['dispatched', 'delivery_failed', 'cancelled'],
+  dispatched: ['delivered', 'delivery_failed'],
+  delivery_failed: ['confirmed', 'cancelled'],
+  delivered: ['returned'],
   cancelled: [],
-  expired: [],
-}
+  returned: [],
+} as const
+
+type Fulfilment = keyof typeof moves
+type Payment = 'pending' | 'paid' | 'refunded'
+type Actor = 'armada' | 'gateway' | 'customer' | 'system' | { staffId: number }
+type State = { status: Fulfilment; payment_status: Payment }
 
 export function isValidTransition(current: string, next: string): boolean {
-  const allowed = VALID_TRANSITIONS[current]
-  if (!allowed) return false
-  return allowed.includes(next)
+  return Object.hasOwn(moves, current) && moves[current as Fulfilment].some(status => status === next)
 }
 
-export function validStatuses(): string[] {
-  return Object.keys(VALID_TRANSITIONS)
+export function isFulfilment(value: unknown): value is Fulfilment {
+  return typeof value === 'string' && Object.hasOwn(moves, value)
+}
+
+function record(id: number, field: 'payment' | 'fulfilment', old: string | null, next: string, actor: Actor, note?: string) {
+  const staff = typeof actor === 'object'
+  getDb().prepare(`INSERT INTO order_history (order_id, field, old_value, new_value, actor, staff_id, note)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, field, old, next, staff ? 'staff' : actor, staff ? actor.staffId : null, note ?? null)
+}
+
+// Called inside the stock and order creation transaction.
+export function startOrder(id: number, staffId?: number) {
+  const actor = staffId ? { staffId } : 'customer'
+  const initial = staffId ? 'confirmed' : 'placed'
+  getDb().prepare('UPDATE orders SET status = ? WHERE id = ?').run(initial, id)
+  record(id, 'fulfilment', null, initial, actor)
+  record(id, 'payment', null, 'pending', actor)
+}
+
+export function changeOrder(id: number, change: Partial<State>, actor: Actor, note?: string) {
+  const db = getDb()
+  db.transaction(() => {
+    const old = db.prepare('SELECT status, payment_status FROM orders WHERE id = ?').get(id) as State
+    const { status, payment_status: payment } = change
+    if (payment && payment !== old.payment_status) {
+      if (!(old.payment_status === 'pending' && payment === 'paid') && !(old.payment_status === 'paid' && payment === 'refunded')) {
+        throw new Error('Invalid payment transition')
+      }
+      db.prepare('UPDATE orders SET payment_status = ? WHERE id = ?').run(payment, id)
+      record(id, 'payment', old.payment_status, payment, actor, note)
+    }
+    if (status && status !== old.status) {
+      if (!isValidTransition(old.status, status)) throw new Error('Invalid fulfilment transition')
+      db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, id)
+      record(id, 'fulfilment', old.status, status, actor, note)
+    }
+  })()
+}
+
+export function historyFor(ids: number[]) {
+  const groups = new Map<number, unknown[]>()
+  if (!ids.length) return groups
+  const events = getDb().prepare(`SELECT h.*, u.name_ar, u.name_en FROM order_history h LEFT JOIN users u ON h.staff_id=u.id
+    WHERE h.order_id IN (${ids.map(() => '?').join(',')}) ORDER BY h.id DESC`).all(...ids) as { order_id: number }[]
+  for (const event of events) {
+    if (!groups.has(event.order_id)) groups.set(event.order_id, [])
+    groups.get(event.order_id)!.push(event)
+  }
+  return groups
+}
+
+// A cancelled booking releases the order for packing again. This is not a
+// staff-selectable fulfilment move or a failed delivery to the customer.
+export function releaseBooking(id: number, staffId?: number) {
+  const db = getDb()
+  const previous = db.prepare("SELECT status FROM orders WHERE id=? AND delivery_status='canceled'").pluck().get(id)
+  if (previous !== 'packed' && previous !== 'confirmed' && previous !== 'dispatched') return
+  db.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id)
+  record(id, 'fulfilment', previous, 'confirmed', staffId ? { staffId } : 'armada', staffId ? 'staff_cancelled' : 'courier_cancelled')
 }

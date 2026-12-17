@@ -17,21 +17,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
 import { i18n } from '@lingui/core'
 
-const ORDER_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  confirmed: 'Confirmed',
-  shipped: 'Shipped',
-  cancelled: 'Cancelled',
-  paid: 'Paid',
-}
-
-const ORDER_LABELS_AR: Record<string, string> = {
-  pending: 'قيد الانتظار',
-  confirmed: 'مؤكد',
-  shipped: 'مشحون',
-  cancelled: 'ملغي',
-  paid: 'مدفوع',
-}
+import { deliveryLabel, statusLabel } from '../lib/orderLabels'
 
 export function ProfilePage() {
   useLingui()
@@ -327,8 +313,8 @@ export function ProfilePage() {
                       <span className="text-sm font-semibold">
                         {i18n.t('Order')} #{o.id}
                       </span>
-                      <span className={`text-xs px-2 py-0.5 rounded ${STATUS_COLORS[o.status] || STATUS_COLORS.pending}`}>
-                        {locale === 'ar' ? (ORDER_LABELS_AR[o.status] || o.status) : (ORDER_LABELS[o.status] || o.status)}
+                      <span className={`text-xs px-2 py-0.5 rounded ${STATUS_COLORS[o.status] || STATUS_COLORS.placed}`}>
+                        {statusLabel(o.status)}
                       </span>
                     </div>
                     <p className="text-xs text-ink-dim mb-2">{new Date(o.created_at).toLocaleDateString(locale === 'ar' ? 'ar-KW' : 'en-KW')}</p>
@@ -344,10 +330,10 @@ export function ProfilePage() {
                     <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
                     {o.delivery_tracking_url && (
                       <a href={o.delivery_tracking_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-xs text-primary hover:underline">
-                        {i18n.t('Tracking')} → {o.delivery_status || i18n.t('Shipped')}
+                        {i18n.t('Tracking')}: {deliveryLabel(o.delivery_status)}
                       </a>
                     )}
-                    {o.status === 'pending' && (
+                    {o.status === 'placed' && (
                       <button
                         type="button"
                         className="mt-2 text-sm text-destructive hover:underline"

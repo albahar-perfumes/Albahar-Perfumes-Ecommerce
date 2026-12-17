@@ -12,6 +12,10 @@ const BRANCHES = {
 
 export type BranchKey = keyof typeof BRANCHES
 
+export function isDeliveryCode(code: unknown): code is string {
+  return typeof code === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(code) && code !== 'reserving'
+}
+
 export function getBranches() {
   return [
     { key: 'fahad' as const, name: 'Fahad Al Ahmad', id: BRANCHES.fahad },
@@ -48,7 +52,7 @@ export interface CreateDeliveryParams {
   customerName: string
   customerPhone: string
   amount: number
-  scheduledDate?: string
+  reference: string
   address: {
     area?: string
     block?: string
@@ -70,18 +74,17 @@ export interface ArmadaDelivery {
   code: string
 }
 
-// A null result means no booking. On an ambiguous response the caller must
-// keep the claim: Armada can book a second driver for the same reference.
-export async function createDelivery(params: CreateDeliveryParams): Promise<ArmadaDelivery | null | 'unknown'> {
+// On an ambiguous response keep the claim: Armada can book a second driver for the same reference.
+export async function createDelivery(params: CreateDeliveryParams): Promise<ArmadaDelivery | { error: string } | 'unknown'> {
   if (!ARMADA_API_KEY || !ARMADA_API_SECRET) {
     console.warn('Armada not configured — skipping delivery dispatch')
-    return null
+    return { error: 'Armada is not configured' }
   }
 
   const branchId = BRANCHES[params.branchKey]
   if (!branchId) {
     console.error('Invalid branch key:', params.branchKey)
-    return null
+    return { error: 'Pickup branch is not configured' }
   }
 
   const hasKuwaitAddress = params.address.area && params.address.block && params.address.street
@@ -104,7 +107,7 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
       }
 
   const bodyObj: Record<string, unknown> = {
-    reference: `ALB-${params.orderId}`,
+    reference: params.reference,
     payment: {
       amount: params.amount,
       type: 'paid',
@@ -118,9 +121,6 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
       apartment: params.address.apartment || undefined,
     },
   }
-  if (params.scheduledDate) {
-    bodyObj.scheduled_date = params.scheduledDate
-  }
 
   const path = '/v2/deliveries'
   const body = JSON.stringify(bodyObj)
@@ -131,18 +131,25 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
     })
     if (!res.ok) {
       console.error(`Armada booking ALB-${params.orderId} returned ${res.status}`)
-      return res.status >= 400 && res.status < 500 && ![408, 409].includes(res.status) ? null : 'unknown'
+      if (res.status >= 500 || [408, 409].includes(res.status)) return 'unknown'
+      const text = await res.text()
+      let reason: unknown = text
+      try {
+        const data = JSON.parse(text)
+        reason = typeof data === 'string' ? data : data?.message || data?.error
+      } catch { /* Armada also returns plain text. */ }
+      return { error: typeof reason === 'string' && reason.trim() ? reason.slice(0, 500) : `Armada returned ${res.status}` }
     }
     const json = await res.json() as Record<string, unknown>
-    if (typeof json.code !== 'string' || !json.code.trim()) return 'unknown'
+    if (!isDeliveryCode(json.code) || (json.reference && json.reference !== params.reference)) return 'unknown'
     const logistics = json.logistics as Record<string, unknown> | undefined
 
     return {
       id: json.code,
-      reference: `ALB-${params.orderId}`,
+      reference: params.reference,
       status: typeof json.status === 'string' ? json.status : 'pending',
-      trackingLink: (logistics?.tracking_url as string) || '',
-      deliveryFee: (json.delivery_fee as number) || 0,
+      trackingLink: typeof logistics?.tracking_url === 'string' && /^https:\/\//i.test(logistics.tracking_url) ? logistics.tracking_url : '',
+      deliveryFee: typeof json.delivery_fee === 'number' ? json.delivery_fee : 0,
       code: json.code,
     }
   } catch (err) {
@@ -165,11 +172,6 @@ function setCachedEstimate(key: string, fee: number): void {
     const first = estimateCache.keys().next()
     if (!first.done) estimateCache.delete(first.value)
   }
-}
-
-export function fallbackDeliveryFee(): number {
-  const fee = Number(process.env.DELIVERY_FEE?.trim() || 3)
-  return Number.isFinite(fee) && fee >= 0 ? fee : 3
 }
 
 export async function estimateFee(params: {
@@ -317,26 +319,6 @@ export async function cancelDelivery(deliveryId: string, reason: string): Promis
   }
 }
 
-export async function retryDelivery(deliveryId: string): Promise<{ ok: true } | { ok: false; uncertain: boolean; error: string }> {
-  const path = `/v2/deliveries/${deliveryId}/retry`
-  const headers = armadaHeaders('POST', path)
-
-  try {
-    const res = await fetch(`${ARMADA_BASE}${path}`, {
-      method: 'POST',
-      headers,
-      signal: AbortSignal.timeout(10000),
-    })
-    if (res.ok) return { ok: true }
-    let error: string | undefined
-    try { const body = await res.json() as Record<string, unknown>; error = (body.message || body.error) as string | undefined } catch {  }
-    console.error(`Armada retry failed (${res.status}):`, error || res.statusText)
-    return { ok: false, uncertain: res.status >= 500 || [408, 409].includes(res.status), error: error || `Armada returned status ${res.status}` }
-  } catch (err) {
-    return { ok: false, uncertain: true, error: err instanceof Error ? err.message : 'Armada retry request failed' }
-  }
-}
-
 async function signedRead(path: string): Promise<Record<string, unknown> | null> {
   if (!ARMADA_API_KEY || !ARMADA_API_SECRET) return null
   const headers = armadaHeaders('GET', path)
@@ -357,7 +339,7 @@ async function signedRead(path: string): Promise<Record<string, unknown> | null>
 }
 
 export function getDelivery(deliveryId: string) {
-  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(deliveryId)) return Promise.resolve(null)
+  if (!isDeliveryCode(deliveryId)) return Promise.resolve(null)
   return signedRead(`/v2/deliveries/${deliveryId}`)
 }
 

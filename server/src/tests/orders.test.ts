@@ -20,13 +20,25 @@ describe('createOrder', () => {
     seedTestCoupons(db)
   })
 
-  it('retains order lines and restores foreign keys when rebuilding legacy orders', () => {
-    const { orderId } = createOrder({ userId: 1, items: [{ product_id: 2, quantity: 2 }] })
-    db.exec(`ALTER TABLE orders DROP COLUMN delivery_retry_attempt;
-      ALTER TABLE orders DROP COLUMN upi_reference;
-      DELETE FROM _migrations WHERE name IN ('2025-01-09-fix-address-fk', '2026-12-16-delivery-retry-attempt', '2026-12-17-payment-reference')`)
+  it('upgrades every old status, keeping cancelled captures paid and preserving order lines', () => {
+    db.exec(`DROP TABLE IF EXISTS order_history;
+      DROP TABLE orders;
+      CREATE TABLE orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id), status TEXT NOT NULL,
+        total INTEGER NOT NULL, discount INTEGER DEFAULT 0, coupon_id INTEGER, shipping_fee INTEGER DEFAULT 0,
+        address_id INTEGER, shipping_address TEXT, notes TEXT, created_at TEXT DEFAULT (datetime('now')),
+        upi_payment_id TEXT, upi_session_id TEXT, upi_status TEXT, payment_terms TEXT, payment_status TEXT,
+        upi_track_id TEXT, upi_result TEXT, upi_refund_order_id TEXT, delivery_id TEXT, delivery_status TEXT,
+        delivery_tracking_url TEXT, delivery_branch TEXT, delivery_fee REAL, delivery_retry_attempt INTEGER DEFAULT 0, upi_reference TEXT);
+      DELETE FROM _migrations WHERE name IN ('2026-12-17-order-history','2026-12-17-courier-progress','2026-12-17-staff-booking');
+      INSERT INTO orders (user_id,total,status,upi_status,payment_status) VALUES
+      (1,1,'pending','pending','paid'),(1,2,'confirmed','paid','unpaid'),(1,3,'processing',NULL,'overdue'),
+      (1,4,'shipped','paid','paid'),(1,5,'delivered','paid','paid'),(1,6,'cancelled','paid','unpaid'),(1,7,'expired','failed','unpaid');
+      INSERT INTO order_items (order_id,product_id,quantity,unit_price) VALUES (6,2,2,3)`)
     initializeDb()
-    assert.deepEqual(db.prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?').all(orderId), [{ product_id: 2, quantity: 2 }])
+    assert.deepEqual(db.prepare("SELECT status || ':' || payment_status FROM orders ORDER BY id").pluck().all(),
+      ['placed:pending','confirmed:paid','packed:pending','dispatched:paid','delivered:paid','cancelled:paid','cancelled:pending'])
+    assert.deepEqual(db.prepare('SELECT product_id, quantity FROM order_items WHERE order_id = 6').all(), [{ product_id: 2, quantity: 2 }])
     assert.equal(db.pragma('foreign_keys', { simple: true }), 1)
   })
 

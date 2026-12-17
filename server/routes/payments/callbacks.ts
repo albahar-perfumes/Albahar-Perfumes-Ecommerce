@@ -10,7 +10,7 @@ function paymentStatus(orderId: number) {
   const order = getDb().prepare('SELECT upi_status, status FROM orders WHERE id = ?').get(orderId) as
     { upi_status: string; status: string } | undefined
   if (!order) return null
-  if (order.upi_status === 'paid') return ['cancelled', 'expired', 'pending'].includes(order.status) ? 'review' : 'success'
+  if (order.upi_status === 'paid') return ['cancelled', 'placed'].includes(order.status) ? 'review' : 'success'
   if (order.status === 'cancelled' || ['failed', 'cancelled', 'expired', 'gateway_error'].includes(order.upi_status)) return 'cancelled'
   return 'pending'
 }

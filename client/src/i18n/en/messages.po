@@ -14,19 +14,29 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Product {line}"
-msgstr "Product {line}"
+#: src/pages/admin/OrderCard.tsx
+msgid "Booking reference"
+msgstr "Booking reference"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Quantity {line}"
-msgstr "Quantity {line}"
+#: src/pages/admin/OrderCard.tsx
+msgid "Armada confirmed there is no booking"
+msgstr "Armada confirmed there is no booking"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Size {line}"
-msgstr "Size {line}"
+#: src/pages/admin/OrderCard.tsx
+msgid "How did Armada confirm this?"
+msgstr "How did Armada confirm this?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Release booking hold"
+msgstr "Release booking hold"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
+msgstr "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -269,6 +279,7 @@ msgid "Qty"
 msgstr "Qty"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 msgid "Retry"
@@ -414,6 +425,7 @@ msgid "Message sent! We'll get back to you soon"
 msgstr "Message sent! We'll get back to you soon"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/admin/AdminUsers.tsx
 #: src/pages/ContactPage.tsx
 #: src/pages/ForgotPasswordPage.tsx
@@ -428,6 +440,7 @@ msgid "Subject"
 msgstr "Subject"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/ContactPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Phone"
@@ -877,7 +890,7 @@ msgid "Category"
 msgstr "Category"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 #: src/pages/ProductsPage.tsx
 msgid "All"
 msgstr "All"
@@ -1013,6 +1026,7 @@ msgid "Phone (+965 XXXXXXXX)"
 msgstr "Phone (+965 XXXXXXXX)"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Saving..."
 msgstr "Saving..."
@@ -1132,7 +1146,6 @@ msgid "Address"
 msgstr "Address"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Default"
 msgstr "Default"
@@ -1181,6 +1194,7 @@ msgid "You haven't placed any orders yet. Start shopping to see your order histo
 msgstr "You haven't placed any orders yet. Start shopping to see your order history here."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Order"
 msgstr "Order"
@@ -1194,12 +1208,6 @@ msgstr "Tracking"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/ProfilePage.tsx
-msgid "Shipped"
-msgstr "Shipped"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/ProfilePage.tsx
 msgid "Cancel this order?"
 msgstr "Cancel this order?"
 
@@ -1207,6 +1215,7 @@ msgstr "Cancel this order?"
 #: src/components/PageState.tsx
 #: src/components/ReviewPopup.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminSettings.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Loading..."
 msgstr "Loading..."
@@ -1690,8 +1699,8 @@ msgstr "Revenue"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
-msgid "Pending Orders"
-msgstr "Pending Orders"
+msgid "Placed orders"
+msgstr "Placed orders"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
@@ -1780,29 +1789,10 @@ msgid "View on Instagram"
 msgstr "View on Instagram"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Pending"
-msgstr "Pending"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Confirmed"
-msgstr "Confirmed"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Processing"
-msgstr "Processing"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Delivered"
-msgstr "Delivered"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Cancelled"
-msgstr "Cancelled"
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Store settings"
+msgstr "Store settings"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1847,9 +1837,8 @@ msgstr "Cancel Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
-msgid "Retry Delivery"
-msgstr "Retry Delivery"
+msgid "Could not confirm this booking with Armada."
+msgstr "Could not confirm this booking with Armada."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -1873,23 +1862,23 @@ msgstr "Select wholesale customer..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Payment terms (optional)"
-msgstr "Payment terms (optional)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Net 30"
-msgstr "Net 30"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Net 60"
-msgstr "Net 60"
+msgid "Product {line}"
+msgstr "Product {line}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 msgid "Select product..."
 msgstr "Select product..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Quantity {line}"
+msgstr "Quantity {line}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Size {line}"
+msgstr "Size {line}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2174,6 +2163,115 @@ msgid "Delete this review?"
 msgstr "Delete this review?"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Delivery and returns"
+msgstr "Delivery and returns"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Contact details"
+msgstr "Contact details"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Social links"
+msgstr "Social links"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Announcement bar"
+msgstr "Announcement bar"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Save section"
+msgstr "Save section"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Fallback delivery fee (KD)"
+msgstr "Fallback delivery fee (KD)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Free delivery from (KD, optional)"
+msgstr "Free delivery from (KD, optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Cash order limit (KD)"
+msgstr "Cash order limit (KD)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Return window for sealed products (days)"
+msgstr "Return window for sealed products (days)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Delivery estimate"
+msgstr "Delivery estimate"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "WhatsApp with country code"
+msgstr "WhatsApp with country code"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Instagram"
+msgstr "Instagram"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "TikTok"
+msgstr "TikTok"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Facebook"
+msgstr "Facebook"
+
+#. js-lingui-explicit-id
+#: src/components/SocialIcons.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Snapchat"
+msgstr "Snapchat"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Show announcement"
+msgstr "Show announcement"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Link (optional)"
+msgstr "Link (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Arabic"
+msgstr "Arabic"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "English"
+msgstr "English"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Settings saved"
+msgstr "Settings saved"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Could not save this section. Check the fields and try again."
+msgstr "Could not save this section. Check the fields and try again."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
 msgid "Failed to load users"
 msgstr "Failed to load users"
@@ -2210,44 +2308,47 @@ msgstr "Owner"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
+#: src/pages/admin/OrderHistory.tsx
 msgid "Staff member"
 msgstr "Staff member"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
+#: src/pages/admin/OrderHistory.tsx
 msgid "Customer"
 msgstr "Customer"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Fulfilment"
+msgstr "Fulfilment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment"
+msgstr "Payment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Delivery Status"
+msgstr "Delivery Status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Checking booking"
+msgstr "Checking booking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Not booked"
+msgstr "Not booked"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Payment received. Review this order for a refund."
 msgstr "Payment received. Review this order for a refund."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Paid"
-msgstr "Paid"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Unpaid"
-msgstr "Unpaid"
-
-#. js-lingui-explicit-id
-#: src/components/ConfirmDialog.tsx
-#: src/pages/admin/OrderCard.tsx
-msgid "Confirm"
-msgstr "Confirm"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Mark Paid"
-msgstr "Mark Paid"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Ship to:"
-msgstr "Ship to:"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2257,28 +2358,23 @@ msgstr "Blk"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Items:"
-msgstr "Items:"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Dispatch Delivery"
-msgstr "Dispatch Delivery"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
 msgid "Pickup"
 msgstr "Pickup"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Dispatching..."
-msgstr "Dispatching..."
+msgid "Select branch"
+msgstr "Select branch"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Dispatch"
-msgstr "Dispatch"
+msgid "Booking courier..."
+msgstr "Booking courier..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Packed, book courier"
+msgstr "Packed, book courier"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2287,28 +2383,13 @@ msgstr "Booking unconfirmed. Check with Armada before requesting another driver.
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Delivery Status"
-msgstr "Delivery Status"
+msgid "Armada delivery code"
+msgstr "Armada delivery code"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
-msgid "Status"
-msgstr "Status"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Retrying..."
-msgstr "Retrying..."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Unknown"
-msgstr "Unknown"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Branch"
-msgstr "Branch"
+msgid "Check booking"
+msgstr "Check booking"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2317,8 +2398,69 @@ msgstr "Fee"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Return to confirmed"
+msgstr "Return to confirmed"
+
+#. js-lingui-explicit-id
+#: src/components/ConfirmDialog.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Confirm"
+msgstr "Confirm"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Cancelling..."
 msgstr "Cancelling..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Mark Paid"
+msgstr "Mark Paid"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Armada"
+msgstr "Armada"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment gateway"
+msgstr "Payment gateway"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "System"
+msgstr "System"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Order history"
+msgstr "Order history"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Payment timed out"
+msgstr "Payment timed out"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Armada cancelled the booking. Book a new courier."
+msgstr "Armada cancelled the booking. Book a new courier."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Staff cancelled the booking."
+msgstr "Staff cancelled the booking."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Status at migration"
+msgstr "Status at migration"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Existing courier booking"
+msgstr "Existing courier booking"
 
 #. js-lingui-explicit-id
 #: src/lib/formatAddress.ts
@@ -2329,6 +2471,91 @@ msgstr "Floor"
 #: src/lib/formatAddress.ts
 msgid "Apartment"
 msgstr "Apartment"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Waiting for driver"
+msgstr "Waiting for driver"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver coming to shop"
+msgstr "Driver coming to shop"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver at shop"
+msgstr "Driver at shop"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Driver going to customer"
+msgstr "Driver going to customer"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Delivered"
+msgstr "Delivered"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Not delivered"
+msgstr "Not delivered"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cancelled"
+msgstr "Cancelled"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Unknown"
+msgstr "Unknown"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Placed"
+msgstr "Placed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Confirmed"
+msgstr "Confirmed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Packed"
+msgstr "Packed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Dispatched"
+msgstr "Dispatched"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Delivery failed"
+msgstr "Delivery failed"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Returned"
+msgstr "Returned"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Paid"
+msgstr "Paid"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Pending"
+msgstr "Pending"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Refunded"
+msgstr "Refunded"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2458,11 +2685,6 @@ msgstr "Follow Us on Instagram"
 
 #. js-lingui-explicit-id
 #: src/components/InstagramFeed.tsx
-msgid "Follow us @albaharperfumes"
-msgstr "Follow us @albaharperfumes"
-
-#. js-lingui-explicit-id
-#: src/components/InstagramFeed.tsx
 msgid "View all on Instagram"
 msgstr "View all on Instagram"
 
@@ -2535,6 +2757,16 @@ msgstr "Accepted payment methods"
 #: src/components/ProductSection.tsx
 msgid "View All"
 msgstr "View All"
+
+#. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
+msgstr "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
+
+#. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Contact us about returns."
+msgstr "Contact us about returns."
 
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
@@ -2671,26 +2903,6 @@ msgid "Explore Compliance Services"
 msgstr "Explore Compliance Services"
 
 #. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "Instagram"
-msgstr "Instagram"
-
-#. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "Facebook"
-msgstr "Facebook"
-
-#. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "Snapchat"
-msgstr "Snapchat"
-
-#. js-lingui-explicit-id
-#: src/components/SocialIcons.tsx
-msgid "TikTok"
-msgstr "TikTok"
-
-#. js-lingui-explicit-id
 #: src/components/ThemeToggle.tsx
 msgid "Light Mode"
 msgstr "Light Mode"
@@ -2734,6 +2946,93 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Retry Delivery"
+#~ msgstr "Retry Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Ship to:"
+#~ msgstr "Ship to:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Items:"
+#~ msgstr "Items:"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatch Delivery"
+#~ msgstr "Dispatch Delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatching..."
+#~ msgstr "Dispatching..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Dispatch"
+#~ msgstr "Dispatch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Status"
+#~ msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Retrying..."
+#~ msgstr "Retrying..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Branch"
+#~ msgstr "Branch"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/ProfilePage.tsx
+#~ msgid "Shipped"
+#~ msgstr "Shipped"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#~ msgid "Pending Orders"
+#~ msgstr "Pending Orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Processing"
+#~ msgstr "Processing"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Payment terms (optional)"
+#~ msgstr "Payment terms (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Net 30"
+#~ msgstr "Net 30"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#~ msgid "Net 60"
+#~ msgstr "Net 60"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Unpaid"
+#~ msgstr "Unpaid"
+
+#. js-lingui-explicit-id
+#: src/components/InstagramFeed.tsx
+#~ msgid "Follow us @albaharperfumes"
+#~ msgstr "Follow us @albaharperfumes"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx

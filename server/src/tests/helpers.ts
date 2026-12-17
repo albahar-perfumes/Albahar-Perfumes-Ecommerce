@@ -24,6 +24,8 @@ export function getLastUpayChargeBody(): Record<string, unknown> | null { return
 // The sandbox returns a payment link containing the session id.
 function setupGlobalMock() {
   const armada = {
+    bookings: [] as Array<{ reference: string; origin: { branch_id: string }; payment: { amount: number; type: string }; destination: { contact_phone: string; street: string } }>,
+    book: (): Response | Promise<Response> => Response.json({ error: 'offline' }, { status: 503 }),
     deliveries: new Map<string, Record<string, unknown>>(),
     wallet: { balance: 10, warning_balance_level: 5, currency: 'KWD' },
     reads: [] as string[],
@@ -40,16 +42,20 @@ function setupGlobalMock() {
     }
     if (urlStr.startsWith('https://api.armadadelivery.com/')) {
       const path = new URL(urlStr).pathname
+      if (path === '/v2/deliveries' && init?.method === 'POST') {
+        armada.bookings.push(JSON.parse(String(init.body)))
+        return armada.book()
+      }
       if (init?.method !== 'GET') return Response.json({ error: 'offline' }, { status: 503 })
       const headers = new Headers(init.headers)
       const timestamp = headers.get('x-armada-timestamp')
       const expected = createHmac('sha256', 'test-armada-secret').update(`${timestamp}.GET.${path}.`).digest('hex')
       if (!timestamp || headers.get('Authorization') !== 'Key test-armada-key' || headers.get('x-armada-signature') !== expected) return new Response(null, { status: 401 })
       armada.reads.push(path)
+      const delivery = armada.deliveries.get(path.slice('/v2/deliveries/'.length))
       await armada.hold
       if (armada.unavailable) return new Response(null, { status: 503 })
       if (path === '/v2/wallet') return Response.json(armada.wallet)
-      const delivery = armada.deliveries.get(path.slice('/v2/deliveries/'.length))
       return delivery ? Response.json(delivery) : new Response(null, { status: 404 })
     }
     if (urlStr.includes('upayments.com')) {
@@ -191,6 +197,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api/reviews', def(reviewRoutes))
   app.use('/api/coupons', def(couponRoutes))
   mountAdminRoutes(app)
+  app.use('/api', (await import('../../routes/settings.js')).settings)
   app.use('/api', def(paymentCheckoutRoutes))
   app.use('/api', def(paymentCallbackRoutes))
   app.use('/api', def(paymentWebhookRoutes))

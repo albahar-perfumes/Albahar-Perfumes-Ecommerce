@@ -1,4 +1,6 @@
 import { getDb } from '../db/index.js'
+import { getSettings } from './settings.js'
+import { startOrder } from './orderState.js'
 
 interface OrderItemInput {
   product_id: number
@@ -35,7 +37,7 @@ interface CreateOrderParams {
   shippingFee?: number
   /** Admin draft orders bill at the wholesale price when the product has one. */
   wholesale?: boolean
-  paymentTerms?: 'net30' | 'net60'
+  staffId?: number
 }
 
 interface CreateOrderResult {
@@ -56,8 +58,7 @@ export function parseOrderShipping<T extends Record<string, unknown>>(order: T):
 
 export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const db = getDb()
-  const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, paymentTerms } = params
-  const fee = shippingFee ?? 0
+  const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, staffId } = params
 
   let shippingAddress: string | null = null
   if (addressId) {
@@ -68,7 +69,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   }
 
   const insertOrder = db.prepare(
-    'INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes, payment_terms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   )
   const insertItem = db.prepare(
     'INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
@@ -131,13 +132,16 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
       if (params.checkout && !couponId) throw new Error('COUPON_INVALID')
     }
 
+    const threshold = params.checkout ? getSettings().freeDeliveryThreshold : null
+    const fee = threshold !== null && Math.round((total - discount) * 1000) >= Math.round(threshold * 1000) ? 0 : shippingFee ?? 0
     const grandTotal = Math.round((total - discount + fee) * 1000) / 1000
     if (params.checkout?.expectedTotal !== undefined && params.checkout.expectedTotal !== grandTotal) {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
     }
 
-    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null, paymentTerms ?? null)
+    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null)
     const orderId = result.lastInsertRowid as number
+    startOrder(orderId, staffId)
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i]

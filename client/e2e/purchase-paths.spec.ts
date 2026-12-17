@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.context().route(url => url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname
     const responses: Record<string, unknown> = {
+      '/api/settings': { deliveryFee: 3, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال ٢٤ ساعة' }, announcement: { enabled: false } },
       '/api/coupons/validate': { valid: true, coupon: { type: 'percentage', value: 10 } },
       '/api/delivery/estimate': { fee: 3, is_fallback: true },
       '/api/places/search': [{ place_id: '1', description: 'Salmiya, Kuwait', address: { suburb: 'Salmiya', road: '3' }, lat: '29.339', lon: '48.076' }],
@@ -288,6 +289,64 @@ test('a double-click submits one manual order with the selected size', async ({ 
   expect(orders).toEqual([{ user_id: 2, items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
 })
 
+test('a settings refresh keeps edits by both staff members', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const settings = { deliveryFee: 7.321, cashOrderLimit: 100, returnDays: 14, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال يوم' } }
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: settings } }))
+  await page.route('**/api/admin/settings', route => {
+    Object.assign(settings, route.request().postDataJSON())
+    return route.fulfill({ json: { ok: true, data: settings } })
+  })
+  await page.goto('/admin/settings')
+  await page.getByLabel(/Return window/).fill('21')
+  settings.deliveryFee = 8.765
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByLabel(/Fallback delivery fee/)).toHaveValue('8.765')
+  await page.getByRole('button', { name: 'Save section' }).click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  expect(settings).toMatchObject({ deliveryFee: 8.765, returnDays: 21 })
+})
+
+test('courier recovery distinguishes an existing delivery from confirmed absence', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const order = { id: 1, items: [], status: 'confirmed', payment_status: 'paid', history: [], total: 12, created_at: '2026-01-01',
+    delivery_id: 'reserving', delivery_status: 'booking_unknown', booking_reference: 'ALB-1-2' }
+  await page.route('**/api/admin/orders**', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  const releases: unknown[] = []
+  await page.route('**/api/delivery/confirm-absent', route => {
+    releases.push(route.request().postDataJSON())
+    order.delivery_id = order.delivery_status = ''
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.route('**/api/delivery/check', route => {
+    if (route.request().postDataJSON().code !== 'D1') return route.fulfill({ status: 409, json: { ok: false } })
+    Object.assign(order, { delivery_id: 'D1', delivery_status: 'accepted', status: 'packed' })
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.goto('/admin/orders')
+  const code = page.getByLabel('Armada delivery code')
+  const check = page.getByRole('button', { name: 'Check booking' })
+  await code.fill('D1')
+  await check.click()
+  await expect(page.getByText('Driver coming to shop')).toBeVisible()
+  Object.assign(order, { status: 'confirmed', delivery_id: 'reserving', delivery_status: 'booking_unknown', booking_reference: 'ALB-1-3' })
+  await page.reload()
+  await code.fill('MISSING')
+  await check.click()
+  await expect(page.getByRole('alert')).toContainText('Could not confirm')
+  await page.getByText('Armada confirmed there is no booking').click()
+  const release = page.getByRole('button', { name: 'Release booking hold' })
+  await expect(release).toBeDisabled()
+  await page.getByLabel('How did Armada confirm this?').fill('Support case 123')
+  await release.click()
+  await page.keyboard.press('Escape')
+  expect(releases).toEqual([])
+  await release.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByRole('combobox', { name: 'Pickup' })).toBeVisible()
+  expect(releases).toEqual([{ order_id: 1, reference: 'ALB-1-3', note: 'Support case 123' }])
+})
+
 test('staff select a pickup branch before dispatch and can reach older orders', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   const bookings: unknown[] = []
@@ -299,17 +358,17 @@ test('staff select a pickup branch before dispatch and can reach older orders', 
   await page.route('**/api/admin/orders**', async route => {
     const params = new URL(route.request().url()).searchParams
     const p = Number(params.get('page') || 1)
-    const data = [{ id: p, items: [], status: 'confirmed', upi_status: 'paid', total: 12, created_at: '2026-01-01' }]
+    const data = [{ id: p, items: [], status: 'confirmed', payment_status: 'paid', history: [], upi_status: 'paid', total: 12, created_at: '2026-01-01' }]
     await route.fulfill({ json: { ok: true, data, total: 2, page: p, limit: 1 } })
   })
   await page.goto('/admin/orders')
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
   expect(bookings).toEqual([])
-  await page.getByRole('button', { name: 'Dispatch', exact: true }).click()
+  await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()
   await expect(page.getByText('Dispatch rejected')).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Pickup' })).toHaveValue('fahad')
-  await page.getByRole('button', { name: 'Dispatch', exact: true }).click()
+  await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()
   await expect.poll(() => bookings).toEqual([{ order_id: 2, branch_key: 'fahad' }, { order_id: 2, branch_key: 'fahad' }])
 })
 

@@ -26,8 +26,6 @@ services:
     build:
       context: .
       args:
-        VITE_DELIVERY_FEE: ${VITE_DELIVERY_FEE:-0}
-        VITE_WHATSAPP_NUMBER: ${VITE_WHATSAPP_NUMBER:-965XXXXXXXX}
         VITE_SENTRY_DSN: ${SENTRY_DSN:-}
         VITE_GA4_ID: ${VITE_GA4_ID:-}
         VITE_CLARITY_ID: ${VITE_CLARITY_ID:-}
@@ -40,6 +38,8 @@ services:
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-https://albaharperfumes.com}
       - DATABASE_PATH=/app/data/store.db
       - DELIVERY_FEE=${DELIVERY_FEE:-0}
+      - VITE_DELIVERY_FEE=${VITE_DELIVERY_FEE:-}
+      - VITE_WHATSAPP_NUMBER=${VITE_WHATSAPP_NUMBER:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-}
       - UPAYMENTS_API_KEY=${UPAYMENTS_API_KEY:?UPAYMENTS_API_KEY is required}

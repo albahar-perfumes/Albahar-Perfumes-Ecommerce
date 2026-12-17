@@ -1,15 +1,17 @@
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
-import { WHATSAPP_NUMBER } from '../lib/config'
+import { useSettings } from '../contexts/SettingsContext'
 
 export function WhatsAppButton() {
   useLingui()
+  const whatsapp = useSettings().settings?.whatsapp
+  if (!whatsapp) return null
   const msg = encodeURIComponent(i18n.t('Hey there, I have a question!'))
 
   return (
     <a
-      href={`https://api.whatsapp.com/send/?phone=${WHATSAPP_NUMBER || '96597266637'}&text=${msg}&type=phone_number&app_absent=0`}
+      href={`https://api.whatsapp.com/send/?phone=${whatsapp}&text=${msg}&type=phone_number&app_absent=0`}
       target="_blank"
       rel="noopener noreferrer"
       className="fixed bottom-6 md:bottom-6 right-6 z-30 bg-whatsapp text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:brightness-110 transition-[filter,transform] duration-200 animate-scale-in"

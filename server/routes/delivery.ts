@@ -1,49 +1,65 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requirePermission } from '../middleware/auth.js'
-import { cancelDelivery, retryDelivery, getBranches, getDelivery, getWallet, estimateFee, fallbackDeliveryFee } from '../lib/armada.js'
+import { cancelDelivery, getDelivery, getWallet, estimateFee, isDeliveryCode } from '../lib/armada.js'
+import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
 import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
-import { bookDelivery, deliveryAddress } from '../lib/autoDispatch.js'
+import { bookDelivery, deliveryAddress, currentStep, reconcileDelivery, DELIVERY_STEPS, TERMINAL } from '../lib/booking.js'
 
 const router = Router()
 export const adminDeliveryRoutes = Router()
 
 const processedWebhooks = new Set<string>()
-const DELIVERY_STEPS = ['pending', 'dispatched', 'accepted', 'waiting_pack', 'en_route', 'completed']
-const TERMINAL = ['completed', 'failed', 'canceled']
-
-function currentStep(order: Record<string, unknown>) {
-  const delivery = DELIVERY_STEPS.indexOf(String(order.delivery_status))
-  if (order.status === 'shipped') return Math.max(delivery, DELIVERY_STEPS.indexOf('en_route'))
-  if (order.status === 'processing') return Math.max(delivery, DELIVERY_STEPS.indexOf('accepted'))
-  return delivery
-}
-
-// Order status each Armada delivery status moves the order to (webhook).
-const ORDER_STATUS_FOR_DELIVERY: Partial<Record<string, string>> = {
-  accepted: 'processing',
-  en_route: 'shipped',
-  completed: 'delivered',
-  failed: 'confirmed',
-  canceled: 'confirmed',
-}
-
 // Some older rows store Armada's internal id. Replace it only when a lookup
 // ties that exact id to the public code for subsequent requests.
 function verifiedCode(live: Record<string, unknown>, stored: string) {
-  if (typeof live.code !== 'string' || !live.code.trim()) return null
+  if (!isDeliveryCode(live.code)) return null
   return live.code === stored || live.id === stored ? live.code : null
 }
 
-// Only apply a provider response to the attempt and state that initiated it.
-function reconcileDelivery(order: Record<string, unknown>, code: string, status: string, trackingLink?: string | null) {
-  return getDb().prepare(`UPDATE orders SET delivery_id = ?, delivery_status = ?,
-    status = COALESCE(?, status), delivery_tracking_url = COALESCE(?, delivery_tracking_url)
-    WHERE id = ? AND delivery_id IS ? AND delivery_retry_attempt = ? AND delivery_status IS ? AND status = ?`)
-    .run(code, status, ORDER_STATUS_FOR_DELIVERY[status] ?? null, trackingLink ?? null,
-      order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status).changes > 0
+adminDeliveryRoutes.post('/delivery/check', requirePermission('pack_and_book_courier'), async (req, res) => {
+  const { order_id, code } = req.body
+  if (!Number.isSafeInteger(order_id) || !isDeliveryCode(code)) {
+    return void res.status(400).json({ ok: false, error: 'Invalid order or courier code' })
+  }
+  const db = getDb()
+  const order = db.prepare("SELECT * FROM orders WHERE id=? AND delivery_id='reserving' AND status='confirmed'").get(order_id) as Record<string, unknown> | undefined
+  const live = order && await getDelivery(code)
+  if (!order || !live || live.code !== code || typeof live.status !== 'string' || !live.status ||
+      live.reference !== (order.booking_reference ?? `ALB-${order_id}`) || !reconcileDelivery(order, code, live.status, trackingUrl(live))) {
+    return void res.status(409).json({ ok: false, error: 'Could not confirm this booking with Armada' })
+  }
+  res.json({ ok: true, data: null })
+})
+
+// Armada cannot search by reference. A missing code alone is never proof that
+// creation failed. Staff must confirm absence with Armada for this attempt.
+adminDeliveryRoutes.post('/delivery/confirm-absent', requirePermission('pack_and_book_courier'), (req, res) => {
+  const { order_id, reference, note } = req.body ?? {}
+  if (!Number.isSafeInteger(order_id) || typeof reference !== 'string' || !reference ||
+      typeof note !== 'string' || !note.trim() || note.length > 500) {
+    return void res.status(400).json({ ok: false, error: 'Order, booking reference and confirmation details required' })
+  }
+  const db = getDb()
+  const released = db.transaction(() => {
+    const result = db.prepare(`UPDATE orders SET delivery_id=NULL, delivery_status=NULL, booking_staff_id=NULL, booking_reference=NULL
+      WHERE id=? AND status='confirmed' AND delivery_id='reserving' AND delivery_status='booking_unknown'
+        AND COALESCE(booking_reference, 'ALB-' || id)=?`).run(order_id, reference)
+    if (!result.changes) return false
+    db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
+      VALUES (?, 'confirm_booking_absent', 'order', ?, ?)`).run(req.user!.id, order_id, JSON.stringify({ reference, note: note.trim() }))
+    return true
+  })()
+  if (!released) return void res.status(409).json({ ok: false, error: 'Booking changed or still in progress' })
+  res.json({ ok: true, data: null })
+})
+
+function trackingUrl(source: Record<string, unknown>) {
+  const logistics = source.logistics as { tracking_url?: string } | undefined
+  const link = logistics?.tracking_url || source.trackingLink
+  return typeof link === 'string' && /^https:\/\//i.test(link) ? link : null
 }
 
 adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_courier'), async (req, res) => {
@@ -55,7 +71,7 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
   }
 
   const providedBranchKey = branch_key as string | undefined
-  if (providedBranchKey && !['fahad', 'qurain', 'bneid'].includes(providedBranchKey)) {
+  if (!providedBranchKey || !['fahad', 'qurain', 'bneid'].includes(providedBranchKey)) {
     res.status(400).json({ ok: false, error: 'branch_key must be fahad, qurain, or bneid' })
     return
   }
@@ -70,17 +86,12 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
     return
   }
 
-  if (order.status !== 'confirmed') {
+  if (order.status !== 'confirmed' || order.payment_status !== 'paid' || order.upi_status === 'refund_pending') {
     res.status(400).json({ ok: false, error: 'Order must be confirmed before dispatch' })
     return
   }
 
-  if (order.upi_status !== 'paid') {
-    res.status(400).json({ ok: false, error: 'Order must be paid before dispatch' })
-    return
-  }
-
-  if (order.delivery_id) {
+  if (order.delivery_id && !['failed', 'canceled'].includes(String(order.delivery_status))) {
     res.status(409).json({ ok: false, error: 'Delivery already booked or awaiting confirmation' })
     return
   }
@@ -88,13 +99,6 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
   const address = deliveryAddress(order)
   if (!address?.phone && !order.phone) {
     res.status(400).json({ ok: false, error: 'Customer has no phone number — cannot dispatch delivery' })
-    return
-  }
-
-  // Orders whose auto-dispatch failed have no branch yet; use the same default.
-  const resolvedBranch = providedBranchKey || (order.delivery_branch as string | null) || process.env.ARMADA_DEFAULT_BRANCH || 'qurain'
-  if (!resolvedBranch || !['fahad', 'qurain', 'bneid'].includes(resolvedBranch)) {
-    res.status(400).json({ ok: false, error: 'No pickup branch selected — set delivery branch first' })
     return
   }
 
@@ -108,38 +112,21 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
 
   const delivery = await bookDelivery({
     orderId: order_id,
-    branchKey: resolvedBranch as BranchKey,
+    branchKey: providedBranchKey as BranchKey,
     customerName,
     customerPhone,
     amount: total,
     address,
-  })
+  }, req.user!.id)
 
   if (delivery === 'unknown' || delivery === 'busy') {
     res.status(409).json({ ok: false, error: 'Check this booking with Armada before requesting another driver' })
     return
   }
-  if (!delivery) {
-    res.status(502).json({ ok: false, error: 'Failed to create delivery with Armada' })
+  if ('error' in delivery) {
+    res.status(502).json({ ok: false, error: delivery.error })
     return
   }
-
-  const branch = getBranches().find((b) => b.key === resolvedBranch)
-
-  const chargedFee = Number(order.shipping_fee ?? 0)
-  const realFee = Number(delivery.deliveryFee ?? 0)
-  if (realFee - chargedFee > 0.1) {
-    console.warn(
-      `⚠️  Delivery fee shortfall on order ${order_id}: charged ${chargedFee.toFixed(3)} KWD, ` +
-      `actual Armada fee ${realFee.toFixed(3)} KWD (shortfall ${(realFee - chargedFee).toFixed(3)} KWD).`
-    )
-  }
-
-  void sendWhatsAppNotification(
-    `🚚 تم إرسال الطلب #${order_id} للتوصيل من فرع ${branch?.name || resolvedBranch}\n` +
-    `كود التوصيل: ${delivery.code}\n` +
-    `رابط التتبع: ${delivery.trackingLink}`
-  )
 
   res.json({
     ok: true,
@@ -175,7 +162,7 @@ adminDeliveryRoutes.post('/delivery/cancel', requirePermission('cancel_orders'),
   }
 
   const deliveryStatus = order.delivery_status as string
-  if (deliveryId === 'reserving' || !['confirmed', 'processing'].includes(String(order.status)) ||
+  if (deliveryId === 'reserving' || !['confirmed', 'packed'].includes(String(order.status)) ||
       !['pending', 'dispatched', 'accepted', 'waiting_pack', 'retry_unknown', 'retry_queued'].includes(deliveryStatus)) {
     res.status(409).json({ ok: false, error: 'Delivery cannot be cancelled in its current state' })
     return
@@ -210,70 +197,10 @@ adminDeliveryRoutes.post('/delivery/cancel', requirePermission('cancel_orders'),
     return
   }
 
-  if (!reconcileDelivery(order, code, 'canceled')) {
+  if (!reconcileDelivery(order, code, 'canceled', null, req.user!.id)) {
     res.status(409).json({ ok: false, error: 'Delivery changed during cancellation' })
     return
   }
-  res.json({ ok: true, data: null })
-})
-
-adminDeliveryRoutes.post('/delivery/retry', requirePermission('pack_and_book_courier'), async (req, res) => {
-  const { order_id } = req.body as { order_id?: number }
-
-  if (!order_id || typeof order_id !== 'number') {
-    res.status(400).json({ ok: false, error: 'order_id required' })
-    return
-  }
-
-  const db = getDb()
-  const order = db.prepare('SELECT id, status, delivery_id, delivery_status, delivery_retry_attempt FROM orders WHERE id = ?').get(order_id) as Record<string, unknown> | undefined
-
-  if (!order) {
-    res.status(404).json({ ok: false, error: 'Order not found' })
-    return
-  }
-
-  const deliveryId = order.delivery_id as string | undefined
-  if (!deliveryId) {
-    res.status(400).json({ ok: false, error: 'No delivery dispatched for this order' })
-    return
-  }
-
-  if (deliveryId === 'reserving' || order.status !== 'confirmed' || order.delivery_status !== 'failed') {
-    res.status(409).json({ ok: false, error: 'Can only retry failed deliveries' })
-    return
-  }
-
-  const live = await getDelivery(deliveryId)
-  const code = live && verifiedCode(live, deliveryId)
-  if (!code || typeof live?.status !== 'string' || !live.status) {
-    res.status(409).json({ ok: false, error: 'Could not verify this delivery with Armada' })
-    return
-  }
-  if (live.status !== 'failed') {
-    reconcileDelivery(order, code, live.status)
-    res.status(409).json({ ok: false, error: `Cannot retry. Delivery status is ${live.status}` })
-    return
-  }
-
-  const claim = db.prepare(`UPDATE orders SET delivery_id = ?, delivery_status = 'retrying', delivery_retry_attempt = delivery_retry_attempt + 1
-    WHERE id = ? AND delivery_id = ? AND status = 'confirmed' AND delivery_status = 'failed'
-    AND delivery_retry_attempt = ?`).run(code, order_id, deliveryId, order.delivery_retry_attempt)
-  if (!claim.changes) {
-    res.status(409).json({ ok: false, error: 'Delivery changed during retry' })
-    return
-  }
-  const retried = await retryDelivery(code)
-  const result = retried.ok ? 'retry_queued' : retried.uncertain ? 'retry_unknown' : 'failed'
-  db.prepare(`UPDATE orders SET delivery_status = ? WHERE id = ? AND delivery_id = ?
-    AND delivery_status = 'retrying' AND delivery_retry_attempt = ?`)
-    .run(result, order_id, code, Number(order.delivery_retry_attempt) + 1)
-  if (!retried.ok) {
-    res.status(502).json({ ok: false, error: retried.error || 'Failed to retry delivery with Armada' })
-    return
-  }
-
-  void sendWhatsAppNotification(`🔄 إعادة إرسال الطلب #${order_id} للتوصيل بعد فشل المحاولة السابقة`)
   res.json({ ok: true, data: null })
 })
 
@@ -321,7 +248,7 @@ router.post('/delivery/estimate', async (req, res) => {
   res.json({
     ok: true,
     data: {
-      fee: fee ?? fallbackDeliveryFee(),
+      fee: fee ?? getSettings().deliveryFee,
       is_estimate: fee !== null,
       is_fallback: fee === null,
     },
@@ -361,7 +288,7 @@ router.post('/delivery/webhook', async (req, res) => {
   const wallet = topic === 'wallet.balance_low'
   if (!wallet && !location && topic !== 'order.updated' && !topic.startsWith('delivery.')) return
   const code = req.body?.code
-  if (!wallet && (typeof code !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(code) || code === 'reserving')) return
+  if (!wallet && !isDeliveryCode(code)) return
 
   // Location notifications may reuse an ID. Failed lookups must remain retryable.
   const key = `${topic}:${id}`
@@ -419,39 +346,38 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
       }
       order = legacyOrder
     }
-    const reference = typeof source.reference === 'string' && source.reference.match(/^ALB-(\d+)$/)
+    const reference = typeof source.reference === 'string' && source.reference.match(/^ALB-(\d+)(?:-\d+)?$/)
     if (!order && reference) {
-      order = db.prepare("SELECT * FROM orders WHERE id = ? AND delivery_id = 'reserving' AND status = 'confirmed' AND upi_status = 'paid'")
+      order = db.prepare("SELECT * FROM orders WHERE id = ? AND delivery_id = 'reserving' AND status = 'confirmed'")
         .get(Number(reference[1])) as Record<string, unknown> | undefined
     }
   }
   if (!order) return
-  if (source.reference && source.reference !== `ALB-${order.id}`) {
+  if (source.reference && source.reference !== (order.booking_reference ?? `ALB-${order.id}`)) {
     throw new Error(`Conflicting Armada reference for order ${order.id}. Check the delivery code in the dashboard.`)
   }
   const current = String(order.delivery_status || '')
-  if (['cancelled', 'delivered', 'expired'].includes(String(order.status))) return
+  if (!['confirmed', 'packed', 'dispatched'].includes(String(order.status))) return
   if (current === 'completed' && newDeliveryStatus === 'completed') {
-    db.prepare("UPDATE orders SET status = 'delivered' WHERE id = ? AND delivery_status = 'completed'").run(order.id)
+    reconcileDelivery(order, code, 'completed')
     return
   }
   if (TERMINAL.includes(current)) return
+  if (current === newDeliveryStatus && order.delivery_id === code) return
   const unresolved = ['retrying', 'retry_unknown', 'retry_queued'].includes(current)
   if (unresolved && !DELIVERY_STEPS.includes(newDeliveryStatus) && newDeliveryStatus !== 'canceled') return
   const step = DELIVERY_STEPS.indexOf(newDeliveryStatus)
-  if (step >= 0 && step < currentStep(order)) return
+  if (step >= 0 && step <= currentStep(order) && order.delivery_id === code) return
 
-  const logistics = source.logistics as { tracking_url?: string } | undefined
-  const link = logistics?.tracking_url || source.trackingLink
-  const trackingLink = typeof link === 'string' && link ? link : null
+  const trackingLink = trackingUrl(source)
   if (!reconcileDelivery(order, code, newDeliveryStatus, trackingLink)) {
     // Only replay forward progress on the same attempt after a concurrent update.
-    if (step < 0) return
+    if (step < 0 && newDeliveryStatus !== 'failed') return
     const latest = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id) as Record<string, unknown> | undefined
     if (!latest || latest.delivery_retry_attempt !== order.delivery_retry_attempt ||
         (latest.delivery_id !== code && latest.delivery_id !== order.delivery_id) ||
-        !['confirmed', 'processing', 'shipped'].includes(String(latest.status)) ||
-        TERMINAL.includes(String(latest.delivery_status)) || step <= currentStep(latest)) return
+        !['confirmed', 'packed', 'dispatched'].includes(String(latest.status)) ||
+        TERMINAL.includes(String(latest.delivery_status)) || (step >= 0 && step <= currentStep(latest))) return
     if (!reconcileDelivery(latest, code, newDeliveryStatus, trackingLink)) return
     order = latest
   }
@@ -459,7 +385,7 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
   // Only notify on an actual change, so one transition reported under both
   // topics doesn't message the merchant twice.
   if (newDeliveryStatus === order.delivery_status) return
-  if (newDeliveryStatus === 'en_route') {
+  if (newDeliveryStatus === 'en_route' && currentStep(order) < step) {
     const trackingUrl = trackingLink ?? (order.delivery_tracking_url as string | null)
     void sendWhatsAppNotification(
       `🚚 📦 الطلب #${order.id} في الطريق إليك!\n` +

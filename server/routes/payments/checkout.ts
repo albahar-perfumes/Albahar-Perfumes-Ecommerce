@@ -5,7 +5,9 @@ import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { orderItemsFor } from '../../lib/orders.js'
 import { UPAY_API_KEY, SERVER_URL, signOrderId, upayCharge } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
-import { estimateFee, fallbackDeliveryFee } from '../../lib/armada.js'
+import { changeOrder } from '../../lib/orderState.js'
+import { estimateFee } from '../../lib/armada.js'
+import { getSettings } from '../../lib/settings.js'
 
 const router = Router()
 
@@ -91,9 +93,9 @@ router.post('/checkout', async (req, res) => {
   const digits = String(req.body.phone || user.phone || '').replace(/\D/g, '')
   const customerPhone = digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
 
-  let actualDeliveryFee = fallbackDeliveryFee()
+  let actualDeliveryFee: number | null = null
   if (fullAddr) {
-    const estimated = await estimateFee({
+    actualDeliveryFee = await estimateFee({
       address: {
         area: fullAddr.area as string,
         block: fullAddr.block as string,
@@ -103,16 +105,11 @@ router.post('/checkout', async (req, res) => {
         longitude: fullAddr.longitude as number | undefined,
       },
     })
-    if (estimated !== null) {
-      actualDeliveryFee = estimated
-    } else {
-      console.warn(`Armada estimate failed for order address (order not yet created) — charging the flat DELIVERY_FEE fallback (${actualDeliveryFee} KWD) for address_id=${effectiveAddressId}`)
-    }
   }
 
   let orderId: number | undefined
   try {
-    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId, shippingFee: actualDeliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone } })
+    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone } })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
@@ -175,8 +172,11 @@ router.post('/checkout', async (req, res) => {
   } else {
     try {
       const rollback = db.transaction(() => {
-        const updated = db.prepare("UPDATE orders SET upi_status = 'gateway_error', status = 'cancelled' WHERE id = ? AND status = 'pending' AND upi_status = 'pending'").run(orderId)
-        if (updated.changes) restoreStock(orderId)
+        const updated = db.prepare("UPDATE orders SET upi_status = 'gateway_error' WHERE id = ? AND status = 'placed' AND upi_status = 'pending'").run(orderId)
+        if (updated.changes) {
+          changeOrder(orderId, { status: 'cancelled' }, 'system')
+          restoreStock(orderId)
+        }
       })
       rollback()
     } catch (rollbackErr) {

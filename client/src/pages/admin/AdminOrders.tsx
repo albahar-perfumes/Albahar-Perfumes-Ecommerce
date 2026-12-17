@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, retryDeliveryApi } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, checkDelivery, confirmBookingAbsent } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
-import type { OrderStatus } from '../../lib/config'
+import { statusLabel } from '../../lib/orderLabels'
 import { formatKWD } from '../../lib/pricing'
 import { Seo } from '../../components/Seo'
 import { Button } from '../../components/Button'
@@ -14,19 +14,6 @@ import { OrderCard } from './OrderCard'
 import { i18n } from '@lingui/core'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { AdminPagination } from '../../components/AdminPagination'
-
-function statusLabel(s: string): string {
-  switch (s) {
-    case 'all': return i18n.t('All')
-    case 'pending': return i18n.t('Pending')
-    case 'confirmed': return i18n.t('Confirmed')
-    case 'processing': return i18n.t('Processing')
-    case 'shipped': return i18n.t('Shipped')
-    case 'delivered': return i18n.t('Delivered')
-    case 'cancelled': return i18n.t('Cancelled')
-    default: return s
-  }
-}
 
 export function AdminOrders() {
   useLingui()
@@ -43,7 +30,6 @@ export function AdminOrders() {
   const variantOptions: Record<number, typeof variants> = {}
   for (const variant of variants) (variantOptions[variant.product_id] ??= []).push(variant)
   const [draftUser, setDraftUser] = useState('')
-  const [draftTerms, setDraftTerms] = useState('')
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
   const [draftError, setDraftError] = useState('')
@@ -52,20 +38,21 @@ export function AdminOrders() {
   const [dispatching, setDispatching] = useState<number | null>(null)
   const [branches, setBranches] = useState<Record<number, string>>({})
   const [cancellingDelivery, setCancellingDelivery] = useState<number | null>(null)
-  const [retryingDelivery, setRetryingDelivery] = useState<number | null>(null)
   const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
   const [advanceError, setAdvanceError] = useState('')
 
   function advanceStatus(orderId: number, current: string) {
-    const idx = ORDER_STATUSES.indexOf(current as OrderStatus)
-    if (idx < 0 || idx >= ORDER_STATUSES.length - 1) return
-    updateOrderStatus(orderId, ORDER_STATUSES[idx + 1]).then(load).catch((e) => setAdvanceError(e instanceof Error ? e.message : i18n.t('Update failed')))
+    const next = nextOrderStatus(current)
+    if (next) updateOrderStatus(orderId, next).then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
   }
 
-  function nextOrderStatus(current: string): string | null {
-    const idx = ORDER_STATUSES.indexOf(current as OrderStatus)
-    if (idx < 0 || idx >= ORDER_STATUSES.length - 1) return null
-    return ORDER_STATUSES[idx + 1]
+  function nextOrderStatus(s: string) {
+    switch (s) {
+      case 'placed': case 'delivery_failed': return 'confirmed'
+      case 'packed': return 'dispatched'
+      case 'dispatched': return 'delivered'
+      default: return null
+    }
   }
 
   function cancelOrder(orderId: number) {
@@ -108,12 +95,10 @@ export function AdminOrders() {
     createDraftOrder({
       user_id: Number(draftUser),
       items,
-      payment_terms: draftTerms || undefined,
       notes: draftNotes || undefined,
     }).then(() => {
       setShowDraft(false)
       setDraftUser('')
-      setDraftTerms('')
       setDraftItems([{ product_id: '', variant_id: '', quantity: '1' }])
       setDraftNotes('')
       load()
@@ -128,7 +113,7 @@ export function AdminOrders() {
     setConfirmMarkPaidId(orderId)
   }
 
-  function handleDispatch(orderId: number, branchKey?: string) {
+  function handleDispatch(orderId: number, branchKey: string) {
     setDispatching(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
     dispatchDelivery(orderId, branchKey).then(() => {
@@ -167,17 +152,14 @@ export function AdminOrders() {
     })
   }
 
-  function handleRetryDelivery(orderId: number) {
-    setRetryingDelivery(orderId)
-    setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    retryDeliveryApi(orderId).then(() => {
-      setRetryingDelivery(null)
-      load()
-    }).catch((e) => {
-      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Retry Delivery') }))
-      setRetryingDelivery(null)
-      load()
-    })
+  async function resolveBooking(orderId: number, request: Promise<null>) {
+    setDispatching(orderId)
+    try {
+      await request
+      setDispatchError(p => ({ ...p, [orderId]: '' }))
+    } catch {
+      setDispatchError(p => ({ ...p, [orderId]: i18n.t('Could not confirm this booking with Armada.') }))
+    } finally { setDispatching(null); load() }
   }
 
   return (
@@ -191,8 +173,9 @@ export function AdminOrders() {
               key={s}
               type="button"
               onClick={() => { pagination.setPage(1); setFilter(s) }}
-              className={`px-3 py-1 text-sm rounded-full whitespace-nowrap ${
-                filter === s ? 'bg-primary-dim/30 text-primary font-semibold' : 'hover:bg-surface'
+              aria-pressed={filter === s}
+              className={`min-h-11 px-3 py-1 text-sm rounded-sm whitespace-nowrap ${
+                filter === s ? 'bg-primary-dim/30 text-primary-text font-semibold' : 'hover:bg-surface'
               }`}
             >
               {statusLabel(s)}
@@ -212,11 +195,6 @@ export function AdminOrders() {
           <select aria-label={i18n.t('Select wholesale customer...')} value={draftUser} onChange={(e) => setDraftUser(e.target.value)} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm w-full">
             <option value="">{i18n.t('Select wholesale customer...')}</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.name_en} ({u.email})</option>)}
-          </select>
-          <select aria-label={i18n.t('Payment terms (optional)')} value={draftTerms} onChange={(e) => setDraftTerms(e.target.value)} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm w-full">
-            <option value="">{i18n.t('Payment terms (optional)')}</option>
-            <option value="net30">{i18n.t('Net 30')}</option>
-            <option value="net60">{i18n.t('Net 60')}</option>
           </select>
           <div className="space-y-2">
             {draftItems.map((item, idx) => (
@@ -265,16 +243,16 @@ export function AdminOrders() {
               onMarkPaid: handleMarkPaid,
               onDispatch: handleDispatch,
               onCancelDelivery: handleCancelDelivery,
-              onRetryDelivery: handleRetryDelivery,
+              onCheck: (id, code) => resolveBooking(id, checkDelivery(id, code)),
+              onAbsent: (id, reference, note) => resolveBooking(id, confirmBookingAbsent(id, reference, note)),
             }}
             statusLabel={statusLabel}
             nextOrderStatus={nextOrderStatus}
             branchDisplayName={branchDisplayName}
-            branch={branches[order.id] ?? order.delivery_branch ?? ''}
+            branch={branches[order.id] ?? ''}
             setBranch={key => setBranches(previous => ({ ...previous, [order.id]: key }))}
             dispatchLoading={dispatching}
             cancellingDelivery={cancellingDelivery}
-            retryingDelivery={retryingDelivery}
             dispatchError={dispatchError}
           />
         ))}
@@ -289,7 +267,7 @@ export function AdminOrders() {
         <ConfirmDialog
           message={i18n.t('Cancel this order?')}
           onConfirm={() => {
-            updateOrderStatus(confirmCancelId, 'cancelled').then(load).catch(e => setAdvanceError(e.message))
+            updateOrderStatus(confirmCancelId, 'cancelled').then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
             setConfirmCancelId(null)
           }}
           onCancel={() => setConfirmCancelId(null)}
@@ -299,7 +277,7 @@ export function AdminOrders() {
         <ConfirmDialog
           message={i18n.t('Mark this order as paid?')}
           onConfirm={() => {
-            markOrderPaid(confirmMarkPaidId).then(load).catch(console.error)
+            markOrderPaid(confirmMarkPaidId).then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
             setConfirmMarkPaidId(null)
           }}
           onCancel={() => setConfirmMarkPaidId(null)}

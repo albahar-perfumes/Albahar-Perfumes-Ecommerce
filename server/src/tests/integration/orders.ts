@@ -32,6 +32,8 @@ describe('orders and customer data ownership', () => {
     const { res, json } = await placeOrder()
     assert.strictEqual(res.status, 201)
     assert.strictEqual(json.data.total, 2000)
+    assert.equal('booking_staff_id' in json.data, false)
+    assert.equal('upi_reference' in json.data, false)
   })
 
   it('hides an order from other customers', async () => {
@@ -42,7 +44,7 @@ describe('orders and customer data ownership', () => {
     assert.strictEqual(foreign.status, 404)
   })
 
-  it('lets only the owner cancel a pending order, restoring variant stock', async () => {
+  it('lets only the customer who placed the order cancel it, restoring variant stock', async () => {
     const { json } = await placeOrder()
     const stockBefore = (app.db.prepare('SELECT stock FROM product_variants WHERE id = 1').get() as { stock: number }).stock
 

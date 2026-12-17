@@ -44,11 +44,11 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - Customer accounts — order history, saved addresses
 - Product reviews and ratings
 - Admin CMS dashboard — products, orders, coupons, categories, users, reviews
-- B2B wholesale system with draft orders and Net 30/60 payment terms
+- Staff can enter wholesale orders and record payment separately.
 - Blog with public listing and per-post pages (slug-based) plus full admin CRUD
 - Instagram feed integration (admin-managed, locally cached thumbnails)
 - Kuwait address autocomplete at checkout via OpenStreetMap Nominatim (server-side proxy, cached)
-- One WhatsApp message per paid order to the store owner — customer details, total, products, address, plus Armada dispatch code and tracking link (sent through Kapso, serialized sends with retry)
+- Owners receive WhatsApp alerts for paid orders and driver assignments.
 - Contact Us page and Complaints page routing to WhatsApp
 - NDA request form
 - Sentry error monitoring on both client and server (with in-app-browser noise filters)
@@ -187,10 +187,10 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `ADMIN_PASSWORD`            | Required to create a new owner. Upgrades keep the existing password.                         |
 | `ALLOWED_ORIGIN`            | CORS allowed origin (`http://localhost:5173` in dev, `https://albaharperfumes.com` in prod) |
 | `SERVER_URL`                | Public server URL used for payment callback URLs                                            |
-| `DELIVERY_FEE`              | Fallback flat fee in KWD, used only if the Armada live estimate fails (must match `VITE_DELIVERY_FEE`) |
-| `VITE_DELIVERY_FEE`         | Delivery fee amount in KWD (client-side, must match `DELIVERY_FEE`)                         |
+| `DELIVERY_FEE`              | Initial fallback fee in KWD if `VITE_DELIVERY_FEE` is unset. Edit it in Store settings after setup. |
+| `VITE_DELIVERY_FEE`         | Initial fallback fee in KWD. The server reads it once when it creates Store settings. |
 | `ARMADA_ESTIMATE_BUFFER_FILS` | Safety buffer (fils) added to area-centroid fee estimates; default 250                    |
-| `VITE_WHATSAPP_NUMBER`      | WhatsApp business number shown to customers (with country code, no +)                       |
+| `VITE_WHATSAPP_NUMBER`      | Initial public WhatsApp number with country code. The server reads it once when it creates Store settings. |
 | `KAPSO_API_KEY`             | Kapso project API key — see setup instructions below                                        |
 | `KAPSO_PHONE_NUMBER_ID`     | Kapso ID of the connected business number that sends the notifications                      |
 | `WHATSAPP_NOTIFY_NUMBER`    | Store owner's number that receives the notifications (not the business number itself)       |
@@ -203,7 +203,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `ARMADA_API_SECRET`         | Armada delivery API secret (UUID format)                                                    |
 | `ARMADA_WEBHOOK_URL`        | Reference only — the callback URL you paste into the Armada dashboard. Not read by the app. |
 | `ARMADA_WEBHOOK_SECRET`     | Optional. If set, the sender must supply the same value in `x-armada-webhook-secret`. The server checks delivery and wallet data with signed Armada requests either way. |
-| `ARMADA_DEFAULT_BRANCH`     | Branch key used when an order has none (`fahad`, `qurain`, `bneid`); default `qurain`       |
+| `ARMADA_DEFAULT_BRANCH`     | Branch for fee estimates. Staff choose the pickup branch when packing. |
 | `ARMADA_BRANCH_FAHAD`       | Armada branch ID for Fahad Al Ahmad location                                                |
 | `ARMADA_BRANCH_QURAIN`      | Armada branch ID for Qurain location                                                        |
 | `ARMADA_BRANCH_BNEID`       | Armada branch ID for Bneid Al Qar location                                                  |
@@ -270,7 +270,9 @@ npm run dev   # fresh DB will be created and seeded automatically
 
 ### WhatsApp notifications (Kapso)
 
-The store owner gets **one WhatsApp message per paid order** containing the customer name, email, total, products, address, and the Armada dispatch code + tracking link. Contact form submissions and delivery status changes also send messages. They are sent from the store's business number through [Kapso](https://kapso.ai) (WhatsApp Cloud API) to the owner's own number. Sends are serialized with automatic retries on transient failures; a send that fails for good is logged (visible in `docker compose logs app`).
+The store sends each owner the customer name, email, total, products and address after payment. Staff select a pickup branch and choose "Packed, book courier" on the confirmed order. Armada driver assignment triggers a separate WhatsApp alert. Contact form submissions and later delivery updates also send messages through [Kapso](https://kapso.ai).
+
+If booking times out, use "Check booking" with the delivery code in Armada. The server checks the delivery against the current booking reference. A missing code does not clear the hold. If Armada confirms that it created no delivery for that reference, record the confirmation under "Armada confirmed there is no booking" and release the hold. For a failed delivery, return the order to Confirmed and book a new courier.
 
 1. Create a Kapso account and project (Free plan: 1 connected number, 2,000 messages per month)
 2. Connected numbers → Connect new number → **WhatsApp Business App** (coexistence), and scan the QR code from the WhatsApp Business App on the business number. The owner keeps using the app on that number
@@ -398,7 +400,11 @@ All API responses follow this shape:
 | POST   | `/api/payment/webhook`   | None     | uPayments webhook                  |
 | POST   | `/api/payment/refund`    | Admin    | Refund an order                    |
 | POST   | `/api/delivery/estimate` | None     | Armada fee estimate for an address |
-| POST   | `/api/delivery/dispatch` | Admin    | Dispatch Armada delivery           |
+| GET    | `/api/settings`          | None     | Public store settings              |
+| PATCH  | `/api/admin/settings`    | Admin    | Save store settings                |
+| POST   | `/api/delivery/dispatch` | Admin    | Pack and book an Armada courier    |
+| POST   | `/api/delivery/check`    | Admin    | Verify a booking by delivery code  |
+| POST   | `/api/delivery/confirm-absent` | Admin | Record confirmation of no booking and release the timed-out attempt |
 | POST   | `/api/delivery/webhook`  | None     | Armada webhook                     |
 | POST   | `/api/contact`           | None     | Contact form submission            |
 | GET    | `/sitemap.xml`           | None     | XML sitemap                        |

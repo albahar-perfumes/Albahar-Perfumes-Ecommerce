@@ -27,9 +27,9 @@ describe('admin', () => {
   })
 
   it('averages only revenue orders and reports a filtered order count', async () => {
-    app.db.exec(`INSERT INTO orders (user_id, total, status) VALUES (1, 12.345, 'shipped'), (1, 1, 'cancelled'), (1, 2, 'pending')`)
+    app.db.exec(`INSERT INTO orders (user_id, total, status) VALUES (1, 12.345, 'dispatched'), (1, 1, 'cancelled'), (1, 2, 'placed')`)
     const stats = await (await adminFetch('/api/admin/stats')).json() as { data: { averageOrderValue: number } }
-    const orders = await (await adminFetch('/api/admin/orders?status=shipped')).json() as { total: number }
+    const orders = await (await adminFetch('/api/admin/orders?status=dispatched')).json() as { total: number }
     assert.equal(stats.data.averageOrderValue, 12.345)
     assert.equal(orders.total, 1)
   })
@@ -65,15 +65,13 @@ describe('admin', () => {
     const { token } = await app.loginAs('staff', ['pack_and_book_courier'])
     const headers = { Authorization: `Bearer ${token}` }
     const change = (status: string) => app.fetch('/api/admin/orders/999/status', { method: 'PATCH', headers, body: JSON.stringify({ status }) })
-    assert.equal((await change('processing')).status, 404)
+    assert.equal((await change('packed')).status, 404)
     assert.equal((await change('cancelled')).status, 403)
     assert.equal((await app.fetch('/api/admin/orders/999/pay', { method: 'PATCH', headers })).status, 403)
     for (const path of ['/api/delivery/cancel', '/api/payment/refund']) {
       assert.equal((await app.fetch(path, { method: 'POST', headers, body: '{}' })).status, 403)
     }
-    for (const path of ['/api/delivery/dispatch', '/api/delivery/retry']) {
-      assert.equal((await app.fetch(path, { method: 'POST', headers, body: '{}' })).status, 400)
-    }
+    assert.equal((await app.fetch('/api/delivery/dispatch', { method: 'POST', headers, body: '{}' })).status, 400)
   })
 
   it('requires the wholesale permission even when editing other product fields', async () => {
@@ -176,12 +174,19 @@ describe('admin', () => {
     app.db.prepare('UPDATE products SET wholesale_price = 1200 WHERE id = 2').run()
     const res = await adminFetch('/api/admin/orders/draft', {
       method: 'POST',
-      body: JSON.stringify({ user_id: customerId, items: [{ product_id: 2, quantity: 1 }], payment_terms: 'net30' }),
+      body: JSON.stringify({ user_id: customerId, items: [{ product_id: 2, quantity: 1 }] }),
     })
     assert.strictEqual(res.status, 201)
     const json = await res.json() as any
     assert.strictEqual(json.data.total, 1200, 'draft should bill the wholesale price')
-    assert.strictEqual(json.data.payment_terms, 'net30')
+    assert.equal(json.data.status, 'confirmed')
+    assert.equal(json.data.payment_status, 'pending')
+    assert.equal(json.data.shipping_address.street, 'Test Street 123')
+    const path = `/api/admin/orders/${json.data.id}`
+    assert.equal((await adminFetch(`${path}/status`, { method: 'PATCH', body: '{"status":"delivered"}' })).status, 400)
+    assert.equal((await adminFetch(`${path}/pay`, { method: 'PATCH' })).status, 200)
+    const { data } = await (await adminFetch(path)).json() as { data: { history: { staff_id: number; new_value: string }[] } }
+    assert.deepEqual(data.history.map(h => [h.staff_id, h.new_value]), [[2, 'paid'], [2, 'pending'], [2, 'confirmed']])
   })
 
   it('counts low and out-of-stock products from the derived (variant-aware) stock', async () => {
