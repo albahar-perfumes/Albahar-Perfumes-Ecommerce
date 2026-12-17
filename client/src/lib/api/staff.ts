@@ -18,6 +18,8 @@ export function createStaff(data: Omit<StaffMember, 'id' | 'disabled'> & { passw
   return fetchApi<{ id: number }>('/admin/staff', { method: 'POST', body: JSON.stringify(data) })
 }
 
-export function updateStaff(id: number, changes: Partial<Omit<StaffMember, 'id'>>) {
+export type StaffChanges = Partial<Omit<StaffMember, 'id'>> & { password?: string }
+
+export function updateStaff(id: number, changes: StaffChanges) {
   return fetchApi<null>(`/admin/staff/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
 }

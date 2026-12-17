@@ -8,7 +8,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useLingui } from '@lingui/react'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
-import { createStaff, getStaff, updateStaff, type StaffMember } from '../../lib/api/staff'
+import { createStaff, getStaff, updateStaff, type StaffChanges, type StaffMember } from '../../lib/api/staff'
 import { can, type Permission } from '../../lib/types'
 
 export default function AdminStaff() {
@@ -80,8 +80,10 @@ export default function AdminStaff() {
       window.scrollTo(0, 0)
       return
     }
-    if (!person) return submit(() => createStaff({ name, email, phone, permissions: selected, password: String(form.get('password')) }))
-    const changes: Partial<StaffMember> = {}
+    const password = String(form.get('password') ?? '')
+    if (!person) return submit(() => createStaff({ name, email, phone, permissions: selected, password }))
+    const changes: StaffChanges = {}
+    if (password) changes.password = password
     if (name !== person.name) changes.name = name
     if (email !== person.email) changes.email = email
     if (phone !== (person.phone ?? '')) changes.phone = phone
@@ -109,7 +111,7 @@ export default function AdminStaff() {
             <label>{i18n.t('Name')}<Input name="name" dir="auto" defaultValue={person?.name} autoComplete="off" required maxLength={100} /></label>
             <label>{i18n.t('Email')}<Input name="email" dir="ltr" type="email" readOnly={!!readOnlyAccess} defaultValue={person?.email} autoComplete="off" required maxLength={254} /></label>
             <label>{i18n.t('Phone')}<Input name="phone" dir="ltr" type="tel" defaultValue={person?.phone ?? ''} autoComplete="off" required={!person || !!person.phone} maxLength={30} /></label>
-            {!person && <label>{i18n.t('Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>}
+            {!readOnlyAccess && <label>{person ? i18n.t('New password (optional)') : i18n.t('Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required={!person} minLength={8} maxLength={128} /></label>}
           </div>
           {readOnlyAccess ? <p>{i18n.t('Ask the owner to change this email or permissions.')}</p> : <fieldset className="min-w-0 border-y border-border py-3">
             <legend className="pe-3 font-semibold">{i18n.t('Permissions')}</legend>
@@ -121,7 +123,7 @@ export default function AdminStaff() {
             {available.some(p => ['pack_and_book_courier', 'cancel_orders', 'record_payments_and_refunds', 'mark_settlements_received'].includes(p)) &&
               <p className="text-sm text-ink-muted mt-2">{i18n.t('Select View orders to use packing, cancellation, payment and settlement controls.')}</p>}
           </fieldset>}
-          {person && !readOnlyAccess && <p className="text-sm text-ink-muted">{i18n.t('Changing the email or permissions signs this person out on all devices.')}</p>}
+          {person && !readOnlyAccess && <p className="text-sm text-ink-muted">{i18n.t('Changing the email, password or permissions signs this person out on all devices.')}</p>}
           <div className="flex gap-5">
             <Button type="submit" disabled={saving}>{i18n.t('Save')}</Button>
             <Button type="button" variant="ghost" onClick={() => show(null)}>{i18n.t('Cancel')}</Button>

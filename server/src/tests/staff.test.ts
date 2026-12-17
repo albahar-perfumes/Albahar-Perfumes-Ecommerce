@@ -91,6 +91,22 @@ it('keeps owner details and credentials out of account editing and recovery', as
   assert.equal((await request(owner.token, 'auth/me')).status, 200)
 })
 
+it('replaces a staff password, ends existing sessions and audits the change without the password', async () => {
+  const email = 'replacement@test.com'
+  const password = 'replacement-password'
+  const manager = await app.loginAs('staff', ['manage_staff'])
+  await request(owner.token, 'admin/staff', 'POST', { ...member, email })
+  const { data: { user, token } } = await (await login(email)).json() as { data: { user: { id: number }; token: string } }
+  const change = (actor: string) => request(actor, `admin/staff/${user.id}`, 'PATCH', { password })
+  assert.equal((await change(manager.token)).status, 403)
+  assert.equal((await change(owner.token)).status, 200)
+  assert.equal((await request(token, 'auth/me')).status, 401)
+  assert.equal((await login(email)).status, 401)
+  assert.equal((await request('', 'auth/login', 'POST', { email, password })).status, 200)
+  const audit = app.db.prepare("SELECT details FROM admin_audit WHERE target_id=? AND action='staff_update'").pluck().get(user.id)
+  assert.deepEqual(JSON.parse(String(audit)), { passwordChanged: true })
+})
+
 it('records who changed access and which grants changed without recording the password', async () => {
   const manager = await app.loginAs('staff', ['manage_staff', 'view_orders'])
   const created = await request(manager.token, 'admin/staff', 'POST', { ...member, email: 'audit@test.com' })

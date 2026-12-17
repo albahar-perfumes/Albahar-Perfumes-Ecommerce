@@ -16,11 +16,18 @@ const fields = z.strictObject({
   permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length).transform(list => PERMISSIONS.filter(p => list.includes(p))),
 })
 const create = fields.extend({ password: signupFormSchema.shape.password })
-const edit = fields.extend({ disabled: z.boolean() }).partial()
+const edit = create.extend({ disabled: z.boolean() }).partial()
 const forbidden = { ok: false, error: 'Forbidden' }
 
 function holdsAll(actor: AuthUser, permissions: readonly Permission[]) {
   return permissions.every(p => actor.permissions.includes(p))
+}
+
+async function hashForActiveManager(actor: AuthUser, password: string) {
+  const hash = await bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS) || 10)
+  // Disable and permission changes revoke the manager's session, even during hashing.
+  const active = getDb().prepare('SELECT 1 FROM users WHERE id = ? AND session_version = ? AND disabled = 0').get(actor.id, actor.session_version)
+  return active ? hash : null
 }
 
 function setPermissions(id: number, permissions: Permission[]) {
@@ -45,11 +52,8 @@ router.post('/staff', manage, async (req, res) => {
   const db = getDb()
   const actor = req.user!
   if (!holdsAll(actor, permissions)) return res.status(403).json(forbidden)
-  const hash = await bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS) || 10)
-  // Disable and permission changes revoke the manager's session, even during hashing.
-  if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND session_version = ? AND disabled = 0').get(actor.id, actor.session_version)) {
-    return res.status(401).json({ ok: false, error: 'Unauthorized' })
-  }
+  const hash = await hashForActiveManager(actor, password)
+  if (!hash) return res.status(401).json({ ok: false, error: 'Unauthorized' })
   if (db.prepare('SELECT 1 FROM users WHERE email = ? COLLATE NOCASE').get(email)) {
     return res.status(409).json({ ok: false, error: 'Email already registered' })
   }
@@ -64,20 +68,26 @@ router.post('/staff', manage, async (req, res) => {
   res.status(201).json({ ok: true, data: { id } })
 })
 
-router.patch('/staff/:id', manage, (req, res) => {
+router.patch('/staff/:id', manage, async (req, res) => {
   const id = Number(req.params.id)
   const db = getDb()
   const actor = req.user!
-  const target = db.prepare('SELECT id, role, email, disabled FROM users WHERE id = ?').get(id) as
-    { id: number; role: 'staff' | 'owner' | 'customer'; email: string; disabled: number } | undefined
+  const target = db.prepare('SELECT id, role, email, disabled, session_version FROM users WHERE id = ?').get(id) as
+    { id: number; role: 'staff' | 'owner' | 'customer'; email: string; disabled: number; session_version: number } | undefined
   if (!target || target.role === 'customer') return res.status(404).json({ ok: false, error: 'Staff member not found' })
   if (target.role === 'owner') return res.status(403).json(forbidden)
   const parsed = edit.safeParse(req.body)
   if (!parsed.success || !Object.keys(parsed.data).length) return res.status(422).json({ ok: false, error: 'Invalid staff details' })
   const current = permissionsFor(target)
-  const { name, email, phone, disabled, permissions = current } = parsed.data
-  const changesAccess = email !== undefined || disabled !== undefined || parsed.data.permissions !== undefined
+  const { password, ...details } = parsed.data
+  const { name, email, phone, disabled, permissions = current } = details
+  const changesAccess = password !== undefined || email !== undefined || disabled !== undefined || details.permissions !== undefined
   if (actor.id === id || (changesAccess && !holdsAll(actor, [...current, ...permissions]))) {
+    return res.status(403).json(forbidden)
+  }
+  const hash = password ? await hashForActiveManager(actor, password) : undefined
+  if (hash === null) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+  if (hash && !db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'staff' AND session_version = ? AND disabled = ?").get(id, target.session_version, target.disabled)) {
     return res.status(403).json(forbidden)
   }
   const emailChanged = email !== undefined && email !== target.email
@@ -85,14 +95,15 @@ router.patch('/staff/:id', manage, (req, res) => {
     return res.status(409).json({ ok: false, error: 'Email already registered' })
   }
   const grantsChanged = PERMISSIONS.some(p => current.includes(p) !== permissions.includes(p))
-  const revoke = grantsChanged || emailChanged || (disabled === true && !target.disabled)
+  const revoke = !!hash || grantsChanged || emailChanged || (disabled === true && !target.disabled)
   db.transaction(() => {
     db.prepare(`UPDATE users SET name_en = coalesce(?, name_en), name_ar = coalesce(?, name_ar),
       email = coalesce(?, email), phone = coalesce(?, phone), disabled = ?, session_version = session_version + ?
       WHERE id = ? AND role = 'staff'`).run(name, name, email, phone, Number(disabled ?? target.disabled), Number(revoke), id)
     if (grantsChanged) setPermissions(id, [...permissions])
+    if (hash) db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?').run(hash, id)
     if (revoke) db.prepare('DELETE FROM password_reset_tokens WHERE user_id = ?').run(id)
-    auditStaff(actor.id, id, 'staff_update', { ...parsed.data, previousPermissions: grantsChanged ? current : undefined })
+    auditStaff(actor.id, id, 'staff_update', { ...details, passwordChanged: hash ? true : undefined, previousPermissions: grantsChanged ? current : undefined })
   })()
   res.json({ ok: true, data: null })
 })
