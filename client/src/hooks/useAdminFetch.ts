@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import { i18n } from '@lingui/core'
+import { HttpError } from '../lib/api/core'
 
 export function useAdminFetch<T>(
   fetchFn: (signal: AbortSignal) => Promise<T>,
@@ -9,23 +10,28 @@ export function useAdminFetch<T>(
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [revision, setRevision] = useState(0)
-  const reload = useCallback(() => { setError(''); setLoading(true); setRevision(n => n + 1) }, [])
-  // Refresh history without removing the focused order controls during the read.
-  const refresh = useCallback(() => setRevision(n => n + 1), [])
+  const [refreshFailed, setRefreshFailed] = useState(false)
   // eslint-disable-next-line react-hooks/use-memo, react-hooks/exhaustive-deps
   const request = useCallback(fetchFn, deps)
+  // Only a background read of the same page may retain the current controls.
+  const [revision, setRevision] = useState<{ background?: typeof request }>({})
+  const reload = useCallback(() => { setError(''); setLoading(true); setRevision({}) }, [])
+  const refresh = useCallback(() => setRevision({ background: request }), [request])
 
   useEffect(() => {
     const ac = new AbortController()
     const { signal } = ac
     request(signal)
       .then((result) => {
-        if (!signal.aborted) { setData(result); setError('') }
+        if (!signal.aborted) { setData(result); setError(''); setRefreshFailed(false) }
       })
       .catch((e: unknown) => {
         if (e instanceof DOMException && e.name === 'AbortError') return
         if (!signal.aborted) {
+          if (revision.background === request && (!(e instanceof HttpError) || e.status >= 500)) {
+            setRefreshFailed(true)
+            return
+          }
           setError(e instanceof Error ? e.message : (errorMsg || i18n.t('Failed to load data')))
         }
       })
@@ -35,7 +41,7 @@ export function useAdminFetch<T>(
     return () => ac.abort()
   }, [request, revision, errorMsg])
 
-  return { data, loading, error, reload, refresh }
+  return { data, loading, error, reload, refresh, refreshFailed }
 }
 
 interface AdminPage<T> {

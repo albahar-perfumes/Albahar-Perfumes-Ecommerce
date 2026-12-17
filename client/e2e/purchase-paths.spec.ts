@@ -50,7 +50,7 @@ test('invoice downloads from confirmation and Share downloads when file sharing 
 })
 
 async function invoiceOrders(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 2, role: 'staff', permissions: ['view_orders'] })))
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 2, role: 'staff', permissions: ['view_orders', 'edit_products_and_stock'] })))
   const order = { id: 731, created_at: '2026-12-01 11:20:00', payment_method: 'cash_on_delivery', payment_status: 'pending',
     status: 'confirmed', total: 14, user_phone: '50000012', items: [], history: [] }
   await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
@@ -62,10 +62,35 @@ test('staff keep keyboard focus when email delivery refreshes the order history'
   await invoiceOrders(page)
   const send = page.getByRole('button', { name: 'Send by email' })
   await page.route('**/api/admin/orders/731/invoice-email', route => route.fulfill({ json: { ok: true, data: null } }))
+  await expect(send).toBeVisible()
+  let offline = false
+  await page.route('**/api/admin/orders?*', route => offline
+    ? route.fulfill({ status: 503, json: { ok: false, error: 'Unavailable' } })
+    : route.fallback())
   const refresh = page.waitForResponse('**/api/admin/orders?*')
   await send.press('Enter')
-  await refresh
+  await (await refresh).finished()
   await expect(send).toBeFocused()
+  offline = true
+  await send.press('Enter')
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  await expect(send).toBeFocused()
+  offline = false
+  await retry.click()
+  await expect(retry).not.toBeVisible()
+  await expect(send).toBeVisible()
+})
+
+test('a blocked WhatsApp draft offers a manual link without redirecting the orders tab', async ({ page }) => {
+  await invoiceOrders(page)
+  await page.evaluate(() => { Object.defineProperty(window, 'open', { value: () => null }) })
+  await page.route('**/api/admin/orders/731/invoice-whatsapp', route => route.fulfill({ json: { ok: true, data: {
+    url: 'https://store.example.test/private', phone: '96550000012', subject: 'Invoice',
+  } } }))
+  await page.getByRole('button', { name: 'Send on WhatsApp' }).click()
+  await expect(page.getByRole('link', { name: 'Open WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa.me\/96550000012\?text=/)
+  await expect(page).toHaveURL(/\/admin\/orders$/)
 })
 
 test('closing a WhatsApp draft and leaving orders cancels the pending navigation', async ({ page }) => {

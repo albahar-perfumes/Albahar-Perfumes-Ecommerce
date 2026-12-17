@@ -14,6 +14,16 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order history may be out of date. Refresh it before sending again."
+msgstr "قد لا يظهر آخر تحديث في سجل الطلب. حدّث السجل قبل إعادة الإرسال."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Open WhatsApp"
+msgstr "فتح واتساب"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/InvoiceActions.tsx
 msgid "Send on WhatsApp"
 msgstr "إرسال عبر واتساب"

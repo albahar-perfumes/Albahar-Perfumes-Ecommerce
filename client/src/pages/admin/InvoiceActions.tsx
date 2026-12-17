@@ -11,15 +11,31 @@ export function InvoiceActions({ id, hasPhone, refresh }: { id: number; hasPhone
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const controls = useRef<HTMLElement>(null)
-  const pendingDraft = useRef<Window | null>(null)
-  useEffect(() => () => { pendingDraft.current?.close() }, [])
+  const [manualChat, setManualChat] = useState('')
+  const pendingDraft = useRef<AbortController | null>(null)
+  useEffect(() => () => { pendingDraft.current?.abort() }, [])
 
   async function send(channel: 'email' | 'whatsapp') {
     if (busy) return
     // Reserve a tab during the click so mobile browsers allow the handoff.
     const draft = channel === 'whatsapp' ? window.open('about:blank', '_blank') : null
     if (draft) draft.opener = null
-    pendingDraft.current = draft
+    const handoff = new AbortController()
+    if (channel === 'whatsapp') {
+      pendingDraft.current = handoff
+      const cancel = () => handoff.abort()
+      const options = { capture: true, signal: handoff.signal }
+      // Router transitions can commit after the invoice response arrives.
+      window.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        const link = event.target instanceof Element && event.target.closest('a[href]')
+        if (link && link.getAttribute('target') !== '_blank') cancel()
+      }, options)
+      window.addEventListener('popstate', cancel, options)
+      window.addEventListener('pagehide', cancel, options)
+      handoff.signal.addEventListener('abort', () => { if (pendingDraft.current === handoff) draft?.close() })
+      setManualChat('')
+    }
     setBusy(true)
     setError('')
     try {
@@ -28,9 +44,9 @@ export function InvoiceActions({ id, hasPhone, refresh }: { id: number; hasPhone
         await fetchApi(path, { method: 'POST' })
       } else {
         const { url, phone, subject } = await fetchApi<{ url: string; phone: string; subject: string }>(path, { method: 'POST' })
-        if (!controls.current) return
+        if (!controls.current || handoff.signal.aborted) return
         const chat = `https://wa.me/${phone}?text=${encodeURIComponent(`${subject}\n${url}`)}`
-        if (!draft) window.location.assign(chat)
+        if (!draft) setManualChat(chat)
         else if (!draft.closed) draft.location.replace(chat)
       }
       if (controls.current) refresh()
@@ -40,6 +56,7 @@ export function InvoiceActions({ id, hasPhone, refresh }: { id: number; hasPhone
         : i18n.t('Could not open WhatsApp. Check the phone number and try again.'))
     } finally {
       pendingDraft.current = null
+      handoff.abort()
       setBusy(false)
     }
   }
@@ -68,6 +85,7 @@ export function InvoiceActions({ id, hasPhone, refresh }: { id: number; hasPhone
       {hasPhone && <Button variant="ghost" aria-disabled={busy} onClick={() => send('whatsapp')}>{i18n.t('Send on WhatsApp')}</Button>}
       <Button variant="ghost" aria-disabled={busy} onClick={() => send('email')}>{i18n.t('Send by email')}</Button>
     </div>
+    {manualChat && <p role="status"><a href={manualChat} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-11 underline">{i18n.t('Open WhatsApp')}</a></p>}
     {url && <label className="block">{i18n.t('Private invoice link')}
       <input readOnly value={url} dir="ltr" onFocus={e => e.target.select()} className="block w-full min-h-11 p-2 border border-border rounded-sm" />
     </label>}
