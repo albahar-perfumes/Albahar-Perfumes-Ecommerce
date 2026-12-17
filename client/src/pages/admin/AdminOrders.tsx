@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, checkDelivery, confirmBookingAbsent } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -53,10 +53,6 @@ export function AdminOrders() {
       case 'dispatched': return 'delivered'
       default: return null
     }
-  }
-
-  function cancelOrder(orderId: number) {
-    setConfirmCancelId(orderId)
   }
 
   function openDraftForm() {
@@ -140,15 +136,14 @@ export function AdminOrders() {
     }
   }
 
-  function handleCancelDelivery(orderId: number) {
+  function cancelOrder(orderId: number) {
     setCancellingDelivery(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    cancelDeliveryApi(orderId, 'Cancelled by admin').then(() => {
+    updateOrderStatus(orderId, 'cancelled').catch((e) => {
+      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Update failed') }))
+    }).finally(() => {
       setCancellingDelivery(null)
       load()
-    }).catch((e) => {
-      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Cancel Delivery') }))
-      setCancellingDelivery(null)
     })
   }
 
@@ -239,10 +234,9 @@ export function AdminOrders() {
             locale={locale}
             actions={{
               onAdvance: advanceStatus,
-              onCancel: cancelOrder,
+              onCancel: setConfirmCancelId,
               onMarkPaid: handleMarkPaid,
               onDispatch: handleDispatch,
-              onCancelDelivery: handleCancelDelivery,
               onCheck: (id, code) => resolveBooking(id, checkDelivery(id, code)),
               onAbsent: (id, reference, note) => resolveBooking(id, confirmBookingAbsent(id, reference, note)),
             }}
@@ -265,9 +259,9 @@ export function AdminOrders() {
       <AdminPagination {...pagination} />
       {confirmCancelId != null && (
         <ConfirmDialog
-          message={i18n.t('Cancel this order?')}
+          message={i18n.t('Cancel this order and any booked delivery?')}
           onConfirm={() => {
-            updateOrderStatus(confirmCancelId, 'cancelled').then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
+            cancelOrder(confirmCancelId)
             setConfirmCancelId(null)
           }}
           onCancel={() => setConfirmCancelId(null)}

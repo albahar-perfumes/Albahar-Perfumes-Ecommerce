@@ -1,23 +1,17 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requirePermission } from '../middleware/auth.js'
-import { cancelDelivery, getDelivery, getWallet, estimateFee, isDeliveryCode } from '../lib/armada.js'
+import { getDelivery, getWallet, estimateFee, isDeliveryCode } from '../lib/armada.js'
 import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
-import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
+import { getAreaNames, getAreaData, isKuwaitAddress } from '../lib/kuwaitAddressData.js'
 import { bookDelivery, deliveryAddress, currentStep, reconcileDelivery, DELIVERY_STEPS, TERMINAL } from '../lib/booking.js'
 
 const router = Router()
 export const adminDeliveryRoutes = Router()
 
 const processedWebhooks = new Set<string>()
-// Some older rows store Armada's internal id. Replace it only when a lookup
-// ties that exact id to the public code for subsequent requests.
-function verifiedCode(live: Record<string, unknown>, stored: string) {
-  if (!isDeliveryCode(live.code)) return null
-  return live.code === stored || live.id === stored ? live.code : null
-}
 
 adminDeliveryRoutes.post('/delivery/check', requirePermission('pack_and_book_courier'), async (req, res) => {
   const { order_id, code } = req.body
@@ -86,7 +80,8 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
     return
   }
 
-  if (order.status !== 'confirmed' || order.payment_status !== 'paid' || order.upi_status === 'refund_pending') {
+  const collectCash = order.payment_method === 'cash_on_delivery' && order.payment_status === 'pending'
+  if (order.status !== 'confirmed' || (!collectCash && order.payment_status !== 'paid') || order.upi_status === 'refund_pending') {
     res.status(400).json({ ok: false, error: 'Order must be confirmed before dispatch' })
     return
   }
@@ -139,71 +134,6 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
   })
 })
 
-adminDeliveryRoutes.post('/delivery/cancel', requirePermission('cancel_orders'), async (req, res) => {
-  const { order_id, reason } = req.body as { order_id?: number; reason?: string }
-
-  if (!order_id || typeof order_id !== 'number') {
-    res.status(400).json({ ok: false, error: 'order_id required' })
-    return
-  }
-
-  const db = getDb()
-  const order = db.prepare('SELECT id, status, delivery_id, delivery_status, delivery_retry_attempt FROM orders WHERE id = ?').get(order_id) as Record<string, unknown> | undefined
-
-  if (!order) {
-    res.status(404).json({ ok: false, error: 'Order not found' })
-    return
-  }
-
-  const deliveryId = order.delivery_id as string | undefined
-  if (!deliveryId) {
-    res.status(400).json({ ok: false, error: 'No delivery dispatched for this order' })
-    return
-  }
-
-  const deliveryStatus = order.delivery_status as string
-  if (deliveryId === 'reserving' || !['confirmed', 'packed'].includes(String(order.status)) ||
-      !['pending', 'dispatched', 'accepted', 'waiting_pack', 'retry_unknown', 'retry_queued'].includes(deliveryStatus)) {
-    res.status(409).json({ ok: false, error: 'Delivery cannot be cancelled in its current state' })
-    return
-  }
-
-  let code = deliveryId
-  if (/^[a-f0-9]{24}$/i.test(deliveryId)) {
-    const live = await getDelivery(deliveryId)
-    const resolved = live && verifiedCode(live, deliveryId)
-    if (!resolved || !live || typeof live.status !== 'string') {
-      res.status(409).json({ ok: false, error: 'Could not verify this delivery with Armada' })
-      return
-    }
-    if (live.status === 'completed' || live.status === 'canceled') {
-      reconcileDelivery(order, resolved, live.status)
-      res.status(409).json({ ok: false, error: 'Delivery already closed' })
-      return
-    }
-    const unchanged = db.prepare(`SELECT 1 FROM orders WHERE id = ? AND delivery_id = ?
-      AND delivery_retry_attempt = ? AND delivery_status = ? AND status = ?`)
-      .get(order.id, deliveryId, order.delivery_retry_attempt, deliveryStatus, order.status)
-    if (live.status === 'failed' || !unchanged) {
-      res.status(409).json({ ok: false, error: 'Delivery changed during cancellation' })
-      return
-    }
-    code = resolved
-  }
-
-  const cancelled = await cancelDelivery(code, reason || 'Cancelled by admin')
-  if (!cancelled.ok) {
-    res.status(502).json({ ok: false, error: cancelled.error || 'Failed to cancel delivery with Armada' })
-    return
-  }
-
-  if (!reconcileDelivery(order, code, 'canceled', null, req.user!.id)) {
-    res.status(409).json({ ok: false, error: 'Delivery changed during cancellation' })
-    return
-  }
-  res.json({ ok: true, data: null })
-})
-
 router.post('/delivery/estimate', async (req, res) => {
   const { address_id, address: inlineAddr, branch_key } = req.body
 
@@ -225,6 +155,8 @@ router.post('/delivery/estimate', async (req, res) => {
       street: inlineAddr.street,
       building: inlineAddr.building || '',
       city: inlineAddr.city || 'Kuwait',
+      country: inlineAddr.country,
+      country_code: inlineAddr.country_code,
       latitude: inlineAddr.latitude,
       longitude: inlineAddr.longitude,
     }
@@ -249,6 +181,7 @@ router.post('/delivery/estimate', async (req, res) => {
     ok: true,
     data: {
       fee: fee ?? getSettings().deliveryFee,
+      kuwait_address: isKuwaitAddress(address),
       is_estimate: fee !== null,
       is_fallback: fee === null,
     },

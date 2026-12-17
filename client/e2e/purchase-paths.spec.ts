@@ -10,9 +10,9 @@ test.beforeEach(async ({ page }) => {
   await page.context().route(url => url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname
     const responses: Record<string, unknown> = {
-      '/api/settings': { deliveryFee: 3, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال ٢٤ ساعة' }, announcement: { enabled: false } },
+      '/api/settings': { deliveryFee: 3, cashOrderLimit: 100, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال ٢٤ ساعة' }, announcement: { enabled: false } },
       '/api/coupons/validate': { valid: true, coupon: { type: 'percentage', value: 10 } },
-      '/api/delivery/estimate': { fee: 3, is_fallback: true },
+      '/api/delivery/estimate': { fee: 3, is_fallback: true, kuwait_address: true },
       '/api/places/search': [{ place_id: '1', description: 'Salmiya, Kuwait', address: { suburb: 'Salmiya', road: '3' }, lat: '29.339', lon: '48.076' }],
       '/api/checkout': { order_id: 1, url: null },
       '/api/search/suggest': [{ slug: 'test-oud', name_en: 'Test Oud', price: 12 }],
@@ -44,6 +44,45 @@ test('Enter activates the focused dialog button and never deletes on Cancel', as
   await dialog.getByRole('button', { name: 'Confirm' }).press('Enter')
   await expect(remove).toBeHidden()
   expect(deleted).toBe(1)
+})
+
+test('guest orders a product for cash at the limit and sees the confirmed order number', async ({ page }) => {
+  await page.addInitScript(() => { if (location.pathname === '/products/test-oud') localStorage.setItem('cart', '[]') })
+  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', sku: 'TEST', images: '[]', price: 97, in_stock: true } } }))
+  const submissions: unknown[] = []
+  await page.route('**/api/checkout', route => {
+    submissions.push(route.request().postDataJSON())
+    return route.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  })
+  await page.route('**/api/payment/status?order_id=731&sig=fixture', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.goto('/products/test-oud')
+  await page.getByRole('button', { name: 'Add to Cart' }).click()
+  await page.getByRole('link', { name: 'Cart', exact: true }).click()
+  await page.getByRole('link', { name: /Checkout/ }).click()
+  await page.getByPlaceholder('Email *').fill('guest@example.com')
+  const cash = page.getByRole('radio', { name: 'Cash on delivery' })
+  await expect(cash).toBeDisabled()
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await page.getByPlaceholder(/Search area/).fill('Salmiya')
+  await page.getByPlaceholder('Block number').fill('1')
+  await page.getByPlaceholder('Street name').fill('3')
+  await page.getByRole('button', { name: 'Save Address' }).click()
+  await page.locator('input[type=tel]').fill('50000000')
+  await cash.check()
+  await page.getByRole('button', { name: /Place order 100.000/ }).click()
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await expect(page.getByText(/#731/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await page.getByRole('link', { name: 'Cart', exact: true }).click()
+  await expect(page.getByText('Your cart is empty')).toBeVisible()
+  expect(submissions).toMatchObject([{ payment_method: 'cash_on_delivery', expected_total: 100, items: [{ product_id: 1, quantity: 1 }] }])
+})
+
+test('cash confirmation does not ask for another payment after cancellation', async ({ page }) => {
+  await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Order cancelled' })).toBeVisible()
+  await expect(page.getByText(/#731/)).toBeVisible()
 })
 
 test('checkout refreshes stale prices before a second payment attempt', async ({ page }) => {
@@ -307,6 +346,29 @@ test('a settings refresh keeps edits by both staff members', async ({ page }) =>
   expect(settings).toMatchObject({ deliveryFee: 8.765, returnDays: 21 })
 })
 
+test('staff see the courier refusal and retry cancellation on the same order', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const order = { id: 1, items: [], status: 'packed', payment_status: 'paid', history: [], total: 12, created_at: '2026-01-01', delivery_id: 'D1', delivery_status: 'accepted' }
+  let attempts = 0
+  await page.route('**/api/admin/orders**', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { ok: true, data: [order], total: 1 } })
+    expect(route.request().postDataJSON()).toEqual({ status: 'cancelled' })
+    if (++attempts === 1) return route.fulfill({ status: 502, json: { ok: false, error: 'Driver already collecting' } })
+    Object.assign(order, { status: 'cancelled', delivery_status: 'canceled' })
+    return route.fulfill({ json: { ok: true, data: order } })
+  })
+  await page.goto('/admin/orders')
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm' })
+  await cancel.click()
+  await confirm.click()
+  await expect(page.getByRole('alert')).toHaveText('Driver already collecting')
+  await cancel.click()
+  await confirm.click()
+  await expect(page.getByText('Payment received. Review this order for a refund.')).toBeVisible()
+  expect(attempts).toBe(2)
+})
+
 test('courier recovery distinguishes an existing delivery from confirmed absence', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
   const order = { id: 1, items: [], status: 'confirmed', payment_status: 'paid', history: [], total: 12, created_at: '2026-01-01',
@@ -358,11 +420,13 @@ test('staff select a pickup branch before dispatch and can reach older orders', 
   await page.route('**/api/admin/orders**', async route => {
     const params = new URL(route.request().url()).searchParams
     const p = Number(params.get('page') || 1)
-    const data = [{ id: p, items: [], status: 'confirmed', payment_status: 'paid', history: [], upi_status: 'paid', total: 12, created_at: '2026-01-01' }]
+    const data = [{ id: p, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01',
+      ...(p === 1 ? { payment_status: 'paid', upi_status: 'paid' } : { payment_status: 'pending', payment_method: 'cash_on_delivery' }) }]
     await route.fulfill({ json: { ok: true, data, total: 2, page: p, limit: 1 } })
   })
   await page.goto('/admin/orders')
   await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByText('Cash on delivery')).toBeVisible()
   await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
   expect(bookings).toEqual([])
   await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()
@@ -489,7 +553,7 @@ test('address edits discard stale coordinates and language changes keep the gues
   expect.soft((await quote).postDataJSON().address).not.toHaveProperty('latitude')
   await page.getByRole('button', { name: 'Switch to Arabic' }).click()
   await expect(page.locator('input[type=email]')).toHaveValue('guest@example.com')
-  await expect(page.getByRole('radio')).toBeChecked()
+  await expect(page.getByRole('radio', { name: /Salmiya/ })).toBeChecked()
 })
 
 test('back navigation restores the catalogue query and modified clicks leave the list open', async ({ page, browserName }) => {

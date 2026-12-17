@@ -18,7 +18,6 @@ interface OrderCardProps {
     onCancel: (id: number) => void
     onMarkPaid: (id: number) => void
     onDispatch: (id: number, branch: string) => void
-    onCancelDelivery: (id: number) => void
     onCheck: (id: number, code: string) => void
     onAbsent: (id: number, reference: string, note: string) => void
   }
@@ -42,8 +41,9 @@ export function OrderCard({
   const [confirmAbsent, setConfirmAbsent] = useState(false)
   const can = (permission: string) => user?.role === 'owner' || user?.permissions?.includes(permission)
   const pack = can('pack_and_book_courier')
+  const cash = order.payment_method === 'cash_on_delivery'
   const { id, status, delivery_status: delivery, delivery_id: courier, payment_status: payment } = order
-  const busy = dispatchLoading === id
+  const busy = dispatchLoading === id || cancellingDelivery === id
   const reference = order.booking_reference ?? `ALB-${id}`
   const closed = !courier || delivery === 'failed' || delivery === 'canceled'
   const next = nextOrderStatus(status)
@@ -62,6 +62,7 @@ export function OrderCard({
         <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm [&_dt]:text-ink-muted [&_dd]:text-base">
           <div><dt>{i18n.t('Fulfilment')}</dt><dd className="text-primary-text">{statusLabel(status)}</dd></div>
           <div><dt>{i18n.t('Payment')}</dt><dd>{statusLabel(payment)}</dd></div>
+          {cash && <div><dt>{i18n.t('Payment method')}</dt><dd>{i18n.t('Cash on delivery')}</dd></div>}
           <div><dt>{i18n.t('Delivery Status')}</dt><dd>{courier === 'reserving' ? i18n.t('Checking booking') : courier ? deliveryLabel(delivery) : i18n.t('Not booked')}</dd></div>
         </dl>
         {payment === 'paid' && ['cancelled', 'placed'].includes(status) && <p className="text-primary-text font-semibold">{i18n.t('Payment received. Review this order for a refund.')}</p>}
@@ -73,7 +74,7 @@ export function OrderCard({
           {address && <p className="text-ink-muted">{formatAddress(address, i18n.t('Blk'), i18n.t('Bldg'))}</p>}
           {order.user_phone && <bdi>{order.user_phone}</bdi>}
         </div>
-        {pack && status === 'confirmed' && payment === 'paid' && order.upi_status !== 'refund_pending' && closed && (
+        {pack && status === 'confirmed' && (payment === 'paid' || (cash && payment === 'pending')) && order.upi_status !== 'refund_pending' && closed && (
           <div className="flex gap-2 items-end flex-wrap">
             <label className="text-sm flex-1 min-w-36">{i18n.t('Pickup')}
               <select value={branch} onChange={e => setBranch(e.target.value)} disabled={busy} className="block w-full min-h-12 mt-1 p-2 rounded-sm border border-border bg-surface-raised">
@@ -82,7 +83,7 @@ export function OrderCard({
               </select>
             </label>
             <Button className="max-w-full disabled:opacity-60" onClick={() => actions.onDispatch(id, branch)} disabled={busy || !branch}>
-              {busy ? i18n.t('Booking courier...') : i18n.t('Packed, book courier')}
+              {dispatchLoading === id ? i18n.t('Booking courier...') : i18n.t('Packed, book courier')}
             </Button>
           </div>
         )}
@@ -119,12 +120,9 @@ export function OrderCard({
               {status === 'delivery_failed' ? i18n.t('Return to confirmed') : status === 'placed' ? i18n.t('Confirm') : statusLabel(next)}
             </Button>
           )}
-          {can('cancel_orders') && ['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && closed && (
-            <Button onClick={() => actions.onCancel(id)} variant="ghost">{i18n.t('Cancel')}</Button>
-          )}
-          {can('cancel_orders') && courier && courier !== 'reserving' && ['pending', 'dispatched', 'accepted', 'waiting_pack', 'retry_unknown', 'retry_queued'].includes(delivery ?? '') && (
-            <Button onClick={() => actions.onCancelDelivery(id)} variant="ghost" disabled={cancellingDelivery === id}>
-              {cancellingDelivery === id ? i18n.t('Cancelling...') : i18n.t('Cancel Delivery')}
+          {can('cancel_orders') && ['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying' && (
+            <Button onClick={() => actions.onCancel(id)} variant="ghost" disabled={busy || cancellingDelivery !== null}>
+              {cancellingDelivery === id ? i18n.t('Cancelling...') : i18n.t('Cancel')}
             </Button>
           )}
           {can('record_payments_and_refunds') && !order.upi_status && status !== 'cancelled' && payment === 'pending' && (

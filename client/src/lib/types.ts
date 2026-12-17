@@ -94,6 +94,7 @@ export interface Order {
   shipping_address: string | null
   notes: string | null
   payment_status: 'paid' | 'pending' | 'refunded'
+  payment_method: 'online' | 'cash_on_delivery'
   created_at: string
   items: OrderItem[]
   delivery_id?: string

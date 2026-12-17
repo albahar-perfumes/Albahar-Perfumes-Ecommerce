@@ -14,29 +14,19 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Booking reference"
-msgstr "مرجع الحجز"
+#: src/pages/PaymentReturn.tsx
+msgid "Order cancelled"
+msgstr "تم إلغاء الطلب"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Armada confirmed there is no booking"
-msgstr "أكدت أرمادا عدم وجود حجز"
+#: src/pages/PaymentReturn.tsx
+msgid "Checking your order…"
+msgstr "جارٍ التحقق من طلبك…"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "How did Armada confirm this?"
-msgstr "كيف أكدت أرمادا عدم وجود الحجز؟"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Release booking hold"
-msgstr "السماح بالحجز مجددًا"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
-msgstr "هل أكدت أرمادا عدم حجز سائق للمرجع {reference}؟ بعد التأكيد يمكنك حجز سائق جديد."
+#: src/pages/PaymentReturn.tsx
+msgid "Could not confirm your order"
+msgstr "تعذر تأكيد طلبك"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -174,6 +164,41 @@ msgstr "فشل تحميل البيانات"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is unavailable. Please pay online."
+msgstr "الدفع عند الاستلام غير متاح. يرجى الدفع إلكترونيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Your total exceeds the cash limit. Please pay online."
+msgstr "إجمالي طلبك يتجاوز حد الدفع النقدي. يرجى الدفع إلكترونيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Select a Kuwait delivery address to pay in cash."
+msgstr "اختر عنوان توصيل داخل الكويت للدفع نقدًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is only available for verified Kuwait addresses."
+msgstr "الدفع عند الاستلام متاح فقط للعناوين التي تأكدنا من أنها داخل الكويت."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Processing..."
+msgstr "جاري المعالجة..."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Place order"
+msgstr "تأكيد الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Pay"
+msgstr "دفع"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "Invalid coupon"
 msgstr "قسيمة غير صالحة"
 
@@ -236,6 +261,11 @@ msgstr "بوابة الدفع غير متاحة"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Enter a valid delivery phone number."
+msgstr "أدخل رقم هاتف صحيحًا للتوصيل."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "The total changed. Review your cart and delivery fee before paying."
 msgstr "تغيّر المجموع. راجع سلة التسوق ورسوم التوصيل قبل الدفع."
 
@@ -282,6 +312,7 @@ msgstr "الكمية"
 #: src/pages/admin/AdminSettings.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
+#: src/pages/PaymentReturn.tsx
 msgid "Retry"
 msgstr "إعادة المحاولة"
 
@@ -327,14 +358,26 @@ msgid "Any notes for your order?"
 msgstr "هل توجد ملاحظات لطلبك؟"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 #: src/pages/CheckoutPage.tsx
-msgid "Processing..."
-msgstr "جاري المعالجة..."
+msgid "Payment method"
+msgstr "طريقة الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Pay"
-msgstr "دفع"
+msgid "Pay online"
+msgstr "الدفع الإلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery"
+msgstr "الدفع عند الاستلام"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash limit"
+msgstr "حد الدفع النقدي"
 
 #. js-lingui-explicit-id
 #: src/pages/ComplaintsPage.tsx
@@ -657,6 +700,21 @@ msgstr "العودة للرئيسية"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
+msgid "Order confirmed"
+msgstr "تم تأكيد الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Order ID"
+msgstr "رقم الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Pay the driver in cash when your order arrives."
+msgstr "ادفع للمندوب نقدًا عند استلام طلبك."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
 msgid "Payment Successful"
 msgstr "تم الدفع بنجاح"
 
@@ -664,11 +722,6 @@ msgstr "تم الدفع بنجاح"
 #: src/pages/PaymentReturn.tsx
 msgid "Payment Successful!"
 msgstr "تم الدفع بنجاح!"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Order ID"
-msgstr "رقم الطلب"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -1206,7 +1259,6 @@ msgid "Tracking"
 msgstr "التتبع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Cancel this order?"
 msgstr "إلغاء هذا الطلب؟"
@@ -1831,12 +1883,6 @@ msgstr "بنيد القار"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
-msgid "Cancel Delivery"
-msgstr "إلغاء التوصيل"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Could not confirm this booking with Armada."
 msgstr "تعذّر تأكيد الحجز مع أرمادا."
 
@@ -1899,6 +1945,11 @@ msgstr "إنشاء طلب"
 #: src/pages/admin/AdminOrders.tsx
 msgid "No orders found"
 msgstr "لا توجد طلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancel this order and any booked delivery?"
+msgstr "هل تريد إلغاء الطلب وحجز التوصيل إن وجد؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2383,6 +2434,11 @@ msgstr "لم يتأكد الحجز. تحقق من الحجز مع أرمادا �
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Booking reference"
+msgstr "مرجع الحجز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Armada delivery code"
 msgstr "كود توصيل أرمادا"
 
@@ -2390,6 +2446,26 @@ msgstr "كود توصيل أرمادا"
 #: src/pages/admin/OrderCard.tsx
 msgid "Check booking"
 msgstr "تحقق من الحجز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Armada confirmed there is no booking"
+msgstr "أكدت أرمادا عدم وجود حجز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "How did Armada confirm this?"
+msgstr "كيف أكدت أرمادا عدم وجود الحجز؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Release booking hold"
+msgstr "السماح بالحجز مجددًا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
+msgstr "هل أكدت أرمادا عدم حجز سائق للمرجع {reference}؟ بعد التأكيد يمكنك حجز سائق جديد."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2946,6 +3022,12 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Cancel Delivery"
+#~ msgstr "إلغاء التوصيل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { useSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
@@ -31,7 +31,9 @@ function Checkout() {
   const { locale } = useLocale()
   const { settings, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
-  const { items, refreshPrices } = useCart()
+  const { items, refreshPrices, clearCart } = useCart()
+  const navigate = useNavigate()
+  const [cash, setCash] = useState(false)
   const [coupon, setCoupon] = useState('')
   const [applied, setApplied] = useState<{ code: string; discount: number; subtotal: number } | null>(null)
   const couponRequest = useRef(0)
@@ -54,12 +56,11 @@ function Checkout() {
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState('')
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
-  const [quote, setQuote] = useState<{ address: typeof destination; fee: number; is_fallback: boolean } | null>(null)
+  const [quote, setQuote] = useState<({ address: typeof destination } & Awaited<ReturnType<typeof estimateDeliveryFee>>) | null>(null)
   const [quoteError, setQuoteError] = useState<typeof destination>(null)
   const [retry, setRetry] = useState(0)
   const feeFailed = !!destination && quoteError === destination
   const feeLoading = !!destination && quote?.address !== destination && !feeFailed
-  const disabled = paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm
 
   useEffect(() => {
     if (!user?.id) return
@@ -98,7 +99,14 @@ function Checkout() {
   const free = threshold != null && Math.round((subtotal - discount) * 1000) >= Math.round(threshold * 1000)
   const feeIsFallback = !free && quote?.address === destination && quote.is_fallback
   const effectiveFee = free || quote?.address !== destination ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
-  const grandTotal = Math.max(0, subtotal - discount) + effectiveFee
+  const grandTotal = Math.round((Math.max(0, subtotal - discount) + effectiveFee) * 1000) / 1000
+  const limit = settings?.cashOrderLimit
+  const cashReason = limit == null || !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
+    : grandTotal > limit ? i18n.t('Your total exceeds the cash limit. Please pay online.')
+    : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
+    : !quote.kuwait_address ? i18n.t('Cash on delivery is only available for verified Kuwait addresses.') : ''
+  const disabled = paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
+  const submitLabel = paying ? i18n.t('Processing...') : cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
 
   useEffect(() => {
@@ -197,20 +205,24 @@ function Checkout() {
     setPayError('')
     try {
       const result = await initiatePayment({
+        payment_method: cash ? 'cash_on_delivery' : 'online',
         items: items.map((i) => ({
           product_id: i.product.id,
           variant_id: i.variant?.id,
           quantity: i.quantity,
         })),
         coupon_code: couponApplied || undefined,
-        expected_total: Math.round(grandTotal * 1000) / 1000,
+        expected_total: grandTotal,
         address_id: user ? (selectedAddress || undefined) : undefined,
         address: guestAddress ?? undefined,
         notes: notes || undefined,
         phone: trimmedPhone || undefined,
         ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
       })
-      if (result.url) {
+      if (result.payment_method === 'cash_on_delivery') {
+        clearCart()
+        navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}&sig=${result.sig}`, { replace: true })
+      } else if (result.url) {
         window.location.href = result.url
       } else {
         setPayError(i18n.t('Payment gateway unreachable'))
@@ -219,7 +231,14 @@ function Checkout() {
     } catch (e) {
       // Server stock/intake messages are technical: show them localized.
       const raw = e instanceof Error ? e.message : ''
-      if (raw === 'COUPON_INVALID' || raw === 'CHECKOUT_TOTAL_CHANGED') {
+      if (raw === 'CASH_PHONE') {
+        setPhoneError(i18n.t('Enter a valid delivery phone number.'))
+      } else if (raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
+        setQuote(null)
+        setRetry(n => n + 1)
+        reloadSettings()
+        setPayError(raw === 'CASH_LIMIT' ? i18n.t('Your total exceeds the cash limit. Please pay online.') : i18n.t('Cash on delivery is only available for verified Kuwait addresses.'))
+      } else if (raw === 'COUPON_INVALID' || raw === 'CHECKOUT_TOTAL_CHANGED') {
         setApplied(null)
         setQuote(null)
         setRetry(n => n + 1)
@@ -293,7 +312,6 @@ function Checkout() {
         couponError={couponError}
         couponApplied={couponApplied}
       />
-      {payError && <p className="text-destructive text-sm mb-4">{payError}</p>}
 
       {!user && (
         <div className="mb-6 p-4 border border-border rounded-md space-y-3">
@@ -355,6 +373,22 @@ function Checkout() {
         />
       </div>
 
+      <fieldset className="mb-6" disabled={paying}>
+        <legend className="font-semibold mb-1">{i18n.t('Payment method')}</legend>
+        <label className="flex gap-3 min-h-11 items-center cursor-pointer">
+          <input type="radio" name="payment" checked={!cash} onChange={() => { setCash(false); setPayError('') }} />
+          {i18n.t('Pay online')}
+        </label>
+        <label className="flex gap-3 min-h-11 items-center flex-wrap has-disabled:text-ink-muted has-enabled:cursor-pointer">
+          <input type="radio" name="payment" checked={cash} disabled={!!cashReason} aria-describedby="cash-info" onChange={() => { setCash(true); setPayError('') }} />
+          {i18n.t('Cash on delivery')}
+        </label>
+        <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
+          {limit != null && limit > 0 && <p>{i18n.t('Cash limit')}: <bdi>{formatKWD(limit)}</bdi></p>}
+          {cashReason && <p>{cashReason}</p>}
+        </div>
+      </fieldset>
+      {payError && <p role="alert" className="text-destructive text-sm mb-4">{payError}</p>}
       <div className="hidden md:block">
         <Button
           type="button"
@@ -362,7 +396,7 @@ function Checkout() {
           onClick={handlePay}
           disabled={disabled}
         >
-          {paying ? i18n.t('Processing...') : i18n.t('Pay')} {formatKWD(grandTotal)}
+          {submitLabel} {formatKWD(grandTotal)}
         </Button>
       </div>
 
@@ -378,7 +412,7 @@ function Checkout() {
             disabled={disabled}
             className="min-h-[48px]"
           >
-            {paying ? i18n.t('Processing...') : i18n.t('Pay')}
+            {submitLabel}
           </Button>
         </div>
       </div>

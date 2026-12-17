@@ -14,29 +14,19 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Booking reference"
-msgstr "Booking reference"
+#: src/pages/PaymentReturn.tsx
+msgid "Order cancelled"
+msgstr "Order cancelled"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Armada confirmed there is no booking"
-msgstr "Armada confirmed there is no booking"
+#: src/pages/PaymentReturn.tsx
+msgid "Checking your order…"
+msgstr "Checking your order…"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "How did Armada confirm this?"
-msgstr "How did Armada confirm this?"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Release booking hold"
-msgstr "Release booking hold"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
-msgstr "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
+#: src/pages/PaymentReturn.tsx
+msgid "Could not confirm your order"
+msgstr "Could not confirm your order"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -174,6 +164,41 @@ msgstr "Failed to load data"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is unavailable. Please pay online."
+msgstr "Cash on delivery is unavailable. Please pay online."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Your total exceeds the cash limit. Please pay online."
+msgstr "Your total exceeds the cash limit. Please pay online."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Select a Kuwait delivery address to pay in cash."
+msgstr "Select a Kuwait delivery address to pay in cash."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is only available for verified Kuwait addresses."
+msgstr "Cash on delivery is only available for verified Kuwait addresses."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Processing..."
+msgstr "Processing..."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Place order"
+msgstr "Place order"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Pay"
+msgstr "Pay"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "Invalid coupon"
 msgstr "Invalid coupon"
 
@@ -236,6 +261,11 @@ msgstr "Payment gateway unreachable"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Enter a valid delivery phone number."
+msgstr "Enter a valid delivery phone number."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "The total changed. Review your cart and delivery fee before paying."
 msgstr "The total changed. Review your cart and delivery fee before paying."
 
@@ -282,6 +312,7 @@ msgstr "Qty"
 #: src/pages/admin/AdminSettings.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
+#: src/pages/PaymentReturn.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -327,14 +358,26 @@ msgid "Any notes for your order?"
 msgstr "Any notes for your order?"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 #: src/pages/CheckoutPage.tsx
-msgid "Processing..."
-msgstr "Processing..."
+msgid "Payment method"
+msgstr "Payment method"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-msgid "Pay"
-msgstr "Pay"
+msgid "Pay online"
+msgstr "Pay online"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery"
+msgstr "Cash on delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash limit"
+msgstr "Cash limit"
 
 #. js-lingui-explicit-id
 #: src/pages/ComplaintsPage.tsx
@@ -657,6 +700,21 @@ msgstr "Go Home"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
+msgid "Order confirmed"
+msgstr "Order confirmed"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Order ID"
+msgstr "Order ID"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Pay the driver in cash when your order arrives."
+msgstr "Pay the driver in cash when your order arrives."
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
 msgid "Payment Successful"
 msgstr "Payment Successful"
 
@@ -664,11 +722,6 @@ msgstr "Payment Successful"
 #: src/pages/PaymentReturn.tsx
 msgid "Payment Successful!"
 msgstr "Payment Successful!"
-
-#. js-lingui-explicit-id
-#: src/pages/PaymentReturn.tsx
-msgid "Order ID"
-msgstr "Order ID"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -1206,7 +1259,6 @@ msgid "Tracking"
 msgstr "Tracking"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Cancel this order?"
 msgstr "Cancel this order?"
@@ -1831,12 +1883,6 @@ msgstr "Bneid Al Qar"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
-msgid "Cancel Delivery"
-msgstr "Cancel Delivery"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Could not confirm this booking with Armada."
 msgstr "Could not confirm this booking with Armada."
 
@@ -1899,6 +1945,11 @@ msgstr "Create Order"
 #: src/pages/admin/AdminOrders.tsx
 msgid "No orders found"
 msgstr "No orders found"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancel this order and any booked delivery?"
+msgstr "Cancel this order and any booked delivery?"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2383,6 +2434,11 @@ msgstr "Booking unconfirmed. Check with Armada before requesting another driver.
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Booking reference"
+msgstr "Booking reference"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Armada delivery code"
 msgstr "Armada delivery code"
 
@@ -2390,6 +2446,26 @@ msgstr "Armada delivery code"
 #: src/pages/admin/OrderCard.tsx
 msgid "Check booking"
 msgstr "Check booking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Armada confirmed there is no booking"
+msgstr "Armada confirmed there is no booking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "How did Armada confirm this?"
+msgstr "How did Armada confirm this?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Release booking hold"
+msgstr "Release booking hold"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
+msgstr "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2946,6 +3022,12 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+#~ msgid "Cancel Delivery"
+#~ msgstr "Cancel Delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx

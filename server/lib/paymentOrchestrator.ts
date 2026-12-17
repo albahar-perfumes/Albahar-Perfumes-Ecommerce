@@ -85,6 +85,14 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
   }
 
   logger.info('Order confirmed via payment', { orderId, trackId, source })
+  notifyConfirmedOrder(orderId)
+}
+
+export function notifyConfirmedOrder(orderId: number) {
+  const db = getDb()
+  const order = db.prepare('SELECT id, user_id, total, shipping_address, payment_method FROM orders WHERE id=?').get(orderId) as {
+    id: number; user_id: number; total: number; shipping_address: string; payment_method: string
+  }
   const orderUser = db.prepare('SELECT name_en, email FROM users WHERE id = ?').get(order.user_id as number) as { name_en: string; email: string } | undefined
   const orderItems = orderItemsFor<{ product_name_en: string; variant_name_en: string | null; quantity: number; unit_price: number }>(db, [orderId])
   const notificationItems = orderItems.map((i) => ({
@@ -94,12 +102,13 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
   }))
   let shippingAddress: string | undefined
   try {
-    const a = JSON.parse(order.shipping_address as string)
+    const a = JSON.parse(order.shipping_address)
     shippingAddress = [a.label, a.area, a.block && `قطعة ${a.block}`, a.street, a.building && `مبنى ${a.building}`,
       a.floor && `الطابق ${a.floor}`, a.apartment && `الشقة ${a.apartment}`, a.city].filter(Boolean).join(', ')
   } catch { /* Legacy orders may lack an address snapshot. */ }
 
   void sendWhatsAppNotification(
-    buildOrderNotification(order as { id: number; total: number }, orderUser, notificationItems, shippingAddress),
+    buildOrderNotification(order, orderUser, notificationItems, shippingAddress,
+      order.payment_method === 'cash_on_delivery' ? 'الدفع عند الاستلام' : undefined),
   )
 }

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
-import { restoreStock } from '../../lib/inventory.js'
+import { cancelOrder } from '../../lib/cancelOrder.js'
 import { changeOrder, historyFor, isFulfilment, isValidTransition } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 
@@ -51,7 +51,7 @@ router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
 })
 
 const changeStatus = requirePermission(req => req.body?.status === 'cancelled' ? 'cancel_orders' : 'pack_and_book_courier')
-router.patch('/orders/:id/status', changeStatus, (req, res) => {
+router.patch('/orders/:id/status', changeStatus, async (req, res) => {
   const db = getDb()
   const { status } = req.body
   if (!isFulfilment(status)) {
@@ -67,7 +67,7 @@ router.patch('/orders/:id/status', changeStatus, (req, res) => {
     res.status(400).json({ ok: false, error: 'Waiting for payment confirmation' })
     return
   }
-  if (existing.delivery_id === 'reserving' || existing.delivery_status === 'retrying' || (status === 'cancelled' && existing.delivery_id && !['canceled', 'failed'].includes(String(existing.delivery_status)))) {
+  if (existing.delivery_id === 'reserving' || existing.delivery_status === 'retrying') {
     res.status(409).json({ ok: false, error: 'Resolve the courier booking before changing this order' })
     return
   }
@@ -76,13 +76,12 @@ router.patch('/orders/:id/status', changeStatus, (req, res) => {
     res.status(400).json({ ok: false, error: `Cannot transition from '${existing.status}' to '${status}'` })
     return
   }
-  db.transaction(() => {
+  if (status === 'cancelled') {
+    const failure = await cancelOrder(existing, req.user!.id)
+    if (failure) return void res.status(failure.status).json({ ok: false, error: failure.error })
+  } else {
     changeOrder(Number(req.params.id), { status }, { staffId: req.user!.id })
-    if (status === 'cancelled') {
-      db.prepare(`UPDATE orders SET upi_status = 'cancelled' WHERE id = ? AND upi_status IN ('pending', 'verifying')`).run(req.params.id)
-      restoreStock(Number(req.params.id))
-    }
-  })()
+  }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   res.json({ ok: true, data: parseOrderShipping(order) })
 })
