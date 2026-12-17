@@ -10,8 +10,8 @@ it('cancels a legacy booking only after verifying its public code', async () => 
   const original = globalThis.fetch
   const app = await createFullTestApp()
   const admin = await app.loginAs('owner')
-  const cancel = () => app.fetch('/api/delivery/cancel', {
-    method: 'POST', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ order_id: 1 }),
+  const cancel = () => app.fetch('/api/admin/orders/1/status', {
+    method: 'PATCH', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ status: 'cancelled' }),
   })
   const legacy = '0123456789abcdef01234567'
   app.db.prepare(`INSERT INTO orders (id, user_id, total, status, upi_status, delivery_id, delivery_status)
@@ -40,6 +40,23 @@ it('cancels a legacy booking only after verifying its public code', async () => 
     globalThis.fetch = original
     app.server.close()
   }
+})
+
+it('does not restock a failed delivery that already left the branch', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close() })
+  const staff = await app.loginAs('staff', ['cancel_orders'])
+  app.db.exec(`INSERT INTO orders (id,user_id,total,status,delivery_id,delivery_status) VALUES (1,1,15,'packed','D1','accepted');
+    INSERT INTO order_items (order_id,product_id,quantity,unit_price) VALUES (1,3,1,15)`)
+  for (const status of ['en_route', 'failed']) {
+    app.armada.deliveries.set('D1', { code: 'D1', status })
+    await app.fetch('/api/delivery/webhook', { method: 'POST', headers: { 'x-armada-webhook-topic': 'order.updated', 'x-armada-webhook-id': `failed-${status}` }, body: JSON.stringify({ code: 'D1', status }) })
+    await new Promise<void>(resolve => setImmediate(resolve))
+  }
+  const result = await app.fetch('/api/admin/orders/1/status', { method: 'PATCH', headers: { Authorization: `Bearer ${staff.token}` }, body: '{"status":"cancelled"}' })
+  assert.equal(result.status, 200)
+  const product = await (await app.fetch('/api/products/3')).json() as { data: { in_stock: boolean } }
+  assert.equal(product.data.in_stock, false)
 })
 
 it('keeps verified completion when acceptance arrives during the provider lookup', async () => {
@@ -86,7 +103,12 @@ it('serializes staff dispatch and blocks cancellation until the courier is resol
   const post = (path: string) => app.fetch(`/api/delivery/${path}`, { method: 'POST', headers, body: JSON.stringify({ order_id: 1, branch_key: 'qurain' }) })
   const cancel = () => app.fetch('/api/admin/orders/1/status', { method: 'PATCH', headers, body: JSON.stringify({ status: 'cancelled' }) })
   app.db.exec(`UPDATE users SET phone = '+96550000000' WHERE id = 1;
-    INSERT INTO orders (id, user_id, address_id, total, status, upi_status, payment_status) VALUES (1, 1, 1, 15, 'confirmed', 'paid', 'paid');`)
+    INSERT INTO orders (id, user_id, address_id, total, status, upi_status, payment_status) VALUES (1, 1, 1, 15, 'confirmed', 'paid', 'paid');
+    INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (1, 3, 1, 15)`)
+  const read = async () => (await (await app.fetch('/api/admin/orders/1', { headers })).json() as {
+    data: { status: string; delivery_status: string; history: { new_value: string; staff_id: number }[] }
+  }).data
+  const inStock = async () => (await (await app.fetch('/api/products/3')).json() as { data: { in_stock: boolean } }).data.in_stock
   const localFetch = globalThis.fetch
   let notify!: () => void
   let release!: () => void
@@ -97,7 +119,11 @@ it('serializes staff dispatch and blocks cancellation until the courier is resol
     const url = new URL(String(input))
     if (url.hostname !== 'api.armadadelivery.com') return localFetch(input, init)
     calls.push(url.pathname)
-    if (url.pathname.endsWith('/cancel')) return Response.json({ status: 'canceled' })
+    if (url.pathname.endsWith('/cancel')) {
+      if (calls.length === 2) return Response.json('Driver already collecting', { status: 409 })
+      if (calls.length === 3) return Response.json({ id: 'unrelated', status: 'canceled' })
+      return Response.json({ code: 'MOCK-1', status: 'canceled' })
+    }
     notify()
     if (calls.length === 1) await held
     return Response.json({ status: 'pending', code: 'MOCK-1' })
@@ -109,10 +135,21 @@ it('serializes staff dispatch and blocks cancellation until the courier is resol
     assert.equal((await cancel()).status, 409)
     release()
     assert.equal((await first).status, 200)
-    assert.equal((await cancel()).status, 409)
-    assert.equal((await post('cancel')).status, 200)
+    const packed = await read()
+    const refused = await cancel()
+    assert.equal(refused.status, 502)
+    assert.match(await refused.text(), /Driver already collecting/)
+    assert.equal((await cancel()).status, 502)
+    assert.deepEqual(await read(), packed)
+    assert.equal(await inStock(), false)
     assert.equal((await cancel()).status, 200)
-    assert.deepEqual(calls, ['/v2/deliveries', '/v2/deliveries/MOCK-1/cancel'])
+    const order = await read()
+    assert.equal(order.status, 'cancelled')
+    assert.equal(order.delivery_status, 'canceled')
+    assert.deepEqual(order.history.map(event => [event.new_value, event.staff_id]), [['cancelled', admin.userId], ['packed', admin.userId]])
+    assert.equal(await inStock(), true)
+    assert.equal((await cancel()).ok, false)
+    assert.deepEqual(calls, ['/v2/deliveries', ...Array(3).fill('/v2/deliveries/MOCK-1/cancel')])
   } finally {
     release()
     globalThis.fetch = original

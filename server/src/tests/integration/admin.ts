@@ -68,9 +68,7 @@ describe('admin', () => {
     assert.equal((await change('packed')).status, 404)
     assert.equal((await change('cancelled')).status, 403)
     assert.equal((await app.fetch('/api/admin/orders/999/pay', { method: 'PATCH', headers })).status, 403)
-    for (const path of ['/api/delivery/cancel', '/api/payment/refund']) {
-      assert.equal((await app.fetch(path, { method: 'POST', headers, body: '{}' })).status, 403)
-    }
+    assert.equal((await app.fetch('/api/payment/refund', { method: 'POST', headers, body: '{}' })).status, 403)
     assert.equal((await app.fetch('/api/delivery/dispatch', { method: 'POST', headers, body: '{}' })).status, 400)
   })
 

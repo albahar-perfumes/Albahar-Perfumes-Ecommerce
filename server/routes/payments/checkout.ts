@@ -8,12 +8,19 @@ import { restoreStock } from '../../lib/inventory.js'
 import { changeOrder } from '../../lib/orderState.js'
 import { estimateFee } from '../../lib/armada.js'
 import { getSettings } from '../../lib/settings.js'
+import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
+import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 
 const router = Router()
 
 router.post('/checkout', async (req, res) => {
   const { items, coupon_code, notes, address_id, guest_email, guest_name } = req.body
   const isGuest = !req.user
+  const method = req.body.payment_method ?? 'online'
+  if (method !== 'cash_on_delivery' && method !== 'online') {
+    return void res.status(400).json({ ok: false, error: 'Invalid payment method' })
+  }
+  const cash = method === 'cash_on_delivery'
 
   const validated = validateOrderItems(items)
   if ('error' in validated) {
@@ -22,16 +29,19 @@ router.post('/checkout', async (req, res) => {
   }
   const sanitizedItems = validated.items
 
-  if (!UPAY_API_KEY) {
+  if (!cash && !UPAY_API_KEY) {
     res.status(500).json({ ok: false, error: 'Payment gateway not configured' })
     return
   }
 
   const address = req.body.address as { street: string; city: string; area: string; block?: string; building?: string; label?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number } | undefined
 
-  if (!address_id && typeof address_id !== 'number' && !address?.street) {
+  if (address_id != null ? isGuest || !Number.isSafeInteger(address_id) || address_id < 1 : !address?.street) {
     res.status(400).json({ ok: false, error: 'Delivery address is required' })
     return
+  }
+  if (cash && !address_id && !isKuwaitAddress({ ...address, city: address?.city || 'Kuwait' })) {
+    return void res.status(400).json({ ok: false, error: 'CASH_ADDRESS' })
   }
 
   const db = getDb()
@@ -92,6 +102,9 @@ router.post('/checkout', async (req, res) => {
   }
   const digits = String(req.body.phone || user.phone || '').replace(/\D/g, '')
   const customerPhone = digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
+  if (cash && !/^\+[1-9]\d{7,14}$/.test(customerPhone)) {
+    return void res.status(400).json({ ok: false, error: 'CASH_PHONE' })
+  }
 
   let actualDeliveryFee: number | null = null
   if (fullAddr) {
@@ -109,12 +122,18 @@ router.post('/checkout', async (req, res) => {
 
   let orderId: number | undefined
   try {
-    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone } })
+    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId,
+      shippingFee: actualDeliveryFee ?? getSettings().deliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
     res.status(400).json({ ok: false, error: msg })
     return
+  }
+
+  if (cash) {
+    notifyConfirmedOrder(orderId)
+    return void res.json({ ok: true, data: { order_id: orderId, payment_method: method, sig: signOrderId(orderId) } })
   }
 
   const paymentReference = randomUUID().replaceAll('-', '')

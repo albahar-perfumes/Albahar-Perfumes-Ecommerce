@@ -1,6 +1,7 @@
 import { getDb } from '../db/index.js'
 import { getSettings } from './settings.js'
 import { startOrder } from './orderState.js'
+import { isKuwaitAddress } from './kuwaitAddressData.js'
 
 interface OrderItemInput {
   product_id: number
@@ -31,7 +32,7 @@ interface CreateOrderParams {
   userId: number
   items: OrderItemInput[]
   couponCode?: string
-  checkout?: { expectedTotal?: number; phone?: string }
+  checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery' }
   notes?: string
   addressId?: number
   shippingFee?: number
@@ -61,12 +62,16 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, staffId } = params
 
   let shippingAddress: string | null = null
+  const method = params.checkout?.method ?? 'online'
+  const cash = method === 'cash_on_delivery'
   if (addressId) {
     const addr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(addressId, userId) as Record<string, unknown> | undefined
+    if (cash && (!addr || !isKuwaitAddress(addr))) throw new Error('CASH_ADDRESS')
     if (addr) {
       shippingAddress = JSON.stringify({ label: addr.label, street: addr.street, city: addr.city, area: addr.area, block: addr.block, building: addr.building, floor: addr.floor, apartment: addr.apartment, latitude: addr.latitude, longitude: addr.longitude, phone: params.checkout?.phone })
     }
   }
+  if (cash && !shippingAddress) throw new Error('CASH_ADDRESS')
 
   const insertOrder = db.prepare(
     'INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
@@ -135,13 +140,14 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     const threshold = params.checkout ? getSettings().freeDeliveryThreshold : null
     const fee = threshold !== null && Math.round((total - discount) * 1000) >= Math.round(threshold * 1000) ? 0 : shippingFee ?? 0
     const grandTotal = Math.round((total - discount + fee) * 1000) / 1000
+    if (cash && (grandTotal <= 0 || grandTotal > getSettings().cashOrderLimit)) throw new Error('CASH_LIMIT')
     if (params.checkout?.expectedTotal !== undefined && params.checkout.expectedTotal !== grandTotal) {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
     }
 
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null)
     const orderId = result.lastInsertRowid as number
-    startOrder(orderId, staffId)
+    startOrder(orderId, staffId, method)
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i]

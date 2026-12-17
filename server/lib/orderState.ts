@@ -31,10 +31,10 @@ function record(id: number, field: 'payment' | 'fulfilment', old: string | null,
 }
 
 // Called inside the stock and order creation transaction.
-export function startOrder(id: number, staffId?: number) {
+export function startOrder(id: number, staffId: number | undefined, method: 'online' | 'cash_on_delivery') {
   const actor = staffId ? { staffId } : 'customer'
-  const initial = staffId ? 'confirmed' : 'placed'
-  getDb().prepare('UPDATE orders SET status = ? WHERE id = ?').run(initial, id)
+  const initial = staffId || method === 'cash_on_delivery' ? 'confirmed' : 'placed'
+  getDb().prepare('UPDATE orders SET status = ?, payment_method = ? WHERE id = ?').run(initial, method, id)
   record(id, 'fulfilment', null, initial, actor)
   record(id, 'payment', null, 'pending', actor)
 }
@@ -73,10 +73,10 @@ export function historyFor(ids: number[]) {
 
 // A cancelled booking releases the order for packing again. This is not a
 // staff-selectable fulfilment move or a failed delivery to the customer.
-export function releaseBooking(id: number, staffId?: number) {
+export function releaseBooking(id: number) {
   const db = getDb()
   const previous = db.prepare("SELECT status FROM orders WHERE id=? AND delivery_status='canceled'").pluck().get(id)
   if (previous !== 'packed' && previous !== 'confirmed' && previous !== 'dispatched') return
   db.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id)
-  record(id, 'fulfilment', previous, 'confirmed', staffId ? { staffId } : 'armada', staffId ? 'staff_cancelled' : 'courier_cancelled')
+  record(id, 'fulfilment', previous, 'confirmed', 'armada', 'courier_cancelled')
 }

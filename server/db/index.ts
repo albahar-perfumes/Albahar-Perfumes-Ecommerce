@@ -459,6 +459,13 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         ALTER TABLE orders ADD COLUMN booking_reference TEXT`)
     },
   },
+  {
+    name: '2026-12-17-cash-orders',
+    run(db) {
+      db.exec(`ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'online'
+        CHECK (payment_method IN ('online','cash_on_delivery'))`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

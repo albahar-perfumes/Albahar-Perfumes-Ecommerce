@@ -52,6 +52,7 @@ export interface CreateDeliveryParams {
   customerName: string
   customerPhone: string
   amount: number
+  paymentType: 'paid' | 'cash'
   reference: string
   address: {
     area?: string
@@ -74,6 +75,16 @@ export interface ArmadaDelivery {
   code: string
 }
 
+async function armadaError(res: Response) {
+  const text = await res.text()
+  let reason: unknown = text
+  try {
+    const data = JSON.parse(text)
+    reason = typeof data === 'string' ? data : data?.message || data?.error
+  } catch { /* Armada also returns plain text. */ }
+  return typeof reason === 'string' && reason.trim() ? reason.slice(0, 500) : `Armada returned ${res.status}`
+}
+
 // On an ambiguous response keep the claim: Armada can book a second driver for the same reference.
 export async function createDelivery(params: CreateDeliveryParams): Promise<ArmadaDelivery | { error: string } | 'unknown'> {
   if (!ARMADA_API_KEY || !ARMADA_API_SECRET) {
@@ -87,7 +98,10 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
     return { error: 'Pickup branch is not configured' }
   }
 
-  const hasKuwaitAddress = params.address.area && params.address.block && params.address.street
+  // A map pin can qualify a cash order even when the district name isn't in
+  // our catalogue. Send that same location rather than geocoding the name.
+  const cashLocation = params.paymentType === 'cash' && params.address.latitude != null && params.address.longitude != null
+  const hasKuwaitAddress = !cashLocation && params.address.area && params.address.block && params.address.street
 
   const destination = hasKuwaitAddress
     ? {
@@ -103,14 +117,14 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
         contact_phone: params.customerPhone,
         latitude: params.address.latitude || 29.3759,
         longitude: params.address.longitude || 47.9774,
-        first_line: [params.address.area, params.address.street].filter(Boolean).join(', '),
+        first_line: [params.address.area, params.address.block, params.address.street, params.address.building].filter(Boolean).join(', '),
       }
 
   const bodyObj: Record<string, unknown> = {
     reference: params.reference,
     payment: {
       amount: params.amount,
-      type: 'paid',
+      type: params.paymentType,
     },
     origin_format: 'branch_format',
     origin: { branch_id: branchId },
@@ -132,13 +146,7 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
     if (!res.ok) {
       console.error(`Armada booking ALB-${params.orderId} returned ${res.status}`)
       if (res.status >= 500 || [408, 409].includes(res.status)) return 'unknown'
-      const text = await res.text()
-      let reason: unknown = text
-      try {
-        const data = JSON.parse(text)
-        reason = typeof data === 'string' ? data : data?.message || data?.error
-      } catch { /* Armada also returns plain text. */ }
-      return { error: typeof reason === 'string' && reason.trim() ? reason.slice(0, 500) : `Armada returned ${res.status}` }
+      return { error: await armadaError(res) }
     }
     const json = await res.json() as Record<string, unknown>
     if (!isDeliveryCode(json.code) || (json.reference && json.reference !== params.reference)) return 'unknown'
@@ -304,16 +312,14 @@ export async function cancelDelivery(deliveryId: string, reason: string): Promis
       headers,
       body: bodyStr,
       signal: AbortSignal.timeout(10000),
+      redirect: 'error',
     })
     if (res.ok) {
       const delivery = await res.json() as { status?: string; code?: string; id?: string }
-      const matches = !delivery.code || delivery.code === deliveryId || delivery.id === deliveryId
+      const matches = delivery.code === deliveryId || (!delivery.code && delivery.id === deliveryId)
       return matches && delivery.status === 'canceled' ? { ok: true } : { ok: false, error: 'Armada did not confirm cancellation' }
     }
-    let error: string | undefined
-    try { const body = await res.json() as Record<string, unknown>; error = (body.message || body.error) as string | undefined } catch {  }
-    console.error(`Armada cancel failed (${res.status}):`, error || res.statusText)
-    return { ok: false, error: error || `Armada returned status ${res.status}` }
+    return { ok: false, error: await armadaError(res) }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Armada cancel request failed' }
   }

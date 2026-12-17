@@ -8,7 +8,7 @@ export function estimateDeliveryFee(
   const body = typeof addressOrId === 'number'
     ? { address_id: addressOrId, branch_key: branchKey }
     : { address: addressOrId, branch_key: branchKey }
-  return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify(body) }, signal)
+  return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean; kuwait_address: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify(body) }, signal)
 }
 
 export function dispatchDelivery(orderId: number, branchKey: string) {
@@ -24,13 +24,6 @@ export function checkDelivery(orderId: number, code: string) {
 
 export function confirmBookingAbsent(orderId: number, reference: string, note: string) {
   return fetchApi<null>('/delivery/confirm-absent', { method: 'POST', body: JSON.stringify({ order_id: orderId, reference, note }) })
-}
-
-export function cancelDeliveryApi(orderId: number, reason: string) {
-  return fetchApi<null>(
-    '/delivery/cancel',
-    { method: 'POST', body: JSON.stringify({ order_id: orderId, reason }) }
-  )
 }
 
 export function getKuwaitAreas() {

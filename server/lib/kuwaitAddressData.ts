@@ -207,3 +207,57 @@ export function getAreaNames(): string[] {
 export function getAreaData(areaName: string): AreaData | undefined {
   return KUWAIT_AREAS.find((a) => a.name.toLowerCase() === areaName.toLowerCase())
 }
+
+// Checkout defaults city to Kuwait, so a manually typed address without a
+// map location also needs a recognisable local area.
+const localAreas = new Set([
+  ...getAreaNames().map(name => name.toLowerCase()),
+  'السالمية', 'حولي', 'سلوى', 'الجابرية', 'بيان', 'مشرف', 'السرة', 'الفيحاء', 'الشامية', 'القادسية', 'الدسمة', 'شرق',
+  'مدينة الكويت', 'الفحيحيل', 'المنقف', 'أبو حليفة', 'الفنطاس', 'المهبولة', 'العارضية', 'الري', 'الفروانية', 'خيطان',
+  'عبدالله المبارك', 'صباح السالم', 'اليرموك', 'الخالدية', 'كيفان', 'المنصورية', 'بنيد القار', 'القرين', 'فهد الأحمد',
+  'jahra', 'الجهراء', 'ahmadi', 'الأحمدي', 'mubarak al kabeer', 'مبارك الكبير', 'khaitan', 'dasman', 'دسمان',
+  'egaila', 'العقيلة', 'dajeej', 'الضجيج', 'nuzha', 'النزهة', 'qurtuba', 'قرطبة', 'rabia', 'الرابية', 'andalus', 'الأندلس',
+  'taima', 'تيماء', 'rihab', 'الرحاب', 'hawalli', 'sabah al ahmad', 'صباح الأحمد',
+  'abdullah al salem', 'عبدالله السالم', 'adailiya', 'العديلية', 'bneid al gar', 'dasmah', 'doha', 'الدوحة',
+  'qibla', 'القبلة', 'mirqab', 'المرقاب', 'rawda', 'الروضة', 'shuwaikh', 'الشويخ', 'shuwaikh industrial', 'الشويخ الصناعية',
+  'sulaibikhat', 'الصليبيخات', 'sulaibiya', 'الصليبية', 'jaber al ahmad', 'جابر الأحمد', 'al jahra', 'al ahmadi',
+  'salam', 'السلام', 'hitteen', 'حطين', 'zahra', 'الزهراء', 'shuhada', 'الشهداء', 'siddiq', 'الصديق', 'rumaithiya', 'الرميثية',
+  'shaab', 'الشعب', 'mishrif', 'anjafa', 'أنجفة', 'mahbula', 'abu halifa', 'ابو حليفة',
+  'sabah al salim', 'adan', 'العدان', 'qusour', 'القصور', 'mubarak al kabir', 'messila', 'المسيلة',
+  'fnaitees', 'الفنيطيس', 'abu fatira', 'أبو فطيرة', 'abu al hasaniya', 'أبو الحصانية', 'al fintas', 'al egaila', 'masayel', 'المسايل',
+  'jleeb al shuyoukh', 'جليب الشيوخ', 'omariya', 'العمرية', 'rabiya', 'ishbiliya', 'إشبيلية', 'riggae', 'الرقعي',
+  'sabah al nasser', 'صباح الناصر', 'firdous', 'الفردوس', 'arifjan', 'عريفجان', 'riqqa', 'الرقة', 'hadiya', 'هدية',
+  'daher', 'الظهر', 'jaber al ali', 'جابر العلي', 'sabahiya', 'الصباحية', 'fahad al ahmed', 'fahahel',
+  'wafra', 'الوفرة', 'khiran', 'الخيران', 'sabah al ahmed', 'failaka', 'فيلكا', 'mutla', 'المطلاع',
+])
+
+// Simplified land borders, with the coastal edge offshore to include coastal
+// neighbourhoods and islands. Source: Natural Earth, Admin 0 Countries 1:10m.
+const kuwaitBoundary = [
+  [48.46, 28.541], [47.668, 28.534], [47.582, 28.632], [47.55, 28.771], [47.495, 28.904],
+  [47.434, 28.995], [46.532, 29.096], [46.712, 29.271], [46.839, 29.426], [46.984, 29.698],
+  [47.145, 30.003], [47.358, 30.092], [47.674, 30.098], [47.948, 29.994], [48.094, 30.029],
+  [48.19, 29.984], [48.194, 29.916], [48.35, 29.71], [48.4, 29.4], [48.2, 29.1], [48.46, 28.68],
+]
+
+function inKuwait(lat: number, lon: number) {
+  let inside = false
+  let [x, y] = kuwaitBoundary[kuwaitBoundary.length - 1]
+  for (const [nextX, nextY] of kuwaitBoundary) {
+    if ((y > lat) !== (nextY > lat) && lon < x + (lat - y) * (nextX - x) / (nextY - y)) inside = !inside
+    x = nextX
+    y = nextY
+  }
+  return inside
+}
+
+export function isKuwaitAddress(address: Record<string, unknown>) {
+  const { country, country_code, city, area, latitude, longitude } = address
+  for (const value of [country, country_code]) {
+    if (value != null && (typeof value !== 'string' || !/^(kw|kwt|kuwait|الكويت)$/i.test(value.trim()))) return false
+  }
+  if (typeof city !== 'string' || (!/^(kuwait|الكويت)$/i.test(city.trim()) && !localAreas.has(city.trim().toLowerCase()))) return false
+  if (typeof area !== 'string' || !area.trim()) return false
+  if (latitude == null && longitude == null) return localAreas.has(area.trim().toLowerCase())
+  return typeof latitude === 'number' && typeof longitude === 'number' && inKuwait(latitude, longitude)
+}

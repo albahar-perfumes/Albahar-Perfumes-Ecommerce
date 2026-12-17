@@ -7,7 +7,7 @@ import { changeOrder } from '../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../lib/orders.js'
 
 const router = Router()
-const customerFields = `o.id, o.user_id, o.status, o.payment_status, o.total, o.discount, o.coupon_id,
+const customerFields = `o.id, o.user_id, o.status, o.payment_status, o.payment_method, o.total, o.discount, o.coupon_id,
   o.shipping_fee, o.address_id, o.shipping_address, o.notes, o.created_at, o.delivery_status, o.delivery_tracking_url`
 
 router.get('/', requireAuth, (req, res) => {

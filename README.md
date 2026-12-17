@@ -39,7 +39,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - Product catalog with categories, filters, FTS5 search in both languages
 - Size variants for perfume oils (15/30/60/120/200 ml) with an automatic price ladder and per-size stock ledger
 - Shopping cart with coupon/discount code support
-- Single-page checkout with uPayments hosted gateway
+- Customers can pay online through uPayments or choose cash on delivery for eligible Kuwait orders.
 - Order management with real-time delivery dispatch via Armada (3 Kuwait branches) and live per-order fee estimates
 - Customer accounts — order history, saved addresses
 - Product reviews and ratings
@@ -48,7 +48,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - Blog with public listing and per-post pages (slug-based) plus full admin CRUD
 - Instagram feed integration (admin-managed, locally cached thumbnails)
 - Kuwait address autocomplete at checkout via OpenStreetMap Nominatim (server-side proxy, cached)
-- Owners receive WhatsApp alerts for paid orders and driver assignments.
+- Owners receive WhatsApp alerts for confirmed orders and driver assignments.
 - Contact Us page and Complaints page routing to WhatsApp
 - NDA request form
 - Sentry error monitoring on both client and server (with in-app-browser noise filters)
@@ -270,7 +270,11 @@ npm run dev   # fresh DB will be created and seeded automatically
 
 ### WhatsApp notifications (Kapso)
 
-The store sends each owner the customer name, email, total, products and address after payment. Staff select a pickup branch and choose "Packed, book courier" on the confirmed order. Armada driver assignment triggers a separate WhatsApp alert. Contact form submissions and later delivery updates also send messages through [Kapso](https://kapso.ai).
+The store sends each owner the customer name, email, total, products and address when an online payment succeeds or a customer places a cash order. Staff select a pickup branch and choose "Packed, book courier" on the confirmed order. Armada driver assignment triggers a separate WhatsApp alert. Contact form submissions and later delivery updates also send messages through [Kapso](https://kapso.ai).
+
+The cash limit in Store settings applies to the final total after discounts and delivery. The default is KD 100. A cash order starts with payment pending. Armada collects the total and the store records payment when Armada confirms delivery.
+
+To cancel an order, choose "Cancel" on the order. If a driver is booked, the store cancels the delivery first. If Armada refuses, staff see the reason and the order stays open. Cancellation restores stock only if the order never left the branch.
 
 If booking times out, use "Check booking" with the delivery code in Armada. The server checks the delivery against the current booking reference. A missing code does not clear the hold. If Armada confirms that it created no delivery for that reference, record the confirmation under "Armada confirmed there is no booking" and release the hold. For a failed delivery, return the order to Confirmed and book a new courier.
 
@@ -393,7 +397,8 @@ All API responses follow this shape:
 | GET    | `/api/addresses`         | Customer | Saved addresses                    |
 | GET    | `/api/reviews`           | None     | Product reviews                    |
 | POST   | `/api/coupons/validate`  | None     | Validate a discount code           |
-| POST   | `/api/checkout`          | Customer | Create order + payment URL         |
+| POST   | `/api/checkout`          | Guest or customer | Start online payment or confirm a cash order |
+| PATCH  | `/api/admin/orders/:id/status` | Staff | Change fulfilment or cancel the order and its delivery |
 | GET    | `/api/payment/return`    | None     | uPayments redirect handler         |
 | GET    | `/api/payment/status`    | Signed   | Payment status poll (return page)  |
 | GET    | `/api/payment/order-items` | Signed | Order items for post-payment review popup |

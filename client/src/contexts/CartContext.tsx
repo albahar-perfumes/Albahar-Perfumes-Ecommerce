@@ -12,7 +12,7 @@ interface CartContextValue {
   addItem: (product: Product, variant?: Variant, quantity?: number) => void
   updateQuantity: (productId: number, variantId: number | undefined, quantity: number) => void
   removeItem: (productId: number, variantId?: number) => void
-  clearCart: () => void
+  clearCart: (submitted?: CartItem[]) => void
   refreshPrices: () => Promise<void>
 }
 
@@ -71,8 +71,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [setItems]
   )
 
-  const clearCart = useCallback(() => {
-    setItems([])
+  const clearCart = useCallback((submitted?: CartItem[]) => {
+    // Every cart edit replaces the array. A late checkout must not clear a newer cart.
+    setItems(current => submitted && current !== submitted ? current : [])
   }, [setItems])
 
   const total = useMemo(() => cartTotal(items), [items])

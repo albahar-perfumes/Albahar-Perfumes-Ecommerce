@@ -1,5 +1,5 @@
 import { fetchApi } from './core'
-import type { Review, Coupon } from '../types'
+import type { Review, Coupon, Order } from '../types'
 
 export function getReviews(productId?: number, signal?: AbortSignal) {
   const qs = productId ? `?product_id=${productId}` : ''
@@ -13,6 +13,7 @@ export function validateCoupon(code: string, cartTotal?: number) {
 }
 
 export function initiatePayment(data: {
+  payment_method?: Order['payment_method']
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>
   coupon_code?: string
   expected_total?: number
@@ -23,12 +24,13 @@ export function initiatePayment(data: {
   guest_name?: string
   phone?: string
 }) {
-  return fetchApi<{ url: string | null; order_id: number }>('/checkout', { method: 'POST', body: JSON.stringify(data) })
+  return fetchApi<{ url: string | null; order_id: number; payment_method?: 'online' } |
+    { order_id: number; payment_method: 'cash_on_delivery'; sig: string }>('/checkout', { method: 'POST', body: JSON.stringify(data) })
 }
 
 export function getPaymentStatus(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
-  return fetchApi<{ status: 'success' | 'pending' | 'cancelled' | 'review' }>(`/payment/status?${params}`)
+  return fetchApi<{ status: 'success' | 'pending' | 'cancelled' | 'review' | 'cash_on_delivery' | 'cash_paid' }>(`/payment/status?${params}`)
 }
 
 export function createReview(data: { product_id: number; rating: number; comment?: string }) {
