@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAdmin } from '../middleware/auth.js'
-import { cancelDelivery, retryDelivery, getBranches, getDelivery, estimateFee, fallbackDeliveryFee } from '../lib/armada.js'
+import { cancelDelivery, retryDelivery, getBranches, getDelivery, getWallet, estimateFee, fallbackDeliveryFee } from '../lib/armada.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
 import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
@@ -40,7 +40,7 @@ function verifiedCode(live: Record<string, unknown>, stored: string) {
 function reconcileDelivery(order: Record<string, unknown>, code: string, status: string, trackingLink?: string | null) {
   return getDb().prepare(`UPDATE orders SET delivery_id = ?, delivery_status = ?,
     status = COALESCE(?, status), delivery_tracking_url = COALESCE(?, delivery_tracking_url)
-    WHERE id = ? AND delivery_id = ? AND delivery_retry_attempt = ? AND delivery_status = ? AND status = ?`)
+    WHERE id = ? AND delivery_id IS ? AND delivery_retry_attempt = ? AND delivery_status IS ? AND status = ?`)
     .run(code, status, ORDER_STATUS_FOR_DELIVERY[status] ?? null, trackingLink ?? null,
       order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status).changes > 0
 }
@@ -349,69 +349,67 @@ router.post('/delivery/webhook', async (req, res) => {
       res.status(401).json({ error: 'Unauthorized' })
       return
     }
-  } else if (process.env.NODE_ENV === 'production') {
-    console.warn('Armada webhook: ARMADA_WEBHOOK_SECRET not set — accepting all webhooks. Set ARMADA_WEBHOOK_SECRET in .env.')
   }
 
   res.sendStatus(200)
 
-  const topic = req.headers['x-armada-webhook-topic'] as string | undefined
-  const webhookId = req.headers['x-armada-webhook-id'] as string | undefined
-  const body = req.body as Record<string, unknown>
+  const topic = req.get('x-armada-webhook-topic')
+  const id = req.get('x-armada-webhook-id')
+  if (!id || !topic) return
+  const location = topic === 'order.location.updated'
+  const wallet = topic === 'wallet.balance_low'
+  if (!wallet && !location && topic !== 'order.updated' && !topic.startsWith('delivery.')) return
+  const code = req.body?.code
+  if (!wallet && (typeof code !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(code) || code === 'reserving')) return
 
-  if (!webhookId) {
-    console.warn(`Armada webhook ${topic ?? '(no topic)'} ignored: missing x-armada-webhook-id header`)
-    return
-  }
-  if (processedWebhooks.has(webhookId)) return
-  processedWebhooks.add(webhookId)
-
-  if (processedWebhooks.size > 10000) {
-    const entries = [...processedWebhooks]
-    for (let i = 0; i < 500; i++) processedWebhooks.delete(entries[i])
-  }
-
-  if (topic === 'wallet.balance_low') {
-    const balance = Number(body.balance)
-    const threshold = Number(body.warning_balance_level ?? body.warningBalanceLevel)
-    if (!Number.isNaN(balance) && !Number.isNaN(threshold)) {
-      void sendWhatsAppNotification(
-        `⚠️ رصيد حساب أرمادا منخفض: ${balance.toFixed(3)} KWD (الحد الأدنى ${threshold.toFixed(3)} KWD)`
-      )
+  // Location notifications may reuse an ID. Failed lookups must remain retryable.
+  const key = `${topic}:${id}`
+  if (!location) {
+    if (processedWebhooks.has(key)) return
+    processedWebhooks.add(key)
+    if (processedWebhooks.size > 10000) {
+      for (const old of [...processedWebhooks].slice(0, 500)) processedWebhooks.delete(old)
     }
-    return
   }
+  try {
+    if (wallet) {
+      const current = await getWallet()
+      if (!current) throw new Error('Wallet lookup failed')
+      const { balance, threshold, currency } = current
+      if (threshold !== null && balance < threshold) {
+        await sendWhatsAppNotification(`⚠️ رصيد حساب أرمادا منخفض: ${balance.toFixed(3)} ${currency} (الحد الأدنى ${threshold.toFixed(3)} ${currency})`)
+      }
+      return
+    }
+    const reported = req.body?.status ?? (topic.startsWith('delivery.') ? topic.slice(9) : undefined)
+    await verifyDelivery(code, reported)
+  } catch (error) {
+    processedWebhooks.delete(key)
+    console.warn('Armada webhook verification failed', { topic, reason: error instanceof Error ? error.message : 'Unknown error' })
+  }
+})
 
-  // Older orders may have stored the internal id instead of the delivery code.
-  const code = typeof body.code === 'string' ? body.code : undefined
-  const armadaId = typeof body.id === 'string' ? body.id : undefined
-  const reference = typeof body.reference === 'string' ? body.reference : undefined
-  const logPrefix = `Armada webhook ${topic ?? '(no topic)'} code=${code ?? '-'} id=${armadaId ?? '-'} ref=${reference ?? '-'} status=${String(body.status ?? '-')}`
-
+async function verifyDelivery(code: string, reported: unknown) {
   const db = getDb()
-  let order = (code || armadaId)
-    ? db.prepare('SELECT * FROM orders WHERE delivery_id IN (?, ?)').get(code ?? null, armadaId ?? null) as Record<string, unknown> | undefined
-    : undefined
-
-  const refOrderId = reference?.match(/^ALB-(\d+)$/)?.[1]
-  if (!order && refOrderId) {
-    order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(refOrderId)) as Record<string, unknown> | undefined
-    if (order?.delivery_id && order.delivery_id !== 'reserving') return
+  let order = db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(code) as Record<string, unknown> | undefined
+  const source = await getDelivery(code)
+  if (!source || source.code !== code || typeof source.status !== 'string' || !source.status) {
+    throw new Error('Delivery lookup failed or returned a different delivery')
   }
-
+  const newDeliveryStatus = source.status
+  if (reported !== undefined && reported !== newDeliveryStatus) return
+  // A callback reference alone cannot associate a delivery with an order.
+  // The create response may have recorded the code while the GET was in flight.
   if (!order) {
-    console.warn(`${logPrefix} → no matching order (content-type=${req.headers['content-type'] ?? '-'})`)
-    return
+    const legacy = typeof source.id === 'string' && /^[a-f0-9]{24}$/i.test(source.id) ? source.id : null
+    order = db.prepare('SELECT * FROM orders WHERE delivery_id IN (?, ?)').get(code, legacy) as Record<string, unknown> | undefined
+    const reference = typeof source.reference === 'string' && source.reference.match(/^ALB-(\d+)$/)
+    if (!order && reference) {
+      order = db.prepare("SELECT * FROM orders WHERE id = ? AND delivery_id = 'reserving' AND status = 'confirmed' AND upi_status = 'paid'")
+        .get(Number(reference[1])) as Record<string, unknown> | undefined
+    }
   }
-  console.warn(`${logPrefix} → order ${order.id}`)
-
-  // Armada sends both `delivery.<status>` topics (per docs) and `order.updated`
-  // (seen from the dashboard test), so the payload status wins and the topic
-  // suffix is only a fallback.
-  let newDeliveryStatus = typeof body.status === 'string' && body.status
-    ? body.status
-    : topic?.startsWith('delivery.') ? topic.slice('delivery.'.length) : undefined
-  if (!newDeliveryStatus) return
+  if (!order || (source.reference && source.reference !== `ALB-${order.id}`)) return
   const current = String(order.delivery_status || '')
   if (['cancelled', 'delivered', 'expired'].includes(String(order.status))) return
   if (current === 'completed' && newDeliveryStatus === 'completed') {
@@ -420,52 +418,23 @@ router.post('/delivery/webhook', async (req, res) => {
   }
   if (TERMINAL.includes(current)) return
   const unresolved = ['retrying', 'retry_unknown', 'retry_queued'].includes(current)
-  let verified: string | null = null
-  let source = body
-  if (Number(order.delivery_retry_attempt) > 0 && (unresolved || ['failed', 'canceled'].includes(newDeliveryStatus))) {
-    // All attempts share a code. An old callback cannot establish progress for
-    // a new attempt, and the old failure can still be visible just after retry.
-    const stored = String(order.delivery_id)
-    const live = await getDelivery(code || stored)
-    if (!live || typeof live.status !== 'string' || !live.status) {
-      // Permit redelivery of the same event after a transient read failure.
-      processedWebhooks.delete(webhookId)
-      console.warn('Armada delivery lookup failed', { orderId: order.id })
-      return
-    }
-    verified = verifiedCode(live, stored)
-    if (!verified || (code && verified !== code)) return
-    if (unresolved && live.status === 'failed') return
-    if (unresolved && !DELIVERY_STEPS.includes(live.status) && live.status !== 'canceled') return
-    if (!unresolved && live.status !== newDeliveryStatus) return
-    newDeliveryStatus = live.status
-    source = live
-  }
+  if (unresolved && !DELIVERY_STEPS.includes(newDeliveryStatus) && newDeliveryStatus !== 'canceled') return
   const step = DELIVERY_STEPS.indexOf(newDeliveryStatus)
   if (step >= 0 && step < currentStep(order)) return
-  const newOrderStatus = ORDER_STATUS_FOR_DELIVERY[newDeliveryStatus]
 
   const logistics = source.logistics as { tracking_url?: string } | undefined
   const link = logistics?.tracking_url || source.trackingLink
   const trackingLink = typeof link === 'string' && link ? link : null
-  if (verified) {
-    if (!reconcileDelivery(order, verified, newDeliveryStatus, trackingLink)) {
-      // A concurrent lookup may have saved an earlier step of this same trip.
-      // Only replay forward progress, never a failure or cancellation.
-      if (step < 0) return
-      const latest = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id) as Record<string, unknown> | undefined
-      if (!latest || latest.delivery_retry_attempt !== order.delivery_retry_attempt ||
-          (latest.delivery_id !== verified && latest.delivery_id !== order.delivery_id) ||
-          !['confirmed', 'processing', 'shipped'].includes(String(latest.status)) ||
-          TERMINAL.includes(String(latest.delivery_status)) || step <= currentStep(latest)) return
-      if (!reconcileDelivery(latest, verified, newDeliveryStatus, trackingLink)) return
-      order = latest
-    }
-  } else {
-    const stored = !order.delivery_id || order.delivery_id === 'reserving' ? code ?? armadaId ?? order.delivery_id : order.delivery_id
-    db.prepare(`UPDATE orders SET delivery_id = ?, delivery_status = ?, status = COALESCE(?, status),
-      delivery_tracking_url = COALESCE(?, delivery_tracking_url) WHERE id = ?`)
-      .run(stored, newDeliveryStatus, newOrderStatus ?? null, trackingLink, order.id)
+  if (!reconcileDelivery(order, code, newDeliveryStatus, trackingLink)) {
+    // Only replay forward progress on the same attempt after a concurrent update.
+    if (step < 0) return
+    const latest = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id) as Record<string, unknown> | undefined
+    if (!latest || latest.delivery_retry_attempt !== order.delivery_retry_attempt ||
+        (latest.delivery_id !== code && latest.delivery_id !== order.delivery_id) ||
+        !['confirmed', 'processing', 'shipped'].includes(String(latest.status)) ||
+        TERMINAL.includes(String(latest.delivery_status)) || step <= currentStep(latest)) return
+    if (!reconcileDelivery(latest, code, newDeliveryStatus, trackingLink)) return
+    order = latest
   }
 
   // Only notify on an actual change, so one transition reported under both
@@ -484,6 +453,6 @@ router.post('/delivery/webhook', async (req, res) => {
   if (newDeliveryStatus === 'failed') {
     void sendWhatsAppNotification(`⚠️ تعذر توصيل الطلب #${order.id} — يرجى المراجعة في لوحة التحكم`)
   }
-})
+}
 
 export default router

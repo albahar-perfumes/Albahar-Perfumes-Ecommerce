@@ -1,86 +1,109 @@
-import { describe, it, before, beforeEach, after } from 'node:test'
-import assert from 'node:assert'
-import express from 'express'
-import { createServer, type Server } from 'node:http'
-import Database from 'better-sqlite3'
-import { setTestDb } from '../../db/index.js'
-import deliveryRoutes from '../../routes/delivery.js'
+import { after, before, beforeEach, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { createFullTestApp, type TestApp } from './helpers.js'
 
-// Keep WhatsApp side effects inert.
-for (const key of ['KAPSO_API_KEY', 'KAPSO_PHONE_NUMBER_ID', 'WHATSAPP_NOTIFY_NUMBER', 'ARMADA_WEBHOOK_SECRET']) {
-  delete process.env[key]
-}
+let app: TestApp
+let sequence = 0
+before(async () => {
+  process.env.KAPSO_API_KEY = 'test-only'
+  process.env.KAPSO_PHONE_NUMBER_ID = 'fixture'
+  process.env.WHATSAPP_NOTIFY_NUMBER = '96500000000'
+  app = await createFullTestApp()
+})
+after(() => app.server.close())
+beforeEach(() => {
+  delete process.env.ARMADA_WEBHOOK_SECRET
+  app.armada.deliveries.clear()
+  app.armada.reads.length = app.armada.alerts.length = 0
+  app.armada.unavailable = false
+  app.armada.hold = undefined
+  app.db.exec(`DELETE FROM orders;
+    INSERT INTO orders (id,user_id,total,status,upi_status,delivery_id,delivery_status) VALUES
+    (18,1,12,'confirmed','paid','D18','pending'),(19,1,12,'confirmed','paid',NULL,NULL)`)
+})
 
-const db = new Database(':memory:')
-let server: Server
-let port: number
-let webhookSeq = 0
-
-// Posts an Armada-shaped webhook (headers + payload per docs.armadadelivery.com/v2/webhooks).
-async function postWebhook(topic: string, body: Record<string, unknown>) {
-  const res = await fetch(`http://127.0.0.1:${port}/api/delivery/webhook`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-armada-webhook-topic': topic, 'x-armada-webhook-id': `wh_${++webhookSeq}` },
+async function post(body: Record<string, unknown>, topic = 'order.updated', id = `wh_${++sequence}`, secret = '') {
+  const res = await app.fetch('/api/delivery/webhook', {
+    method: 'POST', headers: { 'x-armada-webhook-topic': topic, 'x-armada-webhook-id': id, 'x-armada-webhook-secret': secret },
     body: JSON.stringify(body),
   })
-  assert.strictEqual(res.status, 200)
+  await new Promise<void>(resolve => setImmediate(resolve))
+  return res.status
 }
 
-function order(id: number) {
-  return db.prepare('SELECT status, delivery_id, delivery_status, delivery_tracking_url FROM orders WHERE id = ?').get(id)
+function order(id = 18) {
+  return app.db.prepare('SELECT status, delivery_id, delivery_status, delivery_tracking_url FROM orders WHERE id = ?').get(id)
 }
 
-before(async () => {
-  db.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, delivery_id TEXT, delivery_status TEXT, delivery_tracking_url TEXT)`)
-  setTestDb(db)
-  const app = express()
-  app.use(express.json())
-  app.use('/api', deliveryRoutes)
-  server = createServer(app)
-  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
-  port = (server.address() as { port: number }).port
+it('acknowledges before the signed read finishes, then applies only verified tracking and status', { timeout: 6000 }, async () => {
+  let release!: () => void
+  app.armada.hold = new Promise<void>(resolve => { release = resolve })
+  app.armada.deliveries.set('D18', { code: 'D18', status: 'accepted', logistics: { tracking_url: 'https://track.example/D18' } })
+  const original = order()
+  try {
+    assert.equal(await post({ code: 'D18', status: 'accepted', trackingLink: 'https://wrong.example' }), 200)
+    assert.deepEqual(order(), original)
+  } finally { release() }
+  await new Promise<void>(resolve => setImmediate(resolve))
+  assert.deepEqual(app.armada.reads, ['/v2/deliveries/D18'])
+  assert.deepEqual(order(), { status: 'processing', delivery_id: 'D18', delivery_status: 'accepted', delivery_tracking_url: 'https://track.example/D18' })
 })
 
-beforeEach(() => {
-  db.exec(`DELETE FROM orders;
-    INSERT INTO orders VALUES (18, 'confirmed', '8415615A15', 'pending', 'https://track/old');
-    INSERT INTO orders VALUES (19, 'confirmed', NULL, NULL, NULL);`)
+it('ignores a conflicting report and cannot attach another delivery by callback reference', async () => {
+  const original = [order(), order(19)]
+  app.armada.deliveries.set('D18', { code: 'D18', status: 'accepted' })
+  await post({ code: 'D18', status: 'completed' })
+  app.armada.deliveries.set('OTHER', { code: 'OTHER', status: 'completed' })
+  await post({ code: 'OTHER', reference: 'ALB-19', status: 'completed' })
+  app.armada.deliveries.set('D18', { code: 'OTHER', status: 'completed' })
+  await post({ code: 'D18', status: 'completed' })
+  assert.deepEqual([order(), order(19)], original)
+  assert.equal(app.armada.alerts.length, 0)
 })
 
-after(() => {
-  server.close()
-  db.close()
+it('leaves the order alone on failure, allows redelivery, and never regresses completion', async () => {
+  const original = order()
+  app.armada.unavailable = true
+  const event = () => post({ code: 'D18' }, 'delivery.completed', 'wh_recover')
+  await event()
+  assert.deepEqual(order(), original)
+  app.armada.unavailable = false
+  app.armada.deliveries.set('D18', { code: 'D18', status: 'completed' })
+  await event()
+  await event()
+  app.armada.deliveries.set('D18', { code: 'D18', status: 'accepted' })
+  await post({ code: 'D18', status: 'accepted' })
+  assert.deepEqual(order(), { status: 'delivered', delivery_id: 'D18', delivery_status: 'completed', delivery_tracking_url: null })
+  assert.equal(app.armada.alerts.length, 1)
 })
 
-describe('POST /delivery/webhook', () => {
-  it('ignores delayed events and obsolete delivery codes after completion', async () => {
-    await postWebhook('delivery.completed', { code: '8415615A15' })
-    await postWebhook('delivery.accepted', { code: '8415615A15', trackingLink: 'https://track/stale' })
-    await postWebhook('delivery.pending', { code: 'OLD', reference: 'ALB-18' })
-    assert.deepStrictEqual(order(18), { status: 'delivered', delivery_id: '8415615A15', delivery_status: 'completed', delivery_tracking_url: 'https://track/old' })
-  })
+it('requires the optional secret and sends low balance only from the signed wallet response', async () => {
+  process.env.ARMADA_WEBHOOK_SECRET = 'fixture'
+  const body = { balance: 0, warning_balance_level: 100 }
+  assert.equal(await post(body, 'wallet.balance_low'), 401)
+  assert.equal(app.armada.reads.length, 0)
+  const send = () => post(body, 'wallet.balance_low', `wh_${++sequence}`, 'fixture')
+  await send()
+  assert.equal(app.armada.alerts.length, 0)
+  app.armada.wallet.balance = 1.234
+  app.armada.unavailable = true
+  await send()
+  assert.equal(app.armada.alerts.length, 0)
+  app.armada.unavailable = false
+  await send()
+  assert.deepEqual(app.armada.reads, Array(3).fill('/v2/wallet'))
+  assert.equal(app.armada.alerts.length, 1)
+  assert.match(app.armada.alerts[0], /1\.234 KWD.*5\.000 KWD/)
+})
 
-  it('matches the stored delivery code (payload id is Armada-internal) and keeps the code', async () => {
-    await postWebhook('delivery.completed', { id: '670f2a4e1f6b3c0012abcd12', code: '8415615A15', reference: 'ALB-18', status: 'completed' })
-
-    assert.deepStrictEqual(order(18), { status: 'delivered', delivery_id: '8415615A15', delivery_status: 'completed', delivery_tracking_url: 'https://track/old' })
-  })
-
-  it('falls back to the ALB-<orderId> reference and stores the code and tracking link', async () => {
-    await postWebhook('delivery.en_route', { id: '670f2a4e1f6b3c0012abcd13', code: 'NEWCODE', reference: 'ALB-19', trackingLink: 'https://track/new' })
-
-    assert.deepStrictEqual(order(19), { status: 'shipped', delivery_id: 'NEWCODE', delivery_status: 'en_route', delivery_tracking_url: 'https://track/new' })
-  })
-
-  it('reads the status from the payload for order.updated webhooks (dashboard test shape)', async () => {
-    await postWebhook('order.updated', { code: '8415615A15', status: 'completed' })
-
-    assert.deepStrictEqual(order(18), { status: 'delivered', delivery_id: '8415615A15', delivery_status: 'completed', delivery_tracking_url: 'https://track/old' })
-  })
-
-  it('ignores deliveries that match no order', async () => {
-    await postWebhook('delivery.completed', { id: '670f2a4e1f6b3c0012abcd14', code: 'UNKNOWN', reference: 'order-100245' })
-
-    assert.deepStrictEqual(order(18), { status: 'confirmed', delivery_id: '8415615A15', delivery_status: 'pending', delivery_tracking_url: 'https://track/old' })
-  })
+it('verifies repeated location IDs separately and rejects an earlier retry failure', async () => {
+  app.db.exec("UPDATE orders SET delivery_status='retry_unknown', delivery_retry_attempt=1 WHERE id=18")
+  const send = (status: string) => post({ code: 'D18', status }, 'order.location.updated', 'wh_location')
+  app.armada.deliveries.set('D18', { code: 'D18', status: 'failed' })
+  const original = order()
+  await send('pending')
+  assert.deepEqual(order(), original)
+  app.armada.deliveries.set('D18', { code: 'D18', status: 'en_route' })
+  await send('en_route')
+  assert.deepEqual(order(), { status: 'shipped', delivery_id: 'D18', delivery_status: 'en_route', delivery_tracking_url: null })
 })

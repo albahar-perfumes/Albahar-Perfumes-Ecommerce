@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http'
+import { createHmac } from 'node:crypto'
 import Database from 'better-sqlite3'
 import express from 'express'
 import { initializeDb, setTestDb } from '../../db/index.js'
@@ -11,6 +12,7 @@ export type TestApp = {
   app: express.Express
   server: Server
   port: number
+  armada: ReturnType<typeof setupGlobalMock>
   fetch: (path: string, init?: RequestInit) => Promise<Response>
   loginAs: (role: 'customer' | 'admin') => Promise<{ token: string; userId: number }>
 }
@@ -21,10 +23,35 @@ export function getLastUpayChargeBody(): Record<string, unknown> | null { return
 
 // The sandbox returns a payment link containing the session id.
 function setupGlobalMock() {
+  const armada = {
+    deliveries: new Map<string, Record<string, unknown>>(),
+    wallet: { balance: 10, warning_balance_level: 5, currency: 'KWD' },
+    reads: [] as string[],
+    alerts: [] as string[],
+    hold: undefined as Promise<void> | undefined,
+    unavailable: false,
+  }
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (urlStr.startsWith('https://api.armadadelivery.com/')) return Response.json({ error: 'offline' }, { status: 503 })
+    if (urlStr.startsWith('https://api.kapso.ai/')) {
+      armada.alerts.push(JSON.parse(String(init?.body)).text?.body)
+      return Response.json({ messages: [{ id: 'fixture' }] })
+    }
+    if (urlStr.startsWith('https://api.armadadelivery.com/')) {
+      const path = new URL(urlStr).pathname
+      if (init?.method !== 'GET') return Response.json({ error: 'offline' }, { status: 503 })
+      const headers = new Headers(init.headers)
+      const timestamp = headers.get('x-armada-timestamp')
+      const expected = createHmac('sha256', 'test-armada-secret').update(`${timestamp}.GET.${path}.`).digest('hex')
+      if (!timestamp || headers.get('Authorization') !== 'Key test-armada-key' || headers.get('x-armada-signature') !== expected) return new Response(null, { status: 401 })
+      armada.reads.push(path)
+      await armada.hold
+      if (armada.unavailable) return new Response(null, { status: 503 })
+      if (path === '/v2/wallet') return Response.json(armada.wallet)
+      const delivery = armada.deliveries.get(path.slice('/v2/deliveries/'.length))
+      return delivery ? Response.json(delivery) : new Response(null, { status: 404 })
+    }
     if (urlStr.includes('upayments.com')) {
       if (urlStr.includes('/get-payment-status')) {
         paymentFake.reads++
@@ -42,6 +69,7 @@ function setupGlobalMock() {
     }
     return originalFetch(input, init)
   }
+  return armada
 }
 
 // Builds the test database through the production schema and migrations, so
@@ -121,7 +149,9 @@ export async function createFullTestApp(): Promise<TestApp> {
   process.env.UPAYMENTS_SECRET = 'test-secret'
   process.env.ALLOWED_ORIGIN = 'http://localhost:9999'
 
-  setupGlobalMock()
+  process.env.ARMADA_API_KEY = 'test-armada-key'
+  process.env.ARMADA_API_SECRET = 'test-armada-secret'
+  const armada = setupGlobalMock()
 
   const db = createTestDb()
   seedBasicTestData(db)
@@ -220,5 +250,5 @@ export async function createFullTestApp(): Promise<TestApp> {
     return { token: json.data.token, userId: json.data.user.id }
   }
 
-  return { db, app, server, port, fetch: customFetch, loginAs }
+  return { db, app, server, port, armada, fetch: customFetch, loginAs }
 }

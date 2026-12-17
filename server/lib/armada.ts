@@ -337,19 +337,36 @@ export async function retryDelivery(deliveryId: string): Promise<{ ok: true } | 
   }
 }
 
-export async function getDelivery(deliveryId: string): Promise<Record<string, unknown> | null> {
-  const path = `/v2/deliveries/${deliveryId}`
+async function signedRead(path: string): Promise<Record<string, unknown> | null> {
+  if (!ARMADA_API_KEY || !ARMADA_API_SECRET) return null
   const headers = armadaHeaders('GET', path)
 
   try {
     const res = await fetch(`${ARMADA_BASE}${path}`, {
       method: 'GET',
+      redirect: 'error',
       headers,
       signal: AbortSignal.timeout(10000),
     })
     if (!res.ok) return null
-    return await res.json() as Record<string, unknown>
+    const data = await res.json()
+    return data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null
   } catch {
     return null
   }
+}
+
+export function getDelivery(deliveryId: string) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(deliveryId)) return Promise.resolve(null)
+  return signedRead(`/v2/deliveries/${deliveryId}`)
+}
+
+export async function getWallet() {
+  const wallet = await signedRead('/v2/wallet')
+  if (!wallet) return null
+  const { balance, warning_balance_level: threshold, currency } = wallet
+  if (typeof balance !== 'number' || !Number.isFinite(balance) ||
+      (threshold !== null && (typeof threshold !== 'number' || !Number.isFinite(threshold))) ||
+      typeof currency !== 'string' || !currency) return null
+  return { balance, threshold, currency }
 }
