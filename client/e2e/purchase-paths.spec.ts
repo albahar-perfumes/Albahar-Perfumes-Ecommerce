@@ -275,7 +275,9 @@ test('a double-click submits one manual order with the selected size', async ({ 
   await page.goto('/admin/orders')
   await page.getByRole('button', { name: 'Wholesale Order' }).click()
   await page.getByRole('combobox', { name: /wholesale customer/i }).selectOption('2')
-  await page.getByRole('combobox', { name: 'Product 1' }).selectOption('3')
+  const product = page.getByRole('combobox', { name: 'Product 1' })
+  await product.selectOption('3')
+  expect(await product.evaluate(el => el.clientWidth)).toBeGreaterThan(100)
   await page.getByRole('combobox', { name: 'Size 1' }).selectOption('5')
   const save = page.getByRole('button', { name: 'Create Order' })
   try {

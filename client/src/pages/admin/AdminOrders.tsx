@@ -221,8 +221,8 @@ export function AdminOrders() {
           <div className="space-y-2">
             {draftItems.map((item, idx) => (
               <div key={idx} className="space-y-2">
-                <div className="flex gap-2">
-                  <select aria-label={i18n.t('Product {line}', { line: idx + 1 })} value={item.product_id} onChange={(e) => selectDraftProduct(idx, e.target.value)} className="min-w-0 px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-1">
+                <div className="flex flex-wrap gap-2">
+                  <select aria-label={i18n.t('Product {line}', { line: idx + 1 })} value={item.product_id} onChange={(e) => selectDraftProduct(idx, e.target.value)} className="min-w-0 px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-[1_1_10rem]">
                     <option value="">{i18n.t('Select product...')}</option>
                     {products.map((p) => <option key={p.id} value={p.id}>{p.name_en} {p.wholesale_price != null ? `(${formatKWD(p.wholesale_price)})` : ''}</option>)}
                   </select>
@@ -230,7 +230,7 @@ export function AdminOrders() {
                     const next = [...draftItems]
                     next[idx] = { ...next[idx], quantity: e.target.value }
                     setDraftItems(next)
-                  }} placeholder={i18n.t('Qty')} className="w-20" />
+                  }} placeholder={i18n.t('Qty')} className="min-w-0 max-w-full flex-[0_0_5rem]" />
                 </div>
                 {item.product_id && (variantOptions[Number(item.product_id)]?.length ?? 0) > 0 && (
                   <select aria-label={i18n.t('Size {line}', { line: idx + 1 })} value={item.variant_id} onChange={(e) => {
