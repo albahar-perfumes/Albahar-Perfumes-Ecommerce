@@ -22,6 +22,7 @@ import { LocaleProvider } from '../contexts/LocaleContext'
 import { ThemeProvider } from '../contexts/ThemeContext'
 import { AuthProvider } from '../contexts/AuthContext'
 import { CartProvider } from '../contexts/CartContext'
+import { ProductWritesProvider } from '../contexts/ProductWrites'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 
 import { BlogPage } from '../pages/BlogPage'
@@ -45,9 +46,11 @@ function Providers() {
       <ThemeProvider>
         <AuthProvider>
           <CartProvider>
-            <ErrorBoundary>
-              <Outlet />
-            </ErrorBoundary>
+            <ProductWritesProvider>
+              <ErrorBoundary>
+                <Outlet />
+              </ErrorBoundary>
+            </ProductWritesProvider>
           </CartProvider>
         </AuthProvider>
       </ThemeProvider>

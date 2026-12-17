@@ -2,7 +2,6 @@ import { Router } from 'express'
 import { getDb } from '../../db/index.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { restoreStock } from '../../lib/inventory.js'
-import { cancelDelivery } from '../../lib/armada.js'
 import { logAdminAction } from '../../lib/audit.js'
 import { isValidTransition } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
@@ -15,7 +14,8 @@ router.get('/orders', (req, res) => {
   const db = getDb()
   const { status, q } = req.query
 
-  let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
+  let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
+    COALESCE(CASE WHEN json_valid(o.shipping_address) THEN json_extract(o.shipping_address, '$.phone') END, u.phone) AS user_phone
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
   if (status && status !== 'all') {
@@ -27,18 +27,19 @@ router.get('/orders', (req, res) => {
     const like = `%${q}%`
     params.push(like, like, like, like)
   }
-  sql += ' ORDER BY o.created_at DESC LIMIT ? OFFSET ?'
+  const countRow = db.prepare(`SELECT COUNT(*) as total FROM (${sql})`).get(...params) as { total: number }
+  sql += ' ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?'
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
   params.push(limit, (page - 1) * limit)
   const orders = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { id: number }>
-  const countRow = db.prepare('SELECT COUNT(*) as total FROM orders').get() as { total: number }
   res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
 })
 
 router.get('/orders/:id', (req, res) => {
   const db = getDb()
-  const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone, u.role as user_role
+  const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
+    COALESCE(CASE WHEN json_valid(o.shipping_address) THEN json_extract(o.shipping_address, '$.phone') END, u.phone) AS user_phone, u.role as user_role
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(Number(req.params.id))
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
@@ -61,22 +62,27 @@ router.patch('/orders/:id/status', (req, res) => {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
+  if (status === 'confirmed' && ['pending', 'verifying'].includes(String(existing.upi_status))) {
+    res.status(400).json({ ok: false, error: 'Waiting for payment confirmation' })
+    return
+  }
+  if (existing.delivery_id === 'reserving' || existing.delivery_status === 'retrying' || (status === 'cancelled' && existing.delivery_id && !['canceled', 'failed'].includes(String(existing.delivery_status)))) {
+    res.status(409).json({ ok: false, error: 'Resolve the courier booking before changing this order' })
+    return
+  }
   if (!isValidTransition(String(existing.status), status)) {
     res.status(400).json({ ok: false, error: `Cannot transition from '${existing.status}' to '${status}'` })
     return
   }
   db.transaction(() => {
-    db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, Number(req.params.id))
+    db.prepare(`UPDATE orders SET status = ?,
+      upi_status = CASE WHEN ? = 'cancelled' AND upi_status IN ('pending', 'verifying') THEN 'cancelled' ELSE upi_status END
+      WHERE id = ?`).run(status, status, Number(req.params.id))
     if (status === 'cancelled') {
       restoreStock(Number(req.params.id))
     }
   })()
   logAdminAction((req.user!).id, `status_change:${status}`, 'order', Number(req.params.id))
-  if (status === 'cancelled' && existing.delivery_id) {
-    void cancelDelivery(String(existing.delivery_id), 'Order cancelled by admin').catch((e) => {
-      console.error(`Failed to cancel Armada delivery ${existing.delivery_id}:`, e)
-    })
-  }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   res.json({ ok: true, data: parseOrderShipping(order) })
 })

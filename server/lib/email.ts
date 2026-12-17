@@ -18,7 +18,7 @@ export async function sendPasswordResetEmail(to: string, token: string, nameEn: 
 
   const resetUrl = `${process.env.SERVER_URL || 'https://albaharperfumes.com'}/reset-password?token=${token}`
   try {
-    await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: 'Al Bahar Perfumes <no-reply@albaharperfumes.com>',
       to,
       subject: 'Reset Your Password — Al Bahar Perfumes',
@@ -28,7 +28,7 @@ export async function sendPasswordResetEmail(to: string, token: string, nameEn: 
 <p>This link expires in 1 hour. If you did not request this, ignore this email.</p>
 <p>— Al Bahar Perfumes</p>`,
     })
-    return true
+    return !error && !!data?.id
   } catch (e) {
     console.error('Failed to send password reset email:', e)
     return false

@@ -57,6 +57,10 @@ router.delete('/categories/:id', (req, res) => {
     res.status(404).json({ ok: false, error: 'Category not found' })
     return
   }
+  if (db.prepare('SELECT 1 FROM categories WHERE parent_id = ? LIMIT 1').get(Number(req.params.id))) {
+    res.status(409).json({ ok: false, error: 'Move child categories before deleting their parent' })
+    return
+  }
   db.transaction(() => {
     db.prepare('UPDATE products SET category_id = NULL WHERE category_id = ?').run(Number(req.params.id))
     db.prepare('DELETE FROM categories WHERE id = ?').run(Number(req.params.id))

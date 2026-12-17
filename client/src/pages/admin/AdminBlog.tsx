@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { getAdminBlogPosts, createAdminBlogPost, updateAdminBlogPost, deleteAdminBlogPost } from '../../lib/api'
@@ -21,15 +21,20 @@ export function AdminBlog() {
   const [editId, setEditId] = useState<number | null>(null)
   const [deleteId, setDeleteId] = useState<number | null>(null)
 
-  const load = useCallback(() => {
+  const [revision, setRevision] = useState(0)
+  function load() {
     setLoading(true)
-    getAdminBlogPosts()
-      .then((d) => setPosts(d))
-      .catch((e) => setError(e instanceof Error ? e.message : i18n.t('Failed to load posts')))
-      .finally(() => setLoading(false))
-  }, [])
-
-  useEffect(() => { load() }, [load])
+    setError('')
+    setRevision(n => n + 1)
+  }
+  useEffect(() => {
+    const ac = new AbortController()
+    getAdminBlogPosts(ac.signal)
+      .then((d) => { if (!ac.signal.aborted) setPosts(d) })
+      .catch((e) => { if (!ac.signal.aborted) setError(e instanceof Error ? e.message : i18n.t('Failed to load posts')) })
+      .finally(() => { if (!ac.signal.aborted) setLoading(false) })
+    return () => ac.abort()
+  }, [revision])
 
   function save() {
     if (!form.title_ar || !form.title_en || !form.body_ar || !form.body_en) {

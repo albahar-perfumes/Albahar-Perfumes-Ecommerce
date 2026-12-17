@@ -14,73 +14,86 @@ import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
 import { OrderSummary } from '../components/OrderSummary'
 import { CouponInput } from '../components/CouponInput'
-import { AddressSelector } from '../components/AddressSelector'
+import { AddressSelector, type AddressForm } from '../components/AddressSelector'
 import type { Address } from '../lib/types'
 import { i18n } from '@lingui/core'
 
+const emptyAddress: AddressForm = { label: '', street: '', city: 'Kuwait', area: '', block: '', building: '', floor: '', apartment: '' }
+
 export function CheckoutPage() {
+  const { user } = useAuth()
+  return <Checkout key={user?.id ?? 'guest'} />
+}
+
+function Checkout() {
   useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
-  const { items } = useCart()
+  const { items, refreshPrices } = useCart()
   const [coupon, setCoupon] = useState('')
-  const [discount, setDiscount] = useState(0)
+  const [applied, setApplied] = useState<{ code: string; discount: number; subtotal: number } | null>(null)
+  const couponRequest = useRef(0)
+  const [checkingCoupon, setCheckingCoupon] = useState(false)
   const [couponError, setCouponError] = useState('')
-  const [couponApplied, setCouponApplied] = useState('')
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
   const [addresses, setAddresses] = useState<Address[]>([])
   const [selectedAddress, setSelectedAddress] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
-  const [loadingAddr, setLoadingAddr] = useState(false)
+  const [loadingAddr, setLoadingAddr] = useState(!!user)
   const [showAddrForm, setShowAddrForm] = useState(false)
-  const [addrForm, setAddrForm] = useState<{ label: string; street: string; city: string; area: string; block: string; building: string; floor: string; apartment: string; latitude?: number; longitude?: number }>({ label: '', street: '', city: 'Kuwait', area: '', block: '', building: '', floor: '', apartment: '' })
+  const [addrForm, setAddrForm] = useState(emptyAddress)
   const [addrError, setAddrError] = useState('')
   const [savingAddr, setSavingAddr] = useState(false)
-  const [guestMode, setGuestMode] = useState(false)
-  const [guestAddress, setGuestAddress] = useState<{ street: string; city: string; area: string; block: string; building: string; latitude?: number; longitude?: number } | null>(null)
+  const [guestAddress, setGuestAddress] = useState<AddressForm | null>(null)
   const [guestEmail, setGuestEmail] = useState('')
   const [guestName, setGuestName] = useState('')
   const [guestEmailError, setGuestEmailError] = useState('')
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState('')
-  const [deliveryFee, setDeliveryFee] = useState<number | null>(null)
-  const [feeLoading, setFeeLoading] = useState(false)
-  const [feeIsFallback, setFeeIsFallback] = useState(false)
+  const destination = selectedAddress === -1 ? guestAddress : selectedAddress
+  const [quote, setQuote] = useState<{ address: typeof destination; fee: number; is_fallback: boolean } | null>(null)
+  const [quoteError, setQuoteError] = useState<typeof destination>(null)
+  const [retry, setRetry] = useState(0)
+  const feeFailed = !!destination && quoteError === destination
+  const feeLoading = !!destination && quote?.address !== destination && !feeFailed
+  const disabled = paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm
 
   useEffect(() => {
-    if (!user) { setLoadingAddr(false); return }
-    setLoadingAddr(true)
-    getMyAddresses().then((a) => { setAddresses(a); if (a.length > 0) setSelectedAddress(a[0].id) }).catch((e) => {
-      if (e?.name === 'AbortError') return
-      console.error(e)
-    }).finally(() => setLoadingAddr(false))
-  }, [user])
+    if (!user?.id) return
+    const ac = new AbortController()
+    getMyAddresses(ac.signal).then(a => {
+      if (ac.signal.aborted) return
+      setAddresses(a)
+      setSelectedAddress(a[0]?.id ?? null)
+    }).catch(() => {
+      if (!ac.signal.aborted) setPayError(i18n.t('Failed to load data'))
+    }).finally(() => { if (!ac.signal.aborted) setLoadingAddr(false) })
+    return () => ac.abort()
+  }, [user?.id])
 
   useEffect(() => {
-    const addr: number | { area: string; block: string; street: string; building?: string; city?: string; latitude?: number; longitude?: number } | null = selectedAddress && selectedAddress > 0
-      ? selectedAddress
-      : selectedAddress === -1 && guestAddress
-        ? guestAddress
-        : null
-    if (!addr) return
-    setFeeLoading(true)
+    if (!destination) return
+    const ac = new AbortController()
     const timer = setTimeout(async () => {
       try {
-        const result = await estimateDeliveryFee(addr)
-        setDeliveryFee(result.fee)
-        setFeeIsFallback(result.is_fallback)
+        const result = await estimateDeliveryFee(destination, undefined, ac.signal)
+        if (!ac.signal.aborted) {
+          setQuote({ address: destination, ...result })
+          setQuoteError(null)
+        }
       } catch {
-        setDeliveryFee(null)
-        setFeeIsFallback(false)
+        if (!ac.signal.aborted) setQuoteError(destination)
       }
-      setFeeLoading(false)
     }, 500)
-    return () => clearTimeout(timer)
-  }, [selectedAddress, guestAddress])
+    return () => { clearTimeout(timer); ac.abort() }
+  }, [destination, retry])
 
   const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
-  const effectiveFee = deliveryFee ?? 0
+  const couponApplied = applied?.subtotal === subtotal ? applied.code : ''
+  const discount = couponApplied && applied ? applied.discount : 0
+  const effectiveFee = quote?.address === destination ? quote.fee : 0
+  const feeIsFallback = quote?.address === destination && quote.is_fallback
   const grandTotal = Math.max(0, subtotal - discount) + effectiveFee
   const pixelFired = useRef(false)
 
@@ -103,16 +116,20 @@ export function CheckoutPage() {
 
   async function applyCoupon() {
     setCouponError('')
-    setCouponApplied('')
+    const request = ++couponRequest.current
+    setCheckingCoupon(true)
+    setApplied(null)
     try {
-      const result = await validateCoupon(coupon, subtotal)
+      const result = await validateCoupon(coupon.trim(), subtotal)
+      if (request !== couponRequest.current) return
       if (!result.valid) throw new Error(result.reason || 'COUPON_INVALID')
       if (!result.coupon) { setCouponError(i18n.t('Invalid coupon')); return }
       const c = result.coupon
-      const disc = c.type === 'percentage' ? Math.round(subtotal * c.value / 100) : c.value
-      setDiscount(disc)
-      setCouponApplied(coupon.toUpperCase())
+      const fils = Math.round(subtotal * 1000)
+      const disc = c.type === 'percentage' ? Math.round(fils * c.value / 100) : Math.round(c.value * 1000)
+      setApplied({ code: coupon.trim().toUpperCase(), discount: Math.max(0, Math.min(fils, disc)) / 1000, subtotal })
     } catch (e) {
+      if (request !== couponRequest.current) return
       const msg = e instanceof Error ? e.message : 'Failed to validate coupon'
       const reasons: Record<string, string> = {
         COUPON_NOT_FOUND: i18n.t('Coupon not found'),
@@ -122,11 +139,13 @@ export function CheckoutPage() {
         MIN_ORDER_NOT_MET: i18n.t('Minimum order not met'),
       }
       setCouponError(reasons[msg] || msg)
+    } finally {
+      if (request === couponRequest.current) setCheckingCoupon(false)
     }
   }
 
   async function saveAddress() {
-    if (!addrForm.street || !addrForm.area) {
+    if (!addrForm.street.trim() || !addrForm.area.trim() || !addrForm.block.trim()) {
       setAddrError(i18n.t('Area, street and block are required'))
       return
     }
@@ -138,11 +157,12 @@ export function CheckoutPage() {
         setAddresses([...addresses, addr])
         setSelectedAddress(addr.id)
       } else {
-        setGuestAddress({ street: addrForm.street, city: addrForm.city || 'Kuwait', area: addrForm.area, block: addrForm.block, building: addrForm.building, latitude: addrForm.latitude, longitude: addrForm.longitude })
+        setGuestAddress(addrForm)
         setSelectedAddress(-1)
       }
       setShowAddrForm(false)
-      setAddrForm((prev) => ({ ...prev, label: '', street: '', city: '', area: '', block: '', building: '', latitude: undefined, longitude: undefined }))
+      setAddrForm(emptyAddress)
+      setPayError('')
     } catch (e) {
       setAddrError(e instanceof Error ? e.message : i18n.t('Save failed'))
     } finally {
@@ -151,12 +171,7 @@ export function CheckoutPage() {
   }
 
   async function handlePay() {
-    if (!user && !guestMode) {
-      setGuestMode(true)
-      return
-    }
-
-    if (!user && guestMode) {
+    if (!user) {
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
         setGuestEmailError(i18n.t('Valid email is required'))
         return
@@ -184,11 +199,12 @@ export function CheckoutPage() {
           quantity: i.quantity,
         })),
         coupon_code: couponApplied || undefined,
+        expected_total: Math.round(grandTotal * 1000) / 1000,
         address_id: user ? (selectedAddress || undefined) : undefined,
-        address: !user && guestAddress ? { street: guestAddress.street, city: guestAddress.city, area: guestAddress.area, block: guestAddress.block, building: guestAddress.building, latitude: guestAddress.latitude, longitude: guestAddress.longitude } : undefined,
+        address: guestAddress ?? undefined,
         notes: notes || undefined,
         phone: trimmedPhone || undefined,
-        ...(guestMode ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
+        ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
       })
       if (result.url) {
         window.location.href = result.url
@@ -199,7 +215,15 @@ export function CheckoutPage() {
     } catch (e) {
       // Server stock/intake messages are technical: show them localized.
       const raw = e instanceof Error ? e.message : ''
-      if (/insufficient stock|stock conflict/i.test(raw)) {
+      if (raw === 'COUPON_INVALID' || raw === 'CHECKOUT_TOTAL_CHANGED') {
+        setApplied(null)
+        setQuote(null)
+        setRetry(n => n + 1)
+        setPayError(raw === 'COUPON_INVALID' ? i18n.t('Invalid coupon') : i18n.t('The total changed. Review your cart and delivery fee before paying.'))
+        if (raw === 'CHECKOUT_TOTAL_CHANGED') {
+          try { await refreshPrices() } catch { setPayError(i18n.t('Failed to load products')) }
+        }
+      } else if (/insufficient stock|stock conflict/i.test(raw)) {
         setPayError(i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities'))
       } else if (/one of its sizes/i.test(raw)) {
         setPayError(i18n.t('A product in your cart is now sold by size — please re-add it from its product page'))
@@ -229,18 +253,18 @@ export function CheckoutPage() {
 
       <div className="space-y-4 mb-6">
         {items.map((item) => (
-          <div key={cartKey(item.product.id, item.variant?.id)} className="flex items-center gap-4 border-b border-border pb-4">
+          <div key={cartKey(item.product.id, item.variant?.id)} className="flex flex-wrap items-center gap-4 border-b border-border pb-4">
             <div className="w-16 h-16 bg-surface rounded shrink-0 overflow-hidden">
               <ProductImage images={item.product.images} alt={locale === 'ar' ? item.product.name_ar : item.product.name_en} />
             </div>
-            <div className="flex-1">
+            <div className="min-w-0 flex-[1_1_5rem] [overflow-wrap:anywhere]">
               <p className="font-semibold">{locale === 'ar' ? item.product.name_ar : item.product.name_en}</p>
               {item.variant && (
                 <p className="text-xs text-ink-dim">{locale === 'ar' ? item.variant.name_ar : item.variant.name_en}</p>
               )}
               <p className="text-sm text-ink-dim">{i18n.t('Qty')}: {item.quantity}</p>
             </div>
-            <p className="font-bold">{formatKWD(itemPrice(item) * item.quantity)}</p>
+            <p dir="ltr" className="max-w-full font-bold [overflow-wrap:anywhere]">{formatKWD(itemPrice(item) * item.quantity)}</p>
           </div>
         ))}
       </div>
@@ -252,12 +276,13 @@ export function CheckoutPage() {
         feeIsFallback={feeIsFallback}
         feeLoading={feeLoading}
         grandTotal={grandTotal}
-        addressSelected={selectedAddress !== null}
+        addressSelected={selectedAddress !== null && !feeFailed}
       />
 
+      {feeFailed && <p className="text-destructive">{i18n.t('Failed to load data')} <button type="button" className="underline" onClick={() => { setQuoteError(null); setQuote(null); setRetry(n => n + 1) }}>{i18n.t('Retry')}</button></p>}
       <CouponInput
         coupon={coupon}
-        onCouponChange={(v) => { setCoupon(v); setCouponError(''); setCouponApplied('') }}
+        onCouponChange={(v) => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
         onApply={applyCoupon}
         couponError={couponError}
         couponApplied={couponApplied}
@@ -298,7 +323,9 @@ export function CheckoutPage() {
         onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
         onAddrFormChange={setAddrForm}
         onSaveAddress={saveAddress}
-        onSelectAddress={setSelectedAddress}
+        onSelectAddress={(id) => {
+          if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }
+        }}
       />
 
       <div className="mb-6">
@@ -327,9 +354,9 @@ export function CheckoutPage() {
           type="button"
           className="w-full min-h-[48px]"
           onClick={handlePay}
-          disabled={paying || loadingAddr}
+          disabled={disabled}
         >
-          {paying ? (i18n.t('Processing...')) : (guestMode && !user ? i18n.t('Continue') : i18n.t('Pay'))} {guestMode && !user ? '' : formatKWD(grandTotal)}
+          {paying ? i18n.t('Processing...') : i18n.t('Pay')} {formatKWD(grandTotal)}
         </Button>
       </div>
 
@@ -342,10 +369,10 @@ export function CheckoutPage() {
           <Button
             type="button"
             onClick={handlePay}
-            disabled={paying || loadingAddr}
+            disabled={disabled}
             className="min-h-[48px]"
           >
-            {paying ? (i18n.t('Processing...')) : (guestMode && !user ? i18n.t('Continue') : i18n.t('Pay'))}
+            {paying ? i18n.t('Processing...') : i18n.t('Pay')}
           </Button>
         </div>
       </div>

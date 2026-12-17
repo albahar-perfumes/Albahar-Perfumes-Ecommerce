@@ -1235,12 +1235,12 @@ export function seedDatabase(): void {
   const db = getDb()
   const count = db.prepare('SELECT COUNT(*) as count FROM products').get() as { count: number }
   if (count.count > 0) {
-    console.warn('DB already seeded, skipping.')
+    seedAdmin()
     return
   }
 
   const insertCategory = db.prepare('INSERT INTO categories (name_ar, name_en, slug) VALUES (?, ?, ?)')
-  const insertProduct = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, compare_at_price, category_id, tags, concentration, volume, stock, images, slug, featured) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+  const insertProduct = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, compare_at_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   const insertVariant = db.prepare('INSERT INTO product_variants (product_id, name_ar, name_en, price, stock, sku) VALUES (?, ?, ?, ?, ?, ?)')
   const getCategoryId = db.prepare('SELECT id FROM categories WHERE slug = ?')
   const getProductId = db.prepare('SELECT id FROM products WHERE sku = ?')
@@ -1257,7 +1257,7 @@ export function seedDatabase(): void {
       let slug = slugify(p.name_en)
       if (usedSlugs.has(slug)) slug += '-' + p.sku.toLowerCase()
       usedSlugs.add(slug)
-      insertProduct.run(p.sku, p.name_ar, p.name_en, p.description_ar, p.description_en, p.price, p.compare_at_price, cat.id, p.tags, p.concentration, p.volume, p.stock, p.images, slug, p.featured)
+      insertProduct.run(p.sku, p.name_ar, p.name_en, p.description_ar, p.description_en, p.price, p.compare_at_price, cat.id, p.tags, p.concentration, p.volume, p.stock, p.images, slug, p.featured, p.origin ?? null)
     }
 
     for (const v of VARIANTS) {
@@ -1271,6 +1271,12 @@ export function seedDatabase(): void {
   tx()
   console.warn(`Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, ${VARIANTS.length} variants.`)
 
+  seedAdmin()
+}
+
+function seedAdmin() {
+  const db = getDb()
+  if (db.prepare("SELECT 1 FROM users WHERE role='admin' LIMIT 1").get()) return
   const adminEmail = process.env.ADMIN_EMAIL
   const adminPassword = process.env.ADMIN_PASSWORD
   if (!adminEmail || !adminPassword) {

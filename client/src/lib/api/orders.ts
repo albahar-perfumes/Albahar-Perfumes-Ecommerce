@@ -1,8 +1,8 @@
-import { fetchApi } from './core'
+import { fetchApi, fetchPage } from './core'
 import type { Order, Address } from '../types'
 
 export function getMyOrders(signal?: AbortSignal, page = 1, limit = 10) {
-  return fetchApi<Order[]>(`/orders?page=${page}&limit=${limit}`, undefined, signal)
+  return fetchPage<Order>(`/orders?page=${page}&limit=${limit}`, signal)
 }
 
 export function createOrder(data: { items: Array<{ product_id: number; variant_id?: number; quantity: number }>; coupon_code?: string; notes?: string; address_id?: number }, signal?: AbortSignal) {

@@ -1,8 +1,9 @@
-import { useEffect, useState, useCallback, useRef, Fragment } from 'react'
+import { useEffect, useState, useRef, Fragment } from 'react'
 import { getAdminProductsWithTotal, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages, getAdminProductVariants, createAdminVariant, updateAdminVariant, deleteAdminVariant } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
 import { parseImages } from '../../lib/parseImages'
 import { useLocale } from '../../contexts/LocaleContext'
+import { useProductWrites } from '../../contexts/ProductWrites'
 import { useLingui } from '@lingui/react'
 import { Seo } from '../../components/Seo'
 import { PageState } from '../../components/PageState'
@@ -14,6 +15,14 @@ import { i18n } from '@lingui/core'
 
 const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '' }
 
+const EMPTY_VARIANT = { name_en: '', name_ar: '', sku: '', price: '', stock: '0' }
+const EDITABLE_FIELDS = Object.keys(EMPTY_FORM) as (keyof typeof EMPTY_FORM)[]
+
+function invalidAmounts(price: number | undefined, stock: number | undefined, wholesale?: number | null) {
+  return [price, wholesale].some(value => value != null && (!Number.isFinite(value) || value < 0)) ||
+    (stock != null && (!Number.isSafeInteger(stock) || stock < 0))
+}
+
 export function AdminProducts() {
   useLingui()
   const { locale } = useLocale()
@@ -22,71 +31,142 @@ export function AdminProducts() {
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
-  const qTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [revision, setRevision] = useState(0)
   const [editId, setEditId] = useState<number | null>(null)
   const [editData, setEditData] = useState<Partial<Product>>({})
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const editor = useRef<AbortController | null>(null)
+  useEffect(() => () => editor.current?.abort(), [])
   const [uploading, setUploading] = useState(false)
+  const [uploadingEdit, setUploadingEdit] = useState(false)
+  const createImages = useRef<HTMLInputElement>(null)
+  const editImages = useRef<HTMLInputElement>(null)
+  const writes = useProductWrites()
+  const [loadedRevision, setLoadedRevision] = useState(writes.revision)
+  const [creating, setCreating] = useState(false)
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [showMoreEdit, setShowMoreEdit] = useState(false)
   const [variants, setVariants] = useState<AdminVariant[]>([])
   const [variantDrafts, setVariantDrafts] = useState<Record<number, { price: string; stock: string }>>({})
-  const [newVariant, setNewVariant] = useState({ name_en: '', name_ar: '', sku: '', price: '', stock: '0' })
+  const [newVariant, setNewVariant] = useState(EMPTY_VARIANT)
+  const [loadingVariants, setLoadingVariants] = useState(false)
+  const savingVariant = editId !== null && writes.pending.get(editId) === 'variant'
+  const savingEdit = editId !== null && writes.pending.get(editId) === 'product'
+  const saveBlocked = savingEdit || uploadingEdit || loadingVariants || savingVariant
+  const rowBusy = (id: number) => writes.pending.has(id) || loadedRevision !== writes.revision
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const PAGE_SIZE = 20
 
-  const load = useCallback(() => {
+  function load() {
     setLoading(true)
     setError('')
+    setRevision(n => n + 1)
+  }
+
+  useEffect(() => {
+    const ac = new AbortController()
     Promise.all([
-      getAdminProductsWithTotal(debouncedQ || undefined, page, PAGE_SIZE),
-      getCategories(),
+      getAdminProductsWithTotal(debouncedQ || undefined, page, PAGE_SIZE, ac.signal),
+      getCategories(ac.signal),
     ]).then(([result, cats]) => {
+      if (ac.signal.aborted) return
+      const last = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
+      if (page > last) { setPage(last); return }
+      setLoadError('')
+      setLoadedRevision(writes.revision)
       setProducts(result.products)
       setTotal(result.total)
       setCategories(cats)
     }).catch((e) => {
-      if (e?.name === 'AbortError') return
-      setError(i18n.t('Failed to load products'))
-    }).finally(() => setLoading(false))
-  }, [debouncedQ, page])
+      if (ac.signal.aborted || e?.name === 'AbortError') return
+      setLoadError(i18n.t('Failed to load products'))
+    }).finally(() => { if (!ac.signal.aborted) setLoading(false) })
+    return () => ac.abort()
+  }, [debouncedQ, page, revision, writes.revision])
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load() }, [load])
+  function changeEditor(product?: Product) {
+    if (product && rowBusy(product.id)) return
+    editor.current?.abort()
+    editor.current = product ? new AbortController() : null
+    setError('')
+    setEditId(product?.id ?? null)
+    const draft: Partial<Product> = { ...product }
+    if (product?.has_variants) delete draft.stock
+    setEditData(draft)
+    setShowMoreEdit(false)
+    setVariants([])
+    setVariantDrafts({})
+    setNewVariant(EMPTY_VARIANT)
+    setUploadingEdit(false)
+    setLoadingVariants(false)
+  }
 
-  const loadVariants = useCallback(() => {
-    if (editId == null) return
-    getAdminProductVariants(editId).then((vs) => {
+  function loadVariants() {
+    const signal = editor.current?.signal
+    if (editId == null || !signal || signal.aborted) return
+    setLoadingVariants(true)
+    getAdminProductVariants(editId, signal).then((vs) => {
+      if (signal.aborted) return
+      if (vs.some(v => v.product_id !== editId)) throw new Error('Product mismatch')
       setVariants(vs)
-      setVariantDrafts(Object.fromEntries(vs.map((v) => [v.id, { price: v.price == null ? '' : String(v.price), stock: String(v.stock) }])))
-    }).catch((e) => {
-      if (e?.name === 'AbortError') return
-      setError(i18n.t('Failed to load variants'))
-    })
-  }, [editId])
+      setVariantDrafts(current => Object.fromEntries(vs.map(v => {
+        const previous = variants.find(old => old.id === v.id)
+        const draft = current[v.id]
+        const price = draft && previous && draft.price !== String(previous.price ?? '') ? draft.price : String(v.price ?? '')
+        const stock = draft && previous && draft.stock !== String(previous.stock) ? draft.stock : String(v.stock)
+        return [v.id, { price, stock }]
+      })))
+      setProducts(current => current.map(p => p.id !== editId ? p : {
+        ...p, has_variants: vs.length > 0, effective_stock: vs.length ? vs.reduce((n, v) => n + v.stock, 0) : p.stock,
+      }))
+      setEditData(current => ({ ...current, has_variants: vs.length > 0, stock: vs.length ? undefined : current.stock ?? products.find(p => p.id === editId)?.stock }))
+    }).catch(() => {
+      if (!signal.aborted) setError(i18n.t('Failed to load variants'))
+    }).finally(() => { if (!signal.aborted) setLoadingVariants(false) })
+  }
 
-  useEffect(() => {
-    if (editId != null && showMoreEdit) loadVariants()
-  }, [editId, showMoreEdit, loadVariants])
+  function toggleDetails() {
+    if (!showMoreEdit && !loadingVariants && !savingVariant) loadVariants()
+    setShowMoreEdit(!showMoreEdit)
+  }
+
+  async function mutateVariant(write: () => Promise<unknown>, fallback: string, added = false) {
+    const signal = editor.current?.signal
+    if (editId === null || !signal || signal.aborted || savingVariant || loadingVariants || savingEdit) return
+    writes.start(editId, 'variant')
+    setError('')
+    try {
+      await write()
+      if (signal.aborted) return
+      if (added) setNewVariant(EMPTY_VARIANT)
+      loadVariants()
+    } catch (e) {
+      if (!signal.aborted) setError(e instanceof Error ? e.message : fallback)
+    } finally {
+      writes.finish(editId, signal.aborted)
+    }
+  }
 
   function saveVariant(v: AdminVariant) {
     const draft = variantDrafts[v.id]
-    if (!draft) return
-    updateAdminVariant(v.id, { price: draft.price === '' ? null : Number(draft.price), stock: Number(draft.stock || 0) }).then(() => {
-      setError('')
-      loadVariants()
-    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Update failed'))))
+    if (!draft || v.product_id !== editId) return
+    if (invalidAmounts(Number(draft.price), Number(draft.stock))) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
+    const changes = {
+      price: draft.price === String(v.price ?? '') ? undefined : draft.price === '' ? null : Number(draft.price),
+      stock: draft.stock === String(v.stock) ? undefined : Number(draft.stock),
+    }
+    if (changes.price === undefined && changes.stock === undefined) return
+    void mutateVariant(() => updateAdminVariant(v.id, changes), i18n.t('Update failed'))
   }
 
   function removeVariant(v: AdminVariant) {
-    deleteAdminVariant(v.id).then(() => {
-      setError('')
-      loadVariants()
-    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Delete failed'))))
+    if (v.product_id !== editId) return
+    void mutateVariant(() => deleteAdminVariant(v.id), i18n.t('Delete failed'))
   }
 
   function addVariant() {
@@ -95,35 +175,44 @@ export function AdminProducts() {
       setError(i18n.t('Variant name (EN) and SKU are required'))
       return
     }
-    createAdminVariant(editId, {
+    if (invalidAmounts(Number(newVariant.price), Number(newVariant.stock))) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
+    void mutateVariant(() => createAdminVariant(editId, {
       name_en: newVariant.name_en,
       name_ar: newVariant.name_ar || newVariant.name_en,
       sku: newVariant.sku,
       price: newVariant.price === '' ? undefined : Number(newVariant.price),
       stock: Number(newVariant.stock || 0),
-    }).then(() => {
-      setError('')
-      setNewVariant({ name_en: '', name_ar: '', sku: '', price: '', stock: '0' })
-      loadVariants()
-    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Creation failed'))))
+    }), i18n.t('Creation failed'), true)
   }
 
   useEffect(() => {
-    clearTimeout(qTimer.current)
-    setPage(1)
-    qTimer.current = setTimeout(() => setDebouncedQ(q), 300)
-    return () => clearTimeout(qTimer.current)
-  }, [q])
+    if (q === debouncedQ) return
+    const timer = setTimeout(() => { setPage(1); setLoading(true); setDebouncedQ(q) }, 300)
+    return () => clearTimeout(timer)
+  }, [q, debouncedQ])
 
-  function saveEdit() {
-    if (editId == null) return
+  async function saveEdit() {
+    const signal = editor.current?.signal
+    if (editId == null || !signal || signal.aborted || saveBlocked) return
+    if (invalidAmounts(editData.price, editData.stock, editData.wholesale_price)) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
     setError('')
-    updateAdminProduct(editId, editData).then(() => {
-      setEditId(null)
-      setEditData({})
-      setShowMoreEdit(false)
-      load()
-    }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Update failed'))))
+    const original = products.find(p => p.id === editId)
+    if (!original) return
+    const changes = Object.fromEntries(EDITABLE_FIELDS
+      .filter(key => editData[key] !== undefined && editData[key] !== original[key])
+      .map(key => [key, editData[key]]))
+    if (!Object.keys(changes).length) { changeEditor(); return }
+    writes.start(editId, 'product')
+    try {
+      const saved = await updateAdminProduct(editId, changes)
+      if (signal.aborted) return
+      setProducts(current => current.map(p => p.id === editId ? { ...p, ...saved } : p))
+      changeEditor()
+    } catch (e) {
+      if (!signal.aborted) setError(e instanceof Error ? e.message : i18n.t('Update failed'))
+    } finally {
+      writes.finish(editId, signal.aborted)
+    }
   }
 
   function confirmDelete(id: number) {
@@ -131,11 +220,13 @@ export function AdminProducts() {
   }
 
   function createProduct() {
+    if (creating || uploading) return
     if (!form.sku || !form.name_ar || !form.name_en) {
       setError(i18n.t('SKU, Name (EN), and Name (AR) are required'))
       return
     }
     setError('')
+    if (invalidAmounts(Number(form.price), Number(form.stock), Number(form.wholesale_price))) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
     const body: Record<string, unknown> = {
       sku: form.sku,
       name_ar: form.name_ar,
@@ -150,16 +241,14 @@ export function AdminProducts() {
     if (form.tags) body.tags = form.tags
     if (form.concentration) body.concentration = form.concentration
     if (form.volume) body.volume = form.volume
-    if (form.images) {
-      body.images = form.images.split(',').map((s) => s.trim()).filter(Boolean)
-    } else if (uploadedFiles.length > 0) {
-      body.images = uploadedFiles
-    }
+    const images = [...parseImages(form.images), ...uploadedFiles]
+    if (images.length) body.images = images
     if (form.wholesale_price) body.wholesale_price = Number(form.wholesale_price)
     if (form.meta_title_ar) body.meta_title_ar = form.meta_title_ar
     if (form.meta_title_en) body.meta_title_en = form.meta_title_en
     if (form.meta_description_ar) body.meta_description_ar = form.meta_description_ar
     if (form.meta_description_en) body.meta_description_en = form.meta_description_en
+    setCreating(true)
     createAdminProduct(body as Partial<Product>).then(() => {
       setShowForm(false)
       setForm(EMPTY_FORM)
@@ -167,6 +256,7 @@ export function AdminProducts() {
       setError('')
       load()
     }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Creation failed'))))
+      .finally(() => setCreating(false))
   }
 
   async function handleUpload(files: FileList | null) {
@@ -174,7 +264,7 @@ export function AdminProducts() {
     setUploading(true)
     try {
       const names = await uploadImages(files)
-      setUploadedFiles(names)
+      setUploadedFiles(current => [...current, ...names])
     } catch (e) {
       setError(e instanceof Error ? e.message : (i18n.t('Upload failed')))
     } finally {
@@ -185,16 +275,16 @@ export function AdminProducts() {
   return (
     <div>
       <Seo title={i18n.t('Manage Products')} />
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Products')}</h1>
-        <Button onClick={() => { setShowForm(!showForm); if (!showForm) { setForm(EMPTY_FORM); setError('') } }}>{showForm ? (i18n.t('Cancel')) : (i18n.t('Add Product'))}</Button>
+        <Button disabled={creating || uploading} onClick={() => { setShowForm(!showForm); setUploadedFiles([]); setForm(EMPTY_FORM); setError('') }}>{showForm ? i18n.t('Cancel') : i18n.t('Add Product')}</Button>
       </div>
 
-      {error && <p className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
+      {error && <p role="alert" className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
 
       {showForm && (
-        <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <fieldset disabled={creating} className="min-w-0 p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             <Input type="text" placeholder={i18n.t('SKU *')} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
             <Input type="text" placeholder={i18n.t('Name (EN) *')} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} />
             <Input type="text" placeholder={i18n.t('Name (AR) *')} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
@@ -203,7 +293,7 @@ export function AdminProducts() {
             <Input type="number" placeholder={i18n.t('Price')} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
             <Input type="number" placeholder={i18n.t('Wholesale Price')} value={form.wholesale_price} onChange={(e) => setForm({ ...form, wholesale_price: e.target.value })} />
             <Input type="number" placeholder={i18n.t('Stock')} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
-            <select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} className="px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm">
+            <select aria-label={i18n.t('Category')} value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} className="px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm">
               <option value="">{i18n.t('No category')}</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{locale === 'ar' ? c.name_ar : c.name_en}</option>)}
             </select>
@@ -212,10 +302,10 @@ export function AdminProducts() {
             <Input type="text" placeholder={i18n.t('Volume')} value={form.volume} onChange={(e) => setForm({ ...form, volume: e.target.value })} />
             <Input type="text" placeholder={i18n.t('Images (comma-separated filenames)')} value={form.images} onChange={(e) => setForm({ ...form, images: e.target.value })} />
             <div className="flex items-center gap-2">
-              <label className="text-sm cursor-pointer px-3 py-2 rounded-md border border-border bg-bg hover:bg-surface transition-colors">
+              <button type="button" disabled={uploading} onClick={() => createImages.current?.click()} className="text-sm cursor-pointer px-3 py-2 rounded-md border border-border bg-bg hover:bg-surface transition-colors">
                 {uploading ? (i18n.t('Uploading...')) : (i18n.t('Upload Images'))}
-                <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleUpload(e.target.files)} />
-              </label>
+              </button>
+              <input ref={createImages} type="file" disabled={uploading} multiple accept="image/*" hidden onChange={(e) => { void handleUpload(e.target.files); e.target.value = '' }} />
               {uploadedFiles.length > 0 && <span className="text-xs text-success">{uploadedFiles.length} {i18n.t('uploaded')}</span>}
             </div>
             <label className="flex items-center gap-2 text-sm">
@@ -232,15 +322,15 @@ export function AdminProducts() {
               <Input type="text" placeholder={i18n.t('Meta Description (AR)')} value={form.meta_description_ar} onChange={(e) => setForm({ ...form, meta_description_ar: e.target.value })} />
             </div>
           </details>
-          <Button onClick={createProduct}>{i18n.t('Create Product')}</Button>
-        </div>
+          <Button onClick={createProduct} disabled={creating || uploading}>{i18n.t('Create Product')}</Button>
+        </fieldset>
       )}
 
       <div className="mb-4 max-w-xs">
         <Input type="text" placeholder={i18n.t('Search products...')} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      <PageState loading={loading} error={error} empty={!loading && !error && products.length === 0} emptyMessage={i18n.t('No products found')}>
+      <PageState loading={loading} error={loadError} empty={!loading && !loadError && products.length === 0} emptyMessage={i18n.t('No products found')}>
         <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -259,24 +349,24 @@ export function AdminProducts() {
             {products.map((p) => (
               editId === p.id ? (
                 <Fragment key={p.id}>
-                  <tr className="border-b border-neutral-subtle">
-                    <td className="py-2"><Input type="text" value={editData.sku || ''} onChange={(e) => setEditData({ ...editData, sku: e.target.value })} /></td>
-                    <td className="py-2"><Input type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
-                    <td className="py-2"><Input type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
-                    <td className="py-2"><Input type="number" value={editData.price ?? ''} onChange={(e) => setEditData({ ...editData, price: Number(e.target.value) })} /></td>
-                    <td className="py-2"><Input type="number" value={editData.wholesale_price ?? ''} onChange={(e) => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} /></td>
+                  <tr className="border-b border-neutral-subtle [&_input:not([type=checkbox])]:min-w-[8rem] [&_input[type=text]]:min-w-[10rem]">
+                    <td className="py-2"><Input aria-label={i18n.t('SKU')} disabled={savingEdit} type="text" value={editData.sku || ''} onChange={(e) => setEditData({ ...editData, sku: e.target.value })} /></td>
+                    <td className="py-2"><Input aria-label={i18n.t('Name (EN)')} disabled={savingEdit} type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
+                    <td className="py-2"><Input aria-label={i18n.t('Name (AR)')} disabled={savingEdit} type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
+                    <td className="py-2"><Input aria-label={i18n.t('Price')} disabled={savingEdit} type="number" min="0" step="0.001" value={editData.price ?? ''} onChange={(e) => setEditData({ ...editData, price: Number(e.target.value) })} /></td>
+                    <td className="py-2"><Input aria-label={i18n.t('Wholesale Price')} disabled={savingEdit} type="number" min="0" step="0.001" value={editData.wholesale_price ?? ''} onChange={(e) => setEditData({ ...editData, wholesale_price: e.target.value ? Number(e.target.value) : null })} /></td>
                     <td className="py-2">
                       {editData.has_variants
                         ? <span className="text-xs text-ink-dim">{i18n.t('Managed per size')}</span>
-                        : <Input type="number" value={editData.stock ?? ''} onChange={(e) => setEditData({ ...editData, stock: Number(e.target.value) })} />}
+                        : <Input aria-label={i18n.t('Stock')} disabled={savingEdit} type="number" min="0" step="1" value={editData.stock ?? ''} onChange={(e) => setEditData({ ...editData, stock: Number(e.target.value) })} />}
                     </td>
                     <td className="py-2">
-                      <input type="checkbox" checked={!!editData.featured} onChange={(e) => setEditData({ ...editData, featured: e.target.checked ? 1 : 0 })} />
+                      <input aria-label={i18n.t('Featured')} disabled={savingEdit} type="checkbox" checked={!!editData.featured} onChange={(e) => setEditData({ ...editData, featured: e.target.checked ? 1 : 0 })} />
                     </td>
-                    <td className="py-2 flex gap-2">
-                      <Button onClick={saveEdit}>{i18n.t('Save')}</Button>
-                      <Button onClick={() => { setEditId(null); setEditData({}); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Cancel')}</Button>
-                      <Button onClick={() => setShowMoreEdit(!showMoreEdit)} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>
+                    <td className="py-2 flex gap-2 whitespace-nowrap">
+                      <Button onClick={saveEdit} disabled={saveBlocked}>{i18n.t('Save')}</Button>
+                      <Button onClick={() => changeEditor()} variant="ghost">{i18n.t('Cancel')}</Button>
+                      <Button onClick={toggleDetails} disabled={savingEdit} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>
                     </td>
                   </tr>
                    {showMoreEdit && (
@@ -286,11 +376,11 @@ export function AdminProducts() {
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <label className="block text-xs font-medium mb-1">{i18n.t('Description (EN)')}</label>
-                              <Textarea value={editData.description_en || ''} onChange={(e) => setEditData({ ...editData, description_en: e.target.value })} className="min-h-[120px] resize-y" />
+                              <Textarea aria-label={i18n.t('Description (EN)')} disabled={savingEdit} value={editData.description_en || ''} onChange={(e) => setEditData({ ...editData, description_en: e.target.value })} className="min-h-[120px] resize-y" />
                             </div>
                             <div>
                               <label className="block text-xs font-medium mb-1">{i18n.t('Description (AR)')}</label>
-                              <Textarea value={editData.description_ar || ''} onChange={(e) => setEditData({ ...editData, description_ar: e.target.value })} className="min-h-[120px] resize-y" />
+                              <Textarea aria-label={i18n.t('Description (AR)')} disabled={savingEdit} value={editData.description_ar || ''} onChange={(e) => setEditData({ ...editData, description_ar: e.target.value })} className="min-h-[120px] resize-y" />
                             </div>
                           </div>
                         </td>
@@ -304,34 +394,47 @@ export function AdminProducts() {
                                 <img src={`/imgs/${img}`} alt="" className="w-full h-full object-cover" width="96" height="96" />
                                 <button
                                   type="button"
+                                  disabled={savingEdit}
+                                  aria-label={`${i18n.t('Remove')} ${img}`}
                                   onClick={() => {
                                     const imgs = parseImages(editData.images)
                                     imgs.splice(i, 1)
                                     setEditData({ ...editData, images: JSON.stringify(imgs) })
                                   }}
-                                  className="absolute top-1 ltr:right-1 rtl:left-1 bg-danger text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                                  className="absolute top-1 ltr:right-1 rtl:left-1 bg-danger text-white rounded-full w-6 h-6 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100"
                                 >✕</button>
                               </div>
                             ))}
-                            <label className="w-24 h-24 rounded-lg border-2 border-dashed border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors">
-                              <span className="text-2xl text-ink-dim">+</span>
+                            <button type="button" aria-label={i18n.t('Upload Images')} disabled={savingEdit || uploadingEdit}
+                              onClick={() => editImages.current?.click()}
+                              className="w-24 h-24 rounded-lg border-2 border-dashed border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors">
+                              <span className="text-ink-dim">{uploadingEdit ? i18n.t('Uploading...') : '+'}</span>
+                            </button>
                               <input
+                                ref={editImages}
                                 type="file"
+                                disabled={savingEdit || uploadingEdit}
                                 multiple
                                 accept="image/*"
-                                className="hidden"
+                                hidden
                                 onChange={async (e) => {
                                   if (!e.target.files || e.target.files.length === 0) return
+                                  const signal = editor.current?.signal
+                                  if (!signal || signal.aborted || savingEdit || uploadingEdit) return
+                                  setUploadingEdit(true)
+                                  setError('')
+                                  const files = Array.from(e.target.files)
+                                  e.target.value = ''
                                   try {
-                                    const names = await uploadImages(e.target.files)
-                                    const imgs = parseImages(editData.images)
-                                    setEditData({ ...editData, images: JSON.stringify([...imgs, ...names]) })
+                                    const names = await uploadImages(files, signal)
+                                    if (!signal.aborted) setEditData(current => ({ ...current, images: JSON.stringify([...parseImages(current.images), ...names]) }))
                                   } catch (err) {
-                                    setError(err instanceof Error ? err.message : i18n.t('Upload failed'))
+                                    if (!signal.aborted) setError(err instanceof Error ? err.message : i18n.t('Upload failed'))
+                                  } finally {
+                                    if (!signal.aborted) setUploadingEdit(false)
                                   }
                                 }}
                               />
-                            </label>
                           </div>
                         </td>
                       </tr>
@@ -341,7 +444,7 @@ export function AdminProducts() {
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Category')}</label>
-                              <select value={editData.category_id ?? ''} onChange={(e) => setEditData({ ...editData, category_id: e.target.value ? Number(e.target.value) : null })}
+                              <select aria-label={i18n.t('Category')} disabled={savingEdit} value={editData.category_id ?? ''} onChange={(e) => setEditData({ ...editData, category_id: e.target.value ? Number(e.target.value) : null })}
                                 className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary">
                                 <option value="">{i18n.t('No category')}</option>
                                 {categories.map((c) => <option key={c.id} value={c.id}>{locale === 'ar' ? c.name_ar : c.name_en}</option>)}
@@ -349,15 +452,15 @@ export function AdminProducts() {
                             </div>
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Tags')}</label>
-                              <Input type="text" value={editData.tags as string ?? ''} onChange={(e) => setEditData({ ...editData, tags: e.target.value })} />
+                              <Input aria-label={i18n.t('Tags')} disabled={savingEdit} type="text" value={editData.tags ?? ''} onChange={(e) => setEditData({ ...editData, tags: e.target.value })} />
                             </div>
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Concentration')}</label>
-                              <Input type="text" value={editData.concentration || ''} onChange={(e) => setEditData({ ...editData, concentration: e.target.value })} />
+                              <Input aria-label={i18n.t('Concentration')} disabled={savingEdit} type="text" value={editData.concentration || ''} onChange={(e) => setEditData({ ...editData, concentration: e.target.value })} />
                             </div>
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Volume')}</label>
-                              <Input type="text" value={editData.volume || ''} onChange={(e) => setEditData({ ...editData, volume: e.target.value })} />
+                              <Input aria-label={i18n.t('Volume')} disabled={savingEdit} type="text" value={editData.volume || ''} onChange={(e) => setEditData({ ...editData, volume: e.target.value })} />
                             </div>
                           </div>
                         </td>
@@ -365,7 +468,8 @@ export function AdminProducts() {
                       <tr className="border-b border-neutral-subtle">
                         <td colSpan={8} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Variants')}</label>
-                          {variants.length === 0 && <p className="text-xs text-ink-dim mb-2">{i18n.t('No variants')}</p>}
+                          <fieldset disabled={savingEdit || loadingVariants || savingVariant}>
+                          {variants.length === 0 && <p className="text-xs text-ink-dim mb-2">{loadingVariants ? i18n.t('Loading...') : i18n.t('No variants')}</p>}
                           <div className="space-y-2">
                             {variants.map((v) => (
                               <div key={v.id} className="flex flex-wrap items-center gap-2">
@@ -386,6 +490,7 @@ export function AdminProducts() {
                             <Input type="number" className="w-20" placeholder={i18n.t('Stock')} value={newVariant.stock} onChange={(e) => setNewVariant({ ...newVariant, stock: e.target.value })} />
                             <Button variant="ghost" onClick={addVariant}>{i18n.t('Add Variant')}</Button>
                           </div>
+                          </fieldset>
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">
@@ -394,19 +499,19 @@ export function AdminProducts() {
                           <div className="grid grid-cols-2 gap-3">
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Title (EN)')}</label>
-                              <Input type="text" value={editData.meta_title_en || ''} onChange={(e) => setEditData({ ...editData, meta_title_en: e.target.value })} />
+                              <Input aria-label={i18n.t('Meta Title (EN)')} disabled={savingEdit} type="text" value={editData.meta_title_en || ''} onChange={(e) => setEditData({ ...editData, meta_title_en: e.target.value })} />
                             </div>
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Title (AR)')}</label>
-                              <Input type="text" value={editData.meta_title_ar || ''} onChange={(e) => setEditData({ ...editData, meta_title_ar: e.target.value })} />
+                              <Input aria-label={i18n.t('Meta Title (AR)')} disabled={savingEdit} type="text" value={editData.meta_title_ar || ''} onChange={(e) => setEditData({ ...editData, meta_title_ar: e.target.value })} />
                             </div>
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Description (EN)')}</label>
-                              <Input type="text" value={editData.meta_description_en || ''} onChange={(e) => setEditData({ ...editData, meta_description_en: e.target.value })} />
+                              <Input aria-label={i18n.t('Meta Description (EN)')} disabled={savingEdit} type="text" value={editData.meta_description_en || ''} onChange={(e) => setEditData({ ...editData, meta_description_en: e.target.value })} />
                             </div>
                             <div>
                               <label className="block text-xs text-ink-dim mb-1">{i18n.t('Meta Description (AR)')}</label>
-                              <Input type="text" value={editData.meta_description_ar || ''} onChange={(e) => setEditData({ ...editData, meta_description_ar: e.target.value })} />
+                              <Input aria-label={i18n.t('Meta Description (AR)')} disabled={savingEdit} type="text" value={editData.meta_description_ar || ''} onChange={(e) => setEditData({ ...editData, meta_description_ar: e.target.value })} />
                             </div>
                           </div>
                         </td>
@@ -424,8 +529,8 @@ export function AdminProducts() {
                   <td className="py-2">{p.effective_stock ?? p.stock}</td>
                   <td className="py-2">{p.featured ? '✓' : ''}</td>
                   <td className="py-2 flex gap-2">
-                      <Button onClick={() => { const base = { sku: p.sku, name_en: p.name_en, name_ar: p.name_ar, price: p.price, wholesale_price: p.wholesale_price, stock: p.stock, featured: p.featured, description_ar: p.description_ar || '', description_en: p.description_en || '', images: p.images || '', category_id: p.category_id ?? undefined, tags: p.tags || '', concentration: p.concentration || '', volume: p.volume || '', meta_title_ar: p.meta_title_ar || '', meta_title_en: p.meta_title_en || '', meta_description_ar: p.meta_description_ar || '', meta_description_en: p.meta_description_en || '', has_variants: !!p.has_variants }; if (p.has_variants) { const rest: Partial<Product> = { ...base }; delete rest.stock; setEditData(rest) } else { setEditData(base) } setEditId(p.id); setShowMoreEdit(false) }} variant="ghost">{i18n.t('Edit')}</Button>
-                    <Button onClick={() => confirmDelete(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
+                    <Button onClick={() => changeEditor(p)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Edit')}</Button>
+                    <Button onClick={() => confirmDelete(p.id)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Delete')}</Button>
                   </td>
                 </tr>
               )
@@ -446,14 +551,14 @@ export function AdminProducts() {
       )}
 
       {total > PAGE_SIZE && (
-        <div className="mt-4 flex items-center justify-center gap-4">
-          <Button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} variant="outline">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+          <Button onClick={() => { setLoading(true); setPage(p => p - 1) }} disabled={loading || page <= 1} variant="outline">
             {i18n.t('Previous')}
           </Button>
           <span className="text-sm text-ink-dim">
             {i18n.t('Page {page} of {total}', { page, total: Math.ceil(total / PAGE_SIZE) })}
           </span>
-          <Button onClick={() => setPage(p => p + 1)} disabled={page >= Math.ceil(total / PAGE_SIZE)} variant="outline">
+          <Button onClick={() => { setLoading(true); setPage(p => p + 1) }} disabled={loading || page >= Math.ceil(total / PAGE_SIZE)} variant="outline">
             {i18n.t('Next')}
           </Button>
         </div>

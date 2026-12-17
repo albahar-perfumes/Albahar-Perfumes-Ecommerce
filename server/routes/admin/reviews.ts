@@ -10,7 +10,7 @@ router.get('/reviews', (req, res) => {
   const reviews = db.prepare(`SELECT r.*, p.name_ar as product_name_ar, p.name_en as product_name_en,
     u.name_ar as user_name_ar, u.name_en as user_name_en
     FROM reviews r JOIN products p ON p.id = r.product_id JOIN users u ON u.id = r.user_id
-    ORDER BY r.created_at DESC LIMIT ? OFFSET ?`).all(limit, (page - 1) * limit)
+    ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?`).all(limit, (page - 1) * limit)
   const countRow = db.prepare('SELECT COUNT(*) as total FROM reviews').get() as { total: number }
   res.json({ ok: true, data: reviews, total: countRow.total, page, limit })
 })

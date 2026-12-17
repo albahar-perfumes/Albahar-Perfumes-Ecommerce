@@ -90,14 +90,18 @@ router.post('/guest', (req, res) => {
   }
 
   const db = getDb()
-  const order = db.prepare('SELECT user_id, status FROM orders WHERE id = ?').get(Number(order_id)) as
-    { user_id: number; status: string } | undefined
+  const order = db.prepare('SELECT user_id, status, upi_status FROM orders WHERE id = ?').get(Number(order_id)) as
+    { user_id: number; status: string; upi_status: string } | undefined
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  if (order.status !== 'confirmed') {
+  if (order.upi_status !== 'paid' || !['confirmed', 'processing', 'shipped', 'delivered'].includes(order.status)) {
     res.status(400).json({ ok: false, error: 'Order must be paid and confirmed to leave a review' })
+    return
+  }
+  if (!db.prepare('SELECT 1 FROM order_items WHERE order_id = ? AND product_id = ?').get(Number(order_id), product_id)) {
+    res.status(400).json({ ok: false, error: 'Product not in order' })
     return
   }
 

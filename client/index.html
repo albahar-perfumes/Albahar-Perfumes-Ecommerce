@@ -11,13 +11,18 @@
     <title>Al Bahar Perfumes</title>
     <script>
       (function() {
+        var locale = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ar'
         try {
-          var locale = localStorage.getItem('locale') || 'ar'
-          document.documentElement.lang = locale
-          document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
-          if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark')
-          if (history.scrollRestoration) history.scrollRestoration = 'manual'
+          var stored = localStorage.getItem('locale')
+          if (stored && stored !== 'en' && stored !== 'ar') stored = JSON.parse(stored)
+          if (stored === 'en' || stored === 'ar') locale = stored
         } catch(e) {}
+        try {
+          if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark')
+        } catch(e) {}
+        document.documentElement.lang = locale
+        document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
+        if (history.scrollRestoration) history.scrollRestoration = 'manual'
       })()
     </script>
   </head>

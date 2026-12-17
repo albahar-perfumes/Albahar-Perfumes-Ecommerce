@@ -1,79 +1,83 @@
 import { getDb } from '../db/index.js'
 import { createDelivery, getBranches } from './armada.js'
-import type { BranchKey } from './armada.js'
+import type { ArmadaDelivery, BranchKey, CreateDeliveryParams } from './armada.js'
+
+// Legacy orders have no snapshot. Never mix a snapshot with later address edits.
+export function deliveryAddress(order: Record<string, unknown>): (CreateDeliveryParams['address'] & { phone?: string }) | null {
+  try {
+    const address = (order.shipping_address ? JSON.parse(String(order.shipping_address)) : order) as CreateDeliveryParams['address'] & { phone?: string }
+    return address?.street && address.area ? address : null
+  } catch {
+    return null
+  }
+}
 
 export const DISPATCH_FAILED_BLOCK = '⚠️ تعذر إرسال الطلب إلى أرمادا تلقائياً، يرجى الإرسال يدوياً من لوحة التحكم'
 
-// Attempts to dispatch a paid order to Armada. Returns the block to append to
-// the merchant's WhatsApp message: tracking details on success, a failure
-// warning when dispatch failed, or null when the order wasn't eligible or was
-// already claimed. On failure the 'reserving' claim is released so the admin
-// Dispatch button reappears for a manual retry.
-export async function autoDispatchToArmada(orderId: number): Promise<string | null> {
+// Both automatic and staff bookings acquire the same claim before contacting Armada.
+export async function bookDelivery(params: CreateDeliveryParams): Promise<ArmadaDelivery | 'busy' | 'unknown' | null> {
   const db = getDb()
+  const { orderId, branchKey } = params
   const claimed = db.prepare(
     "UPDATE orders SET delivery_id = 'reserving' WHERE id = ? AND status = 'confirmed' AND upi_status = 'paid' AND delivery_id IS NULL"
   ).run(orderId)
-  if (claimed.changes === 0) return null
-
-  try {
-    const trackingBlock = await dispatchClaimedOrder(orderId)
-    if (trackingBlock) return trackingBlock
-  } catch (err) {
-    console.error(`Auto-dispatch failed for order ${orderId}:`, err)
+  if (!claimed.changes) return 'busy'
+  const delivery = await createDelivery(params)
+  if (delivery === 'unknown') {
+    db.prepare("UPDATE orders SET delivery_status = 'booking_unknown' WHERE id = ? AND delivery_id = 'reserving'").run(orderId)
+    return 'unknown'
   }
-
-  db.prepare("UPDATE orders SET delivery_id = NULL WHERE id = ? AND delivery_id = 'reserving'").run(orderId)
-  return DISPATCH_FAILED_BLOCK
+  if (!delivery) {
+    db.prepare("UPDATE orders SET delivery_id = NULL WHERE id = ? AND delivery_id = 'reserving'").run(orderId)
+    return null
+  }
+  const branch = getBranches().find(b => b.key === branchKey)
+  // The initial webhook can arrive before the create response.
+  db.prepare(`UPDATE orders SET delivery_id = ?,
+    delivery_status = CASE WHEN delivery_id = 'reserving' THEN ? ELSE delivery_status END,
+    delivery_tracking_url = COALESCE(delivery_tracking_url, ?), delivery_branch = ?, delivery_fee = ?
+    WHERE id = ? AND delivery_id IN ('reserving', ?)`)
+    .run(delivery.code, delivery.status, delivery.trackingLink, branch?.name || branchKey, delivery.deliveryFee, orderId, delivery.code)
+  return delivery
 }
 
-// Creates the Armada delivery for an order already claimed as 'reserving' and
-// records it on the order. Returns the tracking block, or null on failure.
-async function dispatchClaimedOrder(orderId: number): Promise<string | null> {
+export async function autoDispatchToArmada(orderId: number): Promise<string | null> {
   const db = getDb()
   const order = db.prepare(
-    `SELECT o.*, u.name_en, u.phone, a.street, a.city, a.area, a.block, a.building
+    `SELECT o.*, u.name_en, u.phone, a.street, a.city, a.area, a.block, a.building, a.floor, a.apartment, a.latitude, a.longitude
      FROM orders o JOIN users u ON u.id = o.user_id
      LEFT JOIN addresses a ON a.id = o.address_id
      WHERE o.id = ?`
   ).get(orderId) as Record<string, unknown> | undefined
 
-  if (!order) return null
-  if (!order.phone) {
+  if (!order || order.status !== 'confirmed' || order.upi_status !== 'paid' || order.delivery_id) return null
+  const address = deliveryAddress(order)
+  if (!address) return DISPATCH_FAILED_BLOCK
+  if (!address.phone && !order.phone) {
     console.warn(`Auto-dispatch: Order ${orderId} has no phone — skipping`)
-    return null
+    return DISPATCH_FAILED_BLOCK
   }
 
   const defaultBranchKey = (process.env.ARMADA_DEFAULT_BRANCH || 'qurain') as BranchKey
   const customerName = (order.name_en as string) || 'Customer'
-  const customerPhone = String(order.phone)
+  const customerPhone = address.phone || String(order.phone)
   const total = Number(order.total)
 
-  const delivery = await createDelivery({
+  const delivery = await bookDelivery({
     orderId,
     branchKey: defaultBranchKey,
     customerName,
     customerPhone,
     amount: total,
     scheduledDate: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    address: {
-      area: order.area as string | undefined,
-      block: order.block as string | undefined,
-      street: order.street as string,
-      building: order.building as string | undefined,
-    },
+    address,
   })
 
-  if (!delivery) {
-    console.warn(`Auto-dispatch: Failed to create Armada delivery for order ${orderId}`)
-    return null
-  }
+  if (delivery === 'busy') return null
+  if (delivery === 'unknown') return `تحقق من الحجز ALB-${orderId} مع أرمادا قبل طلب سائق آخر`
+  if (!delivery) return DISPATCH_FAILED_BLOCK
 
   const branch = getBranches().find((b) => b.key === defaultBranchKey)
-
-  db.prepare(
-    'UPDATE orders SET delivery_id = ?, delivery_status = ?, delivery_tracking_url = ?, delivery_branch = ?, delivery_fee = ? WHERE id = ?'
-  ).run(delivery.id, delivery.status, delivery.trackingLink, branch?.name || defaultBranchKey, delivery.deliveryFee, orderId)
 
   const chargedFee = Number(order.shipping_fee ?? 0)
   const realFee = Number(delivery.deliveryFee ?? 0)

@@ -29,6 +29,7 @@ interface CreateOrderParams {
   userId: number
   items: OrderItemInput[]
   couponCode?: string
+  checkout?: { expectedTotal?: number; phone?: string }
   notes?: string
   addressId?: number
   shippingFee?: number
@@ -62,7 +63,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   if (addressId) {
     const addr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(addressId, userId) as Record<string, unknown> | undefined
     if (addr) {
-      shippingAddress = JSON.stringify({ label: addr.label, street: addr.street, city: addr.city, area: addr.area, block: addr.block, building: addr.building })
+      shippingAddress = JSON.stringify({ label: addr.label, street: addr.street, city: addr.city, area: addr.area, block: addr.block, building: addr.building, floor: addr.floor, apartment: addr.apartment, latitude: addr.latitude, longitude: addr.longitude, phone: params.checkout?.phone })
     }
   }
 
@@ -127,9 +128,13 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
     if (couponCode) {
       ({ discount, couponId } = applyCoupon(db, couponCode, total))
+      if (params.checkout && !couponId) throw new Error('COUPON_INVALID')
     }
 
-    const grandTotal = Math.max(total - discount + fee, 0)
+    const grandTotal = Math.round((total - discount + fee) * 1000) / 1000
+    if (params.checkout?.expectedTotal !== undefined && params.checkout.expectedTotal !== grandTotal) {
+      throw new Error('CHECKOUT_TOTAL_CHANGED')
+    }
 
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null, paymentTerms ?? null)
     const orderId = result.lastInsertRowid as number
@@ -155,8 +160,9 @@ export function applyCoupon(db: import('better-sqlite3').Database, couponCode: s
     'UPDATE coupons SET used_count = used_count + 1 WHERE id = ? AND (usage_limit IS NULL OR used_count < usage_limit)'
   ).run(coupon.id)
   if (incResult.changes === 0) return { discount: 0, couponId: null }
-  const discount = coupon.type === 'percentage'
-    ? Math.round(total * Number(coupon.value) / 100)
-    : Number(coupon.value)
-  return { discount, couponId: coupon.id as number }
+  const subtotalFils = Math.round(total * 1000)
+  const discountFils = coupon.type === 'percentage'
+    ? Math.round(subtotalFils * Number(coupon.value) / 100)
+    : Math.round(Number(coupon.value) * 1000)
+  return { discount: Math.max(0, Math.min(subtotalFils, discountFils)) / 1000, couponId: coupon.id as number }
 }

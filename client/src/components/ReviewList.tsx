@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
 import { getReviews } from '../lib/api'
 import type { Review } from '../lib/types'
@@ -12,28 +12,30 @@ function formatReviewDate(iso: string) {
 }
 
 export function ReviewList({ productId, refreshToken }: { productId: number; refreshToken?: number }) {
+  const [retry, setRetry] = useState(0)
+  return <Reviews key={`${productId}:${refreshToken}:${retry}`} productId={productId} onRetry={() => setRetry(n => n + 1)} />
+}
+
+function Reviews({ productId, onRetry }: { productId: number; onRetry: () => void }) {
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const { locale } = useLocale()
-  const abortedRef = useRef(false)
 
   useEffect(() => {
-    abortedRef.current = false
-    setLoading(true)
-    setError('')
-    getReviews(productId)
+    const ac = new AbortController()
+    getReviews(productId, ac.signal)
       .then((data) => {
-        if (!abortedRef.current) setReviews(data)
+        if (!ac.signal.aborted) setReviews(data)
       })
       .catch(() => {
-        if (!abortedRef.current) setError(i18n.t('Failed to load reviews'))
+        if (!ac.signal.aborted) setError(i18n.t('Failed to load reviews'))
       })
       .finally(() => {
-        if (!abortedRef.current) setLoading(false)
+        if (!ac.signal.aborted) setLoading(false)
       })
-    return () => { abortedRef.current = true }
-  }, [productId, refreshToken])
+    return () => ac.abort()
+  }, [productId])
 
   if (loading) {
     return (
@@ -58,21 +60,7 @@ export function ReviewList({ productId, refreshToken }: { productId: number; ref
         title={i18n.t('Failed to load reviews')}
         description={error}
         ctaText={i18n.t('Try Again')}
-        ctaOnClick={() => {
-          abortedRef.current = false
-          setLoading(true)
-          setError('')
-          getReviews(productId)
-            .then((data) => {
-              if (!abortedRef.current) setReviews(data)
-            })
-            .catch(() => {
-              if (!abortedRef.current) setError(i18n.t('Failed to load reviews'))
-            })
-            .finally(() => {
-              if (!abortedRef.current) setLoading(false)
-            })
-        }}
+        ctaOnClick={onRetry}
       />
     )
   }
@@ -99,9 +87,9 @@ export function ReviewList({ productId, refreshToken }: { productId: number; ref
               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm shrink-0">
                 {initial}
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium">{name}</p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Stars rating={review.rating} />
                   <span className="text-xs text-ink-dim">{formatReviewDate(review.created_at)}</span>
                 </div>

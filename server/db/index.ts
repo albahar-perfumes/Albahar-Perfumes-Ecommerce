@@ -21,7 +21,7 @@ export function getDb(): Database.Database {
   return db
 }
 
-const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> = [
+const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Database.Database) => void }> = [
   {
     name: '2025-01-01-add-failed-attempts',
     run(db) {
@@ -170,11 +170,10 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
   },
   {
     name: '2025-01-09-fix-address-fk',
+    rebuildsParent: true,
     run(db) {
-      db.transaction(() => {
-        db.pragma('foreign_keys = OFF')
-        db.exec('DROP TABLE IF EXISTS orders_new')
-        db.exec(`CREATE TABLE IF NOT EXISTS orders_new (
+      db.exec('DROP TABLE IF EXISTS orders_new')
+      db.exec(`CREATE TABLE IF NOT EXISTS orders_new (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           user_id INTEGER REFERENCES users(id),
           status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled')),
@@ -199,13 +198,12 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
           delivery_tracking_url TEXT,
           delivery_branch TEXT,
           delivery_fee REAL
-        )`)
-        db.exec("UPDATE orders SET payment_status = 'unpaid' WHERE payment_status IS NULL")
-        db.exec('INSERT INTO orders_new SELECT * FROM orders')
-        db.exec('DROP TABLE orders')
-        db.exec('ALTER TABLE orders_new RENAME TO orders')
-        db.pragma('foreign_keys = ON')
-      })()
+      )`)
+      db.exec("UPDATE orders SET payment_status = 'unpaid' WHERE payment_status IS NULL")
+      const columns = (db.pragma('table_info(orders_new)') as { name: string }[]).map(column => column.name).join(', ')
+      db.exec(`INSERT INTO orders_new (${columns}) SELECT ${columns} FROM orders`)
+      db.exec('DROP TABLE orders')
+      db.exec('ALTER TABLE orders_new RENAME TO orders')
     },
   },
   {
@@ -338,6 +336,12 @@ const MIGRATIONS: Array<{ name: string; run: (db: Database.Database) => void }> 
       ensurePerfumeOilsCatalogue(db)
     },
   },
+  {
+    name: '2026-12-16-delivery-retry-attempt',
+    run(db) {
+      db.exec('ALTER TABLE orders ADD COLUMN delivery_retry_attempt INTEGER NOT NULL DEFAULT 0')
+    },
+  },
 ]
 
 export function initializeDb(): void {
@@ -353,10 +357,22 @@ export function initializeDb(): void {
   for (const migration of MIGRATIONS) {
     const already = d.prepare('SELECT 1 FROM _migrations WHERE name = ?').get(migration.name)
     if (already) continue
-    d.transaction(() => {
-      migration.run(d)
-      d.prepare('INSERT INTO _migrations (name) VALUES (?)').run(migration.name)
-    })()
+    // SQLite ignores foreign_keys changes inside a transaction. Disable it
+    // before the parent-table rebuild so DROP cannot cascade to order_items.
+    const restoreKeys = migration.rebuildsParent && d.pragma('foreign_keys', { simple: true }) === 1
+    if (restoreKeys && d.inTransaction) throw new Error('Parent rebuild requires a top-level transaction')
+    if (restoreKeys) d.pragma('foreign_keys = OFF')
+    try {
+      d.transaction(() => {
+        migration.run(d)
+        if (migration.rebuildsParent && d.prepare('PRAGMA foreign_key_check').get()) {
+          throw new Error(`Foreign key check failed after ${migration.name}`)
+        }
+        d.prepare('INSERT INTO _migrations (name) VALUES (?)').run(migration.name)
+      })()
+    } finally {
+      if (restoreKeys) d.pragma('foreign_keys = ON')
+    }
   }
 }
 

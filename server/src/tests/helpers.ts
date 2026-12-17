@@ -16,20 +16,29 @@ export type TestApp = {
 }
 
 let _lastUpayChargeBody: Record<string, unknown> | null = null
+export const paymentFake = { captured: false, reads: 0 }
 export function getLastUpayChargeBody(): Record<string, unknown> | null { return _lastUpayChargeBody }
 
-// Fakes uPayments: `charge` returns a payment link, `get-payment-status` reports
-// the payment as CAPTURED so payment confirmation completes without retries.
+// The sandbox returns a payment link containing the session id.
 function setupGlobalMock() {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (urlStr.startsWith('https://api.armadadelivery.com/')) return Response.json({ error: 'offline' }, { status: 503 })
     if (urlStr.includes('upayments.com')) {
-      if (urlStr.includes('/get-payment-status/')) {
-        return Response.json({ status: true, data: { transaction: { result: 'CAPTURED', refund_order_id: 'refund_fake_123', payment_id: 'pay_fake_123', payment_type: 'knet' } } })
+      if (urlStr.includes('/get-payment-status')) {
+        paymentFake.reads++
+        const result = urlStr.endsWith('/terminal') ? 'ERROR' : paymentFake.captured ? 'CAPTURED' : urlStr.includes('?session_id=') ? 'NOT CAPTURED' : urlStr.endsWith('/failed') ? 'FAILED' : urlStr.endsWith('/processing') ? null : 'CAPTURED'
+        const order = _lastUpayChargeBody?.order as { id: string; amount: number }
+        return Response.json({ status: true, data: { transaction: {
+          result, isTerminalStatus: result === 'ERROR' ? true : undefined, merchant_requested_order_id: order.id, session_id: 'sess_fake_123',
+          total_price: order.amount.toFixed(3), currency_type: 'KWD',
+          refund_order_id: 'refund_fake_123', payment_id: 'pay_fake_123', payment_type: 'knet',
+        } } })
       }
+      paymentFake.captured = false
       try { _lastUpayChargeBody = JSON.parse(String(init?.body)) as Record<string, unknown> } catch { _lastUpayChargeBody = null }
-      return Response.json({ status: true, data: { link: 'https://sandbox.upayments.com/pay/fake-session-123', session_id: 'sess_fake_123' } })
+      return Response.json({ status: true, data: { link: 'https://sandbox.upayments.com/pay?session_id=sess_fake_123' } }, { status: 201 })
     }
     return originalFetch(input, init)
   }
@@ -144,6 +153,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   const paymentCallbackRoutes = await import('../../routes/payments/callbacks.js')
   const paymentWebhookRoutes = await import('../../routes/payments/webhook.js')
   const paymentRefundRoutes = await import('../../routes/payments/refund.js')
+  const deliveryRoutes = await import('../../routes/delivery.js')
   const sitemapRoutes = await import('../../routes/sitemap.js')
 
   const def = (m: any) => m.default || m
@@ -168,6 +178,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api', def(paymentCallbackRoutes))
   app.use('/api', def(paymentWebhookRoutes))
   app.use('/api', def(paymentRefundRoutes))
+  app.use('/api', deliveryRoutes.default)
   app.use('/', def(sitemapRoutes))
 
   app.use((req, res, next) => {

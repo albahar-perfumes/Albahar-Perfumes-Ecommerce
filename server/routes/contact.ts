@@ -4,7 +4,7 @@ import { contactFormSchema } from '../src/lib/schemas.js'
 
 const router = Router()
 
-router.post('/contact', (req, res) => {
+router.post('/contact', async (req, res) => {
   const result = contactFormSchema.safeParse(req.body)
   if (!result.success) {
     const first = result.error.issues?.[0]
@@ -14,7 +14,7 @@ router.post('/contact', (req, res) => {
 
   const { name, email, phone, subject, message } = result.data
 
-  void sendWhatsAppNotification(
+  const accepted = await sendWhatsAppNotification(
     `📩 رسالة جديدة من الموقع\n` +
     `الاسم: ${name}\n` +
     `الإيميل: ${email}\n` +
@@ -23,6 +23,10 @@ router.post('/contact', (req, res) => {
     `الرسالة: ${message}`
   )
 
+  if (!accepted) {
+    res.status(503).json({ ok: false, error: 'Failed to send message' })
+    return
+  }
   res.json({ ok: true })
 })
 

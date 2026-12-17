@@ -22,9 +22,16 @@ describe('products', () => {
 
   it('falls back to SQL search in both languages when Elasticsearch is off', async () => {
     const arabic = await getJson('/api/products?q=' + encodeURIComponent('عود اختبار'))
-    assert.ok(arabic.some((p: any) => p.name_ar.includes('عود')))
+    assert.deepStrictEqual(arabic.map((p: { id: number }) => p.id), [1])
     const english = await getJson('/api/products?q=Test+Oud')
-    assert.ok(english.some((p: any) => p.name_en.includes('Test Oud')))
+    assert.deepStrictEqual(english.map((p: { id: number }) => p.id), [1])
+    assert.deepStrictEqual(await getJson('/api/products?q=unmatched'), [])
+    assert.deepStrictEqual(await getJson('/api/products?q=Test+Oud&category=2'), [])
+  })
+
+  it('suggests matching products without Elasticsearch', async () => {
+    const suggestions = await getJson('/api/search/suggest?q=mus')
+    assert.deepStrictEqual(suggestions.map((p: { slug: string }) => p.slug), ['test-musk'])
   })
 
   it('exposes per-size stock on public variants', async () => {

@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type Database from 'better-sqlite3'
 import { getDb } from '../../db/index.js'
 
 export const UPAY_API_BASE = process.env.UPAY_API_BASE || (
@@ -86,57 +85,44 @@ export async function upayCharge(body: Record<string, unknown>): Promise<{ url: 
   return null
 }
 
-export async function fetchPaymentStatus(
-  trackId: string,
-): Promise<{ result: string; refund_order_id: string; payment_id: string; payment_type: string; merchant_requested_order_id?: string } | null> {
-  for (let attempt = 1; attempt <= 3; attempt++) {
+interface Transaction {
+  result: string | null
+  refund_order_id: string | null
+  payment_id: string | null
+  payment_type: string | null
+  merchant_requested_order_id: string | number
+  session_id?: string
+  track_id?: string
+  isTerminalStatus?: boolean
+  total_price: string | number
+  currency_type: string
+}
+
+export async function fetchPaymentStatus(trackId: string, sessionId?: string, attempts = 3): Promise<Transaction | null> {
+  const path = trackId ? `get-payment-status/${encodeURIComponent(trackId)}` : `get-payment-status?session_id=${encodeURIComponent(sessionId ?? '')}`
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      const res = await upayFetch('GET', `get-payment-status/${encodeURIComponent(trackId)}`, undefined, 10000)
+      const res = await upayFetch('GET', path, undefined, 10000)
       if (!res.ok) {
         const text = await res.text()
         console.error('uPayments status check error:', res.status, text)
-        if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
+        if (res.status === 429) return null
+        if (attempt < attempts) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
         return null
       }
-      const json = (await res.json()) as { status: boolean; data?: { transaction?: { result: string; refund_order_id: string; payment_id: string; payment_type: string; merchant_requested_order_id?: string } } }
+      const json = (await res.json()) as { status: boolean; data?: { transaction?: Transaction } }
       if (!json.status || !json.data?.transaction) {
-        if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
+        if (attempt < attempts) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
         return null
       }
-      return {
-        result: json.data.transaction.result,
-        refund_order_id: json.data.transaction.refund_order_id,
-        payment_id: json.data.transaction.payment_id,
-        payment_type: json.data.transaction.payment_type,
-        merchant_requested_order_id: json.data.transaction.merchant_requested_order_id,
-      }
+      return json.data.transaction
     } catch (e) {
       console.error('uPayments status check exception:', e)
-      if (attempt < 3) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
+      if (attempt < attempts) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
       return null
     }
   }
   return null
-}
-
-export async function verifyWithRetry(
-  trackId: string,
-  orderId: number,
-  maxRetries = 3,
-  baseDelayMs = 2000,
-): Promise<{ verified: boolean; statusData: Awaited<ReturnType<typeof fetchPaymentStatus>> }> {
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    const statusData = await fetchPaymentStatus(trackId)
-    // A track_id arrives via untrusted webhook/redirect params; refuse one that belongs to another order.
-    if (statusData?.merchant_requested_order_id && statusData.merchant_requested_order_id !== String(orderId)) {
-      console.error(`verifyWithRetry: track ${trackId} belongs to order ${statusData.merchant_requested_order_id}, not ${orderId}`)
-      return { verified: false, statusData: null }
-    }
-    if (statusData) return { verified: true, statusData }
-    console.warn(`verifyWithRetry attempt ${attempt}/${maxRetries} failed for order ${orderId}, retrying in ${baseDelayMs}ms...`)
-    if (attempt < maxRetries) await new Promise((r) => setTimeout(r, baseDelayMs * attempt))
-  }
-  return { verified: false, statusData: null }
 }
 
 export async function refundOrder(
@@ -150,35 +136,28 @@ export async function refundOrder(
   let refundOrderId = order.upi_refund_order_id as string | null
   if (!refundOrderId && order.upi_track_id) {
     const status = await fetchPaymentStatus(order.upi_track_id as string)
-    if (status) {
+    if (status && String(status.merchant_requested_order_id) === String(orderId)) {
       refundOrderId = status.refund_order_id
       db.prepare('UPDATE orders SET upi_refund_order_id = ? WHERE id = ?').run(refundOrderId, orderId)
     }
   }
   if (!refundOrderId) return { ok: false, error: 'No refund_order_id available. Payment may not be completed.' }
-  if (amount <= 0 || amount > Number(order.total)) return { ok: false, error: `Amount must be between 0.001 and ${order.total}` }
+  if (!Number.isFinite(amount) || amount < 0.001 || amount > Number(order.total)) return { ok: false, error: `Amount must be between 0.001 and ${order.total}` }
+  const claim = db.prepare("UPDATE orders SET upi_status = 'refund_pending' WHERE id = ? AND upi_status = 'paid' AND total >= ?").run(orderId, amount)
+  if (!claim.changes) return { ok: false, error: 'Order no longer available for refund' }
   try {
     const res = await upayFetch('POST', 'create-refund', JSON.stringify({ orderId: refundOrderId, totalPrice: amount }), 15000)
     const json = (await res.json()) as { status: boolean; message: string; data?: { orderId: string; refundOrderId: string; refundArn: string } }
-    if (!json.status) return { ok: false, error: json.message || 'Refund request failed' }
-    return { ok: true, data: json.data }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : 'Refund API call failed'
-    return { ok: false, error: msg }
-  }
-}
-
-export function updateUpiFields(db: Database.Database, orderId: number, fields: Record<string, string>): void {
-  const assign: string[] = []
-  const params: unknown[] = []
-  for (const [key, value] of Object.entries(fields)) {
-    if (value) {
-      assign.push(`${key} = ?`)
-      params.push(value)
+    if (!res.ok || json.status !== true || !json.data?.refundOrderId) {
+      if (json.status === false && (res.ok || (res.status >= 400 && res.status < 500 && ![408, 409].includes(res.status)))) {
+        db.prepare("UPDATE orders SET upi_status = 'paid' WHERE id = ? AND upi_status = 'refund_pending'").run(orderId)
+        return { ok: false, error: json.message || 'Refund rejected' }
+      }
+      return { ok: false, error: 'Refund unconfirmed. Check the payment provider before retrying.' }
     }
-  }
-  if (assign.length > 0) {
-    params.push(orderId)
-    db.prepare(`UPDATE orders SET ${assign.join(', ')} WHERE id = ?`).run(...params)
+    return { ok: true, data: json.data }
+  } catch {
+    // A transport error does not prove the provider rejected the refund.
+    return { ok: false, error: 'Refund unconfirmed. Check the payment provider before retrying.' }
   }
 }

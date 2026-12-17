@@ -1,5 +1,4 @@
-import { createContext, useContext, useEffect, useCallback, type ReactNode } from 'react'
-import { useLocalStorage } from '../hooks/useLocalStorage'
+import { createContext, useContext, useEffect, useCallback, useState, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
 
 type Locale = 'ar' | 'en'
@@ -20,7 +19,7 @@ function applyLocale(newLocale: Locale) {
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useLocalStorage<Locale>('locale', 'ar')
+  const [locale, setLocaleState] = useState<Locale>(() => i18n.locale === 'en' ? 'en' : 'ar')
 
   const wrappedSetLocale = useCallback((newLocale: Locale) => {
     applyLocale(newLocale)
@@ -28,7 +27,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }, [setLocaleState])
 
   useEffect(() => {
-    applyLocale(locale)
+    try { localStorage.setItem('locale', JSON.stringify(locale)) } catch { /* Storage is optional. */ }
   }, [locale])
 
   return (

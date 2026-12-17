@@ -92,19 +92,27 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
     <link rel="alternate" hreflang="ar" href="${arUrl}" />
     <link rel="alternate" hreflang="x-default" href="${canonical}" />
     ${SPA_SHELL.iconLink}
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Naskh+Arabic:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap" rel="stylesheet" />
-    ${ASSET_TAGS.links.filter(l => (l.includes('stylesheet') || l.includes('.css')) && !l.includes('fonts.googleapis.com')).join('\n    ')}
+    ${ASSET_TAGS.links.filter(l => l.includes('stylesheet') || l.includes('as="font"')).join('\n    ')}
     <script>
       (function() {
+        var locale = '${lang}'
         try {
-          var locale = localStorage.getItem('locale') || '${lang}'
-          document.documentElement.lang = locale
-          document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
-          if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark')
-          if (history.scrollRestoration) history.scrollRestoration = 'manual'
+          var stored = localStorage.getItem('locale')
+          if (stored && stored !== 'en' && stored !== 'ar') stored = JSON.parse(stored)
+          if (stored === 'en' || stored === 'ar') locale = stored
         } catch(e) {}
+        try {
+          if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark')
+        } catch(e) {}
+        document.documentElement.lang = locale
+        document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
+        ${canonicalPath === '/' ? `var hero = document.createElement('link')
+        hero.rel = 'preload'
+        hero.as = 'image'
+        hero.fetchPriority = 'high'
+        hero.href = '/imgs/hero-' + locale + '-' + (document.documentElement.classList.contains('dark') ? 'dark' : 'light') + (matchMedia('(min-width: 768px)').matches ? '' : '-phone') + '.webp'
+        document.head.appendChild(hero)` : ''}
+        if (history.scrollRestoration) history.scrollRestoration = 'manual'
       })()
     </script>
 ${jsonLd ? `    <script type="application/ld+json">
@@ -127,7 +135,7 @@ function productJsonLd(p, slug, lang, reviewAgg) {
   const name = esc(lang === 'ar' ? p.name_ar : p.name_en)
   const desc = esc(smartTrim(lang === 'ar' ? p.description_ar : p.description_en || '', 300))
   const img = p.images ? (() => { try { const arr = JSON.parse(p.images); return arr[0] || null } catch { return p.images } })() : null
-  const imgUrl = img ? `${SITE_URL}${img.startsWith('/') ? '' : '/'}${img}` : null
+  const imgUrl = productImageUrl(img)
   const obj = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -152,6 +160,12 @@ function productJsonLd(p, slug, lang, reviewAgg) {
     }
   }
   return JSON.stringify(obj, null, 2)
+}
+
+function productImageUrl(img) {
+  if (!img) return null
+  const filename = img.replace(/^\/?imgs\//, '').replace(/\.[^.]+$/, '.webp')
+  return `${SITE_URL}/imgs/${encodeURIComponent(filename)}`
 }
 
 function blogJsonLd(p, lang) {
@@ -211,7 +225,10 @@ function main() {
 
     // ── Product pages ──
     const products = db.prepare(
-      'SELECT id, sku, name_ar, name_en, description_ar, description_en, price, stock, images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, compare_at_price FROM products WHERE stock > 0'
+      `SELECT * FROM (SELECT id, sku, name_ar, name_en, description_ar, description_en, price,
+        COALESCE((SELECT SUM(stock) FROM product_variants WHERE product_id = products.id), products.stock) AS stock,
+        images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, compare_at_price
+       FROM products) WHERE stock > 0`
     ).all()
 
     const avgRatingStmt = db.prepare('SELECT AVG(rating) as avg_rating, COUNT(*) as count FROM reviews WHERE product_id = ?')
@@ -230,7 +247,7 @@ function main() {
         const title = esc(lang === 'ar' ? (p.meta_title_ar || p.name_ar) : (p.meta_title_en || p.name_en))
         const desc = smartTrim(lang === 'ar' ? (p.meta_description_ar || p.description_ar) : (p.meta_description_en || p.description_en) || '', 160)
         const img = p.images ? (() => { try { const arr = JSON.parse(p.images); return arr[0] || null } catch { return p.images } })() : null
-        const ogImage = img ? `${SITE_URL}${img.startsWith('/') ? '' : '/'}${img}` : null
+        const ogImage = productImageUrl(img)
         const reviewAgg = getReviewAgg(p.id)
         const jsonLd = productJsonLd(p, p.slug, lang, reviewAgg)
         const html = buildHtml({ lang, dir, title, description: desc, ogImage, canonicalPath: `/products/${p.slug}`, jsonLd })

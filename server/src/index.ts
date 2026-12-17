@@ -215,26 +215,30 @@ try {
 import sharp from 'sharp'
 app.get('/imgs/:name.webp', async (req, res) => {
   const base = String(req.params.name)
-  for (const ext of ['.webp', '.jpg', '.jpeg', '.png']) {
-    const origPath = join(dataImgsDir, base + ext)
-    if (!existsSync(origPath)) continue
-    if (ext === '.webp') {
-      res.sendFile(origPath)
-      return
-    }
-    const etag = `W/"wp-${base}-${req.query.w || '0'}-${statSync(origPath).mtimeMs}"`
+  // Older catalogue records use the English suffix for the same bakhoor photos.
+  const bases = base.endsWith('-incense') ? [base, base.replace(/-incense$/, '-bakhoor')] : [base]
+  const origPath = bases.flatMap(name => ['.webp', '.jpg', '.jpeg', '.png'].map(ext => join(dataImgsDir, name + ext))).find(path => existsSync(path))
+  if (origPath) {
+    const width = Number(req.query.w)
+    const w = Number.isSafeInteger(width) && width > 0 && width <= 4096 ? width : 0
+    const etag = `W/"wp-${encodeURIComponent(base)}-${w}-${statSync(origPath).mtimeMs}"`
     if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
     try {
-      const w = parseInt(req.query.w as string) || 0
-      const pipeline = sharp(origPath).webp({ quality: 80 })
-      if (w > 0) pipeline.resize(w)
-      res.setHeader('Content-Type', 'image/webp')
+      const image = sharp(origPath)
+      // Some imported photos have a .webp name but JPEG or PNG contents.
+      const metadata = await image.metadata()
       res.setHeader('Cache-Control', 'public, max-age=86400')
       res.setHeader('ETag', etag)
-      pipeline.on('error', () => { if (!res.headersSent) res.status(500).end() })
-      pipeline.pipe(res)
+      if (metadata.format === 'webp' && (!w || (metadata.width ?? 0) <= w)) {
+        res.sendFile(origPath)
+        return
+      }
+      if (w) image.resize({ width: w, withoutEnlargement: true })
+      res.setHeader('Content-Type', 'image/webp')
+      image.on('error', () => { if (!res.headersSent) res.status(500).end(); else res.destroy() })
+      image.webp({ quality: 80 }).pipe(res)
       return
-    } catch { break }
+    } catch { /* Fall through to the missing-image response. */ }
   }
   res.status(404).end()
 })
@@ -339,7 +343,7 @@ if (isProduction) {
 
   app.get('/{*path}', (req, res, next) => {
     const p = req.path
-    if (p.startsWith('/api/') || p.startsWith('/assets/') || p.startsWith('/imgs/') || p.startsWith('/instagram/')) {
+    if (p.startsWith('/api/') || p.startsWith('/assets/') || p.startsWith('/fonts/') || p.startsWith('/imgs/') || p.startsWith('/instagram/')) {
       return next()
     }
 

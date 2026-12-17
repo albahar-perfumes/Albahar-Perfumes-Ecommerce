@@ -139,7 +139,7 @@ export function ProductPage() {
     : (product.meta_description_en || product.description_en))?.slice(0, 160)
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]">
       <Seo
         title={seoTitle}
         description={seoDescription}
@@ -162,7 +162,7 @@ export function ProductPage() {
           },
         }}
       />
-      <div className="grid md:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         <div>
           <div className="aspect-square md:aspect-auto max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3">
             {images[selectedImage] ? (
@@ -190,7 +190,7 @@ export function ProductPage() {
             )}
           </div>
           {images.length > 1 && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {images.map((img, i) => (
                 <button
                   key={i}
@@ -250,6 +250,7 @@ export function ProductPage() {
                       key={v.id}
                       type="button"
                       disabled={soldOut}
+                      aria-pressed={selectedVariant?.id === v.id}
                       onClick={() => {
                         setSelectedVariant(v)
                         // Switching sizes pulls quantity down to the new size's stock.
@@ -317,8 +318,8 @@ export function ProductPage() {
             )}
           </div>
 
-          <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
-            <p className="text-primary font-bold text-lg shrink-0 min-w-[80px]">{formatKWD(displayPrice)}</p>
+          <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex flex-wrap items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
+            <p className="text-primary font-bold text-lg max-w-full min-w-[80px]">{formatKWD(displayPrice)}</p>
             <div className="flex items-center border border-border rounded-lg overflow-hidden">
               <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
               <span className="px-1 min-w-[32px] text-center font-medium text-sm">{quantity}</span>
@@ -374,7 +375,7 @@ export function ProductPage() {
       </div>
       <div className="mt-12 sm:mt-16 border-t border-border pt-8 sm:pt-12">
         <h2 className="text-xl sm:text-2xl font-semibold font-display mb-6">{i18n.t('Customer Reviews')}</h2>
-        <div className="grid lg:grid-cols-[1fr_2fr] gap-6 lg:gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div className="order-1 lg:order-1">
             <ReviewForm
               productId={product.id}

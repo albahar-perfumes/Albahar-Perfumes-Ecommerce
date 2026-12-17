@@ -1,24 +1,30 @@
 import { Router } from 'express'
 
 const router = Router()
-const NOMINATIM = 'https://nominatim.openstreetmap.org'
+const NOMINATIM = process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org'
+let nextLookup = 0
 
 const searchCache = new Map<string, { data: unknown; ts: number }>()
 const CACHE_TTL = 120_000
 
-router.get('/places/autocomplete', async (req, res) => {
+router.get('/places/search', async (req, res) => {
   const input = String(req.query.input || '').trim()
   if (input.length < 2) { res.json({ ok: true, data: [] }); return }
 
-  const cacheKey = input.toLowerCase()
+  const lang = req.query.lang === 'en' ? 'en' : 'ar'
+  const cacheKey = `${lang}:${input.toLowerCase()}`
   const cached = searchCache.get(cacheKey)
   if (cached && Date.now() - cached.ts < CACHE_TTL) {
     res.json(cached.data)
     return
   }
 
+  if (Date.now() < nextLookup) {
+    res.set('Retry-After', '1').status(429).json({ ok: false, data: [] })
+    return
+  }
+  nextLookup = Date.now() + 1000
   try {
-    const lang = String(req.query.lang || 'ar')
     const url = `${NOMINATIM}/search?q=${encodeURIComponent(input)}&format=json&countrycodes=kw&addressdetails=1&limit=5&accept-language=${lang}`
     const resp = await fetch(url, {
       signal: AbortSignal.timeout(8000),

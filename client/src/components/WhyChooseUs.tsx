@@ -1,6 +1,5 @@
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { useEffect, useRef, useState } from 'react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { i18n } from '@lingui/core'
 
@@ -34,28 +33,15 @@ export function WhyChooseUs() {
     },
   ]
 
-  const sectionRef = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
-    const el = sectionRef.current
-    if (!el) return
-    const obs = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setVisible(true); obs.disconnect() }
-    }, { threshold: 0.3 })
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [])
-
   return (
-    <section ref={sectionRef} className="bg-primary text-white py-12 sm:py-20">
+    <section className="bg-primary text-white py-12 sm:py-20 [overflow-wrap:anywhere]">
       <div className="max-w-6xl mx-auto px-4">
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-light font-display text-center mb-20 tracking-[-0.02em]">
           {i18n.t('Why Choose {brand}?', { brand: ALBAHAR_BRAND })}
         </h2>
         <div className="grid md:grid-cols-3 gap-8 md:gap-16">
           {items.map((item, i) => (
-            <div key={i} className={`flex flex-col items-start border-t border-white/20 pt-8 hover:-translate-y-1 transition-transform duration-200 ${visible ? 'animate-fade-in-up' : 'opacity-0'}`} style={{ animationDelay: `${200 + i * 150}ms`, animationFillMode: 'backwards' }}>
+            <div key={i} className="flex flex-col items-start border-t border-white/20 pt-8 hover:-translate-y-1 transition-transform duration-200">
               <div className="text-white/70 mb-6">
                 {icons[i]}
               </div>

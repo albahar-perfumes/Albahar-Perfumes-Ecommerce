@@ -6,14 +6,14 @@ import { Seo } from '../../components/Seo'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
-import type { AdminReview } from '../../lib/types'
 import { i18n } from '@lingui/core'
-import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { useAdminPage } from '../../hooks/useAdminFetch'
+import { AdminPagination } from '../../components/AdminPagination'
 
 export function AdminReviews() {
   useLingui()
   const { locale } = useLocale()
-  const { data: reviews, loading, error, reload: load } = useAdminFetch<AdminReview[]>(getAdminReviews, [], i18n.t('Failed to load reviews'))
+  const { data: reviews, loading, error, reload: load, pagination } = useAdminPage(getAdminReviews, i18n.t('Failed to load reviews'))
   const [actionError, setActionError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
@@ -58,6 +58,7 @@ export function AdminReviews() {
           </table>
         </div>
       </PageState>
+      <AdminPagination {...pagination} />
       {confirmDeleteId != null && (
         <ConfirmDialog
           message={i18n.t('Delete this review?')}

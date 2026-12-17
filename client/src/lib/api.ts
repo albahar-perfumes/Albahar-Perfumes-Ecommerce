@@ -31,6 +31,7 @@ export {
   updateAdminCoupon,
   deleteAdminCoupon,
   getAdminUsers,
+  getDraftOptions,
   updateUserWholesale,
   createDraftOrder,
   markOrderPaid,

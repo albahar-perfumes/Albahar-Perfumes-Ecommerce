@@ -8,10 +8,9 @@ export function startAbandonedOrderCleanup(): void {
   function cleanup() {
     try {
       const db = getDb()
-      const cutoff = new Date(Date.now() - STALE_TIMEOUT_MIN * 60 * 1000).toISOString()
       const stale = db.prepare(
-        "SELECT id FROM orders WHERE upi_status = 'pending' AND status = 'pending' AND created_at < ? LIMIT 50"
-      ).all(cutoff) as { id: number }[]
+        "SELECT id FROM orders WHERE upi_status = 'pending' AND status = 'pending' AND datetime(created_at) < datetime('now', ?) LIMIT 50"
+      ).all(`-${STALE_TIMEOUT_MIN} minutes`) as { id: number }[]
 
       if (stale.length === 0) return
 
@@ -19,7 +18,7 @@ export function startAbandonedOrderCleanup(): void {
       for (const row of stale) {
         try {
           const txn = db.transaction(() => {
-            const updated = db.prepare("UPDATE orders SET upi_status = 'expired', status = 'cancelled' WHERE id = ? AND upi_status = 'pending'").run(row.id)
+            const updated = db.prepare("UPDATE orders SET upi_status = 'expired', status = 'cancelled' WHERE id = ? AND upi_status = 'pending' AND status = 'pending'").run(row.id)
             if (updated.changes > 0) {
               restoreStock(row.id)
               return true

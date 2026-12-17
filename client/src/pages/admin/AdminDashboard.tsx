@@ -31,7 +31,7 @@ export function AdminDashboard() {
             <StatCard label={i18n.t('Pending Orders')} value={stats.pendingOrders} warn />
             <StatCard label={i18n.t('Low Stock (<5)')} value={stats.lowStock} warn />
             <StatCard label={i18n.t('Out of Stock')} value={stats.outOfStock} critical />
-            <StatCard label={i18n.t('Avg Order Value')} value={stats.orderCount > 0 ? formatKWD(Math.round(stats.revenue / stats.orderCount)) : '—'} />
+            <StatCard label={i18n.t('Avg Order Value')} value={stats.averageOrderValue != null ? formatKWD(stats.averageOrderValue) : '—'} />
           </div>
         )}
       </PageState>

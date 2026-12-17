@@ -4,7 +4,7 @@ import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { orderItemsFor } from '../../lib/orders.js'
 import { UPAY_API_KEY, SERVER_URL, signOrderId, upayCharge } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
-import { estimateFee } from '../../lib/armada.js'
+import { estimateFee, fallbackDeliveryFee } from '../../lib/armada.js'
 
 const router = Router()
 
@@ -24,7 +24,7 @@ router.post('/checkout', async (req, res) => {
     return
   }
 
-  const address = req.body.address as { street: string; city: string; area: string; block?: string; building?: string; label?: string; latitude?: number; longitude?: number } | undefined
+  const address = req.body.address as { street: string; city: string; area: string; block?: string; building?: string; label?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number } | undefined
 
   if (!address_id && typeof address_id !== 'number' && !address?.street) {
     res.status(400).json({ ok: false, error: 'Delivery address is required' })
@@ -67,11 +67,11 @@ router.post('/checkout', async (req, res) => {
     }
     const hasCoords = typeof address.latitude === 'number' && typeof address.longitude === 'number'
     const result = db.prepare(
-      'INSERT INTO addresses (user_id, label, street, city, area, block, building, latitude, longitude, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO addresses (user_id, label, street, city, area, block, building, floor, apartment, latitude, longitude, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ).run(
       userId, address.label || null, address.street, address.city || 'Kuwait', address.area,
-      address.block || null, address.building || null,
-      hasCoords ? address.latitude : null, hasCoords ? address.longitude : null, 1
+      address.block || null, address.building || null, address.floor || null, address.apartment || null,
+      hasCoords ? address.latitude : null, hasCoords ? address.longitude : null, 0
     )
     effectiveAddressId = result.lastInsertRowid as number
     fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ?').get(effectiveAddressId) as Record<string, unknown> | undefined
@@ -84,15 +84,13 @@ router.post('/checkout', async (req, res) => {
     fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as Record<string, unknown> | undefined
   }
 
-  const sanitizedPhone = req.body.phone ? (req.body.phone.startsWith('+') ? req.body.phone : '+965' + req.body.phone) : undefined
-  if (sanitizedPhone && userId) {
-    const currentUser = db.prepare('SELECT phone FROM users WHERE id = ?').get(userId) as { phone: string | null }
-    if (!currentUser.phone) {
-      db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(sanitizedPhone, userId)
-    }
+  const user = db.prepare('SELECT name_ar, name_en, email, phone FROM users WHERE id = ?').get(userId) as {
+    name_ar: string; name_en: string; email: string; phone: string | null
   }
+  const digits = String(req.body.phone || user.phone || '').replace(/\D/g, '')
+  const customerPhone = digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
 
-  let actualDeliveryFee = Number(process.env.DELIVERY_FEE) || 0
+  let actualDeliveryFee = fallbackDeliveryFee()
   if (fullAddr) {
     const estimated = await estimateFee({
       address: {
@@ -113,7 +111,7 @@ router.post('/checkout', async (req, res) => {
 
   let orderId: number | undefined
   try {
-    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId, shippingFee: actualDeliveryFee })
+    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId, shippingFee: actualDeliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone } })
     orderId = result.orderId
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
@@ -125,10 +123,6 @@ router.post('/checkout', async (req, res) => {
 
   const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(orderId) as Record<string, unknown>
-
-  const user = db.prepare('SELECT name_ar, name_en, email, phone, locale FROM users WHERE id = ?').get(userId) as {
-    name_ar: string; name_en: string; email: string; phone: string | null; locale: string
-  }
 
   const orderItems = orderItemsFor<{
     product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null; quantity: number; unit_price: number
@@ -142,8 +136,6 @@ router.post('/checkout', async (req, res) => {
     const variant = useAr ? i.variant_name_ar : i.variant_name_en
     return variant ? `${name} (${variant})` : name
   }
-  const customerPhone = user.phone ? `+${user.phone.replace(/[^\d]/g, '')}` : ''
-
   const addressStr = fullAddr
     ? `Area: ${fullAddr.area || ''}, Block: ${fullAddr.block || ''}, Street: ${fullAddr.street || ''}, Building: ${fullAddr.building || ''}${fullAddr.city ? `, City: ${fullAddr.city}` : ''}${fullAddr.label ? ` (${fullAddr.label})` : ''}`
     : ''
@@ -182,8 +174,8 @@ router.post('/checkout', async (req, res) => {
   } else {
     try {
       const rollback = db.transaction(() => {
-        db.prepare("UPDATE orders SET upi_status = 'gateway_error' WHERE id = ?").run(orderId)
-        restoreStock(orderId)
+        const updated = db.prepare("UPDATE orders SET upi_status = 'gateway_error', status = 'cancelled' WHERE id = ? AND status = 'pending' AND upi_status = 'pending'").run(orderId)
+        if (updated.changes) restoreStock(orderId)
       })
       rollback()
     } catch (rollbackErr) {

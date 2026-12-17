@@ -57,6 +57,18 @@ describe('orders and customer data ownership', () => {
     assert.strictEqual(stockAfter, stockBefore + 1)
   })
 
+  it('keeps coordinates on label changes but clears them when the street changes', async () => {
+    const update = async (fields: Record<string, unknown>) => {
+      const res = await app.fetch('/api/addresses/1', as(token, { method: 'PUT', body: JSON.stringify(fields) }))
+      const { data } = await res.json() as { data: { latitude: number | null; longitude: number | null } }
+      return [data.latitude, data.longitude]
+    }
+    await update({ latitude: 29.33, longitude: 48.07 })
+    assert.deepStrictEqual(await update({ label: 'New home' }), [29.33, 48.07])
+    assert.deepStrictEqual(await update({ street: 'New Street' }), [null, null])
+    await update({ street: 'Test Street 123' })
+  })
+
   it('hides an address from other customers', async () => {
     const res = await app.fetch('/api/addresses/1', as(otherToken, { method: 'PUT', body: JSON.stringify({ street: 'Hacked' }) }))
     assert.strictEqual(res.status, 404)

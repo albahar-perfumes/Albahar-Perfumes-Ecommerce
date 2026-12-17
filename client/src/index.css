@@ -3,6 +3,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@media (forced-colors: active) {
+  [role="listbox"] [role="option"][aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
 @theme {
   --color-ink: #1C1A18;
   --color-ink-muted: #605A53;

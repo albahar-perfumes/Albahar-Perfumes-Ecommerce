@@ -119,13 +119,13 @@ async function sendKapsoOnce(to: string, alert: Alert): Promise<{ delivered: boo
 // silently dropped.
 let sendChain: Promise<unknown> = Promise.resolve()
 
-async function deliverWithRetry(to: string, alert: Alert, attempts = 3): Promise<void> {
+async function deliverWithRetry(to: string, alert: Alert, attempts = 3): Promise<boolean> {
   for (let attempt = 1; ; attempt++) {
     const result = await sendKapsoOnce(to, alert)
-    if (result.delivered) return
+    if (result.delivered) return true
     if (attempt >= attempts || !result.retryable) {
-      console.error(`WhatsApp notification to ${maskNumber(to)} gave up after ${attempt} attempt(s): "${alert.text.substring(0, 80)}…"`)
-      return
+      console.error(`WhatsApp notification to ${maskNumber(to)} failed after ${attempt} attempts`)
+      return false
     }
     await sleep(1500 * attempt)
   }
@@ -133,7 +133,7 @@ async function deliverWithRetry(to: string, alert: Alert, attempts = 3): Promise
 
 // Each recipient is delivered independently: one failing number never blocks
 // the others.
-async function deliverToAll(alert: Alert): Promise<void> {
+async function deliverToAll(alert: Alert): Promise<boolean> {
   const missing = missingEnv()
   // Not configured is a permanent skip, not a failure to retry.
   if (missing.length) {
@@ -142,13 +142,17 @@ async function deliverToAll(alert: Alert): Promise<void> {
       missing.join(', '),
       '— check the .env file on the server (docker compose exec app printenv | grep -E "KAPSO|WHATSAPP") and restart with `docker compose up -d` (a plain `restart` does NOT reload changed .env values).',
     )
-    return
+    return false
   }
-  for (const to of notifyNumbers()) await deliverWithRetry(to, alert)
+  let accepted = false
+  for (const to of notifyNumbers()) {
+    if (await deliverWithRetry(to, alert)) accepted = true
+  }
+  return accepted
 }
 
 // Takes plain text, or a new-order alert from buildOrderNotification.
-export function sendWhatsAppNotification(notification: string | OrderNotification): Promise<void> {
+export function sendWhatsAppNotification(notification: string | OrderNotification): Promise<boolean> {
   const alert = typeof notification === 'string' ? { text: notification } : notification
   const run = sendChain.then(() => deliverToAll(alert))
   sendChain = run.catch(() => { /* keep the chain alive for future sends */ })
@@ -179,8 +183,8 @@ export function buildOrderNotification(
   shippingAddress?: string,
   deliveryBlock?: string | null,
 ): OrderNotification {
-  const itemLines = items.map((i) => `${i.name_en} × ${i.quantity} (${Number(i.unit_price).toFixed(2)} KWD)`)
-  const total = Number(order.total).toFixed(2)
+  const itemLines = items.map((i) => `${i.name_en} × ${i.quantity} (${Number(i.unit_price).toFixed(3)} KWD)`)
+  const total = Number(order.total).toFixed(3)
   const text =
     `🛍️ طلب جديد #${order.id}\n` +
     `العميل: ${user?.name_en || 'غير معروف'}\n` +

@@ -10,12 +10,13 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import type { Coupon } from '../../lib/types'
 import { i18n } from '@lingui/core'
-import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { useAdminPage } from '../../hooks/useAdminFetch'
+import { AdminPagination } from '../../components/AdminPagination'
 
 export function AdminCoupons() {
   useLingui()
   const { locale } = useLocale()
-  const { data: coupons, loading, error: fetchError, reload: load } = useAdminFetch<Coupon[]>(getAdminCoupons, [], i18n.t('Load failed'))
+  const { data: coupons, loading, error: fetchError, reload: load, pagination } = useAdminPage(getAdminCoupons, i18n.t('Load failed'))
   const [actionError, setActionError] = useState('');
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ code: '', type: 'percentage' as 'percentage' | 'fixed', value: '', min_order: '0', usage_limit: '', expires_at: '' })
@@ -23,6 +24,7 @@ export function AdminCoupons() {
 
   function createCoupon() {
     if (!form.code || !form.value) return
+    setActionError('')
     createAdminCoupon({
       code: form.code,
       type: form.type,
@@ -34,10 +36,11 @@ export function AdminCoupons() {
       setShowForm(false)
       setForm({ code: '', type: 'percentage', value: '', min_order: '0', usage_limit: '', expires_at: '' })
       load()
-    }).catch(console.error)
+    }).catch(e => setActionError(e.message))
   }
 
   function toggleActive(c: Coupon) {
+    setActionError('')
     updateAdminCoupon(c.id, { active: c.active ? 0 : 1 }).then(load).catch((e) => setActionError(e instanceof Error ? e.message : i18n.t('Update failed')))
   }
 
@@ -63,10 +66,10 @@ export function AdminCoupons() {
               className="px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm"
             >
               <option value="percentage">{i18n.t('Percentage')}</option>
-              <option value="fixed">{i18n.t('Fixed (fils)')}</option>
+              <option value="fixed">{i18n.t('Fixed (KWD)')}</option>
             </select>
-            <Input type="number" placeholder={i18n.t('Value')} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
-            <Input type="number" placeholder={i18n.t('Min order (fils)')} value={form.min_order} onChange={(e) => setForm({ ...form, min_order: e.target.value })} />
+            <Input type="number" step="0.001" min="0.001" placeholder={i18n.t('Value')} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
+            <Input type="number" step="0.001" min="0" aria-label={i18n.t('Min order (KWD)')} placeholder={i18n.t('Min order (KWD)')} value={form.min_order} onChange={(e) => setForm({ ...form, min_order: e.target.value })} />
             <Input type="number" placeholder={i18n.t('Usage limit (optional)')} value={form.usage_limit} onChange={(e) => setForm({ ...form, usage_limit: e.target.value })} />
             <Input type="date" placeholder={i18n.t('Expires at')} value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} />
           </div>
@@ -74,7 +77,8 @@ export function AdminCoupons() {
         </div>
       )}
 
-      <PageState loading={loading} error={fetchError || actionError} empty={!loading && !fetchError && !actionError && (coupons || []).length === 0}>
+      {actionError && <p role="alert" className="text-destructive mb-3">{actionError}</p>}
+      <PageState loading={loading} error={fetchError} empty={!loading && !fetchError && (coupons || []).length === 0}>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -113,11 +117,13 @@ export function AdminCoupons() {
         </table>
       </div>
       </PageState>
+      <AdminPagination {...pagination} />
       {confirmDeleteId != null && (
         <ConfirmDialog
           message={i18n.t('Delete this coupon?')}
           onConfirm={() => {
-            deleteAdminCoupon(confirmDeleteId).then(load).catch(console.error)
+            setActionError('')
+            deleteAdminCoupon(confirmDeleteId).then(load).catch(e => setActionError(e.message))
             setConfirmDeleteId(null)
           }}
           onCancel={() => setConfirmDeleteId(null)}

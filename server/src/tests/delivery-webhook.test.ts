@@ -53,6 +53,13 @@ after(() => {
 })
 
 describe('POST /delivery/webhook', () => {
+  it('ignores delayed events and obsolete delivery codes after completion', async () => {
+    await postWebhook('delivery.completed', { code: '8415615A15' })
+    await postWebhook('delivery.accepted', { code: '8415615A15', trackingLink: 'https://track/stale' })
+    await postWebhook('delivery.pending', { code: 'OLD', reference: 'ALB-18' })
+    assert.deepStrictEqual(order(18), { status: 'delivered', delivery_id: '8415615A15', delivery_status: 'completed', delivery_tracking_url: 'https://track/old' })
+  })
+
   it('matches the stored delivery code (payload id is Armada-internal) and keeps the code', async () => {
     await postWebhook('delivery.completed', { id: '670f2a4e1f6b3c0012abcd12', code: '8415615A15', reference: 'ALB-18', status: 'completed' })
 

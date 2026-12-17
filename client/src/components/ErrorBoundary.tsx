@@ -44,5 +44,5 @@ class ErrorBoundaryInner extends Component<Props, State> {
 
 export function ErrorBoundary({ children }: Props) {
   useLingui()
-  return <ErrorBoundaryInner key={String(i18n.locale)}>{children}</ErrorBoundaryInner>
+  return <ErrorBoundaryInner>{children}</ErrorBoundaryInner>
 }
