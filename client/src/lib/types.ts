@@ -157,12 +157,14 @@ export type RefundMethod = 'cash' | 'bank_transfer' | 'original_card' | 'other'
 export type ReturnedItem = { item_id: number; quantity: number }
 
 export interface AdminOrder extends Order {
+  settlement_status: 'pending' | 'received' | null
+  settlement_received_on: string | null
   cash_blocked: boolean
   refundable_fils: number | null
   history: Array<{
     id: number
     actor: 'staff' | 'armada' | 'gateway' | 'customer' | 'system'
-    field: 'fulfilment' | 'payment'
+    field: 'fulfilment' | 'payment' | 'settlement'
     old_value: string | null
     new_value: string
     name_ar: string | null

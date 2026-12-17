@@ -53,12 +53,14 @@ export function deleteAdminProduct(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/products/${id}`, { method: 'DELETE' }, signal)
 }
 
-export function getAdminOrders(page: number, signal: AbortSignal, status?: string, q?: string) {
+export function getAdminOrders(page: number, signal: AbortSignal, filters: { status: string; payment_method: string; settlement_status: string }) {
   const params = new URLSearchParams({ page: String(page) })
-  if (status && status !== 'all') params.set('status', status)
-  if (q) params.set('q', q)
-  const qs = params.toString() ? `?${params}` : ''
-  return fetchPage<AdminOrder>(`/admin/orders${qs}`, signal)
+  for (const [key, value] of Object.entries(filters)) if (value !== 'all') params.set(key, value)
+  return fetchPage<AdminOrder>(`/admin/orders?${params}`, signal)
+}
+
+export function receiveSettlements(order_ids: number[], received_on: string) {
+  return fetchApi<null>('/admin/orders/settlements', { method: 'POST', body: JSON.stringify({ order_ids, received_on }) })
 }
 
 export function getAdminOrder(id: number) {

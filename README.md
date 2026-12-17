@@ -274,6 +274,10 @@ The store sends each owner the customer name, email, total, products and address
 
 The cash limit in Store settings applies to the final total after discounts and delivery. The default is KD 100. A cash order starts with payment pending. Armada collects the total and the store records payment when Armada confirms delivery.
 
+Settlement stays Pending until Armada transfers the cash. Staff with the "Mark settlements received" permission can filter Orders by payment method and settlement, select pending cash orders on one page, enter the transfer date in Kuwait and choose "Mark received". If any order is no longer eligible, the store rejects the whole selection. Each order's history records the staff member and the transfer date.
+
+Customers can choose "Track order" on their profile or confirmation page. Guests can save the signed link on their confirmation page. Tracking shows fulfilment times in Kuwait time and the courier link after dispatch. Orders imported without a transition time show their status without an estimated time.
+
 To cancel an order, choose "Cancel" on the order. If a driver is booked, the store cancels the delivery first. If Armada refuses, staff see the reason and the order stays open. Cancellation restores stock only if the order never left the branch.
 
 If booking times out, use "Check booking" with the delivery code in Armada. The server checks the delivery against the current booking reference. A missing code does not clear the hold. If Armada confirms that it created no delivery for that reference, record the confirmation under "Armada confirmed there is no booking" and release the hold. For a failed delivery, return the order to Confirmed and book a new courier.
@@ -394,6 +398,8 @@ All API responses follow this shape:
 | GET    | `/api/blog/:slug`        | None     | Single blog post by slug           |
 | GET    | `/api/places/autocomplete` | None   | Kuwait address autocomplete (Nominatim proxy) |
 | GET    | `/api/orders`            | Customer | Customer order history             |
+| GET    | `/api/orders/:id/tracking` | Customer or signed guest | Show fulfilment progress for one order |
+| POST   | `/api/admin/orders/settlements` | Staff | Mark pending cash orders received with `order_ids` and `received_on` |
 | GET    | `/api/addresses`         | Customer | Saved addresses                    |
 | GET    | `/api/reviews`           | None     | Product reviews                    |
 | POST   | `/api/coupons/validate`  | None     | Validate a discount code           |

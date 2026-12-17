@@ -18,6 +18,10 @@ export function deliveryLabel(status?: string) {
   }
 }
 
+export function customerStatusLabel(status: string) {
+  return status === 'delivery_failed' ? i18n.t('Not delivered') : statusLabel(status)
+}
+
 export function statusLabel(s: string): string {
   switch (s) {
     case 'all': return i18n.t('All')
@@ -37,6 +41,7 @@ export function statusLabel(s: string): string {
     case 'refund_rejected': return i18n.t('uPayments rejected the refund')
     case 'refund_confirmed': return i18n.t('uPayments confirmed the refund')
     case 'paid': return i18n.t('Paid')
+    case 'received': return i18n.t('Received')
     case 'pending': return i18n.t('Pending')
     case 'refunded': return i18n.t('Refunded')
     default: return s

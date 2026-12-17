@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
+import { useAuth } from '../../contexts/AuthContext'
+import { receiveSettlements } from '../../lib/api/admin'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
 import { statusLabel } from '../../lib/orderLabels'
@@ -18,10 +20,42 @@ import { AdminPagination } from '../../components/AdminPagination'
 export function AdminOrders() {
   useLingui()
   const { locale } = useLocale()
-  const [filter, setFilter] = useState('all')
+  const { user } = useAuth()
+  const canSettle = user?.role === 'owner' || user?.permissions?.includes('mark_settlements_received')
+  const [filters, setFilters] = useState({ status: 'all', payment_method: 'all', settlement_status: 'all' })
   const { data: orders, loading, error, reload: load, pagination } = useAdminPage(
-    (page, signal) => getAdminOrders(page, signal, filter), i18n.t('Failed to load orders'), filter
+    (page, signal) => getAdminOrders(page, signal, filters), i18n.t('Failed to load orders'), JSON.stringify(filters)
   )
+  const [selected, setSelected] = useState<number[]>([])
+  const [settling, setSettling] = useState(false)
+  const [settlementMessage, setSettlementMessage] = useState('')
+  const visible = orders.filter(o => o.settlement_status === 'pending' && selected.includes(o.id)).map(o => o.id)
+
+  function changePage(page: number) {
+    setSelected([])
+    setSettlementMessage('')
+    pagination.setPage(page)
+  }
+
+  function filterBy(field: keyof typeof filters, value: string) {
+    changePage(1)
+    setFilters({ ...filters, [field]: value })
+  }
+
+  async function settle(date: string) {
+    if (settling || !visible.length) return
+    setSettling(true)
+    try {
+      await receiveSettlements(visible, date)
+      setSettlementMessage(i18n.t('Settlement recorded.'))
+    } catch {
+      setSettlementMessage(i18n.t('Could not confirm the settlement. Check the orders before trying again.'))
+    } finally {
+      setSelected([])
+      setSettling(false)
+      load()
+    }
+  }
   const [showDraft, setShowDraft] = useState(false)
   const draftInFlight = useRef(false)
   const [savingDraft, setSavingDraft] = useState(false)
@@ -168,10 +202,10 @@ export function AdminOrders() {
             <button
               key={s}
               type="button"
-              onClick={() => { pagination.setPage(1); setFilter(s) }}
-              aria-pressed={filter === s}
+              onClick={() => filterBy('status', s)}
+              aria-pressed={filters.status === s}
               className={`min-h-11 px-3 py-1 text-sm rounded-sm whitespace-nowrap ${
-                filter === s ? 'bg-primary-dim/30 text-primary-text font-semibold' : 'hover:bg-surface'
+                filters.status === s ? 'bg-primary-dim/30 text-primary-text font-semibold' : 'hover:bg-surface'
               }`}
             >
               {statusLabel(s)}
@@ -181,8 +215,35 @@ export function AdminOrders() {
             {showDraft ? (i18n.t('Cancel')) : (i18n.t('Wholesale Order'))}
           </Button>
         </div>
-        </div>
+      </div>
 
+      <div className="flex flex-wrap gap-3 text-sm mb-4 [&_select]:block [&_select]:min-h-11 [&_select]:mt-1 [&_select]:p-2 [&_select]:rounded-sm [&_select]:border [&_select]:border-border [&_select]:bg-surface-raised">
+        <label>{i18n.t('Payment method')}
+          <select value={filters.payment_method} onChange={e => filterBy('payment_method', e.target.value)}>
+            <option value="all">{statusLabel('all')}</option>
+            <option value="cash_on_delivery">{i18n.t('Cash on delivery')}</option>
+            <option value="online">{i18n.t('Online')}</option>
+          </select>
+        </label>
+        <label>{i18n.t('Settlement')}
+          <select value={filters.settlement_status} onChange={e => filterBy('settlement_status', e.target.value)}>
+            {['all', 'pending', 'received'].map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}
+          </select>
+        </label>
+      </div>
+      <p role="status" className="text-sm mb-3">{settlementMessage}</p>
+      {canSettle && !loading && !error && visible.length > 0 && (
+        <form className="sticky top-16 z-10 bg-surface p-3 flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
+          event.preventDefault()
+          void settle(String(new FormData(event.currentTarget).get('date')))
+        }}>
+          <label>{i18n.t('Received date')}
+            <input className="block min-h-11 mt-1 p-2 rounded-sm border border-border bg-surface-raised" type="date" name="date" required
+              max={new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuwait' })} disabled={settling} />
+          </label>
+          <Button disabled={settling} className="disabled:opacity-60">{i18n.t('Mark received')} ({visible.length})</Button>
+        </form>
+      )}
       {advanceError && <p className="text-sm text-destructive mb-4">{advanceError}</p>}
 
       {showDraft && (
@@ -232,6 +293,13 @@ export function AdminOrders() {
           <OrderCard
             key={order.id}
             order={order}
+            selection={canSettle && order.settlement_status === 'pending' ? {
+              checked: selected.includes(order.id), disabled: settling,
+              toggle: () => {
+                setSettlementMessage('')
+                setSelected(ids => ids.includes(order.id) ? ids.filter(id => id !== order.id) : [...ids, order.id])
+              },
+            } : undefined}
             locale={locale}
             actions={{
               reload: (message = '') => {
@@ -261,7 +329,7 @@ export function AdminOrders() {
         )}
       </div>
       </PageState>
-      <AdminPagination {...pagination} />
+      <AdminPagination {...pagination} setPage={changePage} />
       {confirmCancelId != null && (
         <ConfirmDialog
           message={i18n.t('Cancel this order and any booked delivery?')}

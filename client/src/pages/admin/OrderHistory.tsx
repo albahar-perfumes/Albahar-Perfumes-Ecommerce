@@ -12,13 +12,14 @@ export function OrderHistory({ order, locale, branchName }: { order: AdminOrder;
         {order.history?.map(event => (
           <li key={event.id} className="relative border-s border-border last:border-transparent ps-4 pb-4 text-sm wrap-anywhere">
             <span className="absolute top-1.5 -start-1 size-2 rounded-full bg-primary" />
-            <p>{event.field === 'payment' ? i18n.t('Payment') : i18n.t('Fulfilment')}: {' '}
+            <p>{event.field === 'settlement' ? i18n.t('Settlement') : event.field === 'payment' ? i18n.t('Payment') : i18n.t('Fulfilment')}: {' '}
               {event.old_value && event.note !== 'migration' && <>{statusLabel(event.old_value)} {locale === 'ar' ? '←' : '→'} </>}
               {statusLabel(event.new_value)}</p>
             <div className="flex justify-between flex-wrap gap-x-2 text-ink-muted">
               <span>{(locale === 'ar' ? event.name_ar : event.name_en) || actors[event.actor]}</span>
               <time dateTime={event.created_at.replace(' ', 'T') + 'Z'}>{new Date(event.created_at + 'Z').toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait', dateStyle: 'short', timeStyle: 'short' })}</time>
             </div>
+            {event.field === 'settlement' && event.note && <p>{i18n.t('Received date')}: <bdi>{event.note}</bdi></p>}
             {event.method && event.amount != null ? <>
               <p><bdi>{formatKWD(event.amount)}</bdi> · {refundMethods()[event.method]}</p>
               <p dir="auto">{event.note}</p>

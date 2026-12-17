@@ -24,7 +24,7 @@ export function isFulfilment(value: unknown): value is Fulfilment {
   return typeof value === 'string' && Object.hasOwn(moves, value)
 }
 
-export function record(id: number, field: 'payment' | 'fulfilment', old: string | null, next: string, actor: Actor, note?: string) {
+export function record(id: number, field: 'payment' | 'fulfilment' | 'settlement', old: string | null, next: string, actor: Actor, note?: string) {
   const staff = typeof actor === 'object'
   return getDb().prepare(`INSERT INTO order_history (order_id, field, old_value, new_value, actor, staff_id, note)
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, field, old, next, staff ? 'staff' : actor, staff ? actor.staffId : null, note ?? null).lastInsertRowid
@@ -57,6 +57,19 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
       return record(id, 'fulfilment', old.status, status, actor, note)
     }
   })()
+}
+
+export function receiveSettlements(ids: number[], receivedOn: string, staffId: number) {
+  const db = getDb()
+  return db.transaction(() => {
+    const selection = ids.map(() => '?').join(',')
+    const pending = db.prepare(`SELECT count(*) FROM orders WHERE settlement_status='pending' AND id IN (${selection})`)
+      .pluck().get(...ids)
+    if (pending !== ids.length) return false
+    db.prepare(`UPDATE orders SET settlement_received_on=? WHERE id IN (${selection})`).run(receivedOn, ...ids)
+    for (const id of ids) record(id, 'settlement', 'pending', 'received', { staffId }, receivedOn)
+    return true
+  }).immediate()
 }
 
 // The last event identifies the exact stock and refund balance staff saw.

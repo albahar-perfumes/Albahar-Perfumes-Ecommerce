@@ -34,7 +34,7 @@ describe('createOrder', () => {
         upi_track_id TEXT, upi_result TEXT, upi_refund_order_id TEXT, delivery_id TEXT, delivery_status TEXT,
         delivery_tracking_url TEXT, delivery_branch TEXT, delivery_fee REAL, delivery_retry_attempt INTEGER DEFAULT 0, upi_reference TEXT);
       DELETE FROM _migrations WHERE name IN ('2026-12-17-order-history','2026-12-17-courier-progress','2026-12-17-staff-booking','2026-12-17-cash-orders',
-        '2026-12-17-delivery-refusals','2026-12-17-returns','2026-12-17-refund-records');
+        '2026-12-17-delivery-refusals','2026-12-17-returns','2026-12-17-refund-records','2026-12-17-cash-settlements');
       CREATE TABLE refund_audit (id INTEGER PRIMARY KEY, order_id INTEGER REFERENCES orders(id), admin_id INTEGER REFERENCES users(id),
         amount INTEGER, gateway_response TEXT, created_at TEXT);
       INSERT INTO orders (user_id,total,status,upi_status,payment_status) VALUES

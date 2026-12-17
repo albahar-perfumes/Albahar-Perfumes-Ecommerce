@@ -515,6 +515,17 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       }
     },
   },
+  {
+    name: '2026-12-17-cash-settlements',
+    run(db) {
+      db.exec(`ALTER TABLE orders ADD COLUMN settlement_received_on TEXT
+        CHECK (settlement_received_on IS NULL OR payment_method='cash_on_delivery');
+        ALTER TABLE orders ADD COLUMN settlement_status TEXT GENERATED ALWAYS AS (
+          CASE WHEN payment_method='cash_on_delivery' THEN
+            CASE WHEN settlement_received_on IS NULL THEN 'pending' ELSE 'received' END
+          END) VIRTUAL`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

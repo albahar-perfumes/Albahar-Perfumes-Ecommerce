@@ -13,6 +13,7 @@ import { ServicesPage } from '../pages/ServicesPage'
 import { ContactPage } from '../pages/ContactPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { PaymentReturn } from '../pages/PaymentReturn'
+import { OrderTracking } from '../pages/OrderTracking'
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
 import { TermsPage } from '../pages/TermsPage'
 import { ComplaintsPage } from '../pages/ComplaintsPage'
@@ -74,6 +75,7 @@ export const router = createBrowserRouter(
         <Route path="/services" element={<ServicesPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/orders/:id/tracking" element={<OrderTracking />} />
         <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />

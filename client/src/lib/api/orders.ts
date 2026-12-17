@@ -1,5 +1,18 @@
 import { fetchApi, fetchPage } from './core'
 import type { Order, Address } from '../types'
+import type { OrderStatus } from '../config'
+
+export type Tracking = {
+  id: number
+  status: OrderStatus
+  delivery_tracking_url: string | null
+  steps: { status: OrderStatus; time: string }[]
+}
+
+export function getTracking(id: number, sig: string, signal: AbortSignal) {
+  const query = sig ? `?${new URLSearchParams({ sig })}` : ''
+  return fetchApi<Tracking>(`/orders/${id}/tracking${query}`, undefined, signal)
+}
 
 export function getMyOrders(signal?: AbortSignal, page = 1, limit = 10) {
   return fetchPage<Order>(`/orders?page=${page}&limit=${limit}`, signal)

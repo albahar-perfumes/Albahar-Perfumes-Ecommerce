@@ -23,7 +23,8 @@ const checkout = (fields: object = {}, headers = {}) => app.fetch('/api/checkout
 async function read(id: number) {
   const response = await app.fetch(`/api/admin/orders/${id}`, { headers: owner })
   return (await response.json() as { data: { status: string; payment_status: string; payment_method: string; total: number; shipping_fee: number;
-    history: { new_value: string; actor: string }[] } }).data
+    settlement_status: string | null; settlement_received_on: string | null;
+    history: { field: string; new_value: string; actor: string; staff_id: number; old_value: string; note: string; created_at: string }[] } }).data
 }
 
 it('checks the destination and final total before confirming a guest cash order without charging online', async () => {
@@ -80,12 +81,19 @@ it('uses the saved destination and charges the same fee, then records cash once 
     if (data.sig) confirmation = `/api/payment/status?order_id=${data.order_id}&sig=${data.sig}`
   }
   const [online, id] = ids
+  assert.equal((await read(online)).settlement_status, null)
   assert.equal((await read(online)).shipping_fee, (await read(id)).shipping_fee)
   const prepay = await app.fetch(`/api/admin/orders/${id}/pay`, { method: 'PATCH', headers: owner })
   assert.equal(prepay.status, 409, 'staff cannot bypass cash collection before delivery')
-  app.armada.book = () => Response.json({ code: 'CASH1', status: 'pending' })
+  const link = 'https://track.example/CASH1'
+  app.armada.book = () => Response.json({ code: 'CASH1', status: 'pending', logistics: { tracking_url: link } })
   const pack = await app.fetch('/api/delivery/dispatch', { method: 'POST', headers: owner, body: JSON.stringify({ order_id: id, branch_key: 'fahad' }) })
   assert.equal(pack.status, 200)
+  for (const url of ['/api/orders', `/api/orders/${id}`, `/api/orders/${id}/tracking`]) {
+    const response = await app.fetch(url, { headers: customer })
+    assert.equal(response.status, 200)
+    assert.doesNotMatch(await response.text(), /track\.example/)
+  }
   const [booking] = app.armada.bookings
   assert.deepEqual(booking.payment, { amount: 15.345, type: 'cash' })
   for (const [index, status] of ['en_route', 'completed', 'completed'].entries()) {
@@ -93,6 +101,13 @@ it('uses the saved destination and charges the same fee, then records cash once 
     await app.fetch('/api/delivery/webhook', { method: 'POST', headers: { 'x-armada-webhook-topic': 'order.updated', 'x-armada-webhook-id': `cash-${index}` }, body: JSON.stringify({ code: 'CASH1', status }) })
     await new Promise<void>(resolve => setImmediate(resolve))
     const order = await read(id)
+    assert.equal(order.settlement_status, 'pending')
+    assert.equal(order.settlement_received_on, null)
+    const result = await app.fetch(`/api/orders/${id}/tracking`, { headers: customer })
+    const { data } = await result.json() as { data: { steps: { status: string; time: string }[]; delivery_tracking_url: string } }
+    assert.equal(data.delivery_tracking_url, link)
+    const history = order.history.filter(e => e.field === 'fulfilment').reverse()
+    assert.deepEqual(data.steps, [{ status: 'placed', time: history[0].created_at }, ...history.map(e => ({ status: e.new_value, time: e.created_at }))])
     assert.deepEqual([order.status, order.payment_status], index === 0 ? ['dispatched', 'pending'] : ['delivered', 'paid'])
   }
   assert.deepEqual((await read(id)).history.filter(e => e.new_value === 'paid').map(e => e.actor), ['armada'])
