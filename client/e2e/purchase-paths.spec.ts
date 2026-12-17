@@ -257,6 +257,35 @@ test.describe('product editor', () => {
   })
 })
 
+test('a double-click submits one manual order with the selected size', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff' })))
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
+    users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer' }],
+    products: [{ id: 3, name_en: 'Oud' }],
+    variants: [{ id: 4, product_id: 3, name_en: 'Small' }, { id: 5, product_id: 3, name_en: 'Large' }],
+  } } }))
+  const orders: unknown[] = []
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/admin/orders/draft', async route => {
+    orders.push(route.request().postDataJSON())
+    await held
+    await route.fulfill({ status: 201, json: { ok: true, data: { id: 1 } } })
+  })
+  await page.goto('/admin/orders')
+  await page.getByRole('button', { name: 'Wholesale Order' }).click()
+  await page.getByRole('combobox', { name: /wholesale customer/i }).selectOption('2')
+  await page.getByRole('combobox', { name: 'Product 1' }).selectOption('3')
+  await page.getByRole('combobox', { name: 'Size 1' }).selectOption('5')
+  const save = page.getByRole('button', { name: 'Create Order' })
+  try {
+    await save.dblclick()
+    await expect(save).toBeDisabled()
+  } finally { release() }
+  await expect(save).toBeHidden()
+  expect(orders).toEqual([{ user_id: 2, items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
+})
+
 test('staff select a pickup branch before dispatch and can reach older orders', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   const bookings: unknown[] = []

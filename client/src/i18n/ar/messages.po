@@ -14,14 +14,19 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Owner"
-msgstr "المالك"
+#: src/pages/admin/AdminOrders.tsx
+msgid "Product {line}"
+msgstr "المنتج {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Staff member"
-msgstr "موظف"
+#: src/pages/admin/AdminOrders.tsx
+msgid "Quantity {line}"
+msgstr "الكمية {line}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Size {line}"
+msgstr "الحجم {line}"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -2197,6 +2202,16 @@ msgstr "الصلاحية"
 #: src/pages/admin/AdminUsers.tsx
 msgid "Joined"
 msgstr "تاريخ الانضمام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Owner"
+msgstr "المالك"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Staff member"
+msgstr "موظف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx

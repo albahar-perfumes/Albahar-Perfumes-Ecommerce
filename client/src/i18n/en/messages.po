@@ -14,14 +14,19 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Owner"
-msgstr "Owner"
+#: src/pages/admin/AdminOrders.tsx
+msgid "Product {line}"
+msgstr "Product {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Staff member"
-msgstr "Staff member"
+#: src/pages/admin/AdminOrders.tsx
+msgid "Quantity {line}"
+msgstr "Quantity {line}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Size {line}"
+msgstr "Size {line}"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -2197,6 +2202,16 @@ msgstr "Role"
 #: src/pages/admin/AdminUsers.tsx
 msgid "Joined"
 msgstr "Joined"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Owner"
+msgstr "Owner"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Staff member"
+msgstr "Staff member"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
