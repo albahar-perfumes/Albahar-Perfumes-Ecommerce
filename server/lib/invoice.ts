@@ -1,0 +1,59 @@
+import type { Response } from 'express'
+import { invoiceLayout } from './invoiceLayout.js'
+import { getDb } from '../db/index.js'
+import { orderItemsFor } from './orders.js'
+import { getSettings } from './settings.js'
+
+const money = (amount: number) => `${amount.toFixed(3)} KWD`
+
+type Order = { date: string; total: number; shipping_fee: number; payment_status: string; payment_method: string;
+  discount: number; discount_code: string | null }
+type Item = { quantity: number; unit_price: number; list_price: number | null; product_name_en: string; variant_name_en: string | null;
+  product_name_ar: string; variant_name_ar: string | null }
+
+export function sendInvoice(res: Response, id: number, customerId?: number) {
+  const db = getDb()
+  const order = db.prepare(`SELECT date(created_at,'+3 hours') AS date, total, shipping_fee, payment_status, payment_method, discount, discount_code
+    FROM orders WHERE id=? AND (? IS NULL OR user_id=?)`).get(id, customerId ?? null, customerId ?? null) as Order | undefined
+  if (!order) return void res.status(404).json({ ok: false, error: 'Order not found' })
+  const settings = getSettings()
+  const ar = res.req.query.lang === 'ar'
+  const { pdf, row, rule } = invoiceLayout(id, ar)
+  row(ar ? 'البحر للعطور' : 'Al Bahar Perfumes', ar ? 'فاتورة' : 'Invoice', 19)
+  row(ar ? 'مدينة الكويت، القبلة، المباركية، قطعة 7، شارع عبدالله السالم، مجمع الحفيز 96، محل 2'
+    : 'Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Al-Hafeez Building 96, Shop 2', `ALB-${id}`)
+  row([settings.phone, settings.email].filter(Boolean).join('   '), order.date)
+  rule()
+  row(ar ? 'المنتج' : 'Item', ar ? 'المجموع' : 'Line total', 13)
+  for (const item of orderItemsFor<Item>(db, [id])) {
+    const name = ar ? [item.product_name_ar, item.variant_name_ar] : [item.product_name_en, item.variant_name_en]
+    row(name.filter(Boolean).join(' · '), money(item.unit_price * item.quantity))
+    if (item.list_price) row(ar ? 'تخفيض، السعر السابق' : 'Sale, previous unit price', money(item.list_price), 10)
+    row(`${item.quantity} × ${money(item.unit_price)}`, '', 10)
+  }
+  rule()
+  if (order.discount_code || order.discount) {
+    row(`${ar ? 'رمز الخصم' : 'Discount code'} ${order.discount_code ?? ''}`, money(-order.discount))
+  }
+  row(ar ? 'رسوم التوصيل' : 'Delivery', money(order.shipping_fee))
+  row(ar ? 'الإجمالي' : 'Total', money(order.total), 14)
+  const cash = order.payment_method === 'cash_on_delivery'
+  row(ar ? 'طريقة الدفع' : 'Payment method', cash ? (ar ? 'الدفع عند الاستلام' : 'Cash on delivery') : (ar ? 'إلكتروني' : 'Online'))
+  const refunds = db.prepare(`SELECT state,amount FROM refund_audit WHERE order_id=? AND state!='rejected' ORDER BY id`)
+    .all(id) as { state: string; amount: number }[]
+  let net = Math.round(order.total * 1000)
+  for (const refund of refunds) {
+    if (refund.state === 'completed') {
+      row(ar ? 'مبلغ مسترد' : 'Refund', money(-refund.amount))
+      net -= Math.round(refund.amount * 1000)
+    } else row(ar ? 'استرداد قيد الانتظار' : 'Refund pending', money(refund.amount))
+  }
+  const state = order.payment_status === 'pending' ? (ar ? 'المبلغ المستحق' : 'Amount due')
+    : order.payment_status === 'refunded' ? (ar ? 'تم الاسترداد' : 'Refunded') : (ar ? 'مدفوع' : 'Paid')
+  row(state, money(net / 1000), 14)
+  rule()
+  row(ar ? `يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال ${settings.returnDays} يوما من الاستلام. يرد المبلغ في الفرع.`
+    : `Return sealed products in their original condition within ${settings.returnDays} days of delivery. Refunds are available at the store.`)
+  pdf.pipe(res.attachment(`ALB-${id}.pdf`).set('Cache-Control', 'private, no-store'))
+  pdf.end()
+}

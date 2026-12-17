@@ -22,6 +22,8 @@ describe('createOrder', () => {
 
   it('upgrades every old status, keeping cancelled captures paid and preserving order lines', () => {
     db.exec(`DROP TABLE delivery_refusals;
+      ALTER TABLE order_items DROP COLUMN list_price;
+      DELETE FROM _migrations WHERE name='2026-12-17-order-invoices';
       DROP TABLE return_items;
       DROP TABLE refund_audit;
       DROP TABLE IF EXISTS order_history;

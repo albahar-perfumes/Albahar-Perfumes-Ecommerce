@@ -37,6 +37,14 @@ function authHeaders(): Record<string, string> {
   return {}
 }
 
+export async function fetchPdf(path: string) {
+  const response = await fetch(`${BASE}${path}`, { headers: authHeaders(), credentials: 'include' })
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
+    throw new HttpError(response.status, 'Invoice unavailable')
+  }
+  return response.blob()
+}
+
 export async function fetchApi<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
   const body = await request<T>(path, init, signal)
   return body.data as T

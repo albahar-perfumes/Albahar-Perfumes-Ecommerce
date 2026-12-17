@@ -19,7 +19,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Backend          | Node.js, Express, TypeScript                                   |
 | Database         | SQLite via better-sqlite3                                      |
 | Search           | Elasticsearch 8 (product search + suggestions, graceful fallback) + SQLite FTS5 |
-| Email            | Resend (password-reset emails)                                 |
+| Email            | Resend (password resets and invoice links)                     |
 | Payments         | uPayments (KNET, Visa, Mastercard, Apple Pay, Google Pay)      |
 | Delivery         | Armada Delivery API v2                                         |
 | Notifications    | WhatsApp via Kapso (WhatsApp Cloud API), retries               |
@@ -211,7 +211,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `VITE_SENTRY_DSN`           | Sentry DSN for client error tracking (dev only; Docker builds use `SENTRY_DSN`)             |
 | `SENTRY_AUTH_TOKEN`         | Optional — Sentry auth token for uploading sourcemaps at build time                         |
 | `ELASTICSEARCH_URL`         | Elasticsearch endpoint — set automatically by docker-compose in production (`http://elasticsearch:9200`); leave unset in dev to use FTS5 only |
-| `RESEND_API_KEY`            | Resend API key for password-reset emails (email disabled if unset)                          |
+| `RESEND_API_KEY`            | Resend API key for password resets and invoice links. Email is disabled if unset.           |
 | `VITE_GA4_ID`               | Google Analytics 4 measurement ID (injected at build)                                       |
 | `VITE_CLARITY_ID`           | Microsoft Clarity project ID (injected at build)                                            |
 | `VITE_META_PIXEL_ID`        | Meta (Facebook) Pixel ID (injected at build)                                                |
@@ -304,7 +304,9 @@ The template version of a notification is the same content on a single line (tem
 
 1. Create an account at [resend.com](https://resend.com) and verify the sending domain (`albaharperfumes.com`)
 2. Create an API key and set `RESEND_API_KEY` in `.env`
-3. Used for password-reset emails; if unset, email sending is disabled with a console warning
+3. Ask the domain owner to publish the SPF and DKIM records supplied by Resend for `albaharperfumes.com`. Check verification before the release tests in #66.
+
+Staff with `view_orders` can download invoices, copy a private link or send it to the order email or WhatsApp number. WhatsApp opens a draft on the staff member's device. Order history records the handoff, not delivery. Email history records acceptance by Resend. Links expire 30 days after delivery, or after order creation until delivery. After expiry, a staff replacement lasts 30 days from issue.
 
 ### Sentry (error tracking)
 

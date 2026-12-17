@@ -13,6 +13,7 @@ export function validateCoupon(code: string, cartTotal?: number) {
 }
 
 export function initiatePayment(data: {
+  locale?: 'ar' | 'en'
   payment_method?: Order['payment_method']
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>
   coupon_code?: string

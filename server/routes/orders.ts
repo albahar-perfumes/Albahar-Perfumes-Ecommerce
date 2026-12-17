@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
+import { sendInvoice } from '../lib/invoice.js'
+import { confirmationLink, validInvoiceLink } from '../lib/invoiceLinks.js'
 import { createOrder, parseOrderShipping, validateOrderItems } from '../lib/createOrder.js'
 import { restoreStock } from '../lib/inventory.js'
 import { changeOrder, isFulfilment } from '../lib/orderState.js'
@@ -27,6 +29,27 @@ router.get('/', requireAuth, (req, res) => {
   const countRow = db.prepare('SELECT COUNT(*) as total FROM orders WHERE user_id = ?').get(req.user!.id) as { total: number }
 
   res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
+})
+
+router.get('/:id/invoice', requireAuth, (req, res) => sendInvoice(res, Number(req.params.id), req.user!.id))
+
+router.get('/:id/invoice-link', (req, res) => {
+  res.set('Cache-Control', 'private, no-store')
+  const id = Number(req.params.id)
+  const link = typeof req.query.sig === 'string' && validateOrderSig(id, req.query.sig) && confirmationLink(id, req.query.lang)
+  if (!link) return void res.status(404).json({ ok: false, error: 'Contact the store for a new invoice link.' })
+  res.json({ ok: true, data: link })
+})
+
+router.get('/:id/guest-invoice', (req, res) => {
+  res.set('Cache-Control', 'private, no-store')
+  const id = Number(req.params.id)
+  if (!validInvoiceLink(id, req.query.token)) {
+    return void res.status(404).type('text').send(req.query.lang === 'ar'
+      ? 'هذا الرابط غير صالح أو انتهت صلاحيته. تواصل مع المتجر للحصول على رابط جديد.'
+      : 'This invoice link is invalid or expired. Contact the store for a new link.')
+  }
+  sendInvoice(res, id)
 })
 
 router.get('/:id/tracking', (req, res) => {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../../contexts/AuthContext'
 import { Button } from '../../components/Button'
+import { InvoiceActions } from './InvoiceActions'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
 import { formatAddress } from '../../lib/formatAddress'
@@ -86,6 +87,7 @@ export function OrderCard({
           {address && <p className="text-ink-muted">{formatAddress(address, i18n.t('Blk'), i18n.t('Bldg'))}</p>}
           {order.user_phone && <bdi>{order.user_phone}</bdi>}
         </div>
+        {can('view_orders') && <InvoiceActions id={id} hasPhone={!!order.user_phone} reload={actions.reload} />}
         {pack && status === 'confirmed' && (payment === 'paid' || (cash && payment === 'pending')) && order.upi_status !== 'refund_pending' && closed && (
           <div className="flex gap-2 items-end flex-wrap">
             <label className="text-sm flex-1 min-w-36">{i18n.t('Pickup')}

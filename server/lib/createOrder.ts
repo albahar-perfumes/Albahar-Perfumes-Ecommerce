@@ -33,6 +33,7 @@ interface CreateOrderParams {
   userId: number
   items: OrderItemInput[]
   couponCode?: string
+  guestLocale?: 'en' | 'ar'
   checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery' }
   notes?: string
   addressId?: number
@@ -75,10 +76,12 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   if (cash && !shippingAddress) throw new Error('CASH_ADDRESS')
 
   const insertOrder = db.prepare(
-    'INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    `INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes, discount_code, guest_locale)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?)`
   )
   const insertItem = db.prepare(
-    'INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
+    `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price)
+     VALUES (?, ?, ?, ?, ?, (SELECT compare_at_price FROM products WHERE id=? AND compare_at_price>?))`
   )
   const getStock = db.prepare('SELECT stock, price, wholesale_price, EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id) AS has_variants FROM products WHERE products.id = ?')
   const decrStock = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?')
@@ -147,13 +150,15 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
     }
 
-    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null)
+    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null,
+      couponId, params.guestLocale ?? null)
     const orderId = result.lastInsertRowid as number
     startOrder(orderId, staffId, method)
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
-      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, itemUnitPrices[i])
+      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, itemUnitPrices[i],
+        wholesale ? null : item.product_id, itemUnitPrices[i])
     }
 
     return { orderId, grandTotal, discount }

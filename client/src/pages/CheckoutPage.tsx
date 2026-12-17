@@ -213,6 +213,7 @@ function Checkout() {
     const stillHere = () => checkoutRef.current !== null && window.location.pathname === checkoutPath
     try {
       const result = await initiatePayment({
+        locale,
         payment_method: cash ? 'cash_on_delivery' : 'online',
         items: items.map((i) => ({
           product_id: i.product.id,

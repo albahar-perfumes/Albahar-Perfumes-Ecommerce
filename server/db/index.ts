@@ -534,6 +534,26 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
           SELECT id,'settlement','pending','system','migration' FROM orders WHERE payment_method='cash_on_delivery'`)
     },
   },
+  {
+    name: '2026-12-17-order-invoices',
+    rebuildsParent: true,
+    run(db) {
+      db.exec(`ALTER TABLE order_items ADD COLUMN list_price REAL;
+        ALTER TABLE orders ADD COLUMN discount_code TEXT;
+        ALTER TABLE orders ADD COLUMN guest_locale TEXT CHECK (guest_locale IN ('ar','en'));
+        UPDATE orders SET discount_code=(SELECT code FROM coupons WHERE id=coupon_id) WHERE coupon_id IS NOT NULL;
+        CREATE TABLE history_with_invoices (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+          field TEXT NOT NULL CHECK (field IN ('fulfilment','payment','settlement','invoice')),
+          old_value TEXT, new_value TEXT NOT NULL, actor TEXT NOT NULL, staff_id INTEGER REFERENCES users(id),
+          note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        INSERT INTO history_with_invoices SELECT * FROM order_history;
+        DROP TABLE order_history;
+        ALTER TABLE history_with_invoices RENAME TO order_history;
+        CREATE INDEX idx_order_history ON order_history(order_id,id)`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

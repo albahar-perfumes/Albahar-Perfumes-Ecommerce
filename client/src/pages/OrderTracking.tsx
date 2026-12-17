@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { PageState } from '../components/PageState'
+import { InvoiceButtons } from '../components/InvoiceButtons'
 import { Seo } from '../components/Seo'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
@@ -22,6 +23,7 @@ export function OrderTracking() {
 function TrackingDetails({ id, sig }: { id: number; sig: string }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
+  const { user } = useAuth()
   const [order, setOrder] = useState<Tracking | null>()
   useEffect(() => {
     const controller = new AbortController()
@@ -39,6 +41,7 @@ function TrackingDetails({ id, sig }: { id: number; sig: string }) {
       <h1 className="text-3xl font-display mb-6">{title} {order && <bdi>#{order.id}</bdi>}</h1>
       <PageState loading={order === undefined} error={order === null ? i18n.t('Could not load this order. Check your link or sign in to the account that placed it.') : null}>
         {order && <>
+          <InvoiceButtons id={id} sig={user ? undefined : sig} />
           <ol className="ms-2 mt-8">
             {timeline(order).map(({ status, time, current, upcoming }, index) => (
               <li key={index} aria-current={current ? 'step' : undefined}

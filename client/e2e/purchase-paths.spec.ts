@@ -24,6 +24,49 @@ test.beforeEach(async ({ page, baseURL }) => {
   })
 })
 
+test('invoice downloads from confirmation and Share downloads when file sharing is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+    Object.defineProperty(navigator, 'canShare', { value: () => false })
+  })
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.route('**/api/orders/731/invoice?lang=en', route => {
+    expect(route.request().headers().authorization).toBe('Bearer fixture')
+    return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7' })
+  })
+  await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
+  for (const name of ['Download invoice', 'Share invoice']) {
+    const button = page.getByRole('button', { name })
+    await expect(button).toBeVisible()
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+    expect(download.suggestedFilename()).toBe('ALB-731.pdf')
+    expect(await download.failure()).toBeNull()
+  }
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.getByRole('button', { name: 'تحميل الفاتورة' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'مشاركة الفاتورة' })).toBeVisible()
+})
+
+test('staff open a WhatsApp draft in the customer language with the private invoice link', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 2, role: 'staff', permissions: ['view_orders'] })))
+  const order = { id: 731, created_at: '2026-12-01 11:20:00', payment_method: 'cash_on_delivery', payment_status: 'pending',
+    status: 'confirmed', total: 14, user_phone: '50000012', items: [], history: [] }
+  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  const url = 'https://store.example.test/api/orders/731/guest-invoice?lang=ar&token=fixture'
+  await page.route('**/api/admin/orders/731/invoice-whatsapp', route => route.fulfill({ json: { ok: true, data: {
+    url, phone: '96550000012', locale: 'ar',
+  } } }))
+  await page.context().route('https://wa.me/**', route => route.fulfill({ body: 'Local WhatsApp fake' }))
+  await page.goto('/admin/orders')
+  const [draft] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
+  await draft.waitForURL('https://wa.me/**')
+  const chat = new URL(draft.url())
+  expect(chat.pathname).toBe('/96550000012')
+  expect(chat.searchParams.get('text')).toContain('فاتورة')
+  expect(chat.searchParams.get('text')).toContain(url)
+})
+
 test('Enter activates the focused dialog button and never deletes on Cancel', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['manage_reviews'] })))
   let deleted = 0

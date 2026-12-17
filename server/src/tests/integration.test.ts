@@ -3,6 +3,7 @@
 import './integration/admin.js'
 import './integration/afterSales.js'
 import './integration/auth.js'
+import './integration/invoices.js'
 import './integration/orders.js'
 import './integration/payment.js'
 import './integration/products.js'

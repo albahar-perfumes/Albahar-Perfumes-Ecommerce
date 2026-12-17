@@ -14,6 +14,71 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Send on WhatsApp"
+msgstr "Send on WhatsApp"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Send by email"
+msgstr "Send by email"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Invoice emailed"
+msgstr "Invoice emailed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Invoice prepared for WhatsApp"
+msgstr "Invoice prepared for WhatsApp"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Could not confirm the email. Check order history before retrying."
+msgstr "Could not confirm the email. Check order history before retrying."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Could not open WhatsApp. Check the phone number and try again."
+msgstr "Could not open WhatsApp. Check the phone number and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Invoice"
+msgstr "Invoice"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Copy new link"
+msgstr "Copy new link"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Private invoice link"
+msgstr "Private invoice link"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Could not create the invoice link. Try again."
+msgstr "Could not create the invoice link. Try again."
+
+#. js-lingui-explicit-id
+#: src/components/InvoiceButtons.tsx
+msgid "Download invoice"
+msgstr "Download invoice"
+
+#. js-lingui-explicit-id
+#: src/components/InvoiceButtons.tsx
+msgid "Share invoice"
+msgstr "Share invoice"
+
+#. js-lingui-explicit-id
+#: src/components/InvoiceButtons.tsx
+msgid "Could not open the invoice. Try again or contact the store."
+msgstr "Could not open the invoice. Try again or contact the store."
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
