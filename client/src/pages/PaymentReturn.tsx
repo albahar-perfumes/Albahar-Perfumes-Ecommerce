@@ -27,7 +27,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
   const sig = params.get('sig') || ''
 
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
-    ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid'].includes(initialStatus) && orderId && sig ? 'pending'
+    ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
       : initialStatus === 'cancelled' ? 'cancelled' : 'error'
   )
 
@@ -117,6 +117,16 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         <div className="mt-4"><Link to="/products" className="inline-flex min-h-11 items-center text-primary-text underline">{i18n.t('Continue Shopping')}</Link></div>
       </div>
     )
+  }
+
+  if (status === 'refunded' || status === 'refund_pending') {
+    const heading = status === 'refunded' ? i18n.t('Refunded') : i18n.t('Refund pending')
+    return <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <Seo title={heading} />
+      <h1 className="text-2xl font-display mb-2">{heading}</h1>
+      <p>{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
+      <Link className="inline-flex items-center min-h-11 text-primary-text underline" to="/contact">{i18n.t('Contact Us')}</Link>
+    </div>
   }
 
   if (status === 'success') {

@@ -10,14 +10,3 @@ export function logAdminAction(adminId: number, action: string, targetType: stri
     // audit table may not exist yet — non-fatal
   }
 }
-
-export function logRefund(orderId: number, adminId: number, amount: number, gatewayResponse?: unknown): void {
-  try {
-    const db = getDb()
-    db.prepare(
-      'INSERT INTO refund_audit (order_id, admin_id, amount, gateway_response, created_at) VALUES (?, ?, ?, ?, datetime(\'now\'))'
-    ).run(orderId, adminId, amount, gatewayResponse ? JSON.stringify(gatewayResponse) : null)
-  } catch {
-    // non-fatal
-  }
-}

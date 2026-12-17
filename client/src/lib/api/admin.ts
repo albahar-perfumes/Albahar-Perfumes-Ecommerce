@@ -1,4 +1,5 @@
 import { fetchApi, fetchPage } from './core'
+import type { RefundMethod, ReturnedItem } from '../types'
 import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
 export function getAdminProductVariants(productId: number, signal?: AbortSignal) {
@@ -106,6 +107,21 @@ export function createDraftOrder(data: { user_id: number; items: Array<{ product
 
 export function markOrderPaid(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/orders/${id}/pay`, { method: 'PATCH' }, signal)
+}
+
+type OrderAction = { action: 'refusal' | 'clear-cash-block' }
+  | { action: 'check-refund'; reference?: string }
+  | { action: 'returns'; branch: string; sealed: true } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
+  | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
+  | { action: 'gateway'; amount: number; note: string }
+
+export function submitOrderAction(order: AdminOrder, { action, ...data }: OrderAction) {
+  const { id, history } = order
+  const gateway = action === 'gateway'
+  return fetchApi(gateway ? '/payment/refund' : `/admin/orders/${id}/${action}`, {
+    method: 'POST', headers: { 'If-Match': `"${history?.[0]?.id ?? 0}"` },
+    body: JSON.stringify(gateway ? { ...data, order_id: id } : data),
+  })
 }
 
 export function getAdminReviews(page: number, signal: AbortSignal) {

@@ -35,6 +35,7 @@ function Checkout() {
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
   const [cash, setCash] = useState(false)
+  const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
   const [applied, setApplied] = useState<{ code: string; discount: number; subtotal: number } | null>(null)
   const couponRequest = useRef(0)
@@ -105,6 +106,7 @@ function Checkout() {
   const cashLimitError = i18n.t('Your total exceeds the cash limit. Please pay online.')
   const cashAddressError = i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
   const cashReason = !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
+    : blockedPhone && phone.trim() === blockedPhone ? i18n.t('Cash on delivery is unavailable for this number. Please pay online.')
     : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
@@ -239,7 +241,10 @@ function Checkout() {
       if (!stillHere()) return
       // Server stock/intake messages are technical: show them localized.
       const raw = e instanceof Error ? e.message : ''
-      if (raw === 'CASH_PHONE') {
+      if (raw === 'CASH_BLOCKED') {
+        setBlockedPhone(trimmedPhone)
+        setCash(false)
+      } else if (raw === 'CASH_PHONE') {
         setPhoneError(i18n.t('Enter a valid delivery phone number.'))
       } else if (raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)

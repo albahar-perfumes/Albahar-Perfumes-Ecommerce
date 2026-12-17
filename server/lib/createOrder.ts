@@ -1,6 +1,7 @@
 import { getDb } from '../db/index.js'
 import { getSettings } from './settings.js'
 import { startOrder } from './orderState.js'
+import { blockedPhones, deliveryPhone } from './refusals.js'
 import { isKuwaitAddress } from './kuwaitAddressData.js'
 
 interface OrderItemInput {
@@ -85,6 +86,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const decrVariantStock = db.prepare('UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?')
 
   const txn = db.transaction(() => {
+    if (cash && blockedPhones([deliveryPhone(params.checkout?.phone)]).size) throw new Error('CASH_BLOCKED')
     let total = 0
     const itemUnitPrices: number[] = []
     for (const item of items) {

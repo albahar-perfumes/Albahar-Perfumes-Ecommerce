@@ -153,7 +153,12 @@ export interface AdminStats {
   outOfStock: number
 }
 
+export type RefundMethod = 'cash' | 'bank_transfer' | 'original_card' | 'other'
+export type ReturnedItem = { item_id: number; quantity: number }
+
 export interface AdminOrder extends Order {
+  cash_blocked: boolean
+  refundable_fils: number | null
   history: Array<{
     id: number
     actor: 'staff' | 'armada' | 'gateway' | 'customer' | 'system'
@@ -164,6 +169,10 @@ export interface AdminOrder extends Order {
     name_en: string | null
     created_at: string
     note: string | null
+    items: ReturnedItem[]
+    amount: number | null
+    method: RefundMethod | null
+    needs_reference: number | null
   }>
   user_name_ar: string
   user_name_en: string

@@ -8,6 +8,7 @@ import { restoreStock } from '../../lib/inventory.js'
 import { changeOrder } from '../../lib/orderState.js'
 import { estimateFee } from '../../lib/armada.js'
 import { getSettings } from '../../lib/settings.js'
+import { deliveryPhone } from '../../lib/refusals.js'
 import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
 import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 
@@ -100,8 +101,7 @@ router.post('/checkout', async (req, res) => {
   const user = db.prepare('SELECT name_ar, name_en, email, phone FROM users WHERE id = ?').get(userId) as {
     name_ar: string; name_en: string; email: string; phone: string | null
   }
-  const digits = String(req.body.phone || user.phone || '').replace(/\D/g, '')
-  const customerPhone = digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
+  const customerPhone = deliveryPhone(req.body.phone || user.phone)
   if (cash && !/^\+[1-9]\d{7,14}$/.test(customerPhone)) {
     return void res.status(400).json({ ok: false, error: 'CASH_PHONE' })
   }

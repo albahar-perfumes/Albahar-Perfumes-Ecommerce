@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { getDb } from '../../db/index.js'
+import { rejectGatewayRequest, reserveGatewayRefund } from '../../lib/refunds.js'
 
 export const UPAY_API_BASE = process.env.UPAY_API_BASE || (
   process.env.UPAYMENTS_ENVIRONMENT === 'production'
@@ -129,6 +130,9 @@ export async function fetchPaymentStatus(trackId: string, sessionId?: string, at
 export async function refundOrder(
   orderId: number,
   amount: number,
+  staffId: number,
+  note: string,
+  revision?: string,
 ): Promise<{ ok: boolean; error?: string; data?: { refundOrderId: string; refundArn: string } }> {
   const db = getDb()
   const order = db.prepare("SELECT upi_refund_order_id, upi_track_id, upi_reference, upi_session_id, total, upi_status FROM orders WHERE id = ?").get(orderId) as Record<string, unknown> | undefined
@@ -143,24 +147,37 @@ export async function refundOrder(
     }
   }
   if (!refundOrderId) return { ok: false, error: 'No refund_order_id available. Payment may not be completed.' }
-  if (!Number.isFinite(amount) || amount < 0.001 || amount > Number(order.total)) return { ok: false, error: `Amount must be between 0.001 and ${order.total}` }
-  const claim = db.prepare("UPDATE orders SET upi_status = 'refund_pending' WHERE id = ? AND upi_status = 'paid' AND total >= ?").run(orderId, amount)
-  if (!claim.changes) return { ok: false, error: 'Order no longer available for refund' }
+  if (amount < 0.01 || amount > 99999999.99 || Math.round(amount * 100) / 100 !== amount) return { ok: false, error: 'Invalid gateway amount' }
+  const requestId = reserveGatewayRefund(orderId, amount, staffId, note, revision)
+  if (!requestId) return { ok: false, error: 'Order no longer available for refund' }
   try {
     const res = await upayFetch('POST', 'create-refund', JSON.stringify({ orderId: refundOrderId, totalPrice: amount }), 15000)
     const json = (await res.json()) as { status: boolean; message: string; data?: { orderId: string; refundOrderId: string; refundArn: string } }
     if (!res.ok || json.status !== true || !json.data?.refundOrderId) {
       if (json.status === false && (res.ok || (res.status >= 400 && res.status < 500 && ![408, 409].includes(res.status)))) {
-        db.prepare("UPDATE orders SET upi_status = 'paid' WHERE id = ? AND upi_status = 'refund_pending'").run(orderId)
+        rejectGatewayRequest(orderId, requestId)
         return { ok: false, error: json.message || 'Refund rejected' }
       }
       return { ok: false, error: 'Refund unconfirmed. Check the payment provider before retrying.' }
     }
+    db.prepare(`UPDATE refund_audit SET provider_reference=?, gateway_response=? WHERE id=? AND state='pending'`)
+      .run(json.data.orderId || json.data.refundOrderId, JSON.stringify(json.data), requestId)
     return { ok: true, data: json.data }
   } catch {
     // A transport error does not prove the provider rejected the refund.
     return { ok: false, error: 'Refund unconfirmed. Check the payment provider before retrying.' }
   }
+}
+
+export async function refundCompleted(lookup: string, reference: string) {
+  try {
+    const res = await upayFetch('GET', `check-refund/${encodeURIComponent(lookup)}`, undefined, 15000)
+    if (!res.ok) return false
+    const json = await res.json() as { status: boolean; data?: { refund?: { order_id: string; is_refunded: boolean; status: string }[] } }
+    const refunds = json.data?.refund
+    return json.status === true && Array.isArray(refunds) && refunds.some(r =>
+      r.order_id === reference && r.is_refunded === true && r.status === 'Completed')
+  } catch { return false }
 }
 
 // Legacy rows lack a merchant reference. Ask for the stored checkout session

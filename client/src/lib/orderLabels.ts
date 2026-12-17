@@ -1,4 +1,9 @@
 import { i18n } from '@lingui/core'
+import type { RefundMethod } from './types'
+
+export function refundMethods(): Record<RefundMethod, string> {
+  return { cash: i18n.t('Cash'), bank_transfer: i18n.t('Bank transfer'), original_card: i18n.t('Original card'), other: i18n.t('Other') }
+}
 
 export function deliveryLabel(status?: string) {
   switch (status) {
@@ -24,6 +29,13 @@ export function statusLabel(s: string): string {
     case 'delivery_failed': return i18n.t('Delivery failed')
     case 'cancelled': return i18n.t('Cancelled')
     case 'returned': return i18n.t('Returned')
+    case 'partial_return': return i18n.t('Partial return')
+    case 'refused': return i18n.t('Refused delivery')
+    case 'cash_restored': return i18n.t('Cash on delivery restored')
+    case 'refund': return i18n.t('Refund')
+    case 'refund_pending': return i18n.t('Refund pending')
+    case 'refund_rejected': return i18n.t('uPayments rejected the refund')
+    case 'refund_confirmed': return i18n.t('uPayments confirmed the refund')
     case 'paid': return i18n.t('Paid')
     case 'pending': return i18n.t('Pending')
     case 'refunded': return i18n.t('Refunded')
