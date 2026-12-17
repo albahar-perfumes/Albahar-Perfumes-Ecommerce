@@ -120,7 +120,7 @@ export function ProductPage() {
     return () => ac.abort()
   }, [product?.id, product?.category_id])
 
-  if (loading) return <PageState loading />
+  if (loading) return <div className="min-h-screen"><PageState loading /></div>
   if (error) return <PageState error={error} />
   if (!product) return <PageState empty emptyMessage={i18n.t('Product not found')} />
 

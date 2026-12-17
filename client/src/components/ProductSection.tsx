@@ -21,11 +21,14 @@ export function ProductSection({ title, products, linkTo, max = 4, loading }: Pr
         {Array.from({ length: max }).map((_, i) => (
           <div key={i} className="bg-surface rounded-md p-3 sm:p-5 border border-border" aria-hidden="true">
             <div className="aspect-[3/4] bg-surface-raised rounded mb-2" />
-            <div className="h-4 bg-surface-raised rounded w-3/4 mb-2" />
-            <div className="h-4 bg-surface-raised rounded w-1/2" />
+            <div className="h-[40px] sm:h-[44px] mb-1">
+              <div className="h-4 bg-surface-raised rounded w-3/4" />
+            </div>
+            <div className="h-5 sm:h-6 bg-surface-raised rounded w-1/2" />
           </div>
         ))}
       </div>
+      {linkTo && <div className="mt-8 h-[1.6em]" aria-hidden="true" />}
     </section>
   )
   // Hide sections whose category is empty (e.g. Perfume Oils before the

@@ -24,7 +24,7 @@ export function ProductImage({ images, alt, className = 'w-full h-full object-co
             <circle cx="12" cy="12" r="10"/>
             <path d="M12 6v6l4 2"/>
           </svg>
-          <p className="text-xs text-ink-muted/70 leading-tight line-clamp-3">{alt}</p>
+          <p className="text-xs text-ink-muted leading-tight line-clamp-3">{alt}</p>
         </div>
       </div>
     )

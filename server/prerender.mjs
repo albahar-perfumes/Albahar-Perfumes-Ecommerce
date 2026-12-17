@@ -50,7 +50,7 @@ function smartTrim(str, maxLen) {
   return cut > maxLen / 2 ? s.slice(0, cut) : s.slice(0, maxLen)
 }
 
-function buildHtml({ lang, dir, title, description, ogImage, canonicalPath, jsonLd }) {
+function buildHtml({ lang, dir, title, description, ogImage, canonicalPath, jsonLd, firstImages }) {
   const canonical = canonicalPath ? `${SITE_URL}${canonicalPath}` : SITE_URL
   const enUrl = canonicalPath ? `${SITE_URL}${canonicalPath}?lang=en` : `${SITE_URL}?lang=en`
   const arUrl = canonicalPath ? `${SITE_URL}${canonicalPath}?lang=ar` : `${SITE_URL}?lang=ar`
@@ -107,6 +107,16 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
         } catch(e) {}
         document.documentElement.lang = locale
         document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
+        ${firstImages ? `if (!location.search) {
+          ${JSON.stringify(firstImages)}.forEach(function (path) {
+            var image = document.createElement('link')
+            image.rel = 'preload'
+            image.as = 'image'
+            image.fetchPriority = 'high'
+            image.href = path + (matchMedia('(min-width: 768px)').matches ? '?w=800' : '?w=400')
+            document.head.appendChild(image)
+          })
+        }` : ''}
         ${canonicalPath === '/' ? `var hero = document.createElement('link')
         hero.rel = 'preload'
         hero.as = 'image'
@@ -212,13 +222,20 @@ function main() {
       { path: '/terms', titleEn: 'Terms & Conditions — Al Bahar Perfumes', titleAr: 'الشروط والأحكام — البحر للعطور', descEn: 'Terms and conditions for using the Al Bahar Perfumes website and services.' , descAr: 'الشروط والأحكام لاستخدام موقع وخدمات البحر للعطور.' },
     ]
 
+    // Match the first row of the unfiltered catalogue, including sold-out items.
+    const firstImages = db.prepare('SELECT images FROM products ORDER BY id DESC LIMIT 2').all().flatMap(({ images }) => {
+      try {
+        const first = JSON.parse(images)?.[0]
+        return typeof first === 'string' && first ? [productImageUrl(first).slice(SITE_URL.length)] : []
+      } catch { return [] }
+    })
     for (const sp of staticPages) {
       const slug = sp.path === '/' ? 'index' : sp.path.replace(/^\//, '').replace(/\//g, '-')
       for (const lang of ['en', 'ar']) {
         const dir = lang === 'ar' ? 'rtl' : 'ltr'
         const title = lang === 'ar' ? sp.titleAr : sp.titleEn
         const desc = lang === 'ar' ? sp.descAr : sp.descEn
-        const html = buildHtml({ lang, dir, title, description: desc, canonicalPath: sp.path })
+        const html = buildHtml({ lang, dir, title, description: desc, canonicalPath: sp.path, firstImages: sp.path === '/products' ? firstImages : null })
         writeFile(join(PRERENDER_DIR, lang), `${slug}.html`, html)
         count++
       }

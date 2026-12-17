@@ -1,5 +1,19 @@
 name: albahar-isolated-qa
 services:
+  web:
+    image: nginx:alpine
+    ports: ['127.0.0.1:15386:80']
+    networks: [default, loopback]
+    depends_on:
+      app: { condition: service_healthy, restart: true }
+    configs:
+      - source: local-proxy
+        target: /etc/nginx/conf.d/default.conf
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1/api/health']
+      interval: 3s
+      timeout: 3s
+      retries: 10
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
     environment:
@@ -18,7 +32,7 @@ services:
       context: .
       args:
         VITE_DELIVERY_FEE: '3'
-    ports: ['127.0.0.1:15386:3001']
+        VITE_SITE_URL: https://albaharperfumes.invalid
     environment:
       NODE_ENV: production
       TOKEN_SECRET: synthetic-disposable-store-qa-only-abcdef
@@ -44,5 +58,24 @@ services:
 volumes:
   qa-data:
 networks:
+  loopback: {}
   default:
     internal: true
+configs:
+  local-proxy:
+    content: |
+      # WebKit otherwise upgrades local HTTP asset URLs to HTTPS.
+      map $$upstream_http_content_security_policy $$qa_policy {
+        default $$upstream_http_content_security_policy;
+        "~^(.*);upgrade-insecure-requests$$" $$1;
+      }
+      server {
+        listen 80;
+        location / {
+          proxy_pass http://app:3001;
+          proxy_hide_header Content-Security-Policy;
+          add_header Content-Security-Policy $$qa_policy always;
+          proxy_set_header Host $$http_host;
+          proxy_set_header X-Forwarded-For $$remote_addr;
+        }
+      }

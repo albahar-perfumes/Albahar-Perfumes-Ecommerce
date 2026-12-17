@@ -48,10 +48,15 @@ export function HomePage() {
     return () => abortRef.current?.abort()
   }, [])
 
-  function featuredByCategory(slug: string): Product[] {
-    const cat = categories.find((c) => c.slug === slug)
-    if (!cat) return []
-    return allFeatured.filter((p) => p.category_id === cat.id)
+  function featuredSections(entries: [string, string][]) {
+    return entries.map(([slug, title]) => {
+      const category = categories.find(c => c.slug === slug)
+      const products = category ? allFeatured.filter(p => p.category_id === category.id) : []
+      return { slug, title, products }
+    }).filter(section => loading || section.products.length).map(({ slug, title, products }, index) => (
+      // Keep each visible slot in place even when an earlier category is empty.
+      <ProductSection key={index} title={title} products={products} linkTo={`/products?category_slug=${slug}`} loading={loading} />
+    ))
   }
 
   const heroBase = `${locale === 'ar' ? 'hero-ar' : 'hero-en'}-${isDark ? 'dark' : 'light'}`
@@ -96,19 +101,10 @@ export function HomePage() {
         </div>
       )}
 
-      <ProductSection
-        title={i18n.t('Perfumes')}
-        products={featuredByCategory('perfumes')}
-        linkTo="/products?category_slug=perfumes"
-        loading={loading}
-      />
-
-      <ProductSection
-        title={i18n.t('Natural Oud Oils')}
-        products={featuredByCategory('oud-oils')}
-        linkTo="/products?category_slug=oud-oils"
-        loading={loading}
-      />
+      {featuredSections([
+        ['perfumes', i18n.t('Perfumes')],
+        ['oud-oils', i18n.t('Natural Oud Oils')],
+      ])}
 
       <Banner
         src="/imgs/hero-banner.png"
@@ -118,26 +114,11 @@ export function HomePage() {
         sizes="100vw"
       />
 
-      <ProductSection
-        title={i18n.t('Incense')}
-        products={featuredByCategory('incense')}
-        linkTo="/products?category_slug=incense"
-        loading={loading}
-      />
-
-      <ProductSection
-        title={i18n.t('Perfume Oils')}
-        products={featuredByCategory('perfume-oils')}
-        linkTo="/products?category_slug=perfume-oils"
-        loading={loading}
-      />
-
-      <ProductSection
-        title={i18n.t('Musk Oils')}
-        products={featuredByCategory('musk-oils')}
-        linkTo="/products?category_slug=musk-oils"
-        loading={loading}
-      />
+      {featuredSections([
+        ['incense', i18n.t('Incense')],
+        ['perfume-oils', i18n.t('Perfume Oils')],
+        ['musk-oils', i18n.t('Musk Oils')],
+      ])}
 
       <ServicesSection />
       <WhyChooseUs />
