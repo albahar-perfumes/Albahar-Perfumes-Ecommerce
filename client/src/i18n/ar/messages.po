@@ -348,6 +348,7 @@ msgid "Any notes for your order?"
 msgstr "هل توجد ملاحظات لطلبك؟"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderCard.tsx
 #: src/pages/CheckoutPage.tsx
 msgid "Payment method"
@@ -359,6 +360,7 @@ msgid "Pay online"
 msgstr "الدفع الإلكتروني"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderCard.tsx
 #: src/pages/CheckoutPage.tsx
 msgid "Cash on delivery"
@@ -402,6 +404,7 @@ msgstr "فشل إرسال الرسالة"
 #: src/components/Footer.tsx
 #: src/components/Header.tsx
 #: src/pages/ContactPage.tsx
+#: src/pages/OrderTracking.tsx
 #: src/pages/PaymentReturn.tsx
 msgid "Contact Us"
 msgstr "اتصل بنا"
@@ -689,6 +692,23 @@ msgid "Go Home"
 msgstr "العودة للرئيسية"
 
 #. js-lingui-explicit-id
+#: src/pages/OrderTracking.tsx
+#: src/pages/PaymentReturn.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Track order"
+msgstr "تتبّع الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/OrderTracking.tsx
+msgid "Could not load this order. Check your link or sign in to the account that placed it."
+msgstr "تعذّر عرض الطلب. تحقّق من الرابط أو سجّل الدخول بالحساب الذي استخدمته للطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/OrderTracking.tsx
+msgid "Track courier"
+msgstr "تتبّع المندوب"
+
+#. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
 #: src/pages/PaymentReturn.tsx
 msgid "Delivered"
@@ -763,6 +783,11 @@ msgstr "تم الدفع بنجاح!"
 #: src/pages/PaymentReturn.tsx
 msgid "Redirecting to orders page in"
 msgstr "جارٍ التوجيه إلى صفحة الطلبات خلال"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Opening order tracking in"
+msgstr "ستفتح صفحة تتبّع الطلب خلال"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -1287,12 +1312,6 @@ msgstr "لم تقم بأي طلبات بعد. ابدأ التسوق لرؤية �
 #: src/pages/ProfilePage.tsx
 msgid "Order"
 msgstr "طلب"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Tracking"
-msgstr "التتبع"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -1884,6 +1903,16 @@ msgstr "إعدادات المتجر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Settlement recorded."
+msgstr "تم تسجيل التسوية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Could not confirm the settlement. Check the orders before trying again."
+msgstr "تعذّر تأكيد التسوية. راجع الطلبات قبل المحاولة مجددًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Select a wholesale customer"
 msgstr "اختر عميل جملة"
 
@@ -1931,6 +1960,35 @@ msgstr "إدارة الطلبات"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Wholesale Order"
 msgstr "طلب جملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Online"
+msgstr "دفع إلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Payment status"
+msgstr "حالة الدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Settlement"
+msgstr "التسوية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Received date"
+msgstr "تاريخ الاستلام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Mark received"
+msgstr "تسجيل الاستلام"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2569,6 +2627,11 @@ msgstr "لم يُحجز بعد"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Select for settlement"
+msgstr "تحديد للتسوية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Payment received. Review this order for a refund."
 msgstr "تم استلام الدفعة. راجع الطلب للتحقق من استحقاق استرداد المبلغ."
 
@@ -2637,6 +2700,11 @@ msgstr "هل أكدت أرمادا عدم حجز سائق للمرجع {referenc
 #: src/pages/admin/OrderCard.tsx
 msgid "Fee"
 msgstr "الرسوم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Tracking"
+msgstr "التتبع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2828,6 +2896,11 @@ msgstr "رفضت uPayments طلب رد المبلغ"
 #: src/lib/orderLabels.ts
 msgid "uPayments confirmed the refund"
 msgstr "أكّدت uPayments رد المبلغ"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Received"
+msgstr "تم الاستلام"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts

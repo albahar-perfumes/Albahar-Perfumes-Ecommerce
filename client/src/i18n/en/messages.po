@@ -348,6 +348,7 @@ msgid "Any notes for your order?"
 msgstr "Any notes for your order?"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderCard.tsx
 #: src/pages/CheckoutPage.tsx
 msgid "Payment method"
@@ -359,6 +360,7 @@ msgid "Pay online"
 msgstr "Pay online"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderCard.tsx
 #: src/pages/CheckoutPage.tsx
 msgid "Cash on delivery"
@@ -402,6 +404,7 @@ msgstr "Failed to send message"
 #: src/components/Footer.tsx
 #: src/components/Header.tsx
 #: src/pages/ContactPage.tsx
+#: src/pages/OrderTracking.tsx
 #: src/pages/PaymentReturn.tsx
 msgid "Contact Us"
 msgstr "Contact Us"
@@ -689,6 +692,23 @@ msgid "Go Home"
 msgstr "Go Home"
 
 #. js-lingui-explicit-id
+#: src/pages/OrderTracking.tsx
+#: src/pages/PaymentReturn.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Track order"
+msgstr "Track order"
+
+#. js-lingui-explicit-id
+#: src/pages/OrderTracking.tsx
+msgid "Could not load this order. Check your link or sign in to the account that placed it."
+msgstr "Could not load this order. Check your link or sign in to the account that placed it."
+
+#. js-lingui-explicit-id
+#: src/pages/OrderTracking.tsx
+msgid "Track courier"
+msgstr "Track courier"
+
+#. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
 #: src/pages/PaymentReturn.tsx
 msgid "Delivered"
@@ -763,6 +783,11 @@ msgstr "Payment Successful!"
 #: src/pages/PaymentReturn.tsx
 msgid "Redirecting to orders page in"
 msgstr "Redirecting to orders page in"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Opening order tracking in"
+msgstr "Opening order tracking in"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -1287,12 +1312,6 @@ msgstr "You haven't placed any orders yet. Start shopping to see your order hist
 #: src/pages/ProfilePage.tsx
 msgid "Order"
 msgstr "Order"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Tracking"
-msgstr "Tracking"
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -1884,6 +1903,16 @@ msgstr "Store settings"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Settlement recorded."
+msgstr "Settlement recorded."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Could not confirm the settlement. Check the orders before trying again."
+msgstr "Could not confirm the settlement. Check the orders before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Select a wholesale customer"
 msgstr "Select a wholesale customer"
 
@@ -1931,6 +1960,35 @@ msgstr "Manage Orders"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Wholesale Order"
 msgstr "Wholesale Order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Online"
+msgstr "Online"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Payment status"
+msgstr "Payment status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Settlement"
+msgstr "Settlement"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderHistory.tsx
+msgid "Received date"
+msgstr "Received date"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Mark received"
+msgstr "Mark received"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2569,6 +2627,11 @@ msgstr "Not booked"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Select for settlement"
+msgstr "Select for settlement"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Payment received. Review this order for a refund."
 msgstr "Payment received. Review this order for a refund."
 
@@ -2637,6 +2700,11 @@ msgstr "Did Armada confirm that no driver was booked for {reference}? Releasing 
 #: src/pages/admin/OrderCard.tsx
 msgid "Fee"
 msgstr "Fee"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Tracking"
+msgstr "Tracking"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
@@ -2828,6 +2896,11 @@ msgstr "uPayments rejected the refund"
 #: src/lib/orderLabels.ts
 msgid "uPayments confirmed the refund"
 msgstr "uPayments confirmed the refund"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Received"
+msgstr "Received"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts

@@ -5,7 +5,7 @@ import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
 import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
-import { i18n } from '@lingui/core'
+import { useAuth } from '../contexts/AuthContext'
 import { getPaymentStatus, getPaymentOrderItems } from '../lib/api/checkout'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
@@ -16,7 +16,8 @@ export function PaymentReturn() {
 }
 
 function PaymentResult({ params }: { params: URLSearchParams }) {
-  useLingui()
+  const { i18n } = useLingui()
+  const { user } = useAuth()
   const [countdown, setCountdown] = useState(8)
   const [popupDismissed, setPopupDismissed] = useState(false)
   const navigate = useNavigate()
@@ -25,6 +26,8 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
   const initialStatus = params.get('status') || ''
   const orderId = params.get('order_id') || ''
   const sig = params.get('sig') || ''
+  const tracking = `/orders/${Number(orderId)}/tracking?${new URLSearchParams({ sig })}`
+  const trackOrder = orderId && sig && <Link to={tracking} className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</Link>
 
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
@@ -96,10 +99,10 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
 
   useEffect(() => {
     if (!popupDismissed) return
-    if (countdown === 0) { navigate('/profile'); return }
+    if (countdown === 0) { navigate(user ? '/profile' : tracking); return }
     const timer = setTimeout(() => setCountdown(c => c - 1), 1000)
     return () => clearTimeout(timer)
-  }, [popupDismissed, countdown, navigate])
+  }, [popupDismissed, countdown, navigate, tracking, user])
 
   if (status === 'cash_on_delivery' || status === 'cash_paid' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
@@ -114,6 +117,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         {status === 'cash_on_delivery' && <p className="text-ink-muted">{i18n.t('Pay the driver in cash when your order arrives.')}</p>}
         {status === 'cash_paid' && <p>{i18n.t('Payment')}: {i18n.t('Paid')}</p>}
         {status === 'unconfirmed' && <Button onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button>}
+        {status !== 'pending' && trackOrder}
         <div className="mt-4"><Link to="/products" className="inline-flex min-h-11 items-center text-primary-text underline">{i18n.t('Continue Shopping')}</Link></div>
       </div>
     )
@@ -125,6 +129,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
       <Seo title={heading} />
       <h1 className="text-2xl font-display mb-2">{heading}</h1>
       <p>{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
+      {trackOrder}
       <Link className="inline-flex items-center min-h-11 text-primary-text underline" to="/contact">{i18n.t('Contact Us')}</Link>
     </div>
   }
@@ -140,13 +145,12 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         </p>
         {popupDismissed && (
           <p className="text-ink-dim mb-6">
-            {i18n.t('Redirecting to orders page in')} {countdown} {i18n.t('seconds')}
+            {user ? i18n.t('Redirecting to orders page in') : i18n.t('Opening order tracking in')} {countdown} {i18n.t('seconds')}
           </p>
         )}
-        <div className="flex gap-3 justify-center">
-          <Button type="button" onClick={() => navigate('/profile')}>
-            {i18n.t('View Orders')}
-          </Button>
+        <div className="flex flex-wrap gap-3 justify-center">
+          {trackOrder}
+          {user && <Button type="button" onClick={() => navigate('/profile')}>{i18n.t('View Orders')}</Button>}
           <Link to="/products">
             <Button type="button" variant="secondary">
               {i18n.t('Continue Shopping')}
@@ -177,6 +181,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         </p>
         {status === 'unconfirmed' && <Button type="button" onClick={() => setStatus('pending')}>{i18n.t('Check payment status')}</Button>}
         {status !== 'pending' && <Link className="mx-3 underline" to="/contact">{i18n.t('Contact Us')}</Link>}
+        {status !== 'pending' && trackOrder}
         <Link to="/">
           <Button type="button" variant="secondary">
             {i18n.t('Back to Home')}
@@ -192,6 +197,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         <Seo title={i18n.t('Payment Cancelled')} />
         <div className="text-6xl mb-4 text-accent">✕</div>
         <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Payment Cancelled')}</h1>
+        {trackOrder}
         <p className="text-ink-dim mb-6">
           {i18n.t('Payment was not completed. You can try again.')}
         </p>

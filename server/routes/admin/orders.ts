@@ -1,9 +1,10 @@
 import { Router } from 'express'
+import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { cancelOrder } from '../../lib/cancelOrder.js'
-import { changeOrder, historyFor, isFulfilment, isValidTransition } from '../../lib/orderState.js'
+import { changeOrder, historyFor, isFulfilment, isValidTransition, receiveSettlements } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 import { blockedPhones, deliveryPhone, orderPhone, updateRefusals } from '../../lib/refusals.js'
 import { receiveReturn, returnRequest } from '../../lib/returns.js'
@@ -21,15 +22,17 @@ function adminOrders(orders: Array<Record<string, unknown> & { id: number }>) {
 
 router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
-  const { status, q } = req.query
+  const { q } = req.query
 
   let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
     ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
-  if (status && status !== 'all') {
-    sql += ' AND o.status = ?'
-    params.push(status as string)
+  for (const field of ['status', 'payment_method', 'payment_status', 'settlement_status']) {
+    const value = req.query[field]
+    if (typeof value !== 'string' || !value || value === 'all') continue
+    sql += ` AND o.${field} = ?`
+    params.push(value)
   }
   if (q) {
     sql += ' AND (u.name_ar LIKE ? OR u.name_en LIKE ? OR u.email LIKE ? OR CAST(o.id AS TEXT) LIKE ?)'
@@ -56,6 +59,20 @@ router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
     return
   }
   res.json({ ok: true, data: adminOrders([order])[0] })
+})
+
+const settlementRequest = z.object({
+  order_ids: z.array(z.number().int().positive()).min(1).max(100),
+  received_on: z.iso.date().refine(date => date <= new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuwait' })),
+}).strict()
+
+router.post('/orders/settlements', requirePermission('mark_settlements_received'), (req, res) => {
+  const parsed = settlementRequest.safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid settlement' })
+  if (!receiveSettlements(parsed.data.order_ids, parsed.data.received_on, req.user!.id)) {
+    return void res.status(409).json({ ok: false, error: 'Check the order dates and pending settlements' })
+  }
+  res.json({ ok: true, data: null })
 })
 
 router.post('/orders/:id/refusal', requirePermission('pack_and_book_courier'), (req, res) => {

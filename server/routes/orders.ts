@@ -3,12 +3,19 @@ import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
 import { createOrder, parseOrderShipping, validateOrderItems } from '../lib/createOrder.js'
 import { restoreStock } from '../lib/inventory.js'
-import { changeOrder } from '../lib/orderState.js'
+import { changeOrder, isFulfilment } from '../lib/orderState.js'
+import { validateOrderSig } from './payments/core.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../lib/orders.js'
 
 const router = Router()
+// A booking can have a URL before pickup. A new attempt must earn its own dispatch.
+const customerTrackingUrl = `CASE WHEN o.delivery_tracking_url LIKE 'https://%' AND (
+  o.status IN ('dispatched','delivered','returned') OR
+  (o.status IN ('delivery_failed','cancelled') AND (SELECT new_value FROM order_history
+    WHERE order_id=o.id AND field='fulfilment' AND new_value IN ('confirmed','packed','dispatched')
+    ORDER BY id DESC LIMIT 1)='dispatched')) THEN o.delivery_tracking_url END AS delivery_tracking_url`
 const customerFields = `o.id, o.user_id, o.status, o.payment_status, o.payment_method, o.total, o.discount, o.coupon_id,
-  o.shipping_fee, o.address_id, o.shipping_address, o.notes, o.created_at, o.delivery_status, o.delivery_tracking_url`
+  o.shipping_fee, o.address_id, o.shipping_address, o.notes, o.created_at, o.delivery_status, ${customerTrackingUrl}`
 
 router.get('/', requireAuth, (req, res) => {
   const db = getDb()
@@ -20,6 +27,29 @@ router.get('/', requireAuth, (req, res) => {
   const countRow = db.prepare('SELECT COUNT(*) as total FROM orders WHERE user_id = ?').get(req.user!.id) as { total: number }
 
   res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
+})
+
+router.get('/:id/tracking', (req, res) => {
+  res.set('Cache-Control', 'private, no-store')
+  const id = Number(req.params.id)
+  const db = getDb()
+  const guest = !req.user && typeof req.query.sig === 'string' && validateOrderSig(id, req.query.sig)
+  const order = Number.isSafeInteger(id) && id > 0 && db.prepare(`SELECT o.id, o.status, ${customerTrackingUrl}
+    FROM orders o WHERE o.id=? AND (o.user_id=? OR ?=1)`).get(id, req.user?.id ?? null, Number(guest)) as
+    { id: number; status: string; delivery_tracking_url: string | null } | undefined
+  if (!order) return void res.status(404).json({ ok: false, error: 'Order not found' })
+
+  const events = db.prepare(`SELECT new_value AS status, created_at AS time, old_value IS NULL AS initial
+    FROM order_history WHERE order_id=? AND field='fulfilment' AND note IS NOT 'migration' ORDER BY id`)
+    .all(id) as { status: string; time: string; initial: number }[]
+  const steps = []
+  for (const { status, time, initial } of events) {
+    if (!isFulfilment(status)) continue
+    // Cash and manual orders are placed and confirmed in the same transaction.
+    if (initial && status === 'confirmed') steps.push({ status: 'placed', time })
+    steps.push({ status, time })
+  }
+  res.json({ ok: true, data: { ...order, steps } })
 })
 
 router.get('/:id', requireAuth, (req, res) => {

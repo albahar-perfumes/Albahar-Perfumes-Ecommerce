@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
@@ -15,12 +15,11 @@ import { Input } from '../components/Input'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EmptyState } from '../components/EmptyState'
-import { i18n } from '@lingui/core'
 
-import { deliveryLabel, statusLabel } from '../lib/orderLabels'
+import { customerStatusLabel } from '../lib/orderLabels'
 
 export function ProfilePage() {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user, logout, updateUser } = useAuth()
   const navigate = useNavigate()
@@ -65,7 +64,7 @@ export function ProfilePage() {
     })
     Promise.all([history, addresses]).then(() => { if (!signal.aborted) setLoading(false) })
     return () => ac.abort()
-  }, [user?.id, navigate])
+  }, [user?.id, navigate, i18n])
 
   function loadMoreOrders() {
     const nextPage = ordersPage + 1
@@ -314,7 +313,7 @@ export function ProfilePage() {
                         {i18n.t('Order')} #{o.id}
                       </span>
                       <span className={`text-xs px-2 py-0.5 rounded ${STATUS_COLORS[o.status] || STATUS_COLORS.placed}`}>
-                        {statusLabel(o.status)}
+                        {customerStatusLabel(o.status)}
                       </span>
                     </div>
                     <p className="text-xs text-ink-dim mb-2">{new Date(o.created_at).toLocaleDateString(locale === 'ar' ? 'ar-KW' : 'en-KW')}</p>
@@ -328,11 +327,7 @@ export function ProfilePage() {
                       ))}
                     </div>
                     <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
-                    {o.delivery_tracking_url && (
-                      <a href={o.delivery_tracking_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-xs text-primary hover:underline">
-                        {i18n.t('Tracking')}: {deliveryLabel(o.delivery_status)}
-                      </a>
-                    )}
+                    <Link to={`/orders/${o.id}/tracking`} className="inline-flex items-center min-h-11 me-5 text-sm text-primary-text underline">{i18n.t('Track order')}</Link>
                     {o.status === 'placed' && (
                       <button
                         type="button"

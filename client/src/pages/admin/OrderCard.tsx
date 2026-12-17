@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { i18n } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { useAuth } from '../../contexts/AuthContext'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -14,6 +14,7 @@ import { OrderActions } from './OrderActions'
 
 interface OrderCardProps {
   order: AdminOrder
+  selection?: { checked: boolean; disabled: boolean; toggle: () => void }
   locale: string
   actions: {
     reload: (message?: string) => void
@@ -35,10 +36,11 @@ interface OrderCardProps {
 }
 
 export function OrderCard({
-  order, locale, actions, statusLabel, nextOrderStatus, branchDisplayName, branch, setBranch,
+  order, selection, locale, actions, statusLabel, nextOrderStatus, branchDisplayName, branch, setBranch,
   dispatchLoading, cancellingOrderId, dispatchError,
 }: OrderCardProps) {
   const { user } = useAuth()
+  const { i18n } = useLingui()
   const [code, setCode] = useState('')
   const [note, setNote] = useState('')
   const [confirmAbsent, setConfirmAbsent] = useState(false)
@@ -65,9 +67,16 @@ export function OrderCard({
         <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm [&_dt]:text-ink-muted [&_dd]:text-base">
           <div><dt>{i18n.t('Fulfilment')}</dt><dd className="text-primary-text">{statusLabel(status)}</dd></div>
           <div><dt>{i18n.t('Payment')}</dt><dd>{statusLabel(payment)}</dd></div>
-          {cash && <div><dt>{i18n.t('Payment method')}</dt><dd>{i18n.t('Cash on delivery')}</dd></div>}
+          <div><dt>{i18n.t('Payment method')}</dt><dd>{cash ? i18n.t('Cash on delivery') : i18n.t('Online')}</dd></div>
+          {cash && order.settlement_status && <div><dt>{i18n.t('Settlement')}</dt><dd>
+            <span>{statusLabel(order.settlement_status)}</span> <bdi>{order.settlement_received_on}</bdi>
+          </dd></div>}
           <div><dt>{i18n.t('Delivery Status')}</dt><dd>{courier === 'reserving' ? i18n.t('Checking booking') : courier ? deliveryLabel(delivery) : i18n.t('Not booked')}</dd></div>
         </dl>
+        {selection && <label className="inline-flex min-h-11 items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" className="size-5 accent-primary" checked={selection.checked} disabled={selection.disabled} onChange={selection.toggle} />
+          {i18n.t('Select for settlement')} <bdi>#{id}</bdi>
+        </label>}
         {payment === 'paid' && ['cancelled', 'placed'].includes(status) && <p className="text-primary-text font-semibold">{i18n.t('Payment received. Review this order for a refund.')}</p>}
         <div className="border-t border-border pt-3 text-sm space-y-1">
           {order.items?.map(item => (

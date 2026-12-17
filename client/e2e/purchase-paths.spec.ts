@@ -74,6 +74,17 @@ test('guest orders a product for cash at the limit and sees the confirmed order 
   await expect(page.getByText(/#731/)).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await page.route('**/api/orders/731/tracking?sig=fixture', route => route.fulfill({ json: { ok: true, data: {
+    id: 731, status: 'dispatched', delivery_tracking_url: 'https://track.example/731',
+    steps: ['placed', 'confirmed', 'packed', 'dispatched'].map((status, index) => ({ status, time: `2026-01-01 10:0${index}:00` })),
+  } } }))
+  await page.getByRole('link', { name: 'Track order' }).click()
+  await expect(page.getByRole('link', { name: 'Track courier' })).toHaveAttribute('href', 'https://track.example/731')
+  await expect(page.locator('li[aria-current=step] time')).toHaveAttribute('datetime', '2026-01-01T10:03:00Z')
+  await expect(page.getByText('Delivered', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.locator('li[aria-current=step]')).toContainText('خرج للتوصيل')
+  await page.getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
   await page.getByRole('link', { name: 'Cart', exact: true }).click()
   await expect(page.getByText('Your cart is empty')).toBeVisible()
   expect(submissions).toMatchObject([{ payment_method: 'cash_on_delivery', expected_total: 100, items: [{ product_id: 1, quantity: 1 }] }])
@@ -468,6 +479,39 @@ test('courier recovery distinguishes an existing delivery from confirmed absence
   expect(releases).toEqual([{ order_id: 1, reference: 'ALB-1-3', note: 'Support case 123' }])
 })
 
+test('staff settle only the visible cash selection with one transfer date', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ role: 'staff', permissions: ['view_orders', 'mark_settlements_received'] })))
+  const changes: unknown[] = []
+  await page.route('**/api/admin/orders**', route => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/settlements')) {
+      changes.push(route.request().postDataJSON())
+      return route.fulfill({ json: { ok: true, data: null } })
+    }
+    const history = [{ id: 1, field: 'settlement', new_value: 'pending', actor: 'system', note: 'migration', created_at: '2026-01-02 10:00:00' }]
+    if (changes.length) history.unshift({ id: 2, field: 'settlement', new_value: 'received', actor: 'staff', note: '2026-01-03', created_at: '2026-01-04 10:00:00' })
+    const data = [21, 22].map(id => ({ id, items: [], status: 'delivered', history, total: 12, created_at: '2026-01-01 22:00:00',
+      payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: changes.length ? 'received' : 'pending' }))
+    return route.fulfill({ json: { ok: true, data, total: data.length } })
+  })
+  await page.goto('/admin/orders')
+  const events = page.getByRole('article').getByRole('listitem')
+  await expect(events.getByText('Status at migration')).toHaveCount(2)
+  await expect(events.getByText(/Received date/)).toHaveCount(0)
+  await page.getByRole('checkbox', { name: /21/ }).check()
+  const filtered = page.waitForResponse('**/api/admin/orders?*payment_method=cash_on_delivery*')
+  await page.getByRole('combobox', { name: 'Payment method' }).selectOption('cash_on_delivery')
+  await filtered
+  await expect(page.getByRole('checkbox', { name: /21/ })).not.toBeChecked()
+  for (const id of [21, 22]) await page.getByRole('checkbox', { name: new RegExp(String(id)) }).check()
+  await expect(page.getByLabel('Received date')).toHaveAttribute('min', '2026-01-02')
+  await page.getByLabel('Received date').fill('2026-01-03')
+  await page.getByRole('button', { name: 'Mark received' }).click()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await expect(events.getByText('Received date: 2026-01-03')).toHaveCount(2)
+  expect(changes).toEqual([{ order_ids: [21, 22], received_on: '2026-01-03' }])
+})
+
 test('staff select a pickup branch before dispatch and can reach older orders', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   const bookings: unknown[] = []
@@ -485,7 +529,7 @@ test('staff select a pickup branch before dispatch and can reach older orders', 
   })
   await page.goto('/admin/orders')
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByText('Cash on delivery')).toBeVisible()
+  await expect(page.getByRole('article').getByText('Cash on delivery')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mark Paid' })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
   expect(bookings).toEqual([])
