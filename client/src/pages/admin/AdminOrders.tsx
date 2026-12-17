@@ -300,10 +300,14 @@ export function AdminOrders() {
         </fieldset>
       )}
       {canView && <PageState loading={loading} error={error}>
-      {refreshFailed && <p role="alert" className="text-sm text-destructive">
-        {i18n.t('Order history may be out of date. Refresh it before sending again.')} {' '}
-        <Button variant="ghost" className="min-h-11 underline" onClick={refresh}>{i18n.t('Retry')}</Button>
-      </p>}
+      <div className="flex items-center justify-end flex-wrap gap-x-3 text-sm">
+        {refreshFailed && <p role="alert" className="text-destructive">
+          {i18n.t('Order history may be out of date. Refresh it before sending again.')}
+        </p>}
+        <Button variant="ghost" className="min-h-11 underline" onClick={refresh}>
+          {refreshFailed ? i18n.t('Retry') : i18n.t('Refresh orders')}
+        </Button>
+      </div>
       <div className="space-y-3">
         {(orders || []).map((order) => (
           <OrderCard

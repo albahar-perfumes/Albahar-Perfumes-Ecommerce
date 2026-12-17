@@ -77,8 +77,9 @@ test('staff keep keyboard focus when email delivery refreshes the order history'
   await expect(retry).toBeVisible()
   await expect(send).toBeFocused()
   offline = false
-  await retry.click()
+  await retry.press('Enter')
   await expect(retry).not.toBeVisible()
+  await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeFocused()
   await expect(send).toBeVisible()
 })
 
@@ -111,10 +112,13 @@ test('closing a WhatsApp draft and leaving orders cancels the pending navigation
 test('staff open a WhatsApp draft in the customer language with the private invoice link', async ({ page }) => {
   await invoiceOrders(page)
   const url = 'https://store.example.test/api/orders/731/guest-invoice?lang=ar&token=fixture'
-  await page.route('**/api/admin/orders/731/invoice-whatsapp', route => route.fulfill({ json: { ok: true, data: {
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/admin/orders/731/invoice-whatsapp', route => resolve(route)))
+  const [draft, request] = await Promise.all([page.waitForEvent('popup'), pending, page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
+  await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  await expect(page).toHaveURL(/#main-content$/)
+  await request.fulfill({ json: { ok: true, data: {
     url, phone: '96550000012', subject: 'فاتورة البحر للعطور ALB-731',
-  } } }))
-  const [draft] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
+  } } })
   await draft.waitForURL('https://wa.me/**')
   const chat = new URL(draft.url())
   expect(chat.pathname).toBe('/96550000012')

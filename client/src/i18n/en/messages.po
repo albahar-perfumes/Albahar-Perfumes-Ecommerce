@@ -15,6 +15,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+msgid "Refresh orders"
+msgstr "Refresh orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 msgid "Order history may be out of date. Refresh it before sending again."
 msgstr "Order history may be out of date. Refresh it before sending again."
 

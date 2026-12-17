@@ -24,14 +24,16 @@ export function InvoiceActions({ id, hasPhone, refresh }: { id: number; hasPhone
     if (channel === 'whatsapp') {
       pendingDraft.current = handoff
       const cancel = () => handoff.abort()
+      const route = (url: URL | Location) => url.origin + url.pathname + url.search
+      const orders = route(window.location)
       const options = { capture: true, signal: handoff.signal }
       // Router transitions can commit after the invoice response arrives.
       window.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
         const link = event.target instanceof Element && event.target.closest('a[href]')
-        if (link && link.getAttribute('target') !== '_blank') cancel()
+        if (link instanceof HTMLAnchorElement && link.target !== '_blank' && route(new URL(link.href)) !== orders) cancel()
       }, options)
-      window.addEventListener('popstate', cancel, options)
+      window.addEventListener('popstate', () => { if (route(window.location) !== orders) cancel() }, options)
       window.addEventListener('pagehide', cancel, options)
       handoff.signal.addEventListener('abort', () => { if (pendingDraft.current === handoff) draft?.close() })
       setManualChat('')
