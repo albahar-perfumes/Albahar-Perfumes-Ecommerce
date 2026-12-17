@@ -2,6 +2,7 @@ import Database from 'better-sqlite3'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PERMISSIONS } from '../lib/permissions.js'
 import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -346,6 +347,53 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
     name: '2026-12-17-payment-reference',
     run(db) {
       db.exec('ALTER TABLE orders ADD COLUMN upi_reference TEXT')
+    },
+  },
+  {
+    name: '2026-12-17-owner-and-staff',
+    rebuildsParent: true,
+    run(db) {
+      const email = process.env.ADMIN_EMAIL?.trim() || null
+      const owner = db.prepare("SELECT id FROM users WHERE role='admin' AND email = ?").get(email) as { id: number } | undefined
+      if (!owner && db.prepare("SELECT 1 FROM users WHERE role='admin'").get()) {
+        throw new Error('ADMIN_EMAIL must match an existing admin before migrating accounts')
+      }
+      db.exec(`CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        phone TEXT,
+        role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'staff', 'owner')),
+        failed_attempts INTEGER NOT NULL DEFAULT 0,
+        locked_until TEXT,
+        session_version INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT DEFAULT (datetime('now')),
+        is_wholesale INTEGER NOT NULL DEFAULT 0,
+        locale TEXT NOT NULL DEFAULT 'ar'
+      )`)
+      db.prepare(`INSERT INTO users_new
+        SELECT id, email, password_hash, name_ar, name_en, phone,
+          CASE WHEN id = ? THEN 'owner' WHEN role = 'admin' THEN 'staff' ELSE role END,
+          failed_attempts, locked_until, session_version, created_at, is_wholesale, locale FROM users`)
+        .run(owner?.id ?? null)
+      db.exec(`UPDATE sqlite_sequence SET seq = max(seq, (SELECT seq FROM sqlite_sequence WHERE name='users'))
+          WHERE name='users_new' AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='users');
+        DROP TABLE users;
+        ALTER TABLE users_new RENAME TO users;
+        CREATE UNIQUE INDEX one_owner ON users(role) WHERE role='owner';
+        CREATE TRIGGER keep_owner BEFORE DELETE ON users WHEN OLD.role='owner'
+          BEGIN SELECT RAISE(ABORT, 'Cannot remove the owner'); END;
+        CREATE TRIGGER keep_owner_role BEFORE UPDATE OF role ON users WHEN OLD.role='owner' AND NEW.role!='owner'
+          BEGIN SELECT RAISE(ABORT, 'Cannot demote the owner'); END;
+        CREATE TABLE staff_permissions (
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          permission TEXT NOT NULL,
+          PRIMARY KEY (user_id, permission)
+        )`)
+      const grant = db.prepare("INSERT INTO staff_permissions SELECT id, ? FROM users WHERE role='staff'")
+      for (const permission of PERMISSIONS) grant.run(permission)
     },
   },
 ]

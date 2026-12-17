@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
-import { requireAdmin } from '../middleware/auth.js'
+import { requirePermission } from '../middleware/auth.js'
 import { cancelDelivery, retryDelivery, getBranches, getDelivery, getWallet, estimateFee, fallbackDeliveryFee } from '../lib/armada.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
@@ -8,6 +8,7 @@ import { getAreaNames, getAreaData } from '../lib/kuwaitAddressData.js'
 import { bookDelivery, deliveryAddress } from '../lib/autoDispatch.js'
 
 const router = Router()
+export const adminDeliveryRoutes = Router()
 
 const processedWebhooks = new Set<string>()
 const DELIVERY_STEPS = ['pending', 'dispatched', 'accepted', 'waiting_pack', 'en_route', 'completed']
@@ -45,7 +46,7 @@ function reconcileDelivery(order: Record<string, unknown>, code: string, status:
       order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status).changes > 0
 }
 
-router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
+adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_courier'), async (req, res) => {
   const { order_id, branch_key } = req.body as { order_id?: number; branch_key?: string }
 
   if (!order_id || typeof order_id !== 'number') {
@@ -151,7 +152,7 @@ router.post('/delivery/dispatch', requireAdmin, async (req, res) => {
   })
 })
 
-router.post('/delivery/cancel', requireAdmin, async (req, res) => {
+adminDeliveryRoutes.post('/delivery/cancel', requirePermission('cancel_orders'), async (req, res) => {
   const { order_id, reason } = req.body as { order_id?: number; reason?: string }
 
   if (!order_id || typeof order_id !== 'number') {
@@ -216,7 +217,7 @@ router.post('/delivery/cancel', requireAdmin, async (req, res) => {
   res.json({ ok: true, data: null })
 })
 
-router.post('/delivery/retry', requireAdmin, async (req, res) => {
+adminDeliveryRoutes.post('/delivery/retry', requirePermission('pack_and_book_courier'), async (req, res) => {
   const { order_id } = req.body as { order_id?: number }
 
   if (!order_id || typeof order_id !== 'number') {

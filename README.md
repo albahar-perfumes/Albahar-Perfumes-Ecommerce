@@ -183,8 +183,8 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | Variable                    | Description                                                                                 |
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `TOKEN_SECRET`              | JWT signing secret — generate with `openssl rand -hex 32`. Required in production.          |
-| `ADMIN_EMAIL`               | Admin account email — used on first DB seed only                                            |
-| `ADMIN_PASSWORD`            | Admin account password — used on first DB seed only                                         |
+| `ADMIN_EMAIL`               | Owner email. On upgrade this must match an existing admin's email exactly.                   |
+| `ADMIN_PASSWORD`            | Required to create a new owner. Upgrades keep the existing password.                         |
 | `ALLOWED_ORIGIN`            | CORS allowed origin (`http://localhost:5173` in dev, `https://albaharperfumes.com` in prod) |
 | `SERVER_URL`                | Public server URL used for payment callback URLs                                            |
 | `DELIVERY_FEE`              | Fallback flat fee in KWD, used only if the Armada live estimate fails (must match `VITE_DELIVERY_FEE`) |

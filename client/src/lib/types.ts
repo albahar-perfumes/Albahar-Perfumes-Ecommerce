@@ -1,10 +1,16 @@
+// Profiles cached before the owner migration still have the old label until sign-in.
+export function hasAdminNavigation(role: string) {
+  return role === 'owner' || role === 'staff' || role === 'admin'
+}
+
 export interface User {
   id: number
   email: string
   name_ar: string
   name_en: string
   phone: string | null
-  role: string
+  role: 'customer' | 'owner' | 'staff'
+  permissions: string[]
   locale: string
   is_wholesale: number
   created_at: string
@@ -163,7 +169,7 @@ export interface AdminUser {
   name_ar: string
   name_en: string
   phone: string | null
-  role: string
+  role: User['role']
   is_wholesale: number
   created_at: string
   order_count: number

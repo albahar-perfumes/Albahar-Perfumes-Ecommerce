@@ -223,7 +223,7 @@ describe('payment', () => {
   it('prevents admin confirmation before payment and releases stock once on terminal ERROR', async () => {
     const { json } = await plainCheckout()
     const id = json.data.order_id
-    const admin = await app.loginAs('admin')
+    const admin = await app.loginAs('owner')
     const result = await app.fetch(`/api/admin/orders/${id}/status`, { method: 'PATCH', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ status: 'confirmed' }) })
     assert.strictEqual(result.status, 400)
     await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=terminal`)
@@ -239,7 +239,7 @@ describe('payment', () => {
   })
 
   it('only submits a refund once across concurrent requests and lost responses', async () => {
-    const admin = await app.loginAs('admin')
+    const admin = await app.loginAs('owner')
     const post = (id: number) => app.fetch('/api/payment/refund', { method: 'POST', headers: { Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ order_id: id, amount: 10 }) })
     const insert = app.db.prepare(`INSERT INTO orders (user_id, total, status, upi_status, upi_refund_order_id) VALUES (1, 10, 'delivered', 'paid', 'fake-refund')`)
     const id = Number(insert.run().lastInsertRowid)

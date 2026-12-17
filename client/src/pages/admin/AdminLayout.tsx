@@ -1,5 +1,6 @@
 import { Outlet, Link, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+import { hasAdminNavigation } from '../../lib/types'
 import { useLocale } from '../../contexts/LocaleContext'
 
 const nav = [
@@ -20,7 +21,7 @@ export function AdminLayout() {
   const location = useLocation()
 
   if (!user) return <Navigate to="/login" replace />
-  if (user.role !== 'admin') return <Navigate to="/" replace />
+  if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
 
   return (
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)]">

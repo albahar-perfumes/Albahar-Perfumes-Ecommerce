@@ -17,7 +17,7 @@ import { correlationMiddleware } from '../lib/logger.js'
 import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
-import { requireAdmin } from '../middleware/auth.js'
+import { mountAdminRoutes } from '../routes/admin/index.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
@@ -26,20 +26,9 @@ import orderRoutes from '../routes/orders.js'
 import addressRoutes from '../routes/addresses.js'
 import reviewRoutes from '../routes/reviews.js'
 import couponRoutes from '../routes/coupons.js'
-import adminUploadRoutes from '../routes/admin/upload.js'
-import adminStatsRoutes from '../routes/admin/stats.js'
-import adminProductRoutes from '../routes/admin/products.js'
-import adminOrderRoutes from '../routes/admin/orders.js'
-import adminCouponRoutes from '../routes/admin/coupons.js'
-import adminCategoryRoutes from '../routes/admin/categories.js'
-import adminUserRoutes from '../routes/admin/users.js'
-import adminReviewRoutes from '../routes/admin/reviews.js'
-import adminInstagramRoutes from '../routes/admin/instagram.js'
-import adminBlogRoutes from '../routes/admin/blog.js'
 import paymentCheckoutRoutes from '../routes/payments/checkout.js'
 import paymentCallbackRoutes from '../routes/payments/callbacks.js'
 import paymentWebhookRoutes from '../routes/payments/webhook.js'
-import paymentRefundRoutes from '../routes/payments/refund.js'
 import instagramRoutes from '../routes/instagram.js'
 import contactRoutes from '../routes/contact.js'
 import deliveryRoutes from '../routes/delivery.js'
@@ -306,21 +295,11 @@ app.use('/api/auth', authRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/addresses', addressRoutes)
 app.use('/api/reviews', reviewRoutes)
-app.use('/api/admin', requireAdmin, adminUploadRoutes)
-app.use('/api/admin', requireAdmin, adminStatsRoutes)
-app.use('/api/admin', requireAdmin, adminProductRoutes)
-app.use('/api/admin', requireAdmin, adminOrderRoutes)
-app.use('/api/admin', requireAdmin, adminCouponRoutes)
-app.use('/api/admin', requireAdmin, adminCategoryRoutes)
-app.use('/api/admin', requireAdmin, adminUserRoutes)
-app.use('/api/admin', requireAdmin, adminReviewRoutes)
-app.use('/api/admin', requireAdmin, adminInstagramRoutes)
-app.use('/api/admin', requireAdmin, adminBlogRoutes)
+mountAdminRoutes(app)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)
 app.use('/api', paymentCallbackRoutes)
 app.use('/api', paymentWebhookRoutes)
-app.use('/api', paymentRefundRoutes)
 app.use('/api/instagram', instagramRoutes)
 app.use('/api', contactRoutes)
 app.use('/api', deliveryRoutes)

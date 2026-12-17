@@ -1,15 +1,17 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 
 const router = Router()
+const manageContent = requirePermission('manage_pages_and_content')
 
-router.get('/blog', (_req, res) => {
+router.get('/blog', manageContent, (_req, res) => {
   const db = getDb()
   const posts = db.prepare('SELECT * FROM blog_posts ORDER BY created_at DESC').all()
   res.json({ ok: true, data: posts })
 })
 
-router.post('/blog', (req, res) => {
+router.post('/blog', manageContent, (req, res) => {
   const db = getDb()
   const { title_ar, title_en, excerpt_ar, excerpt_en, body_ar, body_en, image_url, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, published } = req.body
   if (!title_ar || !title_en || !body_ar || !body_en) {
@@ -33,7 +35,7 @@ router.post('/blog', (req, res) => {
   }
 })
 
-router.put('/blog/:id', (req, res) => {
+router.put('/blog/:id', manageContent, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(Number(req.params.id))
   if (!existing) {
@@ -59,7 +61,7 @@ router.put('/blog/:id', (req, res) => {
   res.json({ ok: true, data: post })
 })
 
-router.delete('/blog/:id', (req, res) => {
+router.delete('/blog/:id', manageContent, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT id FROM blog_posts WHERE id = ?').get(Number(req.params.id))
   if (!existing) {

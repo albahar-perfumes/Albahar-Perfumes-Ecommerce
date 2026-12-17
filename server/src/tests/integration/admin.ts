@@ -1,5 +1,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
+import { Router } from 'express'
+import { checkedAdminRouter } from '../../../middleware/auth.js'
 import { createFullTestApp, type TestApp } from '../helpers.js'
 
 describe('admin', () => {
@@ -10,13 +12,19 @@ describe('admin', () => {
   // Fixtures: product 1 has variants (stock 5+3) over a raw stock of 10; product 2 stock 5; product 3 stock 0.
   before(async () => {
     app = await createFullTestApp()
-    adminToken = (await app.loginAs('admin')).token
+    adminToken = (await app.loginAs('owner')).token
     customerId = (await app.loginAs('customer')).userId
   })
   after(() => { app.server.close() })
 
   const adminFetch = (path: string, init: RequestInit = {}) =>
     app.fetch(path, { ...init, headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` } })
+
+  it('rejects an admin router at startup if a route has no permission', () => {
+    const routes = Router()
+    routes.get('/unprotected', (_req, res) => res.sendStatus(200))
+    assert.throws(() => checkedAdminRouter(routes), /permission.*unprotected/i)
+  })
 
   it('averages only revenue orders and reports a filtered order count', async () => {
     app.db.exec(`INSERT INTO orders (user_id, total, status) VALUES (1, 12.345, 'shipped'), (1, 1, 'cancelled'), (1, 2, 'pending')`)
@@ -37,6 +45,54 @@ describe('admin', () => {
     const { token } = await app.loginAs('customer')
     const res = await app.fetch('/api/admin/stats', { headers: { 'Authorization': `Bearer ${token}` } })
     assert.strictEqual(res.status, 403)
+  })
+
+  it('checks the current grants and account role before every admin request', async () => {
+    const staff = await app.loginAs('staff', ['view_orders'])
+    const headers = { Authorization: `Bearer ${staff.token}` }
+    const orders = () => app.fetch('/api/admin/orders', { headers })
+    assert.equal((await orders()).status, 200)
+    assert.equal((await app.fetch('/api/admin/users', { headers })).status, 403)
+    app.db.prepare('DELETE FROM staff_permissions WHERE user_id = ?').run(staff.userId)
+    assert.equal((await orders()).status, 403)
+    app.db.prepare('INSERT INTO staff_permissions VALUES (?, ?)').run(staff.userId, 'view_orders')
+    assert.equal((await orders()).status, 200)
+    app.db.prepare("UPDATE users SET role='customer' WHERE id = ?").run(staff.userId)
+    assert.equal((await orders()).status, 403)
+  })
+
+  it('separates packing from cancellation, refunds and payment recording', async () => {
+    const { token } = await app.loginAs('staff', ['pack_and_book_courier'])
+    const headers = { Authorization: `Bearer ${token}` }
+    const change = (status: string) => app.fetch('/api/admin/orders/999/status', { method: 'PATCH', headers, body: JSON.stringify({ status }) })
+    assert.equal((await change('processing')).status, 404)
+    assert.equal((await change('cancelled')).status, 403)
+    assert.equal((await app.fetch('/api/admin/orders/999/pay', { method: 'PATCH', headers })).status, 403)
+    for (const path of ['/api/delivery/cancel', '/api/payment/refund']) {
+      assert.equal((await app.fetch(path, { method: 'POST', headers, body: '{}' })).status, 403)
+    }
+    for (const path of ['/api/delivery/dispatch', '/api/delivery/retry']) {
+      assert.equal((await app.fetch(path, { method: 'POST', headers, body: '{}' })).status, 400)
+    }
+  })
+
+  it('requires the wholesale permission even when editing other product fields', async () => {
+    const { token } = await app.loginAs('staff', ['edit_products_and_stock'])
+    const headers = { Authorization: `Bearer ${token}` }
+    const body = JSON.stringify({ price: 1500, wholesale_price: null })
+    assert.equal((await app.fetch('/api/admin/products/2', { method: 'PUT', headers, body })).status, 403)
+    assert.equal((await app.fetch('/api/admin/products', { method: 'POST', headers, body })).status, 403)
+    assert.equal((await app.fetch('/api/admin/products/2', { method: 'PUT', headers, body: '{"price":1500}' })).status, 200)
+  })
+
+  it('does not let a staff manager change the owner or revoke their sessions', async () => {
+    const { token } = await app.loginAs('staff', ['manage_staff', 'edit_wholesale_prices'])
+    const headers = { Authorization: `Bearer ${token}` }
+    const owner = await app.loginAs('owner')
+    const user = `/api/admin/users/${owner.userId}`
+    assert.equal((await app.fetch(`${user}/wholesale`, { method: 'PATCH', headers, body: '{"is_wholesale":true}' })).status, 403)
+    assert.equal((await app.fetch(`${user}/revoke-sessions`, { method: 'POST', headers })).status, 403)
+    assert.equal((await adminFetch('/api/admin/users')).status, 200)
   })
 
   it('lists products with stock derived from variants when they exist', async () => {

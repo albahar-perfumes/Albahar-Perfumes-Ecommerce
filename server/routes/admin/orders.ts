@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { restoreStock } from '../../lib/inventory.js'
@@ -10,7 +11,7 @@ const router = Router()
 
 const BRANCH_KEYS = ['fahad', 'qurain', 'bneid'] as const
 
-router.get('/orders', (req, res) => {
+router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const { status, q } = req.query
 
@@ -36,7 +37,7 @@ router.get('/orders', (req, res) => {
   res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
 })
 
-router.get('/orders/:id', (req, res) => {
+router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
     COALESCE(CASE WHEN json_valid(o.shipping_address) THEN json_extract(o.shipping_address, '$.phone') END, u.phone) AS user_phone, u.role as user_role
@@ -49,7 +50,8 @@ router.get('/orders/:id', (req, res) => {
   res.json({ ok: true, data: parseOrderShipping({ ...(order as object), items } as Record<string, unknown>) })
 })
 
-router.patch('/orders/:id/status', (req, res) => {
+const changeStatus = requirePermission(req => req.body?.status === 'cancelled' ? 'cancel_orders' : 'pack_and_book_courier')
+router.patch('/orders/:id/status', changeStatus, (req, res) => {
   const db = getDb()
   const { status } = req.body
   const valid = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']
@@ -87,7 +89,7 @@ router.patch('/orders/:id/status', (req, res) => {
   res.json({ ok: true, data: parseOrderShipping(order) })
 })
 
-router.post('/orders/draft', (req, res) => {
+router.post('/orders/draft', requirePermission('create_manual_orders'), (req, res) => {
   const db = getDb()
   const { user_id, items, payment_terms, notes } = req.body
 
@@ -127,7 +129,7 @@ router.post('/orders/draft', (req, res) => {
   }
 })
 
-router.patch('/orders/:id/pay', (req, res) => {
+router.patch('/orders/:id/pay', requirePermission('record_payments_and_refunds'), (req, res) => {
   const db = getDb()
   const orderId = Number(req.params.id)
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as Record<string, unknown> | undefined
@@ -139,7 +141,7 @@ router.patch('/orders/:id/pay', (req, res) => {
   res.json({ ok: true, data: null })
 })
 
-router.patch('/orders/:id/branch', (req, res) => {
+router.patch('/orders/:id/branch', requirePermission('pack_and_book_courier'), (req, res) => {
   const db = getDb()
   const orderId = Number(req.params.id)
   const { branch_key } = req.body as { branch_key?: string }

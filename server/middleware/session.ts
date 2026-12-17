@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { verifyToken } from '../lib/token.js'
 import { getDb } from '../db/index.js'
+import { permissionsFor, type AuthUser } from './auth.js'
 
 function parseCookies(cookie: string | undefined): Record<string, string> {
   if (!cookie) return {}
@@ -19,9 +20,11 @@ export function sessionMiddleware(req: Request, _res: Response, next: NextFuncti
     const payload = verifyToken(token)
     if (payload) {
       const db = getDb()
-      const user = db.prepare('SELECT session_version FROM users WHERE id = ?').get(payload.id) as { session_version: number } | undefined
+      const user = db.prepare('SELECT id, email, role, session_version FROM users WHERE id = ?').get(payload.id) as
+        | (Pick<AuthUser, 'id' | 'email' | 'role'> & { session_version: number })
+        | undefined
       if (user && user.session_version === (payload.v ?? 1)) {
-        req.user = { id: payload.id, email: payload.email, role: payload.role }
+        req.user = { id: user.id, email: user.email, role: user.role, permissions: permissionsFor(user) }
       } else if (!user) {
         // user deleted
       } else {

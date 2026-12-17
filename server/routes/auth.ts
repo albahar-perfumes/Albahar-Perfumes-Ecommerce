@@ -2,7 +2,8 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { getDb } from '../db/index.js'
-import { requireAuth } from '../middleware/auth.js'
+import { permissionsFor, requireAuth } from '../middleware/auth.js'
+import type { AccountRole } from '../lib/permissions.js'
 import { signToken } from '../lib/token.js'
 import { sendPasswordResetEmail } from '../lib/email.js'
 import { signupFormSchema, loginFormSchema } from '../src/lib/schemas.js'
@@ -18,7 +19,7 @@ type SafeUser = {
   email: string
   name_ar: string
   name_en: string
-  role: string
+  role: AccountRole
   locale: string
 }
 
@@ -38,7 +39,7 @@ function withToken(res: import('express').Response, user: SafeUser & { session_v
   const token = signToken(user.id, user.email, user.role, user.session_version ?? 1)
   setTokenCookie(res, token)
   return {
-    user,
+    user: { ...user, permissions: permissionsFor(user) },
     token,
   }
 }
@@ -88,7 +89,7 @@ router.post('/login', async (req, res) => {
   const user = db
     .prepare('SELECT * FROM users WHERE email = ?')
     .get(email) as
-    | { id: number; email: string; password_hash: string; name_ar: string; name_en: string; role: string; locale: string; failed_attempts: number; locked_until: string | null }
+    | (SafeUser & { password_hash: string; session_version: number; failed_attempts: number; locked_until: string | null })
     | undefined
 
   if (user) {
@@ -132,8 +133,8 @@ router.get('/me', requireAuth, (req, res) => {
   const db = getDb()
   const user = db
     .prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?')
-    .get(req.user!.id)
-  res.json({ ok: true, data: user })
+    .get(req.user!.id) as SafeUser
+  res.json({ ok: true, data: { ...user, permissions: req.user!.permissions } })
 })
 
 router.put('/me', requireAuth, (req, res) => {
@@ -167,8 +168,8 @@ router.put('/me', requireAuth, (req, res) => {
   }
   values.push(req.user!.id)
   db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...values)
-  const updated = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id)
-  res.json({ ok: true, data: updated })
+  const updated = db.prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?').get(req.user!.id) as SafeUser
+  res.json({ ok: true, data: { ...updated, permissions: req.user!.permissions } })
 })
 
 router.post('/forgot-password', (req, res) => {

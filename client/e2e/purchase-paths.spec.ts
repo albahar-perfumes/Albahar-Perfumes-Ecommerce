@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('Enter activates the focused dialog button and never deletes on Cancel', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'admin', name_en: 'Staff' })))
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff' })))
   let deleted = 0
   await page.route('**/api/admin/reviews**', async route => {
     if (route.request().method() === 'DELETE') deleted++
@@ -68,7 +68,7 @@ test('checkout refreshes stale prices before a second payment attempt', async ({
 })
 
 test('size changes stay with the current product and can be retried after rejection', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'admin', name_en: 'Staff' })))
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   const products = ['Oud', 'Musk'].map((name, index) => ({ id: index + 1, name_en: name, sku: name, price: 4, has_variants: true }))
   await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: products, total: 2 } }))
   let release!: () => void
@@ -111,7 +111,7 @@ test('size changes stay with the current product and can be retried after reject
 
 test.describe('product editor', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'admin', name_en: 'Staff' })))
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff' })))
     const product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, effective_stock: 3 }
     await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: [product], total: 1 } }))
     await page.goto('/admin/products')
@@ -258,7 +258,7 @@ test.describe('product editor', () => {
 })
 
 test('staff select a pickup branch before dispatch and can reach older orders', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'admin', name_en: 'Staff' })))
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   const bookings: unknown[] = []
   await page.route('**/api/delivery/dispatch', async route => {
     bookings.push(route.request().postDataJSON())

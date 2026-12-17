@@ -1,9 +1,18 @@
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 
 const router = Router()
 
-router.get('/users', (req, res) => {
+const protectOwner: RequestHandler = (req, res, next) => {
+  if (getDb().prepare("SELECT 1 FROM users WHERE id = ? AND role = 'owner'").get(Number(req.params.id))) {
+    res.status(403).json({ ok: false, error: 'Forbidden' })
+    return
+  }
+  next()
+}
+
+router.get('/users', requirePermission('manage_staff'), (req, res) => {
   const db = getDb()
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
@@ -17,20 +26,19 @@ router.get('/users', (req, res) => {
   res.json({ ok: true, data: userList, total: countRow.total, page, limit })
 })
 
-router.patch('/users/:id/wholesale', (req, res) => {
+router.patch('/users/:id/wholesale', requirePermission('edit_wholesale_prices'), protectOwner, (req, res) => {
   const db = getDb()
   const userId = Number(req.params.id)
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId)
-  if (!user) {
+  const { is_wholesale } = req.body
+  const result = db.prepare("UPDATE users SET is_wholesale = ? WHERE id = ? AND role = 'customer'").run(is_wholesale ? 1 : 0, userId)
+  if (result.changes === 0) {
     res.status(404).json({ ok: false, error: 'User not found' })
     return
   }
-  const { is_wholesale } = req.body
-  db.prepare('UPDATE users SET is_wholesale = ? WHERE id = ?').run(is_wholesale ? 1 : 0, userId)
   res.json({ ok: true, data: null })
 })
 
-router.post('/users/:id/revoke-sessions', (req, res) => {
+router.post('/users/:id/revoke-sessions', requirePermission('manage_staff'), protectOwner, (req, res) => {
   const db = getDb()
   const result = db.prepare('UPDATE users SET session_version = session_version + 1 WHERE id = ?').run(Number(req.params.id))
   if (result.changes === 0) {

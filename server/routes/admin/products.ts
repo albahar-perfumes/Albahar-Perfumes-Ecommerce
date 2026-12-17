@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter } from '../../lib/search.js'
 import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
@@ -6,6 +7,8 @@ import { logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
 
 const router = Router()
+const editProducts = requirePermission('edit_products_and_stock')
+const checkPrices = requirePermission(req => req.body?.wholesale_price !== undefined ? 'edit_wholesale_prices' : 'edit_products_and_stock')
 
 function validateAmounts({ price, wholesale_price, stock }: Record<string, unknown>): string | null {
   for (const value of [price, wholesale_price === null ? undefined : wholesale_price]) {
@@ -19,7 +22,7 @@ function validateAmounts({ price, wholesale_price, stock }: Record<string, unkno
   return null
 }
 
-router.get('/products', async (req, res) => {
+router.get('/products', editProducts, async (req, res) => {
   const db = getDb()
   const { q } = req.query
   // Unaliased `products` table: EFFECTIVE_STOCK_SQL references products.id.
@@ -37,7 +40,7 @@ router.get('/products', async (req, res) => {
   res.json({ ok: true, data: products, total: countRow.total, page, limit })
 })
 
-router.post('/products', (req, res) => {
+router.post('/products', editProducts, checkPrices, (req, res) => {
   const db = getDb()
   const { sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug: bodySlug, featured, origin, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en } = req.body
   if (!sku || !name_ar || !name_en) {
@@ -72,7 +75,7 @@ router.post('/products', (req, res) => {
   }
 })
 
-router.put('/products/:id', (req, res) => {
+router.put('/products/:id', editProducts, checkPrices, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id))
   if (!existing) {
@@ -121,7 +124,7 @@ router.put('/products/:id', (req, res) => {
   res.json({ ok: true, data: product })
 })
 
-router.delete('/products/:id', (req, res) => {
+router.delete('/products/:id', editProducts, (req, res) => {
   const db = getDb()
   const id = Number(req.params.id)
   const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(id)
@@ -144,7 +147,7 @@ router.delete('/products/:id', (req, res) => {
 
 // ---- Variant CRUD: the runtime seam for humans to override policy output ----
 
-router.get('/products/:id/variants', (req, res) => {
+router.get('/products/:id/variants', editProducts, (req, res) => {
   const db = getDb()
   const product = db.prepare('SELECT id FROM products WHERE id = ?').get(Number(req.params.id)) as { id: number } | undefined
   if (!product) {
@@ -165,7 +168,7 @@ function validateVariantInput(body: Record<string, unknown>, { partial = false }
   return validateAmounts({ price: body.price ?? undefined, stock: body.stock })
 }
 
-router.post('/products/:id/variants', (req, res) => {
+router.post('/products/:id/variants', editProducts, (req, res) => {
   const db = getDb()
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!product) {
@@ -199,7 +202,7 @@ router.post('/products/:id/variants', (req, res) => {
   }
 })
 
-router.put('/variants/:id', (req, res) => {
+router.put('/variants/:id', editProducts, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM product_variants WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!existing) {
@@ -230,7 +233,7 @@ router.put('/variants/:id', (req, res) => {
   res.json({ ok: true, data: db.prepare('SELECT * FROM product_variants WHERE id = ?').get(existing.id) })
 })
 
-router.delete('/variants/:id', (req, res) => {
+router.delete('/variants/:id', editProducts, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM product_variants WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!existing) {

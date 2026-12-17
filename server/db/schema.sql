@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS product_variants (
   sku TEXT NOT NULL UNIQUE
 );
 
+-- Baseline for migrations. The owner-and-staff migration rebuilds the role constraint.
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT NOT NULL UNIQUE,

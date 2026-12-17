@@ -10,7 +10,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { ga4 } from '../lib/ga4'
 import { getCategories } from '../lib/api'
-import type { Category } from '../lib/types'
+import { hasAdminNavigation, type Category } from '../lib/types'
 import { i18n } from '@lingui/core'
 import { SearchSuggestionsDropdown } from './SearchSuggestions'
 
@@ -36,6 +36,7 @@ export function Header() {
   useLingui()
   const { locale } = useLocale()
   const { user, logout } = useAuth()
+  const admin = user && hasAdminNavigation(user.role)
   const { items } = useCart()
   const navigate = useNavigate()
   const location = useLocation()
@@ -200,10 +201,10 @@ export function Header() {
           <div className="flex items-center gap-3 ltr:ml-auto rtl:mr-auto">
             {user ? (
               <>
-                {user.role === 'admin' && (
+                {admin && (
                   <Link to="/admin" className="text-sm text-primary font-semibold hover:underline">{i18n.t('Admin')}</Link>
                 )}
-                <Link to={user.role === 'admin' ? '/admin' : '/profile'} className="text-sm hover:text-primary">{locale === 'ar' ? user.name_ar : user.name_en}</Link>
+                <Link to={admin ? '/admin' : '/profile'} className="text-sm hover:text-primary">{locale === 'ar' ? user.name_ar : user.name_en}</Link>
                 <button type="button" onClick={() => setConfirmLogout(true)} className="text-sm text-destructive hover:underline">
                   {i18n.t('Logout')}
                 </button>
@@ -274,10 +275,10 @@ export function Header() {
             <hr className="border-border my-2" />
             {user ? (
               <>
-                {user.role === 'admin' && (
+                {admin && (
                     <Link to="/admin" onClick={() => setMenuOpen(false)} className="block py-3 text-sm text-primary font-semibold">{i18n.t('Admin')}</Link>
                 )}
-                <Link to={user.role === 'admin' ? '/admin' : '/profile'} onClick={() => setMenuOpen(false)} className="block py-3 text-sm hover:text-primary">{locale === 'ar' ? user.name_ar : user.name_en}</Link>
+                <Link to={admin ? '/admin' : '/profile'} onClick={() => setMenuOpen(false)} className="block py-3 text-sm hover:text-primary">{locale === 'ar' ? user.name_ar : user.name_en}</Link>
                 <button type="button" onClick={() => { setConfirmLogout(true); setMenuOpen(false) }} className="block py-3 text-sm text-destructive">{i18n.t('Logout')}</button>
               </>
             ) : (

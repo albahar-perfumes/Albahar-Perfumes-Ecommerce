@@ -1,9 +1,11 @@
 import { Router } from 'express'
+import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 
 const router = Router()
+const manageSales = requirePermission('manage_sales_and_discount_codes')
 
-router.get('/coupons', (req, res) => {
+router.get('/coupons', manageSales, (req, res) => {
   const db = getDb()
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
@@ -12,7 +14,7 @@ router.get('/coupons', (req, res) => {
   res.json({ ok: true, data: coupons, total: countRow.total, page, limit })
 })
 
-router.post('/coupons', (req, res) => {
+router.post('/coupons', manageSales, (req, res) => {
   const db = getDb()
   const { code, type, value, min_order, usage_limit, expires_at } = req.body
   if (!code || !type || value == null) {
@@ -37,7 +39,7 @@ router.post('/coupons', (req, res) => {
   }
 })
 
-router.patch('/coupons/:id', (req, res) => {
+router.patch('/coupons/:id', manageSales, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM coupons WHERE id = ?').get(Number(req.params.id))
   if (!existing) {
@@ -61,7 +63,7 @@ router.patch('/coupons/:id', (req, res) => {
   res.json({ ok: true, data: coupon })
 })
 
-router.delete('/coupons/:id', (req, res) => {
+router.delete('/coupons/:id', manageSales, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM coupons WHERE id = ?').get(Number(req.params.id))
   if (!existing) {
