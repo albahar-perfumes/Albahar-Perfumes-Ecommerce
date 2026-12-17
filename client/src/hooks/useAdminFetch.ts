@@ -11,6 +11,8 @@ export function useAdminFetch<T>(
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const reload = useCallback(() => { setError(''); setLoading(true); setRevision(n => n + 1) }, [])
+  // Refresh history without removing the focused order controls during the read.
+  const refresh = useCallback(() => setRevision(n => n + 1), [])
   // eslint-disable-next-line react-hooks/use-memo, react-hooks/exhaustive-deps
   const request = useCallback(fetchFn, deps)
 
@@ -33,7 +35,7 @@ export function useAdminFetch<T>(
     return () => ac.abort()
   }, [request, revision, errorMsg])
 
-  return { data, loading, error, reload }
+  return { data, loading, error, reload, refresh }
 }
 
 interface AdminPage<T> {

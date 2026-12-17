@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.context().route(url => url.protocol.startsWith('http') && url.origin !== baseURL, route => route.abort())
@@ -39,26 +39,56 @@ test('invoice downloads from confirmation and Share downloads when file sharing 
   for (const name of ['Download invoice', 'Share invoice']) {
     const button = page.getByRole('button', { name })
     await expect(button).toBeVisible()
-    const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+    const [download] = await Promise.all([page.waitForEvent('download'), button.press('Enter')])
     expect(download.suggestedFilename()).toBe('ALB-731.pdf')
     expect(await download.failure()).toBeNull()
+    await expect(button).toBeFocused()
   }
   await page.getByRole('button', { name: 'Switch to Arabic' }).click()
   await expect(page.getByRole('button', { name: 'تحميل الفاتورة' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'مشاركة الفاتورة' })).toBeVisible()
 })
 
-test('staff open a WhatsApp draft in the customer language with the private invoice link', async ({ page }) => {
+async function invoiceOrders(page: Page) {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 2, role: 'staff', permissions: ['view_orders'] })))
   const order = { id: 731, created_at: '2026-12-01 11:20:00', payment_method: 'cash_on_delivery', payment_status: 'pending',
     status: 'confirmed', total: 14, user_phone: '50000012', items: [], history: [] }
   await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.context().route('https://wa.me/**', route => route.fulfill({ body: 'Local WhatsApp fake' }))
+  await page.goto('/admin/orders')
+}
+
+test('staff keep keyboard focus when email delivery refreshes the order history', async ({ page }) => {
+  await invoiceOrders(page)
+  const send = page.getByRole('button', { name: 'Send by email' })
+  await page.route('**/api/admin/orders/731/invoice-email', route => route.fulfill({ json: { ok: true, data: null } }))
+  const refresh = page.waitForResponse('**/api/admin/orders?*')
+  await send.press('Enter')
+  await refresh
+  await expect(send).toBeFocused()
+})
+
+test('closing a WhatsApp draft and leaving orders cancels the pending navigation', async ({ page }) => {
+  await invoiceOrders(page)
+  const path = '**/api/admin/orders/731/invoice-whatsapp'
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route(path, route => resolve(route)))
+  const [draft, request] = await Promise.all([page.waitForEvent('popup'), pending, page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
+  await draft.close()
+  await page.locator('aside').getByRole('link', { name: 'Products', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/products$/)
+  const finished = page.waitForResponse(path)
+  await request.fulfill({ json: { ok: true, data: { url: 'https://store.example.test', phone: '96550000012', subject: 'Invoice' } } })
+  await (await finished).finished()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await expect(page).toHaveURL(/\/admin\/products$/)
+})
+
+test('staff open a WhatsApp draft in the customer language with the private invoice link', async ({ page }) => {
+  await invoiceOrders(page)
   const url = 'https://store.example.test/api/orders/731/guest-invoice?lang=ar&token=fixture'
   await page.route('**/api/admin/orders/731/invoice-whatsapp', route => route.fulfill({ json: { ok: true, data: {
     url, phone: '96550000012', subject: 'فاتورة البحر للعطور ALB-731',
   } } }))
-  await page.context().route('https://wa.me/**', route => route.fulfill({ body: 'Local WhatsApp fake' }))
-  await page.goto('/admin/orders')
   const [draft] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
   await draft.waitForURL('https://wa.me/**')
   const chat = new URL(draft.url())

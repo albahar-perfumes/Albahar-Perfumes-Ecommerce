@@ -1,20 +1,25 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { fetchApi } from '../../lib/api/core'
 import { InvoiceButtons } from '../../components/InvoiceButtons'
 import { Button } from '../../components/Button'
 
-export function InvoiceActions({ id, hasPhone, reload }: { id: number; hasPhone: boolean; reload: () => void }) {
+export function InvoiceActions({ id, hasPhone, refresh }: { id: number; hasPhone: boolean; refresh: () => void }) {
   const { i18n } = useLingui()
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const controls = useRef<HTMLElement>(null)
+  const pendingDraft = useRef<Window | null>(null)
+  useEffect(() => () => { pendingDraft.current?.close() }, [])
 
   async function send(channel: 'email' | 'whatsapp') {
+    if (busy) return
     // Reserve a tab during the click so mobile browsers allow the handoff.
     const draft = channel === 'whatsapp' ? window.open('about:blank', '_blank') : null
     if (draft) draft.opener = null
+    pendingDraft.current = draft
     setBusy(true)
     setError('')
     try {
@@ -23,25 +28,31 @@ export function InvoiceActions({ id, hasPhone, reload }: { id: number; hasPhone:
         await fetchApi(path, { method: 'POST' })
       } else {
         const { url, phone, subject } = await fetchApi<{ url: string; phone: string; subject: string }>(path, { method: 'POST' })
+        if (!controls.current) return
         const chat = `https://wa.me/${phone}?text=${encodeURIComponent(`${subject}\n${url}`)}`
-        if (draft && !draft.closed) draft.location.replace(chat)
-        else window.location.assign(chat)
+        if (!draft) window.location.assign(chat)
+        else if (!draft.closed) draft.location.replace(chat)
       }
-      reload()
+      if (controls.current) refresh()
     } catch {
       draft?.close()
       setError(channel === 'email' ? i18n.t('Could not confirm the email. Check order history before retrying.')
         : i18n.t('Could not open WhatsApp. Check the phone number and try again.'))
-    } finally { setBusy(false) }
+    } finally {
+      pendingDraft.current = null
+      setBusy(false)
+    }
   }
 
   async function createLink() {
+    if (busy) return
     setBusy(true)
     setCopied(false)
     setUrl('')
     setError('')
     try {
       const link = await fetchApi<{ url: string }>(`/admin/orders/${id}/invoice-link`, { method: 'POST' })
+      if (!controls.current) return
       setUrl(link.url)
       try { await navigator.clipboard.writeText(link.url); setCopied(true) }
       catch { /* The read-only field also allows manual copying. */ }
@@ -49,13 +60,13 @@ export function InvoiceActions({ id, hasPhone, reload }: { id: number; hasPhone:
     finally { setBusy(false) }
   }
 
-  return <section className="border-t border-border pt-3 text-sm">
+  return <section ref={controls} aria-busy={busy} className="border-t border-border pt-3 text-sm aria-busy:opacity-60">
     <h3 className="font-semibold">{i18n.t('Invoice')}</h3>
     <div className="flex flex-wrap items-center gap-x-5 text-primary-text [&_button]:min-h-11 [&_button]:underline [&_button]:underline-offset-4">
       <InvoiceButtons id={id} admin />
-      <Button variant="ghost" disabled={busy} onClick={createLink}>{i18n.t('Copy new link')}</Button>
-      {hasPhone && <Button variant="ghost" disabled={busy} onClick={() => send('whatsapp')}>{i18n.t('Send on WhatsApp')}</Button>}
-      <Button variant="ghost" disabled={busy} onClick={() => send('email')}>{i18n.t('Send by email')}</Button>
+      <Button variant="ghost" aria-disabled={busy} onClick={createLink}>{i18n.t('Copy new link')}</Button>
+      {hasPhone && <Button variant="ghost" aria-disabled={busy} onClick={() => send('whatsapp')}>{i18n.t('Send on WhatsApp')}</Button>}
+      <Button variant="ghost" aria-disabled={busy} onClick={() => send('email')}>{i18n.t('Send by email')}</Button>
     </div>
     {url && <label className="block">{i18n.t('Private invoice link')}
       <input readOnly value={url} dir="ltr" onFocus={e => e.target.select()} className="block w-full min-h-11 p-2 border border-border rounded-sm" />
