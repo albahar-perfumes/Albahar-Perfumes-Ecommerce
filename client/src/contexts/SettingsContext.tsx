@@ -18,11 +18,16 @@ export interface StoreSettings {
   announcement: Localized & { enabled: boolean; link: string }
 }
 
+export type SettingsPatch = Partial<Omit<StoreSettings, 'announcement' | 'deliveryEstimate'>> & {
+  announcement?: Partial<StoreSettings['announcement']>
+  deliveryEstimate?: Partial<Localized>
+}
+
 const SettingsContext = createContext<{
   settings?: StoreSettings
   failed: boolean
   reload: () => void
-  save: (changes: Partial<StoreSettings>) => Promise<void>
+  save: (changes: SettingsPatch) => Promise<void>
 } | null>(null)
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -43,7 +48,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => { ac.abort(); window.removeEventListener('focus', load) }
   }, [revision])
 
-  async function save(changes: Partial<StoreSettings>) {
+  async function save(changes: SettingsPatch) {
     const updated = await fetchApi<StoreSettings>('/admin/settings', { method: 'PATCH', body: JSON.stringify(changes) })
     request.current++
     setSettings(updated)

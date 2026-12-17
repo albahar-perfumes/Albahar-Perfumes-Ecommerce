@@ -8,7 +8,7 @@ const text = z.string().trim().min(1).max(240)
 const announcement = z.object({
   enabled: z.boolean(), ar: text.or(z.literal('')), en: text.or(z.literal('')),
   link: z.union([z.literal(''), social, z.string().max(1024).regex(/^\/(?!\/)[^\s\\]*$/)]),
-}).strict().refine(a => !a.enabled || (a.ar && a.en))
+}).strict()
 
 // Only these keys can be read publicly or written through the settings form.
 const publicSettings = z.object({
@@ -16,9 +16,13 @@ const publicSettings = z.object({
   instagram: social, facebook: social, snapchat: social, tiktok: social,
   deliveryFee: money, freeDeliveryThreshold: money.nullable(), cashOrderLimit: money,
   returnDays: z.number().int().min(1).max(3650),
-  deliveryEstimate: z.object({ ar: text, en: text }).strict(), announcement,
+  deliveryEstimate: z.object({ ar: text, en: text }).strict(),
+  announcement: announcement.refine(a => !a.enabled || (a.ar && a.en)),
 })
-export const settingsPatch = publicSettings.partial().strict().refine(p => Object.keys(p).length > 0)
+export const settingsPatch = publicSettings.extend({
+  announcement: announcement.partial().refine(p => Object.keys(p).length > 0),
+  deliveryEstimate: publicSettings.shape.deliveryEstimate.partial().refine(p => Object.keys(p).length > 0),
+}).partial().strict().refine(p => Object.keys(p).length > 0)
 type Settings = z.infer<typeof publicSettings>
 type Db = ReturnType<typeof getDb>
 const cache = new WeakMap<Db, Settings>()
@@ -49,14 +53,22 @@ export function getSettings() {
   return settings
 }
 
-export function saveSettings(changes: Partial<Settings>, staffId: number) {
+export function saveSettings(changes: z.infer<typeof settingsPatch>, staffId: number) {
   const db = getDb()
-  db.transaction(() => {
+  const saved = db.transaction(() => {
+    cache.delete(db)
+    const current = getSettings()
+    const merged = publicSettings.safeParse({ ...current, ...changes,
+      announcement: { ...current.announcement, ...changes.announcement },
+      deliveryEstimate: { ...current.deliveryEstimate, ...changes.deliveryEstimate },
+    })
+    if (!merged.success) return null
     const write = db.prepare('UPDATE store_settings SET value = ? WHERE key = ?')
-    for (const [key, value] of Object.entries(changes)) write.run(JSON.stringify(value), key)
+    for (const key of Object.keys(changes) as (keyof Settings)[]) write.run(JSON.stringify(merged.data[key]), key)
     db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
       VALUES (?, 'edit_store_settings', 'store_settings', 1, ?)`).run(staffId, JSON.stringify(changes))
-  })()
-  cache.delete(db)
-  return getSettings()
+    return merged.data
+  }).immediate()
+  if (saved) cache.set(db, saved)
+  return saved
 }

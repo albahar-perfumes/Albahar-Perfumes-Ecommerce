@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, checkDelivery } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, cancelDeliveryApi, checkDelivery, confirmBookingAbsent } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -152,10 +152,10 @@ export function AdminOrders() {
     })
   }
 
-  async function handleCheck(orderId: number, code: string) {
+  async function resolveBooking(orderId: number, request: Promise<null>) {
     setDispatching(orderId)
     try {
-      await checkDelivery(orderId, code)
+      await request
       setDispatchError(p => ({ ...p, [orderId]: '' }))
     } catch {
       setDispatchError(p => ({ ...p, [orderId]: i18n.t('Could not confirm this booking with Armada.') }))
@@ -243,7 +243,8 @@ export function AdminOrders() {
               onMarkPaid: handleMarkPaid,
               onDispatch: handleDispatch,
               onCancelDelivery: handleCancelDelivery,
-              onCheck: handleCheck,
+              onCheck: (id, code) => resolveBooking(id, checkDelivery(id, code)),
+              onAbsent: (id, reference, note) => resolveBooking(id, confirmBookingAbsent(id, reference, note)),
             }}
             statusLabel={statusLabel}
             nextOrderStatus={nextOrderStatus}

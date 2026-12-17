@@ -14,9 +14,29 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Existing courier booking"
-msgstr "Existing courier booking"
+#: src/pages/admin/OrderCard.tsx
+msgid "Booking reference"
+msgstr "Booking reference"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Armada confirmed there is no booking"
+msgstr "Armada confirmed there is no booking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "How did Armada confirm this?"
+msgstr "How did Armada confirm this?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Release booking hold"
+msgstr "Release booking hold"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
+msgstr "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -2436,6 +2456,11 @@ msgstr "Staff cancelled the booking."
 #: src/pages/admin/OrderHistory.tsx
 msgid "Status at migration"
 msgstr "Status at migration"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Existing courier booking"
+msgstr "Existing courier booking"
 
 #. js-lingui-explicit-id
 #: src/lib/formatAddress.ts

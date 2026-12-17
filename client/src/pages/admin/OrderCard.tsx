@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../../contexts/AuthContext'
 import { Button } from '../../components/Button'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD } from '../../lib/pricing'
@@ -19,6 +20,7 @@ interface OrderCardProps {
     onDispatch: (id: number, branch: string) => void
     onCancelDelivery: (id: number) => void
     onCheck: (id: number, code: string) => void
+    onAbsent: (id: number, reference: string, note: string) => void
   }
   statusLabel: (s: string) => string
   nextOrderStatus: (s: string) => string | null
@@ -36,10 +38,13 @@ export function OrderCard({
 }: OrderCardProps) {
   const { user } = useAuth()
   const [code, setCode] = useState('')
+  const [note, setNote] = useState('')
+  const [confirmAbsent, setConfirmAbsent] = useState(false)
   const can = (permission: string) => user?.role === 'owner' || user?.permissions?.includes(permission)
   const pack = can('pack_and_book_courier')
   const { id, status, delivery_status: delivery, delivery_id: courier, payment_status: payment } = order
   const busy = dispatchLoading === id
+  const reference = order.booking_reference ?? `ALB-${id}`
   const closed = !courier || delivery === 'failed' || delivery === 'canceled'
   const next = nextOrderStatus(status)
   const address = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address
@@ -84,10 +89,20 @@ export function OrderCard({
         {courier === 'reserving' ? (
           <div className="space-y-2">
             <p>{i18n.t('Booking unconfirmed. Check with Armada before requesting another driver.')}</p>
+            <p>{i18n.t('Booking reference')}: <bdi>{reference}</bdi></p>
             {pack && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); actions.onCheck(id, code.trim()) }}>
               <label>{i18n.t('Armada delivery code')}<Input dir="ltr" value={code} onChange={e => setCode(e.target.value)} required /></label>
               <Button variant="secondary" disabled={busy || !code.trim()}>{i18n.t('Check booking')}</Button>
             </form>}
+            {pack && delivery === 'booking_unknown' && <details>
+              <summary className="cursor-pointer min-h-11 py-2">{i18n.t('Armada confirmed there is no booking')}</summary>
+              <label>{i18n.t('How did Armada confirm this?')}<Input maxLength={500} disabled={busy} value={note} onChange={e => setNote(e.target.value)} /></label>
+              <Button className="mt-2" variant="secondary" disabled={busy || !note.trim()} onClick={() => setConfirmAbsent(true)}>{i18n.t('Release booking hold')}</Button>
+              {confirmAbsent && <ConfirmDialog
+                message={i18n.t('Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking.', { reference })}
+                onCancel={() => setConfirmAbsent(false)}
+                onConfirm={() => { setConfirmAbsent(false); actions.onAbsent(id, reference, note.trim()) }} />}
+            </details>}
           </div>
         ) : courier && (
           <div className="text-sm flex flex-wrap gap-3 items-center [&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11">

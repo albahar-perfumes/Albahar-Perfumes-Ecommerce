@@ -170,6 +170,7 @@ export interface AdminOrder extends Order {
   user_phone: string | null
   upi_status?: string
   delivery_branch?: string
+  booking_reference?: string | null
   delivery_fee?: number
 }
 

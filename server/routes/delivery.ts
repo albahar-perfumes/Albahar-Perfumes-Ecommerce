@@ -34,6 +34,28 @@ adminDeliveryRoutes.post('/delivery/check', requirePermission('pack_and_book_cou
   res.json({ ok: true, data: null })
 })
 
+// Armada cannot search by reference. A missing code alone is never proof that
+// creation failed. Staff must confirm absence with Armada for this attempt.
+adminDeliveryRoutes.post('/delivery/confirm-absent', requirePermission('pack_and_book_courier'), (req, res) => {
+  const { order_id, reference, note } = req.body ?? {}
+  if (!Number.isSafeInteger(order_id) || typeof reference !== 'string' || !reference ||
+      typeof note !== 'string' || !note.trim() || note.length > 500) {
+    return void res.status(400).json({ ok: false, error: 'Order, booking reference and confirmation details required' })
+  }
+  const db = getDb()
+  const released = db.transaction(() => {
+    const result = db.prepare(`UPDATE orders SET delivery_id=NULL, delivery_status=NULL, booking_staff_id=NULL, booking_reference=NULL
+      WHERE id=? AND status='confirmed' AND delivery_id='reserving' AND delivery_status='booking_unknown'
+        AND COALESCE(booking_reference, 'ALB-' || id)=?`).run(order_id, reference)
+    if (!result.changes) return false
+    db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
+      VALUES (?, 'confirm_booking_absent', 'order', ?, ?)`).run(req.user!.id, order_id, JSON.stringify({ reference, note: note.trim() }))
+    return true
+  })()
+  if (!released) return void res.status(409).json({ ok: false, error: 'Booking changed or still in progress' })
+  res.json({ ok: true, data: null })
+})
+
 function trackingUrl(source: Record<string, unknown>) {
   const logistics = source.logistics as { tracking_url?: string } | undefined
   const link = logistics?.tracking_url || source.trackingLink

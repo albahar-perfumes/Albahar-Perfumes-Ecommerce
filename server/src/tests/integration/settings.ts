@@ -39,4 +39,16 @@ describe('store settings', () => {
       assert.equal(result.status, 200)
     }
   })
+
+  it('merges edits to individual translations without republishing older text', async () => {
+    const editor = await app.loginAs('staff', ['edit_store_settings'])
+    const update = (announcement: object) => app.fetch('/api/admin/settings', {
+      method: 'PATCH', headers: { Authorization: `Bearer ${editor.token}` }, body: JSON.stringify({ announcement }),
+    })
+    assert.equal((await update({ enabled: true })).status, 400)
+    assert.equal((await update({ en: 'Delivery today' })).status, 200)
+    assert.equal((await update({ ar: 'التوصيل اليوم', enabled: true })).status, 200)
+    const { data } = await (await app.fetch('/api/settings')).json() as { data: { announcement: object } }
+    assert.deepEqual(data.announcement, { ar: 'التوصيل اليوم', en: 'Delivery today', enabled: true, link: '' })
+  })
 })

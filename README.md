@@ -272,7 +272,7 @@ npm run dev   # fresh DB will be created and seeded automatically
 
 The store sends each owner the customer name, email, total, products and address after payment. Staff select a pickup branch and choose "Packed, book courier" on the confirmed order. Armada driver assignment triggers a separate WhatsApp alert. Contact form submissions and later delivery updates also send messages through [Kapso](https://kapso.ai).
 
-If booking times out, use "Check booking" with the delivery code in Armada. The server checks the delivery against the current booking reference. It blocks another booking while the result is unknown. For a failed delivery, return the order to Confirmed and book a new courier.
+If booking times out, use "Check booking" with the delivery code in Armada. The server checks the delivery against the current booking reference. A missing code does not clear the hold. If Armada confirms that it created no delivery for that reference, record the confirmation under "Armada confirmed there is no booking" and release the hold. For a failed delivery, return the order to Confirmed and book a new courier.
 
 1. Create a Kapso account and project (Free plan: 1 connected number, 2,000 messages per month)
 2. Connected numbers → Connect new number → **WhatsApp Business App** (coexistence), and scan the QR code from the WhatsApp Business App on the business number. The owner keeps using the app on that number
@@ -404,6 +404,7 @@ All API responses follow this shape:
 | PATCH  | `/api/admin/settings`    | Admin    | Save store settings                |
 | POST   | `/api/delivery/dispatch` | Admin    | Pack and book an Armada courier    |
 | POST   | `/api/delivery/check`    | Admin    | Verify a booking by delivery code  |
+| POST   | `/api/delivery/confirm-absent` | Admin | Record confirmation of no booking and release the timed-out attempt |
 | POST   | `/api/delivery/webhook`  | None     | Armada webhook                     |
 | POST   | `/api/contact`           | None     | Contact form submission            |
 | GET    | `/sitemap.xml`           | None     | XML sitemap                        |

@@ -69,8 +69,12 @@ export async function bookDelivery(params: Omit<CreateDeliveryParams, 'reference
   if (!claim) return 'busy' as const
   const delivery = await createDelivery({ ...params, reference: claim })
   if (delivery === 'unknown') {
-    db.prepare("UPDATE orders SET delivery_status='booking_unknown' WHERE id=? AND booking_reference=? AND delivery_id='reserving'").run(orderId, claim)
-    return 'unknown' as const
+    const pending = db.prepare("UPDATE orders SET delivery_status='booking_unknown' WHERE id=? AND booking_reference=? AND delivery_id='reserving'").run(orderId, claim)
+    if (pending.changes) return 'unknown' as const
+    const verified = db.prepare(`SELECT delivery_id AS id, delivery_id AS code, delivery_tracking_url AS trackingLink, delivery_fee AS deliveryFee
+      FROM orders WHERE id=? AND booking_reference=? AND delivery_id IS NOT NULL AND delivery_id!='reserving'`)
+      .get(orderId, claim) as { id: string; code: string; trackingLink: string | null; deliveryFee: number | null } | undefined
+    return verified ?? 'busy' as const
   }
   if ('error' in delivery) {
     db.prepare("UPDATE orders SET delivery_id=NULL WHERE id=? AND booking_reference=? AND delivery_id='reserving'").run(orderId, claim)

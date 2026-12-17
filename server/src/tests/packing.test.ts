@@ -90,6 +90,44 @@ async function notify(code: string, status: string, reference: string) {
   await new Promise<void>(resolve => setImmediate(resolve))
 }
 
+it('returns the verified booking when a webhook beats a create timeout', async () => {
+  app.armada.book = async () => {
+    await notify('D1', 'accepted', app.armada.bookings[0].reference)
+    throw new Error('Timeout')
+  }
+  const response = await pack()
+  assert.equal(response.status, 200)
+  assert.equal((await response.json() as {data: {delivery_id: string}}).data.delivery_id, 'D1')
+  assert.equal((await read()).status, 'packed')
+  assert.equal((await pack()).ok, false)
+  assert.equal(app.armada.bookings.length, 1)
+})
+
+it('requires an audited absence confirmation for this timed-out attempt before a fresh booking', async () => {
+  app.armada.book = () => { throw new Error('Timeout') }
+  assert.equal((await pack()).status, 409)
+  const reference = app.armada.bookings[0].reference
+  const release = (ref: string, note: string, auth = headers) => app.fetch('/api/delivery/confirm-absent', {
+    method: 'POST', headers: auth, body: JSON.stringify({ order_id: 1, reference: ref, note }),
+  })
+  const check = await app.fetch('/api/delivery/check', { headers, method: 'POST', body: '{"order_id":1,"code":"UNKNOWN"}' })
+  assert.equal(check.status, 409)
+  assert.equal((await pack()).status, 409)
+  const viewer = await app.loginAs('staff', ['view_orders'])
+  const note = 'Armada support confirmed no delivery in case 42'
+  assert.equal((await release(reference, note, { Authorization: `Bearer ${viewer.token}` })).status, 403)
+  assert.equal((await release(reference, '')).status, 400)
+  assert.equal((await release('wrong', note)).status, 409)
+  assert.equal((await release(reference, note)).status, 200)
+  assert.equal((await read()).delivery_id, null)
+  assert.deepEqual(app.db.prepare("SELECT admin_id, details FROM admin_audit WHERE action='confirm_booking_absent' AND target_id=1").get(),
+    { admin_id: staffId, details: JSON.stringify({ reference, note }) })
+  assert.equal((await pack()).status, 409)
+  assert.equal((await release(reference, note)).status, 409)
+  assert.equal((await pack()).status, 409)
+  assert.equal(app.armada.bookings.length, 2)
+})
+
 it('reads back a lost booking, alerts each owner once and ignores the old delivery during rebooking', async () => {
   app.armada.book = () => { throw new Error('Timeout') }
   assert.equal((await pack()).status, 409)

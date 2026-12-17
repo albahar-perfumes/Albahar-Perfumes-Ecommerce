@@ -12,7 +12,7 @@ export function estimateDeliveryFee(
 }
 
 export function dispatchDelivery(orderId: number, branchKey: string) {
-  return fetchApi<{ delivery_id: string; tracking_url: string; fee: number; code: string }>(
+  return fetchApi<{ delivery_id: string; tracking_url: string | null; fee: number | null; code: string }>(
     '/delivery/dispatch',
     { method: 'POST', body: JSON.stringify({ order_id: orderId, branch_key: branchKey }) }
   )
@@ -20,6 +20,10 @@ export function dispatchDelivery(orderId: number, branchKey: string) {
 
 export function checkDelivery(orderId: number, code: string) {
   return fetchApi<null>('/delivery/check', { method: 'POST', body: JSON.stringify({ order_id: orderId, code }) })
+}
+
+export function confirmBookingAbsent(orderId: number, reference: string, note: string) {
+  return fetchApi<null>('/delivery/confirm-absent', { method: 'POST', body: JSON.stringify({ order_id: orderId, reference, note }) })
 }
 
 export function cancelDeliveryApi(orderId: number, reason: string) {

@@ -14,9 +14,29 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderHistory.tsx
-msgid "Existing courier booking"
-msgstr "حجز توصيل سابق"
+#: src/pages/admin/OrderCard.tsx
+msgid "Booking reference"
+msgstr "مرجع الحجز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Armada confirmed there is no booking"
+msgstr "أكدت أرمادا عدم وجود حجز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "How did Armada confirm this?"
+msgstr "كيف أكدت أرمادا عدم وجود الحجز؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Release booking hold"
+msgstr "السماح بالحجز مجددًا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
+msgstr "هل أكدت أرمادا عدم حجز سائق للمرجع {reference}؟ بعد التأكيد يمكنك حجز سائق جديد."
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -2436,6 +2456,11 @@ msgstr "ألغى الموظف الحجز."
 #: src/pages/admin/OrderHistory.tsx
 msgid "Status at migration"
 msgstr "الحالة عند نقل البيانات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Existing courier booking"
+msgstr "حجز توصيل سابق"
 
 #. js-lingui-explicit-id
 #: src/lib/formatAddress.ts

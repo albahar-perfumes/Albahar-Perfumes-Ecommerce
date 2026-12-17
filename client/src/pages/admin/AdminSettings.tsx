@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type SubmitEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { useAuth } from '../../contexts/AuthContext'
-import { useSettings, type StoreSettings } from '../../contexts/SettingsContext'
+import { useSettings, type SettingsPatch } from '../../contexts/SettingsContext'
 
 export default function AdminSettings() {
   useLingui()
@@ -13,6 +13,7 @@ export default function AdminSettings() {
   const { settings, save, failed, reload } = useSettings()
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
+  const [draft, setDraft] = useState<Record<string, string>>({})
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
   if (user?.role !== 'owner' && !user?.permissions?.includes('edit_store_settings')) return <Navigate to="/admin" replace />
   if (!settings) return failed ? <Button onClick={reload}>{i18n.t('Retry')}</Button> : (
@@ -26,26 +27,32 @@ export default function AdminSettings() {
     delivery: i18n.t('Delivery and returns'), contact: i18n.t('Contact details'),
     social: i18n.t('Social links'), announcement: i18n.t('Announcement bar'),
   }
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function field(name: string, saved: string | number | null) {
+    return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setDraft({ ...draft, [name]: event.target.value })
+    } }
+  }
+  async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    const value = (name: string) => String(data.get(name) ?? '').trim()
-    const localized = { ar: value('ar'), en: value('en') }
-    let changes: Partial<StoreSettings>
-    switch (section) {
-      case 'delivery':
-        changes = {
-          deliveryFee: Number(value('deliveryFee')), cashOrderLimit: Number(value('cashOrderLimit')),
-          freeDeliveryThreshold: value('threshold') ? Number(value('threshold')) : null,
-          returnDays: Number(value('returnDays')), deliveryEstimate: localized,
-        }
-        break
-      case 'contact': changes = { whatsapp: value('whatsapp'), phone: value('phone'), email: value('email') }; break
-      case 'social': changes = { instagram: value('instagram'), tiktok: value('tiktok'), facebook: value('facebook'), snapchat: value('snapchat') }; break
-      default: changes = { announcement: { ...localized, enabled: data.has('enabled'), link: value('link') } }
+    const changes: SettingsPatch = {}
+    for (const [name, raw] of Object.entries(draft)) {
+      const value = raw.trim()
+      switch (name) {
+        case 'deliveryFee': case 'cashOrderLimit': case 'returnDays': changes[name] = Number(value); break
+        case 'freeDeliveryThreshold': changes[name] = value ? Number(value) : null; break
+        case 'ar': case 'en':
+          if (section === 'delivery') (changes.deliveryEstimate ??= {})[name] = value
+          else (changes.announcement ??= {})[name] = value
+          break
+        case 'enabled': (changes.announcement ??= {}).enabled = value === 'true'; break
+        case 'link': (changes.announcement ??= {}).link = value; break
+        case 'phone': case 'whatsapp': case 'email': case 'instagram': case 'facebook': case 'tiktok': case 'snapchat':
+          changes[name] = value
+      }
     }
+    if (!Object.keys(changes).length || saving) return
     setSaving(true)
-    try { await save(changes); setResult('saved') }
+    try { await save(changes); setDraft({}); setResult('saved') }
     catch { setResult('error') }
     finally { setSaving(false) }
   }
@@ -54,42 +61,42 @@ export default function AdminSettings() {
     <form onSubmit={submit} onChange={() => setResult(null)} className="max-w-5xl">
       <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
         <h1 className="font-display text-3xl">{i18n.t('Store settings')}</h1>
-        <Button disabled={saving}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
+        <Button disabled={saving || !Object.keys(draft).length}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
       </div>
       <div className="grid lg:grid-cols-[12rem_1fr] gap-6">
         <nav className="flex flex-wrap lg:flex-col gap-1 lg:border-e border-border pe-3">
           {Object.entries(sections).map(([key, label]) => (
             <button type="button" key={key} disabled={saving} aria-pressed={key === section}
               className="min-h-11 px-3 text-start rounded-sm hover:bg-surface aria-pressed:bg-primary-dim/30 aria-pressed:text-primary-text"
-              onClick={() => { setSection(key); setResult(null) }}>{label}</button>
+              onClick={() => { if (key !== section) { setSection(key); setDraft({}); setResult(null) } }}>{label}</button>
           ))}
         </nav>
         <fieldset key={section} disabled={saving} className="min-w-0 grid sm:grid-cols-2 gap-4 items-end [&_input]:mt-1">
           {section === 'delivery' && <>
-            <label>{i18n.t('Fallback delivery fee (KD)')}<Input name="deliveryFee" type="number" min="0" step="0.001" required defaultValue={settings.deliveryFee} /></label>
-            <label>{i18n.t('Free delivery from (KD, optional)')}<Input name="threshold" type="number" min="0" step="0.001" defaultValue={settings.freeDeliveryThreshold ?? ''} /></label>
-            <label>{i18n.t('Cash order limit (KD)')}<Input name="cashOrderLimit" type="number" min="0" step="0.001" required defaultValue={settings.cashOrderLimit} /></label>
-            <label>{i18n.t('Return window for sealed products (days)')}<Input name="returnDays" type="number" min="1" max="3650" required defaultValue={settings.returnDays} /></label>
+            <label>{i18n.t('Fallback delivery fee (KD)')}<Input type="number" min="0" step="0.001" required {...field('deliveryFee', settings.deliveryFee)} /></label>
+            <label>{i18n.t('Free delivery from (KD, optional)')}<Input type="number" min="0" step="0.001" {...field('freeDeliveryThreshold', settings.freeDeliveryThreshold)} /></label>
+            <label>{i18n.t('Cash order limit (KD)')}<Input type="number" min="0" step="0.001" required {...field('cashOrderLimit', settings.cashOrderLimit)} /></label>
+            <label>{i18n.t('Return window for sealed products (days)')}<Input type="number" min="1" max="3650" required {...field('returnDays', settings.returnDays)} /></label>
             <h2 className="sm:col-span-2 text-xl font-display mt-3">{i18n.t('Delivery estimate')}</h2>
           </>}
           {section === 'contact' && <>
-            <label>{i18n.t('WhatsApp with country code')}<Input dir="ltr" name="whatsapp" type="tel" required defaultValue={settings.whatsapp} /></label>
-            <label>{i18n.t('Phone')}<Input dir="ltr" name="phone" type="tel" required defaultValue={settings.phone} /></label>
-            <label>{i18n.t('Email')}<Input dir="ltr" name="email" type="email" defaultValue={settings.email} /></label>
+            <label>{i18n.t('WhatsApp with country code')}<Input dir="ltr" type="tel" required {...field('whatsapp', settings.whatsapp)} /></label>
+            <label>{i18n.t('Phone')}<Input dir="ltr" type="tel" required {...field('phone', settings.phone)} /></label>
+            <label>{i18n.t('Email')}<Input dir="ltr" type="email" {...field('email', settings.email)} /></label>
           </>}
           {section === 'social' && <>
-            <label>{i18n.t('Instagram')}<Input dir="ltr" name="instagram" type="url" required defaultValue={settings.instagram} /></label>
-            <label>{i18n.t('TikTok')}<Input dir="ltr" name="tiktok" type="url" required defaultValue={settings.tiktok} /></label>
-            <label>{i18n.t('Facebook')}<Input dir="ltr" name="facebook" type="url" required defaultValue={settings.facebook} /></label>
-            <label>{i18n.t('Snapchat')}<Input dir="ltr" name="snapchat" type="url" required defaultValue={settings.snapchat} /></label>
+            <label>{i18n.t('Instagram')}<Input dir="ltr" type="url" required {...field('instagram', settings.instagram)} /></label>
+            <label>{i18n.t('TikTok')}<Input dir="ltr" type="url" required {...field('tiktok', settings.tiktok)} /></label>
+            <label>{i18n.t('Facebook')}<Input dir="ltr" type="url" required {...field('facebook', settings.facebook)} /></label>
+            <label>{i18n.t('Snapchat')}<Input dir="ltr" type="url" required {...field('snapchat', settings.snapchat)} /></label>
           </>}
           {section === 'announcement' && <>
-            <label className="flex items-center min-h-11 gap-2"><input name="enabled" type="checkbox" defaultChecked={settings.announcement.enabled} />{i18n.t('Show announcement')}</label>
-            <label>{i18n.t('Link (optional)')}<Input dir="ltr" name="link" defaultValue={settings.announcement.link} /></label>
+            <label className="flex items-center min-h-11 gap-2"><input name="enabled" type="checkbox" checked={draft.enabled === undefined ? settings.announcement.enabled : draft.enabled === 'true'} onChange={e => setDraft({ ...draft, enabled: String(e.target.checked) })} />{i18n.t('Show announcement')}</label>
+            <label>{i18n.t('Link (optional)')}<Input dir="ltr" {...field('link', settings.announcement.link)} /></label>
           </>}
           {(section === 'delivery' || section === 'announcement') && <>
-            <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} name="ar" required={section === 'delivery'} defaultValue={copy.ar} /></label>
-            <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} name="en" required={section === 'delivery'} defaultValue={copy.en} /></label>
+            <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} required={section === 'delivery'} {...field('ar', copy.ar)} /></label>
+            <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} required={section === 'delivery'} {...field('en', copy.en)} /></label>
           </>}
           {result === 'saved' && <p role="status">{i18n.t('Settings saved')}</p>}
           {result === 'error' && <p className="sm:col-span-2 text-destructive" role="alert">{i18n.t('Could not save this section. Check the fields and try again.')}</p>}
