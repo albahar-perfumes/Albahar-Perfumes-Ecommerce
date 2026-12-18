@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { Header } from './Header'
@@ -7,21 +7,30 @@ import { useLocale } from '../contexts/LocaleContext'
 import { Footer } from './Footer'
 import { WhatsAppButton } from './WhatsAppButton'
 import { BackToTop } from './BackToTop'
-import { resumeTracking } from '../lib/events'
+import { events, resumeTracking } from '../lib/events'
+import { hasPendingSubmission, subscribeSubmissions } from '../lib/api/checkout'
+import { canTrack, savedGrant } from '../lib/consent'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
 export function Layout() {
   useLingui()
   const { locale } = useLocale()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  const retry = state?.retry
+  const waitingForReview = useSyncExternalStore(subscribeSubmissions, hasPendingSubmission) && !!retry
   const admin = pathname.startsWith('/admin')
   const announcement = useSettings().settings?.announcement
   // A new route can start a fresh document before the shopper edits it.
   // PaymentReturn waits for confirmation and any open review instead.
   useLayoutEffect(() => {
-    if (!admin && pathname !== '/payment/return') resumeTracking()
-  }, [admin, pathname])
+    if (admin || pathname === '/payment/return' || waitingForReview) return
+    if (retry && canTrack() && retry.grant && retry.grant === savedGrant()) {
+      void events.purchase(retry.orderId, retry.sig)
+    } else {
+      resumeTracking()
+    }
+  }, [admin, pathname, retry, waitingForReview])
   return (
     <div className="min-h-[100dvh] flex flex-col bg-bg">
       <Helmet>

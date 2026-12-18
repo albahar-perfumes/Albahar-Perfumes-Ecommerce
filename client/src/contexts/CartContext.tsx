@@ -17,6 +17,15 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null)
 
+// A checkout or price response may arrive after an edit in another tab.
+// A price change alone does not change the snapshot.
+function replacementCart(snapshot: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('cart') ?? '[]') as CartItem[]
+    if (cartSnapshot(saved) !== snapshot) return saved
+  } catch { /* With storage disabled, keep using the in-memory cart. */ }
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useLocalStorage<CartItem[]>('cart', [])
 
@@ -77,13 +86,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   const clearCart = useCallback((submitted: CartItem[]) => {
-    // Another tab can edit the cart while checkout or payment status is pending.
     const snapshot = cartSnapshot(submitted)
-    let next: CartItem[] = []
-    try {
-      const saved = JSON.parse(localStorage.getItem('cart') ?? '[]') as CartItem[]
-      if (cartSnapshot(saved) !== snapshot) next = saved
-    } catch { /* With storage disabled, compare the in-memory cart below. */ }
+    const next = replacementCart(snapshot) ?? []
     setItems(current => cartSnapshot(current) === snapshot ? next : current)
   }, [setItems])
 
@@ -95,6 +99,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       method: 'POST', body: JSON.stringify({ items: cartLines(items) }),
     }, signal)
     if (signal?.aborted) return false
+    const replacement = replacementCart(cartSnapshot(items))
+    if (replacement) {
+      // Changing items triggers a new price check for the newer cart.
+      setItems(current => current === items ? replacement : current)
+      return false
+    }
     const changed = items.some((item, i) => (item.variant ?? item.product).price !== lines[i].price ||
       ((item.variant ?? item.product).list_price ?? null) !== lines[i].list_price)
     if (changed) setItems(current => current !== items ? current : current.map((item, i) => {

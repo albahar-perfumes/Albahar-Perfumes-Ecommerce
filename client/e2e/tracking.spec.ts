@@ -153,10 +153,23 @@ for (const revoked of [false, true]) test(`queued actions ${revoked ? 'expire on
     }, { times: 1 })
     await Promise.all([page.waitForEvent('load'), page.getByRole('link', { name: 'Cart', exact: true }).click()])
   } else {
+    // A cached page resumes without running the startup script again.
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    })
+    await page.getByRole('button', { name: 'Increase quantity' }).click()
+    await page.getByRole('button', { name: 'Add to Cart' }).click()
     await reloadEntry(page)
   }
   await expect(settings).toBeVisible()
-  expect(await shoppingActions(page)).toEqual(revoked ? [[], [], []] : [['contact', 'add_to_cart'], ['Contact', 'AddToCart'], ['Contact', 'AddToCart']])
+  if (revoked) {
+    expect(await shoppingActions(page)).toEqual([[], [], []])
+    return
+  }
+  expect(await shoppingActions(page)).toEqual([
+    ['contact', 'add_to_cart', 'add_to_cart'], ['Contact', 'AddToCart', 'AddToCart'], ['Contact', 'AddToCart', 'AddToCart'],
+  ])
   await reloadEntry(page)
   await expect(settings).toBeVisible()
   expect(await shoppingActions(page)).toEqual([[], [], []])
@@ -314,9 +327,11 @@ test('reaccepting during a purchase lets only the fresh page report it', async (
   await expect.poll(async () => Object.values(await purchases(page)).map(queue => queue.length)).toEqual([1, 1, 1])
 })
 
-test('renewing consent keeps an online review draft and respects dismissal', async ({ page, baseURL, context }) => {
+for (const destination of ['stay', 'Track order', 'View Orders']) test(`renewing consent keeps an online review draft and reports after dismissal: ${destination}`, async ({ page, baseURL, context }) => {
   test.slow()
   await storefront(page, baseURL, 'en')
+  const signedIn = destination === 'View Orders'
+  if (signedIn) await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer' })))
   await page.route('**/api/orders/731/tracking?sig=fixture', route => route.fulfill({ json: { ok: true, data: { id: 731, status: 'placed', steps: [] } } }))
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
   await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
@@ -341,20 +356,47 @@ test('renewing consent keeps an online review draft and respects dismissal', asy
     await changed
     await expect(comment).toHaveValue('Gift for a friend')
   }
-  const review = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/reviews/guest', route => resolve(route)))
+  const review = new Promise<import('@playwright/test').Route>(resolve => page.route(signedIn ? '**/api/reviews' : '**/api/reviews/guest', route => resolve(route)))
   await page.getByRole('button', { name: '5 out of 5 stars' }).click()
   await page.getByRole('button', { name: 'Submit Review' }).click()
   const post = await review
   expect(post.request().postDataJSON()).toMatchObject({ comment: 'Gift for a friend', rating: 5 })
   await page.getByRole('button', { name: 'Close', exact: true }).first().click()
   await expect(comment).toBeHidden()
+  const countdown = page.getByText(/Opening order tracking in|Redirecting to orders page in/)
+  if (destination === 'stay') {
+    await expect(countdown).toBeHidden()
+  } else {
+    await page.getByRole(signedIn ? 'button' : 'link', { name: destination, exact: true }).click()
+    await expect(page).toHaveURL(signedIn ? /\/profile$/ : /\/orders\/731\/tracking$/)
+  }
   await Promise.all([
     page.waitForEvent('load', { timeout: 15000 }),
     post.fulfill({ json: { ok: true, data: {} } }),
   ])
   await expect.poll(async () => Object.values(await purchases(page)).map(queue => queue.length)).toEqual([1, 1, 1])
-  await expect(page.getByText('Opening order tracking in')).toBeVisible()
+  if (destination === 'stay') await expect(countdown).toBeVisible()
+  else await expect(page.getByRole('heading', { name: signedIn ? 'My Profile' : /#731/ })).toBeVisible()
   await expect(comment).toBeHidden()
+})
+
+test('a first grant reports an online purchase while a review is still submitting', async ({ page, baseURL }) => {
+  const { accept } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
+    order_id: 731, total: 12, items: [{ product_id: 1, name_en: 'Oud', sku: 'TEST', quantity: 1, unit_price: 12 }],
+  } } }))
+  const review = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/reviews/guest', route => resolve(route)))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  await page.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  const post = await review
+  await page.getByRole('button', { name: 'Close', exact: true }).first().click()
+  await accept.click()
+  await expect.poll(async () => Object.values(await purchases(page)).map(queue => queue.length)).toEqual([1, 1, 1])
+  await post.fulfill({ json: { ok: true, data: {} } })
+  await expect(page.getByText('Opening order tracking in')).toBeVisible()
+  expect(Object.values(await purchases(page)).map(queue => queue.length)).toEqual([1, 1, 1])
 })
 
 test('a guest can open order tracking in a new tab', async ({ page, baseURL, browserName }) => {

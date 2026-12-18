@@ -238,7 +238,11 @@ test('renewing consent in another tab preserves a pending cash checkout', async 
   await expect(page.getByText(/#731/)).toBeVisible()
 })
 
-for (const edited of [true, false]) test(`a late cash confirmation ${edited ? 'preserves the new cart and current page' : 'clears a cart after a price refresh'}`, async ({ page }) => {
+for (const [edit, outcome] of [
+  ['local', 'preserves the new cart and current page'],
+  ['other tab', 'preserves a second tab edit made during a price refresh'],
+  ['none', 'clears a cart after a price refresh'],
+] as const) test(`a late cash confirmation ${outcome}`, async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   let release!: () => void
@@ -259,17 +263,31 @@ for (const edited of [true, false]) test(`a late cash confirmation ${edited ? 'p
   }
   const reloads: string[] = []
   page.on('request', request => { if (request.isNavigationRequest()) reloads.push(request.url()) })
-  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: 13, list_price: null }] } } }))
+  let releasePrices!: () => void
+  const priceHold = new Promise<void>(resolve => { releasePrices = resolve })
+  await page.route('**/api/products/cart', async route => {
+    await priceHold
+    await route.fulfill({ json: { ok: true, data: { lines: [{ price: 13, list_price: null }] } } })
+  })
+  const refresh = page.waitForRequest('**/api/products/cart')
   await page.getByRole('link', { name: 'Cart', exact: true }).click()
+  await refresh
+  if (edit === 'other tab') {
+    const other = await context.newPage()
+    await other.goto('/cart')
+    await other.getByRole('button', { name: 'Increase quantity' }).click()
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0]?.quantity)).toBe(2)
+  }
+  releasePrices()
   await expect(page.getByText('13.000 KWD').first()).toBeVisible()
   expect(reloads).toEqual([])
-  if (edited) await page.getByRole('button', { name: 'Increase quantity' }).click()
+  if (edit === 'local') await page.getByRole('button', { name: 'Increase quantity' }).click()
   const completed = page.waitForResponse('**/api/checkout')
   release()
   await (await completed).finished()
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(page).toHaveURL(/\/cart$/)
-  await expect(page.getByText(edited ? '26.000 KWD' : 'Your cart is empty').filter({ visible: true })).toBeVisible()
+  await expect(page.getByText(edit === 'none' ? 'Your cart is empty' : '26.000 KWD').filter({ visible: true })).toBeVisible()
 })
 
 test('cash confirmation cannot redirect a Cart click before the cart renders', async ({ page }) => {

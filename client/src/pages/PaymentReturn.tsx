@@ -8,7 +8,7 @@ import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
 import { getPaymentStatus, hasPendingSubmission, subscribeSubmissions } from '../lib/api/checkout'
-import { canTrack, getConsent, subscribeConsent } from '../lib/consent'
+import { canTrack, getConsent, savedGrant, subscribeConsent } from '../lib/consent'
 import { events, purchaseReported, resumeTracking } from '../lib/events'
 import { cartSnapshot } from '../lib/pricing'
 
@@ -33,15 +33,6 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const orderId = Number.isSafeInteger(id) && id > 0 ? String(id) : ''
   const invoice = orderId && <div><InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} /></div>
   const tracking = `/orders/${orderId}/tracking`
-  // A new tab cannot inherit router state. The fragment stays out of HTTP requests.
-  const trackOrder = orderId && sig && <a href={`${tracking}#${new URLSearchParams({ sig })}`}
-    onClick={event => {
-      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-      event.preventDefault()
-      navigate(tracking, { state: { sig } })
-    }}
-    className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</a>
-
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
       : initialStatus === 'cancelled' ? 'cancelled' : 'error'
@@ -87,19 +78,32 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
     } catch { /* Preserve the cart if we cannot verify which one was submitted. */ }
   }, [status, orderId, items, clearCart])
 
-  // The server confirmed the order, so report it here rather than on a click.
-  // A shopper who accepts on this page still counts this order.
+  const confirmed = ['success', 'cash_on_delivery', 'cash_paid'].includes(status)
+  // An active page can report while a review is submitting. Only reloading
+  // after a withdrawal needs to wait for the form to finish.
   useEffect(() => {
-    if (submitting || consent !== 'accepted' || !orderId || !sig || !['success', 'cash_on_delivery', 'cash_paid'].includes(status)) return
-    if (canTrack()) {
-      void events.purchase(orderId, sig)
-      return
-    }
-    // After withdrawal, only an unreported purchase needs a fresh document.
-    // Keep the draft open, then carry dismissal over to the same history entry.
-    if (purchaseReported(orderId) || (status === 'success' && !popupDismissed)) return
-    resumeTracking(popupDismissed)
-  }, [consent, status, orderId, sig, popupDismissed, submitting])
+    if (confirmed && consent === 'accepted' && canTrack()) void events.purchase(orderId, sig)
+  }, [confirmed, consent, orderId, sig])
+
+  const needsRefresh = confirmed && consent === 'accepted' && !canTrack() && !purchaseReported(orderId)
+  useEffect(() => {
+    if (needsRefresh && !submitting && (status !== 'success' || popupDismissed)) resumeTracking(popupDismissed)
+  }, [needsRefresh, status, popupDismissed, submitting])
+
+  function openOrder(path: string) {
+    const state = path === tracking ? { sig } : {}
+    // Keep the signed retry off the URL when leaving during a review POST.
+    const retry = needsRefresh ? { orderId, sig, grant: savedGrant() } : undefined
+    navigate(path, { state: { ...state, retry } })
+  }
+  // A new tab cannot inherit router state. The fragment stays out of HTTP requests.
+  const trackOrder = orderId && sig && <a href={`${tracking}#${new URLSearchParams({ sig })}`}
+    onClick={event => {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      openOrder(tracking)
+    }}
+    className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</a>
 
   useEffect(() => {
     if (status !== 'success' || !popupDismissed || submitting) return
@@ -150,14 +154,14 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
           {i18n.t('Order ID')}: #{orderId}
         </p>
         {invoice}
-        {popupDismissed && (
+        {popupDismissed && !submitting && (
           <p className="text-ink-dim mb-6">
             {user ? i18n.t('Redirecting to orders page in') : i18n.t('Opening order tracking in')} {countdown} {i18n.t('seconds')}
           </p>
         )}
         <div className="flex flex-wrap gap-3 justify-center">
           {trackOrder}
-          {user && <Button type="button" onClick={() => navigate('/profile')}>{i18n.t('View Orders')}</Button>}
+          {user && <Button type="button" onClick={() => openOrder('/profile')}>{i18n.t('View Orders')}</Button>}
           <Link to="/products">
             <Button type="button" variant="secondary">
               {i18n.t('Continue Shopping')}

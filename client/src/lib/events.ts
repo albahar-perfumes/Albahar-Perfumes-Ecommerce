@@ -50,12 +50,21 @@ export function restoreShoppingActions() {
     } catch { /* Optional tracking must not interrupt navigation. */ }
     pending = undefined
   })
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) takeShoppingActions()
+  })
+  takeShoppingActions()
+}
+
+function takeShoppingActions() {
   try {
     const raw = sessionStorage.getItem(handoff)
     if (!raw) return
     sessionStorage.removeItem(handoff)
     const { grant, actions } = JSON.parse(raw)
-    if (canTrack() && grant && grant === savedGrant()) actions.forEach(sendAction)
+    // A cached document may still have the restrictive policy. In that case
+    // sendAction requeues the actions ahead of any new ones until a full load.
+    if (grant && grant === savedGrant()) actions.forEach(sendAction)
   } catch { /* Storage may be unavailable or contain invalid data. */ }
 }
 
