@@ -18,6 +18,30 @@ const running = { name: 'Winter', type: 'percentage', value: 20, starts_at: '202
 const small = { product_id: 1, variant_id: 1, quantity: 1 }
 type Price = { price: number; list_price: number | null }
 
+describe('Price confirmation', () => {
+  let app: TestApp
+  before(async () => { app = await createFullTestApp() })
+  after(() => { app.server.close() })
+  it('rejects offsetting line changes and original price changes even when the total still matches', async () => {
+    const owner = await app.loginAs('owner')
+    const customer = await app.loginAs('customer')
+    const items = [small, { product_id: 2, quantity: 1 }]
+    const schedule = (targets: object[]) => data<{ id: number }>(app.fetch('/api/admin/sales', request(owner.token,
+      { ...running, type: 'fixed', value: 3, targets })))
+    const first = await schedule([small])
+    const cart = await data<{ lines: Price[] }>(app.fetch('/api/products/cart', request(customer.token, { items })))
+    await data(app.fetch(`/api/admin/sales/${first.id}`, request(owner.token, { active: false }, 'PATCH')))
+    await schedule([{ product_id: 2 }])
+    const pay = (expected_prices: Price[]) => app.fetch('/api/checkout', request(customer.token, { items, address_id: 1, expected_total: 3500, expected_prices }))
+    const manual = app.fetch('/api/admin/orders/draft', request(owner.token, { user_id: 1, items, expected_subtotal: 3497, expected_prices: cart.lines }))
+    for (const response of await Promise.all([manual, pay(cart.lines), pay([{ price: 2000, list_price: null }, { price: 1497, list_price: 1600 }])])) {
+      assert.equal(response.status, 400)
+      assert.match(await response.text(), /CHECKOUT_TOTAL_CHANGED/)
+    }
+    assert.equal((await pay([{ price: 2000, list_price: null }, { price: 1497, list_price: 1500 }])).status, 200)
+  })
+})
+
 describe('Manual order pricing', () => {
   let app: TestApp
   before(async () => { app = await createFullTestApp() })
@@ -113,8 +137,9 @@ describe('Discount codes', () => {
     await data(app.fetch('/api/admin/sales', request(manager, running)))
     assert.match(await (await validate([small])).text(), /COUPON_SALE_ITEMS/)
     const quote = () => data<{ discount: number; skipped: boolean }>(validate([small, plain]))
-    assert.equal((await quote()).discount, 150)
-    assert.equal((await quote()).skipped, true)
+    const mixed = await quote()
+    assert.equal(mixed.discount, 150)
+    assert.equal(mixed.skipped, true)
     await edit({ type: 'fixed', value: 1900 })
     assert.equal((await quote()).discount, 1500)
     await edit({ applies_to_sale_items: 1 })

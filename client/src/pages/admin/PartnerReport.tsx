@@ -14,16 +14,18 @@ export default function PartnerReport() {
   const today = kuwaitInput(new Date().toISOString()).slice(0,10)
   const [from, setFrom] = useState(today.slice(0,8) + '01')
   const [to, setTo] = useState(today)
-  const { data, loading, error } = useAdminFetch(signal => from && to && from <= to
-    ? fetchApi<Row[]>(`/admin/partner-report?from=${from}&to=${to}`, undefined, signal) : Promise.resolve([]), [from,to])
+  const range = `from=${from}&to=${to}`
+  const { data: result, loading, error } = useAdminFetch(async signal => ({ range, rows: from && to && from <= to
+    ? await fetchApi<Row[]>(`/admin/partner-report?${range}`, undefined, signal) : [] }), [from,to])
+  const data = result?.range === range ? result.rows : null
   return <div className="max-w-5xl">
     <h1 className="text-2xl font-semibold mb-6">{i18n.t('Partner report')}</h1>
-    <div className="grid sm:grid-cols-2 gap-4 max-w-xl mb-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mb-4 [&_label]:min-w-0 [&_input]:min-w-0 [&_input]:max-w-full [&_input]:px-2">
       <label>{i18n.t('From (Kuwait time)')}<Input type="date" required max={to} value={from} onChange={e => setFrom(e.target.value)} /></label>
       <label>{i18n.t('To (Kuwait time)')}<Input type="date" required min={from} value={to} onChange={e => setTo(e.target.value)} /></label>
     </div>
     <p className="text-ink-muted mb-4">{i18n.t('Sales exclude delivery and show the subtotal before the discount code. Cancelled orders are excluded.')}</p>
-    <PricingState loading={loading} error={error} empty={!data?.length}>
+    <PricingState loading={loading || (!data && !error)} error={error} empty={!data?.length}>
       {[0,1].map(refunded => {
         const rows = data?.filter(r => r.refunded === refunded)
         if (!rows?.length) return null

@@ -143,6 +143,7 @@ function Checkout() {
       COUPON_SALE_ITEMS: i18n.t('This discount code does not apply to sale items.'),
       MIN_ORDER_NOT_MET: i18n.t('Minimum order not met'),
       CHECKOUT_TOTAL_CHANGED: i18n.t('The total changed. Review your cart and delivery fee before paying.'),
+      PHONE_CHANGED: i18n.t('Apply the discount code again after changing your phone number.'),
     }
     return reasons[msg] || i18n.t('This discount code is not valid.')
   }
@@ -162,7 +163,7 @@ function Checkout() {
       setApplied({ code: coupon.trim().toUpperCase(), discount: result.discount, skipped: result.skipped, items })
     } catch (e) {
       if (request !== couponRequest.current) return
-      setCouponError(codeError(e instanceof Error ? e.message : ''))
+      setCouponError(e instanceof Error ? e.message : 'COUPON_INVALID')
     } finally {
       if (request === couponRequest.current) setCheckingCoupon(false)
     }
@@ -225,6 +226,7 @@ function Checkout() {
         items: cartLines(items),
         coupon_code: couponApplied || undefined,
         expected_total: grandTotal,
+        expected_prices: items.map(item => ({ price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null })),
         address_id: user ? (selectedAddress || undefined) : undefined,
         address: guestAddress ?? undefined,
         notes: notes || undefined,
@@ -259,7 +261,7 @@ function Checkout() {
         setApplied(null)
         setQuote(null)
         setRetry(n => n + 1)
-        setPayError(codeError(raw))
+        setPayError(raw)
         reloadSettings()
         try { await refreshPrices() } catch { setPayError(i18n.t('Failed to load products')) }
       } else if (/insufficient stock|stock conflict/i.test(raw)) {
@@ -325,7 +327,7 @@ function Checkout() {
         coupon={coupon}
         onCouponChange={(v) => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
         onApply={applyCoupon}
-        couponError={couponError}
+        couponError={couponError ? codeError(couponError) : ''}
         couponApplied={couponApplied}
       />
       {couponApplied && applied?.skipped && <p className="mb-4 text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
@@ -379,7 +381,7 @@ function Checkout() {
             couponRequest.current++; setCheckingCoupon(false)
             if (applied) {
               setApplied(null)
-              setCouponError(i18n.t('Apply the discount code again after changing your phone number.'))
+              setCouponError('PHONE_CHANGED')
             }
           }}
           placeholder={i18n.t('+965 ** *** ****')}
@@ -412,7 +414,9 @@ function Checkout() {
           {cashReason && <p>{cashReason}</p>}
         </div>
       </fieldset>
-      {payError && <p role="alert" className="text-destructive text-sm mb-4">{payError}</p>}
+      {payError && <p role="alert" className="text-destructive text-sm mb-4">
+        {payError.startsWith('COUPON_') || payError === 'MIN_ORDER_NOT_MET' || payError === 'CHECKOUT_TOTAL_CHANGED' ? codeError(payError) : payError}
+      </p>}
       <div className="hidden md:block">
         <Button
           type="button"

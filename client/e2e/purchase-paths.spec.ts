@@ -491,7 +491,7 @@ test('a double-click submits one manual order with the selected size', async ({ 
     await expect(save).toBeDisabled()
   } finally { release() }
   await expect(save).toBeHidden()
-  expect(orders).toEqual([{ user_id: 2, price_type: 'retail', expected_subtotal: 20, items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
+  expect(orders).toEqual([{ user_id: 2, price_type: 'retail', expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
   expect(lists).toEqual([])
 })
 

@@ -178,9 +178,9 @@ router.get('/orders/draft/options', createManualOrders, (_req, res) => {
   const db = getDb()
   const users = db.prepare(`SELECT id, name_en, name_ar, email, is_wholesale FROM users
     WHERE role = 'customer' ORDER BY id DESC`).all()
-  const products = db.prepare(`SELECT p.id,p.name_en,p.name_ar,q.price,q.wholesale_price FROM products p LEFT JOIN
+  const products = db.prepare(`SELECT p.id,p.name_en,p.name_ar,q.price,q.list_price,q.wholesale_price,q.wholesale_list_price FROM products p LEFT JOIN
     (SELECT product_id,${manualPrices} FROM prices WHERE variant_id IS NULL) q ON q.product_id=p.id ORDER BY p.id DESC`).all()
-  const variants = db.prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,q.price,q.wholesale_price FROM product_variants v JOIN
+  const variants = db.prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,q.price,q.list_price,q.wholesale_price,q.wholesale_list_price FROM product_variants v JOIN
     (SELECT variant_id,${manualPrices} FROM prices) q ON q.variant_id=v.id ORDER BY v.price,v.id`).all()
   res.json({ ok: true, data: { users, products, variants } })
 })
@@ -215,6 +215,7 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
       notes,
       wholesale: price_type === 'wholesale',
       expectedSubtotal: req.body.expected_subtotal,
+      expectedPrices: req.body.expected_prices,
       staffId: req.user!.id,
     })
     const order = db.prepare(`

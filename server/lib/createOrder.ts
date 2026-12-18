@@ -36,6 +36,7 @@ interface CreateOrderParams {
   shippingFee?: number
   wholesale?: boolean
   expectedSubtotal?: number
+  expectedPrices?: unknown
   staffId?: number
 }
 
@@ -89,6 +90,12 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     if (cash && blockedPhones([deliveryPhone(params.checkout?.phone)]).size) throw new Error('CASH_BLOCKED')
     const quote = quoteItems(db, items, wholesale)
     const total = quote.subtotal
+    // Equal totals can hide a Sale moving between sizes. Never bill a client price.
+    const expected = params.expectedPrices
+    if (expected !== undefined && (!Array.isArray(expected) || expected.length !== quote.lines.length ||
+      quote.lines.some((line, i) => line.price !== expected[i]?.price || line.list_price !== expected[i]?.list_price))) {
+      throw new Error('CHECKOUT_TOTAL_CHANGED')
+    }
     if (staffId) {
       if (params.expectedSubtotal !== undefined && params.expectedSubtotal !== total) throw new Error('CHECKOUT_TOTAL_CHANGED')
       db.prepare("UPDATE users SET is_wholesale=? WHERE id=? AND role='customer'").run(wholesale ? 1 : 0, userId)

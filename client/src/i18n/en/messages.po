@@ -14,21 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSales.tsx
-msgid "Migrated sale"
-msgstr "Migrated sale"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Order source"
-msgstr "Order source"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "No source"
-msgstr "No source"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -245,6 +230,11 @@ msgstr "The total changed. Review your cart and delivery fee before paying."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Apply the discount code again after changing your phone number."
+msgstr "Apply the discount code again after changing your phone number."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "This discount code is not valid."
 msgstr "This discount code is not valid."
 
@@ -363,11 +353,6 @@ msgstr "Continue as guest — no password needed"
 #: src/pages/CheckoutPage.tsx
 msgid "Contact Phone"
 msgstr "Contact Phone"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Apply the discount code again after changing your phone number."
-msgstr "Apply the discount code again after changing your phone number."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -2515,6 +2500,11 @@ msgstr "Paused"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
+msgid "Migrated sale"
+msgstr "Migrated sale"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
 msgid "Overlapping sales: {sales}. The lowest price wins."
 msgstr "Overlapping sales: {sales}. The lowest price wins."
 
@@ -3075,6 +3065,16 @@ msgstr "Record completed refund"
 #: src/pages/admin/OrderHistory.tsx
 msgid "Fulfilment"
 msgstr "Fulfilment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Order source"
+msgstr "Order source"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "No source"
+msgstr "No source"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx

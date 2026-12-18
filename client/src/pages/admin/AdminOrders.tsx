@@ -8,6 +8,7 @@ import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
 import { statusLabel } from '../../lib/orderLabels'
 import { formatKWD, lineFils } from '../../lib/pricing'
+import { Price } from '../../components/Price'
 import { Seo } from '../../components/Seo'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
@@ -75,9 +76,11 @@ export function AdminOrders() {
   const [draftNotes, setDraftNotes] = useState('')
   const units = draftItems.map(item => {
     const line = item.variant_id ? variants.find(v => v.id === Number(item.variant_id)) : products.find(p => p.id === Number(item.product_id))
-    return wholesale ? line?.wholesale_price : line?.price
+    const price = wholesale ? line?.wholesale_price : line?.price
+    const original = wholesale ? line?.wholesale_list_price : line?.list_price
+    return price == null ? null : { price, list_price: original ?? null }
   })
-  const subtotal = units.reduce<number>((sum, price, i) => sum + lineFils(price ?? 0, Number(draftItems[i].quantity)), 0) / 1000
+  const subtotal = units.reduce((sum, unit, i) => sum + lineFils(unit?.price ?? 0, Number(draftItems[i].quantity)), 0) / 1000
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
@@ -140,6 +143,7 @@ export function AdminOrders() {
     createDraftOrder({
       user_id: Number(draftUser),
       price_type: wholesale ? 'wholesale' : 'retail', expected_subtotal: subtotal,
+      expected_prices: units.filter(unit => unit !== null),
       items,
       notes: draftNotes || undefined,
     }).then(() => {
@@ -314,7 +318,7 @@ export function AdminOrders() {
                     ))}
                   </select>
                 )}
-                {units[idx] != null && <p>{i18n.t('Unit price')}: <bdi>{formatKWD(units[idx])}</bdi></p>}
+                {units[idx] && <p>{i18n.t('Unit price')}: <Price item={units[idx]} /></p>}
               </div>
             ))}
             <Button onClick={addDraftItem} variant="ghost">+ {i18n.t('Add item')}</Button>

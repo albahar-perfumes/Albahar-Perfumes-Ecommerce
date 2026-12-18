@@ -146,9 +146,9 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-nav-bg">
-      <div className="max-w-8xl mx-auto px-4 h-16 flex items-center gap-2">
-        <div className="flex items-center">
-          <Link to="/" className="text-xl font-display font-normal tracking-tight shrink-0">
+      <div className="max-w-8xl mx-auto px-4 min-h-16 flex items-center gap-2">
+        <div className="flex items-center min-w-0 md:shrink-0">
+          <Link to="/" className="text-xl font-display font-normal tracking-tight [overflow-wrap:anywhere] md:shrink-0">
             {ALBAHAR_BRAND}
           </Link>
 
@@ -217,7 +217,7 @@ export function Header() {
           </div>
         </nav>
 
-        <div className="flex md:hidden items-center gap-2 ltr:ml-auto rtl:mr-auto">
+        <div className="flex md:hidden items-center gap-2 shrink-0 ltr:ml-auto rtl:mr-auto [&>*]:max-w-[44px]">
           <Link to="/cart" className="relative inline-flex items-center justify-center w-10 h-10 -m-1" aria-label={i18n.t('Cart')}>
             <CartIcon />
             {itemCount > 0 && (

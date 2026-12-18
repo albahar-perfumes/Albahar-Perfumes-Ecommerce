@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PricingState } from '../../components/PageState'
 import type { Coupon, Partner } from '../../lib/types'
 import { useAdminFetch, useAdminPage } from '../../hooks/useAdminFetch'
+import { useInlineEditor } from '../../hooks/useInlineEditor'
 import { fetchApi } from '../../lib/api/core'
 import { AdminPagination } from '../../components/AdminPagination'
 import { Seo } from '../../components/Seo'
@@ -19,7 +20,7 @@ export default function AdminCoupons() {
   const { locale } = useLocale()
   const partners = useAdminFetch(signal => fetchApi<Partner[]>('/admin/partners', undefined, signal))
   const { data, loading, error, reload, pagination } = useAdminPage(getAdminCoupons, i18n.t('Load failed'))
-  const [editor, setEditor] = useState<Coupon | 'new' | null>(null)
+  const { editor, add, open, close } = useInlineEditor<Coupon>(loading)
   const [deleting, setDeleting] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
@@ -30,7 +31,7 @@ export default function AdminCoupons() {
     setBusy(true); setFailure('')
     try {
       await action()
-      setEditor(null); reload()
+      close(); reload()
     } catch (e) {
       const message = e instanceof Error ? e.message : ''
       setFailure(message === 'DUPLICATE_CODE' ? i18n.t('This discount code already exists.')
@@ -55,13 +56,13 @@ export default function AdminCoupons() {
     <Seo title={title} />
     <div className="flex flex-wrap items-center justify-between mb-6 gap-3">
       <h1 className="text-2xl font-semibold">{title}</h1>
-      <Button disabled={busy} onClick={() => { setFailure(''); setEditor(editor ? null : 'new') }}>{editor ? i18n.t('Cancel') : i18n.t('Add discount code')}</Button>
+      <Button ref={add} disabled={busy} onClick={() => { setFailure(''); if (editor) close(); else open('new') }}>{editor ? i18n.t('Cancel') : i18n.t('Add discount code')}</Button>
     </div>
     {editor && <form onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)) }}>
       {partners.error && <p role="alert">{i18n.t('Load failed')} <button type="button" className="min-h-11 min-w-11 underline" onClick={partners.reload}>{i18n.t('Retry')}</button></p>}
       {partners.data && <fieldset disabled={busy} className="min-w-0 mb-6 space-y-4 border-b border-border pb-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label>{i18n.t('Discount code')}<Input required name="code" maxLength={60} defaultValue={code?.code} /></label>
+          <label>{i18n.t('Discount code')}<Input autoFocus required name="code" maxLength={60} defaultValue={code?.code} /></label>
           <label>{i18n.t('Type')}<select name="type" defaultValue={code?.type} className="block w-full min-h-11 border border-border rounded-sm px-3 bg-bg">
             <option value="percentage">{i18n.t('Percentage')}</option><option value="fixed">{i18n.t('Fixed (KWD)')}</option>
           </select></label>
@@ -93,7 +94,7 @@ export default function AdminCoupons() {
           {c.expires_at && <p className="text-sm">{i18n.t('Ends in Kuwait')}: {kuwaitTime(c.expires_at, locale)}</p>}
         </div>
         <fieldset disabled={busy || !!editor} className="flex flex-wrap min-w-0 gap-4 [&_button]:min-h-11">
-          <Button variant="ghost" onClick={() => { setFailure(''); setEditor(c); window.scrollTo(0,0) }}>{i18n.t('Edit')}</Button>
+          <Button data-edit-id={c.id} variant="ghost" onClick={() => { setFailure(''); open(c) }}>{i18n.t('Edit')}</Button>
           <Button variant="ghost" onClick={() => write(() => updateAdminCoupon(c.id,{ active: c.active ? 0 : 1 }))}>{c.active ? i18n.t('Deactivate') : i18n.t('Activate')}</Button>
           <Button variant="ghost" onClick={() => setDeleting(c.id)}>{i18n.t('Delete')}</Button>
         </fieldset>

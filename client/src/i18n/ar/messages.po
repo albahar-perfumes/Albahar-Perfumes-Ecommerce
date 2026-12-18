@@ -14,21 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminSales.tsx
-msgid "Migrated sale"
-msgstr "التخفيض المُرحّل"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Order source"
-msgstr "مصدر الطلب"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "No source"
-msgstr "لا يوجد مصدر"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -245,6 +230,11 @@ msgstr "تغيّر المجموع. راجع سلة التسوق ورسوم ال�
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Apply the discount code again after changing your phone number."
+msgstr "أعد تطبيق كود الخصم بعد تغيير رقم الهاتف."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "This discount code is not valid."
 msgstr "كود الخصم غير صالح."
 
@@ -363,11 +353,6 @@ msgstr "المتابعة كزائر — لا حاجة لكلمة مرور"
 #: src/pages/CheckoutPage.tsx
 msgid "Contact Phone"
 msgstr "رقم الهاتف"
-
-#. js-lingui-explicit-id
-#: src/pages/CheckoutPage.tsx
-msgid "Apply the discount code again after changing your phone number."
-msgstr "أعد تطبيق كود الخصم بعد تغيير رقم الهاتف."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -2515,6 +2500,11 @@ msgstr "متوقف مؤقتاً"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
+msgid "Migrated sale"
+msgstr "التخفيض المُرحّل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
 msgid "Overlapping sales: {sales}. The lowest price wins."
 msgstr "تخفيضات متداخلة: {sales}. يُطبّق السعر الأقل."
 
@@ -3075,6 +3065,16 @@ msgstr "تسجيل مبلغ تم رده"
 #: src/pages/admin/OrderHistory.tsx
 msgid "Fulfilment"
 msgstr "حالة الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Order source"
+msgstr "مصدر الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "No source"
+msgstr "لا يوجد مصدر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx

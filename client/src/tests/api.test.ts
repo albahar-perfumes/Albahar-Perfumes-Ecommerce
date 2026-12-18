@@ -17,7 +17,7 @@ it('can load products past the server page cap without dropping filters', async 
 
 it('does not submit another order after losing the checkout response', async () => {
   const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Disconnected'))
-  await expect(initiatePayment({ items: [{ product_id: 1, quantity: 1 }] })).rejects.toThrow('Disconnected')
+  await expect(initiatePayment({ items: [{ product_id: 1, quantity: 1 }], expected_prices: [{ price: 12, list_price: null }] })).rejects.toThrow('Disconnected')
   expect(send).toHaveBeenCalledTimes(1)
 })
 

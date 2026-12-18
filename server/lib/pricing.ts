@@ -4,7 +4,7 @@ import type Database from 'better-sqlite3'
 // Keep this a view so filtering, sorting and checkout all see the same live prices.
 export const priceView = `CREATE VIEW prices AS
   WITH lines AS (
-    SELECT p.id AS product_id, v.id AS variant_id, coalesce(v.stock,p.stock) AS stock,
+    SELECT p.id AS product_id, v.id AS variant_id,
       round(coalesce(v.price,p.price)*1000) AS retail,
       round(coalesce(v.wholesale_price,p.wholesale_price)*1000)/1000.0 AS wholesale
     FROM products p LEFT JOIN product_variants v ON v.product_id=p.id
@@ -15,7 +15,7 @@ export const priceView = `CREATE VIEW prices AS
         AND s.active=1 AND s.starts_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         AND (s.ends_at IS NULL OR s.ends_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))),0) AS saving
     FROM lines l
-  ) SELECT product_id, variant_id, stock, wholesale, max(0,retail-saving)/1000.0 AS price,
+  ) SELECT product_id, variant_id, wholesale, max(0,retail-saving)/1000.0 AS price,
     CASE WHEN saving>0 THEN retail/1000.0 END AS list_price FROM offers`
 
 // Match the first available size on the product page, even when the smallest is sold out.
@@ -27,15 +27,16 @@ export const catalog = `(SELECT p.*, q.price AS current_price, q.list_price FROM
 export interface Line { product_id: number; variant_id?: number; quantity: number }
 type Price = { price: number; list_price: number | null }
 
-export const manualPrices = 'price, coalesce(wholesale,price) AS wholesale_price'
+const wholesaleFields = 'coalesce(wholesale,price) AS wholesale_price, CASE WHEN wholesale IS NULL THEN list_price END AS wholesale_list_price'
+export const manualPrices = `price, list_price, ${wholesaleFields}`
 
 export function subtotalFils(lines: (Price & { quantity: number })[]) {
   return lines.reduce((sum, line) => sum + Math.round(line.price * 1000) * line.quantity, 0)
 }
 
 export function quoteItems(db: Database.Database, items: Line[], wholesale = false) {
-  const fields = wholesale ? 'coalesce(wholesale,price) AS price, CASE WHEN wholesale IS NULL THEN list_price END AS list_price' : 'price, list_price'
-  const lookup = db.prepare(`SELECT ${fields} FROM prices WHERE product_id=? AND variant_id IS ?`)
+  const fields = wholesale ? 'wholesale_price AS price, wholesale_list_price AS list_price' : 'price, list_price'
+  const lookup = db.prepare(`SELECT ${fields} FROM (SELECT product_id,variant_id,${manualPrices} FROM prices) WHERE product_id=? AND variant_id IS ?`)
   const lines = items.map(item => {
     const price = lookup.get(item.product_id, item.variant_id ?? null) as Price | undefined
     if (!price) {

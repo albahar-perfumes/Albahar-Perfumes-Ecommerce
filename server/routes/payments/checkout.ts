@@ -47,90 +47,55 @@ router.post('/checkout', async (req, res) => {
 
   const db = getDb()
 
-  let userId: number | null = req.user?.id ?? null
-  let userLocale: string
+  if (isGuest && !guest_email) {
+    return void res.status(400).json({ ok: false, error: 'Email is required for guest checkout' })
+  }
+  if (!address_id && !address?.area) {
+    return void res.status(400).json({ ok: false, error: 'Street and area are required' })
+  }
+  const fullAddr = address_id
+    ? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(address_id,req.user!.id) as typeof address
+    : address && { ...address, city: address.city || 'Kuwait' }
+  if (!fullAddr) return void res.status(400).json({ ok: false, error: 'Invalid delivery address' })
+  const actualDeliveryFee = await estimateFee({ address: {
+    area: fullAddr.area, block: fullAddr.block, street: fullAddr.street, building: fullAddr.building,
+    latitude: fullAddr.latitude, longitude: fullAddr.longitude,
+  } })
 
-  if (isGuest) {
-    if (!guest_email) {
-      res.status(400).json({ ok: false, error: 'Email is required for guest checkout' })
-      return
+  // Do not leave a guest account or address behind when stock, prices or a code change.
+  // The fee lookup stays outside the write transaction.
+  const submit = db.transaction(() => {
+    if (isGuest) {
+      db.prepare(`INSERT INTO users(email,name_en,name_ar,password_hash,role,locale)
+        VALUES (?,?,?,'','customer','en') ON CONFLICT(email) DO NOTHING`)
+        .run(guest_email, guest_name || 'Guest', guest_name || 'ضيف')
     }
-    const existing = db.prepare('SELECT id, locale FROM users WHERE email = ?').get(guest_email) as { id: number; locale: string } | undefined
-    if (existing) {
-      userId = existing.id
-      userLocale = existing.locale || 'en'
-    } else {
-      const result = db.prepare(
-        'INSERT INTO users (email, name_en, name_ar, password_hash, role, locale) VALUES (?, ?, ?, ?, ?, ?)'
-      ).run(guest_email, guest_name || 'Guest', guest_name || 'ضيف', '', 'customer', 'en')
-      userId = result.lastInsertRowid as number
-      userLocale = 'en'
+    const user = db.prepare(`SELECT id, name_ar, name_en, email, phone, locale FROM users WHERE ${isGuest ? 'email' : 'id'}=?`)
+      .get(isGuest ? guest_email : req.user!.id) as { id: number; name_ar: string; name_en: string; email: string; phone: string | null; locale: string }
+    const customerPhone = deliveryPhone(req.body.phone || user.phone)
+    if (cash && !/^\+[1-9]\d{7,14}$/.test(customerPhone)) throw new Error('CASH_PHONE')
+    let addressId = address_id
+    if (!addressId) {
+      const coords = typeof fullAddr.latitude === 'number' && typeof fullAddr.longitude === 'number'
+      addressId = Number(db.prepare(`INSERT INTO addresses (user_id,label,street,city,area,block,building,floor,apartment,latitude,longitude,is_default)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,0)`).run(user.id, fullAddr.label || null, fullAddr.street, fullAddr.city, fullAddr.area,
+        fullAddr.block || null, fullAddr.building || null, fullAddr.floor || null, fullAddr.apartment || null,
+        coords ? fullAddr.latitude : null, coords ? fullAddr.longitude : null).lastInsertRowid)
     }
-  } else {
-    const u = db.prepare('SELECT locale FROM users WHERE id = ?').get(req.user!.id) as { locale: string } | undefined
-    userLocale = u?.locale || 'en'
-  }
-
-  let fullAddr: Record<string, unknown> | undefined
-  let effectiveAddressId = address_id
-
-  if (address?.street && !address_id) {
-    if (!address.area) {
-      res.status(400).json({ ok: false, error: 'Street and area are required' })
-      return
-    }
-    const hasCoords = typeof address.latitude === 'number' && typeof address.longitude === 'number'
-    const result = db.prepare(
-      'INSERT INTO addresses (user_id, label, street, city, area, block, building, floor, apartment, latitude, longitude, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      userId, address.label || null, address.street, address.city || 'Kuwait', address.area,
-      address.block || null, address.building || null, address.floor || null, address.apartment || null,
-      hasCoords ? address.latitude : null, hasCoords ? address.longitude : null, 0
-    )
-    effectiveAddressId = result.lastInsertRowid as number
-    fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ?').get(effectiveAddressId) as Record<string, unknown> | undefined
-  } else if (address_id && userId) {
-    const addr = db.prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as { id: number } | undefined
-    if (!addr) {
-      res.status(400).json({ ok: false, error: 'Invalid delivery address' })
-      return
-    }
-    fullAddr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(address_id, userId) as Record<string, unknown> | undefined
-  }
-
-  const user = db.prepare('SELECT name_ar, name_en, email, phone FROM users WHERE id = ?').get(userId) as {
-    name_ar: string; name_en: string; email: string; phone: string | null
-  }
-  const customerPhone = deliveryPhone(req.body.phone || user.phone)
-  if (cash && !/^\+[1-9]\d{7,14}$/.test(customerPhone)) {
-    return void res.status(400).json({ ok: false, error: 'CASH_PHONE' })
-  }
-
-  let actualDeliveryFee: number | null = null
-  if (fullAddr) {
-    actualDeliveryFee = await estimateFee({
-      address: {
-        area: fullAddr.area as string,
-        block: fullAddr.block as string,
-        street: fullAddr.street as string,
-        building: fullAddr.building as string,
-        latitude: fullAddr.latitude as number | undefined,
-        longitude: fullAddr.longitude as number | undefined,
-      },
-    })
-  }
-
-  let orderId: number | undefined
+    const { orderId } = createOrder({ userId: user.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId,
+      guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && user.locale === 'ar') ? 'ar' : 'en') : undefined,
+      expectedPrices: req.body.expected_prices, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee,
+      checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })
+    return { orderId, user, customerPhone, addressId }
+  })
+  let result: ReturnType<typeof submit>
   try {
-    const result = createOrder({ userId: userId!, items: sanitizedItems, couponCode: coupon_code, notes, addressId: effectiveAddressId,
-      guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && userLocale === 'ar') ? 'ar' : 'en') : undefined,
-      shippingFee: actualDeliveryFee ?? getSettings().deliveryFee, checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })
-    orderId = result.orderId
+    result = submit.immediate()
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
-    res.status(400).json({ ok: false, error: msg })
-    return
+    return void res.status(400).json({ ok: false, error: msg })
   }
+  const { orderId, user, customerPhone } = result
 
   if (cash) {
     notifyConfirmedOrder(orderId)
@@ -147,7 +112,7 @@ router.post('/checkout', async (req, res) => {
     product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null; quantity: number; unit_price: number
   }>(db, [orderId])
 
-  const useAr = userLocale === 'ar'
+  const useAr = user.locale === 'ar'
   // Gateway line items are self-describing: the variant size rides along with
   // the product name.
   const lineName = (i: typeof orderItems[number]) => {
@@ -173,16 +138,16 @@ router.post('/checkout', async (req, res) => {
       currency: 'KWD',
       amount: Number(order.total),
     },
-    language: userLocale === 'ar' ? 'ar' : 'en',
+    language: useAr ? 'ar' : 'en',
     reference: { id: paymentReference },
-    customer: { uniqueId: String(userId), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
+    customer: { uniqueId: String(user.id), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     cancelUrl: `${SERVER_URL}/api/payment/cancel?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     notificationUrl: `${SERVER_URL}/api/payment/webhook`,
   }
 
   if (addressStr) {
-    upayBody.customerExtraData = JSON.stringify(fullAddr)
+    upayBody.customerExtraData = JSON.stringify(db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(result.addressId, user.id))
   }
 
   const upayResult = await upayCharge(upayBody)
