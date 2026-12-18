@@ -43,9 +43,9 @@
   --color-warning: #EA580C;
   --color-info: #2563EB;
   --color-danger: #DC2626;
-  --font-display: 'Playfair Display', 'Noto Naskh Arabic', 'Times New Roman', Georgia, serif;
+  --font-display: 'Playfair Display', 'Noto Naskh Arabic', Georgia, serif;
 
-  --font-body: 'Noto Naskh Arabic', Arial, 'Inter', system-ui, -apple-system, sans-serif;
+  --font-body: 'Noto Naskh Arabic', 'Inter', system-ui, -apple-system, sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -152,17 +152,22 @@ html {
 body {
   @apply bg-bg text-ink;
   font-family: var(--font-body);
-  /* Noto Naskh Arabic measures 536px per 1000px em at x-height. */
-  font-size-adjust: 0.536;
+  /* Naskh's Arabic and Latin subsets have similar cap heights but very
+     different x-heights. Matching x-height makes Arabic lines wrap on swap. */
+  font-size-adjust: cap-height 0.7;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
 }
 
-/* Playfair Display has a smaller x-height. Arabic headings use Naskh. */
+body:lang(en) {
+  font-size-adjust: cap-height 0.714;
+}
+
+/* Playfair Display */
 .font-display:lang(en) {
-  font-size-adjust: 0.514;
+  font-size-adjust: cap-height 0.708;
 }
 
 ::selection {
