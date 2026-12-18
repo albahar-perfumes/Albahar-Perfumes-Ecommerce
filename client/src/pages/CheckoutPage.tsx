@@ -37,7 +37,6 @@ function Checkout() {
   const prices = useCartPrices()
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
-  const deliveryEstimate = settings?.deliveryEstimate[locale]
   const restoreEstimateFocus = useRef(false)
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
@@ -289,6 +288,7 @@ function Checkout() {
     )
   }
 
+  const deliveryEstimate = settings?.deliveryEstimate?.[locale]
   return (
     <div ref={checkoutRef} className="max-w-3xl mx-auto px-4 py-8">
       <Seo title={i18n.t('Checkout')} />
