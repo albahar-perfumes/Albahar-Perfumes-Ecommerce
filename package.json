@@ -10,11 +10,14 @@
     "lint": "npm run lint --prefix client && npm run lint --prefix server",
     "typecheck": "npm run typecheck --prefix client && npm run typecheck --prefix server",
     "test": "npm run test --prefix client && npm run test --prefix server",
+    "perf:mobile": "npm run i18n:compile && npm run build --prefix client -- --config e2e/vite.isolated.ts --outDir dist/mobile-lab && node scripts/mobile-lab.mjs",
     "i18n:extract": "npm run i18n:extract --prefix client",
     "i18n:compile": "npm run i18n:compile --prefix client"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
+    "lighthouse": "13.9.0",
+    "puppeteer-core": "26.2.0",
     "wait-on": "^9.0.10"
   }
 }
