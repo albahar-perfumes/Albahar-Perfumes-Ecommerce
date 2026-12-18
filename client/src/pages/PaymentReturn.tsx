@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useSearchParams, Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useLocation, useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
@@ -7,30 +7,32 @@ import { InvoiceButtons } from '../components/InvoiceButtons'
 import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
-import { getPaymentStatus, getPaymentOrderItems } from '../lib/api/checkout'
-import { metaPixel } from '../lib/metaPixel'
-import { ga4 } from '../lib/ga4'
+import { getPaymentStatus, hasPendingSubmission, subscribeSubmissions } from '../lib/api/checkout'
+import { canTrack, getConsent, savedGrant, subscribeConsent } from '../lib/consent'
+import { events, purchaseReported, resumeTracking } from '../lib/events'
+import { cartSnapshot } from '../lib/pricing'
 
 export function PaymentReturn() {
   const [params] = useSearchParams()
-  return <PaymentResult key={params.toString()} params={params} />
+  const { key, state } = useLocation()
+  return <PaymentResult key={key} params={params} sig={state?.sig || ''} />
 }
 
-function PaymentResult({ params }: { params: URLSearchParams }) {
+function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }) {
   const { i18n } = useLingui()
   const { user } = useAuth()
   const [countdown, setCountdown] = useState(8)
-  const [popupDismissed, setPopupDismissed] = useState(false)
+  const [popupDismissed, setPopupDismissed] = useState(() => window.history.state?.reviewDismissed === true)
   const navigate = useNavigate()
-  const { clearCart } = useCart()
+  const { items, clearCart } = useCart()
+  const consent = useSyncExternalStore(subscribeConsent, getConsent)
+  const submitting = useSyncExternalStore(subscribeSubmissions, hasPendingSubmission)
 
   const initialStatus = params.get('status') || ''
-  const orderId = params.get('order_id') || ''
-  const sig = params.get('sig') || ''
+  const id = Number(params.get('order_id'))
+  const orderId = Number.isSafeInteger(id) && id > 0 ? String(id) : ''
   const invoice = orderId && <div><InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} /></div>
-  const tracking = `/orders/${Number(orderId)}/tracking?${new URLSearchParams({ sig })}`
-  const trackOrder = orderId && sig && <Link to={tracking} className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</Link>
-
+  const tracking = `/orders/${orderId}/tracking`
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
       : initialStatus === 'cancelled' ? 'cancelled' : 'error'
@@ -66,45 +68,49 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
 
   useEffect(() => {
     if (status !== 'success' || !orderId) return
-    // uPayments has confirmed the payment server-side (return callback
-    // verification or webhook → upi_status='paid') before we get here, so this
-    // is the authoritative moment to report the purchase — not a button click.
-    const key = `purchase:${orderId}`
+    // Only clear the cart this tab submitted, even when tracking is off.
+    const key = `checkout:${orderId}`
     try {
-      if (localStorage.getItem(key)) return
-      localStorage.setItem(key, '1')
-    } catch { /* Storage is optional in private browsing. */ }
-    clearCart()
-    getPaymentOrderItems(orderId, sig)
-      .then((order) => {
-        const ga4Items = order.items.map((item) => ({
-          item_id: String(item.product_id),
-          item_name: item.name_en,
-          price: item.unit_price,
-          quantity: item.quantity,
-          ...(item.variant_name_en ? { item_variant: item.variant_name_en } : {}),
-        }))
-        const value = order.total != null
-          ? order.total
-          : ga4Items.length > 0
-            ? ga4Items.reduce((sum, i) => sum + i.price * (i.quantity ?? 1), 0)
-            : undefined
-        ga4.purchase(orderId, value, ga4Items)
-        metaPixel.purchase(value ?? 0, orderId)
-      })
-      .catch(() => {
-        // Order details unavailable — still report the conversion with what we know.
-        ga4.purchase(orderId, undefined, [])
-        metaPixel.purchase(0, orderId)
-      })
-  }, [status, orderId, sig, clearCart])
+      const submitted = sessionStorage.getItem(key)
+      if (!submitted) return
+      sessionStorage.removeItem(key)
+      if (submitted === cartSnapshot(items)) clearCart(items)
+    } catch { /* Preserve the cart if we cannot verify which one was submitted. */ }
+  }, [status, orderId, items, clearCart])
+
+  const confirmed = ['success', 'cash_on_delivery', 'cash_paid'].includes(status)
+  // An active page can report while a review is submitting. Only reloading
+  // after a withdrawal needs to wait for the form to finish.
+  useEffect(() => {
+    if (confirmed && consent === 'accepted' && canTrack()) void events.purchase(orderId, sig)
+  }, [confirmed, consent, orderId, sig])
+
+  const needsRefresh = confirmed && consent === 'accepted' && !canTrack() && !purchaseReported(orderId)
+  useEffect(() => {
+    if (needsRefresh && !submitting && (status !== 'success' || popupDismissed)) resumeTracking(popupDismissed)
+  }, [needsRefresh, status, popupDismissed, submitting])
+
+  function openOrder(path: string) {
+    const state = path === tracking ? { sig } : {}
+    // Keep the signed retry off the URL when leaving during a review POST.
+    const retry = needsRefresh ? { orderId, sig, grant: savedGrant() } : undefined
+    navigate(path, { state: { ...state, retry } })
+  }
+  // A new tab cannot inherit router state. The fragment stays out of HTTP requests.
+  const trackOrder = orderId && sig && <a href={`${tracking}#${new URLSearchParams({ sig })}`}
+    onClick={event => {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      openOrder(tracking)
+    }}
+    className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</a>
 
   useEffect(() => {
-    if (!popupDismissed) return
-    if (countdown === 0) { navigate(user ? '/profile' : tracking); return }
+    if (status !== 'success' || !popupDismissed || submitting) return
+    if (countdown === 0) { navigate(user ? '/profile' : tracking, user ? undefined : { state: { sig } }); return }
     const timer = setTimeout(() => setCountdown(c => c - 1), 1000)
     return () => clearTimeout(timer)
-  }, [popupDismissed, countdown, navigate, tracking, user])
+  }, [status, popupDismissed, countdown, navigate, tracking, user, sig, submitting])
 
   if (status === 'cash_on_delivery' || status === 'cash_paid' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
@@ -148,21 +154,21 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
           {i18n.t('Order ID')}: #{orderId}
         </p>
         {invoice}
-        {popupDismissed && (
+        {popupDismissed && !submitting && (
           <p className="text-ink-dim mb-6">
             {user ? i18n.t('Redirecting to orders page in') : i18n.t('Opening order tracking in')} {countdown} {i18n.t('seconds')}
           </p>
         )}
         <div className="flex flex-wrap gap-3 justify-center">
           {trackOrder}
-          {user && <Button type="button" onClick={() => navigate('/profile')}>{i18n.t('View Orders')}</Button>}
+          {user && <Button type="button" onClick={() => openOrder('/profile')}>{i18n.t('View Orders')}</Button>}
           <Link to="/products">
             <Button type="button" variant="secondary">
               {i18n.t('Continue Shopping')}
             </Button>
           </Link>
         </div>
-        {status === 'success' && !popupDismissed && orderId && sig && (
+        {!popupDismissed && orderId && sig && (
           <ReviewPopup
             orderId={orderId}
             sig={sig}

@@ -1,5 +1,6 @@
 import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { createFullTestApp, getLastUpayChargeBody, type TestApp } from './helpers.js'
 
 let app: TestApp
@@ -61,12 +62,15 @@ it('checks the destination and final total before confirming a guest cash order 
   assert.match(app.armada.alerts[0], /الدفع عند الاستلام/)
   const status = await app.fetch(`/api/payment/status?order_id=${data.order_id}&sig=${data.sig}`)
   assert.deepEqual(await status.json(), { ok: true, data: { status: 'cash_on_delivery' } })
+  const items = () => app.fetch(`/api/payment/order-items?order_id=${data.order_id}&sig=${data.sig}`)
+  assert.partialDeepStrictEqual(await (await items()).json(), { ok: true, data: { order_id: data.order_id, total: 15.345, items: [{ product_id: 2, quantity: 1, unit_price: 12.345 }] } })
   assert.equal(getLastUpayChargeBody(), charge)
   assert.equal(app.armada.bookings.length, 0)
   const cancelled = await app.fetch(`/api/admin/orders/${data.order_id}/status`, { method: 'PATCH', headers: owner, body: '{"status":"cancelled"}' })
   assert.equal(cancelled.status, 200)
   const reopened = await app.fetch(`/api/payment/status?order_id=${data.order_id}&sig=${data.sig}`)
   assert.deepEqual(await reopened.json(), { ok: true, data: { status: 'cancelled' } })
+  assert.equal((await items()).status, 404)
 })
 
 it('uses the saved destination and charges the same fee, then records cash once on verified delivery', async () => {
@@ -115,6 +119,10 @@ it('uses the saved destination and charges the same fee, then records cash once 
   }
   assert.deepEqual((await read(id)).history.filter(e => e.new_value === 'paid').map(e => e.actor), ['armada'])
   assert.deepEqual(await (await app.fetch(confirmation)).json(), { ok: true, data: { status: 'cash_paid' } })
+  assert.equal((await app.fetch(confirmation.replace('status', 'order-items'))).status, 200)
+  const sig = createHmac('sha256', 'test-secret-for-integration-tests-32chars').update(String(online)).digest('hex')
+  const unpaid = await app.fetch(`/api/payment/order-items?order_id=${online}&sig=${sig}`)
+  assert.equal(unpaid.status, 404, 'an unpaid online order is not a purchase')
 })
 
 it('quotes and books a Kuwait map location even when the district spelling is missing from the area list', async () => {

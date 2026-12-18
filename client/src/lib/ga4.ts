@@ -1,16 +1,14 @@
-// GA4 e-commerce events via the gtag queue injected in vite.config.ts.
+import { canTrack } from './consent'
+
+// GA4 e-commerce events via the consent loader's queue.
 // Mirrors metaPixel.ts: silently no-ops when the tag is absent or blocked.
 // Prices are stored and reported in KWD as-is (no fils conversion), matching Meta.
 // Event names and payloads follow Google's "GA4 e-commerce events" guide:
 // https://support.google.com/analytics/answer/9268036
-type Gtag = (command: string, eventName?: string, params?: Record<string, unknown>) => void
-
 function track(event: string, params?: Record<string, unknown>) {
+  if (!canTrack()) return
   try {
-    const w = window as unknown as { gtag?: Gtag }
-    if (typeof w.gtag === 'function') {
-      w.gtag('event', event, params)
-    }
+    window.gtag?.('event', event, params)
   } catch { /* gtag blocked or not loaded */ }
 }
 
@@ -19,6 +17,7 @@ function track(event: string, params?: Record<string, unknown>) {
 export type Ga4Item = { item_id: string; item_name: string; price: number; quantity?: number; item_variant?: string }
 
 export const ga4 = {
+  contact: () => track('contact', { method: 'WhatsApp' }),
   viewItem: (item: Ga4Item) =>
     track('view_item', {
       currency: 'KWD',
@@ -33,11 +32,11 @@ export const ga4 = {
     }),
   beginCheckout: (value: number, items: Ga4Item[]) =>
     track('begin_checkout', { currency: 'KWD', value, items }),
-  purchase: (transactionId: string, value: number | undefined, items: Ga4Item[]) =>
+  purchase: (transactionId: string, value: number, items: Ga4Item[]) =>
     track('purchase', {
       transaction_id: transactionId,
       currency: 'KWD',
-      ...(value !== undefined ? { value } : {}),
+      value,
       items,
     }),
   signUp: (method = 'email') =>

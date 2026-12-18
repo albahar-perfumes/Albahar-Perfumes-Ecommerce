@@ -5,10 +5,11 @@ import { useSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { itemPrice, formatKWD, cartKey, cartLines } from '../lib/pricing'
+import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot } from '../lib/pricing'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
+import { measurePurchaseBar } from '../lib/purchaseBar'
 import { ProductImage } from '../components/ProductImage'
 import { CartPriceNotice, Price } from '../components/Price'
 import { useCartPrices } from '../hooks/useCartPrices'
@@ -237,8 +238,11 @@ function Checkout() {
       if (result.payment_method === 'cash_on_delivery') clearCart(items)
       if (!stillHere()) return
       if (result.payment_method === 'cash_on_delivery') {
-        navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}&sig=${result.sig}`, { replace: true })
+        navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
       } else if (result.url) {
+        try {
+          sessionStorage.setItem(`checkout:${result.order_id}`, cartSnapshot(items))
+        } catch { /* A payment can proceed even if the cart cannot be saved. */ }
         window.location.href = result.url
       } else {
         setPayError(i18n.t('Payment gateway unreachable'))
@@ -438,7 +442,7 @@ function Checkout() {
         </Button>
       </div>
 
-      <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 ${(paying || loadingAddr) ? 'opacity-60' : ''}`}>
+      <div ref={measurePurchaseBar} className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 ${(paying || loadingAddr) ? 'opacity-60' : ''}`}>
         <div className="flex items-center gap-3">
           <div className="flex-1">
             <span className="text-xs text-ink-dim">{i18n.t('Total')}</span>

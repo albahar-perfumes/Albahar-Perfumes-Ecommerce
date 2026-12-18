@@ -28,8 +28,10 @@ services:
       args:
         VITE_SENTRY_DSN: ${SENTRY_DSN:-}
         VITE_GA4_ID: ${VITE_GA4_ID:-}
+        VITE_GOOGLE_ADS_ID: ${VITE_GOOGLE_ADS_ID:-}
         VITE_CLARITY_ID: ${VITE_CLARITY_ID:-}
         VITE_META_PIXEL_ID: ${VITE_META_PIXEL_ID:-}
+        VITE_TIKTOK_PIXEL_ID: ${VITE_TIKTOK_PIXEL_ID:-}
     ports:
       - "127.0.0.1:3001:3001"
     environment:
@@ -60,9 +62,6 @@ services:
       - PORT=${PORT:-3001}
       - SENTRY_DSN=${SENTRY_DSN:-}
       - ELASTICSEARCH_URL=http://elasticsearch:9200
-      - VITE_GA4_ID=${VITE_GA4_ID:-}
-      - VITE_CLARITY_ID=${VITE_CLARITY_ID:-}
-      - VITE_META_PIXEL_ID=${VITE_META_PIXEL_ID:-}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
     depends_on:
       elasticsearch:

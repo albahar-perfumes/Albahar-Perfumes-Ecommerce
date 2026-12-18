@@ -1,9 +1,8 @@
 import { createContext, useContext, useCallback, useMemo, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import type { Product, Variant, CartItem } from '../lib/types'
-import { cartKey, cartTotal, cartLines } from '../lib/pricing'
-import { metaPixel } from '../lib/metaPixel'
-import { ga4 } from '../lib/ga4'
+import { cartKey, cartTotal, cartLines, cartSnapshot } from '../lib/pricing'
+import { events } from '../lib/events'
 import { fetchApi } from '../lib/api/core'
 
 interface CartContextValue {
@@ -12,29 +11,44 @@ interface CartContextValue {
   addItem: (product: Product, variant?: Variant, quantity?: number) => void
   updateQuantity: (productId: number, variantId: number | undefined, quantity: number) => void
   removeItem: (productId: number, variantId?: number) => void
-  clearCart: (submitted?: CartItem[]) => void
+  clearCart: (submitted: CartItem[]) => void
   refreshPrices: (signal?: AbortSignal) => Promise<boolean>
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
 
+// A checkout or price response may arrive after an edit in another tab.
+// A price change alone does not change the snapshot.
+function replacementCart(snapshot: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('cart') ?? '[]') as CartItem[]
+    if (cartSnapshot(saved) !== snapshot) return saved
+  } catch { /* With storage disabled, keep using the in-memory cart. */ }
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useLocalStorage<CartItem[]>('cart', [])
+
+  // Save the revision with the items in one storage write. A price refresh
+  // keeps the revision, but removing and re-adding the same product changes it.
+  const editCart = useCallback((edit: (cart: CartItem[]) => CartItem[]) => {
+    const revision = crypto.getRandomValues(new Uint32Array(4)).join('-')
+    setItems(current => edit(current).map(item => ({ ...item, revision })))
+  }, [setItems])
 
   const addItem = useCallback(
     (product: Product, variant?: Variant, quantity = 1) => {
       if (quantity < 1) return
       const name = product.name_en
       const value = variant?.price ?? product.price ?? 0
-      metaPixel.addToCart(name, product.sku, value, quantity)
-      ga4.addToCart({
+      events.addToCart(product.sku, {
         item_id: String(product.id),
         item_name: name,
         price: value,
         quantity,
         ...(variant?.name_en ? { item_variant: variant.name_en } : {}),
       })
-      setItems((prev) => {
+      editCart((prev) => {
         const key = cartKey(product.id, variant?.id)
         const existing = prev.find((i) => cartKey(i.product.id, i.variant?.id) === key)
         if (existing) {
@@ -47,33 +61,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return [...prev, { product, variant: variant || null, quantity }]
       })
     },
-    [setItems]
+    [editCart]
   )
 
   const updateQuantity = useCallback(
     (productId: number, variantId: number | undefined, quantity: number) => {
       if (quantity < 1) return
       const key = cartKey(productId, variantId)
-      setItems((prev) =>
+      editCart((prev) =>
         prev.map((i) =>
           cartKey(i.product.id, i.variant?.id) === key ? { ...i, quantity } : i
         )
       )
     },
-    [setItems]
+    [editCart]
   )
 
   const removeItem = useCallback(
     (productId: number, variantId?: number) => {
       const key = cartKey(productId, variantId)
-      setItems((prev) => prev.filter((i) => cartKey(i.product.id, i.variant?.id) !== key))
+      editCart((prev) => prev.filter((i) => cartKey(i.product.id, i.variant?.id) !== key))
     },
-    [setItems]
+    [editCart]
   )
 
-  const clearCart = useCallback((submitted?: CartItem[]) => {
-    // Every cart edit replaces the array. A late checkout must not clear a newer cart.
-    setItems(current => submitted && current !== submitted ? current : [])
+  const clearCart = useCallback((submitted: CartItem[]) => {
+    const snapshot = cartSnapshot(submitted)
+    const next = replacementCart(snapshot) ?? []
+    setItems(current => cartSnapshot(current) === snapshot ? next : current)
   }, [setItems])
 
   const total = useMemo(() => cartTotal(items), [items])
@@ -84,6 +99,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       method: 'POST', body: JSON.stringify({ items: cartLines(items) }),
     }, signal)
     if (signal?.aborted) return false
+    const replacement = replacementCart(cartSnapshot(items))
+    if (replacement) {
+      // Changing items triggers a new price check for the newer cart.
+      setItems(current => current === items ? replacement : current)
+      return false
+    }
     const changed = items.some((item, i) => (item.variant ?? item.product).price !== lines[i].price ||
       ((item.variant ?? item.product).list_price ?? null) !== lines[i].list_price)
     if (changed) setItems(current => current !== items ? current : current.map((item, i) => {

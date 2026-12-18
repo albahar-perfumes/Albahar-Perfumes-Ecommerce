@@ -1490,9 +1490,31 @@ msgid "Terms & Conditions"
 msgstr "الشروط والأحكام"
 
 #. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+#: src/components/Footer.tsx
 #: src/pages/TermsPage.tsx
 msgid "Privacy policy"
 msgstr "سياسة الخصوصية"
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "We use essential storage for sign-in, your cart, language, payment and cookie choice. You can shop without optional cookies."
+msgstr "نحفظ في متصفحك البيانات اللازمة لتسجيل الدخول وسلة التسوق واللغة والدفع وخيارك بشأن ملفات تعريف الارتباط. يمكنك التسوّق دون ملفات تعريف الارتباط الاختيارية."
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "If you accept, Google Analytics measures visits, purchases and page speed. Microsoft Clarity records how visitors click and scroll to help us find problems."
+msgstr "إذا وافقت، تقيس خدمة Google Analytics الزيارات والمشتريات وسرعة الصفحات. وتسجّل خدمة Microsoft Clarity نقرات الزوّار وتمريرهم للصفحات لمساعدتنا على اكتشاف المشكلات."
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "Google Ads, Meta Pixel and TikTok Pixel help us show relevant ads and measure which ads lead to visits, cart additions, WhatsApp clicks and purchases."
+msgstr "نستخدم Google Ads وMeta Pixel وTikTok Pixel لعرض إعلانات تناسبك ومعرفة الإعلانات التي تؤدي إلى زيارات وإضافات إلى السلة ونقرات على زر واتساب ومشتريات."
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "To withdraw consent, open Cookie settings in the footer and select Reject."
+msgstr "لسحب موافقتك، افتح «إعدادات ملفات تعريف الارتباط» أسفل الصفحة واختر «رفض»."
 
 #. js-lingui-explicit-id
 #: src/pages/TermsPage.tsx
@@ -3524,6 +3546,26 @@ msgstr "لا توجد عناوين محفوظة. أضف عنواناً باست�
 #: src/components/BackToTop.tsx
 msgid "Back to top"
 msgstr "العودة إلى أعلى الصفحة"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "Cookie settings"
+msgstr "إعدادات ملفات تعريف الارتباط"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "May we use optional cookies for analytics and advertising?"
+msgstr "هل تسمح لنا باستخدام ملفات تعريف الارتباط الاختيارية للتحليلات والإعلانات؟"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "Accept"
+msgstr "قبول"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "Reject"
+msgstr "رفض"
 
 #. js-lingui-explicit-id
 #: src/components/CouponInput.tsx

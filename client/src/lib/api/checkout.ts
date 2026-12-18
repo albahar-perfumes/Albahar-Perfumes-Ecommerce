@@ -3,6 +3,27 @@ import type { Review, CartItem, Order } from '../types'
 import { cartLines } from '../pricing'
 import { browserOrderSource } from '../orderSource'
 
+// Leaving the form does not cancel a checkout or review on the server. Keep
+// the response alive if consent changes while the shopper is navigating.
+let submissions = 0
+const listeners = new Set<() => void>()
+export function subscribeSubmissions(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+export function hasPendingSubmission() { return submissions > 0 }
+
+async function submit<T>(path: string, data: unknown) {
+  submissions++
+  if (submissions === 1) listeners.forEach(listener => listener())
+  try {
+    return await fetchApi<T>(path, { method: 'POST', body: JSON.stringify(data) })
+  } finally {
+    submissions--
+    if (!submissions) listeners.forEach(listener => listener())
+  }
+}
+
 export function getReviews(productId?: number, signal?: AbortSignal) {
   const qs = productId ? `?product_id=${productId}` : ''
   return fetchApi<Review[]>(`/reviews${qs}`, undefined, signal)
@@ -28,10 +49,8 @@ export function initiatePayment(data: {
   guest_name?: string
   phone?: string
 }) {
-  return fetchApi<{ url: string | null; order_id: number; payment_method?: 'online' } |
-    { order_id: number; payment_method: 'cash_on_delivery'; sig: string }>('/checkout', {
-    method: 'POST', body: JSON.stringify({ ...data, ...browserOrderSource() }),
-  })
+  return submit<{ url: string | null; order_id: number; payment_method?: 'online' } |
+    { order_id: number; payment_method: 'cash_on_delivery'; sig: string }>('/checkout', { ...data, ...browserOrderSource() })
 }
 
 export function getPaymentStatus(orderId: string, sig: string) {
@@ -40,14 +59,14 @@ export function getPaymentStatus(orderId: string, sig: string) {
 }
 
 export function createReview(data: { product_id: number; rating: number; comment?: string }) {
-  return fetchApi<Review>('/reviews', { method: 'POST', body: JSON.stringify(data) })
+  return submit<Review>('/reviews', data)
 }
 
 export function getPaymentOrderItems(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
-  return fetchApi<{ order_id: number; total: number | null; items: { product_id: number; quantity: number; unit_price: number; name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null }[] }>(`/payment/order-items?${params}`)
+  return fetchApi<{ order_id: number; total: number; items: { product_id: number; sku: string; quantity: number; unit_price: number; name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null }[] }>(`/payment/order-items?${params}`)
 }
 
 export function createGuestReview(data: { order_id: string; sig: string; product_id: number; rating: number; comment?: string }) {
-  return fetchApi<Review>('/reviews/guest', { method: 'POST', body: JSON.stringify(data) })
+  return submit<Review>('/reviews/guest', data)
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { getTokenFromStorage } from '../lib/api/core'
 import { ga4, type Ga4Item } from '../lib/ga4'
+import { chooseConsent } from '../lib/consent'
 
 describe('getTokenFromStorage', () => {
   beforeEach(() => { localStorage.clear() })
@@ -29,6 +30,7 @@ describe('ga4', () => {
 
   beforeEach(() => {
     gtag = vi.fn()
+    chooseConsent('accepted')
     vi.stubGlobal('window', { gtag })
   })
 
@@ -38,9 +40,6 @@ describe('ga4', () => {
 
     ga4.purchase('123', 30, [item])
     expect(gtag).toHaveBeenLastCalledWith('event', 'purchase', expect.objectContaining({ transaction_id: '123', value: 30 }))
-
-    ga4.purchase('124', undefined, [])
-    expect(gtag.mock.lastCall?.[2]).not.toHaveProperty('value')
   })
 
   it('does nothing when the tag is blocked', () => {

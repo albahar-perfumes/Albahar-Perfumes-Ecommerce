@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 const port = Number(process.env.ISOLATED_PORT ?? 5467)
 export default defineConfig({
-  testDir: '.', testMatch: /(?:purchase-paths|initial-locale|staff)\.spec\.ts$/,
+  testDir: '.', testMatch: /(?:purchase-paths|initial-locale|staff|tracking)\.spec\.ts$/,
   use: { baseURL: `http://127.0.0.1:${port}`, actionTimeout: 10000 },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },

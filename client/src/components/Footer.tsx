@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { SocialIcons } from './SocialIcons'
+import { CookieConsent } from './CookieConsent'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { i18n } from '@lingui/core'
@@ -7,7 +8,7 @@ import { i18n } from '@lingui/core'
 export function Footer() {
   useLingui()
   return (
-    <footer className="border-t border-border mt-auto bg-nav-bg">
+    <footer className="store-footer relative border-t border-border mt-auto bg-nav-bg">
       <div className="max-w-7xl mx-auto px-4 py-12 sm:py-20">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 min-w-0 [overflow-wrap:anywhere]">
           <div>
@@ -35,6 +36,8 @@ export function Footer() {
               <li><Link to="/complaints" className="inline-block py-1.5 hover:text-primary">{i18n.t('Complaints')}</Link></li>
               <li><Link to="/contact" className="inline-block py-1.5 hover:text-primary">{i18n.t('Contact Us')}</Link></li>
               <li><Link to="/terms" className="inline-block py-1.5 hover:text-primary">{i18n.t('Terms & Conditions')}</Link></li>
+              <li><Link to="/terms#privacy" className="inline-flex items-center min-h-11 hover:text-primary-text">{i18n.t('Privacy policy')}</Link></li>
+              <li><CookieConsent /></li>
               <li><Link to="/blog" className="inline-block py-1.5 hover:text-primary">{i18n.t('Blog')}</Link></li>
               <li><Link to="/nda-request" className="inline-block py-1.5 hover:text-primary">{i18n.t('NDA Request')}</Link></li>
             </ul>

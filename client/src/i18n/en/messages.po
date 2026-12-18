@@ -1490,9 +1490,31 @@ msgid "Terms & Conditions"
 msgstr "Terms & Conditions"
 
 #. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+#: src/components/Footer.tsx
 #: src/pages/TermsPage.tsx
 msgid "Privacy policy"
 msgstr "Privacy policy"
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "We use essential storage for sign-in, your cart, language, payment and cookie choice. You can shop without optional cookies."
+msgstr "We use essential storage for sign-in, your cart, language, payment and cookie choice. You can shop without optional cookies."
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "If you accept, Google Analytics measures visits, purchases and page speed. Microsoft Clarity records how visitors click and scroll to help us find problems."
+msgstr "If you accept, Google Analytics measures visits, purchases and page speed. Microsoft Clarity records how visitors click and scroll to help us find problems."
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "Google Ads, Meta Pixel and TikTok Pixel help us show relevant ads and measure which ads lead to visits, cart additions, WhatsApp clicks and purchases."
+msgstr "Google Ads, Meta Pixel and TikTok Pixel help us show relevant ads and measure which ads lead to visits, cart additions, WhatsApp clicks and purchases."
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "To withdraw consent, open Cookie settings in the footer and select Reject."
+msgstr "To withdraw consent, open Cookie settings in the footer and select Reject."
 
 #. js-lingui-explicit-id
 #: src/pages/TermsPage.tsx
@@ -3524,6 +3546,26 @@ msgstr "No saved addresses. Add one using the button above."
 #: src/components/BackToTop.tsx
 msgid "Back to top"
 msgstr "Back to top"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "Cookie settings"
+msgstr "Cookie settings"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "May we use optional cookies for analytics and advertising?"
+msgstr "May we use optional cookies for analytics and advertising?"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "Accept"
+msgstr "Accept"
+
+#. js-lingui-explicit-id
+#: src/components/CookieConsent.tsx
+msgid "Reject"
+msgstr "Reject"
 
 #. js-lingui-explicit-id
 #: src/components/CouponInput.tsx

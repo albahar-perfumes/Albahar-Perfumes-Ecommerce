@@ -141,8 +141,57 @@
 
 html {
   color-scheme: light;
+  --fixed-bottom: calc(var(--consent-height, 0px) + var(--purchase-height, 0px));
+  scroll-padding-bottom: var(--fixed-bottom);
   /* Reserve the scrollbar gutter so late content doesn't reflow the page by 1-15px. */
   scrollbar-gutter: stable;
+}
+
+/* Extra scroll reach for the last link without changing the footer's layout. */
+.store-footer::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  /* Keep the last scroll position reachable when the strip closes. */
+  height: calc(var(--consent-reach, 0px) + var(--purchase-height, 0px));
+  background: inherit;
+  pointer-events: none;
+}
+
+.cookie-strip {
+  background: #1c1a18;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.cookie-strip a { color: #d4bfa8; }
+.cookie-strip :focus-visible { outline: 2px solid white; outline-offset: -3px; }
+
+/* Compare against the actual text size, including a shopper's enlarged font. */
+.store-footer { container-type: inline-size; }
+@container (width >= calc(30rem + 256px)) {
+  .cookie-strip { flex-direction: row; }
+  .cookie-strip > div { width: 14rem; border-top: none; border-inline-start: 1px solid #ffffff4d; }
+}
+
+@media (width < 48rem) {
+  .cookie-strip { padding-bottom: env(safe-area-inset-bottom); }
+  .mobile-purchase { bottom: var(--consent-height, 0px); }
+  .mobile-purchase[data-in-flow] { position: static; padding-inline: 0; }
+  .mobile-purchase button, .mobile-purchase a { padding-inline: 0.625rem; }
+  .store-float { max-width: 56px; max-height: 56px; bottom: calc(var(--fixed-bottom) + 12px); }
+  @media (height < 32rem) {
+    /* Let a tall header scroll away when the strip leaves little reading room. */
+    header.sticky { position: relative; }
+    .store-float { width: 44px; height: 44px; bottom: calc(var(--fixed-bottom) + 6px); }
+    .store-float svg { width: 24px; height: 24px; }
+  }
+  main { container-type: inline-size; }
+  /* Keep tall shopping controls in the page when they would cover the product. */
+  @container (width < 19rem) {
+    .mobile-purchase { position: static; padding-inline: 0; }
+    .mobile-purchase, .mobile-purchase > div.flex { flex-wrap: wrap; }
+  }
 }
 
 .dark {

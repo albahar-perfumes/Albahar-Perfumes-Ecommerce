@@ -2,6 +2,7 @@ import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
 import { useSettings } from '../contexts/SettingsContext'
+import { events } from '../lib/events'
 
 export function WhatsAppButton() {
   useLingui()
@@ -11,10 +12,12 @@ export function WhatsAppButton() {
 
   return (
     <a
+      onClick={events.contact}
+      onAuxClick={event => { if (event.button === 1) events.contact() }}
       href={`https://api.whatsapp.com/send/?phone=${whatsapp}&text=${msg}&type=phone_number&app_absent=0`}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-6 md:bottom-6 right-6 z-30 bg-whatsapp text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:brightness-110 transition-[filter,transform] duration-200 animate-scale-in"
+      className="store-float fixed md:bottom-6 right-6 z-30 bg-whatsapp text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:brightness-110 transition-[filter,transform] duration-200 animate-scale-in"
       aria-label={i18n.t('Chat on WhatsApp')}
     >
       <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">

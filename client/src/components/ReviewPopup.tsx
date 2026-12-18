@@ -31,7 +31,6 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState<Set<number>>(new Set())
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
   const { locale } = useLocale()
   const { user } = useAuth()
 
@@ -41,9 +40,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
       .then((data) => {
         if (!ac.signal.aborted) setItems(data.items)
       })
-      .catch(() => {
-        if (!ac.signal.aborted) setLoadError(true)
-      })
+      .catch(() => { /* An unavailable review should not block order tracking. */ })
       .finally(() => {
         if (!ac.signal.aborted) setLoading(false)
       })
@@ -51,11 +48,13 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   }, [orderId, sig])
 
   useEffect(() => {
-    if (submitted.size > 0 && submitted.size >= items.length) {
+    if (loading) return
+    if (!items.length) onClose()
+    else if (submitted.size >= items.length) {
       const t = setTimeout(() => onClose(), 2000)
       return () => clearTimeout(t)
     }
-  }, [submitted.size, items.length, onClose])
+  }, [loading, submitted.size, items.length, onClose])
 
   if (loading) {
     return (
@@ -65,10 +64,6 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
         </div>
       </div>
     )
-  }
-
-  if (loadError || items.length === 0) {
-    return null
   }
 
   const item = items[currentIdx]
