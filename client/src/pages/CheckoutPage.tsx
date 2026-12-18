@@ -438,7 +438,7 @@ function Checkout() {
         </Button>
       </div>
 
-      <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 ${(paying || loadingAddr) ? 'opacity-60' : ''}`}>
+      <div className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 ${(paying || loadingAddr) ? 'opacity-60' : ''}`}>
         <div className="flex items-center gap-3">
           <div className="flex-1">
             <span className="text-xs text-ink-dim">{i18n.t('Total')}</span>

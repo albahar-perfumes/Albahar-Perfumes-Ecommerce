@@ -2,8 +2,7 @@ import { createContext, useContext, useCallback, useMemo, type ReactNode } from 
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import type { Product, Variant, CartItem } from '../lib/types'
 import { cartKey, cartTotal, cartLines } from '../lib/pricing'
-import { metaPixel } from '../lib/metaPixel'
-import { ga4 } from '../lib/ga4'
+import { events } from '../lib/events'
 import { fetchApi } from '../lib/api/core'
 
 interface CartContextValue {
@@ -26,8 +25,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (quantity < 1) return
       const name = product.name_en
       const value = variant?.price ?? product.price ?? 0
-      metaPixel.addToCart(name, product.sku, value, quantity)
-      ga4.addToCart({
+      events.addToCart(product.sku, {
         item_id: String(product.id),
         item_name: name,
         price: value,

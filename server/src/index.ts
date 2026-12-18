@@ -81,23 +81,28 @@ if (!process.env.TOKEN_SECRET) {
 
 checkWhatsAppConfig()
 
+// https://business-api.tiktok.com/portal/docs/work-with-csp/v1.3
+const tiktok = ['https://analytics.tiktok.com', 'https://analytics-ipv6.tiktokw.us', 'https://ads.tiktok.com']
+const googleScripts = ['https://www.googletagmanager.com', 'https://www.googleadservices.com', 'https://www.google.com']
+const googleReports = [...googleScripts, 'https://googleads.g.doubleclick.net', 'https://pagead2.googlesyndication.com', 'https://www.google.com.kw']
+
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'same-origin' },
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.googletagmanager.com', 'https://*.clarity.ms'],
-      scriptSrcElem: ["'self'", "'unsafe-inline'", 'https://www.googletagmanager.com', 'https://*.clarity.ms', 'https://connect.facebook.net'],
+      scriptSrc: ["'self'", "'unsafe-inline'", ...googleScripts, ...tiktok, 'https://*.clarity.ms'],
+      scriptSrcElem: ["'self'", "'unsafe-inline'", ...googleScripts, ...tiktok, 'https://*.clarity.ms', 'https://connect.facebook.net'],
       styleSrc: ["'self'"],
       styleSrcElem: ["'self'"],
       styleSrcAttr: ["'unsafe-inline'"],
-      connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.clarity.ms', 'https://ad.doubleclick.net', 'https://www.google.com', 'https://www.facebook.com', 'https://connect.facebook.net'],
-      imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', 'https://www.google.com', 'https://www.googletagmanager.com', 'https://www.facebook.com'],
+      connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.clarity.ms', 'https://ad.doubleclick.net', ...googleReports, ...tiktok, 'https://www.facebook.com', 'https://connect.facebook.net'],
+      imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', ...googleReports, ...tiktok, 'https://www.facebook.com'],
       fontSrc: ["'self'"],
       baseUri: ["'self'"],
       formAction: ["'self'", 'https://www.facebook.com'],
       frameAncestors: ["'none'"],
-      frameSrc: ['https://www.facebook.com', 'https://bid.g.doubleclick.net'],
+      frameSrc: ['https://www.facebook.com', 'https://bid.g.doubleclick.net', 'https://www.googletagmanager.com'],
     },
   },
 }))
@@ -181,9 +186,6 @@ try {
           env: {
             ...process.env,
             PRERENDER_CLIENT_DIST: prerenderClientDist,
-            VITE_GA4_ID: process.env.VITE_GA4_ID || '',
-            VITE_CLARITY_ID: process.env.VITE_CLARITY_ID || '',
-            VITE_META_PIXEL_ID: process.env.VITE_META_PIXEL_ID || '',
           },
         })
       } catch (e) {

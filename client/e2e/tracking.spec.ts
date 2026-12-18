@@ -1,0 +1,200 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function storefront(page: Page, baseURL: string | undefined, lang: string) {
+  const requests: string[] = []
+  await page.context().route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) {
+      requests.push(url.hostname)
+      return route.fulfill({ contentType: 'application/javascript', body: '' })
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
+    if (url.pathname.startsWith('/imgs/')) return route.fulfill({ status: 204 })
+    return route.continue()
+  })
+  await page.addInitScript(locale => localStorage.setItem('locale', locale), lang)
+  const ar = lang === 'ar'
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  return {
+    requests, accept: button(ar ? 'قبول' : 'Accept'), reject: button(ar ? 'رفض' : 'Reject'),
+    settings: button(ar ? 'إعدادات ملفات تعريف الارتباط' : 'Cookie settings'),
+    policy: page.getByRole('region').getByRole('link', { name: ar ? 'سياسة الخصوصية' : 'Privacy policy' }),
+  }
+}
+
+for (const lang of ['ar', 'en']) {
+  test(`optional trackers wait for consent and stop on withdrawal in ${lang}`, async ({ page, baseURL }) => {
+    // Five full loads of the uncompiled dev build.
+    test.slow()
+    const { requests, accept, reject, settings, policy } = await storefront(page, baseURL, lang)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/cart')
+    await expect(page.getByRole('main')).toBeVisible()
+    expect(requests).toEqual([])
+    await expect(accept).toBeVisible()
+    await expect(reject).toBeVisible()
+    const main = page.getByRole('main')
+    await page.evaluate(() => document.fonts.ready)
+    const before = await main.boundingBox()
+    await reject.click()
+    await expect(reject).toBeHidden()
+    expect(await main.boundingBox()).toEqual(before)
+    await page.reload()
+    await settings.click()
+    await policy.click()
+    await expect(page).toHaveURL(/\/terms#privacy$/)
+    await expect(main).toContainText('Microsoft Clarity')
+    expect(requests).toEqual([])
+    await accept.click()
+    const domains = ['www.googletagmanager.com', 'connect.facebook.net', 'www.clarity.ms', 'analytics.tiktok.com']
+    await expect.poll(() => requests.slice().sort()).toEqual(domains.sort())
+    const google = await page.evaluate(() => (window as Window & { dataLayer?: IArguments[] }).dataLayer?.map(args => Array.from(args)))
+    expect(google?.slice(0, 2)).toEqual(['denied', 'granted'].map((value, i) => [
+      'consent', i ? 'update' : 'default',
+      { analytics_storage: value, ad_storage: value, ad_user_data: value, ad_personalization: value },
+    ]))
+    expect(google).toEqual(expect.arrayContaining([['config', 'G-TEST'], ['config', 'AW-123']]))
+    requests.length = 0
+    await page.reload()
+    await expect.poll(() => requests.slice().sort()).toEqual(domains)
+    await expect(accept).toBeHidden()
+    await settings.click()
+    requests.length = 0
+    await Promise.all([page.waitForEvent('load', { timeout: 0 }), reject.click()])
+    await expect(settings).toBeVisible()
+    await expect(accept).toBeHidden()
+    expect(requests).toEqual([])
+  })
+}
+
+test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL }) => {
+  const { accept, requests } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+    id: 1, sku: 'TEST', name_en: 'Oud', price: 12.345, images: '[]', in_stock: true,
+  } } }))
+  await page.goto('/products/test-oud')
+  await page.getByRole('button', { name: 'Increase quantity' }).click()
+  expect(requests).toEqual([])
+  await accept.click()
+  await page.getByRole('button', { name: 'Add to Cart' }).click()
+  const events = await page.evaluate(() => Array.from((window as Window & { ttq?: unknown[] }).ttq ?? []))
+  expect(events).toContainEqual(['page'])
+  expect(events).toContainEqual(['track', 'AddToCart', expect.objectContaining({
+    currency: 'KWD', value: 24.69, contents: [expect.objectContaining({ content_id: 'TEST', quantity: 2 })],
+  })])
+})
+
+test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, browserName }) => {
+  const { accept } = await storefront(page, baseURL, 'en')
+  const vitals = () => page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    const layer = (window as Window & { dataLayer?: IArguments[] }).dataLayer ?? []
+    return layer.map(args => Array.from(args)).filter(args => args[0] === 'event' && ['LCP', 'CLS', 'INP'].includes(String(args[1])))
+  })
+  await page.goto('/cart')
+  await expect(page.getByRole('main')).toBeVisible()
+  expect(await vitals()).toEqual([])
+  // web-vitals skips LCP and CLS for pages it sees as hidden when it starts.
+  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }))
+  await accept.click()
+  // LCP becomes final on the first trusted input after it starts.
+  await page.keyboard.press('Shift')
+  await expect.poll(async () => (await vitals()).map(args => args[1]).sort()).toEqual(expect.arrayContaining(browserName === 'chromium' ? ['CLS', 'LCP'] : ['LCP']))
+  const [, , params] = (await vitals()).find(args => args[1] === 'LCP')!
+  expect(params).toEqual(expect.objectContaining({
+    value: expect.any(Number), metric_id: expect.stringMatching(/^v6-/), metric_value: expect.any(Number), metric_delta: expect.any(Number),
+  }))
+})
+
+async function purchases(page: Page) {
+  return page.evaluate(() => {
+    const w = window as Window & { dataLayer?: IArguments[]; fbq?: { queue: unknown[][] }; ttq?: unknown[][] }
+    return {
+      google: (w.dataLayer ?? []).map(args => Array.from(args)).filter(args => args[1] === 'purchase'),
+      meta: (w.fbq?.queue ?? []).filter(args => args[1] === 'Purchase'),
+      tiktok: (w.ttq ?? []).filter(args => args[1] === 'Purchase'),
+    }
+  })
+}
+
+for (const status of ['cash_on_delivery', 'success']) {
+  test(`a ${status} order is reported once to each tracker after consent`, async ({ page, baseURL }) => {
+    const { accept } = await storefront(page, baseURL, 'en')
+    await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status } } }))
+    await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
+      order_id: 731, total: 27.69, items: [{ product_id: 1, sku: 'TEST', quantity: 2, unit_price: 12.345, name_en: 'Oud', name_ar: 'عود', variant_name_en: null, variant_name_ar: null }],
+    } } }))
+    await page.goto(`/payment/return?status=${status}&order_id=731&sig=fixture`)
+    await expect(page.getByText('#731').first()).toBeVisible()
+    expect(await purchases(page)).toEqual({ google: [], meta: [], tiktok: [] })
+    // The review dialog covers the strip until the shopper closes it.
+    if (status === 'success') await page.getByRole('button', { name: 'Close' }).first().click()
+    await accept.click()
+    await expect.poll(async () => (await purchases(page)).tiktok.length).toBe(1)
+    const item = { item_id: '1', item_name: 'Oud', price: 12.345, quantity: 2 }
+    expect(await purchases(page)).toEqual({
+      google: [['event', 'purchase', { transaction_id: '731', currency: 'KWD', value: 27.69, items: [item] }]],
+      meta: [['track', 'Purchase', {
+        value: 27.69, currency: 'KWD', content_type: 'product', content_ids: ['TEST'], contents: [{ id: 'TEST', quantity: 2, item_price: 12.345 }],
+      }, { eventID: '731' }]],
+      tiktok: [['track', 'Purchase', {
+        value: 27.69, currency: 'KWD', content_type: 'product',
+        contents: [{ content_id: 'TEST', content_type: 'product', content_name: 'Oud', price: 12.345, quantity: 2 }],
+      }, { event_id: '731' }]],
+    })
+    await page.reload()
+    await expect(page.getByText('#731').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(await purchases(page)).toEqual({ google: [], meta: [], tiktok: [] })
+  })
+}
+
+for (const lang of ['ar', 'en']) {
+  test(`fixed shopping controls stay clickable with and without the strip in ${lang}`, async ({ page, baseURL }) => {
+    // Six full loads of the uncompiled dev build.
+    test.slow()
+    const { reject } = await storefront(page, baseURL, lang)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const product = { id: 1, sku: 'TEST', name_en: 'Oud', name_ar: 'عود', price: 12, images: '[]', in_stock: true }
+    await page.addInitScript(item => {
+      if (!localStorage.getItem('cart')) localStorage.setItem('cart', JSON.stringify([{ product: item, quantity: 1 }]))
+    }, product)
+    await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+      whatsapp: '96500000000', deliveryFee: 0, cashOrderLimit: 100,
+      deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال يوم' }, announcement: { enabled: false },
+    } } }))
+    await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: product } }))
+    const ar = lang === 'ar'
+    const controls: Array<[string, 'button' | 'link', string | RegExp]> = [
+      ['/products/test-oud', 'button', ar ? 'أضف إلى السلة' : 'Add to Cart'],
+      ['/cart', 'link', ar ? /إتمام الشراء/ : /Checkout/],
+      ['/checkout', 'button', ar ? /^دفع/ : /^Pay/],
+    ]
+    const top = page.getByRole('button', { name: ar ? 'العودة إلى أعلى الصفحة' : 'Back to top' })
+    for (const choice of ['open', 'closed']) {
+      for (const [path, role, name] of controls) {
+        await page.goto(path)
+        await expect(page.locator('.mobile-purchase')).toBeVisible()
+        // The fixture pages are too short for BackToTop, which needs one screen of scroll.
+        await page.addStyleTag({ content: 'main { min-height: 300vh }' })
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await expect(top).toBeVisible()
+        const targets = [
+          page.locator('.mobile-purchase').getByRole(role, { name }).first(),
+          page.getByRole('link', { name: ar ? 'تحدث عبر واتساب' : 'Chat on WhatsApp' }),
+          top,
+          ...(choice === 'open' ? [reject] : []),
+        ]
+        for (const target of targets) {
+          await expect(target).toBeVisible()
+          await expect.poll(() => target.evaluate(element => {
+            const box = element.getBoundingClientRect()
+            return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+          }), `${choice} ${path} ${await target.getAttribute('aria-label') ?? await target.textContent()}`).toBe(true)
+        }
+      }
+      if (choice === 'open') await reject.click()
+    }
+  })
+}

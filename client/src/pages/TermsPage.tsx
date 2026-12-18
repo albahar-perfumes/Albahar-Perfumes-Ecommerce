@@ -51,6 +51,10 @@ export function TermsPage() {
       )}
       <section id="privacy" className="scroll-mt-24 mt-6 space-y-4 leading-relaxed">
         <h2 className="text-xl font-semibold font-display">{i18n.t('Privacy policy')}</h2>
+        <p>{i18n.t('We use essential storage for sign-in, your cart, language, payment and cookie choice. You can shop without optional cookies.')}</p>
+        <p>{i18n.t('If you accept, Google Analytics measures visits, purchases and page speed. Microsoft Clarity records how visitors click and scroll to help us find problems.')}</p>
+        <p>{i18n.t('Google Ads, Meta Pixel and TikTok Pixel help us show relevant ads and measure which ads lead to visits, cart additions, WhatsApp clicks and purchases.')}</p>
+        <p>{i18n.t('To withdraw consent, open Cookie settings in the footer and select Reject.')}</p>
         <p>{i18n.t('We keep the source, medium and campaign of the last tagged link you used to visit our store in your browser for 30 days. When you place an order, we save these details with it to see which links lead to orders. We keep this first-party record even if you reject tracking.')}</p>
       </section>
     </div>

@@ -67,18 +67,18 @@ router.get('/payment/order-items', (req, res) => {
     return
   }
   const db = getDb()
-  const order = db.prepare("SELECT total FROM orders WHERE id = ? AND upi_status = 'paid'").get(orderId) as { total: number } | undefined
-  if (!order) {
+  const order = db.prepare('SELECT total FROM orders WHERE id = ?').get(orderId) as { total: number } | undefined
+  if (!order || !['success', 'cash_on_delivery', 'cash_paid'].includes(paymentStatus(orderId) ?? '')) {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
   // Deliberate projection: only the columns the payment return page renders.
   // unit_price and order total are included so the client can report the
-  // confirmed purchase value to analytics (GA4/Meta) after payment success.
+  // confirmed purchase value to analytics after payment or a cash order.
   const items = orderItemsFor<{
-    product_id: number; quantity: number; unit_price: number; product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null
-  }>(db, [orderId]).map(({ product_id, quantity, unit_price, product_name_en, product_name_ar, variant_name_en, variant_name_ar }) => ({
-    product_id, quantity, unit_price, name_en: product_name_en, name_ar: product_name_ar, variant_name_en, variant_name_ar,
+    product_id: number; product_sku: string; quantity: number; unit_price: number; product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null
+  }>(db, [orderId]).map(({ product_id, product_sku, quantity, unit_price, product_name_en, product_name_ar, variant_name_en, variant_name_ar }) => ({
+    product_id, sku: product_sku, quantity, unit_price, name_en: product_name_en, name_ar: product_name_ar, variant_name_en, variant_name_ar,
   }))
   res.json({ ok: true, data: { order_id: orderId, total: order.total, items } })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { Seo } from '../components/Seo'
@@ -7,9 +7,9 @@ import { InvoiceButtons } from '../components/InvoiceButtons'
 import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
-import { getPaymentStatus, getPaymentOrderItems } from '../lib/api/checkout'
-import { metaPixel } from '../lib/metaPixel'
-import { ga4 } from '../lib/ga4'
+import { getPaymentStatus } from '../lib/api/checkout'
+import { getConsent, subscribeConsent } from '../lib/consent'
+import { events, firstTime } from '../lib/events'
 
 export function PaymentReturn() {
   const [params] = useSearchParams()
@@ -23,6 +23,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
   const [popupDismissed, setPopupDismissed] = useState(false)
   const navigate = useNavigate()
   const { clearCart } = useCart()
+  const consent = useSyncExternalStore(subscribeConsent, getConsent)
 
   const initialStatus = params.get('status') || ''
   const orderId = params.get('order_id') || ''
@@ -65,39 +66,15 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
   }, [status, orderId, sig])
 
   useEffect(() => {
-    if (status !== 'success' || !orderId) return
-    // uPayments has confirmed the payment server-side (return callback
-    // verification or webhook → upi_status='paid') before we get here, so this
-    // is the authoritative moment to report the purchase — not a button click.
-    const key = `purchase:${orderId}`
-    try {
-      if (localStorage.getItem(key)) return
-      localStorage.setItem(key, '1')
-    } catch { /* Storage is optional in private browsing. */ }
-    clearCart()
-    getPaymentOrderItems(orderId, sig)
-      .then((order) => {
-        const ga4Items = order.items.map((item) => ({
-          item_id: String(item.product_id),
-          item_name: item.name_en,
-          price: item.unit_price,
-          quantity: item.quantity,
-          ...(item.variant_name_en ? { item_variant: item.variant_name_en } : {}),
-        }))
-        const value = order.total != null
-          ? order.total
-          : ga4Items.length > 0
-            ? ga4Items.reduce((sum, i) => sum + i.price * (i.quantity ?? 1), 0)
-            : undefined
-        ga4.purchase(orderId, value, ga4Items)
-        metaPixel.purchase(value ?? 0, orderId)
-      })
-      .catch(() => {
-        // Order details unavailable — still report the conversion with what we know.
-        ga4.purchase(orderId, undefined, [])
-        metaPixel.purchase(0, orderId)
-      })
-  }, [status, orderId, sig, clearCart])
+    // The server confirmed the payment before returning success.
+    if (status === 'success' && orderId && firstTime(`cart-cleared:${orderId}`)) clearCart()
+  }, [status, orderId, clearCart])
+
+  // The server confirmed the order, so report it here rather than on a click.
+  // A shopper who accepts on this page still counts this order.
+  useEffect(() => {
+    if (consent === 'accepted' && orderId && sig && ['success', 'cash_on_delivery', 'cash_paid'].includes(status)) events.purchase(orderId, sig)
+  }, [consent, status, orderId, sig])
 
   useEffect(() => {
     if (!popupDismissed) return

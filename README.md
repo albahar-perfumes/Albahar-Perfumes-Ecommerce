@@ -23,7 +23,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Payments         | uPayments (KNET, Visa, Mastercard, Apple Pay, Google Pay)      |
 | Delivery         | Armada Delivery API v2                                         |
 | Notifications    | WhatsApp via Kapso (WhatsApp Cloud API), retries               |
-| Analytics        | GA4, Microsoft Clarity, Meta Pixel (injected at build)         |
+| Analytics        | GA4 with web-vitals, Google Ads, Clarity, Meta and TikTok Pixel, loaded after cookie consent |
 | Geocoding        | OpenStreetMap Nominatim (address autocomplete, proxied + cached) |
 | CDN / Security   | Cloudflare (proxy, DDoS, SSL)                                  |
 | Error Tracking   | Sentry (client + server)                                       |
@@ -176,7 +176,7 @@ The database is created automatically on first run at `data/store.db`. Migration
 
 Copy `.env.example` to `.env` and fill in all values before running.
 
-`.env.example` covers the core auth, payment, delivery and WhatsApp keys only. The observability and analytics keys below (`SENTRY_DSN`, `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `RESEND_API_KEY`, `ELASTICSEARCH_URL`, `VITE_GA4_ID`, `VITE_CLARITY_ID`, `VITE_META_PIXEL_ID`) are not in the template — add them by hand. Everything with a documented default is optional.
+`.env.example` covers the core auth, payment, delivery and WhatsApp keys only. The observability and analytics keys below (`SENTRY_DSN`, `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `RESEND_API_KEY`, `ELASTICSEARCH_URL`, `VITE_GA4_ID`, `VITE_GOOGLE_ADS_ID`, `VITE_CLARITY_ID`, `VITE_META_PIXEL_ID`, `VITE_TIKTOK_PIXEL_ID`) are not in the template — add them by hand. Everything with a documented default is optional.
 
 Docker excludes `.env` from the image. Set runtime variables under `services.app.environment` and build arguments under `build.args` in `docker-compose.yml`. The container uses `/app/data/store.db`. Docker builds use `SENTRY_DSN` for the client's Sentry DSN.
 
@@ -212,9 +212,11 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `SENTRY_AUTH_TOKEN`         | Optional — Sentry auth token for uploading sourcemaps at build time                         |
 | `ELASTICSEARCH_URL`         | Elasticsearch endpoint — set automatically by docker-compose in production (`http://elasticsearch:9200`); leave unset in dev to use FTS5 only |
 | `RESEND_API_KEY`            | Resend API key for password resets and invoice links. Email is disabled if unset.           |
-| `VITE_GA4_ID`               | Google Analytics 4 measurement ID (injected at build)                                       |
-| `VITE_CLARITY_ID`           | Microsoft Clarity project ID (injected at build)                                            |
-| `VITE_META_PIXEL_ID`        | Meta (Facebook) Pixel ID (injected at build)                                                |
+| `VITE_GA4_ID`               | Google Analytics 4 measurement ID, also used for page speed reports. Build-time; loads after cookie consent. |
+| `VITE_GOOGLE_ADS_ID`        | Google Ads tag ID (`AW-...`). Build-time; loads after cookie consent.                        |
+| `VITE_CLARITY_ID`           | Microsoft Clarity project ID. Build-time; loads after cookie consent.                        |
+| `VITE_META_PIXEL_ID`        | Meta (Facebook) Pixel ID. Build-time; loads after cookie consent.                            |
+| `VITE_TIKTOK_PIXEL_ID`      | TikTok Pixel ID. Build-time; loads after cookie consent.                                     |
 | `VITE_SITE_URL`             | Canonical site URL for SEO tags; default `https://albaharperfumes.com`                      |
 | `VITE_API_BASE`             | API base path for the client; default `/api`                                                |
 | `PORT`                      | Server listen port; default `3001`                                                          |

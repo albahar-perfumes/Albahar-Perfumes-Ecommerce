@@ -660,6 +660,7 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   ] } }))
   await page.route('**/api/reviews?*', route => route.fulfill({ json: { ok: true, data: [{ id: 1, user_name_en: 'Guest', created_at: '2026-01-01', comment: 'Nice scent', rating: 5 }] } }))
   await page.goto('/products/test-oud')
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
   await expect(page.getByText('Nice scent')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

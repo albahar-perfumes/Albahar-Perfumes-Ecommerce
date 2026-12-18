@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { getTokenFromStorage } from '../lib/api/core'
 import { ga4, type Ga4Item } from '../lib/ga4'
+import { chooseConsent } from '../lib/consent'
 
 describe('getTokenFromStorage', () => {
   beforeEach(() => { localStorage.clear() })
@@ -29,6 +30,7 @@ describe('ga4', () => {
 
   beforeEach(() => {
     gtag = vi.fn()
+    chooseConsent('accepted')
     vi.stubGlobal('window', { gtag })
   })
 

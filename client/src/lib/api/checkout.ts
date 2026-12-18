@@ -45,7 +45,7 @@ export function createReview(data: { product_id: number; rating: number; comment
 
 export function getPaymentOrderItems(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
-  return fetchApi<{ order_id: number; total: number | null; items: { product_id: number; quantity: number; unit_price: number; name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null }[] }>(`/payment/order-items?${params}`)
+  return fetchApi<{ order_id: number; total: number | null; items: { product_id: number; sku: string; quantity: number; unit_price: number; name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null }[] }>(`/payment/order-items?${params}`)
 }
 
 export function createGuestReview(data: { order_id: string; sig: string; product_id: number; rating: number; comment?: string }) {

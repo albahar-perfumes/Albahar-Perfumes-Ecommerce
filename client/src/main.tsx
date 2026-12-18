@@ -9,6 +9,7 @@ import * as Sentry from '@sentry/react'
 import './index.css'
 import App from './App'
 import { captureOrderSource } from './lib/orderSource'
+import { initializeTracking } from './lib/trackers'
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
 if (SENTRY_DSN) {
@@ -51,6 +52,7 @@ i18n.load('en', enMessages)
 // The initial HTML already resolved the saved preference and page language.
 i18n.activate(document.documentElement.lang === 'en' ? 'en' : 'ar')
 
+initializeTracking()
 const root = document.getElementById('root')!
 
 createRoot(root).render(

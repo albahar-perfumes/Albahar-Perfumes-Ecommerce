@@ -141,8 +141,27 @@
 
 html {
   color-scheme: light;
+  scroll-padding-bottom: var(--consent-height, 0px);
   /* Reserve the scrollbar gutter so late content doesn't reflow the page by 1-15px. */
   scrollbar-gutter: stable;
+}
+
+/* Extra scroll reach for the last link without changing the footer's layout. */
+.store-footer::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  height: var(--consent-height, 0px);
+  pointer-events: none;
+}
+
+@media (width < 48rem) {
+  .cookie-strip { padding-bottom: env(safe-area-inset-bottom); }
+  .mobile-purchase { bottom: var(--consent-height, 0px); }
+  .store-float { bottom: calc(var(--consent-height, 0px) + 1.5rem); }
+  body:has(.mobile-purchase) .store-float { bottom: calc(var(--consent-height, 0px) + 9rem); }
+  body:has(.mobile-purchase) .store-footer::after { height: calc(var(--consent-height, 0px) + 9rem); }
 }
 
 .dark {
