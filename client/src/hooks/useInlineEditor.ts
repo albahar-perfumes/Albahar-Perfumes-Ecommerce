@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
+// A disabled fieldset drops keyboard focus while the write is pending.
+export function useFailedSaveFocus(failed: boolean) {
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (failed && document.activeElement === document.body) field.current?.focus()
+  }, [failed])
+  return field
+}
+
 // The list is replaced while it reloads. Restore focus by record, not by DOM node.
 export function useInlineEditor<T extends { id: number }>(loading: boolean) {
   const [editor, setEditor] = useState<T | 'new' | null>(null)

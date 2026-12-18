@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PricingState } from '../../components/PageState'
 import type { Coupon, Partner } from '../../lib/types'
 import { useAdminFetch, useAdminPage } from '../../hooks/useAdminFetch'
-import { useInlineEditor } from '../../hooks/useInlineEditor'
+import { useFailedSaveFocus, useInlineEditor } from '../../hooks/useInlineEditor'
 import { fetchApi } from '../../lib/api/core'
 import { AdminPagination } from '../../components/AdminPagination'
 import { Seo } from '../../components/Seo'
@@ -24,6 +24,7 @@ export default function AdminCoupons() {
   const [deleting, setDeleting] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
+  const codeInput = useFailedSaveFocus(!!failure && !busy)
   const code = editor === 'new' ? null : editor
   const title = i18n.t('Discount codes')
   const failureMessage = failure === 'DUPLICATE_CODE' ? i18n.t('This discount code already exists.')
@@ -61,8 +62,8 @@ export default function AdminCoupons() {
     {editor && <form onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)) }}>
       {partners.error && <p role="alert">{i18n.t('Load failed')} <button type="button" className="min-h-11 min-w-11 underline" onClick={partners.reload}>{i18n.t('Retry')}</button></p>}
       {partners.data && <fieldset disabled={busy} className="min-w-0 mb-6 space-y-4 border-b border-border pb-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label>{i18n.t('Discount code')}<Input autoFocus required name="code" maxLength={60} defaultValue={code?.code} /></label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label>{i18n.t('Discount code')}<Input ref={codeInput} autoFocus required name="code" maxLength={60} defaultValue={code?.code} /></label>
           <label>{i18n.t('Type')}<select name="type" defaultValue={code?.type} className="block w-full min-h-11 border border-border rounded-sm px-3 bg-bg">
             <option value="percentage">{i18n.t('Percentage')}</option><option value="fixed">{i18n.t('Fixed (KWD)')}</option>
           </select></label>
@@ -75,7 +76,7 @@ export default function AdminCoupons() {
             {partners.data.filter(p => p.active || code?.partner_id === p.id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&_label]:min-w-0 [&_input]:min-w-0 [&_input]:max-w-full">
           <label>{i18n.t('Starts in Kuwait')}<Input name="starts_at" type="datetime-local" defaultValue={kuwaitInput(code?.starts_at ?? null)} /></label>
           <label>{i18n.t('Ends in Kuwait')}<Input name="expires_at" type="datetime-local" defaultValue={kuwaitInput(code?.expires_at ?? null)} /></label>
         </div>
@@ -86,7 +87,7 @@ export default function AdminCoupons() {
     {failure && <p role="alert" className="text-destructive mb-3">{failureMessage}</p>}
     <PricingState loading={loading} error={error} empty={!data.length}>
       {data.map(c => <div key={c.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border py-3">
-        <div className="flex-1 min-w-48">
+        <div className="flex-1 min-w-[min(12rem,100%)]">
           <bdi className="font-semibold">{c.code}</bdi> · <bdi>{c.type === 'percentage' ? `${c.value}%` : formatKWD(c.value)}</bdi> · {c.active ? i18n.t('Active') : i18n.t('Inactive')}
           {c.partner_id && <p>{i18n.t('Partner')}: <bdi>{partners.data?.find(p => p.id === c.partner_id)?.name}</bdi></p>}
           <p className="text-sm text-ink-muted">{i18n.t('Used')}: {c.used_count}{c.usage_limit && ` / ${c.usage_limit}`} · {i18n.t('Min Order')}: <bdi>{formatKWD(c.min_order)}</bdi></p>

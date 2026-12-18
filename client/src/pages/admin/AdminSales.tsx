@@ -5,6 +5,7 @@ import { Input } from '../../components/Input'
 import { PricingState } from '../../components/PageState'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { useFailedSaveFocus } from '../../hooks/useInlineEditor'
 import { getCategories } from '../../lib/api/products'
 import { fetchApi } from '../../lib/api/core'
 import { kuwaitTime, utcTime } from '../../lib/kuwaitTime'
@@ -32,6 +33,7 @@ export default function AdminSales() {
   const [end, setEnd] = useState('')
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState(false)
+  const nameInput = useFailedSaveFocus(failure && !saving)
   const statuses = { running: i18n.t('Running'), upcoming: i18n.t('Upcoming'), ended: i18n.t('Ended'), paused: i18n.t('Paused') }
   const options = data?.products.filter((p,i,all) => (!category || p.category_id === Number(category)) &&
     (fixed || i === 0 || all[i-1].product_id !== p.product_id)) ?? []
@@ -64,14 +66,14 @@ export default function AdminSales() {
         starts_at: utcTime(start)!, ends_at: utcTime(end), targets: selected.map(p => ({ product_id: p.product_id, variant_id: fixed ? p.variant_id ?? undefined : undefined })) })
     }}>
       <fieldset disabled={saving} className="min-w-0 space-y-4 border-b border-border pb-5 mb-4">
-        <div className="grid sm:grid-cols-3 gap-3">
-          <label>{i18n.t('Name')}<Input name="name" required maxLength={120} /></label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label>{i18n.t('Name')}<Input ref={nameInput} name="name" required maxLength={120} /></label>
           <label>{i18n.t('Type')}<select className="block w-full min-h-11 bg-bg rounded-sm border border-border px-3" value={fixed ? 'fixed' : 'percentage'} onChange={e => { setFixed(e.target.value === 'fixed'); setSelected([]) }}>
             <option value="percentage">{i18n.t('Percentage')}</option><option value="fixed">{i18n.t('Fixed (KWD)')}</option>
           </select></label>
           <label>{i18n.t('Value')}<Input required name="value" type="number" min="0.001" step="0.001" max={fixed ? 1000000 : 100} /></label>
         </div>
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 [&_label]:min-w-0 [&_input]:min-w-0 [&_input]:max-w-full">
           <label>{i18n.t('Starts in Kuwait')}<Input required type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></label>
           <label>{i18n.t('Ends in Kuwait')}<Input required type="datetime-local" value={end} min={start} onChange={e => setEnd(e.target.value)} /></label>
         </div>
