@@ -26,6 +26,9 @@ export default function AdminCoupons() {
   const [failure, setFailure] = useState('')
   const code = editor === 'new' ? null : editor
   const title = i18n.t('Discount codes')
+  const failureMessage = failure === 'DUPLICATE_CODE' ? i18n.t('This discount code already exists.')
+    : failure === 'CODE_IN_USE' ? i18n.t('Orders use this discount code. Deactivate it instead.')
+    : i18n.t('Could not save. Check the details and try again.')
 
   async function write(action: () => Promise<unknown>) {
     setBusy(true); setFailure('')
@@ -33,10 +36,7 @@ export default function AdminCoupons() {
       await action()
       close(); reload()
     } catch (e) {
-      const message = e instanceof Error ? e.message : ''
-      setFailure(message === 'DUPLICATE_CODE' ? i18n.t('This discount code already exists.')
-        : message === 'CODE_IN_USE' ? i18n.t('Orders use this discount code. Deactivate it instead.')
-        : i18n.t('Could not save. Check the details and try again.'))
+      setFailure(e instanceof Error && e.message ? e.message : 'SAVE_FAILED')
     } finally { setBusy(false) }
   }
 
@@ -83,7 +83,7 @@ export default function AdminCoupons() {
         <Button>{i18n.t('Save discount code')}</Button>
       </fieldset>}
     </form>}
-    {failure && <p role="alert" className="text-destructive mb-3">{failure}</p>}
+    {failure && <p role="alert" className="text-destructive mb-3">{failureMessage}</p>}
     <PricingState loading={loading} error={error} empty={!data.length}>
       {data.map(c => <div key={c.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border py-3">
         <div className="flex-1 min-w-48">
