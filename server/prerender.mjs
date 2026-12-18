@@ -245,7 +245,7 @@ function main() {
     const products = db.prepare(
       `SELECT * FROM (SELECT id, sku, name_ar, name_en, description_ar, description_en, price,
         COALESCE((SELECT SUM(stock) FROM product_variants WHERE product_id = products.id), products.stock) AS stock,
-        images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, compare_at_price
+        images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en
        FROM products) WHERE stock > 0`
     ).all()
 

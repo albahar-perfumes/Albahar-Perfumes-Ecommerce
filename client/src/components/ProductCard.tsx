@@ -3,7 +3,7 @@ import { memo } from 'react'
 import type { Product } from '../lib/types'
 import { useLocale } from '../contexts/LocaleContext'
 import { ProductImage } from './ProductImage'
-import { formatKWD } from '../lib/pricing'
+import { Price } from './Price'
 
 interface ProductCardProps {
   product: Product
@@ -23,7 +23,7 @@ export const ProductCard = memo(function ProductCard({ product, priority, headin
       </div>
       {/* Fixed 2-line name block keeps card heights consistent (and matches the loading skeleton). */}
       <Heading className="font-medium text-sm sm:text-base line-clamp-2 mb-1 leading-snug min-h-[max(40px,2lh)] sm:min-h-[max(44px,2lh)]">{locale === 'ar' ? product.name_ar : product.name_en}</Heading>
-      <p className="text-primary-text font-bold text-sm sm:text-base">{formatKWD(product.price)}</p>
+      <p className="text-primary-text font-bold text-sm sm:text-base"><Price item={product} /></p>
     </Link>
   )
 })

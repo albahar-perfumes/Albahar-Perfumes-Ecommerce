@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cartTotal, formatKWD, itemPrice } from '../lib/pricing'
+import { cartTotal, formatKWD, itemPrice, displayPrices } from '../lib/pricing'
 import { formatAddress } from '../lib/formatAddress'
 import { parseImages } from '../lib/parseImages'
 import type { CartItem, Product, Variant } from '../lib/types'
@@ -9,7 +9,7 @@ const product: Product = {
   description_ar: '', description_en: '',
   price: 2500, stock: 10, images: '[]', featured: 0,
   tags: null, concentration: null, volume: null,
-  category_id: null, compare_at_price: null,
+  category_id: null, list_price: null,
   slug: 'test', origin: null,
   wholesale_price: null,
   meta_title_ar: null, meta_title_en: null,
@@ -19,6 +19,11 @@ const variant = (price: number | null): Variant => ({ id: 1, product_id: 1, name
 const line = (v: Variant | null, quantity = 1): CartItem => ({ product, variant: v, quantity })
 
 describe('cart pricing', () => {
+  it('strikes through only a higher original price and multiplies both amounts for checkout', () => {
+    expect(displayPrices({ price: 9, list_price: 12 }, 2)).toEqual({ current: '18.000 KWD', original: '24.000 KWD' })
+    expect(displayPrices({ price: 9, list_price: 9 }).original).toBeNull()
+    expect(displayPrices({ price: 9 }).original).toBeNull()
+  })
   it('bills the variant price, falling back to the product price when the variant has none', () => {
     expect(itemPrice(line(variant(2000)))).toBe(2000)
     expect(itemPrice(line(variant(null)))).toBe(2500)

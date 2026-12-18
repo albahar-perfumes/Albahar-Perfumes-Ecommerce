@@ -4,8 +4,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { fetchApi } from '../lib/api/core'
 import { i18n } from '@lingui/core'
 import type { Product } from '../lib/types'
+import { Price } from './Price'
 
-type Suggestion = Pick<Product, 'name_ar' | 'name_en' | 'slug' | 'price'> & { image: string | null }
+type Suggestion = Pick<Product, 'name_ar' | 'name_en' | 'slug' | 'price' | 'list_price'> & { image: string | null }
 
 interface SearchSuggestionsDropdownProps {
   query: string
@@ -104,7 +105,7 @@ function Suggestions({ query, locale, onSelect, anchorRef }: SearchSuggestionsDr
             <span className="block truncate" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
               {locale === 'ar' ? s.name_ar : s.name_en}
             </span>
-            <span className="text-ink-dim text-xs">{s.price.toFixed(3)} KWD</span>
+            <span className="text-ink-dim text-xs"><Price item={s} /></span>
           </div>
           </Link>
         </li>

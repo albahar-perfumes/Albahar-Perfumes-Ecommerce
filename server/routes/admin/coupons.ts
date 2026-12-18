@@ -1,81 +1,69 @@
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
+import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
+import { auditPricing } from '../../lib/audit.js'
 
 const router = Router()
 const manageSales = requirePermission('manage_sales_and_discount_codes')
+const date = z.union([z.iso.datetime({ offset: true }), z.iso.date()]).transform(v => new Date(v).toISOString()).nullish()
+const flag = z.union([z.literal(0), z.literal(1), z.boolean()]).transform(Number)
+const schema = z.object({
+  code: z.string().trim().min(1).max(60).toUpperCase(), type: z.enum(['percentage', 'fixed']),
+  value: z.number().min(0.001).max(1e6), min_order: z.number().nonnegative().max(1e6).default(0),
+  active: flag.default(1), usage_limit: z.int().positive().nullish(), per_customer_limit: z.int().positive().nullish(),
+  applies_to_sale_items: flag.default(0), starts_at: date, expires_at: date,
+  partner_id: z.int().positive().nullish(),
+}).refine(c => (c.type === 'fixed' || c.value <= 100) && (!c.starts_at || !c.expires_at || c.starts_at < c.expires_at))
 
 router.get('/coupons', manageSales, (req, res) => {
   const db = getDb()
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
   const coupons = db.prepare('SELECT * FROM coupons ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?').all(limit, (page - 1) * limit)
-  const countRow = db.prepare('SELECT COUNT(*) as total FROM coupons').get() as { total: number }
-  res.json({ ok: true, data: coupons, total: countRow.total, page, limit })
+  const total = db.prepare('SELECT count(*) FROM coupons').pluck().get()
+  res.json({ ok: true, data: coupons, total, page, limit })
 })
 
-router.post('/coupons', manageSales, (req, res) => {
+const save: RequestHandler = (req, res) => {
   const db = getDb()
-  const { code, type, value, min_order, usage_limit, expires_at } = req.body
-  if (!code || !type || value == null) {
-    res.status(400).json({ ok: false, error: 'code, type, value required' })
-    return
+  const editing = req.method === 'PATCH'
+  const read = db.prepare('SELECT * FROM coupons WHERE id=?')
+  const existing = editing ? read.get(Number(req.params.id)) : null
+  if (editing && !existing) return void res.status(404).json({ ok: false, error: 'COUPON_NOT_FOUND' })
+  const parsed = schema.safeParse({ ...(existing ?? {}), ...req.body })
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_CODE' })
+  const c = parsed.data
+  if (c.partner_id && !db.prepare('SELECT 1 FROM partners WHERE id=? AND (active=1 OR id=(SELECT partner_id FROM coupons WHERE id=?))')
+    .get(c.partner_id, editing ? Number(req.params.id) : null)) return void res.status(400).json({ ok: false, error: 'INVALID_PARTNER' })
+  const values = [c.code, c.type, c.value, c.min_order, c.active, c.usage_limit ?? null, c.per_customer_limit ?? null,
+    c.applies_to_sale_items, c.starts_at ?? null, c.expires_at ?? null, c.partner_id ?? null]
+  if (db.prepare('SELECT 1 FROM coupons WHERE code=? AND id<>?').get(c.code, editing ? Number(req.params.id) : 0)) {
+    return void res.status(409).json({ ok: false, error: 'DUPLICATE_CODE' })
   }
-  if (!['percentage', 'fixed'].includes(type)) {
-    res.status(400).json({ ok: false, error: "type must be 'percentage' or 'fixed'" })
-    return
-  }
-  try {
-    const result = db.prepare(`INSERT INTO coupons (code, type, value, min_order, usage_limit, expires_at)
-      VALUES (?, ?, ?, ?, ?, ?)`).run(
-      code.toUpperCase(), type, Number(value), Number(min_order || 0),
-      usage_limit ? Number(usage_limit) : null, expires_at || null,
-    )
-    const coupon = db.prepare('SELECT * FROM coupons WHERE id = ?').get(result.lastInsertRowid)
-    res.status(201).json({ ok: true, data: coupon })
-  } catch (err: unknown) {
-    console.error('Failed to create coupon:', err)
-    res.status(400).json({ ok: false, error: 'Failed to create coupon. Check for duplicate code or invalid data.' })
-  }
-})
-
-router.patch('/coupons/:id', manageSales, (req, res) => {
-  const db = getDb()
-  const existing = db.prepare('SELECT * FROM coupons WHERE id = ?').get(Number(req.params.id))
-  if (!existing) {
-    res.status(404).json({ ok: false, error: 'Coupon not found' })
-    return
-  }
-  const { active, code, type, value, min_order, usage_limit, expires_at } = req.body
-  const fields: string[] = []
-  const params: unknown[] = []
-  if (active !== undefined) { fields.push('active = ?'); params.push(active ? 1 : 0) }
-  if (code !== undefined) { fields.push('code = ?'); params.push(code.toUpperCase()) }
-  if (type !== undefined) { fields.push('type = ?'); params.push(type) }
-  if (value !== undefined) { fields.push('value = ?'); params.push(Number(value)) }
-  if (min_order !== undefined) { fields.push('min_order = ?'); params.push(Number(min_order)) }
-  if (usage_limit !== undefined) { fields.push('usage_limit = ?'); params.push(usage_limit ? Number(usage_limit) : null) }
-  if (expires_at !== undefined) { fields.push('expires_at = ?'); params.push(expires_at || null) }
-  if (fields.length === 0) { res.status(400).json({ ok: false, error: 'No fields to update' }); return }
-  params.push(Number(req.params.id))
-  db.prepare(`UPDATE coupons SET ${fields.join(', ')} WHERE id = ?`).run(...params)
-  const coupon = db.prepare('SELECT * FROM coupons WHERE id = ?').get(Number(req.params.id))
-  res.json({ ok: true, data: coupon })
-})
+  const id = db.transaction(() => {
+    const id = editing ? Number(req.params.id) : Number(db.prepare(`INSERT INTO coupons
+      (code,type,value,min_order,active,usage_limit,per_customer_limit,applies_to_sale_items,starts_at,expires_at,partner_id)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(...values).lastInsertRowid)
+    if (editing) db.prepare(`UPDATE coupons SET code=?,type=?,value=?,min_order=?,active=?,usage_limit=?,
+      per_customer_limit=?,applies_to_sale_items=?,starts_at=?,expires_at=?,partner_id=? WHERE id=?`).run(...values, id)
+    auditPricing(req.user!.id, 'discount_code', id, editing ? 'update' : 'create', c)
+    return id
+  })()
+  res.status(editing ? 200 : 201).json({ ok: true, data: read.get(id) })
+}
+router.post('/coupons', manageSales, save)
+router.patch('/coupons/:id', manageSales, save)
 
 router.delete('/coupons/:id', manageSales, (req, res) => {
   const db = getDb()
-  const existing = db.prepare('SELECT * FROM coupons WHERE id = ?').get(Number(req.params.id))
-  if (!existing) {
-    res.status(404).json({ ok: false, error: 'Coupon not found' })
-    return
-  }
-  if (db.prepare('SELECT 1 FROM orders WHERE coupon_id = ? LIMIT 1').get(Number(req.params.id))) {
-    res.status(409).json({ ok: false, error: 'This coupon has order history. Deactivate it instead.' })
-    return
-  }
-  db.prepare('DELETE FROM coupons WHERE id = ?').run(Number(req.params.id))
-  res.json({ ok: true, data: null })
+  const id = Number(req.params.id)
+  if (db.prepare('SELECT 1 FROM orders WHERE coupon_id=?').get(id)) return void res.status(409).json({ ok: false, error: 'CODE_IN_USE' })
+  const deleted = db.transaction(() => {
+    if (!db.prepare('DELETE FROM coupons WHERE id=?').run(id).changes) return false
+    auditPricing(req.user!.id, 'discount_code', id, 'delete')
+    return true
+  })()
+  res.status(deleted ? 200 : 404).json({ ok: deleted, data: null })
 })
-
 export default router

@@ -59,6 +59,7 @@ describe('admin', () => {
     assert.equal((await orders()).status, 200)
     app.db.prepare("UPDATE users SET role='customer' WHERE id = ?").run(staff.userId)
     assert.equal((await orders()).status, 403)
+    app.db.prepare("UPDATE users SET role='staff' WHERE id = ?").run(staff.userId)
   })
 
   it('separates packing from cancellation, refunds and payment recording', async () => {
@@ -110,7 +111,7 @@ describe('admin', () => {
     const result = await app.fetch('/api/admin/orders/draft/options', { headers })
     assert.equal(result.status, 200)
     const { data } = await result.json() as { data: { users: unknown[]; products: { id: number }[]; variants: { product_id: number }[] } }
-    assert.deepStrictEqual(data.users, [{ id: customerId, email: 'customer@test.com', name_en: 'Test Customer' }])
+    assert.deepStrictEqual(data.users, [{ id: customerId, email: 'customer@test.com', name_en: 'Test Customer', name_ar: 'عميل', is_wholesale: 1 }])
     assert.ok(data.products.some(product => product.id === 1))
     assert.equal(data.variants.filter(variant => variant.product_id === 1).length, 2)
     const body = JSON.stringify({ user_id: 2, items: [{ product_id: 2, quantity: 1 }] })
@@ -149,9 +150,7 @@ describe('admin', () => {
     assert.strictEqual(ok.status, 200, 'products without variants still accept stock writes')
   })
 
-  it('bills draft orders at the variant retail price and decrements variant stock only', async () => {
-    // Variant prices are fixed retail prices: even with a wholesale price on
-    // the product, a variant line bills the variant price.
+  it('defaults manual orders to retail and decrements variant stock only', async () => {
     app.db.prepare('UPDATE products SET wholesale_price = 1800 WHERE id = 1').run()
     const res = await adminFetch('/api/admin/orders/draft', {
       method: 'POST',
@@ -168,11 +167,11 @@ describe('admin', () => {
     assert.strictEqual(product.stock, 10, 'product stock should not change for variant items')
   })
 
-  it('bills draft orders at the wholesale price when one is set', async () => {
+  it('bills an explicitly wholesale manual order at the product wholesale price', async () => {
     app.db.prepare('UPDATE products SET wholesale_price = 1200 WHERE id = 2').run()
     const res = await adminFetch('/api/admin/orders/draft', {
       method: 'POST',
-      body: JSON.stringify({ user_id: customerId, items: [{ product_id: 2, quantity: 1 }] }),
+      body: JSON.stringify({ user_id: customerId, price_type: 'wholesale', items: [{ product_id: 2, quantity: 1 }] }),
     })
     assert.strictEqual(res.status, 201)
     const json = await res.json() as any

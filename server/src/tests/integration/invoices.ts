@@ -171,12 +171,16 @@ describe('order invoices', () => {
   })
 
   it('keeps the sale and code at purchase and subtracts only completed refunds', async () => {
-    app.db.exec('UPDATE products SET price=1500, compare_at_price=1800 WHERE id=2')
+    app.db.exec(`UPDATE products SET price=1800 WHERE id=2;
+      UPDATE coupons SET applies_to_sale_items=1 WHERE id=1;
+      INSERT INTO sales(name,type,value,starts_at) VALUES ('Winter','fixed',300,'2020-01-01T00:00:00.000Z');
+      INSERT INTO sale_targets(sale_id,product_id) VALUES (last_insert_rowid(),2)`)
     const placed = await app.fetch('/api/orders', { ...as(customer, 'POST'), body: JSON.stringify({
       items: [{ product_id: 2, quantity: 1 }], coupon_code: 'PERCENT10',
     }) })
     const { data: { id } } = await placed.json() as { data: { id: number } }
-    app.db.exec(`UPDATE products SET price=900, compare_at_price=NULL WHERE id=2;
+    app.db.exec(`UPDATE products SET price=900 WHERE id=2;
+      UPDATE sales SET active=0;
       UPDATE coupons SET code='CHANGED' WHERE id=1;
       UPDATE orders SET payment_status='paid' WHERE id=${id};
       INSERT INTO refund_audit(order_id,admin_id,amount,state) VALUES (${id},2,50.125,'completed'),(${id},2,2,'pending'),(${id},2,5,'rejected')`)

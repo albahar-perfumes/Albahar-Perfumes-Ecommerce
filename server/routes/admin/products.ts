@@ -168,10 +168,10 @@ function validateVariantInput(body: Record<string, unknown>, { partial = false }
   if (!partial || body.name_ar !== undefined) {
     if (typeof body.name_ar !== 'string' || !body.name_ar.trim()) return 'name_ar required'
   }
-  return validateAmounts({ price: body.price ?? undefined, stock: body.stock })
+  return validateAmounts({ price: body.price ?? undefined, wholesale_price: body.wholesale_price, stock: body.stock })
 }
 
-router.post('/products/:id/variants', editProducts, (req, res) => {
+router.post('/products/:id/variants', editProducts, checkPrices, (req, res) => {
   const db = getDb()
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!product) {
@@ -189,8 +189,8 @@ router.post('/products/:id/variants', editProducts, (req, res) => {
     return
   }
   try {
-    const result = db.prepare('INSERT INTO product_variants (product_id, name_ar, name_en, price, stock, sku) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(product.id, name_ar, name_en, price ?? null, stock ?? 0, sku.trim())
+    const result = db.prepare('INSERT INTO product_variants (product_id, name_ar, name_en, price, stock, sku, wholesale_price) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(product.id, name_ar, name_en, price ?? null, stock ?? 0, sku.trim(), req.body.wholesale_price ?? null)
     // Keep the sitemap's lastmod honest when variant stock/price changes.
     db.prepare("UPDATE products SET updated_at = datetime('now') WHERE id = ?").run(product.id)
     logAdminAction((req.user!).id, 'variant_create', 'product_variant', Number(result.lastInsertRowid))
@@ -205,7 +205,7 @@ router.post('/products/:id/variants', editProducts, (req, res) => {
   }
 })
 
-router.put('/variants/:id', editProducts, (req, res) => {
+router.put('/variants/:id', editFields, checkPrices, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM product_variants WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!existing) {
@@ -217,7 +217,7 @@ router.put('/variants/:id', editProducts, (req, res) => {
     res.status(400).json({ ok: false, error: invalid })
     return
   }
-  const fields = ['name_ar', 'name_en', 'price', 'stock'].filter((f) => (req.body as Record<string, unknown>)[f] !== undefined)
+  const fields = ['name_ar', 'name_en', 'price', 'stock', 'wholesale_price'].filter((f) => (req.body as Record<string, unknown>)[f] !== undefined)
   if (fields.length === 0) {
     res.status(400).json({ ok: false, error: 'No fields to update' })
     return

@@ -1,0 +1,191 @@
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { createFullTestApp, type TestApp } from '../helpers.js'
+import { initializeDb } from '../../../db/index.js'
+
+function request(token: string, body?: object, method = body ? 'POST' : 'GET') {
+  return { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+async function data<T>(response: Promise<Response>): Promise<T> {
+  const r = await response
+  const body = await r.json() as { data: T; error?: string }
+  assert.ok(r.ok, `${r.status} ${body.error}`)
+  return body.data
+}
+
+const running = { name: 'Winter', type: 'percentage', value: 20, starts_at: '2020-01-01T00:00:00Z', ends_at: '2090-01-01T00:00:00Z', targets: [{ product_id: 1 }] }
+const small = { product_id: 1, variant_id: 1, quantity: 1 }
+type Price = { price: number; list_price: number | null }
+
+describe('Manual order pricing', () => {
+  let app: TestApp
+  before(async () => { app = await createFullTestApp() })
+  after(() => { app.server.close() })
+  it('protects wholesale edits, remembers the customer choice and resolves each size independently', async () => {
+    const staff = await app.loginAs('staff', ['create_manual_orders', 'edit_products_and_stock'])
+    const editor = await app.loginAs('staff', ['edit_wholesale_prices'])
+    const edit = (token: string, path: string, body: object) => app.fetch(`/api/admin/${path}`, request(token, body, 'PUT'))
+    const variant = { wholesale_price: 6.125 }
+    assert.equal((await edit(staff.token, 'variants/1', variant)).status, 403)
+    assert.equal((await edit(editor.token, 'variants/1', { ...variant, stock: 99 })).status, 403)
+    await data(edit(editor.token, 'variants/1', variant))
+    await data(edit(editor.token, 'products/1', { wholesale_price: 10 }))
+    const manual = (price_type: string) => data<{ total: number; items: { unit_price: number }[] }>(app.fetch('/api/admin/orders/draft', request(staff.token, {
+      user_id: 1, price_type, items: [small, { ...small, variant_id: 2 }, { product_id: 2, quantity: 1 }],
+    })))
+    const choice = async () => (await data<{ users: { is_wholesale: number }[] }>(app.fetch('/api/admin/orders/draft/options', request(staff.token)))).users[0].is_wholesale
+    assert.equal(await choice(), 0)
+    const wholesale = await manual('wholesale')
+    assert.deepEqual(wholesale.items.map(i => i.unit_price), [6.125, 10, 1500])
+    assert.equal(wholesale.total, 1516.125)
+    assert.equal(await choice(), 1)
+    for (const path of ['products','products/featured','products/1','products/test-oud/variants','search/suggest?q=oud']) {
+      const response = await app.fetch('/api/' + path)
+      assert.equal(response.status, 200)
+      assert.doesNotMatch(await response.text(), /wholesale|6\.125/i, path)
+    }
+    const customer = await app.loginAs('customer')
+    const publicOrder = await data<{ total: number }>(app.fetch('/api/orders', request(customer.token, { price_type: 'wholesale', items: [small] })))
+    assert.equal(publicOrder.total, 2000)
+    assert.equal((await manual('retail')).total, 6500)
+    assert.equal(await choice(), 0)
+  })
+})
+
+describe('Partner report', () => {
+  let app: TestApp
+  before(async () => { app = await createFullTestApp() })
+  after(() => { app.server.close() })
+  it('keeps the original partner per code, excludes cancellations and separates refunded orders by Kuwait date', async () => {
+    const { token } = await app.loginAs('staff', ['manage_sales_and_discount_codes'])
+    const reader = await app.loginAs('staff', ['view_partner_reports', 'view_orders'])
+    const customer = await app.loginAs('customer')
+    const report = '/api/admin/partner-report?from=2026-12-18&to=2026-12-18'
+    assert.equal((await app.fetch(report, request(token))).status, 403)
+    const { id } = await data<{ id: number }>(app.fetch('/api/admin/partners', request(token, { name: 'Noor', phone: '50000000', notes: 'Winter' })))
+    const create = (code: string) => data<{ id: number }>(app.fetch('/api/admin/coupons', request(token, { code, type: 'percentage', value: 10, partner_id: id })))
+    const first = await create('A10')
+    await create('B10')
+    const place = (coupon_code: string) => data<{ id: number }>(app.fetch('/api/orders', request(customer.token, { items: [small], coupon_code })))
+    const order = await place('A10')
+    const cancelled = await place('A10')
+    await data(app.fetch(`/api/orders/${cancelled.id}/cancel`, request(customer.token, {}, 'PATCH')))
+    const refund = await place('B10')
+    const outside = await place('B10')
+    await data(app.fetch(`/api/admin/coupons/${first.id}`, request(token, { partner_id: null, code: 'NEW' }, 'PATCH')))
+    app.db.exec(`UPDATE redemptions SET redeemed_at='2026-12-17 21:00:00';
+      UPDATE redemptions SET redeemed_at='2026-12-18 21:00:00' WHERE order_id=${outside.id};
+      UPDATE orders SET payment_status='refunded' WHERE id=${refund.id}`)
+    const saved = await data<{ partner_name: string; discount_code: string }>(app.fetch(`/api/admin/orders/${order.id}`, request(reader.token)))
+    assert.deepEqual([saved.partner_name, saved.discount_code], ['Noor', 'A10'])
+    const rows = await data<{ partner_name: string; code: string; orders: number; sales: number; discount: number; refunded: number }[]>(app.fetch(report, request(reader.token)))
+    assert.deepEqual(rows.map(r => [r.partner_name, r.code, r.orders, r.sales, r.discount, r.refunded]), [
+      ['Noor', 'A10', 1, 2000, 200, 0], ['Noor', 'B10', 1, 2000, 200, 1],
+    ])
+  })
+})
+
+describe('Discount codes', () => {
+  let app: TestApp
+  let manager: string
+  let customer: string
+  const plain = { product_id: 2, quantity: 1 }
+  const code = { code: 'WINTER', type: 'percentage', value: 10, per_customer_limit: 1, usage_limit: 2 }
+  before(async () => {
+    app = await createFullTestApp()
+    manager = (await app.loginAs('staff', ['manage_sales_and_discount_codes'])).token
+    customer = (await app.loginAs('customer')).token
+  })
+  after(() => { app.server.close() })
+
+  it('enforces dates, skips sale items unless enabled and caps the discount at eligible items', async () => {
+    const validate = (items: object[]) => app.fetch('/api/coupons/validate', request(customer, { items, code: 'winter', phone: '50000000' }))
+    const { id } = await data<{ id: number }>(app.fetch('/api/admin/coupons', request(manager, { ...code, starts_at: '2090-01-01T00:00:00Z' })))
+    const edit = (body: object) => data(app.fetch(`/api/admin/coupons/${id}`, request(manager, body, 'PATCH')))
+    assert.match(await (await validate([plain])).text(), /COUPON_NOT_STARTED/)
+    await edit({ starts_at: null, expires_at: '2020-01-01T00:00:00Z' })
+    assert.match(await (await validate([plain])).text(), /COUPON_EXPIRED/)
+    await edit({ expires_at: null })
+    await data(app.fetch('/api/admin/sales', request(manager, running)))
+    assert.match(await (await validate([small])).text(), /COUPON_SALE_ITEMS/)
+    const quote = () => data<{ discount: number; skipped: boolean }>(validate([small, plain]))
+    assert.equal((await quote()).discount, 150)
+    assert.equal((await quote()).skipped, true)
+    await edit({ type: 'fixed', value: 1900 })
+    assert.equal((await quote()).discount, 1500)
+    await edit({ applies_to_sale_items: 1 })
+    assert.equal((await quote()).discount, 1900)
+  })
+
+  it('shares phone limits across formats, releases a cancellation and never consumes a failed checkout', async () => {
+    await data(app.fetch('/api/admin/coupons', request(manager, { ...code, code: 'LIMITED' })))
+    const place = (phone: string, expected_total = 1353) => app.fetch('/api/checkout', request(customer, {
+      items: [plain], address_id: 1, coupon_code: 'limited', phone, expected_total,
+    }))
+    assert.equal((await place('50000003', 99)).status, 400)
+    const order = await data<{ order_id: number }>(place('50000003'))
+    assert.match(await (await place('+965 ٥٠٠٠٠٠٠٣')).text(), /COUPON_PHONE_LIMIT/)
+    await data(app.fetch(`/api/orders/${order.order_id}/cancel`, request(customer, {}, 'PATCH')))
+    await data(place('0096550000003'))
+    await data(place('50000004'))
+    assert.match(await (await place('50000005')).text(), /COUPON_USAGE_EXHAUSTED/)
+  })
+})
+
+describe('Sale prices', () => {
+  let app: TestApp
+  before(async () => { app = await createFullTestApp() })
+  after(() => { app.server.close() })
+
+  it('uses only running sales and bills the same price as the default available size', async () => {
+    const { token } = await app.loginAs('staff', ['manage_sales_and_discount_codes'])
+    const customer = await app.loginAs('customer')
+    const add = (sale: object) => data<{ id: number }>(app.fetch('/api/admin/sales', request(token, sale)))
+    const product = () => data<Price>(app.fetch('/api/products/test-oud'))
+    assert.equal((await app.fetch('/api/admin/sales', request(customer.token, running))).status, 403)
+    await add({ ...running, starts_at: '2080-01-01T00:00:00Z', value: 75 })
+    await add({ ...running, ends_at: '2021-01-01T00:00:00Z', value: 50 })
+    assert.equal((await product()).price, 2000)
+    const sale = await add(running)
+    assert.equal((await product()).price, 1600)
+    const sizes = await data<Price[]>(app.fetch('/api/products/1/variants'))
+    assert.deepEqual(sizes.map(s => [s.price, s.list_price]), [[1600, 2000], [2400, 3000]])
+    const list = await data<Price[]>(app.fetch('/api/products?category=1&min_price=1600&max_price=1600'))
+    assert.deepEqual(list.map(p => p.list_price), [2000])
+    const order = await data<{ total: number }>(app.fetch('/api/orders', request(customer.token, { items: [small] })))
+    assert.equal(order.total, 1600)
+    await data(app.fetch(`/api/admin/sales/${sale.id}`, request(token, { active: false }, 'PATCH')))
+    assert.equal((await product()).price, 2000)
+  })
+
+  it('limits a fixed sale to checked sizes and quotes the best overlapping price', async () => {
+    const { token } = await app.loginAs('owner')
+    const add = (sale: object) => app.fetch('/api/admin/sales', request(token, sale))
+    const fixed = { ...running, type: 'fixed', value: 501.125 }
+    assert.equal((await add(fixed)).status, 400)
+    await data(add(running))
+    await data(add({ ...fixed, targets: [small] }))
+    const cart = await data<{ lines: Price[]; subtotal: number }>(app.fetch('/api/products/cart', request(token, {
+      items: [small, { ...small, variant_id: 2 }],
+    })))
+    assert.deepEqual(cart.lines.map(l => l.price), [1498.875, 2400])
+    assert.equal(cart.subtotal, 3898.875)
+    const sales = await data<{ sales: { status: string; overlaps: string[] }[] }>(app.fetch('/api/admin/sales', request(token)))
+    assert.ok(sales.sales.some(s => s.status === 'running' && s.overlaps.includes('Winter')))
+  })
+
+  it('upgrades both legacy price conventions into one running sale and removes the old field', async () => {
+    app.db.exec(`DROP VIEW prices; DROP TABLE sale_targets; DROP TABLE sales; ALTER TABLE product_variants DROP COLUMN wholesale_price;
+      DELETE FROM _migrations WHERE name='2026-12-18-sales'; ALTER TABLE products ADD COLUMN compare_at_price REAL;
+      UPDATE products SET price=25,compare_at_price=20 WHERE id=2;
+      UPDATE products SET price=28,compare_at_price=35 WHERE id=3`)
+    initializeDb()
+    assert.equal(app.db.prepare("SELECT 1 FROM pragma_table_info('products') WHERE name='compare_at_price'").get(), undefined)
+    const owner = await app.loginAs('owner')
+    const result = await data<{ sales: { name: string; status: string }[] }>(app.fetch('/api/admin/sales', request(owner.token)))
+    assert.deepEqual(result.sales.map(s => [s.name, s.status]), [['Migrated sale', 'running']])
+    const products = await data<Price[]>(app.fetch('/api/products?max_price=35'))
+    assert.deepEqual(products.map(p => [p.price, p.list_price]), [[28, 35], [20, 25]])
+  })
+})

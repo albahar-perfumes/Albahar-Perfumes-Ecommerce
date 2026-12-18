@@ -1,136 +1,107 @@
 import { useState } from 'react'
+import { useLingui } from '@lingui/react'
 import { getAdminCoupons, createAdminCoupon, updateAdminCoupon, deleteAdminCoupon } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
+import { kuwaitInput, kuwaitTime, utcTime } from '../../lib/kuwaitTime'
 import { useLocale } from '../../contexts/LocaleContext'
-import { useLingui } from '@lingui/react'
-import { Seo } from '../../components/Seo'
 import { Input } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
-import type { Coupon } from '../../lib/types'
-import { i18n } from '@lingui/core'
-import { useAdminPage } from '../../hooks/useAdminFetch'
+import type { Coupon, Partner } from '../../lib/types'
+import { useAdminFetch, useAdminPage } from '../../hooks/useAdminFetch'
+import { fetchApi } from '../../lib/api/core'
 import { AdminPagination } from '../../components/AdminPagination'
+import { Seo } from '../../components/Seo'
 
-export function AdminCoupons() {
-  useLingui()
+export default function AdminCoupons() {
+  const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { data: coupons, loading, error: fetchError, reload: load, pagination } = useAdminPage(getAdminCoupons, i18n.t('Load failed'))
-  const [actionError, setActionError] = useState('');
-  const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState({ code: '', type: 'percentage' as 'percentage' | 'fixed', value: '', min_order: '0', usage_limit: '', expires_at: '' })
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+  const partners = useAdminFetch(signal => fetchApi<Partner[]>('/admin/partners', undefined, signal))
+  const { data, loading, error, reload, pagination } = useAdminPage(getAdminCoupons, i18n.t('Load failed'))
+  const [editor, setEditor] = useState<Coupon | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  const code = editor === 'new' ? null : editor
+  const title = i18n.t('Discount codes')
 
-  function createCoupon() {
-    if (!form.code || !form.value) return
-    setActionError('')
-    createAdminCoupon({
-      code: form.code,
-      type: form.type,
-      value: Number(form.value),
-      min_order: Number(form.min_order),
-      usage_limit: form.usage_limit ? Number(form.usage_limit) : undefined,
-      expires_at: form.expires_at || undefined,
-    }).then(() => {
-      setShowForm(false)
-      setForm({ code: '', type: 'percentage', value: '', min_order: '0', usage_limit: '', expires_at: '' })
-      load()
-    }).catch(e => setActionError(e.message))
+  async function write(action: () => Promise<unknown>) {
+    setBusy(true); setFailure('')
+    try {
+      await action()
+      setEditor(null); reload()
+    } catch (e) {
+      const message = e instanceof Error ? e.message : ''
+      setFailure(message === 'DUPLICATE_CODE' ? i18n.t('This discount code already exists.')
+        : message === 'CODE_IN_USE' ? i18n.t('Orders use this discount code. Deactivate it instead.')
+        : i18n.t('Could not save. Check the details and try again.'))
+    } finally { setBusy(false) }
   }
 
-  function toggleActive(c: Coupon) {
-    setActionError('')
-    updateAdminCoupon(c.id, { active: c.active ? 0 : 1 }).then(load).catch((e) => setActionError(e instanceof Error ? e.message : i18n.t('Update failed')))
+  function save(form: FormData) {
+    const values: Partial<Coupon> = {
+      code: String(form.get('code')), type: form.get('type') === 'fixed' ? 'fixed' : 'percentage',
+      value: Number(form.get('value')), min_order: Number(form.get('min_order')),
+      usage_limit: Number(form.get('usage_limit')) || null, per_customer_limit: Number(form.get('per_customer_limit')) || null,
+      starts_at: utcTime(String(form.get('starts_at'))), expires_at: utcTime(String(form.get('expires_at'))),
+      applies_to_sale_items: Number(form.has('sale')),
+      partner_id: Number(form.get('partner_id')) || null,
+    }
+    void write(() => code ? updateAdminCoupon(code.id, values) : createAdminCoupon(values))
   }
 
-  function confirmDelete(id: number) {
-    setConfirmDeleteId(id)
-  }
-
-  return (
-    <div>
-      <Seo title={i18n.t('Manage Coupons')} />
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold">{i18n.t('Coupons')}</h1>
-        <Button onClick={() => setShowForm(!showForm)}>{showForm ? (i18n.t('Cancel')) : (i18n.t('Add Coupon'))}</Button>
-      </div>
-
-      {showForm && (
-        <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Input type="text" placeholder={i18n.t('Code (e.g. WELCOME10)')} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-            <select
-              value={form.type}
-              onChange={(e) => setForm({ ...form, type: e.target.value as 'percentage' | 'fixed' })}
-              className="px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm"
-            >
-              <option value="percentage">{i18n.t('Percentage')}</option>
-              <option value="fixed">{i18n.t('Fixed (KWD)')}</option>
-            </select>
-            <Input type="number" step="0.001" min="0.001" placeholder={i18n.t('Value')} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
-            <Input type="number" step="0.001" min="0" aria-label={i18n.t('Min order (KWD)')} placeholder={i18n.t('Min order (KWD)')} value={form.min_order} onChange={(e) => setForm({ ...form, min_order: e.target.value })} />
-            <Input type="number" placeholder={i18n.t('Usage limit (optional)')} value={form.usage_limit} onChange={(e) => setForm({ ...form, usage_limit: e.target.value })} />
-            <Input type="date" placeholder={i18n.t('Expires at')} value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} />
-          </div>
-          <Button onClick={createCoupon}>{i18n.t('Create Coupon')}</Button>
-        </div>
-      )}
-
-      {actionError && <p role="alert" className="text-destructive mb-3">{actionError}</p>}
-      <PageState loading={loading} error={fetchError} empty={!loading && !fetchError && (coupons || []).length === 0}>
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-neutral-border text-start">
-              <th className="pb-2 font-semibold">{i18n.t('Code')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Type')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Value')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Min Order')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Used')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Expires')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Active')}</th>
-              <th className="pb-2 font-semibold">{i18n.t('Actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(coupons || []).map((c) => (
-              <tr key={c.id} className="border-b border-neutral-subtle">
-                <td className="py-2 font-mono text-xs">{c.code}</td>
-                <td className="py-2">{c.type === 'percentage' ? (i18n.t('Percentage')) : (i18n.t('Fixed'))}</td>
-                <td className="py-2">{c.type === 'percentage' ? `${c.value}%` : formatKWD(c.value)}</td>
-                <td className="py-2">{c.min_order > 0 ? formatKWD(c.min_order) : '—'}</td>
-                <td className="py-2">{c.used_count}{c.usage_limit ? ` / ${c.usage_limit}` : ''}</td>
-                <td className="py-2">{c.expires_at ? new Date(c.expires_at).toLocaleDateString(locale === 'ar' ? 'ar-KW' : 'en-KW') : '—'}</td>
-                <td className="py-2">
-                  <button type="button" onClick={() => toggleActive(c)} className={`px-2 py-0.5 rounded-full text-xs font-medium ${c.active ? 'bg-success-subtle text-success' : 'bg-neutral-subtle text-ink-dim'}`}>
-                    {c.active ? (i18n.t('Active')) : (i18n.t('Inactive'))}
-                  </button>
-                </td>
-                <td className="py-2">
-                  <Button onClick={() => confirmDelete(c.id)} variant="ghost">{i18n.t('Delete')}</Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      </PageState>
-      <AdminPagination {...pagination} />
-      {confirmDeleteId != null && (
-        <ConfirmDialog
-          message={i18n.t('Delete this coupon?')}
-          onConfirm={() => {
-            setActionError('')
-            deleteAdminCoupon(confirmDeleteId).then(load).catch(e => setActionError(e.message))
-            setConfirmDeleteId(null)
-          }}
-          onCancel={() => setConfirmDeleteId(null)}
-        />
-      )}
+  return <div className="max-w-5xl">
+    <Seo title={title} />
+    <div className="flex flex-wrap items-center justify-between mb-6 gap-3">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      <Button disabled={busy} onClick={() => { setFailure(''); setEditor(editor ? null : 'new') }}>{editor ? i18n.t('Cancel') : i18n.t('Add discount code')}</Button>
     </div>
-  )
+    {editor && <form onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)) }}>
+      {partners.error && <p role="alert">{i18n.t('Load failed')} <button type="button" onClick={partners.reload}>{i18n.t('Retry')}</button></p>}
+      {partners.data && <fieldset disabled={busy} className="min-w-0 mb-6 space-y-4 border-b border-border pb-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label>{i18n.t('Discount code')}<Input required name="code" maxLength={60} defaultValue={code?.code} /></label>
+          <label>{i18n.t('Type')}<select name="type" defaultValue={code?.type} className="block w-full min-h-11 border border-border rounded-sm px-3 bg-bg">
+            <option value="percentage">{i18n.t('Percentage')}</option><option value="fixed">{i18n.t('Fixed (KWD)')}</option>
+          </select></label>
+          <label>{i18n.t('Value')}<Input required name="value" type="number" min="0.001" step="0.001" defaultValue={code?.value} /></label>
+          <label>{i18n.t('Min order (KWD)')}<Input name="min_order" type="number" min="0" step="0.001" defaultValue={code?.min_order ?? 0} /></label>
+          <label>{i18n.t('Total uses')}<Input name="usage_limit" type="number" min="1" defaultValue={code?.usage_limit ?? ''} /></label>
+          <label>{i18n.t('Uses per phone')}<Input name="per_customer_limit" type="number" min="1" defaultValue={code?.per_customer_limit ?? ''} /></label>
+          <label>{i18n.t('Partner')}<select name="partner_id" defaultValue={code?.partner_id ?? ''} className="block w-full min-h-11 border border-border rounded-sm px-3 bg-bg">
+            <option value="">{i18n.t('No partner')}</option>
+            {partners.data.filter(p => p.active || code?.partner_id === p.id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select></label>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>{i18n.t('Starts in Kuwait')}<Input name="starts_at" type="datetime-local" defaultValue={kuwaitInput(code?.starts_at ?? null)} /></label>
+          <label>{i18n.t('Ends in Kuwait')}<Input name="expires_at" type="datetime-local" defaultValue={kuwaitInput(code?.expires_at ?? null)} /></label>
+        </div>
+        <label className="flex items-center min-h-11 gap-3"><input className="size-5 accent-primary-button" type="checkbox" name="sale" defaultChecked={!!code?.applies_to_sale_items} />{i18n.t('Works on sale items')}</label>
+        <Button>{i18n.t('Save discount code')}</Button>
+      </fieldset>}
+    </form>}
+    {failure && <p role="alert" className="text-destructive mb-3">{failure}</p>}
+    <PageState loading={loading} error={error} empty={!data.length}>
+      {data.map(c => <div key={c.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border py-3">
+        <div className="flex-1 min-w-48">
+          <bdi className="font-semibold">{c.code}</bdi> · <bdi>{c.type === 'percentage' ? `${c.value}%` : formatKWD(c.value)}</bdi> · {c.active ? i18n.t('Active') : i18n.t('Inactive')}
+          {c.partner_id && <p>{i18n.t('Partner')}: <bdi>{partners.data?.find(p => p.id === c.partner_id)?.name}</bdi></p>}
+          <p className="text-sm text-ink-muted">{i18n.t('Used')}: {c.used_count}{c.usage_limit && ` / ${c.usage_limit}`} · {i18n.t('Min Order')}: <bdi>{formatKWD(c.min_order)}</bdi></p>
+          {c.starts_at && <p className="text-sm">{i18n.t('Starts in Kuwait')}: {kuwaitTime(c.starts_at, locale)}</p>}
+          {c.expires_at && <p className="text-sm">{i18n.t('Ends in Kuwait')}: {kuwaitTime(c.expires_at, locale)}</p>}
+        </div>
+        <fieldset disabled={busy || !!editor} className="flex flex-wrap min-w-0 gap-4 [&_button]:min-h-11">
+          <Button variant="ghost" onClick={() => { setFailure(''); setEditor(c); window.scrollTo(0,0) }}>{i18n.t('Edit')}</Button>
+          <Button variant="ghost" onClick={() => write(() => updateAdminCoupon(c.id,{ active: c.active ? 0 : 1 }))}>{c.active ? i18n.t('Deactivate') : i18n.t('Activate')}</Button>
+          <Button variant="ghost" onClick={() => setDeleting(c.id)}>{i18n.t('Delete')}</Button>
+        </fieldset>
+      </div>)}
+    </PageState>
+    <AdminPagination {...pagination} />
+    {deleting !== null && <ConfirmDialog message={i18n.t('Delete this discount code?')} onConfirm={() => {
+      void write(() => deleteAdminCoupon(deleting)); setDeleting(null)
+    }} onCancel={() => setDeleting(null)} />}
+  </div>
 }
-
-export default AdminCoupons

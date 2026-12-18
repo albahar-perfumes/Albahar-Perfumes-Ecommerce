@@ -87,7 +87,8 @@ describe('reviews and coupons', () => {
       ['MIN500', 1000, 400, 'MIN_ORDER_NOT_MET'],
     ]
     for (const [code, cartTotal, status, error] of cases) {
-      const res = await app.fetch(`/api/coupons/validate?code=${code}&cart_total=${cartTotal}`)
+      const res = await app.fetch('/api/coupons/validate', { method: 'POST', body: JSON.stringify({ code,
+        items: [{ product_id: 1, variant_id: 1, quantity: 1 }], cart_total: cartTotal }) })
       const json = await res.json() as any
       assert.strictEqual(res.status, status, code)
       if (error) assert.strictEqual(json.error, error, code)

@@ -1,15 +1,16 @@
 import { fetchApi } from './core'
-import type { Review, Coupon, Order } from '../types'
+import type { Review, CartItem, Order } from '../types'
+import { cartLines } from '../pricing'
 
 export function getReviews(productId?: number, signal?: AbortSignal) {
   const qs = productId ? `?product_id=${productId}` : ''
   return fetchApi<Review[]>(`/reviews${qs}`, undefined, signal)
 }
 
-export function validateCoupon(code: string, cartTotal?: number) {
-  const params = new URLSearchParams({ code })
-  if (cartTotal != null) params.set('cart_total', String(cartTotal))
-  return fetchApi<{ valid: boolean; coupon?: Coupon; reason?: string }>(`/coupons/validate?${params}`)
+export function validateCoupon(code: string, items: CartItem[], phone: string) {
+  return fetchApi<{ subtotal: number; discount: number; skipped: boolean }>('/coupons/validate', {
+    method: 'POST', body: JSON.stringify({ code, items: cartLines(items), phone }),
+  })
 }
 
 export function initiatePayment(data: {

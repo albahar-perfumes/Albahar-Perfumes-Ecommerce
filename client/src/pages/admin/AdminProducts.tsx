@@ -16,7 +16,7 @@ import type { Product, Category, AdminVariant } from '../../lib/types'
 
 const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '' }
 
-const EMPTY_VARIANT = { name_en: '', name_ar: '', sku: '', price: '', stock: '0' }
+const EMPTY_VARIANT = { name_en: '', name_ar: '', sku: '', price: '', wholesale_price: '', stock: '0' }
 const EDITABLE_FIELDS = Object.keys(EMPTY_FORM) as (keyof typeof EMPTY_FORM)[]
 
 function invalidAmounts(price: number | undefined, stock: number | undefined, wholesale?: number | null) {
@@ -56,7 +56,7 @@ export function AdminProducts() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [showMoreEdit, setShowMoreEdit] = useState(false)
   const [variants, setVariants] = useState<AdminVariant[]>([])
-  const [variantDrafts, setVariantDrafts] = useState<Record<number, { price: string; stock: string }>>({})
+  const [variantDrafts, setVariantDrafts] = useState<Record<number, { price: string; stock: string; wholesale_price: string }>>({})
   const [newVariant, setNewVariant] = useState(EMPTY_VARIANT)
   const [loadingVariants, setLoadingVariants] = useState(false)
   const savingVariant = editId !== null && writes.pending.get(editId) === 'variant'
@@ -127,7 +127,9 @@ export function AdminProducts() {
         const draft = current[v.id]
         const price = draft && previous && draft.price !== String(previous.price ?? '') ? draft.price : String(v.price ?? '')
         const stock = draft && previous && draft.stock !== String(previous.stock) ? draft.stock : String(v.stock)
-        return [v.id, { price, stock }]
+        const wholesale_price = draft && previous && draft.wholesale_price !== String(previous.wholesale_price ?? '')
+          ? draft.wholesale_price : String(v.wholesale_price ?? '')
+        return [v.id, { price, stock, wholesale_price }]
       })))
       setProducts(current => current.map(p => p.id !== editId ? p : {
         ...p, has_variants: vs.length > 0, effective_stock: vs.length ? vs.reduce((n, v) => n + v.stock, 0) : p.stock,
@@ -163,12 +165,13 @@ export function AdminProducts() {
   function saveVariant(v: AdminVariant) {
     const draft = variantDrafts[v.id]
     if (!draft || v.product_id !== editId) return
-    if (invalidAmounts(Number(draft.price), Number(draft.stock))) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
+    if (invalidAmounts(Number(draft.price), Number(draft.stock), Number(draft.wholesale_price))) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
     const changes = {
-      price: draft.price === String(v.price ?? '') ? undefined : draft.price === '' ? null : Number(draft.price),
-      stock: draft.stock === String(v.stock) ? undefined : Number(draft.stock),
+      price: !catalogue || draft.price === String(v.price ?? '') ? undefined : draft.price === '' ? null : Number(draft.price),
+      stock: !catalogue || draft.stock === String(v.stock) ? undefined : Number(draft.stock),
+      wholesale_price: !wholesale || draft.wholesale_price === String(v.wholesale_price ?? '') ? undefined : draft.wholesale_price === '' ? null : Number(draft.wholesale_price),
     }
-    if (changes.price === undefined && changes.stock === undefined) return
+    if (Object.values(changes).every(value => value === undefined)) return
     void mutateVariant(() => updateAdminVariant(v.id, changes), i18n.t('Update failed'))
   }
 
@@ -183,12 +186,13 @@ export function AdminProducts() {
       setError(i18n.t('Variant name (EN) and SKU are required'))
       return
     }
-    if (invalidAmounts(Number(newVariant.price), Number(newVariant.stock))) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
+    if (invalidAmounts(Number(newVariant.price), Number(newVariant.stock), Number(newVariant.wholesale_price))) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
     void mutateVariant(() => createAdminVariant(editId, {
       name_en: newVariant.name_en,
       name_ar: newVariant.name_ar || newVariant.name_en,
       sku: newVariant.sku,
       price: newVariant.price === '' ? undefined : Number(newVariant.price),
+      wholesale_price: wholesale && newVariant.wholesale_price ? Number(newVariant.wholesale_price) : undefined,
       stock: Number(newVariant.stock || 0),
     }), i18n.t('Creation failed'), true)
   }
@@ -265,6 +269,13 @@ export function AdminProducts() {
       load()
     }).catch((e) => setError(e instanceof Error ? e.message : (i18n.t('Creation failed'))))
       .finally(() => setCreating(false))
+  }
+
+  function sizeWholesale(v: AdminVariant) {
+    return <label className="flex items-center gap-2">{i18n.t('Wholesale Price')}
+      <Input type="number" min="0" step="0.001" className="max-w-32" placeholder={String(editData.wholesale_price ?? v.price ?? editData.price ?? '')}
+        value={variantDrafts[v.id]?.wholesale_price ?? ''} onChange={e => setVariantDrafts({ ...variantDrafts, [v.id]: { ...variantDrafts[v.id], wholesale_price: e.target.value } })} />
+    </label>
   }
 
   async function handleUpload(files: FileList | null) {
@@ -483,8 +494,9 @@ export function AdminProducts() {
                               <div key={v.id} className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs w-32 truncate" title={v.name_en}>{locale === 'ar' ? v.name_ar : v.name_en}</span>
                                 <span className="font-mono text-xs text-ink-dim w-32 truncate" title={v.sku}>{v.sku}</span>
-                                <Input type="number" className="w-24" placeholder={i18n.t('Price')} value={variantDrafts[v.id]?.price ?? ''} onChange={(e) => setVariantDrafts({ ...variantDrafts, [v.id]: { price: e.target.value, stock: variantDrafts[v.id]?.stock ?? String(v.stock) } })} />
-                                <Input type="number" className="w-20" placeholder={i18n.t('Stock')} value={variantDrafts[v.id]?.stock ?? ''} onChange={(e) => setVariantDrafts({ ...variantDrafts, [v.id]: { price: variantDrafts[v.id]?.price ?? (v.price == null ? '' : String(v.price)), stock: e.target.value } })} />
+                                <Input type="number" className="max-w-24" placeholder={i18n.t('Price')} value={variantDrafts[v.id]?.price ?? ''} onChange={(e) => setVariantDrafts({ ...variantDrafts, [v.id]: { ...variantDrafts[v.id], price: e.target.value } })} />
+                                <Input type="number" className="max-w-20" placeholder={i18n.t('Stock')} value={variantDrafts[v.id]?.stock ?? ''} onChange={(e) => setVariantDrafts({ ...variantDrafts, [v.id]: { ...variantDrafts[v.id], stock: e.target.value } })} />
+                                {wholesale && sizeWholesale(v)}
                                 <Button variant="ghost" onClick={() => saveVariant(v)}>{i18n.t('Save')}</Button>
                                 <Button variant="ghost" onClick={() => removeVariant(v)}>{i18n.t('Delete')}</Button>
                               </div>
@@ -495,6 +507,7 @@ export function AdminProducts() {
                             <Input type="text" className="w-36" placeholder={i18n.t('Variant name (AR)')} value={newVariant.name_ar} onChange={(e) => setNewVariant({ ...newVariant, name_ar: e.target.value })} />
                             <Input type="text" className="w-36" placeholder={i18n.t('SKU')} value={newVariant.sku} onChange={(e) => setNewVariant({ ...newVariant, sku: e.target.value })} />
                             <Input type="number" className="w-24" placeholder={i18n.t('Price')} value={newVariant.price} onChange={(e) => setNewVariant({ ...newVariant, price: e.target.value })} />
+                            {wholesale && <Input type="number" min="0" step="0.001" className="max-w-36" placeholder={i18n.t('Wholesale Price')} value={newVariant.wholesale_price} onChange={e => setNewVariant({ ...newVariant, wholesale_price: e.target.value })} />}
                             <Input type="number" className="w-20" placeholder={i18n.t('Stock')} value={newVariant.stock} onChange={(e) => setNewVariant({ ...newVariant, stock: e.target.value })} />
                             <Button variant="ghost" onClick={addVariant}>{i18n.t('Add Variant')}</Button>
                           </div>
@@ -528,7 +541,8 @@ export function AdminProducts() {
                    )}
                 </Fragment>
               ) : (
-                <tr key={p.id} className="border-b border-border hover:bg-surface transition-colors">
+                <Fragment key={p.id}>
+                <tr className="border-b border-border hover:bg-surface transition-colors">
                   <td className="py-2 font-mono text-xs">{p.sku}</td>
                   <td className="py-2">{p.name_en}</td>
                   <td className="py-2">{p.name_ar}</td>
@@ -542,10 +556,20 @@ export function AdminProducts() {
                     {editId === p.id ? <>
                       <Button onClick={saveEdit} disabled={saveBlocked}>{i18n.t('Save')}</Button>
                       <Button onClick={() => changeEditor()} variant="ghost">{i18n.t('Cancel')}</Button>
+                      {p.has_variants && <Button onClick={toggleDetails} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>}
                     </> : <Button onClick={() => changeEditor(p)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Edit')}</Button>}
                     {catalogue && <Button onClick={() => confirmDelete(p.id)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Delete')}</Button>}
                   </td>
                 </tr>
+                {editId === p.id && wholesale && showMoreEdit && <tr><td colSpan={columns}>
+                  <fieldset disabled={saveBlocked} className="space-y-3 py-3">
+                    {variants.map(v => <div key={v.id} className="flex items-center gap-4">
+                      <bdi>{locale === 'ar' ? v.name_ar : v.name_en}</bdi>{sizeWholesale(v)}
+                      <Button variant="ghost" onClick={() => saveVariant(v)}>{i18n.t('Save')}</Button>
+                    </div>)}
+                  </fieldset>
+                </td></tr>}
+                </Fragment>
               )
             ))}
           </tbody>
