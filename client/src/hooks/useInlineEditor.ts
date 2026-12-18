@@ -15,11 +15,13 @@ export function useInlineEditor<T extends { id: number }>(loading: boolean) {
   const returnTo = useRef<number | 'new' | null>(null)
   const add = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (editor || loading || returnTo.current === null) return
-    const button = document.querySelector<HTMLButtonElement>(`[data-edit-id="${returnTo.current}"]`)
+    const target = returnTo.current
+    // Add stays mounted. Only a row action needs to wait for the refreshed list.
+    if (editor || target === null || (loading && target !== 'new')) return
     returnTo.current = null
-    if (button) button.focus()
-    else add.current?.focus()
+    if (document.activeElement !== document.body && document.activeElement !== add.current) return
+    const row = target === 'new' ? null : document.querySelector<HTMLButtonElement>(`[data-edit-id="${target}"]`)
+    ;(row ?? add.current)?.focus()
   }, [editor, loading])
 
   function open(item: T | 'new') {
