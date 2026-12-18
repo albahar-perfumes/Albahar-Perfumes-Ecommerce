@@ -1,11 +1,12 @@
-import { fetchApi } from './core'
+import { fetchApi, request } from './core'
 import type { Review, CartItem, Order } from '../types'
 import { cartLines } from '../pricing'
 import { browserOrderSource } from '../orderSource'
 
-export function getReviews(productId?: number, signal?: AbortSignal) {
-  const qs = productId ? `?product_id=${productId}` : ''
-  return fetchApi<Review[]>(`/reviews${qs}`, undefined, signal)
+export async function getReviews(productId: number, signal: AbortSignal) {
+  const response = await request<Review[]>(`/reviews?product_id=${productId}`, undefined, signal)
+  if (!Array.isArray(response.data)) throw new Error('Invalid review response')
+  return { reviews: response.data, hasReviewed: 'hasReviewed' in response && response.hasReviewed === true }
 }
 
 export function validateCoupon(code: string, items: CartItem[], phone: string) {

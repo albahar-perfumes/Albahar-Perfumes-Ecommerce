@@ -9,7 +9,11 @@ function formatReviewDate(iso: string) {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-export function ReviewList({ reviews, onRetry }: { reviews: Review[] | null | undefined; onRetry: () => void }) {
+export function ReviewList({ reviews, retrying, onRetry }: {
+  reviews: Review[] | null | undefined
+  retrying?: boolean
+  onRetry: () => void
+}) {
   const { locale } = useLocale()
 
   if (reviews === undefined) {
@@ -33,7 +37,7 @@ export function ReviewList({ reviews, onRetry }: { reviews: Review[] | null | un
     return (
       <EmptyState
         title={i18n.t('Failed to load reviews')}
-        ctaText={i18n.t('Try Again')}
+        ctaText={retrying ? i18n.t('Loading...') : i18n.t('Try Again')}
         ctaOnClick={onRetry}
       />
     )

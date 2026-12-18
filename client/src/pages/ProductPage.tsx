@@ -5,7 +5,7 @@ import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import type { Product, Variant, Review } from '../lib/types'
-import { getProductImages, getFirstImage } from '../lib/images'
+import { getProductImages } from '../lib/images'
 import { Button } from '../components/Button'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
@@ -37,8 +37,15 @@ export function ProductPage() {
   const [justAdded, setJustAdded] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
-  const [reviewResult, setReviewResult] = useState<{ productId: number; reviews: Review[] | null }>()
+  const [reviewResult, setReviewResult] = useState<{
+    productId: number
+    userId?: number
+    reviews: Review[] | null
+    hasReviewed: boolean
+    retrying?: boolean
+  }>()
   const [reviewsKey, setReviewsKey] = useState(0)
+  const reviewSection = useRef<HTMLDivElement>(null)
   const { user } = useAuth()
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -101,19 +108,30 @@ export function ProductPage() {
   }, [product, selectedVariant, locale])
 
   const productId = product?.id
+  const userId = user?.id
   useEffect(() => {
     if (!productId) return
     const ac = new AbortController()
     getReviews(productId, ac.signal)
-      .then((reviews) => { if (!ac.signal.aborted) setReviewResult({ productId, reviews }) })
-      .catch(() => { if (!ac.signal.aborted) setReviewResult({ productId, reviews: null }) })
+      .then(data => {
+        if (ac.signal.aborted) return
+        const section = reviewSection.current
+        if (section?.contains(document.activeElement)) section.focus({ preventScroll: true })
+        setReviewResult({ productId, userId, ...data })
+      })
+      .catch(() => { if (!ac.signal.aborted) setReviewResult({ productId, userId, reviews: null, hasReviewed: false }) })
     return () => ac.abort()
-  }, [productId, reviewsKey])
+  }, [productId, userId, reviewsKey])
 
-  const currentReviews = reviewResult && reviewResult.productId === productId ? reviewResult.reviews : undefined
-  const reviews = currentReviews ?? []
-  const userId = user?.id
-  const userReview = userId ? reviews.find((r) => r.user_id === userId) : undefined
+  const current = reviewResult && reviewResult.productId === productId && reviewResult.userId === userId ? reviewResult : undefined
+  const reviews = current?.reviews ?? []
+  function addReview(review: Review) {
+    setReviewResult(previous => {
+      if (!previous?.reviews || previous.productId !== review.product_id || previous.userId !== review.user_id) return previous
+      const list = [review, ...previous.reviews.filter(r => r.id !== review.id)].slice(0, 20)
+      return { ...previous, reviews: list, hasReviewed: true }
+    })
+  }
   const avgRating = reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
     : 0
@@ -157,7 +175,9 @@ export function ProductPage() {
   // selected size's stock; for plain products it isn't (product-level).
   const maxQuantity = selectedVariant?.stock ?? null
   const images = getProductImages(product.images)
-  const firstImage = getFirstImage(product.images)
+  const firstImage = images[0]
+  const photo = images[selectedImage]
+  const webp = photo?.replace(/\.\w+$/, '.webp')
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
   const productImageUrl = firstImage ? `${siteUrl}${firstImage}` : undefined
 
@@ -193,12 +213,12 @@ export function ProductPage() {
       <div className={productGrid}>
         <div>
           <div className={gallery}>
-            {images[selectedImage] ? (
+            {photo ? (
               <div className="relative w-full h-full">
                 <picture>
-                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=1600`} media="(min-width: 768px)" type="image/webp" width="1600" height="1600" />
-                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=800`} type="image/webp" width="800" height="800" />
-                  <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en}
+                  <source srcSet={`${webp}?w=1600`} media="(min-width: 768px)" type="image/webp" width="1600" height="1600" />
+                  <source srcSet={`${webp}?w=800`} type="image/webp" width="800" height="800" />
+                  <img src={photo} alt={locale === 'ar' ? product.name_ar : product.name_en}
                     className="w-full h-full object-cover" width="800" height="800" fetchPriority="high"
                     onError={e => { e.currentTarget.style.display = 'none' }}
                     onLoad={e => { e.currentTarget.style.display = '' }} />
@@ -405,11 +425,12 @@ export function ProductPage() {
         <h2 className="text-xl sm:text-2xl font-semibold font-display mb-6">{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div className="order-1 lg:order-1">
-            {(!user || currentReviews) && <ReviewForm
+            {(!user || current?.reviews) && <ReviewForm
+              key={`${product.id}:${userId}`}
               productId={product.id}
               productName={locale === 'ar' ? product.name_ar : product.name_en}
-              onReviewSubmitted={() => setReviewsKey((k) => k + 1)}
-              existingReviewId={userReview?.id}
+              onReviewSubmitted={addReview}
+              hasReviewed={!!current?.hasReviewed || reviews.some(r => r.user_id === userId)}
             />}
             {avgRating > 0 && (
               <div className="bg-surface rounded-lg p-4 sm:p-6 mt-4 text-center">
@@ -419,9 +440,10 @@ export function ProductPage() {
               </div>
             )}
           </div>
-          <div className="order-2">
-            <ReviewList reviews={currentReviews} onRetry={() => {
-              setReviewResult(undefined)
+          <div ref={reviewSection} tabIndex={-1} className="order-2">
+            <ReviewList reviews={current?.reviews} retrying={current?.retrying} onRetry={() => {
+              if (!current || current.retrying) return
+              setReviewResult({ ...current, retrying: true })
               setReviewsKey(k => k + 1)
             }} />
           </div>

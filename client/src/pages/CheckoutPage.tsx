@@ -38,6 +38,7 @@ function Checkout() {
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
   const deliveryEstimate = settings?.deliveryEstimate[locale]
+  const restoreEstimateFocus = useRef(false)
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
@@ -313,6 +314,11 @@ function Checkout() {
       </div>
 
       <div key={deliveryEstimate} role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={deliveryEstimate ? 0 : undefined}
+        ref={node => {
+          if (!node) return
+          if (restoreEstimateFocus.current) node.focus({ preventScroll: true })
+          return () => { restoreEstimateFocus.current = document.activeElement === node }
+        }}
         className="h-[2lh] overflow-y-auto [overflow-wrap:anywhere] mb-2 text-ink-muted">
         {deliveryEstimate}
       </div>
