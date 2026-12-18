@@ -311,7 +311,7 @@ function Checkout() {
         ))}
       </div>
 
-      {settings && <p className="mb-2 text-ink-muted">{settings.deliveryEstimate[locale]}</p>}
+      <p className="min-h-[1lh] mb-2 text-ink-muted">{settings?.deliveryEstimate[locale]}</p>
       <OrderSummary
         subtotal={subtotal}
         discount={discount}

@@ -92,6 +92,8 @@ export function InstagramFeed() {
                   <img
                     src={post.thumbnail_url}
                     alt=""
+                    width="320"
+                    height="320"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
                     onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}

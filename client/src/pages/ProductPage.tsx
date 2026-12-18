@@ -19,6 +19,10 @@ import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 import { i18n } from '@lingui/core'
 
+const productLayout = 'max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]'
+const productGrid = 'grid grid-cols-1 md:grid-cols-2 gap-8'
+const gallery = 'aspect-square max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3'
+
 export function ProductPage() {
   useLingui()
   const { slug } = useParams()
@@ -120,7 +124,17 @@ export function ProductPage() {
     return () => ac.abort()
   }, [product?.id, product?.category_id])
 
-  if (loading) return <div className="min-h-screen"><PageState loading /></div>
+  if (loading) return (
+    <div className={`${productLayout} min-h-screen`} role="status" aria-label={i18n.t('Loading...')}>
+      <div className={productGrid} aria-hidden="true">
+        <div><div className={gallery} /></div>
+        <div>
+          <div className="h-9 w-2/3 bg-surface rounded mb-2" />
+          <div className="h-8 w-1/3 bg-surface rounded mb-4" />
+        </div>
+      </div>
+    </div>
+  )
   if (error) return <PageState error={error} />
   if (!product) return <PageState empty emptyMessage={i18n.t('Product not found')} />
 
@@ -139,7 +153,7 @@ export function ProductPage() {
     : (product.meta_description_en || product.description_en))?.slice(0, 160)
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]">
+    <div className={productLayout}>
       <Seo
         title={seoTitle}
         description={seoDescription}
@@ -162,9 +176,9 @@ export function ProductPage() {
           },
         }}
       />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className={productGrid}>
         <div>
-          <div className="aspect-square md:aspect-auto max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3">
+          <div className={`${gallery} md:aspect-auto`}>
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
                 <picture>
@@ -218,12 +232,12 @@ export function ProductPage() {
           <p className="text-2xl text-primary font-bold mb-4">
             <Price item={selectedVariant ?? product} />
           </p>
-          {avgRating > 0 && (
-            <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 min-h-5 mb-3">
+            {avgRating > 0 && <>
               <Stars rating={Math.round(avgRating)} size="sm" />
               <span className="text-sm text-ink-dim">({reviews.length})</span>
-            </div>
-          )}
+            </>}
+          </div>
           {product.concentration && (
             <p className="text-sm text-ink-muted mb-1">
               {i18n.t('Concentration')}: {product.concentration}
@@ -358,10 +372,10 @@ export function ProductPage() {
                 <img
                   src="/imgs/trust-badges.png"
                   alt={i18n.t('Trust badges')}
-                  className="max-w-full h-auto"
+                  className="w-[400px] max-w-full h-auto"
                   loading="lazy"
-                  width="400"
-                  height="48"
+                  width="1611"
+                  height="724"
                 />
               </picture>
             </div>
