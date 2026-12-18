@@ -13,6 +13,7 @@ export function WhatsAppButton() {
   return (
     <a
       onClick={events.contact}
+      onAuxClick={event => { if (event.button === 1) events.contact() }}
       href={`https://api.whatsapp.com/send/?phone=${whatsapp}&text=${msg}&type=phone_number&app_absent=0`}
       target="_blank"
       rel="noopener noreferrer"

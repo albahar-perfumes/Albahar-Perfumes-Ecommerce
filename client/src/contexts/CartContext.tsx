@@ -78,12 +78,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback((submitted: CartItem[]) => {
     // Another tab can edit the cart while checkout or payment status is pending.
+    const snapshot = cartSnapshot(submitted)
     let next: CartItem[] = []
     try {
       const saved = JSON.parse(localStorage.getItem('cart') ?? '[]') as CartItem[]
-      if (cartSnapshot(saved) !== cartSnapshot(submitted)) next = saved
+      if (cartSnapshot(saved) !== snapshot) next = saved
     } catch { /* With storage disabled, compare the in-memory cart below. */ }
-    setItems(current => current === submitted ? next : current)
+    setItems(current => cartSnapshot(current) === snapshot ? next : current)
   }, [setItems])
 
   const total = useMemo(() => cartTotal(items), [items])

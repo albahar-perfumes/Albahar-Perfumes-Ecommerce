@@ -1,5 +1,5 @@
 import { getPaymentOrderItems, hasPendingSubmission } from './api/checkout'
-import { canTrack, getConsent, readChoice, subscribeConsent } from './consent'
+import { canTrack, getConsent, savedGrant, subscribeConsent } from './consent'
 import { ga4, type Ga4Item } from './ga4'
 import { metaPixel } from './metaPixel'
 import { tiktok } from './tiktok'
@@ -9,13 +9,17 @@ type Action = 'contact' | CartAddition
 
 // After withdrawal the document policy stays locked. Keep only actions made
 // under the new grant, in memory until the shopper leaves the current page.
-let pending: Action[] = []
-subscribeConsent(() => { pending = [] })
+const handoff = 'shopping-actions:v1'
+let pending: { grant: string; actions: Action[] } | undefined
+subscribeConsent(() => { pending = undefined })
 
 function sendAction(action: Action) {
   if (getConsent() !== 'accepted') return
   if (!canTrack()) {
-    pending.push(action)
+    const grant = savedGrant()
+    if (!grant) return
+    if (pending?.grant !== grant) pending = { grant, actions: [] }
+    pending.actions.push(action)
     return
   }
   if (action === 'contact') {
@@ -31,18 +35,28 @@ function sendAction(action: Action) {
 }
 
 export function resumeTracking(reviewDismissed = false) {
-  if (canTrack() || getConsent() !== 'accepted' || readChoice() !== 'accepted' || hasPendingSubmission()) return
-  if (pending.length || reviewDismissed) {
-    history.replaceState({ ...history.state, shoppingActions: pending, reviewDismissed }, '')
-  }
+  if (canTrack() || getConsent() !== 'accepted' || !savedGrant() || hasPendingSubmission()) return
+  if (reviewDismissed) history.replaceState({ ...history.state, reviewDismissed }, '')
   location.reload()
 }
 
 export function restoreShoppingActions() {
-  const actions: Action[] | undefined = history.state?.shoppingActions
-  if (!actions) return
-  history.replaceState({ ...history.state, shoppingActions: undefined }, '')
-  if (canTrack()) actions.forEach(sendAction)
+  // Both browser reloads and app navigation leave through pagehide. Don't put
+  // actions on a history entry that Back could later replay.
+  window.addEventListener('pagehide', () => {
+    if (!pending) return
+    try {
+      if (pending.grant === savedGrant()) sessionStorage.setItem(handoff, JSON.stringify(pending))
+    } catch { /* Optional tracking must not interrupt navigation. */ }
+    pending = undefined
+  })
+  try {
+    const raw = sessionStorage.getItem(handoff)
+    if (!raw) return
+    sessionStorage.removeItem(handoff)
+    const { grant, actions } = JSON.parse(raw)
+    if (canTrack() && grant && grant === savedGrant()) actions.forEach(sendAction)
+  } catch { /* Storage may be unavailable or contain invalid data. */ }
 }
 
 const reported = new Set<string>()

@@ -3,13 +3,20 @@ const key = 'cookie-consent:v1'
 const deniedInTab = `${key}:denied`
 const listeners = new Set<() => void>()
 
-export function readChoice() {
+function savedChoice() {
   try { if (sessionStorage.getItem(deniedInTab)) return 'rejected' } catch { /* Tab storage unavailable. */ }
-  try {
-    const saved = localStorage.getItem(key)
-    if (saved === 'accepted' || saved === 'rejected') return saved
-  } catch { /* Storage can be unavailable in private browsing. */ }
-  return null
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+export function savedGrant(saved = savedChoice()) {
+  // Keep previously stored grants readable. Each new grant has its own ID.
+  return saved === 'accepted' || saved?.startsWith('accepted:') ? saved : null
+}
+
+function readChoice(): Choice | null {
+  const saved = savedChoice()
+  if (saved === 'rejected') return saved
+  return savedGrant(saved) ? 'accepted' : null
 }
 
 let choice = readChoice()
@@ -34,7 +41,8 @@ function update(next: Choice | null) {
 export function chooseConsent(next: Choice) {
   try { sessionStorage.removeItem(deniedInTab) } catch { /* Tab storage unavailable. */ }
   try {
-    localStorage.setItem(key, next)
+    if (next === 'rejected') localStorage.setItem(key, next)
+    else if (!savedGrant()) localStorage.setItem(key, `accepted:${crypto.getRandomValues(new Uint32Array(4)).join('-')}`)
   } catch {
     // Don't restore an earlier grant if the browser is out of storage.
     try { localStorage.removeItem(key) } catch { /* The previous value may be read-only. */ }

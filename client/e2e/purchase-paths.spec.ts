@@ -238,7 +238,7 @@ test('renewing consent in another tab preserves a pending cash checkout', async 
   await expect(page.getByText(/#731/)).toBeVisible()
 })
 
-test('a late cash confirmation preserves the new cart and current page', async ({ page }) => {
+for (const edited of [true, false]) test(`a late cash confirmation ${edited ? 'preserves the new cart and current page' : 'clears a cart after a price refresh'}`, async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   let release!: () => void
@@ -259,16 +259,17 @@ test('a late cash confirmation preserves the new cart and current page', async (
   }
   const reloads: string[] = []
   page.on('request', request => { if (request.isNavigationRequest()) reloads.push(request.url()) })
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: 13, list_price: null }] } } }))
   await page.getByRole('link', { name: 'Cart', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Your Cart' })).toBeVisible()
+  await expect(page.getByText('13.000 KWD').first()).toBeVisible()
   expect(reloads).toEqual([])
-  await page.getByRole('button', { name: 'Increase quantity' }).click()
+  if (edited) await page.getByRole('button', { name: 'Increase quantity' }).click()
   const completed = page.waitForResponse('**/api/checkout')
   release()
   await (await completed).finished()
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(page).toHaveURL(/\/cart$/)
-  await expect(page.getByText('24.690 KWD').filter({ visible: true })).toBeVisible()
+  await expect(page.getByText(edited ? '26.000 KWD' : 'Your cart is empty').filter({ visible: true })).toBeVisible()
 })
 
 test('cash confirmation cannot redirect a Cart click before the cart renders', async ({ page }) => {

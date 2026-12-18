@@ -6,14 +6,21 @@ import { browserOrderSource } from '../orderSource'
 // Leaving the form does not cancel a checkout or review on the server. Keep
 // the response alive if consent changes while the shopper is navigating.
 let submissions = 0
+const listeners = new Set<() => void>()
+export function subscribeSubmissions(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
 export function hasPendingSubmission() { return submissions > 0 }
 
 async function submit<T>(path: string, data: unknown) {
   submissions++
+  if (submissions === 1) listeners.forEach(listener => listener())
   try {
     return await fetchApi<T>(path, { method: 'POST', body: JSON.stringify(data) })
   } finally {
     submissions--
+    if (!submissions) listeners.forEach(listener => listener())
   }
 }
 

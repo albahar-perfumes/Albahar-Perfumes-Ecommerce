@@ -81,6 +81,14 @@ for (const lang of ['ar', 'en']) {
   })
 }
 
+async function shoppingActions(page: Page) {
+  return page.evaluate(() => {
+    const w = window as Window & { dataLayer?: IArguments[]; fbq?: { queue: unknown[][] }; ttq?: unknown[][] }
+    return [(w.dataLayer ?? []).map(args => Array.from(args)), w.fbq?.queue ?? [], w.ttq ?? []].map(queue =>
+      queue.map(args => args[1]).filter(name => ['contact', 'Contact', 'add_to_cart', 'AddToCart'].includes(String(name))))
+  })
+}
+
 test('withdrawing consent keeps the selected quantity and keyboard focus', async ({ page, baseURL }) => {
   const { accept, settings, reject, requests } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
@@ -109,16 +117,49 @@ test('withdrawing consent keeps the selected quantity and keyboard focus', async
   await expect(page).toHaveURL(/\/cart$/)
   await expect.poll(() => requests.length).toBe(4)
   await expect(page.getByText('72.000 KWD').first()).toBeVisible()
-  const actions = await page.evaluate(() => {
-    const w = window as Window & { dataLayer?: IArguments[]; fbq?: { queue: unknown[][] }; ttq?: unknown[][] }
-    return [(w.dataLayer ?? []).map(args => Array.from(args)), w.fbq?.queue ?? [], w.ttq ?? []].map(queue =>
-      queue.map(args => args[1]).filter(name => ['contact', 'Contact', 'add_to_cart', 'AddToCart'].includes(String(name))))
-  })
-  expect(actions).toEqual([['contact', 'add_to_cart'], ['Contact', 'AddToCart'], ['Contact', 'AddToCart']])
+  expect(await shoppingActions(page)).toEqual([['contact', 'add_to_cart'], ['Contact', 'AddToCart'], ['Contact', 'AddToCart']])
   await page.goBack()
   await expect(page.getByRole('button', { name: 'Add to Cart' })).toBeVisible()
   await page.getByRole('button', { name: 'Add to Cart' }).click()
   await expect.poll(() => page.evaluate(() => (window as Window & { ttq?: unknown[][] }).ttq?.filter(args => args[1] === 'AddToCart').length)).toBe(2)
+})
+
+for (const revoked of [false, true]) test(`queued actions ${revoked ? 'expire on withdrawal during navigation' : 'survive a native reload once'}`, async ({ page, baseURL, context }) => {
+  test.slow()
+  const { accept, reject, settings } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
+  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+    id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: true,
+  } } }))
+  await page.goto('/products/test-oud')
+  await accept.click()
+  await settings.click()
+  await reject.click()
+  await settings.click()
+  await accept.click()
+  const chat = page.getByRole('link', { name: 'Chat on WhatsApp' })
+  await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
+  await chat.click()
+  await page.getByRole('button', { name: 'Add to Cart' }).click()
+  if (revoked) {
+    const other = await context.newPage()
+    await other.goto('/cart')
+    await page.route(`${baseURL}/cart`, async route => {
+      for (const name of ['Reject', 'Accept']) {
+        await other.getByRole('button', { name: 'Cookie settings' }).click()
+        await other.getByRole('button', { name, exact: true }).click()
+      }
+      await route.continue()
+    }, { times: 1 })
+    await Promise.all([page.waitForEvent('load'), page.getByRole('link', { name: 'Cart', exact: true }).click()])
+  } else {
+    await reloadEntry(page)
+  }
+  await expect(settings).toBeVisible()
+  expect(await shoppingActions(page)).toEqual(revoked ? [[], [], []] : [['contact', 'add_to_cart'], ['Contact', 'AddToCart'], ['Contact', 'AddToCart']])
+  await reloadEntry(page)
+  await expect(settings).toBeVisible()
+  expect(await shoppingActions(page)).toEqual([[], [], []])
 })
 
 test('rejection survives reload if an old grant is read-only', async ({ page, baseURL }) => {
@@ -145,7 +186,7 @@ test('rejection survives reload if an old grant is read-only', async ({ page, ba
   expect(requests).toEqual([])
 })
 
-test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL }) => {
+test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL, browserName }) => {
   const { accept, requests } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
   await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
@@ -165,6 +206,13 @@ test('TikTok receives the current page and a cart addition only after acceptance
   expect(events).toContainEqual(['track', 'AddToCart', expect.objectContaining({
     currency: 'KWD', value: 24.69, contents: [expect.objectContaining({ content_id: 'TEST', quantity: 2 })],
   })])
+  if (browserName === 'chromium') {
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), chat.click({ button: 'middle' })])
+    await expect(tab).toHaveURL(/^https:\/\/api\.whatsapp\.com\//)
+    expect(await shoppingActions(page)).toEqual([
+      ['add_to_cart', 'contact', 'contact'], ['AddToCart', 'Contact', 'Contact'], ['AddToCart', 'Contact', 'Contact'],
+    ])
+  }
 })
 
 test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, browserName }) => {
@@ -269,6 +317,7 @@ test('reaccepting during a purchase lets only the fresh page report it', async (
 test('renewing consent keeps an online review draft and respects dismissal', async ({ page, baseURL, context }) => {
   test.slow()
   await storefront(page, baseURL, 'en')
+  await page.route('**/api/orders/731/tracking?sig=fixture', route => route.fulfill({ json: { ok: true, data: { id: 731, status: 'placed', steps: [] } } }))
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
   await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
     order_id: 731, total: 12, items: [{ product_id: 1, name_en: 'Oud', sku: 'TEST', quantity: 1, unit_price: 12 }],
@@ -292,8 +341,18 @@ test('renewing consent keeps an online review draft and respects dismissal', asy
     await changed
     await expect(comment).toHaveValue('Gift for a friend')
   }
-  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Close', exact: true }).first().click()])
-  await expect.poll(async () => (await purchases(page)).google.length).toBe(1)
+  const review = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/reviews/guest', route => resolve(route)))
+  await page.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  const post = await review
+  expect(post.request().postDataJSON()).toMatchObject({ comment: 'Gift for a friend', rating: 5 })
+  await page.getByRole('button', { name: 'Close', exact: true }).first().click()
+  await expect(comment).toBeHidden()
+  await Promise.all([
+    page.waitForEvent('load', { timeout: 15000 }),
+    post.fulfill({ json: { ok: true, data: {} } }),
+  ])
+  await expect.poll(async () => Object.values(await purchases(page)).map(queue => queue.length)).toEqual([1, 1, 1])
   await expect(page.getByText('Opening order tracking in')).toBeVisible()
   await expect(comment).toBeHidden()
 })

@@ -7,7 +7,7 @@ import { InvoiceButtons } from '../components/InvoiceButtons'
 import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
-import { getPaymentStatus } from '../lib/api/checkout'
+import { getPaymentStatus, hasPendingSubmission, subscribeSubmissions } from '../lib/api/checkout'
 import { canTrack, getConsent, subscribeConsent } from '../lib/consent'
 import { events, purchaseReported, resumeTracking } from '../lib/events'
 import { cartSnapshot } from '../lib/pricing'
@@ -26,6 +26,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const navigate = useNavigate()
   const { items, clearCart } = useCart()
   const consent = useSyncExternalStore(subscribeConsent, getConsent)
+  const submitting = useSyncExternalStore(subscribeSubmissions, hasPendingSubmission)
 
   const initialStatus = params.get('status') || ''
   const id = Number(params.get('order_id'))
@@ -89,7 +90,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   // The server confirmed the order, so report it here rather than on a click.
   // A shopper who accepts on this page still counts this order.
   useEffect(() => {
-    if (consent !== 'accepted' || !orderId || !sig || !['success', 'cash_on_delivery', 'cash_paid'].includes(status)) return
+    if (submitting || consent !== 'accepted' || !orderId || !sig || !['success', 'cash_on_delivery', 'cash_paid'].includes(status)) return
     if (canTrack()) {
       void events.purchase(orderId, sig)
       return
@@ -98,14 +99,14 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
     // Keep the draft open, then carry dismissal over to the same history entry.
     if (purchaseReported(orderId) || (status === 'success' && !popupDismissed)) return
     resumeTracking(popupDismissed)
-  }, [consent, status, orderId, sig, popupDismissed])
+  }, [consent, status, orderId, sig, popupDismissed, submitting])
 
   useEffect(() => {
-    if (status !== 'success' || !popupDismissed) return
+    if (status !== 'success' || !popupDismissed || submitting) return
     if (countdown === 0) { navigate(user ? '/profile' : tracking, user ? undefined : { state: { sig } }); return }
     const timer = setTimeout(() => setCountdown(c => c - 1), 1000)
     return () => clearTimeout(timer)
-  }, [status, popupDismissed, countdown, navigate, tracking, user, sig])
+  }, [status, popupDismissed, countdown, navigate, tracking, user, sig, submitting])
 
   if (status === 'cash_on_delivery' || status === 'cash_paid' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')

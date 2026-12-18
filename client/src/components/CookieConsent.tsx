@@ -40,10 +40,7 @@ export function CookieConsent() {
   }
 
   return <>
-    <button ref={settings} type="button" className="min-h-11 hover:text-primary-text" onClick={() => {
-      setEditing(true)
-      bar.current?.focus({ preventScroll: true })
-    }}>{i18n.t('Cookie settings')}</button>
+    <button ref={settings} type="button" className="min-h-11 hover:text-primary-text" onClick={() => setEditing(true)}>{i18n.t('Cookie settings')}</button>
     {open && <section ref={bar} tabIndex={-1} aria-label={i18n.t('Cookie settings')}
       className="cookie-strip fixed inset-x-0 bottom-0 z-40 mx-auto flex flex-col max-h-[42dvh] text-sm rtl:text-[1.0625rem] leading-normal shadow-lg md:bottom-6 md:w-fit md:max-w-[min(48rem,calc(100%-256px))] md:rounded-md">
       <p className="px-4 py-3 overflow-y-auto text-center text-balance md:text-start md:px-6 md:max-w-[33rem]">
