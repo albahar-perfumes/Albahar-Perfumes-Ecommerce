@@ -3,10 +3,9 @@ import { useLocale } from '../contexts/LocaleContext'
 import { Seo } from '../components/Seo'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
-import { i18n } from '@lingui/core'
 
 export function TermsPage() {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
 
   return (

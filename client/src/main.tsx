@@ -8,7 +8,7 @@ import { messages as enMessages } from './i18n/en/messages'
 import * as Sentry from '@sentry/react'
 import './index.css'
 import App from './App'
-import { browserOrderSource } from './lib/orderSource'
+import { captureOrderSource } from './lib/orderSource'
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
 if (SENTRY_DSN) {
@@ -45,7 +45,7 @@ if (SENTRY_DSN) {
   })
 }
 
-browserOrderSource(window.location.search)
+captureOrderSource()
 i18n.load('ar', arMessages)
 i18n.load('en', enMessages)
 // The initial HTML already resolved the saved preference and page language.

@@ -14,48 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/TermsPage.tsx
-msgid "Privacy policy"
-msgstr "سياسة الخصوصية"
-
-#. js-lingui-explicit-id
-#: src/pages/TermsPage.tsx
-msgid "We keep the source, medium and campaign of the last tagged link you used to visit our store in your browser for 30 days. When you place an order, we save these details with it to see which links lead to orders. We keep this first-party record even if you reject tracking."
-msgstr "نحتفظ في متصفحك لمدة 30 يومًا بالمصدر والوسيط واسم الحملة لآخر رابط يحمل هذه البيانات وزرت متجرنا من خلاله. عند تقديم طلب، نحفظ هذه البيانات مع الطلب لمعرفة الروابط التي تؤدي إلى الشراء. نحتفظ بهذا السجل الخاص بالمتجر حتى إذا رفضت التتبع."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminLayout.tsx
-#: src/pages/admin/OrderSourceReport.tsx
-msgid "Order source report"
-msgstr "تقرير مصادر الطلبات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Medium"
-msgstr "الوسيط"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-#: src/pages/admin/OrderSourceReport.tsx
-msgid "Campaign"
-msgstr "الحملة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderSourceReport.tsx
-msgid "Excludes cancelled orders."
-msgstr "لا يشمل الطلبات الملغاة."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderSourceReport.tsx
-msgid "Choose a valid date range."
-msgstr "اختر فترة زمنية صحيحة."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderSourceReport.tsx
-msgid "No campaign"
-msgstr "لا توجد حملة"
-
-#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1078,6 +1036,7 @@ msgstr "التصنيف"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
+#: src/pages/admin/OrderSourceReport.tsx
 #: src/pages/ProductsPage.tsx
 msgid "All"
 msgstr "الكل"
@@ -1524,6 +1483,16 @@ msgstr "هل لديك حساب بالفعل؟"
 #: src/pages/TermsPage.tsx
 msgid "Terms & Conditions"
 msgstr "الشروط والأحكام"
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "Privacy policy"
+msgstr "سياسة الخصوصية"
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "We keep the source, medium and campaign of the last tagged link you used to visit our store in your browser for 30 days. When you place an order, we save these details with it to see which links lead to orders. We keep this first-party record even if you reject tracking."
+msgstr "نحتفظ في متصفحك لمدة 30 يومًا بالمصدر والوسيط واسم الحملة لآخر رابط يحمل هذه البيانات وزرت متجرنا من خلاله. عند تقديم طلب، نحفظ هذه البيانات مع الطلب لمعرفة الروابط التي تؤدي إلى الشراء. نحتفظ بهذا السجل الخاص بالمتجر حتى إذا رفضت التتبع."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
@@ -2031,6 +2000,12 @@ msgstr "عرض على إنستغرام"
 #: src/pages/admin/AdminLayout.tsx
 msgid "Dashboard"
 msgstr "لوحة التحكم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Order source report"
+msgstr "تقرير مصادر الطلبات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
@@ -3131,6 +3106,17 @@ msgstr "لا يوجد مصدر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+msgid "Medium"
+msgstr "الوسيط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Campaign"
+msgstr "الحملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
 msgid "Delivery Status"
 msgstr "حالة التوصيل"
 
@@ -3312,6 +3298,21 @@ msgstr "من تاريخ بتوقيت الكويت"
 #: src/pages/admin/PartnerReport.tsx
 msgid "To (Kuwait time)"
 msgstr "إلى تاريخ بتوقيت الكويت"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Excludes cancelled orders."
+msgstr "لا يشمل الطلبات الملغاة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Choose a valid date range."
+msgstr "اختر فترة زمنية صحيحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "No campaign"
+msgstr "لا توجد حملة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/PartnerReport.tsx

@@ -1,13 +1,15 @@
+import type { AdminOrder } from './types'
+
 const lifetime = 30 * 24 * 60 * 60 * 1000
 const key = 'orderSource'
 
 function tag(value: unknown) {
-  return typeof value === 'string' ? value.trim().slice(0, 255) || null : null
+  return typeof value === 'string' ? value.trim() || null : null
 }
 
 type Visit = {
   capturedAt: number
-  tags: { utm_source: string | null; utm_medium: string | null; utm_campaign: string | null }
+  tags: Pick<AdminOrder, 'utm_source' | 'utm_medium' | 'utm_campaign'>
 }
 
 export function orderSource(previous: Visit | null, search: string, now: number): Visit | null {
@@ -24,7 +26,13 @@ export function orderSource(previous: Visit | null, search: string, now: number)
   return age >= 0 && age < lifetime ? previous : null
 }
 
-// Only a landing supplies a query. Checkout rechecks expiry without renewing the visit.
+// Reloading an old tab or restoring history is not a new arrival.
+export function captureOrderSource() {
+  const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  if (navigation?.type !== 'reload' && navigation?.type !== 'back_forward') browserOrderSource(location.search)
+}
+
+// Checkout rechecks expiry without renewing the visit.
 export function browserOrderSource(search = '') {
   try {
     const raw = localStorage.getItem(key)

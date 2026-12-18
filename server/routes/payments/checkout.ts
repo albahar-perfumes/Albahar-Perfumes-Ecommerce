@@ -15,7 +15,8 @@ import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 const router = Router()
 
 function tag(value: unknown) {
-  return typeof value === 'string' ? value.trim().slice(0, 255) || null : null
+  // Allow any tag that fits the store's 32 KiB request header limit without merging long names.
+  return typeof value === 'string' && value.length <= 32768 ? value.trim() || null : null
 }
 
 router.post('/checkout', async (req, res) => {
