@@ -1,7 +1,7 @@
-import { getConsent } from './consent'
+import { canTrack } from './consent'
 
 function trackMetaEvent(event: string, params?: Record<string, unknown>, options?: { eventID: string }) {
-  if (getConsent() !== 'accepted') return
+  if (!canTrack()) return
   try {
     if (options) window.fbq?.('track', event, params, options)
     else window.fbq?.('track', event, params)

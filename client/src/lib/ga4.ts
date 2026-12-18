@@ -1,4 +1,4 @@
-import { getConsent } from './consent'
+import { canTrack } from './consent'
 
 // GA4 e-commerce events via the consent loader's queue.
 // Mirrors metaPixel.ts: silently no-ops when the tag is absent or blocked.
@@ -6,7 +6,7 @@ import { getConsent } from './consent'
 // Event names and payloads follow Google's "GA4 e-commerce events" guide:
 // https://support.google.com/analytics/answer/9268036
 function track(event: string, params?: Record<string, unknown>) {
-  if (getConsent() !== 'accepted') return
+  if (!canTrack()) return
   try {
     window.gtag?.('event', event, params)
   } catch { /* gtag blocked or not loaded */ }

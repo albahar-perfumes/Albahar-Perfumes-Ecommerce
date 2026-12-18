@@ -1,4 +1,4 @@
-import { getConsent } from './consent'
+import { canTrack } from './consent'
 
 type Queue = unknown[][]
 type Method = (...args: unknown[]) => void
@@ -32,7 +32,7 @@ export function startTikTok(loadScript: (src: string) => void) {
 }
 
 function track(...args: unknown[]) {
-  if (getConsent() !== 'accepted') return
+  if (!canTrack()) return
   try { window.ttq?.track(...args) } catch { /* Pixel blocked. */ }
 }
 

@@ -1,5 +1,5 @@
 import { getPaymentOrderItems } from './api/checkout'
-import { getConsent } from './consent'
+import { canTrack } from './consent'
 import { ga4, type Ga4Item } from './ga4'
 import { metaPixel } from './metaPixel'
 import { tiktok } from './tiktok'
@@ -37,14 +37,14 @@ export const events = {
   // A confirmed order counts once, when the shopper has accepted tracking.
   async purchase(orderId: string, sig: string) {
     const key = `purchase:${orderId}`
-    if (getConsent() !== 'accepted' || alreadyReported(key)) return
+    if (!canTrack() || alreadyReported(key)) return
     const order = await getPaymentOrderItems(orderId, sig).catch(() => null)
     if (!order || String(order.order_id) !== orderId || !Number.isFinite(order.total)) return
 
     // Serialize simultaneous confirmations in separate tabs. A failed or interrupted
     // order lookup leaves no marker, so the next visit can retry.
     const send = () => {
-      if (getConsent() !== 'accepted' || alreadyReported(key)) return
+      if (!canTrack() || alreadyReported(key)) return
       reportPurchase(orderId, order.total, order.items)
       reported.add(key)
       try { sessionStorage.setItem(key, '1') } catch { /* Tab storage unavailable. */ }

@@ -15,6 +15,11 @@ export function readChoice() {
 let choice = readChoice()
 export function getConsent() { return choice }
 
+// A grant can change again, but the restrictive CSP lasts for this document.
+let blocked = false
+export function blockTracking() { blocked = true }
+export function canTrack() { return choice === 'accepted' && !blocked }
+
 export function subscribeConsent(listener: () => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }

@@ -1,5 +1,5 @@
 import type { Metric } from 'web-vitals'
-import { getConsent } from './consent'
+import { canTrack } from './consent'
 
 let started = false
 
@@ -9,7 +9,7 @@ export function startVitals(measurementId: string) {
   if (started) return
   started = true
   const report = ({ name, delta, value, id, navigationURL }: Metric) => {
-    if (getConsent() !== 'accepted') return
+    if (!canTrack()) return
     const path = navigationURL ? new URL(navigationURL, location.origin).pathname : location.pathname
     window.gtag?.('event', name, {
       value: delta, metric_id: id, metric_value: value, metric_delta: delta,
@@ -17,7 +17,7 @@ export function startVitals(measurementId: string) {
     })
   }
   import('web-vitals').then(({ onCLS, onINP, onLCP }) => {
-    if (getConsent() !== 'accepted') return
+    if (!canTrack()) return
     onCLS(report)
     onINP(report)
     onLCP(report)

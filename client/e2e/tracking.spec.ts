@@ -90,7 +90,7 @@ test('withdrawing consent keeps the selected quantity and keyboard focus', async
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0]?.quantity)).toBe(3)
   requests.length = 0
   await settings.click()
-  await accept.click()
+  await Promise.all([page.waitForEvent('load'), accept.click()])
   await expect.poll(() => requests.length).toBe(4)
 })
 
@@ -205,17 +205,55 @@ test('a failed cash order lookup can recover on reload without a false purchase'
   ])
 })
 
-test('a guest can open order tracking in a new tab', async ({ page, baseURL }) => {
+test('reaccepting during a purchase lets only the fresh page report it', async ({ page, baseURL }) => {
+  test.slow() // Signed landing, clean document, then a new grant.
+  const { accept, reject, settings } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { order_id: 731, total: 12, items: [] } } }))
+  await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  // Pause dispatch as if another tab were still checking this purchase.
+  await page.evaluate(() => {
+    void navigator.locks.request('purchase:731', () => new Promise<void>(resolve => {
+      window.addEventListener('release-purchase', () => resolve(), { once: true })
+    }))
+  })
+  await accept.click()
+  await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).pending?.length)).toBe(1)
+  await settings.click()
+  await reject.click()
+  await settings.click()
+  // Finish the old document's queued work before allowing the new one to load.
+  let release!: () => void
+  const released = new Promise<void>(resolve => { release = resolve })
+  await page.exposeFunction('purchaseReleased', release)
+  await accept.evaluate(button => button.addEventListener('click', () => {
+    window.dispatchEvent(new Event('release-purchase'))
+    void navigator.locks.request('purchase:731', () => (window as Window & { purchaseReleased?: () => void }).purchaseReleased?.())
+  }, { once: true }))
+  await page.route('**/payment/return?*', async route => {
+    await released
+    await route.continue()
+  }, { times: 1 })
+  await Promise.all([page.waitForEvent('load'), accept.click()])
+  await expect.poll(async () => Object.values(await purchases(page)).map(queue => queue.length)).toEqual([1, 1, 1])
+})
+
+test('a guest can open order tracking in a new tab', async ({ page, baseURL, browserName }) => {
+  test.slow() // Both tabs load a signed URL and then the cleaned document.
   await storefront(page, baseURL, 'en')
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
   await page.context().route('**/api/orders/731/tracking*', route => route.request().url().endsWith('?sig=fixture') ? route.fulfill({ json: { ok: true, data: {
     id: 731, status: 'dispatched', steps: [],
   } } }) : route.fulfill({ status: 404, json: { ok: false } }))
   await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
-  const href = await page.getByRole('link', { name: 'Track order' }).getAttribute('href')
-  const tab = await page.context().newPage()
-  await tab.goto(href!)
-  await expect(tab.getByRole('heading', { name: /#731/ })).toBeVisible()
+  const link = page.getByRole('link', { name: 'Track order' })
+  await expect(link).toBeVisible({ timeout: 15000 })
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    link.click(browserName === 'chromium' ? { button: 'middle' } : { modifiers: ['Control'] }),
+  ])
+  await expect(tab.getByRole('heading', { name: /#731/ })).toBeVisible({ timeout: 15000 })
   expect(tab.url()).not.toContain('fixture')
 })
 
@@ -294,8 +332,12 @@ for (const lang of ['ar', 'en']) {
         expect(remaining).toBeGreaterThan(200)
       }
     }
-    await page.setViewportSize({ width: 320, height: 400 })
-    await page.locator('a.store-float').click({ trial: true })
+    for (const [width, height] of [[320, 400], [667, 375], [740, 360]]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await page.locator('a.store-float').click({ trial: true })
+      await page.locator('button.store-float').click({ trial: true })
+    }
     await reject.click()
   })
 
