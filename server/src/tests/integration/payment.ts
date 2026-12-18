@@ -31,6 +31,31 @@ describe('payment', () => {
   const variantStock = () => (app.db.prepare('SELECT stock FROM product_variants WHERE id = 1').get() as { stock: number }).stock
   const paymentReturn = (query: string) => app.fetch(`/api/payment/return?${query}`, { redirect: 'manual' })
 
+  it('saves the order source for cash and online checkout before redirect, or null for untagged orders', async () => {
+    const reader = await app.loginAs('staff', ['view_orders'])
+    const source = async (id: number) => {
+      const response = await app.fetch(`/api/admin/orders/${id}`, { headers: { Authorization: `Bearer ${reader.token}` } })
+      const { data } = await response.json() as { data: Record<string, unknown> }
+      return [data.utm_source, data.utm_medium, data.utm_campaign]
+    }
+    app.db.exec('UPDATE products SET price=10, stock=3 WHERE id=3')
+    const items = [{ product_id: 3, quantity: 1 }]
+    const tags = { utm_source: 'tiktok', utm_medium: 'social', utm_campaign: 'شتاء' }
+    const online = await checkout({ items, address_id: 1, ...tags })
+    const id = online.json.data.order_id
+    assert.deepStrictEqual(await source(id), ['tiktok', 'social', 'شتاء'])
+    assert.doesNotMatch(JSON.stringify(getLastUpayChargeBody()), /utm_|tiktok|شتاء/)
+    const result = await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&result=CAPTURED&track_id=track_123`)
+    assert.match(result.headers.get('location') ?? '', /status=success/)
+    assert.deepStrictEqual(await source(id), ['tiktok', 'social', 'شتاء'])
+
+    const cash = await checkout({ items, payment_method: 'cash_on_delivery', guest_email: 'guest@example.test',
+      address: { street: '3', city: 'Kuwait', area: 'Salmiya' }, phone: '50000012', ...tags }, null)
+    assert.deepStrictEqual(await source(cash.json.data.order_id), ['tiktok', 'social', 'شتاء'])
+    const untagged = await checkout({ items, address_id: 1 })
+    assert.deepStrictEqual(await source(untagged.json.data.order_id), [null, null, null])
+  })
+
   it('confirms a captured payment and serves the order items to the return page', async () => {
     const { res, json } = await customerCheckout()
     assert.strictEqual(res.status, 200)

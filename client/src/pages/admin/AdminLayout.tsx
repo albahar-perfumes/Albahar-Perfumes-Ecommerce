@@ -28,6 +28,7 @@ export function AdminLayout() {
     { path: '/admin/products', label: i18n.t('Products'), any: ['edit_products_and_stock', 'edit_wholesale_prices'] },
     { path: '/admin/categories', label: i18n.t('Categories'), any: ['edit_products_and_stock'] },
     { path: '/admin/orders', label: i18n.t('Orders'), any: ['view_orders', 'create_manual_orders'] },
+    { path: '/admin/order-source-report', label: i18n.t('Order source report'), any: ['view_orders'] },
     { path: '/admin/sales', label: i18n.t('Sales'), any: ['manage_sales_and_discount_codes'] },
     { path: '/admin/coupons', label: i18n.t('Discount codes'), any: ['manage_sales_and_discount_codes'] },
     { path: '/admin/partners', label: i18n.t('Partners'), any: ['manage_sales_and_discount_codes'] },

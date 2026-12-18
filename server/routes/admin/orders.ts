@@ -25,6 +25,16 @@ function adminOrders(orders: Array<Record<string, unknown> & { id: number }>) {
   }))
 }
 
+router.get('/order-source-report', requirePermission('view_orders'), (req, res) => {
+  const range = z.object({ from: z.iso.date(), to: z.iso.date() }).refine(d => d.from <= d.to).safeParse(req.query)
+  if (!range.success) return void res.status(400).json({ ok: false, error: 'INVALID_DATES' })
+  // Kuwait midnight is 21:00 UTC on the preceding day. Include the entire last day.
+  const rows = getDb().prepare(`SELECT utm_source, utm_campaign, count(*) AS orders FROM orders
+    WHERE status <> 'cancelled' AND created_at >= datetime(?, '-3 hours') AND created_at < datetime(?, '+21 hours')
+    GROUP BY utm_source, utm_campaign ORDER BY orders DESC, utm_source, utm_campaign`).all(range.data.from, range.data.to)
+  res.json({ ok: true, data: rows })
+})
+
 router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const { q } = req.query

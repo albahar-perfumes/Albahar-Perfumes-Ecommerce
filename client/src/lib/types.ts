@@ -172,7 +172,9 @@ export type RefundMethod = 'cash' | 'bank_transfer' | 'original_card' | 'other'
 export type ReturnedItem = { item_id: number; quantity: number }
 
 export interface AdminOrder extends Order {
-  utm_source?: string | null
+  utm_source: string | null
+  utm_medium: string | null
+  utm_campaign: string | null
   partner_name: string | null
   discount_code: string | null
   settlement_status: 'pending' | 'received' | null
