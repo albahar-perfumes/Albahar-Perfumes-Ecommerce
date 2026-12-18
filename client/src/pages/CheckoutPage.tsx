@@ -5,7 +5,7 @@ import { useSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { itemPrice, formatKWD, cartKey, cartLines } from '../lib/pricing'
+import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot } from '../lib/pricing'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
@@ -241,7 +241,7 @@ function Checkout() {
         navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
       } else if (result.url) {
         try {
-          sessionStorage.setItem(`checkout:${result.order_id}`, JSON.stringify(cartLines(items)))
+          sessionStorage.setItem(`checkout:${result.order_id}`, cartSnapshot(items))
         } catch { /* A payment can proceed even if the cart cannot be saved. */ }
         window.location.href = result.url
       } else {

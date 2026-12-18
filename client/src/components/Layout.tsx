@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { Header } from './Header'
@@ -6,14 +7,21 @@ import { useLocale } from '../contexts/LocaleContext'
 import { Footer } from './Footer'
 import { WhatsAppButton } from './WhatsAppButton'
 import { BackToTop } from './BackToTop'
+import { resumeTracking } from '../lib/events'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
 export function Layout() {
   useLingui()
   const { locale } = useLocale()
-  const admin = useLocation().pathname.startsWith('/admin')
+  const { pathname } = useLocation()
+  const admin = pathname.startsWith('/admin')
   const announcement = useSettings().settings?.announcement
+  // A new route can start a fresh document before the shopper edits it.
+  // PaymentReturn waits for confirmation and any open review instead.
+  useLayoutEffect(() => {
+    if (!admin && pathname !== '/payment/return') resumeTracking()
+  }, [admin, pathname])
   return (
     <div className="min-h-[100dvh] flex flex-col bg-bg">
       <Helmet>

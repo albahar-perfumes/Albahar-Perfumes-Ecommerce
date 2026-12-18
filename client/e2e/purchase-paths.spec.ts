@@ -229,7 +229,11 @@ test('renewing consent in another tab preserves a pending cash checkout', async 
     await changed
   }
   await expect(page.getByRole('button', { name: /Processing/ })).toBeDisabled()
-  await post.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  // Wait for the fresh document before checking its signed status response.
+  await Promise.all([
+    page.waitForEvent('load'),
+    post.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } }),
+  ])
   await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
   await expect(page.getByText(/#731/)).toBeVisible()
 })
@@ -244,11 +248,20 @@ test('a late cash confirmation preserves the new cart and current page', async (
     await route.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
   })
   await page.goto('/checkout')
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
   await page.getByRole('radio', { name: 'Cash on delivery' }).check()
   const submitted = page.waitForRequest('**/api/checkout')
   await page.getByRole('button', { name: /Place order/ }).click()
   expect((await submitted).postDataJSON().items).toEqual([{ product_id: 1, quantity: 1 }])
+  for (const name of ['Reject', 'Accept']) {
+    await page.getByRole('button', { name: 'Cookie settings' }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+  }
+  const reloads: string[] = []
+  page.on('request', request => { if (request.isNavigationRequest()) reloads.push(request.url()) })
   await page.getByRole('link', { name: 'Cart', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Your Cart' })).toBeVisible()
+  expect(reloads).toEqual([])
   await page.getByRole('button', { name: 'Increase quantity' }).click()
   const completed = page.waitForResponse('**/api/checkout')
   release()
@@ -839,7 +852,11 @@ test('back navigation restores the catalogue query and modified clicks leave the
   await expect(page).toHaveURL(/\/products\?q=Oud$/)
 })
 
-for (const changed of [false, true]) test(`an online return ${changed ? 'preserves an edited cart' : 'clears the submitted cart'}`, async ({ page, baseURL }) => {
+for (const [change, quantity] of [
+  ['clears the submitted cart', 0],
+  ['preserves an edited cart', 2],
+  ['preserves a replacement cart with the same items', 1],
+] as const) test(`an online return ${change}`, async ({ page, baseURL, context }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   await page.route('**/api/checkout', route => route.fulfill({ json: { ok: true, data: { order_id: 731, url: `${baseURL}/gateway` } } }))
@@ -848,15 +865,24 @@ for (const changed of [false, true]) test(`an online return ${changed ? 'preserv
   await page.goto('/checkout')
   await page.getByRole('button', { name: /^Pay / }).click()
   await expect(page).toHaveURL(/\/gateway$/)
-  if (changed) await page.evaluate(() => {
-    const cart = JSON.parse(localStorage.getItem('cart')!)
-    cart[0].quantity = 2
-    localStorage.setItem('cart', JSON.stringify(cart))
-  })
+  if (quantity) {
+    const other = await context.newPage()
+    await other.goto('/cart')
+    if (quantity === 2) {
+      await other.getByRole('button', { name: 'Increase quantity' }).click()
+    } else {
+      await other.getByRole('button', { name: 'Remove', exact: true }).click()
+      await expect(other.getByText('Your cart is empty')).toBeVisible()
+      await other.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', price: 12.345, images: '[]', in_stock: true } } }))
+      await other.goto('/products/test-oud')
+      await other.getByRole('button', { name: 'Add to Cart' }).click()
+    }
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0]?.quantity)).toBe(quantity)
+  }
   await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
   await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible()
   await page.waitForLoadState('networkidle')
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cart')!))).toMatchObject(changed ? [{ quantity: 2 }] : [])
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cart')!))).toMatchObject(quantity ? [{ quantity }] : [])
 })
 
 test('a cancelled order cannot clear the cart on a stale success return', async ({ page }) => {

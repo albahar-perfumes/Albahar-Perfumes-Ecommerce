@@ -77,6 +77,7 @@ export interface CartItem {
   product: Product
   variant: Variant | null
   quantity: number
+  revision?: string
 }
 
 export interface OrderItem {

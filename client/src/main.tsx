@@ -10,6 +10,7 @@ import './index.css'
 import App from './App'
 import { captureOrderSource } from './lib/orderSource'
 import { initializeTracking } from './lib/trackers'
+import { restoreShoppingActions } from './lib/events'
 import { router } from './lib/routes'
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
@@ -70,6 +71,7 @@ if (sig || token) {
   location.reload()
 } else {
   initializeTracking()
+  restoreShoppingActions()
   const root = document.getElementById('root')!
   createRoot(root).render(
     <StrictMode>

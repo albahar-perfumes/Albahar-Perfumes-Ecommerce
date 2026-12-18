@@ -181,6 +181,8 @@ html {
   .mobile-purchase button, .mobile-purchase a { padding-inline: 0.625rem; }
   .store-float { max-width: 56px; max-height: 56px; bottom: calc(var(--fixed-bottom) + 12px); }
   @media (height < 32rem) {
+    /* Let a tall header scroll away when the strip leaves little reading room. */
+    header.sticky { position: relative; }
     .store-float { width: 44px; height: 44px; bottom: calc(var(--fixed-bottom) + 6px); }
     .store-float svg { width: 24px; height: 24px; }
   }

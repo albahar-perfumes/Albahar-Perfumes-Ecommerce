@@ -8,6 +8,11 @@ export function cartLines(items: CartItem[]) {
   return items.map(i => ({ product_id: i.product.id, variant_id: i.variant?.id, quantity: i.quantity }))
 }
 
+// The revision stays in the browser, separate from the checkout payload.
+export function cartSnapshot(items: CartItem[]) {
+  return JSON.stringify({ revision: items[0]?.revision, lines: cartLines(items) })
+}
+
 export function itemPrice(item: CartItem): number {
   return item.variant?.price ?? item.product.price
 }

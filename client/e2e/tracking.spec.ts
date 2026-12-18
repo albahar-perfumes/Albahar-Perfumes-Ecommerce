@@ -40,6 +40,14 @@ for (const lang of ['ar', 'en']) {
     await reject.click()
     await expect(reject).toBeHidden()
     expect(await main.boundingBox()).toEqual(before)
+    // Reopening a shorter desktop strip must not clamp the previous scroll position.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const desktop = await main.boundingBox()
+    await settings.press('Enter')
+    await expect(accept).toBeVisible()
+    expect(await main.boundingBox()).toEqual(desktop)
+    await reject.click()
     await page.reload()
     await settings.click()
     await policy.click()
@@ -75,6 +83,7 @@ for (const lang of ['ar', 'en']) {
 
 test('withdrawing consent keeps the selected quantity and keyboard focus', async ({ page, baseURL }) => {
   const { accept, settings, reject, requests } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
   await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
     id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: true,
   } } }))
@@ -92,8 +101,24 @@ test('withdrawing consent keeps the selected quantity and keyboard focus', async
   await settings.click()
   await accept.click()
   await expect(settings).toBeFocused()
-  await reloadEntry(page)
+  const chat = page.getByRole('link', { name: 'Chat on WhatsApp' })
+  await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
+  await chat.click()
+  await page.getByRole('button', { name: 'Add to Cart' }).click()
+  await page.getByRole('link', { name: 'Cart', exact: true }).click()
+  await expect(page).toHaveURL(/\/cart$/)
   await expect.poll(() => requests.length).toBe(4)
+  await expect(page.getByText('72.000 KWD').first()).toBeVisible()
+  const actions = await page.evaluate(() => {
+    const w = window as Window & { dataLayer?: IArguments[]; fbq?: { queue: unknown[][] }; ttq?: unknown[][] }
+    return [(w.dataLayer ?? []).map(args => Array.from(args)), w.fbq?.queue ?? [], w.ttq ?? []].map(queue =>
+      queue.map(args => args[1]).filter(name => ['contact', 'Contact', 'add_to_cart', 'AddToCart'].includes(String(name))))
+  })
+  expect(actions).toEqual([['contact', 'add_to_cart'], ['Contact', 'AddToCart'], ['Contact', 'AddToCart']])
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'Add to Cart' })).toBeVisible()
+  await page.getByRole('button', { name: 'Add to Cart' }).click()
+  await expect.poll(() => page.evaluate(() => (window as Window & { ttq?: unknown[][] }).ttq?.filter(args => args[1] === 'AddToCart').length)).toBe(2)
 })
 
 test('rejection survives reload if an old grant is read-only', async ({ page, baseURL }) => {
@@ -260,7 +285,11 @@ test('renewing consent keeps an online review draft and respects dismissal', asy
   expect((await lookup).status()).toBe(404)
   for (const name of ['Reject', 'Accept']) {
     await other.getByRole('button', { name: 'Cookie settings' }).click()
+    const changed = page.evaluate(() => new Promise<void>(resolve => window.addEventListener('storage', event => {
+      if (event.key === 'cookie-consent:v1') resolve()
+    })))
     await other.getByRole('button', { name, exact: true }).click()
+    await changed
     await expect(comment).toHaveValue('Gift for a friend')
   }
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Close', exact: true }).first().click()])
@@ -368,6 +397,17 @@ for (const lang of ['ar', 'en']) {
       await page.locator('a.store-float').click({ trial: true })
       await page.locator('button.store-float').click({ trial: true })
     }
+    await page.setViewportSize({ width: 320, height: 320 })
+    await page.evaluate(() => localStorage.setItem('cart', JSON.stringify([{ product: { id: 1, price: 12, images: '[]', name_en: 'Oud', name_ar: 'عود' }, quantity: 1 }])))
+    await page.goto('/cart')
+    await expect(page.locator('.mobile-purchase')).toBeVisible()
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(page.locator('button.store-float')).toBeVisible()
+    await page.locator('a.store-float').click({ trial: true })
+    await page.locator('button.store-float').click()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     await reject.click()
   })
 

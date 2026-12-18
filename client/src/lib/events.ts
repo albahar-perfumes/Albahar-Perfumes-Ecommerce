@@ -1,8 +1,49 @@
-import { getPaymentOrderItems } from './api/checkout'
-import { canTrack } from './consent'
+import { getPaymentOrderItems, hasPendingSubmission } from './api/checkout'
+import { canTrack, getConsent, readChoice, subscribeConsent } from './consent'
 import { ga4, type Ga4Item } from './ga4'
 import { metaPixel } from './metaPixel'
 import { tiktok } from './tiktok'
+
+type CartAddition = { sku: string; item: Ga4Item & { quantity: number } }
+type Action = 'contact' | CartAddition
+
+// After withdrawal the document policy stays locked. Keep only actions made
+// under the new grant, in memory until the shopper leaves the current page.
+let pending: Action[] = []
+subscribeConsent(() => { pending = [] })
+
+function sendAction(action: Action) {
+  if (getConsent() !== 'accepted') return
+  if (!canTrack()) {
+    pending.push(action)
+    return
+  }
+  if (action === 'contact') {
+    ga4.contact()
+    metaPixel.contact()
+    tiktok.contact()
+  } else {
+    const { sku, item } = action
+    ga4.addToCart(item)
+    metaPixel.addToCart(item.item_name, sku, item.price, item.quantity)
+    tiktok.addToCart(sku, item.price, item.quantity)
+  }
+}
+
+export function resumeTracking(reviewDismissed = false) {
+  if (canTrack() || getConsent() !== 'accepted' || readChoice() !== 'accepted' || hasPendingSubmission()) return
+  if (pending.length || reviewDismissed) {
+    history.replaceState({ ...history.state, shoppingActions: pending, reviewDismissed }, '')
+  }
+  location.reload()
+}
+
+export function restoreShoppingActions() {
+  const actions: Action[] | undefined = history.state?.shoppingActions
+  if (!actions) return
+  history.replaceState({ ...history.state, shoppingActions: undefined }, '')
+  if (canTrack()) actions.forEach(sendAction)
+}
 
 const reported = new Set<string>()
 
@@ -26,14 +67,10 @@ function reportPurchase(orderId: string, value: number, items: OrderItems) {
 
 export const events = {
   addToCart(sku: string, item: Ga4Item & { quantity: number }) {
-    ga4.addToCart(item)
-    metaPixel.addToCart(item.item_name, sku, item.price, item.quantity)
-    tiktok.addToCart(sku, item.price, item.quantity)
+    sendAction({ sku, item })
   },
   contact() {
-    ga4.contact()
-    metaPixel.contact()
-    tiktok.contact()
+    sendAction('contact')
   },
   // A confirmed order counts once, when the shopper has accepted tracking.
   async purchase(orderId: string, sig: string) {

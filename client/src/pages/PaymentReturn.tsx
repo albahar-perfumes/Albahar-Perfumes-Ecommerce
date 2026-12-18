@@ -8,9 +8,9 @@ import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
 import { getPaymentStatus } from '../lib/api/checkout'
-import { canTrack, getConsent, readChoice, subscribeConsent } from '../lib/consent'
-import { events, purchaseReported } from '../lib/events'
-import { cartLines } from '../lib/pricing'
+import { canTrack, getConsent, subscribeConsent } from '../lib/consent'
+import { events, purchaseReported, resumeTracking } from '../lib/events'
+import { cartSnapshot } from '../lib/pricing'
 
 export function PaymentReturn() {
   const [params] = useSearchParams()
@@ -82,7 +82,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
       const submitted = sessionStorage.getItem(key)
       if (!submitted) return
       sessionStorage.removeItem(key)
-      if (submitted === JSON.stringify(cartLines(items))) clearCart(items)
+      if (submitted === cartSnapshot(items)) clearCart(items)
     } catch { /* Preserve the cart if we cannot verify which one was submitted. */ }
   }, [status, orderId, items, clearCart])
 
@@ -96,12 +96,8 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
     }
     // After withdrawal, only an unreported purchase needs a fresh document.
     // Keep the draft open, then carry dismissal over to the same history entry.
-    if (purchaseReported(orderId) || readChoice() !== 'accepted') return
-    if (status === 'success') {
-      if (!popupDismissed) return
-      window.history.replaceState({ ...window.history.state, reviewDismissed: true }, '')
-    }
-    window.location.reload()
+    if (purchaseReported(orderId) || (status === 'success' && !popupDismissed)) return
+    resumeTracking(popupDismissed)
   }, [consent, status, orderId, sig, popupDismissed])
 
   useEffect(() => {
@@ -167,7 +163,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
             </Button>
           </Link>
         </div>
-        {status === 'success' && !popupDismissed && orderId && sig && (
+        {!popupDismissed && orderId && sig && (
           <ReviewPopup
             orderId={orderId}
             sig={sig}
