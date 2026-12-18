@@ -3674,7 +3674,7 @@ msgstr "...جارٍ الحساب"
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
 msgid "estimated"
-msgstr "(تقديري)"
+msgstr "تقديري"
 
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx

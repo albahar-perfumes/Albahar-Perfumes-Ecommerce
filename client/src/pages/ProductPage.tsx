@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useEffectEvent, useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { getProduct, getProductVariants, getProducts, getReviews } from '../lib/api'
 import { useCart } from '../contexts/CartContext'
@@ -14,6 +14,7 @@ import { Seo } from '../components/Seo'
 import { ReviewForm, Stars } from '../components/ReviewForm'
 import { ReviewList } from '../components/ReviewList'
 import { useAuth } from '../contexts/AuthContext'
+import { useReviewSubmission } from '../contexts/ReviewSubmissions'
 import { Price } from '../components/Price'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
@@ -22,12 +23,6 @@ import { i18n } from '@lingui/core'
 const productLayout = 'max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]'
 const productGrid = 'grid grid-cols-1 md:grid-cols-2 gap-8'
 const gallery = 'aspect-square max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3'
-
-type ReviewRequest = { productId: number; userId?: number; submitted?: Review }
-
-function withReview(reviews: Review[], submitted: Review) {
-  return { reviews: [submitted, ...reviews.filter(r => r.id !== submitted.id)].slice(0, 20), hasReviewed: true }
-}
 
 export function ProductPage() {
   useLingui()
@@ -52,7 +47,6 @@ export function ProductPage() {
   }>()
   const [reviewsKey, setReviewsKey] = useState(0)
   const reviewSection = useRef<HTMLDivElement>(null)
-  const pendingReviews = useRef<ReviewRequest | null>(null)
   const { user } = useAuth()
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -116,44 +110,40 @@ export function ProductPage() {
 
   const productId = product?.id
   const userId = user?.id
+  const { submission, setSubmission } = useReviewSubmission(productId, userId)
+  // A retry can still return a stale list. Keep the confirmation until the
+  // server acknowledges it or the shopper opens the product again.
+  const loadReviews = useEffectEvent(async (id: number, signal: AbortSignal) => {
+    const retrying = reviewResult?.productId === id && reviewResult.userId === userId && reviewResult.retrying
+    const data = await getReviews(id, signal)
+    if (!signal.aborted && submission && submission !== 'pending' && (!retrying || data.hasReviewed)) {
+      setSubmission(undefined)
+    }
+    return data
+  })
   useEffect(() => {
     if (!productId) return
     const ac = new AbortController()
-    const request: ReviewRequest = { productId, userId }
-    pendingReviews.current = request
-    getReviews(productId, ac.signal)
+    loadReviews(productId, ac.signal)
       .then(data => {
         if (ac.signal.aborted) return
         const section = reviewSection.current
         if (section?.contains(document.activeElement)) section.focus({ preventScroll: true })
-        // Back can start a list request before an earlier submission commits.
-        const result = request.submitted ? withReview(data.reviews, request.submitted) : data
-        setReviewResult({ productId, userId, ...result })
+        setReviewResult({ productId, userId, ...data })
       })
       .catch(() => {
         if (ac.signal.aborted) return
-        const { submitted } = request
-        setReviewResult({ productId, userId, reviews: submitted ? [submitted] : null, hasReviewed: !!submitted })
+        setReviewResult({ productId, userId, reviews: null, hasReviewed: false })
       })
-      .finally(() => { if (pendingReviews.current === request) pendingReviews.current = null })
-    return () => { ac.abort(); pendingReviews.current = null }
+    return () => ac.abort()
   }, [productId, userId, reviewsKey])
 
   const current = reviewResult && reviewResult.productId === productId && reviewResult.userId === userId ? reviewResult : undefined
-  const reviews = current?.reviews ?? []
-  function addReview(review: Review) {
-    const pending = pendingReviews.current
-    const returning = pending?.productId === review.product_id && pending.userId === review.user_id
-    if (returning) pending.submitted = review
-    setReviewResult(previous => {
-      if (previous?.productId === review.product_id && previous.userId === review.user_id) {
-        return { ...previous, ...withReview(previous.reviews ?? [], review) }
-      }
-      if (!returning) return previous
-      return { productId: review.product_id, userId: review.user_id, reviews: [review], hasReviewed: true }
-    })
-  }
-  const avgRating = reviews.length > 0
+  const list = current?.reviews ?? []
+  const reviews = typeof submission === 'object' && !list.some(r => r.id === submission.id)
+    ? [submission, ...list].slice(0, 20)
+    : list
+  const avgRating = current?.reviews && reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
     : 0
 
@@ -446,11 +436,10 @@ export function ProductPage() {
         <h2 className="text-xl sm:text-2xl font-semibold font-display mb-6">{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div className="order-1 lg:order-1">
-            {(!user || current?.reviews) && <ReviewForm
+            {(!user || current?.reviews || submission) && <ReviewForm
               key={`${product.id}:${userId}`}
               productId={product.id}
               productName={locale === 'ar' ? product.name_ar : product.name_en}
-              onReviewSubmitted={addReview}
               hasReviewed={!!current?.hasReviewed || reviews.some(r => r.user_id === userId)}
             />}
             {avgRating > 0 && (
@@ -462,7 +451,7 @@ export function ProductPage() {
             )}
           </div>
           <div ref={reviewSection} tabIndex={-1} className="order-2">
-            <ReviewList reviews={current?.reviews} retrying={current?.retrying} onRetry={() => {
+            <ReviewList reviews={reviews} loading={!current} failed={current?.reviews === null} retrying={current?.retrying} onRetry={() => {
               if (!current || current.retrying) return
               setReviewResult({ ...current, retrying: true })
               setReviewsKey(k => k + 1)

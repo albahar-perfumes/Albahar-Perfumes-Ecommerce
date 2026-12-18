@@ -25,6 +25,7 @@ import { AuthProvider } from '../contexts/AuthContext'
 import { CartProvider } from '../contexts/CartContext'
 import { SettingsProvider } from '../contexts/SettingsContext'
 import { ProductWritesProvider } from '../contexts/ProductWrites'
+import { ReviewSubmissionsProvider } from '../contexts/ReviewSubmissions'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 
 import { BlogPage } from '../pages/BlogPage'
@@ -56,7 +57,9 @@ function Providers() {
           <CartProvider>
             <ProductWritesProvider>
               <ErrorBoundary>
-                <SettingsProvider><Outlet /></SettingsProvider>
+                <SettingsProvider>
+                  <ReviewSubmissionsProvider><Outlet /></ReviewSubmissionsProvider>
+                </SettingsProvider>
               </ErrorBoundary>
             </ProductWritesProvider>
           </CartProvider>

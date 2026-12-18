@@ -2,14 +2,13 @@ import { useState } from 'react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
 import { createReview, HttpError } from '../lib/api'
-import type { Review } from '../lib/types'
+import { useReviewSubmission } from '../contexts/ReviewSubmissions'
 import { Button } from './Button'
 import { Textarea } from './Input'
 
 interface ReviewFormProps {
   productId: number
   productName: string
-  onReviewSubmitted: (review: Review) => void
   hasReviewed: boolean
 }
 
@@ -48,13 +47,13 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
   )
 }
 
-export function ReviewForm({ productId, productName, onReviewSubmitted, hasReviewed }: ReviewFormProps) {
+export function ReviewForm({ productId, productName, hasReviewed }: ReviewFormProps) {
   const { user } = useAuth()
+  const { submission, setSubmission } = useReviewSubmission(productId, user?.id)
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<'submitted' | 'duplicate'>()
+  const [submitted, setSubmitted] = useState(false)
 
   if (!user) {
     return (
@@ -64,7 +63,7 @@ export function ReviewForm({ productId, productName, onReviewSubmitted, hasRevie
     )
   }
 
-  if (result === 'submitted') {
+  if (submitted) {
     return (
       <div role="status" className="bg-surface rounded-lg p-4 sm:p-6 text-center animate-fade-in">
         <div className="text-3xl mb-2">&#10003;</div>
@@ -73,7 +72,11 @@ export function ReviewForm({ productId, productName, onReviewSubmitted, hasRevie
     )
   }
 
-  if (hasReviewed || result === 'duplicate') {
+  if (submission === 'pending') {
+    return <p role="status" className="bg-surface rounded-lg p-4 sm:p-6 text-center">{i18n.t('Submitting...')}</p>
+  }
+
+  if (hasReviewed || submission) {
     return (
       <div role="status" className="bg-surface rounded-lg p-4 sm:p-6 text-center">
         <p className="text-sm text-ink-dim">{i18n.t('You already reviewed this product')}</p>
@@ -87,22 +90,21 @@ export function ReviewForm({ productId, productName, onReviewSubmitted, hasRevie
       return
     }
     setError('')
-    setSubmitting(true)
+    setSubmission('pending')
     try {
       const body: { product_id: number; rating: number; comment?: string } = { product_id: productId, rating }
       if (comment.trim()) body.comment = comment.trim()
       const review = await createReview(body)
-      setResult('submitted')
-      onReviewSubmitted(review)
+      setSubmitted(true)
+      setSubmission(review)
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : ''
       if (e instanceof HttpError && e.status === 409) {
-        setResult('duplicate')
+        setSubmission('duplicate')
       } else {
+        setSubmission(undefined)
         setError(msg || i18n.t('Failed to submit review'))
       }
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -135,10 +137,10 @@ export function ReviewForm({ productId, productName, onReviewSubmitted, hasRevie
 
       <Button
         onClick={handleSubmit}
-        disabled={submitting || rating === 0}
+        disabled={rating === 0}
         className="w-full sm:w-auto"
       >
-        {submitting ? i18n.t('Submitting...') : i18n.t('Submit Review')}
+        {i18n.t('Submit Review')}
       </Button>
     </div>
   )

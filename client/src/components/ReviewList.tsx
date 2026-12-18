@@ -9,14 +9,16 @@ function formatReviewDate(iso: string) {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-export function ReviewList({ reviews, retrying, onRetry }: {
-  reviews: Review[] | null | undefined
+export function ReviewList({ reviews, loading, failed, retrying, onRetry }: {
+  reviews: Review[]
+  loading: boolean
+  failed: boolean
   retrying?: boolean
   onRetry: () => void
 }) {
   const { locale } = useLocale()
 
-  if (reviews === undefined) {
+  if (loading && !reviews.length) {
     return (
       <div className="space-y-4">
         {[1, 2].map((i) => (
@@ -33,18 +35,7 @@ export function ReviewList({ reviews, retrying, onRetry }: {
     )
   }
 
-  if (reviews === null) {
-    return (
-      <EmptyState
-        title={i18n.t('Failed to load reviews')}
-        ctaText={retrying ? i18n.t('Loading...') : i18n.t('Try Again')}
-        ctaBusy={retrying}
-        ctaOnClick={onRetry}
-      />
-    )
-  }
-
-  if (reviews.length === 0) {
+  if (!failed && reviews.length === 0) {
     return (
       <EmptyState
         icon={<span className="text-4xl">&#11088;</span>}
@@ -56,6 +47,12 @@ export function ReviewList({ reviews, retrying, onRetry }: {
 
   return (
     <div className="space-y-4">
+      {failed && <EmptyState
+        title={i18n.t('Failed to load reviews')}
+        ctaText={retrying ? i18n.t('Loading...') : i18n.t('Try Again')}
+        ctaBusy={retrying}
+        ctaOnClick={onRetry}
+      />}
       {reviews.map((review) => {
         const name = locale === 'ar' ? review.user_name_ar : review.user_name_en
         const initial = (name || '?')[0].toUpperCase()
