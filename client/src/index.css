@@ -141,7 +141,8 @@
 
 html {
   color-scheme: light;
-  scroll-padding-bottom: var(--consent-height, 0px);
+  --fixed-bottom: calc(var(--consent-height, 0px) + var(--purchase-height, 0px));
+  scroll-padding-bottom: var(--fixed-bottom);
   /* Reserve the scrollbar gutter so late content doesn't reflow the page by 1-15px. */
   scrollbar-gutter: stable;
 }
@@ -152,16 +153,36 @@ html {
   position: absolute;
   top: 100%;
   inset-inline: 0;
-  height: var(--consent-height, 0px);
+  height: var(--fixed-bottom);
   pointer-events: none;
+}
+
+.cookie-strip {
+  background: #1c1a18;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.cookie-strip a { color: #d4bfa8; }
+.cookie-strip :focus-visible { outline: 2px solid white; outline-offset: -3px; }
+
+/* Compare against the actual text size, including a shopper's enlarged font. */
+.store-footer { container-type: inline-size; }
+@container (width >= calc(30rem + 256px)) {
+  .cookie-strip { flex-direction: row; }
+  .cookie-strip > div { width: 14rem; border-top: none; border-inline-start: 1px solid #ffffff4d; }
 }
 
 @media (width < 48rem) {
   .cookie-strip { padding-bottom: env(safe-area-inset-bottom); }
   .mobile-purchase { bottom: var(--consent-height, 0px); }
-  .store-float { bottom: calc(var(--consent-height, 0px) + 1.5rem); }
-  body:has(.mobile-purchase) .store-float { bottom: calc(var(--consent-height, 0px) + 9rem); }
-  body:has(.mobile-purchase) .store-footer::after { height: calc(var(--consent-height, 0px) + 9rem); }
+  .mobile-purchase button, .mobile-purchase a { padding-inline: 0.625rem; }
+  .store-float { bottom: calc(var(--fixed-bottom) + 12px); }
+  main { container-type: inline-size; }
+  /* Keep tall shopping controls in the page when they would cover the product. */
+  @container (width < 19rem) {
+    .mobile-purchase { position: static; padding-inline: 0; }
+    .mobile-purchase, .mobile-purchase > div.flex { flex-wrap: wrap; }
+  }
 }
 
 .dark {

@@ -4,26 +4,23 @@ import { ga4, type Ga4Item } from './ga4'
 import { metaPixel } from './metaPixel'
 import { tiktok } from './tiktok'
 
-// Claims a key once per browser. Without storage, the platforms still drop
-// repeats by the order number.
-export function firstTime(key: string) {
-  try {
-    if (localStorage.getItem(key)) return false
-    localStorage.setItem(key, '1')
-  } catch { /* Storage is optional in private browsing. */ }
-  return true
+const reported = new Set<string>()
+
+function alreadyReported(key: string) {
+  if (reported.has(key)) return true
+  try { if (sessionStorage.getItem(key)) return true } catch { /* Tab storage unavailable. */ }
+  try { return !!localStorage.getItem(key) } catch { return false }
 }
 
 type OrderItems = Awaited<ReturnType<typeof getPaymentOrderItems>>['items']
 
-function reportPurchase(orderId: string, total: number | null | undefined, items: OrderItems) {
-  const value = total ?? (items.length ? Math.round(items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) * 1000) / 1000 : undefined)
+function reportPurchase(orderId: string, value: number, items: OrderItems) {
   ga4.purchase(orderId, value, items.map(item => ({
     item_id: String(item.product_id), item_name: item.name_en, price: item.unit_price, quantity: item.quantity,
     ...(item.variant_name_en ? { item_variant: item.variant_name_en } : {}),
   })))
-  metaPixel.purchase(orderId, value ?? 0, items.map(item => ({ id: item.sku, quantity: item.quantity, item_price: item.unit_price })))
-  tiktok.purchase(orderId, value ?? 0, items.map(item => ({ content_id: item.sku, content_name: item.name_en, price: item.unit_price, quantity: item.quantity })))
+  metaPixel.purchase(orderId, value, items.map(item => ({ id: item.sku, quantity: item.quantity, item_price: item.unit_price })))
+  tiktok.purchase(orderId, value, items.map(item => ({ content_id: item.sku, content_name: item.name_en, price: item.unit_price, quantity: item.quantity })))
 }
 
 export const events = {
@@ -38,10 +35,22 @@ export const events = {
     tiktok.contact()
   },
   // A confirmed order counts once, when the shopper has accepted tracking.
-  purchase(orderId: string, sig: string) {
-    if (getConsent() !== 'accepted' || !firstTime(`purchase:${orderId}`)) return
-    getPaymentOrderItems(orderId, sig)
-      .then(order => reportPurchase(orderId, order.total, order.items))
-      .catch(() => reportPurchase(orderId, undefined, []))
+  async purchase(orderId: string, sig: string) {
+    const key = `purchase:${orderId}`
+    if (getConsent() !== 'accepted' || alreadyReported(key)) return
+    const order = await getPaymentOrderItems(orderId, sig).catch(() => null)
+    if (!order || String(order.order_id) !== orderId || !Number.isFinite(order.total)) return
+
+    // Serialize simultaneous confirmations in separate tabs. A failed or interrupted
+    // order lookup leaves no marker, so the next visit can retry.
+    const send = () => {
+      if (getConsent() !== 'accepted' || alreadyReported(key)) return
+      reportPurchase(orderId, order.total, order.items)
+      reported.add(key)
+      try { sessionStorage.setItem(key, '1') } catch { /* Tab storage unavailable. */ }
+      try { localStorage.setItem(key, '1') } catch { /* Shared storage unavailable. */ }
+    }
+    if (navigator.locks) await navigator.locks.request(key, send).catch(send)
+    else send()
   },
 }

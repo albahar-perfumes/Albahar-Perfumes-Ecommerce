@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useSearchParams, Link, useNavigate } from 'react-router-dom'
+import { useLocation, useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
@@ -9,28 +9,30 @@ import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
 import { getPaymentStatus } from '../lib/api/checkout'
 import { getConsent, subscribeConsent } from '../lib/consent'
-import { events, firstTime } from '../lib/events'
+import { events } from '../lib/events'
+import { cartLines } from '../lib/pricing'
 
 export function PaymentReturn() {
   const [params] = useSearchParams()
-  return <PaymentResult key={params.toString()} params={params} />
+  const { key, state } = useLocation()
+  return <PaymentResult key={key} params={params} sig={state?.sig || ''} />
 }
 
-function PaymentResult({ params }: { params: URLSearchParams }) {
+function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }) {
   const { i18n } = useLingui()
   const { user } = useAuth()
   const [countdown, setCountdown] = useState(8)
   const [popupDismissed, setPopupDismissed] = useState(false)
   const navigate = useNavigate()
-  const { clearCart } = useCart()
+  const { items, clearCart } = useCart()
   const consent = useSyncExternalStore(subscribeConsent, getConsent)
 
   const initialStatus = params.get('status') || ''
-  const orderId = params.get('order_id') || ''
-  const sig = params.get('sig') || ''
+  const id = Number(params.get('order_id'))
+  const orderId = Number.isSafeInteger(id) && id > 0 ? String(id) : ''
   const invoice = orderId && <div><InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} /></div>
-  const tracking = `/orders/${Number(orderId)}/tracking?${new URLSearchParams({ sig })}`
-  const trackOrder = orderId && sig && <Link to={tracking} className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</Link>
+  const tracking = `/orders/${orderId}/tracking`
+  const trackOrder = orderId && sig && <Link to={tracking} state={{ sig }} className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</Link>
 
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
@@ -66,22 +68,29 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
   }, [status, orderId, sig])
 
   useEffect(() => {
-    // The server confirmed the payment before returning success.
-    if (status === 'success' && orderId && firstTime(`cart-cleared:${orderId}`)) clearCart()
-  }, [status, orderId, clearCart])
+    if (status !== 'success' || !orderId) return
+    // Only clear the cart this tab submitted, even when tracking is off.
+    const key = `checkout:${orderId}`
+    try {
+      const submitted = sessionStorage.getItem(key)
+      if (!submitted) return
+      sessionStorage.removeItem(key)
+      if (submitted === JSON.stringify(cartLines(items))) clearCart(items)
+    } catch { /* Preserve the cart if we cannot verify which one was submitted. */ }
+  }, [status, orderId, items, clearCart])
 
   // The server confirmed the order, so report it here rather than on a click.
   // A shopper who accepts on this page still counts this order.
   useEffect(() => {
-    if (consent === 'accepted' && orderId && sig && ['success', 'cash_on_delivery', 'cash_paid'].includes(status)) events.purchase(orderId, sig)
+    if (consent === 'accepted' && orderId && sig && ['success', 'cash_on_delivery', 'cash_paid'].includes(status)) void events.purchase(orderId, sig)
   }, [consent, status, orderId, sig])
 
   useEffect(() => {
     if (!popupDismissed) return
-    if (countdown === 0) { navigate(user ? '/profile' : tracking); return }
+    if (countdown === 0) { navigate(user ? '/profile' : tracking, user ? undefined : { state: { sig } }); return }
     const timer = setTimeout(() => setCountdown(c => c - 1), 1000)
     return () => clearTimeout(timer)
-  }, [popupDismissed, countdown, navigate, tracking, user])
+  }, [popupDismissed, countdown, navigate, tracking, user, sig])
 
   if (status === 'cash_on_delivery' || status === 'cash_paid' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { PageState } from '../components/PageState'
 import { InvoiceButtons } from '../components/InvoiceButtons'
@@ -14,8 +14,7 @@ const progress: OrderStatus[] = ['placed', 'confirmed', 'packed', 'dispatched', 
 
 export function OrderTracking() {
   const { id } = useParams()
-  const [params] = useSearchParams()
-  const sig = params.get('sig') ?? ''
+  const sig = useLocation().state?.sig ?? ''
   const { token } = useAuth()
   return <TrackingDetails key={`${id}:${sig}:${token}`} id={Number(id)} sig={sig} />
 }

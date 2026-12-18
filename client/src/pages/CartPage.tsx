@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Seo } from '../components/Seo'
 import { useCart } from '../contexts/CartContext'
+import { measurePurchaseBar } from '../lib/purchaseBar'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { formatKWD, cartKey } from '../lib/pricing'
@@ -107,7 +108,7 @@ export function CartPage() {
         </Link>
       </div>
 
-      <div className="mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex items-center gap-3">
+      <div ref={measurePurchaseBar} className="mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex items-center gap-3">
         <div className="flex-1">
           <span className="text-xs text-ink-dim">{i18n.t('Total')}</span>
           <p className="text-primary font-bold text-lg leading-tight">{formatKWD(total)}</p>

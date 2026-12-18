@@ -6,9 +6,12 @@ import { orderItemsFor } from '../../lib/orders.js'
 
 const router = Router()
 
-function paymentStatus(orderId: number) {
-  const order = getDb().prepare('SELECT upi_status, status, payment_method, payment_status FROM orders WHERE id = ?').get(orderId) as
-    { upi_status: string; status: string; payment_method: string; payment_status: string } | undefined
+function paymentOrder(orderId: number) {
+  return getDb().prepare('SELECT upi_status, status, payment_method, payment_status, total FROM orders WHERE id = ?').get(orderId) as
+    { upi_status: string; status: string; payment_method: string; payment_status: string; total: number } | undefined
+}
+
+function paymentStatus(order: ReturnType<typeof paymentOrder>) {
   if (!order) return null
   if (order.payment_status === 'refunded') return 'refunded'
   if (order.upi_status === 'refund_pending') return 'refund_pending'
@@ -32,7 +35,7 @@ router.get(['/payment/return', '/payment/cancel'], async (req, res) => {
 
   const trackId = String(req.query.track_id || '')
   await reconcilePayment(orderId, trackId, 'redirect')
-  const statusLabel = paymentStatus(orderId)
+  const statusLabel = paymentStatus(paymentOrder(orderId))
   if (!statusLabel) {
     res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Order+not+found`)
     return
@@ -49,8 +52,11 @@ router.get('/payment/status', async (req, res) => {
     res.status(400).json({ ok: false, error: 'Invalid request' })
     return
   }
-  if (paymentStatus(orderId) === 'pending') await reconcilePayment(orderId, '', 'poll')
-  const status = paymentStatus(orderId)
+  let status = paymentStatus(paymentOrder(orderId))
+  if (status === 'pending') {
+    await reconcilePayment(orderId, '', 'poll')
+    status = paymentStatus(paymentOrder(orderId))
+  }
   if (!status) {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
@@ -67,8 +73,8 @@ router.get('/payment/order-items', (req, res) => {
     return
   }
   const db = getDb()
-  const order = db.prepare('SELECT total FROM orders WHERE id = ?').get(orderId) as { total: number } | undefined
-  if (!order || !['success', 'cash_on_delivery', 'cash_paid'].includes(paymentStatus(orderId) ?? '')) {
+  const order = paymentOrder(orderId)
+  if (!order || !['success', 'cash_on_delivery', 'cash_paid'].includes(paymentStatus(order) ?? '')) {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }

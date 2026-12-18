@@ -26,6 +26,7 @@ export function startTikTok(loadScript: (src: string) => void) {
     grantConsent: defer('grantConsent'), revokeConsent: defer('revokeConsent'),
   })
   window.ttq.grantConsent()
+  // The pixel automatically counts subsequent URL changes in a single-page app.
   window.ttq.page()
   loadScript(`${src}?sdkid=${encodeURIComponent(id)}&lib=ttq`)
 }

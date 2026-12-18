@@ -176,7 +176,7 @@ test('guest orders a product for cash at the limit and sees the confirmed order 
   await page.getByRole('button', { name: /Place order 100.000/ }).click()
   await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
   await expect(page.getByText(/#731/)).toBeVisible()
-  await page.reload()
+  await Promise.all([page.waitForEvent('load', { timeout: 0 }), page.evaluate(() => location.reload())])
   await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
   await page.route('**/api/orders/731/tracking?sig=fixture', route => route.fulfill({ json: { ok: true, data: {
     id: 731, status: 'dispatched', delivery_tracking_url: 'https://track.example/731',
@@ -797,6 +797,26 @@ test('back navigation restores the catalogue query and modified clicks leave the
     await product.close()
   }
   await expect(page).toHaveURL(/\/products\?q=Oud$/)
+})
+
+for (const changed of [false, true]) test(`an online return ${changed ? 'preserves an edited cart' : 'clears the submitted cart'}`, async ({ page, baseURL }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
+  await page.route('**/api/checkout', route => route.fulfill({ json: { ok: true, data: { order_id: 731, url: `${baseURL}/gateway` } } }))
+  await page.route('**/gateway', route => route.fulfill({ contentType: 'text/html', body: 'Fake gateway' }))
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.goto('/checkout')
+  await page.getByRole('button', { name: /^Pay / }).click()
+  await expect(page).toHaveURL(/\/gateway$/)
+  if (changed) await page.evaluate(() => {
+    const cart = JSON.parse(localStorage.getItem('cart')!)
+    cart[0].quantity = 2
+    localStorage.setItem('cart', JSON.stringify(cart))
+  })
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cart')!))).toMatchObject(changed ? [{ quantity: 2 }] : [])
 })
 
 test('a cancelled order cannot clear the cart on a stale success return', async ({ page }) => {

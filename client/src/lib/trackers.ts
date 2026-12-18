@@ -1,4 +1,4 @@
-import { getConsent, subscribeConsent } from './consent'
+import { getConsent, readChoice, subscribeConsent } from './consent'
 import { startTikTok } from './tiktok'
 import { startVitals } from './vitals'
 
@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-function script(src: string) {
+function loadScript(src: string) {
   const tag = document.createElement('script')
   tag.async = true
   tag.src = src
@@ -44,8 +44,8 @@ function startGoogle() {
   window.gtag('js', new Date())
   if (ga) window.gtag('config', ga)
   if (ads) window.gtag('config', ads)
-  if (ga) startVitals()
-  script(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga || ads)}`)
+  if (ga) startVitals(ga)
+  loadScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga || ads)}`)
 }
 
 function startMeta() {
@@ -59,7 +59,7 @@ function startMeta() {
   window.fbq('consent', 'grant')
   window.fbq('init', meta)
   window.fbq('track', 'PageView')
-  script('https://connect.facebook.net/en_US/fbevents.js')
+  loadScript('https://connect.facebook.net/en_US/fbevents.js')
 }
 
 function startClarity() {
@@ -67,7 +67,7 @@ function startClarity() {
   const q: unknown[][] = []
   window.clarity = Object.assign((...args: unknown[]) => q.push(args), { q })
   window.clarity('consentv2', { ad_Storage: 'granted', analytics_Storage: 'granted' })
-  script(`https://www.clarity.ms/tag/${encodeURIComponent(clarity)}`)
+  loadScript(`https://www.clarity.ms/tag/${encodeURIComponent(clarity)}`)
 }
 
 function withdraw() {
@@ -76,10 +76,14 @@ function withdraw() {
   policy.httpEquiv = 'Content-Security-Policy'
   policy.content = "connect-src 'self'; img-src 'self' data:; script-src 'self'; frame-src 'self'"
   document.head.append(policy)
-  window.gtag?.('consent', 'update', googleConsent('denied'))
-  window.fbq?.('consent', 'revoke')
-  window.ttq?.revokeConsent()
-  window.clarity?.('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' })
+  for (const revoke of [
+    () => window.gtag?.('consent', 'update', googleConsent('denied')),
+    () => window.fbq?.('consent', 'revoke'),
+    () => window.ttq?.revokeConsent(),
+    () => window.clarity?.('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' }),
+  ]) {
+    try { revoke() } catch { /* A blocked tracker must not interrupt withdrawal. */ }
+  }
 }
 
 export function initializeTracking() {
@@ -88,11 +92,13 @@ export function initializeTracking() {
   function sync() {
     if (getConsent() === 'accepted') {
       active = true
-      for (const start of [startGoogle, startMeta, startClarity, () => startTikTok(script)]) {
+      for (const start of [startGoogle, startMeta, startClarity, () => startTikTok(loadScript)]) {
         try { start() } catch { /* A blocked SDK must not prevent shopping. */ }
       }
     } else if (active) {
-      try { withdraw() } finally { window.location.reload() }
+      withdraw()
+      // Reloading into a stale, read-only grant would start tracking again.
+      if (readChoice() !== 'accepted') window.location.reload()
     }
   }
   subscribeConsent(sync)

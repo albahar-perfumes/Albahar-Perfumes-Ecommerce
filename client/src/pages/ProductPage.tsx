@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { Price } from '../components/Price'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
+import { measurePurchaseBar } from '../lib/purchaseBar'
 import { i18n } from '@lingui/core'
 
 const productLayout = 'max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]'
@@ -345,7 +346,7 @@ export function ProductPage() {
             )}
           </div>
 
-          <div className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex flex-wrap items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
+          <div ref={measurePurchaseBar} className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex flex-wrap items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
             <p className="text-primary-text font-bold text-lg max-w-full min-w-[80px]"><Price item={selectedVariant ?? product} /></p>
             <div className="flex items-center border border-border rounded-lg overflow-hidden">
               <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>

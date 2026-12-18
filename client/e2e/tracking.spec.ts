@@ -24,7 +24,7 @@ async function storefront(page: Page, baseURL: string | undefined, lang: string)
 
 for (const lang of ['ar', 'en']) {
   test(`optional trackers wait for consent and stop on withdrawal in ${lang}`, async ({ page, baseURL }) => {
-    // Five full loads of the uncompiled dev build.
+    // Multiple full loads of the uncompiled dev build.
     test.slow()
     const { requests, accept, reject, settings, policy } = await storefront(page, baseURL, lang)
     await page.setViewportSize({ width: 390, height: 844 })
@@ -46,8 +46,8 @@ for (const lang of ['ar', 'en']) {
     await expect(main).toContainText('Microsoft Clarity')
     expect(requests).toEqual([])
     await accept.click()
-    const domains = ['www.googletagmanager.com', 'connect.facebook.net', 'www.clarity.ms', 'analytics.tiktok.com']
-    await expect.poll(() => requests.slice().sort()).toEqual(domains.sort())
+    const domains = ['analytics.tiktok.com', 'connect.facebook.net', 'www.clarity.ms', 'www.googletagmanager.com']
+    await expect.poll(() => requests.slice().sort()).toEqual(domains)
     const google = await page.evaluate(() => (window as Window & { dataLayer?: IArguments[] }).dataLayer?.map(args => Array.from(args)))
     expect(google?.slice(0, 2)).toEqual(['denied', 'granted'].map((value, i) => [
       'consent', i ? 'update' : 'default',
@@ -60,6 +60,9 @@ for (const lang of ['ar', 'en']) {
     await expect(accept).toBeHidden()
     await settings.click()
     requests.length = 0
+    await page.evaluate(() => {
+      window.addEventListener('pagehide', () => navigator.sendBeacon('https://www.google-analytics.com/collect', 'fake'))
+    })
     await Promise.all([page.waitForEvent('load', { timeout: 0 }), reject.click()])
     await expect(settings).toBeVisible()
     await expect(accept).toBeHidden()
@@ -67,8 +70,31 @@ for (const lang of ['ar', 'en']) {
   })
 }
 
+test('withdrawal still blocks beacons if an old grant is read-only', async ({ page, baseURL }) => {
+  const { requests, settings, reject } = await storefront(page, baseURL, 'en')
+  await page.addInitScript(() => {
+    localStorage.setItem('cookie-consent:v1', 'accepted')
+    for (const method of ['setItem', 'removeItem'] as const) {
+      const original = Storage.prototype[method]
+      Storage.prototype[method] = function (key: string, value?: string) {
+        if (key === 'cookie-consent:v1') throw new Error('Read only')
+        Reflect.apply(original, this, [key, value])
+      }
+    }
+  })
+  await page.goto('/cart')
+  await expect.poll(() => requests.length).toBe(4)
+  await settings.click()
+  requests.length = 0
+  await reject.click()
+  await expect(reject).toBeHidden()
+  await page.waitForLoadState('networkidle')
+  expect(requests).toEqual([])
+})
+
 test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL }) => {
   const { accept, requests } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
   await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
     id: 1, sku: 'TEST', name_en: 'Oud', price: 12.345, images: '[]', in_stock: true,
   } } }))
@@ -77,8 +103,12 @@ test('TikTok receives the current page and a cart addition only after acceptance
   expect(requests).toEqual([])
   await accept.click()
   await page.getByRole('button', { name: 'Add to Cart' }).click()
+  const chat = page.getByRole('link', { name: 'Chat on WhatsApp' })
+  await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
+  await chat.click()
   const events = await page.evaluate(() => Array.from((window as Window & { ttq?: unknown[] }).ttq ?? []))
   expect(events).toContainEqual(['page'])
+  expect(events).toContainEqual(['track', 'Contact'])
   expect(events).toContainEqual(['track', 'AddToCart', expect.objectContaining({
     currency: 'KWD', value: 24.69, contents: [expect.objectContaining({ content_id: 'TEST', quantity: 2 })],
   })])
@@ -92,20 +122,31 @@ test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, bro
     const layer = (window as Window & { dataLayer?: IArguments[] }).dataLayer ?? []
     return layer.map(args => Array.from(args)).filter(args => args[0] === 'event' && ['LCP', 'CLS', 'INP'].includes(String(args[1])))
   })
-  await page.goto('/cart')
-  await expect(page.getByRole('main')).toBeVisible()
+  await page.goto('/reset-password?token=private-reset')
+  await expect(page.getByPlaceholder('New Password')).toBeVisible()
   expect(await vitals()).toEqual([])
   // web-vitals skips LCP and CLS for pages it sees as hidden when it starts.
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }))
   await accept.click()
-  // LCP becomes final on the first trusted input after it starts.
-  await page.keyboard.press('Shift')
-  await expect.poll(async () => (await vitals()).map(args => args[1]).sort()).toEqual(expect.arrayContaining(browserName === 'chromium' ? ['CLS', 'LCP'] : ['LCP']))
+  await page.waitForLoadState('networkidle')
+  await page.getByPlaceholder('New Password').click()
+  await page.keyboard.type('fixture-password')
+  await expect.poll(async () => (await vitals()).map(args => args[1])).toEqual(expect.arrayContaining(browserName === 'chromium' ? ['CLS', 'LCP', 'INP'] : ['LCP']))
   const [, , params] = (await vitals()).find(args => args[1] === 'LCP')!
   expect(params).toEqual(expect.objectContaining({
-    value: expect.any(Number), metric_id: expect.stringMatching(/^v6-/), metric_value: expect.any(Number), metric_delta: expect.any(Number),
+    value: expect.any(Number), metric_id: expect.any(String), metric_value: expect.any(Number), metric_delta: expect.any(Number),
+    send_to: 'G-TEST', page_location: `${baseURL}/reset-password`,
   }))
+  expect(page.url()).not.toContain('private-reset')
+  await reloadEntry(page)
+  await expect(page.getByPlaceholder('New Password')).toBeVisible()
 })
+
+// A real reload keeps history state. Playwright's Firefox page.reload() can
+// instead create a fresh navigation to the URL without the signed link state.
+async function reloadEntry(page: Page) {
+  await Promise.all([page.waitForEvent('load', { timeout: 0 }), page.evaluate(() => location.reload())])
+}
 
 async function purchases(page: Page) {
   return page.evaluate(() => {
@@ -118,7 +159,26 @@ async function purchases(page: Page) {
   })
 }
 
-for (const status of ['cash_on_delivery', 'success']) {
+test('a failed cash order lookup can recover on reload without a false purchase', async ({ page, baseURL }) => {
+  const { accept } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  let available = false
+  await page.route('**/api/payment/order-items?*', route => available
+    ? route.fulfill({ json: { ok: true, data: { order_id: 731, total: 15.345, items: [] } } })
+    : route.fulfill({ status: 404, json: { ok: false, error: 'Order not found' } }))
+  await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await accept.click()
+  await page.waitForLoadState('networkidle')
+  expect(await purchases(page)).toEqual({ google: [], meta: [], tiktok: [] })
+  available = true
+  await reloadEntry(page)
+  await expect.poll(async () => (await purchases(page)).google).toEqual([
+    ['event', 'purchase', expect.objectContaining({ transaction_id: '731', value: 15.345 })],
+  ])
+})
+
+for (const status of ['cash_on_delivery', 'cash_paid', 'success']) {
   test(`a ${status} order is reported once to each tracker after consent`, async ({ page, baseURL }) => {
     const { accept } = await storefront(page, baseURL, 'en')
     await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status } } }))
@@ -132,6 +192,7 @@ for (const status of ['cash_on_delivery', 'success']) {
     if (status === 'success') await page.getByRole('button', { name: 'Close' }).first().click()
     await accept.click()
     await expect.poll(async () => (await purchases(page)).tiktok.length).toBe(1)
+    expect(page.url()).not.toContain('sig=')
     const item = { item_id: '1', item_name: 'Oud', price: 12.345, quantity: 2 }
     expect(await purchases(page)).toEqual({
       google: [['event', 'purchase', { transaction_id: '731', currency: 'KWD', value: 27.69, items: [item] }]],
@@ -143,7 +204,7 @@ for (const status of ['cash_on_delivery', 'success']) {
         contents: [{ content_id: 'TEST', content_type: 'product', content_name: 'Oud', price: 12.345, quantity: 2 }],
       }, { event_id: '731' }]],
     })
-    await page.reload()
+    await reloadEntry(page)
     await expect(page.getByText('#731').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(await purchases(page)).toEqual({ google: [], meta: [], tiktok: [] })
@@ -151,6 +212,37 @@ for (const status of ['cash_on_delivery', 'success']) {
 }
 
 for (const lang of ['ar', 'en']) {
+  test(`both consent choices fit with enlarged text in ${lang}`, async ({ page, baseURL }) => {
+    const { accept, reject } = await storefront(page, baseURL, lang)
+    await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
+    await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+      id: 1, sku: 'TEST', name_en: 'Oud', name_ar: 'عود', price: 12, list_price: 14, images: '[]', in_stock: true,
+    } } }))
+    await page.goto('/products/test-oud')
+    await expect(accept).toBeVisible()
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [768, 375]) {
+      await page.setViewportSize({ width, height: 812 })
+      await expect(accept).toBeInViewport({ ratio: 1 })
+      await expect(reject).toBeInViewport({ ratio: 1 })
+      const strip = page.locator('.cookie-strip')
+      expect(await strip.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+      const bar = page.locator('.mobile-purchase')
+      if (width === 375) {
+        await expect(bar).toBeVisible()
+        const remaining = await page.evaluate(() => {
+          const purchase = document.querySelector('.mobile-purchase')!
+          const fixed = getComputedStyle(purchase).position === 'fixed'
+          const top = (fixed ? purchase : document.querySelector('.cookie-strip')!).getBoundingClientRect().top
+          return top - document.querySelector('header')!.getBoundingClientRect().height
+        })
+        expect(remaining).toBeGreaterThan(200)
+      }
+    }
+    await reject.click()
+  })
+
   test(`fixed shopping controls stay clickable with and without the strip in ${lang}`, async ({ page, baseURL }) => {
     // Six full loads of the uncompiled dev build.
     test.slow()

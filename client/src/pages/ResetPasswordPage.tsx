@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams, Link, useNavigate } from 'react-router-dom'
+import { useLocation, Link, useNavigate } from 'react-router-dom'
 import { Seo } from '../components/Seo'
 import { Input } from '../components/Input'
 import { Button } from '../components/Button'
@@ -8,8 +8,7 @@ import { i18n } from '@lingui/core'
 
 export function ResetPasswordPage() {
   useLingui()
-  const [params] = useSearchParams()
-  const token = params.get('token') || ''
+  const token = useLocation().state?.token || ''
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)

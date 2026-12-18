@@ -10,6 +10,7 @@ import './index.css'
 import App from './App'
 import { captureOrderSource } from './lib/orderSource'
 import { initializeTracking } from './lib/trackers'
+import { router } from './lib/routes'
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
 if (SENTRY_DSN) {
@@ -52,6 +53,16 @@ i18n.load('en', enMessages)
 // The initial HTML already resolved the saved preference and page language.
 i18n.activate(document.documentElement.lang === 'en' ? 'en' : 'ar')
 
+// Keep reset tokens and guest signatures on this history entry across reloads.
+// Remove them from the address before any pixel can read the page URL.
+const landing = new URL(location.href)
+const sig = landing.searchParams.get('sig')
+const token = landing.searchParams.get('token')
+if (sig || token) {
+  landing.searchParams.delete('sig')
+  landing.searchParams.delete('token')
+  await router.navigate(landing.pathname + landing.search + landing.hash, { replace: true, state: { sig, token } })
+}
 initializeTracking()
 const root = document.getElementById('root')!
 
