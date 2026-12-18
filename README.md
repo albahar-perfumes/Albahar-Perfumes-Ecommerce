@@ -499,7 +499,7 @@ The command builds an isolated production client in `client/dist/mobile-lab` and
 
 Lighthouse runs the mobile performance profile three times per page and language with fresh browser storage. The lab checks the route, language, page content and product image before accepting a run. It writes `mobile-<UTC timestamp>.md` at the root with the individual values and medians. A median CLS of 0.1 or higher fails the command after it saves the report. Compare runs on the same machine with the same fixtures and browser.
 
-See the [December 18 baseline](performance/2026-12-18-baseline.md) and [before and after comparison](performance/2026-12-18-comparison.md).
+See the [December 18 baseline](performance/2026-12-18-baseline.md) and [before and after comparison](performance/2026-12-18-comparison.md). To reproduce the baseline after a squash merge, use a separate checkout of `0e43cec`. Copy `package.json`, `package-lock.json`, `scripts/mobile-lab.mjs` and `scripts/mobile-fixtures.mjs` from the merge into that checkout before following the setup steps above.
 
 ### Isolated staging
 
