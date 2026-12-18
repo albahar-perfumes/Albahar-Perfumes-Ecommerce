@@ -19,11 +19,13 @@ declare global {
   }
 }
 
+let loaded = false
 function loadScript(src: string) {
   const tag = document.createElement('script')
   tag.async = true
   tag.src = src
   document.head.append(tag)
+  loaded = true
 }
 
 // Google consumes the original arguments objects as its SDK loads.
@@ -71,10 +73,10 @@ function startClarity() {
 }
 
 function withdraw() {
-  // Stop unload beacons too. Discard the running SDKs with this document.
+  // Block even unload beacons without resetting an in-progress checkout.
   const policy = document.createElement('meta')
   policy.httpEquiv = 'Content-Security-Policy'
-  policy.content = "connect-src 'self'; img-src 'self' data:; script-src 'self'; frame-src 'self'"
+  policy.content = "connect-src 'self' https://*.ingest.de.sentry.io; img-src 'self' data:; script-src 'self'; frame-src 'self'"
   document.head.append(policy)
   for (const revoke of [
     () => window.gtag?.('consent', 'update', googleConsent('denied')),
@@ -88,17 +90,20 @@ function withdraw() {
 
 export function initializeTracking() {
   gtag('consent', 'default', googleConsent('denied'))
-  let active = false
+  let withdrawn = false
   function sync() {
     if (getConsent() === 'accepted') {
-      active = true
+      // A document policy cannot be relaxed. Only a new grant needs a fresh page.
+      if (withdrawn) {
+        if (readChoice() === 'accepted') window.location.reload()
+        return
+      }
       for (const start of [startGoogle, startMeta, startClarity, () => startTikTok(loadScript)]) {
         try { start() } catch { /* A blocked SDK must not prevent shopping. */ }
       }
-    } else if (active) {
+    } else if (loaded && !withdrawn) {
+      withdrawn = true
       withdraw()
-      // Reloading into a stale, read-only grant would start tracking again.
-      if (readChoice() !== 'accepted') window.location.reload()
     }
   }
   subscribeConsent(sync)

@@ -32,11 +32,11 @@ export const ga4 = {
     }),
   beginCheckout: (value: number, items: Ga4Item[]) =>
     track('begin_checkout', { currency: 'KWD', value, items }),
-  purchase: (transactionId: string, value: number | undefined, items: Ga4Item[]) =>
+  purchase: (transactionId: string, value: number, items: Ga4Item[]) =>
     track('purchase', {
       transaction_id: transactionId,
       currency: 'KWD',
-      ...(value !== undefined ? { value } : {}),
+      value,
       items,
     }),
   signUp: (method = 'email') =>

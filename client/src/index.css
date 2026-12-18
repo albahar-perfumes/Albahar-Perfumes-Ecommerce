@@ -153,7 +153,9 @@ html {
   position: absolute;
   top: 100%;
   inset-inline: 0;
-  height: var(--fixed-bottom);
+  /* Keep the last scroll position reachable when the strip closes. */
+  height: calc(var(--consent-reach, 0px) + var(--purchase-height, 0px));
+  background: inherit;
   pointer-events: none;
 }
 
@@ -177,6 +179,10 @@ html {
   .mobile-purchase { bottom: var(--consent-height, 0px); }
   .mobile-purchase button, .mobile-purchase a { padding-inline: 0.625rem; }
   .store-float { bottom: calc(var(--fixed-bottom) + 12px); }
+  @media (height < 32rem) {
+    .store-float { width: 44px; height: 44px; bottom: calc(var(--fixed-bottom) + 6px); }
+    .store-float svg { width: 24px; height: 24px; }
+  }
   main { container-type: inline-size; }
   /* Keep tall shopping controls in the page when they would cover the product. */
   @container (width < 19rem) {

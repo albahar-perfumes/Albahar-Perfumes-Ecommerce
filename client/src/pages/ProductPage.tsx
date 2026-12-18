@@ -45,7 +45,7 @@ export function ProductPage() {
 
   const handleAddToCart = () => {
     const p = product
-    if (!p) return
+    if (!p || soldOut) return
     // Never offer more than the selected size has in stock — checkout is
     // authoritative, but the PDP should not even try.
     const qty = maxQuantity != null ? Math.min(quantity, maxQuantity) : quantity
@@ -154,6 +154,7 @@ export function ProductPage() {
   // Size-availability sync: for variant products, quantity is capped at the
   // selected size's stock; for plain products it isn't (product-level).
   const maxQuantity = selectedVariant?.stock ?? null
+  const soldOut = !product.in_stock || (maxQuantity != null && maxQuantity <= 0)
   const images = getProductImages(product.images)
   const firstImage = images[0]
   const photo = images[selectedImage]
@@ -183,7 +184,7 @@ export function ProductPage() {
             "@type": "Offer",
             "price": displayPrice.toFixed(3),
             "priceCurrency": "KWD",
-            "availability": product.in_stock
+            "availability": !soldOut
               ? "https://schema.org/InStock"
               : "https://schema.org/OutOfStock",
             "url": `${siteUrl}/products/${product.slug}`,
@@ -304,27 +305,27 @@ export function ProductPage() {
             </details>
           </div>
           <div className="hidden md:flex flex-wrap items-center gap-3 mb-6">
-            <div className={`flex items-center border border-border rounded-lg overflow-hidden ${!product.in_stock ? 'opacity-40' : ''}`}>
+            <div className={`flex items-center border border-border rounded-lg overflow-hidden ${soldOut ? 'opacity-40' : ''}`}>
               <button
                 type="button"
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
                 className="px-3 py-2 text-lg hover:bg-surface transition-colors"
-                disabled={!product.in_stock}
+                disabled={soldOut}
                 aria-label={i18n.t('Decrease quantity')}
               >−</button>
-              <span className="px-4 py-2 min-w-[40px] text-center font-medium">{!product.in_stock ? 0 : quantity}</span>
+              <span className="px-4 py-2 min-w-[40px] text-center font-medium">{soldOut ? 0 : quantity}</span>
               <button
                 type="button"
                 onClick={() => setQuantity(q => q + 1)}
                 className="px-3 py-2 text-lg hover:bg-surface transition-colors"
-                disabled={!product.in_stock || (maxQuantity != null && quantity >= maxQuantity)}
+                disabled={soldOut || (maxQuantity != null && quantity >= maxQuantity)}
                 aria-label={i18n.t('Increase quantity')}
               >+</button>
             </div>
             {maxQuantity != null && maxQuantity > 0 && quantity >= maxQuantity && (
               <p className="text-xs text-ink-dim">{i18n.t('Only {qty} left in this size', { qty: maxQuantity })}</p>
             )}
-            {!product.in_stock ? (
+            {soldOut ? (
               <Button type="button" disabled>
                 {i18n.t('Out of Stock')}
               </Button>
@@ -346,15 +347,15 @@ export function ProductPage() {
             )}
           </div>
 
-          <div ref={measurePurchaseBar} className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex flex-wrap items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
+          <div ref={measurePurchaseBar} className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex flex-wrap items-center gap-3 ${soldOut ? 'opacity-40' : ''}`}>
             <p className="text-primary-text font-bold text-lg max-w-full min-w-[80px]"><Price item={selectedVariant ?? product} /></p>
             <div className="flex items-center border border-border rounded-lg overflow-hidden">
-              <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
-              <span className="px-1 min-w-[32px] text-center font-medium text-sm">{quantity}</span>
-              <button type="button" onClick={() => setQuantity(q => q + 1)} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" disabled={maxQuantity != null && quantity >= maxQuantity} aria-label={i18n.t('Increase quantity')}>+</button>
+              <button type="button" disabled={soldOut} onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
+              <span className="px-1 min-w-[32px] text-center font-medium text-sm">{soldOut ? 0 : quantity}</span>
+              <button type="button" onClick={() => setQuantity(q => q + 1)} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" disabled={soldOut || (maxQuantity != null && quantity >= maxQuantity)} aria-label={i18n.t('Increase quantity')}>+</button>
             </div>
-            <Button type="button" onClick={handleAddToCart} className={`flex-1 ${justAdded ? '!bg-success !text-white border-success animate-cart-bounce' : ''}`}>
-              {justAdded ? i18n.t('Added!') : i18n.t('Add to Cart')}
+            <Button type="button" disabled={soldOut} onClick={handleAddToCart} className={`flex-1 ${justAdded ? '!bg-success !text-white border-success animate-cart-bounce' : ''}`}>
+              {soldOut ? i18n.t('Out of Stock') : justAdded ? i18n.t('Added!') : i18n.t('Add to Cart')}
             </Button>
           </div>
           <div className="md:hidden h-16" />

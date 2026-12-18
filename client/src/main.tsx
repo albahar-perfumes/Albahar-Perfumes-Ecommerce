@@ -56,29 +56,35 @@ i18n.activate(document.documentElement.lang === 'en' ? 'en' : 'ar')
 // Keep reset tokens and guest signatures on this history entry across reloads.
 // Remove them from the address before any pixel can read the page URL.
 const landing = new URL(location.href)
-const sig = landing.searchParams.get('sig')
+const tracking = /^\/orders\/\d+\/tracking$/.test(landing.pathname)
+const fragment = tracking ? new URLSearchParams(landing.hash.slice(1)).get('sig') : null
+const sig = landing.searchParams.get('sig') || fragment
 const token = landing.searchParams.get('token')
 if (sig || token) {
   landing.searchParams.delete('sig')
   landing.searchParams.delete('token')
+  if (fragment) landing.hash = ''
   await router.navigate(landing.pathname + landing.search + landing.hash, { replace: true, state: { sig, token } })
+  // Replacing the address leaves the original URL in Navigation Timing. Only
+  // start trackers in a fresh document with the cleaned history entry.
+  location.reload()
+} else {
+  initializeTracking()
+  const root = document.getElementById('root')!
+  createRoot(root).render(
+    <StrictMode>
+      <Sentry.ErrorBoundary fallback={() => (
+        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 px-4 text-center">
+          <p className="text-ink-dim">{i18n.t('Something went wrong')}</p>
+          <button onClick={() => window.location.reload()} className="text-primary hover:underline">{i18n.t('Refresh Page')}</button>
+        </div>
+      )}>
+        <HelmetProvider>
+          <I18nProvider i18n={i18n}>
+            <App />
+          </I18nProvider>
+        </HelmetProvider>
+      </Sentry.ErrorBoundary>
+    </StrictMode>,
+  )
 }
-initializeTracking()
-const root = document.getElementById('root')!
-
-createRoot(root).render(
-  <StrictMode>
-    <Sentry.ErrorBoundary fallback={() => (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 px-4 text-center">
-        <p className="text-ink-dim">{i18n.t('Something went wrong')}</p>
-        <button onClick={() => window.location.reload()} className="text-primary hover:underline">{i18n.t('Refresh Page')}</button>
-      </div>
-    )}>
-      <HelmetProvider>
-        <I18nProvider i18n={i18n}>
-          <App />
-        </I18nProvider>
-      </HelmetProvider>
-    </Sentry.ErrorBoundary>
-  </StrictMode>,
-)

@@ -27,7 +27,7 @@ for (const lang of ['ar', 'en']) {
     // Multiple full loads of the uncompiled dev build.
     test.slow()
     const { requests, accept, reject, settings, policy } = await storefront(page, baseURL, lang)
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/cart')
     await expect(page.getByRole('main')).toBeVisible()
     expect(requests).toEqual([])
@@ -35,6 +35,7 @@ for (const lang of ['ar', 'en']) {
     await expect(reject).toBeVisible()
     const main = page.getByRole('main')
     await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     const before = await main.boundingBox()
     await reject.click()
     await expect(reject).toBeHidden()
@@ -63,12 +64,35 @@ for (const lang of ['ar', 'en']) {
     await page.evaluate(() => {
       window.addEventListener('pagehide', () => navigator.sendBeacon('https://www.google-analytics.com/collect', 'fake'))
     })
-    await Promise.all([page.waitForEvent('load', { timeout: 0 }), reject.click()])
+    await reject.click()
+    await expect(settings).toBeFocused()
+    await reloadEntry(page)
     await expect(settings).toBeVisible()
     await expect(accept).toBeHidden()
     expect(requests).toEqual([])
   })
 }
+
+test('withdrawing consent keeps the selected quantity and keyboard focus', async ({ page, baseURL }) => {
+  const { accept, settings, reject, requests } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+    id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: true,
+  } } }))
+  await page.goto('/products/test-oud')
+  await accept.click()
+  await expect.poll(() => requests.length).toBe(4)
+  await page.getByRole('button', { name: 'Increase quantity' }).click({ clickCount: 2 })
+  await settings.press('Enter')
+  await reject.press('Enter')
+  await page.waitForLoadState('networkidle')
+  await expect(settings).toBeFocused()
+  await page.getByRole('button', { name: 'Add to Cart' }).click()
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0]?.quantity)).toBe(3)
+  requests.length = 0
+  await settings.click()
+  await accept.click()
+  await expect.poll(() => requests.length).toBe(4)
+})
 
 test('withdrawal still blocks beacons if an old grant is read-only', async ({ page, baseURL }) => {
   const { requests, settings, reject } = await storefront(page, baseURL, 'en')
@@ -88,6 +112,8 @@ test('withdrawal still blocks beacons if an old grant is read-only', async ({ pa
   requests.length = 0
   await reject.click()
   await expect(reject).toBeHidden()
+  await reloadEntry(page)
+  await expect(settings).toBeVisible()
   await page.waitForLoadState('networkidle')
   expect(requests).toEqual([])
 })
@@ -138,6 +164,7 @@ test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, bro
     send_to: 'G-TEST', page_location: `${baseURL}/reset-password`,
   }))
   expect(page.url()).not.toContain('private-reset')
+  expect(await page.evaluate(() => performance.getEntriesByType('navigation')[0].name)).not.toContain('private-reset')
   await reloadEntry(page)
   await expect(page.getByPlaceholder('New Password')).toBeVisible()
 })
@@ -178,6 +205,32 @@ test('a failed cash order lookup can recover on reload without a false purchase'
   ])
 })
 
+test('a guest can open order tracking in a new tab', async ({ page, baseURL }) => {
+  await storefront(page, baseURL, 'en')
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.context().route('**/api/orders/731/tracking*', route => route.request().url().endsWith('?sig=fixture') ? route.fulfill({ json: { ok: true, data: {
+    id: 731, status: 'dispatched', steps: [],
+  } } }) : route.fulfill({ status: 404, json: { ok: false } }))
+  await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
+  const href = await page.getByRole('link', { name: 'Track order' }).getAttribute('href')
+  const tab = await page.context().newPage()
+  await tab.goto(href!)
+  await expect(tab.getByRole('heading', { name: /#731/ })).toBeVisible()
+  expect(tab.url()).not.toContain('fixture')
+})
+
+test('out of stock mobile controls cannot add a product by keyboard', async ({ page, baseURL }) => {
+  await storefront(page, baseURL, 'en')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+    id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: false,
+  } } }))
+  await page.goto('/products/test-oud')
+  const buttons = page.locator('.mobile-purchase button')
+  await expect(buttons).toHaveCount(3)
+  for (const button of await buttons.all()) await expect(button).toBeDisabled()
+})
+
 for (const status of ['cash_on_delivery', 'cash_paid', 'success']) {
   test(`a ${status} order is reported once to each tracker after consent`, async ({ page, baseURL }) => {
     const { accept } = await storefront(page, baseURL, 'en')
@@ -215,6 +268,7 @@ for (const lang of ['ar', 'en']) {
   test(`both consent choices fit with enlarged text in ${lang}`, async ({ page, baseURL }) => {
     const { accept, reject } = await storefront(page, baseURL, lang)
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
+    await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
     await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
       id: 1, sku: 'TEST', name_en: 'Oud', name_ar: 'عود', price: 12, list_price: 14, images: '[]', in_stock: true,
     } } }))
@@ -240,6 +294,8 @@ for (const lang of ['ar', 'en']) {
         expect(remaining).toBeGreaterThan(200)
       }
     }
+    await page.setViewportSize({ width: 320, height: 400 })
+    await page.locator('a.store-float').click({ trial: true })
     await reject.click()
   })
 

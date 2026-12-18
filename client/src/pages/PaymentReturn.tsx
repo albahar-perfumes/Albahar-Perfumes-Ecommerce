@@ -32,7 +32,14 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const orderId = Number.isSafeInteger(id) && id > 0 ? String(id) : ''
   const invoice = orderId && <div><InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} /></div>
   const tracking = `/orders/${orderId}/tracking`
-  const trackOrder = orderId && sig && <Link to={tracking} state={{ sig }} className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</Link>
+  // A new tab cannot inherit router state. The fragment stays out of HTTP requests.
+  const trackOrder = orderId && sig && <a href={`${tracking}#${new URLSearchParams({ sig })}`}
+    onClick={event => {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      navigate(tracking, { state: { sig } })
+    }}
+    className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</a>
 
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'

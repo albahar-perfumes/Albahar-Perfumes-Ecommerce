@@ -17,7 +17,11 @@ export function CookieConsent() {
     if (editing) element.focus({ preventScroll: true })
     // Only other fixed controls need the strip's measured height, including at large text sizes.
     const style = document.documentElement.style
-    const measure = () => style.setProperty('--consent-height', `${element.offsetHeight}px`)
+    const measure = () => {
+      const height = `${element.offsetHeight}px`
+      style.setProperty('--consent-height', height)
+      style.setProperty('--consent-reach', height)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
