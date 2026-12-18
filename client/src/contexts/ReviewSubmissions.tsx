@@ -1,7 +1,12 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import type { Review } from '../lib/types'
 
-type Submission = 'pending' | 'duplicate' | Review
+type Draft = { rating: number; comment: string }
+type Submission =
+  | { status: 'pending'; draft: Draft }
+  | { status: 'failed'; draft: Draft; error: string }
+  | { status: 'saved'; review: Review }
+  | { status: 'duplicate' }
 
 function useSubmissionState() {
   const [submissions, setSubmissions] = useState<ReadonlyMap<string, Submission>>(() => new Map())

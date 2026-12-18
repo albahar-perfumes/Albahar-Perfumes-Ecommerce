@@ -111,25 +111,21 @@ export function ProductPage() {
   const productId = product?.id
   const userId = user?.id
   const { submission, setSubmission } = useReviewSubmission(productId, userId)
-  // A retry can still return a stale list. Keep the confirmation until the
-  // server acknowledges it or the shopper opens the product again.
-  const loadReviews = useEffectEvent(async (id: number, signal: AbortSignal) => {
-    const retrying = reviewResult?.productId === id && reviewResult.userId === userId && reviewResult.retrying
-    const data = await getReviews(id, signal)
-    if (!signal.aborted && submission && submission !== 'pending' && (!retrying || data.hasReviewed)) {
-      setSubmission(undefined)
-    }
-    return data
+  // Even a list requested after Back can predate the confirmed write.
+  const acknowledgeSubmission = useEffectEvent(() => {
+    if (submission && submission.status !== 'pending') setSubmission(undefined)
   })
   useEffect(() => {
     if (!productId) return
     const ac = new AbortController()
-    loadReviews(productId, ac.signal)
+    getReviews(productId, ac.signal)
       .then(data => {
         if (ac.signal.aborted) return
         const section = reviewSection.current
         if (section?.contains(document.activeElement)) section.focus({ preventScroll: true })
-        setReviewResult({ productId, userId, ...data })
+        const hasReviewed = data.hasReviewed || data.reviews.some(r => r.user_id === userId)
+        if (hasReviewed) acknowledgeSubmission()
+        setReviewResult({ productId, userId, reviews: data.reviews, hasReviewed })
       })
       .catch(() => {
         if (ac.signal.aborted) return
@@ -140,8 +136,9 @@ export function ProductPage() {
 
   const current = reviewResult && reviewResult.productId === productId && reviewResult.userId === userId ? reviewResult : undefined
   const list = current?.reviews ?? []
-  const reviews = typeof submission === 'object' && !list.some(r => r.id === submission.id)
-    ? [submission, ...list].slice(0, 20)
+  const saved = submission?.status === 'saved' ? submission.review : undefined
+  const reviews = saved && !list.some(r => r.id === saved.id)
+    ? [saved, ...list].slice(0, 20)
     : list
   const avgRating = current?.reviews && reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
@@ -440,7 +437,7 @@ export function ProductPage() {
               key={`${product.id}:${userId}`}
               productId={product.id}
               productName={locale === 'ar' ? product.name_ar : product.name_en}
-              hasReviewed={!!current?.hasReviewed || reviews.some(r => r.user_id === userId)}
+              hasReviewed={!!current?.hasReviewed}
             />}
             {avgRating > 0 && (
               <div className="bg-surface rounded-lg p-4 sm:p-6 mt-4 text-center">

@@ -671,7 +671,7 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pixelCart') || '{}'))).toMatchObject({ value: 37.035, contents: [{ quantity: 3 }] })
 })
 
-async function returnDuringReview(page: Page, destination: 'Rose' | 'Cart') {
+async function returnDuringReview(page: Page, destination: 'Rose' | 'Cart', confirmBeforeBack = false) {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 7, role: 'customer' })))
   const oud = { id: 1, slug: 'test-oud', name_en: 'Test Oud', category_id: 1, price: 10, images: '[]', in_stock: true }
   const rose = { ...oud, id: 2, slug: 'rose', name_en: 'Rose' }
@@ -683,8 +683,9 @@ async function returnDuringReview(page: Page, destination: 'Rose' | 'Cart') {
   await page.goto('/products/test-oud')
   await page.getByRole('button', { name: '4 out of 5 stars' }).click()
   await page.locator('main textarea').fill('Warm oud')
-  await page.getByRole('button', { name: 'Submit Review' }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).press('Enter')
   const post = await pendingPost
+  await expect(page.getByRole('button', { name: 'Submitting...' })).toBeFocused()
   if (destination === 'Cart') {
     await page.getByRole('link', { name: 'Cart', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Your Cart', level: 1 })).toBeVisible()
@@ -694,14 +695,16 @@ async function returnDuringReview(page: Page, destination: 'Rose' | 'Cart') {
     await expect(page.getByText('No reviews yet')).toBeVisible()
   }
 
+  const saved = { ...post.request().postDataJSON(), id: 12, user_id: 7, user_name_en: 'Mona', created_at: '2026-01-02' }
+  const confirm = async () => {
+    const accepted = page.waitForResponse('**/api/reviews')
+    await post.fulfill({ status: 201, json: { ok: true, data: saved } })
+    await accepted
+  }
+  if (confirmBeforeBack) await confirm()
   const pendingList = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/reviews?product_id=1', route => resolve(route)))
   await page.goBack()
   const list = await pendingList
-  const saved = { ...post.request().postDataJSON(), id: 12, user_id: 7, user_name_en: 'Mona', created_at: '2026-01-02' }
-  const confirm = async () => {
-    await post.fulfill({ status: 201, json: { ok: true, data: saved } })
-    await expect(page.getByText('Warm oud', { exact: true })).toBeVisible()
-  }
   const showStaleList = async () => {
     await list.fulfill({ json: { ok: true, hasReviewed: false, data: [
       { ...saved, id: 11, user_id: 8, user_name_en: 'Ali', comment: 'Lasting scent', created_at: '2026-01-01' },
@@ -712,19 +715,23 @@ async function returnDuringReview(page: Page, destination: 'Rose' | 'Cart') {
   return { confirm, showStaleList }
 }
 
-test('a stale review list after Back cannot erase a confirmed submission', async ({ page }) => {
-  const { confirm, showStaleList } = await returnDuringReview(page, 'Cart')
-  await confirm()
-  await showStaleList()
-  await expect(page.getByText('Warm oud', { exact: true })).toBeVisible()
-  await expect(page.getByText('You already reviewed this product')).toBeVisible()
-})
+for (const timing of ['before Back', 'after Back']) {
+  test(`a stale review list after Back cannot erase a confirmed submission: saved ${timing}`, async ({ page }) => {
+    const { confirm, showStaleList } = await returnDuringReview(page, 'Cart', timing === 'before Back')
+    if (timing === 'after Back') await confirm()
+    await expect(page.getByText('Warm oud', { exact: true })).toBeVisible()
+    await showStaleList()
+    await expect(page.getByText('Warm oud', { exact: true })).toBeVisible()
+    await expect(page.getByText('You already reviewed this product')).toBeVisible()
+  })
+}
 
 test('a stale review list after Back cannot reopen a pending submission', async ({ page }) => {
   const { confirm, showStaleList } = await returnDuringReview(page, 'Rose')
   await showStaleList()
-  await expect(page.getByText('Submitting...', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Submitting...' })).toBeDisabled()
   await confirm()
+  await expect(page.getByText('Warm oud', { exact: true })).toBeVisible()
   await expect(page.getByText('Lasting scent')).toBeVisible()
   await expect(page.getByText('You already reviewed this product')).toBeVisible()
 })
