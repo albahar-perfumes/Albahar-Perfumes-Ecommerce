@@ -66,7 +66,7 @@ export async function fetchPage<T>(path: string, signal?: AbortSignal) {
   return { data: body.data, total: body.total, page: body.page, limit: body.limit }
 }
 
-export async function request<T>(path: string, init?: RequestInit, signal = init?.signal ?? undefined) {
+async function request<T>(path: string, init?: RequestInit, signal = init?.signal ?? undefined) {
   // A lost response does not mean the server failed to commit the write.
   const delays = (init?.method ?? 'GET').toUpperCase() === 'GET' ? [500, 1000] : []
   for (let attempt = 0; attempt <= delays.length; attempt++) {

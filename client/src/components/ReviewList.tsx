@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
+import { getReviews } from '../lib/api'
 import type { Review } from '../lib/types'
 import { Stars } from './ReviewForm'
 import { EmptyState } from './EmptyState'
@@ -9,16 +11,33 @@ function formatReviewDate(iso: string) {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-export function ReviewList({ reviews, loading, failed, retrying, onRetry }: {
-  reviews: Review[]
-  loading: boolean
-  failed: boolean
-  retrying?: boolean
-  onRetry: () => void
-}) {
+export function ReviewList({ productId, refreshToken }: { productId: number; refreshToken?: number }) {
+  const [retry, setRetry] = useState(0)
+  return <Reviews key={`${productId}:${refreshToken}:${retry}`} productId={productId} onRetry={() => setRetry(n => n + 1)} />
+}
+
+function Reviews({ productId, onRetry }: { productId: number; onRetry: () => void }) {
+  const [reviews, setReviews] = useState<Review[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const { locale } = useLocale()
 
-  if (loading && !reviews.length) {
+  useEffect(() => {
+    const ac = new AbortController()
+    getReviews(productId, ac.signal)
+      .then((data) => {
+        if (!ac.signal.aborted) setReviews(data)
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setError(i18n.t('Failed to load reviews'))
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false)
+      })
+    return () => ac.abort()
+  }, [productId])
+
+  if (loading) {
     return (
       <div className="space-y-4">
         {[1, 2].map((i) => (
@@ -35,7 +54,18 @@ export function ReviewList({ reviews, loading, failed, retrying, onRetry }: {
     )
   }
 
-  if (!failed && reviews.length === 0) {
+  if (error) {
+    return (
+      <EmptyState
+        title={i18n.t('Failed to load reviews')}
+        description={error}
+        ctaText={i18n.t('Try Again')}
+        ctaOnClick={onRetry}
+      />
+    )
+  }
+
+  if (reviews.length === 0) {
     return (
       <EmptyState
         icon={<span className="text-4xl">&#11088;</span>}
@@ -47,12 +77,6 @@ export function ReviewList({ reviews, loading, failed, retrying, onRetry }: {
 
   return (
     <div className="space-y-4">
-      {failed && <EmptyState
-        title={i18n.t('Failed to load reviews')}
-        ctaText={retrying ? i18n.t('Loading...') : i18n.t('Try Again')}
-        ctaBusy={retrying}
-        ctaOnClick={onRetry}
-      />}
       {reviews.map((review) => {
         const name = locale === 'ar' ? review.user_name_ar : review.user_name_en
         const initial = (name || '?')[0].toUpperCase()

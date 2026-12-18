@@ -20,14 +20,10 @@ router.get('/', (req, res) => {
     params.push(Number(product_id))
   }
 
-  sql += ' ORDER BY r.created_at DESC, r.id DESC LIMIT 20'
+  sql += ' ORDER BY r.created_at DESC LIMIT 20'
 
   const reviews = db.prepare(sql).all(...params)
-  // The customer's review can be older than the displayed page.
-  const hasReviewed = !!(product_id && req.user && db.prepare(
-    'SELECT 1 FROM reviews WHERE product_id = ? AND user_id = ?',
-  ).get(Number(product_id), req.user.id))
-  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: reviews, hasReviewed })
+  res.json({ ok: true, data: reviews })
 })
 
 router.post('/', requireAuth, (req, res) => {

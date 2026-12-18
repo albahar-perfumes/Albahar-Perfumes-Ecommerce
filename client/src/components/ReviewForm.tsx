@@ -1,15 +1,15 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
-import { createReview, HttpError } from '../lib/api'
-import { useReviewSubmission } from '../contexts/ReviewSubmissions'
+import { createReview } from '../lib/api'
 import { Button } from './Button'
 import { Textarea } from './Input'
 
 interface ReviewFormProps {
   productId: number
   productName: string
-  hasReviewed: boolean
+  onReviewSubmitted: () => void
+  existingReviewId?: number
 }
 
 function Stars({ rating, interactive, onChange, size = 'md' }: {
@@ -47,15 +47,13 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
   )
 }
 
-export function ReviewForm({ productId, productName, hasReviewed }: ReviewFormProps) {
+export function ReviewForm({ productId, productName, onReviewSubmitted, existingReviewId }: ReviewFormProps) {
   const { user } = useAuth()
-  const { submission, setSubmission } = useReviewSubmission(productId, user?.id)
-  const draft = submission && 'draft' in submission ? submission.draft : undefined
-  const [rating, setRating] = useState(draft?.rating ?? 0)
-  const [comment, setComment] = useState(draft?.comment ?? '')
-  const [submitted, setSubmitted] = useState(false)
-  const pending = submission?.status === 'pending'
-  const focusOutcome = useRef(false)
+  const [rating, setRating] = useState(0)
+  const [comment, setComment] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState(false)
 
   if (!user) {
     return (
@@ -65,45 +63,50 @@ export function ReviewForm({ productId, productName, hasReviewed }: ReviewFormPr
     )
   }
 
-  if (!pending && (hasReviewed || submission?.status === 'saved' || submission?.status === 'duplicate')) {
+  if (existingReviewId) {
     return (
-      <div key="outcome" role="status" tabIndex={-1} ref={node => {
-        if (node && focusOutcome.current) {
-          node.focus({ preventScroll: true })
-          focusOutcome.current = false
-        }
-      }} className={`bg-surface rounded-lg p-4 sm:p-6 text-center ${submitted ? 'animate-fade-in' : ''}`}>
-        {submitted ? <>
-          <div className="text-3xl mb-2">&#10003;</div>
-          <p className="text-sm font-medium text-ink">{i18n.t('Review submitted successfully')}</p>
-        </> : <p className="text-sm text-ink-dim">{i18n.t('You already reviewed this product')}</p>}
+      <div className="bg-surface rounded-lg p-4 sm:p-6 text-center">
+        <p className="text-sm text-ink-dim">{i18n.t('You already reviewed this product')}</p>
+      </div>
+    )
+  }
+
+  if (success) {
+    return (
+      <div className="bg-surface rounded-lg p-4 sm:p-6 text-center animate-fade-in">
+        <div className="text-3xl mb-2">&#10003;</div>
+        <p className="text-sm font-medium text-ink">{i18n.t('Review submitted successfully')}</p>
       </div>
     )
   }
 
   const handleSubmit = async () => {
-    const draft = { rating, comment }
-    setSubmission({ status: 'pending', draft })
+    if (rating === 0) {
+      setError(i18n.t('Please select a rating'))
+      return
+    }
+    setError('')
+    setSubmitting(true)
     try {
       const body: { product_id: number; rating: number; comment?: string } = { product_id: productId, rating }
       if (comment.trim()) body.comment = comment.trim()
-      const review = await createReview(body)
-      setSubmitted(true)
-      setSubmission({ status: 'saved', review })
+      await createReview(body)
+      setSuccess(true)
+      onReviewSubmitted()
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : ''
-      if (e instanceof HttpError && e.status === 409) {
-        setSubmission({ status: 'duplicate' })
+      if (msg.includes('already reviewed')) {
+        setError(i18n.t('You already reviewed this product'))
       } else {
-        setSubmission({ status: 'failed', draft, error: msg || i18n.t('Failed to submit review') })
+        setError(msg || i18n.t('Failed to submit review'))
       }
+    } finally {
+      setSubmitting(false)
     }
   }
 
   return (
-    <div className="bg-surface rounded-lg p-4 sm:p-6" ref={node => {
-      if (node) return () => { focusOutcome.current = node.contains(document.activeElement) }
-    }}>
+    <div className="bg-surface rounded-lg p-4 sm:p-6">
       <h3 className="font-semibold text-base sm:text-lg mb-3">
         {i18n.t('Write a Review')}
       </h3>
@@ -111,14 +114,13 @@ export function ReviewForm({ productId, productName, hasReviewed }: ReviewFormPr
 
       <div className="mb-4">
         <label className="block text-sm font-medium mb-2">{i18n.t('Your Rating')}</label>
-        <Stars rating={rating} interactive={!pending} onChange={setRating} size="lg" />
+        <Stars rating={rating} interactive onChange={setRating} size="lg" />
       </div>
 
       <div className="mb-4">
         <label className="block text-sm font-medium mb-2">{i18n.t('Your Review (optional)')}</label>
         <Textarea
           rows={3}
-          readOnly={pending}
           maxLength={1000}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
@@ -128,16 +130,14 @@ export function ReviewForm({ productId, productName, hasReviewed }: ReviewFormPr
         <p className="text-xs text-ink-dim mt-1 text-end">{comment.length}/1000</p>
       </div>
 
-      {submission?.status === 'failed' && <p role="alert" className="text-sm text-red-600 mb-3">{submission.error}</p>}
+      {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
 
       <Button
-        onClick={pending ? undefined : handleSubmit}
-        aria-busy={pending}
-        aria-disabled={pending || rating === 0}
-        disabled={rating === 0}
+        onClick={handleSubmit}
+        disabled={submitting || rating === 0}
         className="w-full sm:w-auto"
       >
-        {pending ? i18n.t('Submitting...') : i18n.t('Submit Review')}
+        {submitting ? i18n.t('Submitting...') : i18n.t('Submit Review')}
       </Button>
     </div>
   )

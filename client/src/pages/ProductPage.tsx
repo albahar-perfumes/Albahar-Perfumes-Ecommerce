@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { getProduct, getProductVariants, getProducts, getReviews } from '../lib/api'
 import { useCart } from '../contexts/CartContext'
@@ -14,7 +14,6 @@ import { Seo } from '../components/Seo'
 import { ReviewForm, Stars } from '../components/ReviewForm'
 import { ReviewList } from '../components/ReviewList'
 import { useAuth } from '../contexts/AuthContext'
-import { useReviewSubmission } from '../contexts/ReviewSubmissions'
 import { Price } from '../components/Price'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
@@ -38,15 +37,8 @@ export function ProductPage() {
   const [justAdded, setJustAdded] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
-  const [reviewResult, setReviewResult] = useState<{
-    productId: number
-    userId?: number
-    reviews: Review[] | null
-    hasReviewed: boolean
-    retrying?: boolean
-  }>()
+  const [reviews, setReviews] = useState<Review[]>([])
   const [reviewsKey, setReviewsKey] = useState(0)
-  const reviewSection = useRef<HTMLDivElement>(null)
   const { user } = useAuth()
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -108,39 +100,18 @@ export function ProductPage() {
     })
   }, [product, selectedVariant, locale])
 
-  const productId = product?.id
-  const userId = user?.id
-  const { submission, setSubmission } = useReviewSubmission(productId, userId)
-  // Even a list requested after Back can predate the confirmed write.
-  const acknowledgeSubmission = useEffectEvent(() => {
-    if (submission && submission.status !== 'pending') setSubmission(undefined)
-  })
   useEffect(() => {
-    if (!productId) return
+    if (!product?.id) return
     const ac = new AbortController()
-    getReviews(productId, ac.signal)
-      .then(data => {
-        if (ac.signal.aborted) return
-        const section = reviewSection.current
-        if (section?.contains(document.activeElement)) section.focus({ preventScroll: true })
-        const hasReviewed = data.hasReviewed || data.reviews.some(r => r.user_id === userId)
-        if (hasReviewed) acknowledgeSubmission()
-        setReviewResult({ productId, userId, reviews: data.reviews, hasReviewed })
-      })
-      .catch(() => {
-        if (ac.signal.aborted) return
-        setReviewResult({ productId, userId, reviews: null, hasReviewed: false })
-      })
+    getReviews(product.id, ac.signal)
+      .then((data) => setReviews(data))
+      .catch((e) => { if (e?.name !== 'AbortError') console.error('Reviews fetch failed', e) })
     return () => ac.abort()
-  }, [productId, userId, reviewsKey])
+  }, [product?.id, reviewsKey])
 
-  const current = reviewResult && reviewResult.productId === productId && reviewResult.userId === userId ? reviewResult : undefined
-  const list = current?.reviews ?? []
-  const saved = submission?.status === 'saved' ? submission.review : undefined
-  const reviews = saved && !list.some(r => r.id === saved.id)
-    ? [saved, ...list].slice(0, 20)
-    : list
-  const avgRating = current?.reviews && reviews.length > 0
+  const userId = user?.id
+  const userReview = userId ? reviews.find((r) => r.user_id === userId) : undefined
+  const avgRating = reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
     : 0
 
@@ -433,12 +404,12 @@ export function ProductPage() {
         <h2 className="text-xl sm:text-2xl font-semibold font-display mb-6">{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div className="order-1 lg:order-1">
-            {(!user || current?.reviews || submission) && <ReviewForm
-              key={`${product.id}:${userId}`}
+            <ReviewForm
               productId={product.id}
               productName={locale === 'ar' ? product.name_ar : product.name_en}
-              hasReviewed={!!current?.hasReviewed}
-            />}
+              onReviewSubmitted={() => setReviewsKey((k) => k + 1)}
+              existingReviewId={userReview?.id}
+            />
             {avgRating > 0 && (
               <div className="bg-surface rounded-lg p-4 sm:p-6 mt-4 text-center">
                 <p className="text-3xl font-bold text-primary">{avgRating.toFixed(1)}</p>
@@ -447,12 +418,8 @@ export function ProductPage() {
               </div>
             )}
           </div>
-          <div ref={reviewSection} tabIndex={-1} className="order-2">
-            <ReviewList reviews={reviews} loading={!current} failed={current?.reviews === null} retrying={current?.retrying} onRetry={() => {
-              if (!current || current.retrying) return
-              setReviewResult({ ...current, retrying: true })
-              setReviewsKey(k => k + 1)
-            }} />
+          <div className="order-2">
+            <ReviewList productId={product.id} refreshToken={reviewsKey} />
           </div>
         </div>
       </div>
