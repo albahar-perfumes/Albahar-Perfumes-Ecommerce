@@ -14,6 +14,10 @@ import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 
 const router = Router()
 
+function tag(value: unknown) {
+  return typeof value === 'string' ? value.trim().slice(0, 255) || null : null
+}
+
 router.post('/checkout', async (req, res) => {
   const { items, coupon_code, notes, address_id, guest_email, guest_name } = req.body
   const isGuest = !req.user
@@ -83,6 +87,7 @@ router.post('/checkout', async (req, res) => {
         coords ? fullAddr.latitude : null, coords ? fullAddr.longitude : null).lastInsertRowid)
     }
     const { orderId } = createOrder({ userId: user.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId,
+      orderSource: { source: tag(req.body.utm_source), medium: tag(req.body.utm_medium), campaign: tag(req.body.utm_campaign) },
       guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && user.locale === 'ar') ? 'ar' : 'en') : undefined,
       expectedPrices: req.body.expected_prices, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee,
       checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })

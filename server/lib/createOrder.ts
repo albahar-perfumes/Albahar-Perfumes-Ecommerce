@@ -30,6 +30,7 @@ interface CreateOrderParams {
   items: OrderItemInput[]
   couponCode?: string
   guestLocale?: 'en' | 'ar'
+  orderSource?: { source: string | null; medium: string | null; campaign: string | null }
   checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery' }
   notes?: string
   addressId?: number
@@ -73,8 +74,9 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   if (cash && !shippingAddress) throw new Error('CASH_ADDRESS')
 
   const insertOrder = db.prepare(
-    `INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes, discount_code, guest_locale)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?)`
+    `INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes,
+      discount_code, guest_locale, utm_source, utm_medium, utm_campaign)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?, ?, ?, ?)`
   )
   const insertItem = db.prepare(
     `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price, size_ar, size_en)
@@ -122,7 +124,8 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     if (cash && (grandTotal <= 0 || grandTotal > getSettings().cashOrderLimit)) throw new Error('CASH_LIMIT')
 
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null,
-      couponId, params.guestLocale ?? null)
+      couponId, params.guestLocale ?? null, params.orderSource?.source ?? null, params.orderSource?.medium ?? null,
+      params.orderSource?.campaign ?? null)
     const orderId = result.lastInsertRowid as number
     if (couponId && redemption) {
       db.prepare('UPDATE coupons SET used_count=used_count+1 WHERE id=?').run(couponId)

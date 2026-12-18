@@ -615,6 +615,15 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         CREATE INDEX partner_sales ON redemptions(redeemed_at,partner_id) WHERE voided_at IS NULL`)
     },
   },
+  {
+    name: '2026-12-18-order-source',
+    run(db) {
+      db.exec(`ALTER TABLE orders ADD COLUMN utm_source TEXT;
+        ALTER TABLE orders ADD COLUMN utm_medium TEXT;
+        ALTER TABLE orders ADD COLUMN utm_campaign TEXT;
+        CREATE INDEX order_source_dates ON orders(created_at) WHERE status <> 'cancelled'`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

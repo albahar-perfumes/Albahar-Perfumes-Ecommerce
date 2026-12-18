@@ -14,9 +14,46 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/KuwaitDateTime.tsx
-msgid "Time"
-msgstr "Time"
+#: src/pages/TermsPage.tsx
+msgid "Privacy policy"
+msgstr "Privacy policy"
+
+#. js-lingui-explicit-id
+#: src/pages/TermsPage.tsx
+msgid "We keep the source, medium and campaign of the last tagged link you used to visit our store in your browser for 30 days. When you place an order, we save these details with it to see which links lead to orders. We keep this first-party record even if you reject tracking."
+msgstr "We keep the source, medium and campaign of the last tagged link you used to visit our store in your browser for 30 days. When you place an order, we save these details with it to see which links lead to orders. We keep this first-party record even if you reject tracking."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Order source report"
+msgstr "Order source report"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Medium"
+msgstr "Medium"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Campaign"
+msgstr "Campaign"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Excludes cancelled orders."
+msgstr "Excludes cancelled orders."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "Choose a valid date range."
+msgstr "Choose a valid date range."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "No campaign"
+msgstr "No campaign"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
@@ -324,6 +361,7 @@ msgstr "Qty"
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/OrderSourceReport.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1882,6 +1920,7 @@ msgstr "Welcome"
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminUsers.tsx
+#: src/pages/admin/OrderSourceReport.tsx
 #: src/pages/admin/PartnerReport.tsx
 msgid "Orders"
 msgstr "Orders"
@@ -2214,6 +2253,7 @@ msgstr "Refresh orders"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderSourceReport.tsx
 msgid "No orders found"
 msgstr "No orders found"
 
@@ -2926,6 +2966,11 @@ msgid "Private invoice link"
 msgstr "Private invoice link"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/KuwaitDateTime.tsx
+msgid "Time"
+msgstr "Time"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/OrderActions.tsx
 msgid "Refund unconfirmed. Check uPayments before trying again."
 msgstr "Refund unconfirmed. Check uPayments before trying again."
@@ -3074,11 +3119,13 @@ msgstr "Fulfilment"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSourceReport.tsx
 msgid "Order source"
 msgstr "Order source"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSourceReport.tsx
 msgid "No source"
 msgstr "No source"
 
@@ -3255,11 +3302,13 @@ msgid "Existing courier booking"
 msgstr "Existing courier booking"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
 #: src/pages/admin/PartnerReport.tsx
 msgid "From (Kuwait time)"
 msgstr "From (Kuwait time)"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/OrderSourceReport.tsx
 #: src/pages/admin/PartnerReport.tsx
 msgid "To (Kuwait time)"
 msgstr "To (Kuwait time)"

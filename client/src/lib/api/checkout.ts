@@ -1,6 +1,7 @@
 import { fetchApi } from './core'
 import type { Review, CartItem, Order } from '../types'
 import { cartLines } from '../pricing'
+import { browserOrderSource } from '../orderSource'
 
 export function getReviews(productId?: number, signal?: AbortSignal) {
   const qs = productId ? `?product_id=${productId}` : ''
@@ -28,7 +29,9 @@ export function initiatePayment(data: {
   phone?: string
 }) {
   return fetchApi<{ url: string | null; order_id: number; payment_method?: 'online' } |
-    { order_id: number; payment_method: 'cash_on_delivery'; sig: string }>('/checkout', { method: 'POST', body: JSON.stringify(data) })
+    { order_id: number; payment_method: 'cash_on_delivery'; sig: string }>('/checkout', {
+    method: 'POST', body: JSON.stringify({ ...data, ...browserOrderSource() }),
+  })
 }
 
 export function getPaymentStatus(orderId: string, sig: string) {

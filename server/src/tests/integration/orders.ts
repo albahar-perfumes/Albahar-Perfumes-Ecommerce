@@ -20,6 +20,29 @@ describe('orders and customer data ownership', () => {
 
   const as = (bearer: string, init: RequestInit = {}) => ({ ...init, headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${bearer}` } })
 
+  it('ranks non-cancelled orders by source and campaign across the full Kuwait day for order readers', async () => {
+    const reader = await app.loginAs('staff', ['view_orders'])
+    const report = '/api/admin/order-source-report?from=2026-01-02&to=2026-01-02'
+    assert.strictEqual((await app.fetch(report, as(token))).status, 403)
+    assert.strictEqual((await app.fetch(report.replace('from=2026-01-02', 'from=2026-01-03'), as(reader.token))).status, 400)
+    app.db.exec(`INSERT INTO orders(user_id,total,status,created_at,utm_source,utm_campaign,utm_medium) VALUES
+      (1,5,'confirmed','2026-01-01 20:59:59','tiktok','oud','social'),
+      (1,5,'confirmed','2026-01-01 21:00:00','tiktok','oud','social'),
+      (1,5,'placed','2026-01-02 20:59:59','tiktok','oud','paid'),
+      (1,5,'confirmed','2026-01-02 21:00:00','tiktok','oud','paid'),
+      (1,5,'cancelled','2026-01-02 09:00:00','tiktok','oud','social'),
+      (1,5,'confirmed','2026-01-02 09:00:00','instagram','oud',NULL),
+      (1,5,'confirmed','2026-01-02 09:00:00','tiktok','gifts',NULL),
+      (1,5,'confirmed','2026-01-02 09:00:00',NULL,NULL,NULL)`)
+    const response = await app.fetch(report, as(reader.token))
+    assert.deepStrictEqual(await response.json(), { ok: true, data: [
+      { utm_source: 'tiktok', utm_campaign: 'oud', orders: 2 },
+      { utm_source: null, utm_campaign: null, orders: 1 },
+      { utm_source: 'instagram', utm_campaign: 'oud', orders: 1 },
+      { utm_source: 'tiktok', utm_campaign: 'gifts', orders: 1 },
+    ] })
+  })
+
   const placeOrder = async () => {
     const res = await app.fetch('/api/orders', as(token, {
       method: 'POST',
