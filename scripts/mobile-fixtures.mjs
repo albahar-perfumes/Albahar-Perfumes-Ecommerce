@@ -15,15 +15,16 @@ const products = ['bo-rai-oud', 'burmi-oud', 'chanthaburi-oud', 'chiang-mai-oud'
   description_en: 'A blend of amber, rose and oud oil.', description_ar: 'مزيج من العنبر والورد ودهن العود.',
   price: 12, in_stock: true, images: JSON.stringify([`product-${image}.webp`]),
 }))
-export const cart = [{ product: products[0], quantity: 1 }]
+export const product = products[0]
+export const productPath = `/products/${product.slug}`
 const fixtures = {
   '/settings': { deliveryFee: 3, cashOrderLimit: 100, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال ٢٤ ساعة' }, announcement: { enabled: false } },
   '/categories': [{ id: 1, slug: 'perfumes', name_en: 'Perfumes', name_ar: 'العطور' }],
   '/products': products,
   '/products/featured': products,
-  '/products/sample-1': products[0],
-  '/products/sample-1/variants': [],
-  '/products/cart': { lines: [{ price: 12, list_price: null }] },
+  [productPath]: product,
+  [`${productPath}/variants`]: [],
+  '/products/cart': { lines: [{ price: product.price, list_price: null }] },
   '/reviews': [{ id: 1, rating: 5, user_name_ar: 'زائر', user_name_en: 'Guest', created_at: '2026-01-01' }],
   '/instagram/posts': [{ id: 1, permalink: '#', thumbnail_url: '/imgs/product-fruity-musk.webp' }],
 }
@@ -35,7 +36,7 @@ app.use((_req, res, next) => {
 app.use(server('compression')())
 app.use('/api', async (req, res) => {
   const data = fixtures[req.path]
-  if (!data) return res.sendStatus(404)
+  if (!data) return res.status(404).json({ ok: false, error: 'Missing mobile lab fixture' })
   // Let the loading state paint, even on loopback.
   await delay(300)
   res.json({ ok: true, data, total: Array.isArray(data) ? data.length : undefined })
@@ -54,7 +55,7 @@ app.get('/imgs/:name.webp', async (req, res) => {
 })
 const dist = resolve('client/dist/mobile-lab')
 app.use(express.static(dist))
-app.get(['/products', '/products/sample-1', '/cart', '/checkout'], (_req, res) => res.sendFile('index.html', { root: dist }))
+app.get(['/products', productPath, '/cart', '/checkout'], (_req, res) => res.sendFile('index.html', { root: dist }))
 
 export function listen(port) {
   return app.listen(port, '127.0.0.1')

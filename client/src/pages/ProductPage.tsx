@@ -124,17 +124,28 @@ export function ProductPage() {
     return () => ac.abort()
   }, [product?.id, product?.category_id])
 
-  if (loading) return (
-    <div className={`${productLayout} min-h-screen`} role="status" aria-label={i18n.t('Loading...')}>
-      <div className={productGrid} aria-hidden="true">
-        <div><div className={gallery} /></div>
-        <div>
-          <div className="h-9 w-2/3 bg-surface rounded mb-2" />
-          <div className="h-8 w-1/3 bg-surface rounded mb-4" />
+  if (loading) {
+    // Until the product arrives, the thumbnail count and title height are unknown.
+    const pending = product?.slug === slug ? product : null
+    const photos = getProductImages(pending?.images ?? null)
+    return (
+      <div className={`${productLayout} min-h-screen`} role="status" aria-label={i18n.t('Loading...')}>
+        <div className={productGrid} aria-hidden="true">
+          <div>
+            <div className={gallery} />
+            {photos.length > 1 && <div className="flex flex-wrap gap-2">
+              {photos.map((_, i) => <div key={i} className="w-16 h-16 rounded bg-surface" />)}
+            </div>}
+          </div>
+          {pending && <div>
+            {pending.origin && <div className="h-6 w-20 bg-surface rounded-full mb-2" />}
+            <div className="text-3xl font-medium font-display mb-2 break-words">{locale === 'ar' ? pending.name_ar : pending.name_en}</div>
+            <div className="h-8 w-1/3 bg-surface rounded mb-4" />
+          </div>}
         </div>
       </div>
-    </div>
-  )
+    )
+  }
   if (error) return <PageState error={error} />
   if (!product) return <PageState empty emptyMessage={i18n.t('Product not found')} />
 
@@ -182,9 +193,9 @@ export function ProductPage() {
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
                 <picture>
-                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=1600`} media="(min-width: 768px)" type="image/webp" width="800" height="1000" />
-                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=800`} type="image/webp" width="800" height="1000" />
-                  <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="1000" fetchPriority="high" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=1600`} media="(min-width: 768px)" type="image/webp" width="1600" height="1600" />
+                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=800`} type="image/webp" width="800" height="800" />
+                  <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="800" fetchPriority="high" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                 </picture>
                 {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">

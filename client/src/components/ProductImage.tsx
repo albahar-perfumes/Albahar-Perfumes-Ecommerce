@@ -12,7 +12,7 @@ interface ProductImageProps {
   priority?: boolean
 }
 
-export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut, width = 400, height = 500, priority }: ProductImageProps) {
+export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut, width = 400, height = width, priority }: ProductImageProps) {
   useLingui()
   const imageSrc = getFirstImage(images)
   const base = getProductImages(images)[0]?.replace('/imgs/', '')?.split('.')[0] ?? ''
