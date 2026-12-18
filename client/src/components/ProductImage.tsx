@@ -5,12 +5,11 @@ import { i18n } from '@lingui/core'
 interface ProductImageProps {
   images: string | null
   alt: string
-  className?: string
   soldOut?: boolean
   priority?: boolean
 }
 
-export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut, priority }: ProductImageProps) {
+export function ProductImage({ images, alt, soldOut, priority }: ProductImageProps) {
   useLingui()
   const imageSrc = getFirstImage(images)
   const base = imageSrc?.replace('/imgs/', '').replace(/\.\w+$/, '')
@@ -32,7 +31,7 @@ export function ProductImage({ images, alt, className = 'w-full h-full object-co
       <picture>
         <source srcSet={`/imgs/${base}.webp?w=800`} media="(min-width: 768px)" type="image/webp" width="800" height="800" />
         <source srcSet={`/imgs/${base}.webp?w=400`} type="image/webp" width="400" height="400" />
-        <img src={imageSrc} alt={alt} className={className} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} width="400" height="400" />
+        <img src={imageSrc} alt={alt} className="w-full h-full object-cover" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} width="400" height="400" />
       </picture>
       {soldOut && (
         <div className="absolute inset-0 flex items-center justify-center" dir="ltr">

@@ -37,7 +37,7 @@ export function ProductPage() {
   const [justAdded, setJustAdded] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
-  const [reviews, setReviews] = useState<Review[]>([])
+  const [reviewResult, setReviewResult] = useState<{ productId: number; reviews: Review[] }>()
   const [reviewsKey, setReviewsKey] = useState(0)
   const { user } = useAuth()
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -100,15 +100,17 @@ export function ProductPage() {
     })
   }, [product, selectedVariant, locale])
 
+  const productId = product?.id
   useEffect(() => {
-    if (!product?.id) return
+    if (!productId) return
     const ac = new AbortController()
-    getReviews(product.id, ac.signal)
-      .then((data) => setReviews(data))
+    getReviews(productId, ac.signal)
+      .then((reviews) => { if (!ac.signal.aborted) setReviewResult({ productId, reviews }) })
       .catch((e) => { if (e?.name !== 'AbortError') console.error('Reviews fetch failed', e) })
     return () => ac.abort()
-  }, [product?.id, reviewsKey])
+  }, [productId, reviewsKey])
 
+  const reviews = reviewResult && reviewResult.productId === productId ? reviewResult.reviews : []
   const userId = user?.id
   const userReview = userId ? reviews.find((r) => r.user_id === userId) : undefined
   const avgRating = reviews.length > 0
@@ -192,7 +194,7 @@ export function ProductPage() {
           <div className={gallery}>
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
-                <picture>
+                <picture key={images[selectedImage]}>
                   <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=1600`} media="(min-width: 768px)" type="image/webp" width="1600" height="1600" />
                   <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=800`} type="image/webp" width="800" height="800" />
                   <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="800" fetchPriority="high" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
