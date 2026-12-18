@@ -37,7 +37,7 @@ export function ProductPage() {
   const [justAdded, setJustAdded] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
-  const [reviewResult, setReviewResult] = useState<{ productId: number; reviews: Review[] }>()
+  const [reviewResult, setReviewResult] = useState<{ productId: number; reviews: Review[] | null }>()
   const [reviewsKey, setReviewsKey] = useState(0)
   const { user } = useAuth()
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -106,11 +106,12 @@ export function ProductPage() {
     const ac = new AbortController()
     getReviews(productId, ac.signal)
       .then((reviews) => { if (!ac.signal.aborted) setReviewResult({ productId, reviews }) })
-      .catch((e) => { if (e?.name !== 'AbortError') console.error('Reviews fetch failed', e) })
+      .catch(() => { if (!ac.signal.aborted) setReviewResult({ productId, reviews: null }) })
     return () => ac.abort()
   }, [productId, reviewsKey])
 
-  const reviews = reviewResult && reviewResult.productId === productId ? reviewResult.reviews : []
+  const currentReviews = reviewResult && reviewResult.productId === productId ? reviewResult.reviews : undefined
+  const reviews = currentReviews ?? []
   const userId = user?.id
   const userReview = userId ? reviews.find((r) => r.user_id === userId) : undefined
   const avgRating = reviews.length > 0
@@ -194,10 +195,13 @@ export function ProductPage() {
           <div className={gallery}>
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
-                <picture key={images[selectedImage]}>
+                <picture>
                   <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=1600`} media="(min-width: 768px)" type="image/webp" width="1600" height="1600" />
                   <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=800`} type="image/webp" width="800" height="800" />
-                  <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="800" fetchPriority="high" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                  <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en}
+                    className="w-full h-full object-cover" width="800" height="800" fetchPriority="high"
+                    onError={e => { e.currentTarget.style.display = 'none' }}
+                    onLoad={e => { e.currentTarget.style.display = '' }} />
                 </picture>
                 {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
@@ -401,12 +405,12 @@ export function ProductPage() {
         <h2 className="text-xl sm:text-2xl font-semibold font-display mb-6">{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div className="order-1 lg:order-1">
-            <ReviewForm
+            {(!user || currentReviews) && <ReviewForm
               productId={product.id}
               productName={locale === 'ar' ? product.name_ar : product.name_en}
               onReviewSubmitted={() => setReviewsKey((k) => k + 1)}
               existingReviewId={userReview?.id}
-            />
+            />}
             {avgRating > 0 && (
               <div className="bg-surface rounded-lg p-4 sm:p-6 mt-4 text-center">
                 <p className="text-3xl font-bold text-primary">{avgRating.toFixed(1)}</p>
@@ -416,7 +420,10 @@ export function ProductPage() {
             )}
           </div>
           <div className="order-2">
-            <ReviewList productId={product.id} refreshToken={reviewsKey} />
+            <ReviewList reviews={currentReviews} onRetry={() => {
+              setReviewResult(undefined)
+              setReviewsKey(k => k + 1)
+            }} />
           </div>
         </div>
       </div>

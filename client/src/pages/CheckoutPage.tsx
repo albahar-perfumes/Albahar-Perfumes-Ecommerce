@@ -37,7 +37,6 @@ function Checkout() {
   const prices = useCartPrices()
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
-  const estimateRef = useRef<HTMLDivElement>(null)
   const deliveryEstimate = settings?.deliveryEstimate[locale]
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
@@ -68,10 +67,6 @@ function Checkout() {
   const [retry, setRetry] = useState(0)
   const feeFailed = !!destination && quoteError === destination
   const feeLoading = !!destination && quote?.address !== destination && !feeFailed
-
-  useEffect(() => {
-    if (estimateRef.current) estimateRef.current.scrollTop = 0
-  }, [deliveryEstimate])
 
   useEffect(() => {
     if (!user?.id) return
@@ -317,7 +312,7 @@ function Checkout() {
         ))}
       </div>
 
-      <div ref={estimateRef} role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={0}
+      <div key={deliveryEstimate} role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={deliveryEstimate ? 0 : undefined}
         className="h-[2lh] overflow-y-auto [overflow-wrap:anywhere] mb-2 text-ink-muted">
         {deliveryEstimate}
       </div>

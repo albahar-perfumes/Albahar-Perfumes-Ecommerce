@@ -1,6 +1,4 @@
-import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
-import { getReviews } from '../lib/api'
 import type { Review } from '../lib/types'
 import { Stars } from './ReviewForm'
 import { EmptyState } from './EmptyState'
@@ -11,33 +9,10 @@ function formatReviewDate(iso: string) {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-export function ReviewList({ productId, refreshToken }: { productId: number; refreshToken?: number }) {
-  const [retry, setRetry] = useState(0)
-  return <Reviews key={`${productId}:${refreshToken}:${retry}`} productId={productId} onRetry={() => setRetry(n => n + 1)} />
-}
-
-function Reviews({ productId, onRetry }: { productId: number; onRetry: () => void }) {
-  const [reviews, setReviews] = useState<Review[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+export function ReviewList({ reviews, onRetry }: { reviews: Review[] | null | undefined; onRetry: () => void }) {
   const { locale } = useLocale()
 
-  useEffect(() => {
-    const ac = new AbortController()
-    getReviews(productId, ac.signal)
-      .then((data) => {
-        if (!ac.signal.aborted) setReviews(data)
-      })
-      .catch(() => {
-        if (!ac.signal.aborted) setError(i18n.t('Failed to load reviews'))
-      })
-      .finally(() => {
-        if (!ac.signal.aborted) setLoading(false)
-      })
-    return () => ac.abort()
-  }, [productId])
-
-  if (loading) {
+  if (reviews === undefined) {
     return (
       <div className="space-y-4">
         {[1, 2].map((i) => (
@@ -54,11 +29,10 @@ function Reviews({ productId, onRetry }: { productId: number; onRetry: () => voi
     )
   }
 
-  if (error) {
+  if (reviews === null) {
     return (
       <EmptyState
         title={i18n.t('Failed to load reviews')}
-        description={error}
         ctaText={i18n.t('Try Again')}
         ctaOnClick={onRetry}
       />
