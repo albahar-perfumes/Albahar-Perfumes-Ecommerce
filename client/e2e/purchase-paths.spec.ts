@@ -10,8 +10,9 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.context().route(url => url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname
     const responses: Record<string, unknown> = {
+      '/api/products/cart': { lines: [{ price: 12.345, list_price: null }] },
       '/api/settings': { deliveryFee: 3, cashOrderLimit: 100, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال ٢٤ ساعة' }, announcement: { enabled: false } },
-      '/api/coupons/validate': { valid: true, coupon: { type: 'percentage', value: 10 } },
+      '/api/coupons/validate': { valid: true, subtotal: 12.345, discount: 1.235, skipped: false },
       '/api/delivery/estimate': { fee: 3, is_fallback: true, kuwait_address: true },
       '/api/places/search': [{ place_id: '1', description: 'Salmiya, Kuwait', address: { suburb: 'Salmiya', road: '3' }, lat: '29.339', lon: '48.076' }],
       '/api/checkout': { order_id: 1, url: null },
@@ -149,6 +150,7 @@ test('Enter activates the focused dialog button and never deletes on Cancel', as
 })
 
 test('guest orders a product for cash at the limit and sees the confirmed order number', async ({ page }) => {
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: 97, list_price: null }] } } }))
   await page.addInitScript(() => { if (location.pathname === '/products/test-oud') localStorage.setItem('cart', '[]') })
   await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', sku: 'TEST', images: '[]', price: 97, in_stock: true } } }))
   const submissions: unknown[] = []
@@ -253,7 +255,7 @@ test('checkout refreshes stale prices before a second payment attempt', async ({
     totals.push(route.request().postDataJSON().expected_total)
     await route.fulfill({ status: 400, json: { ok: false, error: 'CHECKOUT_TOTAL_CHANGED' } })
   })
-  await page.route('**/api/products/1', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', images: '[]', price: 14.5 } } }))
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: totals.length ? 14.5 : 12.345, list_price: null }] } } }))
   await page.goto('/checkout')
   await page.getByPlaceholder('Email *').fill('guest@example.com')
   await page.getByRole('button', { name: 'Add Address' }).click()
@@ -464,9 +466,9 @@ test('a double-click submits one manual order with the selected size', async ({ 
   page.on('request', request => { if (new URL(request.url()).pathname === '/api/admin/orders') lists.push(request.url()) })
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['create_manual_orders'] })))
   await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
-    users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer' }],
+    users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer', is_wholesale: 0 }],
     products: [{ id: 3, name_en: 'Oud' }],
-    variants: [{ id: 4, product_id: 3, name_en: 'Small' }, { id: 5, product_id: 3, name_en: 'Large' }],
+    variants: [{ id: 4, product_id: 3, name_en: 'Small', price: 10 }, { id: 5, product_id: 3, name_en: 'Large', price: 20 }],
   } } }))
   const orders: unknown[] = []
   let release!: () => void
@@ -477,8 +479,8 @@ test('a double-click submits one manual order with the selected size', async ({ 
     await route.fulfill({ status: 201, json: { ok: true, data: { id: 1 } } })
   })
   await page.goto('/admin/orders')
-  await page.getByRole('button', { name: 'Wholesale Order' }).click()
-  await page.getByRole('combobox', { name: /wholesale customer/i }).selectOption('2')
+  await page.getByRole('button', { name: 'Manual order' }).click()
+  await page.getByRole('combobox', { name: /select a customer/i }).selectOption('2')
   const product = page.getByRole('combobox', { name: 'Product 1' })
   await product.selectOption('3')
   expect(await product.evaluate(el => el.clientWidth)).toBeGreaterThan(100)
@@ -489,7 +491,7 @@ test('a double-click submits one manual order with the selected size', async ({ 
     await expect(save).toBeDisabled()
   } finally { release() }
   await expect(save).toBeHidden()
-  expect(orders).toEqual([{ user_id: 2, items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
+  expect(orders).toEqual([{ user_id: 2, price_type: 'retail', expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
   expect(lists).toEqual([])
 })
 

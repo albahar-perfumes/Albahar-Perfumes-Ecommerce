@@ -1,10 +1,10 @@
 import { createContext, useContext, useCallback, useMemo, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import type { Product, Variant, CartItem } from '../lib/types'
-import { cartKey, cartTotal } from '../lib/pricing'
+import { cartKey, cartTotal, cartLines } from '../lib/pricing'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
-import { getProduct, getProductVariants } from '../lib/api/products'
+import { fetchApi } from '../lib/api/core'
 
 interface CartContextValue {
   items: CartItem[]
@@ -13,7 +13,7 @@ interface CartContextValue {
   updateQuantity: (productId: number, variantId: number | undefined, quantity: number) => void
   removeItem: (productId: number, variantId?: number) => void
   clearCart: (submitted?: CartItem[]) => void
-  refreshPrices: () => Promise<void>
+  refreshPrices: (signal?: AbortSignal) => Promise<boolean>
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -78,21 +78,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const total = useMemo(() => cartTotal(items), [items])
 
-  async function refreshPrices() {
-    const ids = [...new Set(items.map(item => item.product.id))]
-    const prices = new Map(await Promise.all(ids.map(async id => {
-      const [product, variants] = await Promise.all([
-        getProduct(id), items.some(item => item.product.id === id && item.variant) ? getProductVariants(id) : [],
-      ])
-      return [id, { product, variants }] as const
-    })))
-    setItems(current => current.map(item => {
-      const latest = prices.get(item.product.id)
-      if (!latest) return item
-      const variant = latest.variants.find(v => v.id === item.variant?.id) ?? item.variant
-      return { ...item, product: latest.product, variant }
+  const refreshPrices = useCallback(async (signal?: AbortSignal) => {
+    if (!items.length) return false
+    const { lines } = await fetchApi<{ lines: { price: number; list_price: number | null }[] }>('/products/cart', {
+      method: 'POST', body: JSON.stringify({ items: cartLines(items) }),
+    }, signal)
+    if (signal?.aborted) return false
+    const changed = items.some((item, i) => (item.variant ?? item.product).price !== lines[i].price ||
+      ((item.variant ?? item.product).list_price ?? null) !== lines[i].list_price)
+    if (changed) setItems(current => current !== items ? current : current.map((item, i) => {
+      const { price, list_price } = lines[i]
+      return item.variant ? { ...item, variant: { ...item.variant, price, list_price } }
+        : { ...item, product: { ...item.product, price, list_price } }
     }))
-  }
+    return changed
+  }, [items, setItems])
 
   return (
     <CartContext.Provider

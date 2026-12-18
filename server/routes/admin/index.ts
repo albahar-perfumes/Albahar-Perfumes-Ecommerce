@@ -6,6 +6,8 @@ import refunds from '../payments/refund.js'
 import blog from './blog.js'
 import categories from './categories.js'
 import coupons from './coupons.js'
+import sales from './sales.js'
+import partners from './partners.js'
 import instagram from './instagram.js'
 import orders from './orders.js'
 import products from './products.js'
@@ -16,7 +18,7 @@ import upload from './upload.js'
 import users from './users.js'
 
 export function mountAdminRoutes(app: Express) {
-  const admin = [upload, stats, products, orders, coupons, categories, users, staff, reviews, instagram, blog, adminSettings]
+  const admin = [upload, stats, products, orders, sales, coupons, partners, categories, users, staff, reviews, instagram, blog, adminSettings]
   app.use('/api/admin', ...admin.map(checkedAdminRouter))
   app.use('/api', checkedAdminRouter(adminDeliveryRoutes), checkedAdminRouter(refunds))
 }

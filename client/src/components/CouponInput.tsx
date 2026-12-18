@@ -27,8 +27,8 @@ export function CouponInput({ coupon, onCouponChange, onApply, couponError, coup
           {i18n.t('Apply')}
         </button>
       </div>
-      {couponApplied && <p className="text-success text-sm mb-4">{i18n.t('Coupon applied')}: {couponApplied}</p>}
-      {couponError && <p className="text-destructive text-sm mb-4">{couponError}</p>}
+      {couponApplied && <p role="status" className="text-primary-text text-sm mb-4">{i18n.t('Discount code applied')}: <bdi>{couponApplied}</bdi></p>}
+      {couponError && <p role="alert" className="text-destructive text-sm mb-4">{couponError}</p>}
     </>
   )
 }

@@ -7,7 +7,8 @@ import { receiveSettlements, type OrderFilters } from '../../lib/api/admin'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
 import { statusLabel } from '../../lib/orderLabels'
-import { formatKWD } from '../../lib/pricing'
+import { formatKWD, lineFils } from '../../lib/pricing'
+import { Price } from '../../components/Price'
 import { Seo } from '../../components/Seo'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
@@ -70,8 +71,16 @@ export function AdminOrders() {
   const variantOptions: Record<number, typeof variants> = {}
   for (const variant of variants) (variantOptions[variant.product_id] ??= []).push(variant)
   const [draftUser, setDraftUser] = useState('')
+  const [wholesale, setWholesale] = useState(false)
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
+  const units = draftItems.map(item => {
+    const line = item.variant_id ? variants.find(v => v.id === Number(item.variant_id)) : products.find(p => p.id === Number(item.product_id))
+    const price = wholesale ? line?.wholesale_price : line?.price
+    const original = wholesale ? line?.wholesale_list_price : line?.list_price
+    return price == null ? null : { price, list_price: original ?? null }
+  })
+  const subtotal = units.reduce((sum, unit, i) => sum + lineFils(unit?.price ?? 0, Number(draftItems[i].quantity)), 0) / 1000
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
@@ -96,6 +105,9 @@ export function AdminOrders() {
   }
 
   function openDraftForm() {
+    setOptions(undefined)
+    setDraftUser('')
+    setWholesale(false)
     setShowDraft(true)
     setDraftError('')
     getDraftOptions().then(setOptions).catch(() => setDraftError(i18n.t('Failed to load data')))
@@ -115,13 +127,13 @@ export function AdminOrders() {
 
   function handleDraftSubmit() {
     if (draftInFlight.current) return
-    if (!draftUser) { setDraftError(i18n.t('Select a wholesale customer')); return }
+    if (!draftUser) { setDraftError(i18n.t('Select a customer')); return }
     const items = draftItems.map((i) => ({
       product_id: Number(i.product_id),
       variant_id: i.variant_id ? Number(i.variant_id) : undefined,
       quantity: Number(i.quantity),
     }))
-    if (items.some((i) => !i.product_id || !i.quantity)) {
+    if (items.some((i, index) => !i.product_id || !Number.isSafeInteger(i.quantity) || i.quantity < 1 || units[index] == null)) {
       setDraftError(i18n.t('Fill all products and quantities'))
       return
     }
@@ -130,6 +142,8 @@ export function AdminOrders() {
     setSavingDraft(true)
     createDraftOrder({
       user_id: Number(draftUser),
+      price_type: wholesale ? 'wholesale' : 'retail', expected_subtotal: subtotal,
+      expected_prices: units.filter(unit => unit !== null),
       items,
       notes: draftNotes || undefined,
     }).then(() => {
@@ -138,7 +152,12 @@ export function AdminOrders() {
       setDraftItems([{ product_id: '', variant_id: '', quantity: '1' }])
       setDraftNotes('')
       load()
-    }).catch((e) => setDraftError(e instanceof Error ? e.message : (i18n.t('Failed to create order'))))
+    }).catch(async e => {
+      if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
+        setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.'))
+        try { setOptions(await getDraftOptions()) } catch { setDraftError(i18n.t('Failed to load data')) }
+      } else setDraftError(i18n.t('Failed to create order'))
+    })
       .finally(() => {
         draftInFlight.current = false
         setSavingDraft(false)
@@ -218,7 +237,7 @@ export function AdminOrders() {
             </button>
           ))}
           {canCreate && <Button disabled={savingDraft} onClick={showDraft ? () => setShowDraft(false) : openDraftForm} variant="secondary" className="max-w-full wrap-normal">
-            {showDraft ? (i18n.t('Cancel')) : (i18n.t('Wholesale Order'))}
+            {showDraft ? (i18n.t('Cancel')) : (i18n.t('Manual order'))}
           </Button>}
         </div>
       </div>
@@ -260,18 +279,27 @@ export function AdminOrders() {
 
       {canCreate && showDraft && (
         <fieldset disabled={savingDraft} className="min-w-0 p-4 mb-6 rounded-md border border-border space-y-3">
-          <h3 className="font-semibold">{i18n.t('Create Wholesale Order')}</h3>
-          <select aria-label={i18n.t('Select wholesale customer...')} value={draftUser} onChange={(e) => setDraftUser(e.target.value)} className="px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm w-full">
-            <option value="">{i18n.t('Select wholesale customer...')}</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.name_en} ({u.email})</option>)}
+          <h3 className="font-semibold">{i18n.t('Manual order')}</h3>
+          <select aria-label={i18n.t('Select a customer')} value={draftUser} onChange={e => {
+            setDraftUser(e.target.value)
+            setWholesale(!!users.find(u => u.id === Number(e.target.value))?.is_wholesale)
+          }} className="px-3 py-2 min-h-11 rounded-lg border border-border bg-surface-raised text-sm w-full">
+            <option value="">{i18n.t('Select a customer')}</option>
+            {users.map((u) => <option key={u.id} value={u.id}>{locale === 'ar' ? u.name_ar : u.name_en} ({u.email})</option>)}
           </select>
+          <fieldset className="flex flex-wrap gap-x-5 min-w-0" disabled={!draftUser}>
+            <legend>{i18n.t('Price type')}</legend>
+            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="priceType" checked={!wholesale} onChange={() => setWholesale(false)} />{i18n.t('Retail')}</label>
+            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="priceType" checked={wholesale} onChange={() => setWholesale(true)} />{i18n.t('Wholesale')}</label>
+          </fieldset>
+          <p className="text-sm text-ink-muted">{i18n.t('This choice will apply to the customer’s next manual order.')}</p>
           <div className="space-y-2">
             {draftItems.map((item, idx) => (
               <div key={idx} className="space-y-2">
                 <div className="flex flex-wrap gap-2">
                   <select aria-label={i18n.t('Product {line}', { line: idx + 1 })} value={item.product_id} onChange={(e) => selectDraftProduct(idx, e.target.value)} className="min-w-0 px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-[1_1_10rem]">
                     <option value="">{i18n.t('Select product...')}</option>
-                    {products.map((p) => <option key={p.id} value={p.id}>{p.name_en} {p.wholesale_price != null ? `(${formatKWD(p.wholesale_price)})` : ''}</option>)}
+                    {products.map((p) => <option key={p.id} value={p.id}>{locale === 'ar' ? p.name_ar : p.name_en}</option>)}
                   </select>
                   <Input aria-label={i18n.t('Quantity {line}', { line: idx + 1 })} type="number" value={item.quantity} onChange={(e) => {
                     const next = [...draftItems]
@@ -290,11 +318,13 @@ export function AdminOrders() {
                     ))}
                   </select>
                 )}
+                {units[idx] && <p>{i18n.t('Unit price')}: <Price item={units[idx]} /></p>}
               </div>
             ))}
             <Button onClick={addDraftItem} variant="ghost">+ {i18n.t('Add item')}</Button>
           </div>
           <Input type="text" aria-label={i18n.t('Notes (optional)')} value={draftNotes} onChange={(e) => setDraftNotes(e.target.value)} placeholder={i18n.t('Notes (optional)')} />
+          <p className="font-semibold">{i18n.t('Subtotal')}: <bdi>{formatKWD(subtotal)}</bdi></p>
           {draftError && <p className="text-sm text-destructive">{draftError}</p>}
           <Button onClick={handleDraftSubmit} className="max-w-full disabled:opacity-60">{i18n.t('Create Order')}</Button>
         </fieldset>

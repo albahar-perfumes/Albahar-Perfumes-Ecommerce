@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
+import { manualPrices } from '../../lib/pricing.js'
 import { sendInvoice } from '../../lib/invoice.js'
 import { staffInvoiceLink } from '../../lib/invoiceLinks.js'
 import { sendInvoiceEmail } from '../../lib/email.js'
@@ -14,6 +15,7 @@ import { receiveReturn, returnRequest } from '../../lib/returns.js'
 import { recordRefund, refundableBalance, refundRequest } from '../../lib/refunds.js'
 
 const router = Router()
+const partnerName = '(SELECT p.name FROM redemptions r JOIN partners p ON p.id=r.partner_id WHERE r.order_id=o.id) AS partner_name'
 
 function adminOrders(orders: Array<Record<string, unknown> & { id: number }>) {
   const history = historyFor(orders.map(o => o.id))
@@ -28,7 +30,7 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const { q } = req.query
 
   let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils
+    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, ${partnerName}
     FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
   for (const field of ['status', 'payment_method', 'payment_status', 'settlement_status']) {
@@ -82,7 +84,7 @@ router.post('/orders/:id/invoice-whatsapp', requirePermission('view_orders'), in
 router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
   const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, u.role as user_role
+    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, u.role as user_role, ${partnerName}
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(Number(req.params.id)) as Record<string, unknown> & { id: number } | undefined
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
@@ -174,16 +176,19 @@ router.patch('/orders/:id/status', changeStatus, async (req, res) => {
 const createManualOrders = requirePermission('create_manual_orders')
 router.get('/orders/draft/options', createManualOrders, (_req, res) => {
   const db = getDb()
-  const users = db.prepare(`SELECT id, name_en, email FROM users
-    WHERE role = 'customer' AND is_wholesale = 1 ORDER BY id DESC`).all()
-  const products = db.prepare('SELECT id, name_en, wholesale_price FROM products ORDER BY id DESC').all()
-  const variants = db.prepare('SELECT id, product_id, name_ar, name_en FROM product_variants ORDER BY price, id').all()
+  const users = db.prepare(`SELECT id, name_en, name_ar, email, is_wholesale FROM users
+    WHERE role = 'customer' ORDER BY id DESC`).all()
+  const products = db.prepare(`SELECT p.id,p.name_en,p.name_ar,q.price,q.list_price,q.wholesale_price,q.wholesale_list_price FROM products p LEFT JOIN
+    (SELECT product_id,${manualPrices} FROM prices WHERE variant_id IS NULL) q ON q.product_id=p.id ORDER BY p.id DESC`).all()
+  const variants = db.prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,q.price,q.list_price,q.wholesale_price,q.wholesale_list_price FROM product_variants v JOIN
+    (SELECT variant_id,${manualPrices} FROM prices) q ON q.variant_id=v.id ORDER BY v.price,v.id`).all()
   res.json({ ok: true, data: { users, products, variants } })
 })
 
 router.post('/orders/draft', createManualOrders, (req, res) => {
   const db = getDb()
-  const { user_id, items, notes } = req.body
+  const { user_id, items, notes, price_type = 'retail' } = req.body
+  if (price_type !== 'retail' && price_type !== 'wholesale') return void res.status(400).json({ ok: false, error: 'Invalid price type' })
 
   if (!user_id || !items || !Array.isArray(items) || items.length === 0) {
     res.status(400).json({ ok: false, error: 'user_id and items array required' })
@@ -208,7 +213,9 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
       addressId,
       items: validated.items,
       notes,
-      wholesale: true,
+      wholesale: price_type === 'wholesale',
+      expectedSubtotal: req.body.expected_subtotal,
+      expectedPrices: req.body.expected_prices,
       staffId: req.user!.id,
     })
     const order = db.prepare(`

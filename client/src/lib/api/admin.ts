@@ -7,11 +7,11 @@ export function getAdminProductVariants(productId: number, signal?: AbortSignal)
   return fetchApi<AdminVariant[]>(`/admin/products/${productId}/variants`, undefined, signal)
 }
 
-export function createAdminVariant(productId: number, data: { name_ar: string; name_en: string; sku: string; price?: number; stock?: number }, signal?: AbortSignal) {
+export function createAdminVariant(productId: number, data: { name_ar: string; name_en: string; sku: string; price?: number; stock?: number; wholesale_price?: number }, signal?: AbortSignal) {
   return fetchApi<AdminVariant>(`/admin/products/${productId}/variants`, { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminVariant(id: number, data: Partial<Pick<AdminVariant, 'name_ar' | 'name_en' | 'price' | 'stock'>>, signal?: AbortSignal) {
+export function updateAdminVariant(id: number, data: Partial<Pick<AdminVariant, 'name_ar' | 'name_en' | 'price' | 'stock' | 'wholesale_price'>>, signal?: AbortSignal) {
   return fetchApi<AdminVariant>(`/admin/variants/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
@@ -99,11 +99,15 @@ export function getAdminUsers(page: number, signal: AbortSignal) {
   return fetchPage<AdminUser>(`/admin/users?page=${page}`, signal)
 }
 
+type ManualOption = Pick<Product, 'id' | 'name_ar' | 'name_en'> & {
+  price: number | null; list_price: number | null; wholesale_price: number | null; wholesale_list_price: number | null
+}
+
 export function getDraftOptions() {
   return fetchApi<{
-    users: Pick<AdminUser, 'id' | 'name_en' | 'email'>[]
-    products: Pick<Product, 'id' | 'name_en' | 'wholesale_price'>[]
-    variants: Pick<AdminVariant, 'id' | 'product_id' | 'name_ar' | 'name_en'>[]
+    users: Pick<AdminUser, 'id' | 'name_en' | 'name_ar' | 'email' | 'is_wholesale'>[]
+    products: ManualOption[]
+    variants: (ManualOption & { product_id: number })[]
   }>('/admin/orders/draft/options')
 }
 
@@ -111,7 +115,11 @@ export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: 
   return fetchApi<null>(`/admin/users/${id}/wholesale`, { method: 'PATCH', body: JSON.stringify({ is_wholesale }) }, signal)
 }
 
-export function createDraftOrder(data: { user_id: number; items: Array<{ product_id: number; variant_id?: number; quantity: number }>; notes?: string }, signal?: AbortSignal) {
+export function createDraftOrder(data: {
+  user_id: number; price_type: 'retail' | 'wholesale'; expected_subtotal: number
+  expected_prices: { price: number; list_price: number | null }[]
+  items: Array<{ product_id: number; variant_id?: number; quantity: number }>; notes?: string
+}, signal?: AbortSignal) {
   return fetchApi<Order>('/admin/orders/draft', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 

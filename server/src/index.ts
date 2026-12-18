@@ -10,7 +10,8 @@ import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
 import rateLimit from 'express-rate-limit'
-import { initializeDb, closeDb } from '../db/index.js'
+import { initializeDb, closeDb, getDb } from '../db/index.js'
+import { catalog } from '../lib/pricing.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
 import { correlationMiddleware } from '../lib/logger.js'
@@ -346,6 +347,14 @@ if (isProduction) {
       const lang = (req.query.lang === 'en' || req.query.lang === 'ar') ? req.query.lang : 'ar'
       const file = join(prerenderDir, String(lang), `${route}.html`)
       if (existsSync(file)) {
+        // The HTML is generated at startup, but the offer can change at any moment.
+        if (p.startsWith('/products/')) {
+          const price = getDb().prepare(`SELECT current_price FROM ${catalog} WHERE slug=?`).pluck().get(p.slice('/products/'.length))
+          if (typeof price === 'number') {
+            res.set('Cache-Control', 'no-cache').send(readFileSync(file, 'utf8').replace(/"price": "[\d.]+"/, `"price": "${price.toFixed(3)}"`))
+            return
+          }
+        }
         res.sendFile(file)
         return
       }

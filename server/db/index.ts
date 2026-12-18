@@ -4,6 +4,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PERMISSIONS } from '../lib/permissions.js'
 import { seedSettings } from '../lib/settings.js'
+import { priceView } from '../lib/pricing.js'
 import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -558,6 +559,60 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         DROP TABLE order_history;
         ALTER TABLE history_with_invoices RENAME TO order_history;
         CREATE INDEX idx_order_history ON order_history(order_id,id)`)
+    },
+  },
+  {
+    name: '2026-12-18-sales',
+    run(db) {
+      db.exec(`ALTER TABLE product_variants ADD COLUMN wholesale_price REAL;
+        CREATE TABLE sales (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL CHECK(type IN ('percentage','fixed')),
+        value REAL NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT, active INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER REFERENCES users(id));
+        CREATE TABLE sale_targets (
+          sale_id INTEGER NOT NULL REFERENCES sales(id) ON DELETE CASCADE,
+          product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+          variant_id INTEGER REFERENCES product_variants(id) ON DELETE CASCADE, migrated_value REAL);
+        CREATE INDEX idx_sale_targets ON sale_targets(product_id,sale_id);
+        ${priceView}`)
+      const legacy = db.prepare(`SELECT id, max(price, compare_at_price) AS retail, min(price, compare_at_price) AS offer
+        FROM products WHERE compare_at_price IS NOT NULL AND compare_at_price<>price`).all() as { id: number; retail: number; offer: number }[]
+      if (legacy.length) {
+        const rate = 100 * (1 - legacy[0].offer / legacy[0].retail)
+        const uniform = legacy.every(p => Math.round(p.retail * rate * 10) === Math.round((p.retail - p.offer) * 1000))
+        const id = db.prepare(`INSERT INTO sales(name,type,value,starts_at) VALUES ('Migrated sale',?,?,?)`)
+          .run(uniform ? 'percentage' : 'fixed', uniform ? Number(rate.toFixed(9)) : legacy[0].retail - legacy[0].offer, new Date().toISOString()).lastInsertRowid
+        for (const p of legacy) {
+          db.prepare('UPDATE products SET price=? WHERE id=?').run(p.retail, p.id)
+          db.prepare(`INSERT INTO sale_targets(sale_id,product_id,variant_id,migrated_value)
+            SELECT ?,p.id,CASE WHEN ?=0 THEN v.id END,? FROM products p LEFT JOIN product_variants v ON v.product_id=p.id AND ?=0 WHERE p.id=?`)
+            .run(id, Number(uniform), uniform ? null : p.retail - p.offer, Number(uniform), p.id)
+        }
+      }
+      db.exec('ALTER TABLE products DROP COLUMN compare_at_price')
+    },
+  },
+  {
+    name: '2026-12-18-discount-codes',
+    run(db) {
+      db.exec(`ALTER TABLE coupons ADD COLUMN starts_at TEXT;
+        ALTER TABLE coupons ADD COLUMN per_customer_limit INTEGER;
+        ALTER TABLE coupons ADD COLUMN applies_to_sale_items INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE redemptions (
+          order_id INTEGER PRIMARY KEY REFERENCES orders(id), coupon_id INTEGER NOT NULL REFERENCES coupons(id),
+          phone TEXT NOT NULL, subtotal REAL NOT NULL, discount REAL NOT NULL,
+          redeemed_at TEXT NOT NULL DEFAULT (datetime('now')), voided_at TEXT);
+        CREATE INDEX active_redemptions ON redemptions(coupon_id,phone) WHERE voided_at IS NULL`)
+    },
+  },
+  {
+    name: '2026-12-18-partners',
+    run(db) {
+      db.exec(`CREATE TABLE partners (id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1);
+        ALTER TABLE coupons ADD COLUMN partner_id INTEGER REFERENCES partners(id);
+        ALTER TABLE redemptions ADD COLUMN partner_id INTEGER REFERENCES partners(id);
+        CREATE INDEX partner_sales ON redemptions(redeemed_at,partner_id) WHERE voided_at IS NULL`)
     },
   },
 ]

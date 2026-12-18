@@ -58,7 +58,7 @@ test('order viewers cannot create orders', async ({ page }) => {
   await new StaffSession(page).signIn(['view_orders'])
   await page.goto('/admin/orders')
   await expect(page.getByText('No orders found')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Wholesale Order' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Manual order' })).toHaveCount(0)
 })
 
 test('a revoked session leaves the admin on its next request', async ({ page }) => {

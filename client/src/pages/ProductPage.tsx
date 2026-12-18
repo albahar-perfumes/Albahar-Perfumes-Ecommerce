@@ -14,7 +14,7 @@ import { Seo } from '../components/Seo'
 import { ReviewForm, Stars } from '../components/ReviewForm'
 import { ReviewList } from '../components/ReviewList'
 import { useAuth } from '../contexts/AuthContext'
-import { formatKWD } from '../lib/pricing'
+import { Price } from '../components/Price'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 import { i18n } from '@lingui/core'
@@ -216,13 +216,8 @@ export function ProductPage() {
           )}
             <h1 className="text-3xl font-medium font-display mb-2 break-words">{locale === 'ar' ? product.name_ar : product.name_en}</h1>
           <p className="text-2xl text-primary font-bold mb-4">
-            {formatKWD(displayPrice)}
+            <Price item={selectedVariant ?? product} />
           </p>
-          {product.compare_at_price && (
-            <p className="text-ink-dim line-through mb-4">
-              {formatKWD(product.compare_at_price)}
-            </p>
-          )}
           {avgRating > 0 && (
             <div className="flex items-center gap-2 mb-3">
               <Stars rating={Math.round(avgRating)} size="sm" />
@@ -262,7 +257,7 @@ export function ProductPage() {
                           : 'border-border hover:border-primary'
                       } ${soldOut ? 'opacity-40 cursor-not-allowed line-through' : ''}`}
                     >
-                      {locale === 'ar' ? v.name_ar : v.name_en} — {formatKWD(v.price ?? product.price)}{soldOut ? ` · ${i18n.t('Sold out')}` : ''}
+                      {locale === 'ar' ? v.name_ar : v.name_en} <Price item={v} />{soldOut ? ` · ${i18n.t('Sold out')}` : ''}
                     </button>
                   )
                 })}
@@ -319,7 +314,7 @@ export function ProductPage() {
           </div>
 
           <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex flex-wrap items-center gap-3 ${!product.in_stock ? 'opacity-40 pointer-events-none' : ''}`}>
-            <p className="text-primary font-bold text-lg max-w-full min-w-[80px]">{formatKWD(displayPrice)}</p>
+            <p className="text-primary-text font-bold text-lg max-w-full min-w-[80px]"><Price item={selectedVariant ?? product} /></p>
             <div className="flex items-center border border-border rounded-lg overflow-hidden">
               <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-9 h-9 inline-flex items-center justify-center text-sm hover:bg-surface transition-colors" aria-label={i18n.t('Decrease quantity')}>−</button>
               <span className="px-1 min-w-[32px] text-center font-medium text-sm">{quantity}</span>

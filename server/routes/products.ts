@@ -2,20 +2,22 @@ import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { productSearchFilter } from '../lib/search.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
+import { catalog, quoteItems } from '../lib/pricing.js'
+import { validateOrderItems } from '../lib/createOrder.js'
 
 const router = Router()
 
 function sanitizeProduct(p: Record<string, unknown>) {
-  const { wholesale_price: _wholesale, stock: _stock, has_stock, ...rest } = p
-  return { ...rest, in_stock: has_stock === 1 }
+  const { wholesale_price: _wholesale, stock: _stock, has_stock, current_price, ...rest } = p
+  return { ...rest, price: current_price, in_stock: has_stock === 1 }
 }
 
 router.get('/', async (req, res) => {
   const { q, category, category_slug, min_price, max_price, sort, limit, offset } = req.query
   const db = getDb()
-  let sql = `SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM products WHERE 1=1`
+  let sql = `SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM ${catalog} WHERE 1=1`
   const params: unknown[] = []
-  let countSql = 'SELECT COUNT(*) as total FROM products WHERE 1=1'
+  let countSql = `SELECT COUNT(*) as total FROM ${catalog} WHERE 1=1`
   const countParams: unknown[] = []
 
   if (q) {
@@ -50,9 +52,9 @@ router.get('/', async (req, res) => {
       return
     }
     const num = Number(min_price)
-    sql += ' AND price >= ?'
+    sql += ' AND current_price >= ?'
     params.push(num)
-    countSql += ' AND price >= ?'
+    countSql += ' AND current_price >= ?'
     countParams.push(num)
   }
 
@@ -66,9 +68,9 @@ router.get('/', async (req, res) => {
       res.status(400).json({ ok: false, error: 'Invalid max_price' })
       return
     }
-    sql += ' AND price <= ?'
+    sql += ' AND current_price <= ?'
     params.push(num)
-    countSql += ' AND price <= ?'
+    countSql += ' AND current_price <= ?'
     countParams.push(num)
   }
 
@@ -80,10 +82,10 @@ router.get('/', async (req, res) => {
 
   switch (sort) {
     case 'price_asc':
-      sql += ' ORDER BY price ASC, id DESC'
+      sql += ' ORDER BY current_price ASC, id DESC'
       break
     case 'price_desc':
-      sql += ' ORDER BY price DESC, id DESC'
+      sql += ' ORDER BY current_price DESC, id DESC'
       break
     case 'newest':
       sql += ' ORDER BY created_at DESC, id DESC'
@@ -113,15 +115,25 @@ router.get('/', async (req, res) => {
 
 router.get('/featured', (_req, res) => {
   const db = getDb()
-  const products = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM products WHERE featured = 1`).all()
+  const products = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM ${catalog} WHERE featured = 1`).all()
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
+})
+
+router.post('/cart', (req, res) => {
+  const input = validateOrderItems(req.body?.items)
+  if ('error' in input) return void res.status(400).json({ ok: false, error: input.error })
+  try {
+    res.json({ ok: true, data: quoteItems(getDb(), input.items) })
+  } catch {
+    res.status(400).json({ ok: false, error: 'CART_UNAVAILABLE' })
+  }
 })
 
 router.get('/:slug', (req, res) => {
   const db = getDb()
   const param = req.params.slug
   const id = Number(param)
-  const product = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM products WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param)
+  const product = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM ${catalog} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param)
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
@@ -141,7 +153,8 @@ router.get('/:slug/variants', (req, res) => {
     return
   }
   const variants = db
-    .prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC')
+    .prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,v.sku,v.stock,q.price,q.list_price
+      FROM product_variants v JOIN prices q ON q.variant_id=v.id WHERE v.product_id=? ORDER BY v.price,v.id`)
     .all(product.id)
   res.json({ ok: true, data: variants })
 })

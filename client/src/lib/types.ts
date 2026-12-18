@@ -32,7 +32,7 @@ export interface Product {
   description_ar: string
   description_en: string
   price: number
-  compare_at_price: number | null
+  list_price?: number | null
   category_id: number | null
   tags: string | null
   concentration: string | null
@@ -62,6 +62,7 @@ export interface Category {
 }
 
 export interface Variant {
+  list_price?: number | null
   id: number
   product_id: number
   name_ar: string
@@ -137,7 +138,13 @@ export interface Review {
   user_name_en: string
 }
 
+export type Partner = { id: number; name: string; phone: string; notes: string; active: number }
+
 export interface Coupon {
+  partner_id: number | null
+  starts_at: string | null
+  per_customer_limit: number | null
+  applies_to_sale_items: number
   id: number
   code: string
   type: 'percentage' | 'fixed'
@@ -165,6 +172,9 @@ export type RefundMethod = 'cash' | 'bank_transfer' | 'original_card' | 'other'
 export type ReturnedItem = { item_id: number; quantity: number }
 
 export interface AdminOrder extends Order {
+  utm_source?: string | null
+  partner_name: string | null
+  discount_code: string | null
   settlement_status: 'pending' | 'received' | null
   settlement_received_on: string | null
   cash_blocked: boolean
@@ -214,6 +224,7 @@ export interface AdminReview extends Review {
 }
 
 export interface AdminVariant extends Variant {
+  wholesale_price?: number | null
   stock: number
 }
 

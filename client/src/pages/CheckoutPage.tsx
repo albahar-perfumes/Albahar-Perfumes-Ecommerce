@@ -5,11 +5,13 @@ import { useSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { itemPrice, formatKWD, cartKey } from '../lib/pricing'
+import { itemPrice, formatKWD, cartKey, cartLines } from '../lib/pricing'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 import { ProductImage } from '../components/ProductImage'
+import { CartPriceNotice, Price } from '../components/Price'
+import { useCartPrices } from '../hooks/useCartPrices'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
@@ -31,13 +33,14 @@ function Checkout() {
   const { locale } = useLocale()
   const { settings, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
-  const { items, refreshPrices, clearCart } = useCart()
+  const { items, total: subtotal, refreshPrices, clearCart } = useCart()
+  const prices = useCartPrices()
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
-  const [applied, setApplied] = useState<{ code: string; discount: number; subtotal: number } | null>(null)
+  const [applied, setApplied] = useState<{ code: string; discount: number; skipped: boolean; items: typeof items } | null>(null)
   const couponRequest = useRef(0)
   const [checkingCoupon, setCheckingCoupon] = useState(false)
   const [couponError, setCouponError] = useState('')
@@ -94,8 +97,7 @@ function Checkout() {
     return () => { clearTimeout(timer); ac.abort() }
   }, [destination, retry])
 
-  const subtotal = items.reduce((sum, item) => sum + itemPrice(item) * item.quantity, 0)
-  const couponApplied = applied?.subtotal === subtotal ? applied.code : ''
+  const couponApplied = applied?.items === items ? applied.code : ''
   const discount = couponApplied && applied ? applied.discount : 0
   const threshold = settings?.freeDeliveryThreshold
   const free = threshold != null && Math.round((subtotal - discount) * 1000) >= Math.round(threshold * 1000)
@@ -110,7 +112,7 @@ function Checkout() {
     : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
-  const disabled = paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
+  const disabled = prices.pending || paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = paying ? i18n.t('Processing...') : cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
 
@@ -131,31 +133,37 @@ function Checkout() {
     }
   }, [grandTotal, items])
 
+  function codeError(msg: string) {
+    const reasons: Record<string, string> = {
+      COUPON_NOT_STARTED: i18n.t('This discount code has not started yet.'),
+      COUPON_EXPIRED: i18n.t('This discount code has expired.'),
+      COUPON_USAGE_EXHAUSTED: i18n.t('This discount code has reached its usage limit.'),
+      COUPON_PHONE_LIMIT: i18n.t('This phone number has reached the limit for this discount code.'),
+      COUPON_PHONE_REQUIRED: i18n.t('Enter your delivery phone number before applying this discount code.'),
+      COUPON_SALE_ITEMS: i18n.t('This discount code does not apply to sale items.'),
+      MIN_ORDER_NOT_MET: i18n.t('Minimum order not met'),
+      CHECKOUT_TOTAL_CHANGED: i18n.t('The total changed. Review your cart and delivery fee before paying.'),
+      PHONE_CHANGED: i18n.t('Apply the discount code again after changing your phone number.'),
+    }
+    return reasons[msg] || i18n.t('This discount code is not valid.')
+  }
+
   async function applyCoupon() {
     setCouponError('')
     const request = ++couponRequest.current
     setCheckingCoupon(true)
     setApplied(null)
     try {
-      const result = await validateCoupon(coupon.trim(), subtotal)
+      const result = await validateCoupon(coupon.trim(), items, phone)
       if (request !== couponRequest.current) return
-      if (!result.valid) throw new Error(result.reason || 'COUPON_INVALID')
-      if (!result.coupon) { setCouponError(i18n.t('Invalid coupon')); return }
-      const c = result.coupon
-      const fils = Math.round(subtotal * 1000)
-      const disc = c.type === 'percentage' ? Math.round(fils * c.value / 100) : Math.round(c.value * 1000)
-      setApplied({ code: coupon.trim().toUpperCase(), discount: Math.max(0, Math.min(fils, disc)) / 1000, subtotal })
+      if (result.subtotal !== subtotal) {
+        await refreshPrices()
+        throw new Error('CHECKOUT_TOTAL_CHANGED')
+      }
+      setApplied({ code: coupon.trim().toUpperCase(), discount: result.discount, skipped: result.skipped, items })
     } catch (e) {
       if (request !== couponRequest.current) return
-      const msg = e instanceof Error ? e.message : 'Failed to validate coupon'
-      const reasons: Record<string, string> = {
-        COUPON_NOT_FOUND: i18n.t('Coupon not found'),
-        COUPON_INACTIVE: i18n.t('Coupon is inactive'),
-        COUPON_EXPIRED: i18n.t('Coupon has expired'),
-        COUPON_USAGE_EXHAUSTED: i18n.t('Coupon usage limit reached'),
-        MIN_ORDER_NOT_MET: i18n.t('Minimum order not met'),
-      }
-      setCouponError(reasons[msg] || msg)
+      setCouponError(e instanceof Error ? e.message : 'COUPON_INVALID')
     } finally {
       if (request === couponRequest.current) setCheckingCoupon(false)
     }
@@ -215,13 +223,10 @@ function Checkout() {
       const result = await initiatePayment({
         locale,
         payment_method: cash ? 'cash_on_delivery' : 'online',
-        items: items.map((i) => ({
-          product_id: i.product.id,
-          variant_id: i.variant?.id,
-          quantity: i.quantity,
-        })),
+        items: cartLines(items),
         coupon_code: couponApplied || undefined,
         expected_total: grandTotal,
+        expected_prices: items.map(item => ({ price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null })),
         address_id: user ? (selectedAddress || undefined) : undefined,
         address: guestAddress ?? undefined,
         notes: notes || undefined,
@@ -252,15 +257,13 @@ function Checkout() {
         setRetry(n => n + 1)
         reloadSettings()
         setPayError(raw === 'CASH_LIMIT' ? cashLimitError : cashAddressError)
-      } else if (raw === 'COUPON_INVALID' || raw === 'CHECKOUT_TOTAL_CHANGED') {
+      } else if (raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED') {
         setApplied(null)
         setQuote(null)
         setRetry(n => n + 1)
-        setPayError(raw === 'COUPON_INVALID' ? i18n.t('Invalid coupon') : i18n.t('The total changed. Review your cart and delivery fee before paying.'))
-        if (raw === 'CHECKOUT_TOTAL_CHANGED') {
-          reloadSettings()
-          try { await refreshPrices() } catch { setPayError(i18n.t('Failed to load products')) }
-        }
+        setPayError(raw)
+        reloadSettings()
+        try { await refreshPrices() } catch { setPayError(i18n.t('Failed to load products')) }
       } else if (/insufficient stock|stock conflict/i.test(raw)) {
         setPayError(i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities'))
       } else if (/one of its sizes/i.test(raw)) {
@@ -288,6 +291,7 @@ function Checkout() {
     <div ref={checkoutRef} className="max-w-3xl mx-auto px-4 py-8">
       <Seo title={i18n.t('Checkout')} />
       <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Checkout')}</h1>
+      <CartPriceNotice {...prices} />
 
       <div className="space-y-4 mb-6">
         {items.map((item) => (
@@ -302,7 +306,7 @@ function Checkout() {
               )}
               <p className="text-sm text-ink-dim">{i18n.t('Qty')}: {item.quantity}</p>
             </div>
-            <p dir="ltr" className="max-w-full font-bold [overflow-wrap:anywhere]">{formatKWD(itemPrice(item) * item.quantity)}</p>
+            <p className="max-w-full font-bold [overflow-wrap:anywhere]"><Price item={item.variant ?? item.product} quantity={item.quantity} /></p>
           </div>
         ))}
       </div>
@@ -323,9 +327,10 @@ function Checkout() {
         coupon={coupon}
         onCouponChange={(v) => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
         onApply={applyCoupon}
-        couponError={couponError}
+        couponError={couponError ? codeError(couponError) : ''}
         couponApplied={couponApplied}
       />
+      {couponApplied && applied?.skipped && <p className="mb-4 text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
 
       {!user && (
         <div className="mb-6 p-4 border border-border rounded-md space-y-3">
@@ -371,7 +376,14 @@ function Checkout() {
         <Input
           type="tel"
           value={phone}
-          onChange={(e) => { setPhone(e.target.value); setPhoneError('') }}
+          onChange={(e) => {
+            setPhone(e.target.value); setPhoneError('')
+            couponRequest.current++; setCheckingCoupon(false)
+            if (applied) {
+              setApplied(null)
+              setCouponError('PHONE_CHANGED')
+            }
+          }}
           placeholder={i18n.t('+965 ** *** ****')}
         />
         {phoneError && <p className="text-destructive text-sm mt-1">{phoneError}</p>}
@@ -402,7 +414,9 @@ function Checkout() {
           {cashReason && <p>{cashReason}</p>}
         </div>
       </fieldset>
-      {payError && <p role="alert" className="text-destructive text-sm mb-4">{payError}</p>}
+      {payError && <p role="alert" className="text-destructive text-sm mb-4">
+        {payError.startsWith('COUPON_') || payError === 'MIN_ORDER_NOT_MET' || payError === 'CHECKOUT_TOTAL_CHANGED' ? codeError(payError) : payError}
+      </p>}
       <div className="hidden md:block">
         <Button
           type="button"

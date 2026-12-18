@@ -3,7 +3,7 @@ import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter } from '../../lib/search.js'
 import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
-import { logAdminAction } from '../../lib/audit.js'
+import { auditPricing, logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
 
 const router = Router()
@@ -127,6 +127,16 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
   res.json({ ok: true, data: product })
 })
 
+function deleteWithTargets(actor: number, id: number, variant: boolean) {
+  const db = getDb()
+  db.transaction(() => {
+    const key = variant ? 'variant_id' : 'product_id'
+    const sales = db.prepare(`SELECT DISTINCT sale_id FROM sale_targets WHERE ${key}=?`).pluck().all(id)
+    db.prepare(variant ? 'DELETE FROM product_variants WHERE id=?' : 'DELETE FROM products WHERE id=?').run(id)
+    for (const sale of sales) auditPricing(actor, 'sale', Number(sale), 'remove_target', { [key]: id })
+  })()
+}
+
 router.delete('/products/:id', editProducts, (req, res) => {
   const db = getDb()
   const id = Number(req.params.id)
@@ -136,7 +146,7 @@ router.delete('/products/:id', editProducts, (req, res) => {
     return
   }
   try {
-    db.prepare('DELETE FROM products WHERE id = ?').run(id)
+    deleteWithTargets(req.user!.id, id, false)
     unindexProduct(id)
     res.json({ ok: true, data: null })
   } catch (e: unknown) {
@@ -168,10 +178,10 @@ function validateVariantInput(body: Record<string, unknown>, { partial = false }
   if (!partial || body.name_ar !== undefined) {
     if (typeof body.name_ar !== 'string' || !body.name_ar.trim()) return 'name_ar required'
   }
-  return validateAmounts({ price: body.price ?? undefined, stock: body.stock })
+  return validateAmounts({ price: body.price ?? undefined, wholesale_price: body.wholesale_price, stock: body.stock })
 }
 
-router.post('/products/:id/variants', editProducts, (req, res) => {
+router.post('/products/:id/variants', editProducts, checkPrices, (req, res) => {
   const db = getDb()
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!product) {
@@ -189,8 +199,8 @@ router.post('/products/:id/variants', editProducts, (req, res) => {
     return
   }
   try {
-    const result = db.prepare('INSERT INTO product_variants (product_id, name_ar, name_en, price, stock, sku) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(product.id, name_ar, name_en, price ?? null, stock ?? 0, sku.trim())
+    const result = db.prepare('INSERT INTO product_variants (product_id, name_ar, name_en, price, stock, sku, wholesale_price) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(product.id, name_ar, name_en, price ?? null, stock ?? 0, sku.trim(), req.body.wholesale_price ?? null)
     // Keep the sitemap's lastmod honest when variant stock/price changes.
     db.prepare("UPDATE products SET updated_at = datetime('now') WHERE id = ?").run(product.id)
     logAdminAction((req.user!).id, 'variant_create', 'product_variant', Number(result.lastInsertRowid))
@@ -205,7 +215,7 @@ router.post('/products/:id/variants', editProducts, (req, res) => {
   }
 })
 
-router.put('/variants/:id', editProducts, (req, res) => {
+router.put('/variants/:id', editFields, checkPrices, (req, res) => {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM product_variants WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
   if (!existing) {
@@ -217,7 +227,7 @@ router.put('/variants/:id', editProducts, (req, res) => {
     res.status(400).json({ ok: false, error: invalid })
     return
   }
-  const fields = ['name_ar', 'name_en', 'price', 'stock'].filter((f) => (req.body as Record<string, unknown>)[f] !== undefined)
+  const fields = ['name_ar', 'name_en', 'price', 'stock', 'wholesale_price'].filter((f) => (req.body as Record<string, unknown>)[f] !== undefined)
   if (fields.length === 0) {
     res.status(400).json({ ok: false, error: 'No fields to update' })
     return
@@ -244,7 +254,7 @@ router.delete('/variants/:id', editProducts, (req, res) => {
     return
   }
   try {
-    db.prepare('DELETE FROM product_variants WHERE id = ?').run(existing.id)
+    deleteWithTargets(req.user!.id, Number(existing.id), true)
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       res.status(409).json({ ok: false, error: 'Cannot delete variant — it has order history' })

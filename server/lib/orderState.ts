@@ -55,6 +55,10 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
     if (status && status !== old.status) {
       if (!isValidTransition(old.status, status)) throw new Error('Invalid fulfilment transition')
       db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, id)
+      if (status === 'cancelled') {
+        const code = db.prepare(`UPDATE redemptions SET voided_at=datetime('now') WHERE order_id=? AND voided_at IS NULL RETURNING coupon_id`).pluck().get(id)
+        if (code) db.prepare('UPDATE coupons SET used_count=max(0,used_count-1) WHERE id=?').run(code)
+      }
       return record(id, 'fulfilment', old.status, status, actor, note)
     }
   })()
