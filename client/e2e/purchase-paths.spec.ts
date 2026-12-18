@@ -194,6 +194,46 @@ test('guest orders a product for cash at the limit and sees the confirmed order 
   expect(submissions).toMatchObject([{ payment_method: 'cash_on_delivery', expected_total: 100, items: [{ product_id: 1, quantity: 1 }] }])
 })
 
+test('renewing consent keeps guest checkout fields', async ({ page }) => {
+  await page.goto('/checkout')
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  const fields = [page.getByPlaceholder('Email *'), page.locator('input[type=tel]'), page.getByPlaceholder('Discount code')]
+  const values = ['guest@example.com', '50000000', 'OUD']
+  for (const [i, field] of fields.entries()) await field.fill(values[i])
+  for (const name of ['Reject', 'Accept']) {
+    await page.getByRole('button', { name: 'Cookie settings' }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+    for (const [i, field] of fields.entries()) await expect(field).toHaveValue(values[i])
+  }
+})
+
+test('renewing consent in another tab preserves a pending cash checkout', async ({ page, context }) => {
+  test.slow()
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
+  await page.goto('/checkout')
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order/ }).click()
+  const post = await pending
+  const other = await context.newPage()
+  await other.goto('/cart')
+  for (const name of ['Reject', 'Accept']) {
+    await other.getByRole('button', { name: 'Cookie settings' }).click()
+    const changed = page.evaluate(() => new Promise<void>(resolve => window.addEventListener('storage', event => {
+      if (event.key === 'cookie-consent:v1') resolve()
+    })))
+    await other.getByRole('button', { name, exact: true }).click()
+    await changed
+  }
+  await expect(page.getByRole('button', { name: /Processing/ })).toBeDisabled()
+  await post.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await expect(page.getByText(/#731/)).toBeVisible()
+})
+
 test('a late cash confirmation preserves the new cart and current page', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))

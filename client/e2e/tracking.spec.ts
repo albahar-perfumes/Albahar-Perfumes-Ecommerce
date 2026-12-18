@@ -90,11 +90,13 @@ test('withdrawing consent keeps the selected quantity and keyboard focus', async
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0]?.quantity)).toBe(3)
   requests.length = 0
   await settings.click()
-  await Promise.all([page.waitForEvent('load'), accept.click()])
+  await accept.click()
+  await expect(settings).toBeFocused()
+  await reloadEntry(page)
   await expect.poll(() => requests.length).toBe(4)
 })
 
-test('withdrawal still blocks beacons if an old grant is read-only', async ({ page, baseURL }) => {
+test('rejection survives reload if an old grant is read-only', async ({ page, baseURL }) => {
   const { requests, settings, reject } = await storefront(page, baseURL, 'en')
   await page.addInitScript(() => {
     localStorage.setItem('cookie-consent:v1', 'accepted')
@@ -239,6 +241,34 @@ test('reaccepting during a purchase lets only the fresh page report it', async (
   await expect.poll(async () => Object.values(await purchases(page)).map(queue => queue.length)).toEqual([1, 1, 1])
 })
 
+test('renewing consent keeps an online review draft and respects dismissal', async ({ page, baseURL, context }) => {
+  test.slow()
+  await storefront(page, baseURL, 'en')
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
+    order_id: 731, total: 12, items: [{ product_id: 1, name_en: 'Oud', sku: 'TEST', quantity: 1, unit_price: 12 }],
+  } } }))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  const comment = page.getByPlaceholder('Share your experience')
+  await comment.fill('Gift for a friend')
+  const other = await context.newPage()
+  await other.goto('/cart')
+  // The initial purchase lookup fails after the review form has loaded.
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ status: 404, json: { ok: false } }), { times: 1 })
+  const lookup = page.waitForResponse('**/api/payment/order-items?*')
+  await other.getByRole('button', { name: 'Accept', exact: true }).click()
+  expect((await lookup).status()).toBe(404)
+  for (const name of ['Reject', 'Accept']) {
+    await other.getByRole('button', { name: 'Cookie settings' }).click()
+    await other.getByRole('button', { name, exact: true }).click()
+    await expect(comment).toHaveValue('Gift for a friend')
+  }
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Close', exact: true }).first().click()])
+  await expect.poll(async () => (await purchases(page)).google.length).toBe(1)
+  await expect(page.getByText('Opening order tracking in')).toBeVisible()
+  await expect(comment).toBeHidden()
+})
+
 test('a guest can open order tracking in a new tab', async ({ page, baseURL, browserName }) => {
   test.slow() // Both tabs load a signed URL and then the cleaned document.
   await storefront(page, baseURL, 'en')
@@ -332,7 +362,7 @@ for (const lang of ['ar', 'en']) {
         expect(remaining).toBeGreaterThan(200)
       }
     }
-    for (const [width, height] of [[320, 400], [667, 375], [740, 360]]) {
+    for (const [width, height] of [[320, 400], [667, 375], [740, 360], [667, 520]]) {
       await page.setViewportSize({ width, height })
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
       await page.locator('a.store-float').click({ trial: true })

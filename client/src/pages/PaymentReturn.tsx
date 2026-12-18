@@ -8,8 +8,8 @@ import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
 import { getPaymentStatus } from '../lib/api/checkout'
-import { getConsent, subscribeConsent } from '../lib/consent'
-import { events } from '../lib/events'
+import { canTrack, getConsent, readChoice, subscribeConsent } from '../lib/consent'
+import { events, purchaseReported } from '../lib/events'
 import { cartLines } from '../lib/pricing'
 
 export function PaymentReturn() {
@@ -22,7 +22,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const { i18n } = useLingui()
   const { user } = useAuth()
   const [countdown, setCountdown] = useState(8)
-  const [popupDismissed, setPopupDismissed] = useState(false)
+  const [popupDismissed, setPopupDismissed] = useState(() => window.history.state?.reviewDismissed === true)
   const navigate = useNavigate()
   const { items, clearCart } = useCart()
   const consent = useSyncExternalStore(subscribeConsent, getConsent)
@@ -89,15 +89,27 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   // The server confirmed the order, so report it here rather than on a click.
   // A shopper who accepts on this page still counts this order.
   useEffect(() => {
-    if (consent === 'accepted' && orderId && sig && ['success', 'cash_on_delivery', 'cash_paid'].includes(status)) void events.purchase(orderId, sig)
-  }, [consent, status, orderId, sig])
+    if (consent !== 'accepted' || !orderId || !sig || !['success', 'cash_on_delivery', 'cash_paid'].includes(status)) return
+    if (canTrack()) {
+      void events.purchase(orderId, sig)
+      return
+    }
+    // After withdrawal, only an unreported purchase needs a fresh document.
+    // Keep the draft open, then carry dismissal over to the same history entry.
+    if (purchaseReported(orderId) || readChoice() !== 'accepted') return
+    if (status === 'success') {
+      if (!popupDismissed) return
+      window.history.replaceState({ ...window.history.state, reviewDismissed: true }, '')
+    }
+    window.location.reload()
+  }, [consent, status, orderId, sig, popupDismissed])
 
   useEffect(() => {
-    if (!popupDismissed) return
+    if (status !== 'success' || !popupDismissed) return
     if (countdown === 0) { navigate(user ? '/profile' : tracking, user ? undefined : { state: { sig } }); return }
     const timer = setTimeout(() => setCountdown(c => c - 1), 1000)
     return () => clearTimeout(timer)
-  }, [popupDismissed, countdown, navigate, tracking, user, sig])
+  }, [status, popupDismissed, countdown, navigate, tracking, user, sig])
 
   if (status === 'cash_on_delivery' || status === 'cash_paid' || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))) {
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')

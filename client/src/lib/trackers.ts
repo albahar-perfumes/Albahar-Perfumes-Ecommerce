@@ -1,4 +1,4 @@
-import { blockTracking, canTrack, getConsent, readChoice, subscribeConsent } from './consent'
+import { blockTracking, canTrack, subscribeConsent } from './consent'
 import { startTikTok } from './tiktok'
 import { startVitals } from './vitals'
 
@@ -91,12 +91,9 @@ function withdraw() {
 export function initializeTracking() {
   gtag('consent', 'default', googleConsent('denied'))
   function sync() {
-    if (getConsent() === 'accepted') {
-      // A document policy cannot be relaxed. Only a new grant needs a fresh page.
-      if (!canTrack()) {
-        if (readChoice() === 'accepted') window.location.reload()
-        return
-      }
+    // After withdrawal a renewed grant takes effect on the next document.
+    // Reloading here could interrupt a submission in this or another tab.
+    if (canTrack()) {
       for (const start of [startGoogle, startMeta, startClarity, () => startTikTok(loadScript)]) {
         try { start() } catch { /* A blocked SDK must not prevent shopping. */ }
       }

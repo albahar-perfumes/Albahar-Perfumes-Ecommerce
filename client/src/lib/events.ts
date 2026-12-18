@@ -6,7 +6,8 @@ import { tiktok } from './tiktok'
 
 const reported = new Set<string>()
 
-function alreadyReported(key: string) {
+export function purchaseReported(orderId: string) {
+  const key = `purchase:${orderId}`
   if (reported.has(key)) return true
   try { if (sessionStorage.getItem(key)) return true } catch { /* Tab storage unavailable. */ }
   try { return !!localStorage.getItem(key) } catch { return false }
@@ -37,14 +38,14 @@ export const events = {
   // A confirmed order counts once, when the shopper has accepted tracking.
   async purchase(orderId: string, sig: string) {
     const key = `purchase:${orderId}`
-    if (!canTrack() || alreadyReported(key)) return
+    if (!canTrack() || purchaseReported(orderId)) return
     const order = await getPaymentOrderItems(orderId, sig).catch(() => null)
     if (!order || String(order.order_id) !== orderId || !Number.isFinite(order.total)) return
 
     // Serialize simultaneous confirmations in separate tabs. A failed or interrupted
     // order lookup leaves no marker, so the next visit can retry.
     const send = () => {
-      if (!canTrack() || alreadyReported(key)) return
+      if (!canTrack() || purchaseReported(orderId)) return
       reportPurchase(orderId, order.total, order.items)
       reported.add(key)
       try { sessionStorage.setItem(key, '1') } catch { /* Tab storage unavailable. */ }
