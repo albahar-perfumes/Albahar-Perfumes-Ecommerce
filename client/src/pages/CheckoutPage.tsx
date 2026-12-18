@@ -311,7 +311,10 @@ function Checkout() {
         ))}
       </div>
 
-      <p className="min-h-[1lh] mb-2 text-ink-muted">{settings?.deliveryEstimate[locale]}</p>
+      <div role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={0}
+        className="h-[2lh] overflow-y-auto [overflow-wrap:anywhere] mb-2 text-ink-muted">
+        {settings?.deliveryEstimate[locale]}
+      </div>
       <OrderSummary
         subtotal={subtotal}
         discount={discount}

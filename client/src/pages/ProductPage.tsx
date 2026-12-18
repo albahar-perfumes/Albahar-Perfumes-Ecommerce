@@ -132,7 +132,7 @@ export function ProductPage() {
       <div className={`${productLayout} min-h-screen`} role="status" aria-label={i18n.t('Loading...')}>
         <div className={productGrid} aria-hidden="true">
           <div>
-            <div className={gallery} />
+            <div className={`${gallery} grid place-items-center text-ink-muted`}>{i18n.t('Loading...')}</div>
             {photos.length > 1 && <div className="flex flex-wrap gap-2">
               {photos.map((_, i) => <div key={i} className="w-16 h-16 rounded bg-surface" />)}
             </div>}
@@ -189,7 +189,7 @@ export function ProductPage() {
       />
       <div className={productGrid}>
         <div>
-          <div className={`${gallery} md:aspect-auto`}>
+          <div className={gallery}>
             {images[selectedImage] ? (
               <div className="relative w-full h-full">
                 <picture>
@@ -220,6 +220,8 @@ export function ProductPage() {
                 <button
                   key={i}
                   type="button"
+                  aria-label={i18n.t('Product photo {number}', { number: i + 1 })}
+                  aria-pressed={i === selectedImage}
                   onClick={() => setSelectedImage(i)}
                   className={`w-16 h-16 rounded overflow-hidden border-2 ${i === selectedImage ? 'border-primary' : 'border-transparent'}`}
                 >

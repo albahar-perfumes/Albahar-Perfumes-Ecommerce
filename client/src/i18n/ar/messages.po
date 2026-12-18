@@ -948,6 +948,11 @@ msgstr "نفد من المخزون"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Product photo {number}"
+msgstr "صورة المنتج {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "Added!"
 msgstr "تمت الإضافة!"
 
