@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Input } from '../../components/Input'
 import { PricingState } from '../../components/PageState'
@@ -43,6 +43,7 @@ function Filter({ label, empty, options, value, onChange }: {
 
 function Rankings({ range }: { range: string }) {
   const { i18n } = useLingui()
+  const results = useRef<HTMLElement>(null)
   const { data, loading, error, reload } = useAdminFetch(signal =>
     fetchApi<Row[]>(`/admin/order-source-report?${range}`, undefined, signal), [range])
   const [source, setSource] = useState<string | null>()
@@ -53,7 +54,7 @@ function Rankings({ range }: { range: string }) {
     {!loading && !error && <p role="status" className="col-start-2 row-start-1 text-primary-text font-semibold">
       {i18n.t('Orders')} <bdi>{rows.reduce((sum, row) => sum + row.orders, 0)}</bdi>
     </p>}
-    <div className="col-span-2">
+    <section ref={results} tabIndex={-1} aria-label={i18n.t('Order source report')} className="col-span-2">
       {!!data?.length && <div className="grid grid-cols-2 gap-2 sm:gap-4 max-w-lg text-sm mb-5">
         <Filter label={i18n.t('Order source')} empty={i18n.t('No source')} options={data.map(row => row.utm_source)} value={source} onChange={setSource} />
         <Filter label={i18n.t('Campaign')} empty={i18n.t('No campaign')} options={data.map(row => row.utm_campaign)} value={campaign} onChange={setCampaign} />
@@ -72,7 +73,10 @@ function Rankings({ range }: { range: string }) {
           </li>)}
         </ol>
       </PricingState>
-      {error && <button type="button" className="min-h-11 underline" onClick={reload}>{i18n.t('Retry')}</button>}
-    </div>
+      {error && <button type="button" className="min-h-11 underline" onClick={() => {
+        results.current?.focus({ preventScroll: true })
+        reload()
+      }}>{i18n.t('Retry')}</button>}
+    </section>
   </>
 }
