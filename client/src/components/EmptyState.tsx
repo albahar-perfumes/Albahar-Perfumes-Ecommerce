@@ -8,9 +8,10 @@ interface EmptyStateProps {
   ctaText?: string
   ctaTo?: string
   ctaOnClick?: () => void
+  ctaBusy?: boolean
 }
 
-export function EmptyState({ icon, title, description, ctaText, ctaTo, ctaOnClick }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, ctaText, ctaTo, ctaOnClick, ctaBusy }: EmptyStateProps) {
   return (
     <div className="text-center py-12 px-4 animate-fade-in">
       {icon && <div className="text-5xl mb-4 text-ink-dim/30">{icon}</div>}
@@ -33,7 +34,7 @@ export function EmptyState({ icon, title, description, ctaText, ctaTo, ctaOnClic
         </Link>
       )}
       {ctaText && ctaOnClick && !ctaTo && (
-        <button type="button" onClick={ctaOnClick} className="inline-block bg-[var(--color-primary-button)] text-white px-6 py-2.5 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out text-sm font-medium">
+        <button type="button" aria-disabled={ctaBusy} aria-busy={ctaBusy} onClick={ctaBusy ? undefined : ctaOnClick} className="inline-block bg-[var(--color-primary-button)] text-white px-6 py-2.5 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out text-sm font-medium">
           {ctaText}
         </button>
       )}

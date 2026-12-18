@@ -23,6 +23,12 @@ const productLayout = 'max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]'
 const productGrid = 'grid grid-cols-1 md:grid-cols-2 gap-8'
 const gallery = 'aspect-square max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3'
 
+type ReviewRequest = { productId: number; userId?: number; submitted?: Review }
+
+function withReview(reviews: Review[], submitted: Review) {
+  return { reviews: [submitted, ...reviews.filter(r => r.id !== submitted.id)].slice(0, 20), hasReviewed: true }
+}
+
 export function ProductPage() {
   useLingui()
   const { slug } = useParams()
@@ -46,6 +52,7 @@ export function ProductPage() {
   }>()
   const [reviewsKey, setReviewsKey] = useState(0)
   const reviewSection = useRef<HTMLDivElement>(null)
+  const pendingReviews = useRef<ReviewRequest | null>(null)
   const { user } = useAuth()
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -112,24 +119,38 @@ export function ProductPage() {
   useEffect(() => {
     if (!productId) return
     const ac = new AbortController()
+    const request: ReviewRequest = { productId, userId }
+    pendingReviews.current = request
     getReviews(productId, ac.signal)
       .then(data => {
         if (ac.signal.aborted) return
         const section = reviewSection.current
         if (section?.contains(document.activeElement)) section.focus({ preventScroll: true })
-        setReviewResult({ productId, userId, ...data })
+        // Back can start a list request before an earlier submission commits.
+        const result = request.submitted ? withReview(data.reviews, request.submitted) : data
+        setReviewResult({ productId, userId, ...result })
       })
-      .catch(() => { if (!ac.signal.aborted) setReviewResult({ productId, userId, reviews: null, hasReviewed: false }) })
-    return () => ac.abort()
+      .catch(() => {
+        if (ac.signal.aborted) return
+        const { submitted } = request
+        setReviewResult({ productId, userId, reviews: submitted ? [submitted] : null, hasReviewed: !!submitted })
+      })
+      .finally(() => { if (pendingReviews.current === request) pendingReviews.current = null })
+    return () => { ac.abort(); pendingReviews.current = null }
   }, [productId, userId, reviewsKey])
 
   const current = reviewResult && reviewResult.productId === productId && reviewResult.userId === userId ? reviewResult : undefined
   const reviews = current?.reviews ?? []
   function addReview(review: Review) {
+    const pending = pendingReviews.current
+    const returning = pending?.productId === review.product_id && pending.userId === review.user_id
+    if (returning) pending.submitted = review
     setReviewResult(previous => {
-      if (!previous?.reviews || previous.productId !== review.product_id || previous.userId !== review.user_id) return previous
-      const list = [review, ...previous.reviews.filter(r => r.id !== review.id)].slice(0, 20)
-      return { ...previous, reviews: list, hasReviewed: true }
+      if (previous?.productId === review.product_id && previous.userId === review.user_id) {
+        return { ...previous, ...withReview(previous.reviews ?? [], review) }
+      }
+      if (!returning) return previous
+      return { productId: review.product_id, userId: review.user_id, reviews: [review], hasReviewed: true }
     })
   }
   const avgRating = reviews.length > 0

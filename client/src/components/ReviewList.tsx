@@ -38,6 +38,7 @@ export function ReviewList({ reviews, retrying, onRetry }: {
       <EmptyState
         title={i18n.t('Failed to load reviews')}
         ctaText={retrying ? i18n.t('Loading...') : i18n.t('Try Again')}
+        ctaBusy={retrying}
         ctaOnClick={onRetry}
       />
     )
