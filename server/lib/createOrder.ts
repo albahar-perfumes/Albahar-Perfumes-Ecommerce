@@ -33,6 +33,7 @@ interface CreateOrderParams {
   userId: number
   items: OrderItemInput[]
   couponCode?: string
+  guestLocale?: 'en' | 'ar'
   checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery' }
   notes?: string
   addressId?: number
@@ -75,10 +76,15 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   if (cash && !shippingAddress) throw new Error('CASH_ADDRESS')
 
   const insertOrder = db.prepare(
-    'INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    `INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes, discount_code, guest_locale)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?)`
   )
   const insertItem = db.prepare(
-    'INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
+    `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price, size_ar, size_en)
+     SELECT @orderId, p.id, v.id, @quantity, @unit,
+       CASE WHEN @retail AND p.compare_at_price>@unit THEN p.compare_at_price END,
+       coalesce(v.name_ar,p.volume,''), coalesce(v.name_en,p.volume,'')
+     FROM products p LEFT JOIN product_variants v ON v.id=@variant_id AND v.product_id=p.id WHERE p.id=@product_id`
   )
   const getStock = db.prepare('SELECT stock, price, wholesale_price, EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id) AS has_variants FROM products WHERE products.id = ?')
   const decrStock = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?')
@@ -147,13 +153,15 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
     }
 
-    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null)
+    const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null,
+      couponId, params.guestLocale ?? null)
     const orderId = result.lastInsertRowid as number
     startOrder(orderId, staffId, method)
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
-      insertItem.run(orderId, item.product_id, item.variant_id || null, item.quantity, itemUnitPrices[i])
+      insertItem.run({ orderId, product_id: item.product_id, variant_id: item.variant_id || null,
+        quantity: item.quantity, unit: itemUnitPrices[i], retail: Number(!wholesale) })
     }
 
     return { orderId, grandTotal, discount }

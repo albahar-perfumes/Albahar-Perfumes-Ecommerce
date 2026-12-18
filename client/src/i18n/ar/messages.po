@@ -14,6 +14,86 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Refresh orders"
+msgstr "تحديث الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order history may be out of date. Refresh it before sending again."
+msgstr "قد لا يظهر آخر تحديث في سجل الطلب. حدّث السجل قبل إعادة الإرسال."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Open WhatsApp"
+msgstr "فتح واتساب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Send on WhatsApp"
+msgstr "إرسال عبر واتساب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Send by email"
+msgstr "إرسال بالبريد الإلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Invoice emailed"
+msgstr "أُرسلت الفاتورة بالبريد الإلكتروني"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Invoice prepared for WhatsApp"
+msgstr "جُهزت الفاتورة للإرسال عبر واتساب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Could not confirm the email. Check order history before retrying."
+msgstr "تعذر تأكيد إرسال البريد الإلكتروني. راجع سجل الطلب قبل إعادة المحاولة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Could not open WhatsApp. Check the phone number and try again."
+msgstr "تعذر فتح واتساب. تحقق من رقم الهاتف وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Invoice"
+msgstr "الفاتورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Copy new link"
+msgstr "نسخ رابط جديد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Private invoice link"
+msgstr "رابط الفاتورة الخاص"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InvoiceActions.tsx
+msgid "Could not create the invoice link. Try again."
+msgstr "تعذر إنشاء رابط الفاتورة. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/components/InvoiceButtons.tsx
+msgid "Download invoice"
+msgstr "تحميل الفاتورة"
+
+#. js-lingui-explicit-id
+#: src/components/InvoiceButtons.tsx
+msgid "Share invoice"
+msgstr "مشاركة الفاتورة"
+
+#. js-lingui-explicit-id
+#: src/components/InvoiceButtons.tsx
+msgid "Could not open the invoice. Try again or contact the store."
+msgstr "تعذر فتح الفاتورة. حاول مرة أخرى أو تواصل مع المتجر."
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx

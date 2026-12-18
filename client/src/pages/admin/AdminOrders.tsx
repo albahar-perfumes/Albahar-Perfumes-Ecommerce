@@ -25,7 +25,7 @@ export function AdminOrders() {
   const canView = can(user, 'view_orders')
   const canCreate = can(user, 'create_manual_orders')
   const [filters, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
-  const { data: orders, loading, error, reload: load, pagination } = useAdminPage(
+  const { data: orders, loading, error, reload: load, refresh, refreshFailed, pagination } = useAdminPage(
     (page, signal) => canView ? getAdminOrders(page, signal, filters) : Promise.resolve({ data: [], total: 0 }),
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
@@ -300,6 +300,14 @@ export function AdminOrders() {
         </fieldset>
       )}
       {canView && <PageState loading={loading} error={error}>
+      <div className="flex items-center justify-end flex-wrap gap-x-3 text-sm">
+        {refreshFailed && <p role="alert" className="text-destructive">
+          {i18n.t('Order history may be out of date. Refresh it before sending again.')}
+        </p>}
+        <Button variant="ghost" className="min-h-11 underline" onClick={refresh}>
+          {refreshFailed ? i18n.t('Retry') : i18n.t('Refresh orders')}
+        </Button>
+      </div>
       <div className="space-y-3">
         {(orders || []).map((order) => (
           <OrderCard
@@ -314,6 +322,7 @@ export function AdminOrders() {
             } : undefined}
             locale={locale}
             actions={{
+              refresh,
               reload: (message = '') => {
                 setDispatchError(previous => ({ ...previous, [order.id]: message }))
                 load()

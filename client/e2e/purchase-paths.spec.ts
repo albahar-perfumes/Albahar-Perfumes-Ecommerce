@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.context().route(url => url.protocol.startsWith('http') && url.origin !== baseURL, route => route.abort())
@@ -22,6 +22,108 @@ test.beforeEach(async ({ page, baseURL }) => {
     }
     await route.fulfill({ json: { ok: true, data: responses[path] ?? [], total: 0 } })
   })
+})
+
+test('invoice downloads from confirmation and Share downloads when file sharing is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+    Object.defineProperty(navigator, 'canShare', { value: () => false })
+  })
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.route('**/api/orders/731/invoice?lang=en', route => {
+    expect(route.request().headers().authorization).toBe('Bearer fixture')
+    return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7' })
+  })
+  await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
+  for (const name of ['Download invoice', 'Share invoice']) {
+    const button = page.getByRole('button', { name })
+    await expect(button).toBeVisible()
+    const [download] = await Promise.all([page.waitForEvent('download'), button.press('Enter')])
+    expect(download.suggestedFilename()).toBe('ALB-731.pdf')
+    expect(await download.failure()).toBeNull()
+    await expect(button).toBeFocused()
+  }
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.getByRole('button', { name: 'تحميل الفاتورة' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'مشاركة الفاتورة' })).toBeVisible()
+})
+
+async function invoiceOrders(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 2, role: 'staff', permissions: ['view_orders', 'edit_products_and_stock'] })))
+  const order = { id: 731, created_at: '2026-12-01 11:20:00', payment_method: 'cash_on_delivery', payment_status: 'pending',
+    status: 'confirmed', total: 14, user_phone: '50000012', items: [], history: [] }
+  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.context().route('https://wa.me/**', route => route.fulfill({ body: 'Local WhatsApp fake' }))
+  await page.goto('/admin/orders')
+}
+
+test('staff keep keyboard focus when email delivery refreshes the order history', async ({ page }) => {
+  await invoiceOrders(page)
+  const send = page.getByRole('button', { name: 'Send by email' })
+  await page.route('**/api/admin/orders/731/invoice-email', route => route.fulfill({ json: { ok: true, data: null } }))
+  await expect(send).toBeVisible()
+  let offline = false
+  await page.route('**/api/admin/orders?*', route => offline
+    ? route.fulfill({ status: 503, json: { ok: false, error: 'Unavailable' } })
+    : route.fallback())
+  const refresh = page.waitForResponse('**/api/admin/orders?*')
+  await send.press('Enter')
+  await (await refresh).finished()
+  await expect(send).toBeFocused()
+  offline = true
+  await send.press('Enter')
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  await expect(send).toBeFocused()
+  offline = false
+  await retry.press('Enter')
+  await expect(retry).not.toBeVisible()
+  await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeFocused()
+  await expect(send).toBeVisible()
+})
+
+test('a blocked WhatsApp draft offers a manual link without redirecting the orders tab', async ({ page }) => {
+  await invoiceOrders(page)
+  await page.evaluate(() => { Object.defineProperty(window, 'open', { value: () => null }) })
+  await page.route('**/api/admin/orders/731/invoice-whatsapp', route => route.fulfill({ json: { ok: true, data: {
+    url: 'https://store.example.test/private', phone: '96550000012', subject: 'Invoice',
+  } } }))
+  await page.getByRole('button', { name: 'Send on WhatsApp' }).click()
+  await expect(page.getByRole('link', { name: 'Open WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa.me\/96550000012\?text=/)
+  await expect(page).toHaveURL(/\/admin\/orders$/)
+})
+
+test('closing a WhatsApp draft and leaving orders cancels the pending navigation', async ({ page }) => {
+  await invoiceOrders(page)
+  const path = '**/api/admin/orders/731/invoice-whatsapp'
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route(path, route => resolve(route)))
+  const [draft, request] = await Promise.all([page.waitForEvent('popup'), pending, page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
+  await draft.close()
+  await page.locator('aside').getByRole('link', { name: 'Products', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/products$/)
+  const finished = page.waitForResponse(path)
+  await request.fulfill({ json: { ok: true, data: { url: 'https://store.example.test', phone: '96550000012', subject: 'Invoice' } } })
+  await (await finished).finished()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await expect(page).toHaveURL(/\/admin\/products$/)
+})
+
+test('staff open a WhatsApp draft in the customer language with the private invoice link', async ({ page }) => {
+  await invoiceOrders(page)
+  const url = 'https://store.example.test/api/orders/731/guest-invoice?lang=ar&token=fixture'
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/admin/orders/731/invoice-whatsapp', route => resolve(route)))
+  const [draft, request] = await Promise.all([page.waitForEvent('popup'), pending, page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
+  await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  await expect(page).toHaveURL(/#main-content$/)
+  await request.fulfill({ json: { ok: true, data: {
+    url, phone: '96550000012', subject: 'فاتورة البحر للعطور ALB-731',
+  } } })
+  await draft.waitForURL('https://wa.me/**')
+  const chat = new URL(draft.url())
+  expect(chat.pathname).toBe('/96550000012')
+  expect(chat.searchParams.get('text')).toContain('فاتورة')
+  expect(chat.searchParams.get('text')).toContain(url)
 })
 
 test('Enter activates the focused dialog button and never deletes on Cancel', async ({ page }) => {

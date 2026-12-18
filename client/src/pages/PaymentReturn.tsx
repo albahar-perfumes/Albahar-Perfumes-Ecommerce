@@ -3,6 +3,7 @@ import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { Seo } from '../components/Seo'
 import { Button } from '../components/Button'
+import { InvoiceButtons } from '../components/InvoiceButtons'
 import { ReviewPopup } from '../components/ReviewPopup'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
@@ -26,6 +27,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
   const initialStatus = params.get('status') || ''
   const orderId = params.get('order_id') || ''
   const sig = params.get('sig') || ''
+  const invoice = orderId && <div><InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} /></div>
   const tracking = `/orders/${Number(orderId)}/tracking?${new URLSearchParams({ sig })}`
   const trackOrder = orderId && sig && <Link to={tracking} className="inline-flex items-center min-h-11 px-4 text-primary-text font-semibold underline">{i18n.t('Track order')}</Link>
 
@@ -116,6 +118,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         <p className="mb-2">{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
         {status === 'cash_on_delivery' && <p className="text-ink-muted">{i18n.t('Pay the driver in cash when your order arrives.')}</p>}
         {status === 'cash_paid' && <p>{i18n.t('Payment')}: {i18n.t('Paid')}</p>}
+        {(status === 'cash_on_delivery' || status === 'cash_paid') && invoice}
         {status === 'unconfirmed' && <Button onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button>}
         {status !== 'pending' && trackOrder}
         <div className="mt-4"><Link to="/products" className="inline-flex min-h-11 items-center text-primary-text underline">{i18n.t('Continue Shopping')}</Link></div>
@@ -129,6 +132,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
       <Seo title={heading} />
       <h1 className="text-2xl font-display mb-2">{heading}</h1>
       <p>{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
+      {invoice}
       {trackOrder}
       <Link className="inline-flex items-center min-h-11 text-primary-text underline" to="/contact">{i18n.t('Contact Us')}</Link>
     </div>
@@ -143,6 +147,7 @@ function PaymentResult({ params }: { params: URLSearchParams }) {
         <p className="text-ink-dim mb-1">
           {i18n.t('Order ID')}: #{orderId}
         </p>
+        {invoice}
         {popupDismissed && (
           <p className="text-ink-dim mb-6">
             {user ? i18n.t('Redirecting to orders page in') : i18n.t('Opening order tracking in')} {countdown} {i18n.t('seconds')}

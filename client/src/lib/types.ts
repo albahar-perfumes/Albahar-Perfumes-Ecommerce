@@ -172,7 +172,7 @@ export interface AdminOrder extends Order {
   history: Array<{
     id: number
     actor: 'staff' | 'armada' | 'gateway' | 'customer' | 'system'
-    field: 'fulfilment' | 'payment' | 'settlement'
+    field: 'fulfilment' | 'payment' | 'settlement' | 'invoice'
     old_value: string | null
     new_value: string
     name_ar: string | null

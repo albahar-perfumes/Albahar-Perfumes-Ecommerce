@@ -37,6 +37,24 @@ function authHeaders(): Record<string, string> {
   return {}
 }
 
+function expireSession(status: number, authorization?: string) {
+  if (status === 401 && authorization && authorization === `Bearer ${getTokenFromStorage()}`) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    window.dispatchEvent(new Event('session-expired'))
+  }
+}
+
+export async function fetchPdf(path: string) {
+  const headers = authHeaders()
+  const response = await fetch(`${BASE}${path}`, { headers, credentials: 'include' })
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
+    expireSession(response.status, headers.Authorization)
+    throw new HttpError(response.status, 'Invoice unavailable')
+  }
+  return response.blob()
+}
+
 export async function fetchApi<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
   const body = await request<T>(path, init, signal)
   return body.data as T
@@ -75,11 +93,7 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
         throw new Error('Failed to read server response')
       }
       if (!res.ok) {
-        if (res.status === 401 && mergedHeaders.Authorization && mergedHeaders.Authorization === `Bearer ${getTokenFromStorage()}`) {
-          localStorage.removeItem('token')
-          localStorage.removeItem('user')
-          window.dispatchEvent(new Event('session-expired'))
-        }
+        expireSession(res.status, mergedHeaders.Authorization)
         try {
           const eb = JSON.parse(text) as ApiResponse<T>
           throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`)

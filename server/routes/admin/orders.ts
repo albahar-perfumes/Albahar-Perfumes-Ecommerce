@@ -1,10 +1,13 @@
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
+import { sendInvoice } from '../../lib/invoice.js'
+import { staffInvoiceLink } from '../../lib/invoiceLinks.js'
+import { sendInvoiceEmail } from '../../lib/email.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { cancelOrder } from '../../lib/cancelOrder.js'
-import { changeOrder, historyFor, isFulfilment, isValidTransition, receiveSettlements } from '../../lib/orderState.js'
+import { changeOrder, historyFor, isFulfilment, isValidTransition, receiveSettlements, record } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 import { blockedPhones, deliveryPhone, orderPhone, updateRefusals } from '../../lib/refusals.js'
 import { receiveReturn, returnRequest } from '../../lib/returns.js'
@@ -48,6 +51,33 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const data = adminOrders(orders)
   res.json({ ok: true, data, total: countRow.total, page, limit })
 })
+
+router.get('/orders/:id/invoice', requirePermission('view_orders'), (req, res) => sendInvoice(res, Number(req.params.id)))
+
+function invoiceAction(action: 'link' | 'email' | 'whatsapp'): RequestHandler {
+  return async (req, res) => {
+    const id = Number(req.params.id)
+    const link = staffInvoiceLink(id)
+    if (!link) return void res.status(404).json({ ok: false, error: 'Order not found' })
+    res.set('Cache-Control', 'private, no-store')
+    const { url, phone, subject, email } = link
+    if (action === 'link') return void res.json({ ok: true, data: { url } })
+    if (action === 'whatsapp') {
+      if (!/^[1-9]\d{7,14}$/.test(phone)) return void res.status(422).json({ ok: false, error: 'Invalid phone' })
+    } else {
+      if (!email || !z.email().safeParse(email).success) return void res.status(422).json({ ok: false, error: 'Invalid email' })
+      if (!await sendInvoiceEmail(email, link)) {
+        return void res.status(502).json({ ok: false, error: 'Could not confirm invoice email' })
+      }
+    }
+    record(id, 'invoice', null, action, { staffId: req.user!.id })
+    res.json({ ok: true, data: action === 'whatsapp' ? { url, phone, subject } : null })
+  }
+}
+
+router.post('/orders/:id/invoice-link', requirePermission('view_orders'), invoiceAction('link'))
+router.post('/orders/:id/invoice-email', requirePermission('view_orders'), invoiceAction('email'))
+router.post('/orders/:id/invoice-whatsapp', requirePermission('view_orders'), invoiceAction('whatsapp'))
 
 router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
   const db = getDb()

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { InvoiceButtons } from '../components/InvoiceButtons'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder } from '../lib/api'
@@ -328,6 +329,7 @@ export function ProfilePage() {
                     </div>
                     <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
                     <Link to={`/orders/${o.id}/tracking`} className="inline-flex items-center min-h-11 me-5 text-sm text-primary-text underline">{i18n.t('Track order')}</Link>
+                    <InvoiceButtons id={o.id} />
                     {o.status === 'placed' && (
                       <button
                         type="button"
