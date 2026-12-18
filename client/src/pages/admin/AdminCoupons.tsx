@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { getAdminCoupons, createAdminCoupon, updateAdminCoupon, deleteAdminCoupon } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
-import { kuwaitInput, kuwaitTime, utcTime } from '../../lib/kuwaitTime'
+import { kuwaitTime, utcTime } from '../../lib/kuwaitTime'
+import { KuwaitDateTime } from './KuwaitDateTime'
 import { useLocale } from '../../contexts/LocaleContext'
 import { Input } from '../../components/Input'
 import { Button } from '../../components/Button'
@@ -76,9 +77,9 @@ export default function AdminCoupons() {
             {partners.data.filter(p => p.active || code?.partner_id === p.id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&_label]:min-w-0 [&_input]:min-w-0 [&_input]:max-w-full">
-          <label>{i18n.t('Starts in Kuwait')}<Input name="starts_at" type="datetime-local" defaultValue={kuwaitInput(code?.starts_at ?? null)} /></label>
-          <label>{i18n.t('Ends in Kuwait')}<Input name="expires_at" type="datetime-local" defaultValue={kuwaitInput(code?.expires_at ?? null)} /></label>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3">
+          <KuwaitDateTime label={i18n.t('Starts in Kuwait')} name="starts_at" initial={code?.starts_at} />
+          <KuwaitDateTime label={i18n.t('Ends in Kuwait')} name="expires_at" initial={code?.expires_at} />
         </div>
         <label className="flex items-center min-h-11 gap-3"><input className="size-5 accent-primary-button" type="checkbox" name="sale" defaultChecked={!!code?.applies_to_sale_items} />{i18n.t('Works on sale items')}</label>
         <Button>{i18n.t('Save discount code')}</Button>

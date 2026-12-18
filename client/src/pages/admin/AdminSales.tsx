@@ -5,7 +5,8 @@ import { Input } from '../../components/Input'
 import { PricingState } from '../../components/PageState'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
-import { useFailedSaveFocus } from '../../hooks/useInlineEditor'
+import { useFailedSaveFocus, useInlineEditor } from '../../hooks/useInlineEditor'
+import { KuwaitDateTime } from './KuwaitDateTime'
 import { getCategories } from '../../lib/api/products'
 import { fetchApi } from '../../lib/api/core'
 import { kuwaitTime, utcTime } from '../../lib/kuwaitTime'
@@ -25,7 +26,8 @@ export default function AdminSales() {
     const [data, categories] = await Promise.all([fetchApi<Sales>('/admin/sales', undefined, signal), getCategories(signal)])
     return { ...data, categories }
   })
-  const [open, setOpen] = useState(false)
+  const { editor, add, open: show, close } = useInlineEditor<Sale>(loading)
+  const open = editor === 'new'
   const [fixed, setFixed] = useState(false)
   const [category, setCategory] = useState('')
   const [selected, setSelected] = useState<Product[]>([])
@@ -44,7 +46,7 @@ export default function AdminSales() {
     {i18n.t('Overlapping sales: {sales}. The lowest price wins.', { sales: names.map(saleName).join(', ') })}</p>
 
   function reset() {
-    setOpen(false); setSelected([]); setFixed(false); setCategory(''); setStart(''); setEnd(''); setFailure(false)
+    close(); setSelected([]); setFixed(false); setCategory(''); setStart(''); setEnd(''); setFailure(false)
   }
   async function save(body: NewSale | { active: boolean }, id?: number) {
     setSaving(true); setFailure(false)
@@ -57,7 +59,7 @@ export default function AdminSales() {
   return <div className="max-w-5xl">
     <div className="flex flex-wrap items-center justify-between mb-6 gap-3">
       <h1 className="text-2xl font-semibold">{i18n.t('Sales')}</h1>
-      <Button disabled={saving} onClick={() => open ? reset() : setOpen(true)}>{open ? i18n.t('Cancel') : i18n.t('Add sale')}</Button>
+      <Button ref={add} disabled={saving} onClick={() => open ? reset() : show('new')}>{open ? i18n.t('Cancel') : i18n.t('Add sale')}</Button>
     </div>
     {open && <form onSubmit={e => {
       e.preventDefault()
@@ -73,9 +75,9 @@ export default function AdminSales() {
           </select></label>
           <label>{i18n.t('Value')}<Input required name="value" type="number" min="0.001" step="0.001" max={fixed ? 1000000 : 100} /></label>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 [&_label]:min-w-0 [&_input]:min-w-0 [&_input]:max-w-full">
-          <label>{i18n.t('Starts in Kuwait')}<Input required type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></label>
-          <label>{i18n.t('Ends in Kuwait')}<Input required type="datetime-local" value={end} min={start} onChange={e => setEnd(e.target.value)} /></label>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3">
+          <KuwaitDateTime required label={i18n.t('Starts in Kuwait')} name="starts_at" onChange={setStart} />
+          <KuwaitDateTime required label={i18n.t('Ends in Kuwait')} name="ends_at" onChange={setEnd} />
         </div>
         <div className="flex flex-wrap gap-3 items-center">
           <select aria-label={i18n.t('Category')} className="max-w-full min-h-11 bg-bg border border-border rounded-sm px-3" value={category} onChange={e => setCategory(e.target.value)}>

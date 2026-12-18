@@ -14,6 +14,11 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/KuwaitDateTime.tsx
+msgid "Time"
+msgstr "Time"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -2470,6 +2475,7 @@ msgstr "Comment"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminReviews.tsx
+#: src/pages/admin/KuwaitDateTime.tsx
 msgid "Date"
 msgstr "Date"
 
