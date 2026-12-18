@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { quoteItems } from './pricing.js'
+import { subtotalFils, type quoteItems } from './pricing.js'
 import { deliveryPhone } from './refusals.js'
 
 interface DiscountCode {
@@ -25,7 +25,7 @@ export function discountFor(db: Database.Database, code: unknown, quote: ReturnT
   }
   if (quote.subtotal < coupon.min_order) return { error: 'MIN_ORDER_NOT_MET' } as const
   const eligible = quote.lines.filter(l => l.list_price === null || coupon.applies_to_sale_items)
-  const fils = eligible.reduce((sum, l) => sum + Math.round(l.price * 1000) * l.quantity, 0)
+  const fils = subtotalFils(eligible)
   if (!eligible.length) return { error: 'COUPON_SALE_ITEMS' } as const
   const amount = coupon.type === 'percentage' ? Math.round(fils * coupon.value / 100) : Math.round(coupon.value * 1000)
   if (amount <= 0 || !fils) return { error: 'COUPON_INVALID' } as const

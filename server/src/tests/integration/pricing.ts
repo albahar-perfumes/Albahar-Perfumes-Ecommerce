@@ -34,7 +34,10 @@ describe('Manual order pricing', () => {
     const manual = (price_type: string) => data<{ total: number; items: { unit_price: number }[] }>(app.fetch('/api/admin/orders/draft', request(staff.token, {
       user_id: 1, price_type, items: [small, { ...small, variant_id: 2 }, { product_id: 2, quantity: 1 }],
     })))
-    const choice = async () => (await data<{ users: { is_wholesale: number }[] }>(app.fetch('/api/admin/orders/draft/options', request(staff.token)))).users[0].is_wholesale
+    const choice = async () => {
+      const options = await data<{ users: { id: number; is_wholesale: number }[] }>(app.fetch('/api/admin/orders/draft/options', request(staff.token)))
+      return options.users.find(user => user.id === 1)?.is_wholesale
+    }
     assert.equal(await choice(), 0)
     const wholesale = await manual('wholesale')
     assert.deepEqual(wholesale.items.map(i => i.unit_price), [6.125, 10, 1500])

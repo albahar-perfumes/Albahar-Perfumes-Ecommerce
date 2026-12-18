@@ -2,6 +2,14 @@ import { type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
+export function PricingState(props: PageStateProps) {
+  const { i18n } = useLingui()
+  if (props.loading) return <div role="status" aria-label={i18n.t('Loading...')} className="space-y-4 py-4">
+    <div className="h-10 bg-surface rounded-sm" /><div className="h-10 w-2/3 bg-surface rounded-sm" />
+  </div>
+  return <PageState {...props} error={props.error ? i18n.t('Load failed') : null} />
+}
+
 interface PageStateProps {
   loading?: boolean
   error?: string | null

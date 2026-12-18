@@ -7,7 +7,7 @@ import { receiveSettlements, type OrderFilters } from '../../lib/api/admin'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
 import { statusLabel } from '../../lib/orderLabels'
-import { formatKWD } from '../../lib/pricing'
+import { formatKWD, lineFils } from '../../lib/pricing'
 import { Seo } from '../../components/Seo'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
@@ -77,7 +77,7 @@ export function AdminOrders() {
     const line = item.variant_id ? variants.find(v => v.id === Number(item.variant_id)) : products.find(p => p.id === Number(item.product_id))
     return wholesale ? line?.wholesale_price : line?.price
   })
-  const subtotal = units.reduce<number>((sum, price, i) => sum + Math.round((price ?? 0) * 1000) * Number(draftItems[i].quantity), 0) / 1000
+  const subtotal = units.reduce<number>((sum, price, i) => sum + lineFils(price ?? 0, Number(draftItems[i].quantity)), 0) / 1000
   const [draftError, setDraftError] = useState('')
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)

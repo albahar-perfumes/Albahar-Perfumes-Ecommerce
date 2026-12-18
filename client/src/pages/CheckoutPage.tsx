@@ -10,7 +10,7 @@ import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimat
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 import { ProductImage } from '../components/ProductImage'
-import { Price } from '../components/Price'
+import { CartPriceNotice, Price } from '../components/Price'
 import { useCartPrices } from '../hooks/useCartPrices'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
@@ -289,7 +289,7 @@ function Checkout() {
     <div ref={checkoutRef} className="max-w-3xl mx-auto px-4 py-8">
       <Seo title={i18n.t('Checkout')} />
       <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Checkout')}</h1>
-      {prices.notice && <p role="status" className="mb-4 text-primary-text">{prices.notice} {prices.failed && <button className="underline" onClick={prices.retryPrices}>{i18n.t('Retry')}</button>}</p>}
+      <CartPriceNotice {...prices} />
 
       <div className="space-y-4 mb-6">
         {items.map((item) => (

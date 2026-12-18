@@ -7,7 +7,7 @@ import { useLocale } from '../../contexts/LocaleContext'
 import { Input } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { PageState } from '../../components/PageState'
+import { PricingState } from '../../components/PageState'
 import type { Coupon, Partner } from '../../lib/types'
 import { useAdminFetch, useAdminPage } from '../../hooks/useAdminFetch'
 import { fetchApi } from '../../lib/api/core'
@@ -58,7 +58,7 @@ export default function AdminCoupons() {
       <Button disabled={busy} onClick={() => { setFailure(''); setEditor(editor ? null : 'new') }}>{editor ? i18n.t('Cancel') : i18n.t('Add discount code')}</Button>
     </div>
     {editor && <form onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)) }}>
-      {partners.error && <p role="alert">{i18n.t('Load failed')} <button type="button" onClick={partners.reload}>{i18n.t('Retry')}</button></p>}
+      {partners.error && <p role="alert">{i18n.t('Load failed')} <button type="button" className="min-h-11 min-w-11 underline" onClick={partners.reload}>{i18n.t('Retry')}</button></p>}
       {partners.data && <fieldset disabled={busy} className="min-w-0 mb-6 space-y-4 border-b border-border pb-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label>{i18n.t('Discount code')}<Input required name="code" maxLength={60} defaultValue={code?.code} /></label>
@@ -83,7 +83,7 @@ export default function AdminCoupons() {
       </fieldset>}
     </form>}
     {failure && <p role="alert" className="text-destructive mb-3">{failure}</p>}
-    <PageState loading={loading} error={error} empty={!data.length}>
+    <PricingState loading={loading} error={error} empty={!data.length}>
       {data.map(c => <div key={c.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border py-3">
         <div className="flex-1 min-w-48">
           <bdi className="font-semibold">{c.code}</bdi> · <bdi>{c.type === 'percentage' ? `${c.value}%` : formatKWD(c.value)}</bdi> · {c.active ? i18n.t('Active') : i18n.t('Inactive')}
@@ -98,7 +98,7 @@ export default function AdminCoupons() {
           <Button variant="ghost" onClick={() => setDeleting(c.id)}>{i18n.t('Delete')}</Button>
         </fieldset>
       </div>)}
-    </PageState>
+    </PricingState>
     <AdminPagination {...pagination} />
     {deleting !== null && <ConfirmDialog message={i18n.t('Delete this discount code?')} onConfirm={() => {
       void write(() => deleteAdminCoupon(deleting)); setDeleting(null)

@@ -88,9 +88,8 @@ describe('createOrder', () => {
     assert.strictEqual(place('FLAT500').grandTotal, 3)
   })
 
-  it('ignores an exhausted coupon', () => {
-    const result = createOrder({ userId: 1, couponCode: 'EXHAUSTED', items: [{ product_id: 1, variant_id: 1, quantity: 1 }] })
-    assert.strictEqual(result.discount, 0)
+  it('rejects an exhausted discount code instead of charging full price', () => {
+    assert.throws(() => createOrder({ userId: 1, couponCode: 'EXHAUSTED', items: [{ product_id: 1, variant_id: 1, quantity: 1 }] }), /COUPON_USAGE_EXHAUSTED/)
     assert.strictEqual((db.prepare("SELECT used_count FROM coupons WHERE code = 'EXHAUSTED'").get() as { used_count: number }).used_count, 5)
   })
 

@@ -30,6 +30,7 @@ async function read(id: number) {
 it('checks the destination and final total before confirming a guest cash order without charging online', async () => {
   const limit = (cashOrderLimit: number) => app.fetch('/api/admin/settings', { method: 'PATCH', headers: owner, body: JSON.stringify({ cashOrderLimit }) })
   assert.equal((await limit(15.344)).status, 200)
+  assert.match(await (await checkout({ expected_total: 12 })).text(), /CHECKOUT_TOTAL_CHANGED/)
   const charge = getLastUpayChargeBody()
   const over = await checkout({ total: 1 })
   assert.equal(over.status, 400)

@@ -29,6 +29,10 @@ type Price = { price: number; list_price: number | null }
 
 export const manualPrices = 'price, coalesce(wholesale,price) AS wholesale_price'
 
+export function subtotalFils(lines: (Price & { quantity: number })[]) {
+  return lines.reduce((sum, line) => sum + Math.round(line.price * 1000) * line.quantity, 0)
+}
+
 export function quoteItems(db: Database.Database, items: Line[], wholesale = false) {
   const fields = wholesale ? 'coalesce(wholesale,price) AS price, CASE WHEN wholesale IS NULL THEN list_price END AS list_price' : 'price, list_price'
   const lookup = db.prepare(`SELECT ${fields} FROM prices WHERE product_id=? AND variant_id IS ?`)
@@ -40,6 +44,5 @@ export function quoteItems(db: Database.Database, items: Line[], wholesale = fal
     }
     return { ...price, quantity: item.quantity }
   })
-  const subtotal = lines.reduce((sum, line) => sum + Math.round(line.price * 1000) * line.quantity, 0) / 1000
-  return { lines, subtotal }
+  return { lines, subtotal: subtotalFils(lines) / 1000 }
 }

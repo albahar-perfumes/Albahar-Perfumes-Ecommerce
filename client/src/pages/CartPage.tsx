@@ -4,7 +4,7 @@ import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { formatKWD, cartKey } from '../lib/pricing'
-import { Price } from '../components/Price'
+import { CartPriceNotice, Price } from '../components/Price'
 import { useCartPrices } from '../hooks/useCartPrices'
 import { ProductImage } from '../components/ProductImage'
 import { ALBAHAR_BRAND } from '../lib/config'
@@ -36,7 +36,7 @@ export function CartPage() {
     <div className="max-w-3xl mx-auto px-4 py-8">
       <Seo title={i18n.t('Cart')} description={i18n.t('Your shopping cart at {brand}', { brand: ALBAHAR_BRAND })} />
       <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Your Cart')}</h1>
-      {prices.notice && <p role="status" className="mb-4 text-primary-text">{prices.notice} {prices.failed && <button className="underline" onClick={prices.retryPrices}>{i18n.t('Retry')}</button>}</p>}
+      <CartPriceNotice {...prices} />
       <div className="space-y-4">
         {items.map((item) => (
           <div

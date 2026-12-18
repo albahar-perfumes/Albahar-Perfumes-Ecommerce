@@ -71,6 +71,7 @@ export function OrderCard({
           <div><dt>{i18n.t('Payment')}</dt><dd>{statusLabel(payment)}</dd></div>
           {order.discount_code && <div><dt>{i18n.t('Discount code')}</dt><dd><bdi>{order.discount_code}</bdi> · <bdi>{formatKWD(order.discount)}</bdi></dd></div>}
           {order.partner_name && <div><dt>{i18n.t('Partner')}</dt><dd><bdi>{order.partner_name}</bdi></dd></div>}
+          <div><dt>{i18n.t('Order source')}</dt><dd><bdi>{order.utm_source || i18n.t('No source')}</bdi></dd></div>
           <div><dt>{i18n.t('Payment method')}</dt><dd>{cash ? i18n.t('Cash on delivery') : i18n.t('Online')}</dd></div>
           {cash && order.settlement_status && <div><dt>{i18n.t('Settlement')}</dt><dd>
             <span>{statusLabel(order.settlement_status)}</span> <bdi>{order.settlement_received_on}</bdi>

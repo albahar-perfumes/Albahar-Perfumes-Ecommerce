@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
-import { PageState } from '../../components/PageState'
+import { PricingState } from '../../components/PageState'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { fetchApi } from '../../lib/api/core'
 import type { Partner } from '../../lib/types'
@@ -38,13 +38,13 @@ export default function AdminPartners() {
       </fieldset>
       {failed && <p role="alert" className="text-destructive">{i18n.t('Could not save. Check the details and try again.')}</p>}
     </form>}
-    <PageState loading={loading} error={error} empty={!data?.length}>
+    <PricingState loading={loading} error={error} empty={!data?.length}>
       {data?.map(p => <div key={p.id} className="flex flex-wrap gap-4 items-center py-3 border-b border-border">
         <div className="flex-1 min-w-36"><bdi className="font-semibold">{p.name}</bdi> · <bdi dir="ltr">{p.phone}</bdi>
           <p dir="auto" className="text-ink-muted whitespace-pre-wrap">{p.notes}</p></div>
         <span>{p.active ? i18n.t('Active') : i18n.t('Inactive')}</span>
         <Button variant="ghost" className="min-h-11" disabled={!!editor} onClick={() => { setEditor(p); window.scrollTo(0,0) }}>{i18n.t('Edit')}</Button>
       </div>)}
-    </PageState>
+    </PricingState>
   </div>
 }

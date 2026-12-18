@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Input } from '../../components/Input'
-import { PageState } from '../../components/PageState'
+import { PricingState } from '../../components/PageState'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { fetchApi } from '../../lib/api/core'
 import { kuwaitInput } from '../../lib/kuwaitTime'
@@ -23,7 +23,7 @@ export default function PartnerReport() {
       <label>{i18n.t('To (Kuwait time)')}<Input type="date" required min={from} value={to} onChange={e => setTo(e.target.value)} /></label>
     </div>
     <p className="text-ink-muted mb-4">{i18n.t('Sales exclude delivery and show the subtotal before the discount code. Cancelled orders are excluded.')}</p>
-    <PageState loading={loading} error={error} empty={!data?.length}>
+    <PricingState loading={loading} error={error} empty={!data?.length}>
       {[0,1].map(refunded => {
         const rows = data?.filter(r => r.refunded === refunded)
         if (!rows?.length) return null
@@ -39,7 +39,7 @@ export default function PartnerReport() {
             </dl>
           </div>)}</div>
           <div className="hidden sm:block overflow-x-auto">
-          <table aria-label={caption} className="w-full text-sm tabular-nums [&_th]:text-start [&_td]:pe-4 [&_th]:pe-4 [&_td]:py-3 [&_tr]:border-b [&_tr]:border-border [&_th]:whitespace-nowrap">
+          <table aria-label={caption} className="w-full text-sm tabular-nums [&_th]:text-start [&_td]:px-2 [&_th]:px-2 [&_td]:py-3 [&_tr]:border-b [&_tr]:border-border [&_th]:whitespace-nowrap">
             <thead><tr><th>{i18n.t('Partner')}</th><th>{i18n.t('Discount code')}</th><th>{i18n.t('Orders')}</th><th>{i18n.t('Sales value')}</th><th>{i18n.t('Discount')}</th></tr></thead>
             <tbody>{rows.map((r,index) => <tr key={index}><td><bdi>{r.partner_name}</bdi></td><td><bdi>{r.code}</bdi></td><td>{r.orders}</td>
               <td><bdi>{formatKWD(r.sales)}</bdi></td><td><bdi>{formatKWD(r.discount)}</bdi></td></tr>)}</tbody>
@@ -47,6 +47,6 @@ export default function PartnerReport() {
           </div>
         </div>
       })}
-    </PageState>
+    </PricingState>
   </div>
 }

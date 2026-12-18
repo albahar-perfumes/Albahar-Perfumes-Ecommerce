@@ -1,4 +1,13 @@
 import { displayPrices } from '../lib/pricing'
+import type { useCartPrices } from '../hooks/useCartPrices'
+import { useLingui } from '@lingui/react'
+
+export function CartPriceNotice({ notice, failed, retryPrices }: ReturnType<typeof useCartPrices>) {
+  const { i18n } = useLingui()
+  if (!notice) return null
+  return <p role="status" className="mb-4 text-primary-text">{notice} {failed &&
+    <button className="min-h-11 min-w-11 underline" onClick={retryPrices}>{i18n.t('Retry')}</button>}</p>
+}
 
 export function Price({ item, quantity }: { item: { price: number | null; list_price?: number | null }; quantity?: number }) {
   if (item.price === null) return null

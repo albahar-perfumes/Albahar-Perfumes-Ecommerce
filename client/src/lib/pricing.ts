@@ -13,7 +13,11 @@ export function itemPrice(item: CartItem): number {
 }
 
 export function cartTotal(items: CartItem[]): number {
-  return items.reduce((sum, item) => sum + Math.round(itemPrice(item) * 1000) * item.quantity, 0) / 1000
+  return items.reduce((sum, item) => sum + lineFils(itemPrice(item), item.quantity), 0) / 1000
+}
+
+export function lineFils(price: number, quantity: number) {
+  return Math.round(price * 1000) * quantity
 }
 
 export function cartKey(productId: number, variantId?: number): string {

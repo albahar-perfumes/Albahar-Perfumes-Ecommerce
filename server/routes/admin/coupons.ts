@@ -64,6 +64,7 @@ router.delete('/coupons/:id', manageSales, (req, res) => {
     auditPricing(req.user!.id, 'discount_code', id, 'delete')
     return true
   })()
-  res.status(deleted ? 200 : 404).json({ ok: deleted, data: null })
+  if (!deleted) return void res.status(404).json({ ok: false, error: 'COUPON_NOT_FOUND' })
+  res.json({ ok: true, data: null })
 })
 export default router

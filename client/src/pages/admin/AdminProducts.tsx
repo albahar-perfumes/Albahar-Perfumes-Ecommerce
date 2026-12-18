@@ -556,7 +556,7 @@ export function AdminProducts() {
                     {editId === p.id ? <>
                       <Button onClick={saveEdit} disabled={saveBlocked}>{i18n.t('Save')}</Button>
                       <Button onClick={() => changeEditor()} variant="ghost">{i18n.t('Cancel')}</Button>
-                      {p.has_variants && <Button onClick={toggleDetails} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>}
+                      {p.has_variants && <Button className="min-h-11" onClick={toggleDetails} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>}
                     </> : <Button onClick={() => changeEditor(p)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Edit')}</Button>}
                     {catalogue && <Button onClick={() => confirmDelete(p.id)} disabled={rowBusy(p.id)} variant="ghost">{i18n.t('Delete')}</Button>}
                   </td>
@@ -565,7 +565,7 @@ export function AdminProducts() {
                   <fieldset disabled={saveBlocked} className="space-y-3 py-3">
                     {variants.map(v => <div key={v.id} className="flex items-center gap-4">
                       <bdi>{locale === 'ar' ? v.name_ar : v.name_en}</bdi>{sizeWholesale(v)}
-                      <Button variant="ghost" onClick={() => saveVariant(v)}>{i18n.t('Save')}</Button>
+                      <Button variant="ghost" className="min-h-11 min-w-11" onClick={() => saveVariant(v)}>{i18n.t('Save')}</Button>
                     </div>)}
                   </fieldset>
                 </td></tr>}

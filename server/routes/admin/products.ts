@@ -3,7 +3,7 @@ import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter } from '../../lib/search.js'
 import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
-import { logAdminAction } from '../../lib/audit.js'
+import { auditPricing, logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
 
 const router = Router()
@@ -127,6 +127,16 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
   res.json({ ok: true, data: product })
 })
 
+function deleteWithTargets(actor: number, id: number, variant: boolean) {
+  const db = getDb()
+  db.transaction(() => {
+    const key = variant ? 'variant_id' : 'product_id'
+    const sales = db.prepare(`SELECT DISTINCT sale_id FROM sale_targets WHERE ${key}=?`).pluck().all(id)
+    db.prepare(variant ? 'DELETE FROM product_variants WHERE id=?' : 'DELETE FROM products WHERE id=?').run(id)
+    for (const sale of sales) auditPricing(actor, 'sale', Number(sale), 'remove_target', { [key]: id })
+  })()
+}
+
 router.delete('/products/:id', editProducts, (req, res) => {
   const db = getDb()
   const id = Number(req.params.id)
@@ -136,7 +146,7 @@ router.delete('/products/:id', editProducts, (req, res) => {
     return
   }
   try {
-    db.prepare('DELETE FROM products WHERE id = ?').run(id)
+    deleteWithTargets(req.user!.id, id, false)
     unindexProduct(id)
     res.json({ ok: true, data: null })
   } catch (e: unknown) {
@@ -244,7 +254,7 @@ router.delete('/variants/:id', editProducts, (req, res) => {
     return
   }
   try {
-    db.prepare('DELETE FROM product_variants WHERE id = ?').run(existing.id)
+    deleteWithTargets(req.user!.id, Number(existing.id), true)
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       res.status(409).json({ ok: false, error: 'Cannot delete variant — it has order history' })

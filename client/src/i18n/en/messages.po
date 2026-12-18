@@ -14,6 +14,21 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
+msgid "Migrated sale"
+msgstr "Migrated sale"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Order source"
+msgstr "Order source"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "No source"
+msgstr "No source"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -96,17 +111,6 @@ msgstr "Browse Products"
 #: src/pages/CartPage.tsx
 msgid "Your Cart"
 msgstr "Your Cart"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
-#: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/AdminSettings.tsx
-#: src/pages/CartPage.tsx
-#: src/pages/CheckoutPage.tsx
-#: src/pages/HomePage.tsx
-#: src/pages/PaymentReturn.tsx
-msgid "Retry"
-msgstr "Retry"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
@@ -319,6 +323,17 @@ msgstr "Browse products"
 #: src/pages/CheckoutPage.tsx
 msgid "Qty"
 msgstr "Qty"
+
+#. js-lingui-explicit-id
+#: src/components/Price.tsx
+#: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/CheckoutPage.tsx
+#: src/pages/HomePage.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Retry"
+msgstr "Retry"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -1596,6 +1611,7 @@ msgid "Delete this post?"
 msgstr "Delete this post?"
 
 #. js-lingui-explicit-id
+#: src/components/PageState.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
 msgid "Load failed"

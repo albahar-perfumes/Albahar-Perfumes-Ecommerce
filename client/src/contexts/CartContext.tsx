@@ -1,7 +1,7 @@
 import { createContext, useContext, useCallback, useMemo, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import type { Product, Variant, CartItem } from '../lib/types'
-import { cartKey, cartTotal, cartLines, itemPrice } from '../lib/pricing'
+import { cartKey, cartTotal, cartLines } from '../lib/pricing'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 import { fetchApi } from '../lib/api/core'
@@ -84,7 +84,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       method: 'POST', body: JSON.stringify({ items: cartLines(items) }),
     }, signal)
     if (signal?.aborted) return false
-    const changed = items.some((item, i) => itemPrice(item) !== lines[i].price ||
+    const changed = items.some((item, i) => (item.variant ?? item.product).price !== lines[i].price ||
       ((item.variant ?? item.product).list_price ?? null) !== lines[i].list_price)
     if (changed) setItems(current => current !== items ? current : current.map((item, i) => {
       const { price, list_price } = lines[i]

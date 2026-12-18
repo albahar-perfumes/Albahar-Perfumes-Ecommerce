@@ -61,7 +61,8 @@ router.patch('/sales/:id', manage, (req, res) => {
     auditPricing(req.user!.id, 'sale', id, req.body.active ? 'resume' : 'pause')
     return true
   })()
-  res.status(changed ? 200 : 404).json({ ok: changed, data: null })
+  if (!changed) return void res.status(404).json({ ok: false, error: 'SALE_NOT_FOUND' })
+  res.json({ ok: true, data: null })
 })
 
 export default router

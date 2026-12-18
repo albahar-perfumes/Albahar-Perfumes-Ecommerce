@@ -3,20 +3,14 @@ import { getSettings } from './settings.js'
 import { startOrder } from './orderState.js'
 import { blockedPhones, deliveryPhone } from './refusals.js'
 import { isKuwaitAddress } from './kuwaitAddressData.js'
-import { quoteItems } from './pricing.js'
+import { quoteItems, type Line as OrderItemInput } from './pricing.js'
 import { discountFor } from './discounts.js'
-
-interface OrderItemInput {
-  product_id: number
-  variant_id?: number
-  quantity: number
-}
 
 // Item validation is part of order intake's interface: every caller (customer
 // orders, guest checkout, admin drafts) crosses this one validator. Prices are
 // resolved server-side; no client-supplied unit_price is accepted.
 export function validateOrderItems(items: unknown): { error: string } | { items: OrderItemInput[] } {
-  if (!Array.isArray(items) || items.length === 0 || items.length > 500) {
+  if (!Array.isArray(items) || items.length === 0) {
     return { error: 'Items required' }
   }
   for (const item of items) {
@@ -108,17 +102,17 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     }
     const phone = params.checkout?.phone || (couponCode && db.prepare('SELECT phone FROM users WHERE id=?').pluck().get(userId))
     const redemption = couponCode ? discountFor(db, couponCode, quote, phone) : null
-    if (redemption?.error && params.checkout) throw new Error(redemption.error)
+    if (redemption?.error) throw new Error(redemption.error)
     const discount = redemption?.discount ?? 0
     const couponId = redemption?.couponId ?? null
 
     const threshold = params.checkout ? getSettings().freeDeliveryThreshold : null
     const fee = threshold !== null && Math.round((total - discount) * 1000) >= Math.round(threshold * 1000) ? 0 : shippingFee ?? 0
     const grandTotal = Math.round((total - discount + fee) * 1000) / 1000
-    if (cash && (grandTotal <= 0 || grandTotal > getSettings().cashOrderLimit)) throw new Error('CASH_LIMIT')
     if (params.checkout?.expectedTotal !== undefined && params.checkout.expectedTotal !== grandTotal) {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
     }
+    if (cash && (grandTotal <= 0 || grandTotal > getSettings().cashOrderLimit)) throw new Error('CASH_LIMIT')
 
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null,
       couponId, params.guestLocale ?? null)
