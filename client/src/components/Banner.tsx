@@ -27,8 +27,8 @@ export function Banner({ src, alt, to, priority = false, webpSrcSet, sizes = '10
         className="w-full h-80 object-cover"
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
-        width="600"
-        height="320"
+        width="3366"
+        height="1428"
       />
     </picture>
   )

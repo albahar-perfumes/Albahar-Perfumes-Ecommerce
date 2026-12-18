@@ -5,7 +5,7 @@ import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import type { Product, Variant, Review } from '../lib/types'
-import { getProductImages, getFirstImage } from '../lib/images'
+import { getProductImages } from '../lib/images'
 import { Button } from '../components/Button'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
@@ -18,6 +18,10 @@ import { Price } from '../components/Price'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 import { i18n } from '@lingui/core'
+
+const productLayout = 'max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]'
+const productGrid = 'grid grid-cols-1 md:grid-cols-2 gap-8'
+const gallery = 'aspect-square max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3'
 
 export function ProductPage() {
   useLingui()
@@ -120,7 +124,28 @@ export function ProductPage() {
     return () => ac.abort()
   }, [product?.id, product?.category_id])
 
-  if (loading) return <div className="min-h-screen"><PageState loading /></div>
+  if (loading) {
+    // Until the product arrives, the thumbnail count and title height are unknown.
+    const pending = product?.slug === slug ? product : null
+    const photos = getProductImages(pending?.images ?? null)
+    return (
+      <div className={`${productLayout} min-h-screen`} role="status" aria-label={i18n.t('Loading...')}>
+        <div className={productGrid} aria-hidden="true">
+          <div>
+            <div className={`${gallery} grid place-items-center text-ink-muted`}>{i18n.t('Loading...')}</div>
+            {photos.length > 1 && <div className="flex flex-wrap gap-2">
+              {photos.map((_, i) => <div key={i} className="w-16 h-16 rounded bg-surface" />)}
+            </div>}
+          </div>
+          {pending && <div>
+            {pending.origin && <div className="h-6 w-20 bg-surface rounded-full mb-2" />}
+            <div className="text-3xl font-medium font-display mb-2 break-words">{locale === 'ar' ? pending.name_ar : pending.name_en}</div>
+            <div className="h-8 w-1/3 bg-surface rounded mb-4" />
+          </div>}
+        </div>
+      </div>
+    )
+  }
   if (error) return <PageState error={error} />
   if (!product) return <PageState empty emptyMessage={i18n.t('Product not found')} />
 
@@ -129,7 +154,9 @@ export function ProductPage() {
   // selected size's stock; for plain products it isn't (product-level).
   const maxQuantity = selectedVariant?.stock ?? null
   const images = getProductImages(product.images)
-  const firstImage = getFirstImage(product.images)
+  const firstImage = images[0]
+  const photo = images[selectedImage]
+  const webp = photo?.replace(/\.\w+$/, '.webp')
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
   const productImageUrl = firstImage ? `${siteUrl}${firstImage}` : undefined
 
@@ -139,7 +166,7 @@ export function ProductPage() {
     : (product.meta_description_en || product.description_en))?.slice(0, 160)
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 [overflow-wrap:anywhere]">
+    <div className={productLayout}>
       <Seo
         title={seoTitle}
         description={seoDescription}
@@ -162,15 +189,18 @@ export function ProductPage() {
           },
         }}
       />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className={productGrid}>
         <div>
-          <div className="aspect-square md:aspect-auto max-h-[60vh] md:max-h-none bg-surface rounded-md overflow-hidden mb-3">
-            {images[selectedImage] ? (
+          <div className={gallery}>
+            {photo ? (
               <div className="relative w-full h-full">
                 <picture>
-                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=1600`} media="(min-width: 768px)" type="image/webp" width="800" height="1000" />
-                  <source srcSet={`/imgs/${images[selectedImage].replace('/imgs/', '').replace(/\.\w+$/, '')}.webp?w=800`} type="image/webp" width="800" height="1000" />
-                  <img src={images[selectedImage]} alt={locale === 'ar' ? product.name_ar : product.name_en} className="w-full h-full object-cover" width="800" height="1000" fetchPriority="high" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                  <source srcSet={`${webp}?w=1600`} media="(min-width: 768px)" type="image/webp" width="1600" height="1600" />
+                  <source srcSet={`${webp}?w=800`} type="image/webp" width="800" height="800" />
+                  <img src={photo} alt={locale === 'ar' ? product.name_ar : product.name_en}
+                    className="w-full h-full object-cover" width="800" height="800" fetchPriority="high"
+                    onError={e => { e.currentTarget.style.display = 'none' }}
+                    onLoad={e => { e.currentTarget.style.display = '' }} />
                 </picture>
                 {!product.in_stock && (
                   <div className="absolute inset-0 flex items-center justify-center" dir="ltr">
@@ -195,6 +225,8 @@ export function ProductPage() {
                 <button
                   key={i}
                   type="button"
+                  aria-label={i18n.t('Product photo {number}', { number: i + 1 })}
+                  aria-pressed={i === selectedImage}
                   onClick={() => setSelectedImage(i)}
                   className={`w-16 h-16 rounded overflow-hidden border-2 ${i === selectedImage ? 'border-primary' : 'border-transparent'}`}
                 >
@@ -218,12 +250,12 @@ export function ProductPage() {
           <p className="text-2xl text-primary font-bold mb-4">
             <Price item={selectedVariant ?? product} />
           </p>
-          {avgRating > 0 && (
-            <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 min-h-5 mb-3">
+            {avgRating > 0 && <>
               <Stars rating={Math.round(avgRating)} size="sm" />
               <span className="text-sm text-ink-dim">({reviews.length})</span>
-            </div>
-          )}
+            </>}
+          </div>
           {product.concentration && (
             <p className="text-sm text-ink-muted mb-1">
               {i18n.t('Concentration')}: {product.concentration}
@@ -358,10 +390,10 @@ export function ProductPage() {
                 <img
                   src="/imgs/trust-badges.png"
                   alt={i18n.t('Trust badges')}
-                  className="max-w-full h-auto"
+                  className="w-[400px] max-w-full h-auto"
                   loading="lazy"
-                  width="400"
-                  height="48"
+                  width="1611"
+                  height="724"
                 />
               </picture>
             </div>

@@ -10,6 +10,8 @@ export function ServicesSection() {
         <source srcSet="/imgs/banner-musk.webp" type="image/webp" />
         <img
           src="/imgs/banner-musk.jpg"
+          width="1200"
+          height="400"
           alt={i18n.t('Perfume compliance services banner')}
           className="w-full h-[280px] sm:h-[350px] md:h-[400px] lg:h-[550px] object-cover"
           loading="eager"

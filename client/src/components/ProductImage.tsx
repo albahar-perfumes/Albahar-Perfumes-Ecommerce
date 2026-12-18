@@ -1,21 +1,18 @@
-import { getFirstImage, getProductImages } from '../lib/images'
+import { getFirstImage } from '../lib/images'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
 interface ProductImageProps {
   images: string | null
   alt: string
-  className?: string
   soldOut?: boolean
-  width?: number
-  height?: number
   priority?: boolean
 }
 
-export function ProductImage({ images, alt, className = 'w-full h-full object-cover', soldOut, width = 400, height = 500, priority }: ProductImageProps) {
+export function ProductImage({ images, alt, soldOut, priority }: ProductImageProps) {
   useLingui()
   const imageSrc = getFirstImage(images)
-  const base = getProductImages(images)[0]?.replace('/imgs/', '')?.split('.')[0] ?? ''
+  const base = imageSrc?.replace('/imgs/', '').replace(/\.\w+$/, '')
   if (!imageSrc || !base) {
     return (
       <div className="w-full h-full bg-surface flex items-center justify-center p-4 relative" role="img" aria-label={alt}>
@@ -32,9 +29,9 @@ export function ProductImage({ images, alt, className = 'w-full h-full object-co
   return (
     <div className="relative w-full h-full">
       <picture>
-        <source srcSet={`/imgs/${base}.webp?w=${width * 2}`} media={`(min-width: 768px)`} type="image/webp" width={width} height={height} />
-        <source srcSet={`/imgs/${base}.webp?w=${width}`} type="image/webp" width={width} height={height} />
-        <img src={imageSrc} alt={alt} className={className} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} width={width} height={height} />
+        <source srcSet={`/imgs/${base}.webp?w=800`} media="(min-width: 768px)" type="image/webp" width="800" height="800" />
+        <source srcSet={`/imgs/${base}.webp?w=400`} type="image/webp" width="400" height="400" />
+        <img src={imageSrc} alt={alt} className="w-full h-full object-cover" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} width="400" height="400" />
       </picture>
       {soldOut && (
         <div className="absolute inset-0 flex items-center justify-center" dir="ltr">

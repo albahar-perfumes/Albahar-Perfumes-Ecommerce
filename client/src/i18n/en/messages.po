@@ -948,6 +948,11 @@ msgstr "Out of Stock"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Product photo {number}"
+msgstr "Product photo {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "Added!"
 msgstr "Added!"
 

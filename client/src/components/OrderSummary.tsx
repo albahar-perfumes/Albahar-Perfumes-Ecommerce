@@ -25,7 +25,7 @@ export function OrderSummary({ subtotal, discount, effectiveFee, feeIsFallback, 
         </div>
       )}
       {addressSelected && (
-        <div className="flex justify-between">
+        <div className="flex flex-wrap justify-between gap-x-2 [overflow-wrap:anywhere]">
           <span>{i18n.t('Delivery')}</span>
           <span>{feeLoading ? <span className="text-ink-dim">{i18n.t('Calculating...')}</span> : <>{formatKWD(effectiveFee)}{feeIsFallback && <span className="text-xs text-ink-dim ml-1">({i18n.t('estimated')})</span>}</>}</span>
         </div>

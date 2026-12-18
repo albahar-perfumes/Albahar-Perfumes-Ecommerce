@@ -487,6 +487,20 @@ npx playwright install --with-deps chromium firefox webkit
 npx playwright test -c e2e/isolated.config.ts --fully-parallel --workers=3
 ```
 
+### Mobile layout shift
+
+Use Node 22.19 or newer. Run `npm ci`, `npm ci --prefix client` and `npm ci --prefix server` at the repository root. Install Chromium with `npx playwright install chromium` in `client`. Then run this command at the root:
+
+```sh
+npm run perf:mobile
+```
+
+The command builds an isolated production client in `client/dist/mobile-lab` and serves it on `127.0.0.1:53137`. Set `MOBILE_LAB_PORT` to choose another free port. The lab uses local images, a synthetic catalogue, one review and a one-item guest cart. It delays API replies by 300 ms and fonts by 150 ms so the first layout can paint. It needs no credentials or database.
+
+Lighthouse runs the mobile performance profile three times per page and language with fresh browser storage. The lab checks the route, language, page content and product image before accepting a run. It writes `mobile-<UTC timestamp>.md` at the root with the individual values and medians. A median CLS of 0.1 or higher fails the command after it saves the report. Compare runs on the same machine with the same fixtures and browser.
+
+See the [December 18 baseline](performance/2026-12-18-baseline.md) and [before and after comparison](performance/2026-12-18-comparison.md). To reproduce the baseline after a squash merge, use a separate checkout of `0e43cec`. Copy `package.json`, `package-lock.json`, `scripts/mobile-lab.mjs` and `scripts/mobile-fixtures.mjs` from the merge into that checkout before following the setup steps above.
+
 ### Isolated staging
 
 Run `bash scripts/qa.sh up` at the repository root with Docker Compose and Linux containers. The script builds the committed revision, so commit changes before testing them. It archives only the app sources, build files and tracked images. It uses a dedicated SQLite volume and Elasticsearch service. The container network blocks external calls. Provider keys and the local `.env` are excluded.
