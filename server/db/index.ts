@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { PERMISSIONS } from '../lib/permissions.js'
 import { seedSettings } from '../lib/settings.js'
 import { priceView } from '../lib/pricing.js'
+import { wishlistSchema } from './wishlist.js'
 import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -656,6 +657,7 @@ export function initializeDb(): void {
       if (restoreKeys) d.pragma('foreign_keys = ON')
     }
   }
+  d.exec(wishlistSchema)
 }
 
 export function closeDb(): void {

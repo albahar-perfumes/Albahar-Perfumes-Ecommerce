@@ -5,13 +5,11 @@ import { createServer } from 'node:http'
 import { createTestDb, seedBasicTestData, seedTestUsers } from './helpers.js'
 import { signToken } from '../../lib/token.js'
 import { sessionMiddleware } from '../../middleware/session.js'
-import { wishlistSchema } from '../../db/wishlist.js'
 import wishlist from '../../routes/wishlist.js'
 
 it('merges guest products once into the signed-in account, ignores deleted products and isolates edits', async t => {
   const db = createTestDb()
   t.after(() => db.close())
-  db.exec(wishlistSchema)
   seedBasicTestData(db)
   await seedTestUsers(db)
   const app = express()

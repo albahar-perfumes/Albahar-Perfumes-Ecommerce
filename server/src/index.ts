@@ -24,6 +24,7 @@ import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
 import authRoutes from '../routes/auth.js'
+import wishlistRoutes from '../routes/wishlist.js'
 import orderRoutes from '../routes/orders.js'
 import addressRoutes from '../routes/addresses.js'
 import reviewRoutes from '../routes/reviews.js'
@@ -296,6 +297,7 @@ app.use('/api/products', productRoutes)
 app.use('/api', searchRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/auth', authRoutes)
+app.use('/api/wishlist', wishlistRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/addresses', addressRoutes)
 app.use('/api/reviews', reviewRoutes)

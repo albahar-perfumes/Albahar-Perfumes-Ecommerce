@@ -22,6 +22,29 @@ async function storefront(page: Page, baseURL: string | undefined, lang: string)
   }
 }
 
+test('staff visits leave shopper tracking and guest favourites untouched', async ({ page, baseURL }) => {
+  const { requests } = await storefront(page, baseURL, 'en')
+  const wishlist: string[] = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/api/wishlist')) wishlist.push(request.method())
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem('cookie-consent:v1', 'accepted')
+    localStorage.setItem('user', JSON.stringify({ role: 'staff', id: 1, permissions: ['view_orders'] }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+    localStorage.setItem('wishlist', '[17]')
+  })
+  await page.goto('/admin/orders')
+  await expect(page.getByText('No orders found')).toBeVisible()
+  expect(requests).toEqual([])
+  expect(wishlist).toEqual([])
+  expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[17]')
+  await page.goto('/cart')
+  await expect.poll(() => requests.slice().sort()).toEqual([
+    'analytics.tiktok.com', 'connect.facebook.net', 'www.clarity.ms', 'www.googletagmanager.com',
+  ])
+})
+
 for (const lang of ['ar', 'en']) {
   test(`optional trackers wait for consent and stop on withdrawal in ${lang}`, async ({ page, baseURL }) => {
     // Multiple full loads of the uncompiled dev build.
