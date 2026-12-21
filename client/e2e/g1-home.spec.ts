@@ -149,7 +149,7 @@ for (const setting of ['off', 'reduce', 'saveData', 'phone-still'] as const) {
     const hero = page.getByRole('region', { name: 'Saffron Musk' })
     await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test')
     await expect(hero.getByRole('button')).toHaveCount(phone || setting === 'off' ? 0 : 1)
-    await expect(hero.locator('video[src]')).toHaveCount(0)
+    await expect(hero.locator('video')).toHaveCount(0)
   })
 }
 
@@ -166,7 +166,7 @@ test('a phone waits for activation and keeps the offer when the separate film fa
   await expect(poster).toHaveJSProperty('currentSrc', `${baseURL}/g1/portrait.webp`)
   await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test')
   await expect(hero).toContainText('17.321')
-  await expect(hero.locator('video[src]')).toHaveCount(0)
+  await expect(hero.locator('video')).toHaveCount(0)
   await hero.getByRole('button', { name: 'Play video' }).press('Enter')
   await expect(hero.getByRole('status')).toContainText('Video unavailable')
   await expect(hero.locator('video')).toHaveAttribute('src', missing)

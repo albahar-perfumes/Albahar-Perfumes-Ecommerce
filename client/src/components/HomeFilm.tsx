@@ -3,23 +3,31 @@ import { useLingui } from '@lingui/react'
 
 interface FilmProps {
   source: string
-  poster: string
   manualOnly: boolean
-  stopped: RefObject<boolean>
+  stoppedRef: RefObject<boolean>
   playbackRef?: Ref<HTMLButtonElement>
   onPlayingChange?: (playing: boolean) => void
 }
 
-export function HomeFilm({ source, poster, manualOnly, stopped, playbackRef, onPlayingChange }: FilmProps) {
+type Network = EventTarget & { saveData?: boolean }
+
+export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayingChange }: FilmProps) {
   const { i18n } = useLingui()
   const movie = useRef<HTMLVideoElement>(null)
   const toggle = useRef<() => void>(null)
   const notify = useRef(onPlayingChange)
   const [playing, setPlaying] = useState(false)
   const [failed, setFailed] = useState(false)
+  // Keep the picture and a single Play button until a manual viewer asks for a film.
+  const [start, setStart] = useState(() => {
+    const network = (navigator as Navigator & { connection?: Network }).connection
+    return manualOnly || window.matchMedia('(pointer: coarse), (prefers-reduced-motion: reduce)').matches || network?.saveData
+      ? 'idle' : 'auto'
+  })
   useLayoutEffect(() => { notify.current = onPlayingChange }, [onPlayingChange])
 
   useLayoutEffect(() => {
+    if (start === 'idle') return
     const video = movie.current!
     const doc = video.ownerDocument
     const win = doc.defaultView!
@@ -27,12 +35,12 @@ export function HomeFilm({ source, poster, manualOnly, stopped, playbackRef, onP
     const photo = hero.querySelector('picture img') as HTMLImageElement
     const motion = win.matchMedia('(prefers-reduced-motion: reduce)')
     const touch = win.matchMedia('(pointer: coarse)')
-    const network = (win.navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection
+    const network = (win.navigator as Navigator & { connection?: Network }).connection
     const controller = new AbortController()
     const options = { signal: controller.signal }
     let inView = false
     let painted = false
-    let manual = false
+    let manual = start === 'manual'
     let broken = false
     let suspended = false
     let attempt = 0
@@ -44,7 +52,7 @@ export function HomeFilm({ source, poster, manualOnly, stopped, playbackRef, onP
     }
     const allowed = () => {
       const modal = 'dialog[open], [aria-modal="true"]:not([hidden],[aria-hidden="true"])'
-      if (suspended || doc.hidden || !inView || broken || stopped.current || doc.querySelector(modal)) return false
+      if (suspended || doc.hidden || !inView || broken || stoppedRef.current || doc.querySelector(modal)) return false
       if (doc !== document && (document.hidden || document.querySelector(modal))) return false
       if (manual) return true
       return painted && doc.readyState === 'complete' && !manualOnly && !motion.matches && !touch.matches && !network?.saveData
@@ -68,14 +76,14 @@ export function HomeFilm({ source, poster, manualOnly, stopped, playbackRef, onP
       video.play().catch(error => {
         if (options.signal.aborted || token !== attempt || error.name === 'AbortError') return
         if (error.name === 'NotAllowedError') {
-          stopped.current = true
+          stoppedRef.current = true
           report(false)
         } else failure()
       })
     }
     toggle.current = () => {
-      stopped.current = !video.paused && !video.ended
-      manual = !stopped.current
+      stoppedRef.current = !video.paused && !video.ended
+      manual = !stoppedRef.current
       if (video.ended) video.currentTime = 0
       sync()
     }
@@ -85,7 +93,7 @@ export function HomeFilm({ source, poster, manualOnly, stopped, playbackRef, onP
       else video.pause()
     }, options)
     video.addEventListener('pause', () => { if (video.paused) report(false) }, options)
-    video.addEventListener('ended', () => { stopped.current = true; report(false) }, options)
+    video.addEventListener('ended', () => { stoppedRef.current = true; report(false) }, options)
     video.addEventListener('error', failure, options)
     const visibility = new win.IntersectionObserver(entries => {
       const last = entries.at(-1)
@@ -104,12 +112,19 @@ export function HomeFilm({ source, poster, manualOnly, stopped, playbackRef, onP
     for (const preference of [touch, motion, network]) {
       preference?.addEventListener?.('change', () => { manual = false; sync() }, options)
     }
-    void photo.decode().catch(() => {}).then(() => {
-      if (options.signal.aborted) return
-      frame = win.requestAnimationFrame(() => {
-        frame = win.requestAnimationFrame(() => { painted = true; sync() })
+    if (manual) {
+      // Start in the activation event, before the first intersection notification.
+      const bounds = hero.getBoundingClientRect()
+      inView = bounds.top < win.innerHeight && bounds.bottom > 0
+      sync()
+    } else {
+      void photo.decode().catch(() => {}).then(() => {
+        if (options.signal.aborted) return
+        frame = win.requestAnimationFrame(() => {
+          frame = win.requestAnimationFrame(() => { painted = true; sync() })
+        })
       })
-    })
+    }
     return () => {
       controller.abort()
       win.cancelAnimationFrame(frame)
@@ -123,12 +138,19 @@ export function HomeFilm({ source, poster, manualOnly, stopped, playbackRef, onP
         notify.current?.(false)
       }
     }
-  }, [manualOnly, source, stopped])
+  }, [manualOnly, source, start, stoppedRef])
+
+  function activate() {
+    if (start === 'idle') {
+      stoppedRef.current = false
+      setStart('manual')
+    } else toggle.current?.()
+  }
 
   return <>
-    <video ref={movie} aria-hidden="true" className="home-film" data-playing={playing} muted playsInline
-      preload="none" poster={poster} disablePictureInPicture />
-    {!failed && <button type="button" className="home-video-button" ref={playbackRef} onClick={() => toggle.current?.()}
+    {start !== 'idle' && <video ref={movie} aria-hidden="true" className="home-film" data-playing={playing} muted playsInline
+      preload="none" disablePictureInPicture />}
+    {!failed && <button type="button" className="home-video-button" ref={playbackRef} onClick={activate}
       aria-label={playing ? i18n.t('Pause video') : i18n.t('Play video')}>
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
         {playing ? <><rect x="4" y="2" width="5" height="20" rx="2" /><rect x="15" y="2" width="5" height="20" rx="2" /></>

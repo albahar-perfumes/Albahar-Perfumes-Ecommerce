@@ -80,7 +80,7 @@ function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaying
   const { title, cta, alt } = campaign[locale]
   const [stage, setStage] = useState<HTMLElement | null>(null)
   const [phone, setPhone] = useState<boolean>()
-  const stopped = useRef(false)
+  const stoppedRef = useRef(false)
   useLayoutEffect(() => {
     // A portal into the editor's iframe has a different viewport from its host.
     const media = stage?.ownerDocument.defaultView?.matchMedia('(max-width: 660px)')
@@ -115,7 +115,7 @@ function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaying
       <HeroAction key={`${destination.type}:${'id' in destination ? destination.id : ''}`} destination={destination} locale={locale} cta={cta} original={house} initialTarget={initialTarget} />
     </div>
     {canPlay && phone !== undefined && crop.video && <HomeFilm key={`${phone}:${crop.video}:${poster}`}
-      source={crop.video} poster={poster} manualOnly={phone || !!preview} stopped={stopped}
+      source={crop.video} manualOnly={phone || !!preview} stoppedRef={stoppedRef}
       playbackRef={playbackRef} onPlayingChange={onPlayingChange} />}
   </section>
 }
