@@ -4,11 +4,14 @@ import { loginApi, signupApi, logoutApi } from '../lib/api'
 import { getTokenFromStorage } from '../lib/api/core'
 import type { User } from '../lib/types'
 
+// A preview sign-in is shared with other tabs, but it does not claim guest favourites.
+type SessionUser = User & { previewLogin?: true }
+
 interface AuthContextValue {
-  user: User | null
+  user: SessionUser | null
   token: string | null
   requestedLogout: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, previewLogin?: boolean) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
   updateUser: (u: User) => void
@@ -17,14 +20,14 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useLocalStorage<User | null>('user', null, true)
+  const [user, setUser] = useLocalStorage<SessionUser | null>('user', null, true)
   const [token, setToken] = useLocalStorage<string | null>('token', null)
   const [requestedLogout, setRequestedLogout] = useState(false)
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, previewLogin = false) => {
     const { user: u, token: t } = await loginApi(email, password)
     setRequestedLogout(false)
-    setUser(u)
+    setUser(previewLogin ? { ...u, previewLogin: true } : u)
     setToken(t)
   }, [setUser, setToken])
 
@@ -48,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   const updateUser = useCallback((u: User) => {
-    setUser(u)
+    setUser(previous => previous?.previewLogin && previous.id === u.id ? { ...u, previewLogin: true } : u)
   }, [setUser])
 
   useEffect(() => {

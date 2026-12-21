@@ -14,22 +14,32 @@ interface Wishlist {
 const WishlistContext = createContext<Wishlist | null>(null)
 const empty: number[] = []
 
-async function syncWishlist(token: string, signal: AbortSignal, pending: number[]) {
+async function syncWishlist(token: string, signal: AbortSignal) {
   const headers = { Authorization: `Bearer ${token}` }
-  if (!pending.length) return fetchApi<number[]>('/wishlist', { headers }, signal)
+  // Another tab can finish a merge before its storage change reaches this tab.
+  let ids = await fetchApi<number[]>('/wishlist', { headers }, signal)
+  if (!Array.isArray(ids)) throw new Error('Invalid wishlist response')
+  const saved = new Set(ids)
+  const guest = guestWishlist.latest()
+  const pending = guest.filter(id => !saved.has(id))
   // Oldest batch first. A failed response leaves the full guest list for a safe retry.
-  let ids: number[] = []
   for (let end = pending.length; end > 0; end -= 100) {
+    if (signal.aborted || getTokenFromStorage() !== token) return
     const product_ids = pending.slice(Math.max(0, end - 100), end)
     ids = await fetchApi<number[]>('/wishlist/merge', { method: 'POST', headers, body: JSON.stringify({ product_ids }) }, signal)
     if (!Array.isArray(ids)) throw new Error('Invalid wishlist response')
+  }
+  if (signal.aborted || getTokenFromStorage() !== token) return
+  if (guest.length) {
+    const merged = new Set(guest)
+    guestWishlist.set(guestWishlist.latest().filter(id => !merged.has(id)))
   }
   return ids
 }
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const { user, token } = useAuth()
-  const session = user && token
+  const session = user && !user.previewLogin ? token : null
   const guest = useSyncExternalStore(guestWishlist.subscribe, guestWishlist.get)
   const [account, setAccount] = useState<{ session: string; ids: number[]; error: boolean } | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -41,16 +51,17 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session) return
     const ac = new AbortController()
-    const pending = guestWishlist.get()
     const current = () => !ac.signal.aborted && getTokenFromStorage() === session
-    syncWishlist(session, ac.signal, pending).then(ids => {
+    const load = async () => {
       if (!current()) return
-      if (pending.length) {
-        const merged = new Set(pending)
-        guestWishlist.set(guestWishlist.get().filter(id => !merged.has(id)))
-      }
-      setAccount({ session, ids, error: false })
-    }).catch(() => { if (current()) setAccount({ session, ids: [], error: true }) })
+      const ids = await syncWishlist(session, ac.signal)
+      if (ids && current()) setAccount({ session, ids, error: false })
+    }
+    // Other shop tabs also see sign-in. Only one should submit the guest list.
+    const synced = navigator.locks
+      ? navigator.locks.request('guest-wishlist-merge', { signal: ac.signal }, load)
+      : Promise.resolve().then(load)
+    synced.catch(() => { if (current()) setAccount({ session, ids: [], error: true }) })
     return () => { ac.abort(); write.current?.abort(); write.current = null }
   }, [session, refresh])
 

@@ -55,6 +55,33 @@ test('a guest can save a product and retry a failed account merge without losing
   expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[]')
 })
 
+test('two open shop tabs merge the guest list once when a shopper signs in', async ({ page, context }) => {
+  test.slow()
+  const merges: unknown[] = []
+  const shopper = { id: 7, role: 'customer', name_en: 'Shopper' }
+  await context.route('**/api/auth/login', route => route.fulfill({ json: { ok: true, data: { user: shopper, token: 'shopper' } } }))
+  await context.route('**/api/wishlist/merge', route => {
+    merges.push(route.request().postDataJSON())
+    return route.fulfill({ json: { ok: true, data: [1] } })
+  })
+  await context.route('**/api/wishlist', route => route.fulfill({ json: { ok: true, data: merges.length ? [1] : [] } }))
+  await page.goto('/products')
+  await page.getByRole('button', { name: 'Save Rosewood', exact: true }).click()
+  const login = await context.newPage()
+  await login.goto('/login?lang=en&redirect=/products%3Fsaved%3D1')
+  await login.getByLabel('Email', { exact: true }).fill('shopper@example.test')
+  await login.getByLabel('Password', { exact: true }).fill('synthetic-test')
+  await login.getByRole('button', { name: 'Login', exact: true }).press('Enter')
+  await expect(login.getByRole('heading', { name: 'Rosewood' })).toBeVisible()
+  await page.bringToFront()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Shopper' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Save Rosewood', exact: true })).toHaveAttribute('aria-disabled', 'false')
+  expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[]')
+  expect(merges).toEqual([{ product_ids: [1] }])
+})
+
 test('a size match opens at its sale price and Back restores the search result after changing sizes', async ({ page }) => {
   await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 1,
     data: [{ ...rosewood, price: 11, list_price: 12, variant_id: 12, variant_name_en: '30 ml', variant_name_ar: '٣٠ مل' }] } }))

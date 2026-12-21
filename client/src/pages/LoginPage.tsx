@@ -27,7 +27,7 @@ export function LoginPage({ staffPreview = false }: { staffPreview?: boolean }) 
     if (!email.includes('@')) { setError(i18n.t('Please enter a valid email address')); return }
     setLoading(true)
     try {
-      await login(email, password)
+      await login(email, password, staffPreview)
       if (!staffPreview) navigate(redirect)
     } catch (err) {
       setError(err instanceof Error ? err.message : i18n.t('Login failed'))

@@ -16,17 +16,20 @@ class Homepage {
   }
 }
 
-test('a signed-out preview keeps its private destination and the guest list through staff login', async ({ page, baseURL }) => {
+test('a signed-out preview keeps its private destination and the guest list through staff login', async ({ page, context, baseURL }) => {
+  test.slow()
   const unexpected: string[] = []
-  await page.addInitScript(() => {
+  await context.addInitScript(() => {
     localStorage.setItem('locale', 'en')
     localStorage.setItem('cookie-consent:v1', 'accepted')
-    localStorage.setItem('wishlist', '[20]')
+    if (!localStorage.getItem('wishlist')) localStorage.setItem('wishlist', '[20]')
   })
-  await page.route('**/*', route => {
+  await context.route('**/*', route => {
     const req = route.request()
     const url = new URL(req.url())
-    if (url.origin !== baseURL || url.pathname.startsWith('/api/wishlist') || url.search.includes('private-link')) {
+    const leaked = req.url().includes('private-link') || req.headers().referer?.includes('private-link')
+    if (url.origin !== baseURL && req.frame().page() !== page && !leaked) return route.abort()
+    if (url.origin !== baseURL || url.pathname.startsWith('/api/wishlist') || leaked) {
       unexpected.push(url.hostname + url.pathname)
       return route.abort()
     }
@@ -40,11 +43,19 @@ test('a signed-out preview keeps its private destination and the guest list thro
     if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
     return route.continue()
   })
+  const shop = await context.newPage()
+  await shop.goto('/cart')
+  await expect(shop.getByRole('banner')).toBeVisible()
   await page.goto('/admin/homepage#preview=private-link')
   await page.getByLabel('Email', { exact: true }).fill('editor@example.test')
   await page.getByLabel('Password', { exact: true }).fill('synthetic-test')
   await page.getByRole('button', { name: 'Login', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText('Preview unavailable. Ask an editor for a new link.')
+  await shop.bringToFront()
+  await shop.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(shop.getByRole('link', { name: 'Admin', exact: true })).toBeVisible()
+  await shop.reload()
+  await expect(shop.getByRole('banner')).toBeVisible()
   expect(unexpected).toEqual([])
   expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[20]')
 })

@@ -69,7 +69,7 @@
   .home-gift-info:dir(rtl) { grid-column: 1; grid-row: 1; }
 }
 /* Skip offscreen text layout until the shopper approaches the lower sections. */
-.home-more > section:not(:first-child) { content-visibility: auto; contain-intrinsic-block-size: auto 480px; }
+.home-more > section { content-visibility: auto; contain-intrinsic-block-size: auto 480px; }
 .home-oils, .home-gift { content-visibility: auto; contain-intrinsic-block-size: auto 720px; }
 .home-more .rounded-md, .home-more .rounded-lg { border-radius: 0; }
 .home-more h2 { margin-bottom: clamp(24px, 3vw, 52px); }
