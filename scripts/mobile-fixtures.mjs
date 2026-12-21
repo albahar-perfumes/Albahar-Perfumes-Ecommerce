@@ -35,6 +35,8 @@ app.use((_req, res, next) => {
   next()
 })
 app.use(server('compression')())
+// This same-origin neutral page keeps the first application load cold in Lighthouse.
+app.get('/lab-blank.html', (_req, res) => res.type('html').send('<!doctype html><link rel="icon" href="data:,">'))
 app.use('/api', async (req, res) => {
   if (!Object.hasOwn(fixtures, req.path)) return res.status(404).json({ ok: false, error: 'Missing mobile lab fixture' })
   let data = fixtures[req.path]
@@ -46,7 +48,7 @@ app.use('/api', async (req, res) => {
   await delay(300)
   res.json({ ok: true, data, total: Array.isArray(data) ? data.length : undefined })
 })
-app.use('/fonts', async (_req, _res, next) => { await delay(150); next() })
+app.use(['/fonts', '/g1/fonts'], async (_req, _res, next) => { await delay(150); next() })
 app.get('/imgs/:name.webp', async (req, res) => {
   if (!/^[\w-]+$/.test(req.params.name)) return res.sendStatus(404)
   const file = ['webp', 'jpg', 'png'].map(ext => resolve('data/imgs', `${req.params.name}.${ext}`)).find(existsSync)
