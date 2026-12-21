@@ -33,6 +33,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await logoutApi().catch(() => { console.warn('logout: server unreachable, session cleared locally') })
+    // A caller can load a new document before useLocalStorage's effects run.
+    try {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    } catch { /* Storage is optional. Still clear the session in memory. */ }
     setUser(null)
     setToken(null)
   }, [setUser, setToken])

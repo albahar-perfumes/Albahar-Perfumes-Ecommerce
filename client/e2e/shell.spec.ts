@@ -40,10 +40,11 @@ test('only the homepage starts under the masthead and its menu follows the live 
   await store.drawer.getByRole('link', { name: 'Test oils' }).click()
   await expect(page).toHaveURL(/\/products\?category_slug=test-oils$/)
   await expect(store.drawer).toBeHidden()
-  await expect.poll(async () => {
-    const header = (await store.header.boundingBox())!
-    return (await main.boundingBox())!.y - (header.y + header.height)
-  }).toBeGreaterThanOrEqual(0)
+  await expect.poll(() => page.evaluate(() => {
+    const header = document.querySelector('header')
+    const content = document.getElementById('main-content')
+    return !!header && !!content && content.getBoundingClientRect().top >= header.getBoundingClientRect().bottom
+  })).toBe(true)
   await store.menu.click()
   await expect(store.drawer.getByRole('link', { name: 'Test oils' })).toHaveAttribute('aria-current', 'page')
   await page.keyboard.press('Escape')
@@ -98,6 +99,7 @@ test('staff enter and leave admin in separate documents', async ({ page }) => {
 })
 
 test('cancelling logout keeps staff signed in and confirming it clears the session before the shop loads', async ({ page }) => {
+  test.slow() // Sign-out and reload both fetch a new document.
   const store = new Storefront(page)
   await page.addInitScript(() => {
     if (location.pathname !== '/admin') return
@@ -110,6 +112,45 @@ test('cancelling logout keeps staff signed in and confirming it clears the sessi
   await store.drawer.getByRole('button', { name: 'Cancel' }).click()
   await store.menu.click()
   await store.drawer.getByRole('button', { name: 'Logout' }).click()
+  await store.drawer.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await store.menu.click({ timeout: 20000 })
+  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await page.reload()
+  await store.menu.click()
+  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+})
+
+test('signing out also signs out a second open shop tab', async ({ page, context }) => {
+  test.slow()
+  const store = new Storefront(page)
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 41, role: 'customer', name_en: 'Shopper' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.goto('/')
+  await store.menu.click()
+  const other = new Storefront(await context.newPage())
+  await other.page.goto('/')
+  await other.menu.click()
+  await expect(other.drawer.getByRole('link', { name: 'Shopper' })).toHaveAttribute('href', '/profile')
+  await store.drawer.getByRole('button', { name: 'Logout' }).click()
+  await store.drawer.getByRole('button', { name: 'Confirm' }).click()
+  await expect(other.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await other.page.close()
+})
+
+test('sign-out still clears the open shop if the browser denies storage', async ({ page }) => {
+  const store = new Storefront(page)
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 41, role: 'customer', name_en: 'Shopper' }))
+  })
+  await page.goto('/cart')
+  await store.menu.click()
+  await store.drawer.getByRole('button', { name: 'Logout' }).click()
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Storage disabled', 'SecurityError') } })
+  })
   await store.drawer.getByRole('button', { name: 'Confirm' }).click()
   await expect(page).toHaveURL(/\/$/)
   await store.menu.click()

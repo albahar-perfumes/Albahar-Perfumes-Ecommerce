@@ -157,7 +157,7 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
       onCancel={() => setConfirmLogout(false)} onConfirm={async () => {
         setConfirmLogout(false)
         await logout()
-        if (onAdminPage) window.location.href = '/'
+        if (onAdminPage) window.location.replace('/')
         else navigate('/')
       }} />}
   </>
