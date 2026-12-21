@@ -64,7 +64,9 @@ export function homepageWithPoster(html: string) {
   const desktop = desk.poster?.url ?? '/g1/horizon.webp'
   // Keep staff copy out of HTML markup, including closing tags and replacement patterns.
   const snapshot = JSON.stringify(current).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
-  return html.replace('<div id="root"></div>', () => `<div id="root">
+  const preloads = `<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="${phone}">
+    <link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="${desktop}">`
+  return html.replace('<!--published-poster-->', preloads).replace('<div id="root"></div>', () => `<div id="root">
     <div class="home-hero" data-house="${!desk.poster}" aria-hidden="true"
       style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100}">
       <div class="home-scene"><picture>
