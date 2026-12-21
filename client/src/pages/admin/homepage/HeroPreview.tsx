@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLingui } from '@lingui/react'
 import { HomeHeroView } from '../../../components/HomeHeroView'
+import type { PlaybackState } from '../../../components/HomeFilm'
 import { HomeDepartments } from '../../../components/HomeDepartments'
 import { useAdminFetch } from '../../../hooks/useAdminFetch'
 import { readHomepagePreview, type HomeHero } from '../../../lib/api/homepage'
@@ -74,7 +75,8 @@ export function HeroPreview({ hero, language, screen, select, live, compare, tog
 }) {
   const { i18n } = useLingui()
   const [playback, setPlayback] = useState<HTMLButtonElement | null>(null)
-  const [playing, setPlaying] = useState(false)
+  const [state, setState] = useState<PlaybackState>('paused')
+  const canPause = state === 'starting' || state === 'playing'
   const phone = screen === 'mobile'
   const film = hero.kind === 'video' && ((phone && hero.mobile) || hero.desk).video
   const text = hero[language]
@@ -87,13 +89,16 @@ export function HeroPreview({ hero, language, screen, select, live, compare, tog
     <Device phone={phone} language={language}>
       <div className="he-mark"><img src="/g1/crest.png" width="40" height="56" alt="" />
         {language === 'ar' ? 'البحر للعطور' : 'Al Bahar Perfumes'}</div>
-      <HomeHeroView hero={hero} locale={language} preview playbackRef={setPlayback} onPlayingChange={setPlaying} />
+      <HomeHeroView hero={hero} locale={language} preview playbackRef={setPlayback} onPlaybackChange={setState} />
       <PreviewDepartments language={language} />
     </Device>
     <div className="he-note">
       <p><bdi dir="ltr">{phone ? '390 × 844' : '1440 × 900'}</bdi> · {language === 'ar' ? 'العربية' : 'English'} · {film ? i18n.t('Silent video') : i18n.t('Still photo')}</p>
-      {film && playback && <button type="button" className="he-text" onClick={() => playback.click()}>{playing ? i18n.t('Pause') : i18n.t('Play preview')}</button>}
+      {film && playback && <button type="button" className="he-text" onClick={() => playback.click()}>
+        {state === 'failed' ? i18n.t('Retry') : canPause ? i18n.t('Pause') : i18n.t('Play preview')}
+      </button>}
       <button type="button" className="he-text" disabled={!compare} onClick={toggle}>{live ? i18n.t('Show draft') : i18n.t('Show published')}</button>
     </div>
+    {film && state === 'failed' && <p role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
   </section>
 }

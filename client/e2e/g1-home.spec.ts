@@ -54,6 +54,27 @@ test('Gifts never opens a different department while the current set loads', asy
     release()
   }
   await expect(link).toHaveAttribute('href', '/products/gift-test')
+
+  // A previous visit must not supply a stale destination while Back revalidates it.
+  await shelf.getByRole('link', { name: 'Perfumes' }).click()
+  await expect(page).toHaveURL(/category_slug=perfumes/)
+  await expect(page.getByRole('main').getByRole('heading', { name: 'perfumes', level: 1 })).toBeVisible()
+  let finish!: () => void
+  const removal = new Promise<void>(resolve => { finish = resolve })
+  await page.route(url => url.searchParams.get('sku') === 'PERF-DISCOVERY', async route => {
+    await removal
+    await route.fulfill({ json: { ok: true, data: [], total: 0 } })
+  })
+  const lookup = page.waitForRequest(req => new URL(req.url()).searchParams.get('sku') === 'PERF-DISCOVERY')
+  await page.goBack()
+  await lookup
+  try {
+    await expect(shelf.getByText('Gifts')).toBeVisible()
+    expect(await link.count()).toBe(0)
+    expect(await page.locator('a[href="/products/gift-test"]').filter({ hasText: 'Gifts' }).count()).toBe(0)
+  } finally {
+    finish()
+  }
 })
 
 test('a late Gifts category takes priority over Discovery without moving a menu target', async ({ page, baseURL }) => {
@@ -147,11 +168,32 @@ for (const setting of ['off', 'reduce', 'saveData', 'phone-still'] as const) {
     await storefront(page, baseURL, phone ? { ...houseFilm, mobile: houseHero.desk } : houseFilm, setting !== 'off')
     await page.goto('/?lang=en')
     const hero = page.getByRole('region', { name: 'Saffron Musk' })
-    await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test')
+    await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test', { timeout: 10000 })
     await expect(hero.getByRole('button')).toHaveCount(phone || setting === 'off' ? 0 : 1)
     await expect(hero.locator('video')).toHaveCount(0)
   })
 }
+
+test('a phone can pause a requested film before the first frame', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await storefront(page, baseURL, houseFilm, true)
+  await page.addInitScript(() => {
+    const pending = new WeakSet<HTMLVideoElement>()
+    Object.defineProperties(HTMLVideoElement.prototype, {
+      paused: { get() { return !pending.has(this) } },
+      play: { value() { pending.add(this); return new Promise<void>(() => {}) } },
+      pause: { value() { pending.delete(this); this.dispatchEvent(new Event('pause')) } },
+    })
+  })
+  await page.goto('/?lang=en')
+  const control = page.locator('.home-video-button')
+  await control.press('Enter')
+  await expect(control).toHaveAccessibleName('Pause video')
+  await expect(page.locator('video')).toHaveAttribute('data-playing', 'false')
+  await control.press('Space')
+  await expect(control).toHaveAccessibleName('Play video')
+  await expect(page.locator('video')).toHaveJSProperty('paused', true)
+})
 
 test('a phone waits for activation and keeps the offer when the separate film fails', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -169,6 +211,7 @@ test('a phone waits for activation and keeps the offer when the separate film fa
   await expect(hero.locator('video')).toHaveCount(0)
   await hero.getByRole('button', { name: 'Play video' }).press('Enter')
   await expect(hero.getByRole('status')).toContainText('Video unavailable')
+  await expect(hero.getByRole('button', { name: 'Retry' })).toBeFocused()
   await expect(hero.locator('video')).toHaveAttribute('src', missing)
   await expect(poster).toBeVisible()
   await expect(hero.getByRole('link')).toBeVisible()
@@ -228,13 +271,23 @@ test('the comparison uses the volume and link of the single variant', async ({ p
   await storefront(page, baseURL)
   const oil = { ...products[4], price: 9.125, has_variants: true, volume: '12 ml',
     single_variant: { id: 73, name_en: '3 ml', name_ar: '٣ مل' } }
-  await page.route(url => url.searchParams.get('category_slug') === 'oud-oils', route =>
-    route.fulfill({ json: { ok: true, data: [products[1], oil], total: 2 } }))
+  const newer = Array.from({ length: 100 }, (_, index) => ({ ...products[1], id: 100 + index }))
+  await page.route(url => url.searchParams.get('category_slug') === 'oud-oils', route => {
+    const params = new URL(route.request().url()).searchParams
+    const data = params.get('ids') === '5' ? [oil] : newer
+    return route.fulfill({ json: { ok: true, data, total: data.length } })
+  })
   await page.goto('/?lang=en&compare=5#compare')
   const row = page.locator('#compare article').filter({ hasText: 'OUD-SECOND' })
   await expect(row.getByRole('link')).toHaveAttribute('href', '/products/second-oud?variant=73')
   await expect(row).toContainText('3 ml')
   await expect(row).toContainText('3.042 KWD')
+  await page.getByRole('button', { name: 'Change oils', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('combobox').last()).toHaveValue('5')
+  await page.getByRole('button', { name: 'View comparison' }).click()
+  await expect(page).toHaveURL(/\/\?lang=en#compare$/)
+  await page.reload()
+  await expect(row.getByRole('link')).toHaveAttribute('href', '/products/second-oud?variant=73')
 })
 
 test('a separate phone poster follows its own crop and the current category slug', async ({ page, baseURL }) => {

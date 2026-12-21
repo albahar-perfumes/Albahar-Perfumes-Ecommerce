@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
-import { useLocalStorage } from '../hooks/useLocalStorage'
 import { lineFils } from '../lib/pricing'
 import { shopImages } from '../lib/shopImages'
 import { productUrl } from '../lib/shopNavigation'
@@ -30,11 +29,10 @@ function selectOils(groups: Oil[][], saved: number[], requested: number) {
   return selected
 }
 
-export function HomeOils({ groups }: { groups: Product[][] }) {
+export function HomeOils({ groups, saved, setSaved }: { groups: Product[][]; saved: number[]; setSaved: (ids: number[]) => void }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const location = useLocation()
-  const [saved, setSaved] = useLocalStorage<number[]>('home-oils', [])
   const [editing, setEditing] = useState<{ draft: Oil[]; index: number | null }>()
   const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)

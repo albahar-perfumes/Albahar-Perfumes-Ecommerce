@@ -772,6 +772,7 @@ msgid "Delivery estimate"
 msgstr "موعد التوصيل المتوقع"
 
 #. js-lingui-explicit-id
+#: src/components/HomeFilm.tsx
 #: src/components/Price.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminHomepage.tsx
@@ -779,6 +780,7 @@ msgstr "موعد التوصيل المتوقع"
 #: src/pages/admin/AdminSettings.tsx
 #: src/pages/admin/homepage/CampaignCopy.tsx
 #: src/pages/admin/homepage/CampaignMedia.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
@@ -4250,6 +4252,7 @@ msgstr "تشغيل الفيديو"
 
 #. js-lingui-explicit-id
 #: src/components/HomeFilm.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
 msgid "Video unavailable. Showing the photo."
 msgstr "تعذّر تشغيل الفيديو. نعرض الصورة."
 

@@ -2,6 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
+import { useLocalStorage } from '../hooks/useLocalStorage'
 import { getHomeHero, type HomeHero } from '../lib/api/homepage'
 import type { HomeOpening } from '../../../server/lib/homepage'
 import { HomeHeroView } from '../components/HomeHeroView'
@@ -26,9 +27,30 @@ function selectFeatured(featured: Product[]) {
   return featured.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 4)
 }
 
+const oilDepartments = ['oud-oils', 'musk-oils', 'flower-oils']
+
+async function loadOils(wanted: number[], signal: AbortSignal) {
+  const groups = await Promise.all(oilDepartments.map(category_slug => getProducts({ category_slug, limit: '100' }, signal)))
+  const missing = wanted.filter(id => !groups.some(group => group.some(product => product.id === id)))
+  if (!missing.length) return groups
+  // Only full departments can have a linked or saved oil beyond the first page.
+  return Promise.all(groups.map(async (products, index) => {
+    if (products.length < 100) return products
+    const extra = await getProducts({ category_slug: oilDepartments[index], ids: missing.join(','), limit: String(missing.length) }, signal)
+    return products.concat(extra.filter(item => missing.includes(item.id) && item.category_id === products[0].category_id))
+  }))
+}
+
 function Catalogue() {
   const { i18n } = useLingui()
-  const { hash } = useLocation()
+  const { hash, search } = useLocation()
+  const [saved, setSaved] = useLocalStorage<number[]>('home-oils', [])
+  // Keep the source list stable as the shopper changes rows and consumes the shortcut.
+  const [wanted] = useState(() => {
+    const ids = Array.isArray(saved) ? saved.slice(0, 3) : []
+    ids.push(Number(new URLSearchParams(search).get('compare')))
+    return [...new Set(ids.filter(id => Number.isSafeInteger(id) && id > 0))]
+  })
   const [featured, setFeatured] = useState<Product[]>()
   const { discovery: gift, giftUrl, failed: giftFailed, retry: retryGift } = useContext(GiftContext)
   const [perfumes, setPerfumes] = useState<Product[]>([])
@@ -45,13 +67,11 @@ function Catalogue() {
     getProducts({ category_slug: 'perfumes', limit: '100' }, signal).then(data => {
       if (!signal.aborted) setPerfumes(data)
     }).catch(failed)
-    Promise.all(['oud-oils', 'musk-oils', 'flower-oils'].map(category_slug =>
-      getProducts({ category_slug, limit: '100' }, signal)
-    )).then(groups => {
+    loadOils(wanted, signal).then(groups => {
       if (!signal.aborted) setOils(groups)
     }).catch(failed)
     return () => ac.abort()
-  }, [revision])
+  }, [revision, wanted])
 
   // The router looks up fragment targets before their catalogue rows exist.
   const ready = !!featured && oils.length > 0 && (hash !== '#discovery' || !!gift)
@@ -73,7 +93,7 @@ function Catalogue() {
       }}>{i18n.t('Retry')}</button>
     </div>}
     <HomeCollection products={featured ?? (failed ? [] : undefined)} />
-    <HomeOils groups={oils} />
+    <HomeOils groups={oils} saved={saved} setSaved={setSaved} />
     {gift && <HomeDiscovery gift={gift} perfumes={perfumes} />}
   </>
 }

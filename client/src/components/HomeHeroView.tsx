@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Link } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useSettings } from '../contexts/SettingsContext'
-import { HomeFilm } from './HomeFilm'
+import { HomeFilm, type PlaybackState } from './HomeFilm'
 import { houseHero, type HomeHero, type HeroDestination, type HeroTarget } from '../../../server/lib/homepage'
 import { getCategories, getProduct, getProducts } from '../lib/api/products'
 import { HomeArrow, HomeLabels, HomeOffer } from './HomeOffer'
@@ -14,7 +14,7 @@ interface HeroProps {
   preview?: boolean
   initialTarget?: HeroTarget | null
   playbackRef?: Ref<HTMLButtonElement>
-  onPlayingChange?: (playing: boolean) => void
+  onPlaybackChange?: (state: PlaybackState) => void
 }
 
 async function resolveTarget(type: HeroDestination['type'], id: number, signal: AbortSignal): Promise<HeroTarget | null> {
@@ -74,7 +74,7 @@ export function HomeHeroView(props: HeroProps) {
   return <HomeLabels locale={props.preview ? props.locale : undefined}><Campaign {...props} /></HomeLabels>
 }
 
-function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlayingChange }: HeroProps) {
+function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaybackChange }: HeroProps) {
   const { settings } = useSettings()
   const campaign = hero ?? houseHero
   const { title, cta, alt } = campaign[locale]
@@ -116,6 +116,6 @@ function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaying
     </div>
     {canPlay && phone !== undefined && crop.video && <HomeFilm key={`${phone}:${crop.video}:${poster}`}
       source={crop.video} manualOnly={phone || !!preview} stoppedRef={stoppedRef}
-      playbackRef={playbackRef} onPlayingChange={onPlayingChange} />}
+      playbackRef={playbackRef} onPlaybackChange={onPlaybackChange} />}
   </section>
 }

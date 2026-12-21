@@ -22,6 +22,13 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   const [categories, setCategories] = useState<Category[]>()
   const [requested, setRequested] = useState(false)
   const [discovery, setDiscovery] = useState<Product>()
+  const [previousShelf, setPreviousShelf] = useState(showShelf)
+  // The layout survives Back. A previous visit's fallback may have been withdrawn.
+  if (previousShelf !== showShelf) {
+    setPreviousShelf(showShelf)
+    setDiscovery(undefined)
+    setRequested(false)
+  }
   const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
   const footer = useRef<HTMLElement>(null)
@@ -53,7 +60,7 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
       if (!controller.signal.aborted) setDiscovery(items.find(item => item.sku === 'PERF-DISCOVERY' && item.slug))
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [enabled, needDiscovery, revision])
+  }, [enabled, needDiscovery, showShelf, revision])
 
   const departments = (categories ?? []).filter(c => c.slug !== 'services').map(category => ({
     to: `/products?${new URLSearchParams({ category_slug: category.slug })}`,

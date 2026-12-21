@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { HomeHero, HomepageEditor } from '../../server/lib/homepage'
+import { houseFilm, type HomeHero, type HomepageEditor } from '../../server/lib/homepage'
 
 class Homepage {
   constructor(private page: Page) {}
@@ -58,6 +58,27 @@ test('a signed-out preview keeps its private destination and the guest list thro
   await expect(shop.getByRole('banner')).toBeVisible()
   expect(unexpected).toEqual([])
   expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[20]')
+})
+
+test('a failed film keeps the editor retry focused and reports the error outside the preview frame', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
+    localStorage.setItem('token', JSON.stringify('fixture-staff'))
+  })
+  const crop = { ...houseFilm.desk, video: '/api/homepage/media/00000000-0000-4000-8000-000000000000.mp4' }
+  const draft = { ...houseFilm, desk: crop, mobile: null }
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (url.pathname === crop.video) return route.fulfill({ status: 404 })
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft } : []
+    return route.fulfill({ json: { ok: true, data, total: 0 } })
+  })
+  await page.goto('/admin/homepage?lang=en')
+  await page.getByRole('button', { name: 'Play preview' }).press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Video unavailable' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeFocused()
 })
 
 test('editors can preview a saved draft privately and publish both languages together', async ({ browser, page, context, baseURL }) => {

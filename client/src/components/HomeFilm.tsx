@@ -1,30 +1,32 @@
 import { useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
 import { useLingui } from '@lingui/react'
 
+export type PlaybackState = 'paused' | 'starting' | 'playing' | 'failed'
+
 interface FilmProps {
   source: string
   manualOnly: boolean
   stoppedRef: RefObject<boolean>
   playbackRef?: Ref<HTMLButtonElement>
-  onPlayingChange?: (playing: boolean) => void
+  onPlaybackChange?: (state: PlaybackState) => void
 }
 
 type Network = EventTarget & { saveData?: boolean }
 
-export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayingChange }: FilmProps) {
+export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlaybackChange }: FilmProps) {
   const { i18n } = useLingui()
   const movie = useRef<HTMLVideoElement>(null)
-  const toggle = useRef<() => void>(null)
-  const notify = useRef(onPlayingChange)
-  const [playing, setPlaying] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const toggle = useRef<(pause: boolean) => void>(null)
+  const notify = useRef(onPlaybackChange)
+  const [state, setState] = useState<PlaybackState>('paused')
+  const canPause = state === 'starting' || state === 'playing'
   // Keep the picture and a single Play button until a manual viewer asks for a film.
   const [start, setStart] = useState(() => {
     const network = (navigator as Navigator & { connection?: Network }).connection
     return manualOnly || window.matchMedia('(pointer: coarse), (prefers-reduced-motion: reduce)').matches || network?.saveData
       ? 'idle' : 'auto'
   })
-  useLayoutEffect(() => { notify.current = onPlayingChange }, [onPlayingChange])
+  useLayoutEffect(() => { notify.current = onPlaybackChange }, [onPlaybackChange])
 
   useLayoutEffect(() => {
     if (start === 'idle') return
@@ -46,9 +48,9 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayin
     let attempt = 0
     let frame = 0
 
-    const report = (active: boolean) => {
-      setPlaying(active)
-      notify.current?.(active)
+    const report = (next: PlaybackState) => {
+      setState(next)
+      notify.current?.(next)
     }
     const allowed = () => {
       const modal = 'dialog[open], [aria-modal="true"]:not([hidden],[aria-hidden="true"])'
@@ -58,42 +60,50 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayin
       return painted && doc.readyState === 'complete' && !manualOnly && !motion.matches && !touch.matches && !network?.saveData
     }
     const failure = () => {
+      if (broken) return
       broken = true
+      attempt++
       video.pause()
-      report(false)
-      setFailed(true)
+      report('failed')
     }
     function sync() {
       if (!allowed()) {
         attempt++
         if (!video.paused) video.pause()
+        if (!broken) report('paused')
         return
       }
       if (!video.paused || video.ended) return
       // A missing src is the transfer guard. Some browsers fetch even with preload="none".
       if (!video.hasAttribute('src')) video.src = source
       const token = ++attempt
+      // Play can be pending for seconds. Pause cancels that request before the first frame.
+      report('starting')
       video.play().catch(error => {
-        if (options.signal.aborted || token !== attempt || error.name === 'AbortError') return
-        if (error.name === 'NotAllowedError') {
+        if (options.signal.aborted || token !== attempt) return
+        if (error.name === 'NotAllowedError' || error.name === 'AbortError') {
           stoppedRef.current = true
-          report(false)
+          report('paused')
         } else failure()
       })
     }
-    toggle.current = () => {
-      stoppedRef.current = !video.paused && !video.ended
-      manual = !stoppedRef.current
+    toggle.current = pause => {
+      stoppedRef.current = pause
+      manual = !pause
+      if (broken) {
+        broken = false
+        video.load()
+      }
       if (video.ended) video.currentTime = 0
       sync()
     }
     video.muted = true
     video.addEventListener('playing', () => {
-      if (allowed()) report(true)
+      if (allowed() && !video.paused) report('playing')
       else video.pause()
     }, options)
-    video.addEventListener('pause', () => { if (video.paused) report(false) }, options)
-    video.addEventListener('ended', () => { stoppedRef.current = true; report(false) }, options)
+    video.addEventListener('pause', () => { if (!broken && video.paused) report('paused') }, options)
+    video.addEventListener('ended', () => { stoppedRef.current = true; report('paused') }, options)
     video.addEventListener('error', failure, options)
     const visibility = new win.IntersectionObserver(entries => {
       const last = entries.at(-1)
@@ -135,7 +145,7 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayin
         video.pause()
         video.removeAttribute('src')
         video.load()
-        notify.current?.(false)
+        notify.current?.('paused')
       }
     }
   }, [manualOnly, source, start, stoppedRef])
@@ -144,19 +154,19 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayin
     if (start === 'idle') {
       stoppedRef.current = false
       setStart('manual')
-    } else toggle.current?.()
+    } else toggle.current?.(canPause)
   }
 
   return <>
-    {start !== 'idle' && <video ref={movie} aria-hidden="true" className="home-film" data-playing={playing} muted playsInline
+    {start !== 'idle' && <video ref={movie} aria-hidden="true" className="home-film" data-playing={state === 'playing'} muted playsInline
       preload="none" disablePictureInPicture />}
-    {!failed && <button type="button" className="home-video-button" ref={playbackRef} onClick={activate}
-      aria-label={playing ? i18n.t('Pause video') : i18n.t('Play video')}>
+    <button type="button" className="home-video-button" ref={playbackRef} onClick={activate}
+      aria-label={state === 'failed' ? i18n.t('Retry') : canPause ? i18n.t('Pause video') : i18n.t('Play video')}>
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-        {playing ? <><rect x="4" y="2" width="5" height="20" rx="2" /><rect x="15" y="2" width="5" height="20" rx="2" /></>
+        {canPause ? <><rect x="4" y="2" width="5" height="20" rx="2" /><rect x="15" y="2" width="5" height="20" rx="2" /></>
           : <path d="M4 5Q4 1 8 3L20 10Q23 12 20 14L8 21Q4 23 4 19Z" />}
       </svg>
-    </button>}
-    {failed && <p className="home-film-error" role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
+    </button>
+    {state === 'failed' && <p className="home-film-error" role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
   </>
 }
