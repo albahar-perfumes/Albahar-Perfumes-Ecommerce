@@ -20,6 +20,7 @@ import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
+import { homepage } from '../routes/homepage.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
@@ -100,6 +101,7 @@ app.use(helmet({
       connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.clarity.ms', 'https://ad.doubleclick.net', ...googleReports, ...tiktok, 'https://www.facebook.com', 'https://connect.facebook.net'],
       imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', ...googleReports, ...tiktok, 'https://www.facebook.com'],
       fontSrc: ["'self'"],
+      mediaSrc: ["'self'"],
       baseUri: ["'self'"],
       formAction: ["'self'", 'https://www.facebook.com'],
       frameAncestors: ["'none'"],
@@ -303,6 +305,7 @@ app.use('/api/addresses', addressRoutes)
 app.use('/api/reviews', reviewRoutes)
 mountAdminRoutes(app)
 app.use('/api', settings)
+app.use('/api', homepage)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)
 app.use('/api', paymentCallbackRoutes)

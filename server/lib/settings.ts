@@ -16,6 +16,7 @@ const publicSettings = z.object({
   instagram: social, facebook: social, snapchat: social, tiktok: social,
   deliveryFee: money, freeDeliveryThreshold: money.nullable(), cashOrderLimit: money,
   returnDays: z.number().int().min(1).max(3650),
+  homepageVideoEnabled: z.boolean(),
   deliveryEstimate: z.object({ ar: text, en: text }).strict(),
   announcement: announcement.refine(a => !a.enabled || (a.ar && a.en)),
 })
@@ -36,6 +37,7 @@ export function seedSettings(db: Db) {
     facebook: 'https://www.facebook.com/AlBaharPerfumes78/', snapchat: 'https://www.snapchat.com/@albaharscent',
     deliveryFee: money.safeParse(fee).data ?? 3, freeDeliveryThreshold: null, cashOrderLimit: 100, returnDays: 14,
     deliveryEstimate: { ar: 'التوصيل خلال ٢٤ ساعة', en: 'Delivery within 24 hours' },
+    homepageVideoEnabled: false,
     announcement: { enabled: false, ar: '', en: '', link: '' },
   }
   const seed = db.prepare('INSERT OR IGNORE INTO store_settings (key, value) VALUES (?, ?)')

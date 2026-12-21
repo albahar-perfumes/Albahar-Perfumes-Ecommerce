@@ -16,8 +16,9 @@ describe('store settings', () => {
     assert.equal((await save(viewer.token, { deliveryFee: 1 })).status, 403)
     const editor = await app.loginAs('staff', ['edit_store_settings'])
     assert.equal((await read()).cashOrderLimit, 100)
+    assert.equal((await read()).homepageVideoEnabled, false)
     assert.equal((await read()).returnDays, 14)
-    const changes = { deliveryFee: 1.25, whatsapp: '96555551111' }
+    const changes = { deliveryFee: 1.25, whatsapp: '96555551111', homepageVideoEnabled: true }
     assert.equal((await save(editor.token, changes)).status, 200)
     for (const bad of [{ deliveryFee: -1 }, { cashOrderLimit: '5' }, { instagram: 'javascript:void(0)' }, { internal: true }]) {
       assert.equal((await save(editor.token, bad)).status, 400)
@@ -25,7 +26,8 @@ describe('store settings', () => {
     const settings = await read()
     assert.equal(settings.deliveryFee, 1.25)
     assert.equal(settings.whatsapp, changes.whatsapp)
-    assert.deepEqual(Object.keys(settings).sort(), ['announcement', 'cashOrderLimit', 'deliveryEstimate', 'deliveryFee', 'email', 'facebook', 'freeDeliveryThreshold', 'instagram', 'phone', 'returnDays', 'snapchat', 'tiktok', 'whatsapp'])
+    assert.equal(settings.homepageVideoEnabled, true)
+    assert.deepEqual(Object.keys(settings).sort(), ['announcement', 'cashOrderLimit', 'deliveryEstimate', 'deliveryFee', 'email', 'facebook', 'freeDeliveryThreshold', 'homepageVideoEnabled', 'instagram', 'phone', 'returnDays', 'snapchat', 'tiktok', 'whatsapp'])
   })
 
   it('charges the saved fallback below the free delivery threshold after discounts', async () => {

@@ -1,0 +1,188 @@
+import { after, before, it } from 'node:test'
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+import { execFileSync } from 'node:child_process'
+import { houseFilm } from '../../lib/homepage.js'
+import { createFullTestApp, type TestApp } from './helpers.js'
+import type { HomepageEditor, HomeHero, HeroCrop } from '../../lib/homepage.js'
+
+let app: TestApp
+let author: { token: string; userId: number }, publisher: typeof author, settings: typeof author
+before(async () => {
+  app = await createFullTestApp()
+  author = await app.loginAs('staff', ['manage_pages_and_content'])
+  publisher = await app.loginAs('staff', ['manage_pages_and_content'])
+  settings = await app.loginAs('staff', ['edit_store_settings'])
+})
+after(() => app.server.close())
+
+const campaign: HomeHero = {
+  ar: { title: 'العود', cta: 'تسوق العود', alt: 'زجاجة دهن العود' },
+  en: { title: 'Oud', cta: 'Shop oud', alt: 'A bottle of oud oil' },
+  destination: { type: 'product', id: 1 }, shade: 68, kind: 'still',
+  desk: { poster: null, video: null, x: 50, y: 50 }, mobile: null,
+}
+function request(token: string, path = '', body?: object) {
+  return app.fetch(`/api/admin/homepage${path}`, {
+    headers: { Authorization: `Bearer ${token}` }, method: body ? 'POST' : 'GET',
+    body: body && JSON.stringify(body),
+  })
+}
+async function data<T>(response: Promise<Response>): Promise<T> {
+  const res = await response
+  assert.equal(res.status, 200)
+  return (await res.json() as { data: T }).data
+}
+const editor = (token = author.token) => data<HomepageEditor>(request(token))
+const live = () => data<HomeHero | null>(app.fetch('/api/homepage'))
+
+it('keeps a shared draft private until another editor publishes it, with attribution', async () => {
+  assert.equal(await live(), null)
+  assert.equal((await app.fetch('/api/admin/homepage')).status, 401)
+  assert.equal((await request(settings.token)).status, 403)
+  const { revision } = await editor()
+  const save = { revision, hero: campaign }
+  assert.equal((await request(settings.token, '/draft', save)).status, 403)
+  await data(request(author.token, '/draft', save))
+  const reopened = await editor(publisher.token)
+  assert.deepEqual(reopened.draft, campaign)
+  assert.equal(reopened.updated?.id, author.userId)
+  assert.equal(await live(), null)
+  const publish = { revision: reopened.revision, hero: campaign }
+  assert.equal((await request(settings.token, '/publish', publish)).status, 403)
+  await data(request(publisher.token, '/publish', publish))
+  const published = await editor()
+  assert.equal(published.draft, null)
+  assert.equal(published.publishedBy?.id, publisher.userId)
+  assert.ok(Date.parse(published.publishedBy!.at))
+  assert.deepEqual(await live(), campaign)
+})
+
+it('restores only the last publication as a draft, rejects stale writes and discards without going live', async () => {
+  const { revision } = await editor()
+  await data(request(author.token, '/publish', { revision, hero: campaign }))
+  const next = { ...campaign, en: { ...campaign.en, title: 'New oud' } }
+  await data(request(author.token, '/publish', { revision: revision + 1, hero: next }))
+  const restored = await data<HomepageEditor>(request(author.token, '/restore', { revision: revision + 2 }))
+  assert.deepEqual(restored.draft, campaign)
+  assert.deepEqual(await live(), next)
+  for (const path of ['/draft', '/publish', '/discard', '/restore']) {
+    const stale = { revision, ...(['/draft', '/publish'].includes(path) ? { hero: campaign } : {}) }
+    assert.equal((await request(publisher.token, path, stale)).status, 409)
+  }
+  assert.deepEqual((await editor()).draft, campaign)
+  const discarded = await data<HomepageEditor>(request(author.token, '/discard', { revision: restored.revision }))
+  assert.equal(discarded.draft, null)
+  assert.equal(discarded.updated, null)
+  assert.deepEqual(discarded.published, next)
+})
+
+it('expires a staff preview after fifteen minutes or the next save', async () => {
+  const { revision } = await editor()
+  const saved = await data<HomepageEditor>(request(author.token, '/draft', { revision, hero: campaign }))
+  const { token } = await data<{ token: string }>(request(author.token, '/preview', { revision: saved.revision }))
+  const read = () => request(publisher.token, '/preview/read', { token })
+  assert.deepEqual(await data(read()), campaign)
+  assert.equal((await request(settings.token, '/preview/read', { token })).status, 403)
+  assert.equal((await app.fetch('/api/admin/homepage/preview/read', { method: 'POST', body: JSON.stringify({ token }) })).status, 401)
+  const now = Date.now
+  try {
+    Date.now = () => now() + 16 * 60_000
+    assert.equal((await read()).status, 410)
+  } finally { Date.now = now }
+  await data(request(author.token, '/discard', { revision: saved.revision }))
+  assert.equal((await read()).status, 410)
+})
+
+it('saves unfinished captions privately and rejects incomplete or invalid publications without changing the live page', async () => {
+  let { revision } = await editor()
+  const before = await live()
+  const incomplete = { ...campaign, en: { ...campaign.en, alt: ' ' } }
+  ;({ revision } = await data<HomepageEditor>(request(author.token, '/draft', { revision, hero: incomplete })))
+  for (const hero of [incomplete, { ...campaign, shade: 65 }, { ...campaign, destination: { type: 'category', id: 999 } },
+    { ...campaign, destination: { type: 'all', url: 'https://example.invalid' } }]) {
+    assert.equal((await request(author.token, '/publish', { revision, hero })).status, 422)
+  }
+  assert.deepEqual(await live(), before)
+  assert.equal((await editor()).revision, revision)
+})
+
+function upload(bytes: Buffer, type: string, token = author.token) {
+  const form = new FormData()
+  form.set('file', new Blob([new Uint8Array(bytes)], { type }), `media.${type.split('/')[1]}`)
+  return app.fetch('/api/admin/homepage/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
+}
+const photo = (width: number) => sharp({ create: { width, height: 320, channels: 3, background: '#fee' } }).png().toBuffer()
+
+it('checks decoded image bytes and dimensions, then exposes only media used by the current publication', async () => {
+  const bytes = await photo(480)
+  assert.equal((await upload(bytes, 'image/png', settings.token)).status, 403)
+  assert.equal((await upload(Buffer.from('not a PNG'), 'image/png')).status, 422)
+  assert.equal((await upload(bytes, 'image/jpeg')).status, 422)
+  assert.equal((await upload(await photo(239), 'image/png')).status, 422)
+  assert.equal((await upload(Buffer.alloc(8 * 1024 * 1024 + 1), 'image/png')).status, 413)
+  const desk = await data<HeroCrop>(upload(bytes, 'image/png'))
+  assert.ok(desk.poster)
+  const { width, height, url } = desk.poster
+  assert.deepEqual([width, height], [480, 320])
+  const privateMedia = () => app.fetch(url, { headers: { Cookie: `token=${publisher.token}` } })
+  assert.equal((await app.fetch(url)).status, 404)
+  const privatePhoto = await privateMedia()
+  assert.equal(privatePhoto.headers.get('content-type'), 'image/webp')
+  assert.match(privatePhoto.headers.get('cache-control')!, /no-store/)
+  const { revision } = await editor()
+  const hero = { ...campaign, desk }
+  for (const bad of [{ url: '/imgs/unknown.webp' }, { width: 250 }]) {
+    const forged: HomeHero = { ...hero, desk: { ...desk, poster: { ...desk.poster, ...bad } } }
+    assert.equal((await request(author.token, '/draft', { revision, hero: forged })).status, 422)
+  }
+  await data(request(author.token, '/draft', { revision, hero }))
+  assert.equal((await app.fetch(url)).status, 404)
+  await data(request(author.token, '/publish', { revision: revision + 1, hero }))
+  assert.equal((await app.fetch(url)).status, 200)
+  await data(request(author.token, '/publish', { revision: revision + 2, hero: campaign }))
+  assert.equal((await app.fetch(url)).status, 404)
+  assert.equal((await privateMedia()).status, 200)
+})
+
+it('allows the house clips only in the correct slots and keeps settings separate from publishing', async () => {
+  const { revision } = await editor()
+  assert.equal((await app.fetch('/api/admin/settings', {
+    method: 'PATCH', headers: { Authorization: `Bearer ${author.token}` }, body: JSON.stringify({ homepageVideoEnabled: true }),
+  })).status, 403)
+  for (const video of ['https://example.invalid/file.mp4', '/g1/saffron-phone.mp4', null]) {
+    const hero = { ...houseFilm, desk: { ...houseFilm.desk, video } }
+    assert.equal((await request(author.token, '/publish', { revision, hero })).status, 422)
+  }
+  await data(request(author.token, '/publish', { revision, hero: houseFilm }))
+  assert.deepEqual(await live(), houseFilm)
+  assert.equal((await data<{ homepageVideoEnabled: boolean }>(app.fetch('/api/settings'))).homepageVideoEnabled, false)
+})
+
+it('rejects malformed and oversized video uploads', async () => {
+  assert.equal((await upload(Buffer.from('spoofed'), 'video/mp4')).status, 422)
+  assert.equal((await upload(Buffer.alloc(40 * 1024 * 1024 + 1), 'video/webm')).status, 413)
+})
+
+it('decodes a real film, generates a poster and supports private and public byte ranges', { skip: !process.env.FFMPEG_PATH }, async () => {
+  const film = (seconds: number) => execFileSync(process.env.FFMPEG_PATH!, [
+    '-v', 'error', '-f', 'lavfi', '-i', 'color=size=480x320:rate=24', '-t', String(seconds),
+    '-c:v', 'libvpx-vp9', '-f', 'webm', 'pipe:1',
+  ])
+  assert.equal((await upload(film(0.5), 'video/webm')).status, 422)
+  const desk = await data<HeroCrop>(upload(film(2), 'video/webm'))
+  assert.ok(desk.video && desk.poster)
+  assert.equal(desk.poster.width, 480)
+  const url = desk.video
+  const bytes = (staff: boolean) => app.fetch(url, { headers: { Range: 'bytes=0-15', ...(staff ? { Cookie: `token=${author.token}` } : {}) } })
+  assert.equal((await bytes(false)).status, 404)
+  assert.equal((await bytes(true)).status, 206)
+  const { revision } = await editor()
+  const hero = { ...campaign, kind: 'video', desk, mobile: { ...desk, video: null } }
+  await data(request(publisher.token, '/publish', { revision, hero }))
+  const first = await bytes(false)
+  assert.equal(first.status, 206)
+  assert.equal(first.headers.get('content-type'), 'video/mp4')
+  assert.equal((await first.arrayBuffer()).byteLength, 16)
+  assert.equal((await app.fetch(url, { headers: { Range: 'bytes=99999999-' } })).status, 416)
+})
