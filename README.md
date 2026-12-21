@@ -447,9 +447,9 @@ For branch returns and manual refunds, send `If-Match` with the latest order his
 
 ## Homepage campaigns
 
-Staff with `manage_pages_and_content` can open `/admin/homepage`. The homepage has one shared draft. Check its author before replacing it. Review the title, button, image description and destination in Arabic and English on both screen sizes. Only staff with editing permission can open a preview link. It expires after 15 minutes or the next save.
+Staff with `manage_pages_and_content` can open `/admin/homepage`. The homepage has one shared draft. Check its author before replacing it. Review the title, button, image description and destination in Arabic and English on both screen sizes. Only staff with editing permission can open a preview link. It expires after 15 minutes or the next save. Signing in through a preview keeps guest favourites on the device, including in other open shop tabs. A regular shop sign-in merges them into the shopper's account.
 
-Publish updates both languages together. Discard removes the draft and leaves the published campaign in place. To reverse a publication, restore the previous version, check its preview and publish again. Keep the original media files. The database holds the uploaded media alongside the campaign, so include it in capacity estimates and backups.
+Publish updates both languages together. Discard removes the draft and leaves the published campaign in place. To reverse a publication, restore the previous version as a draft, check its preview and publish again. If the linked product or category has been deleted, choose a new destination before publishing. Keep the original media files. The database holds the uploaded media alongside the campaign, so include it in capacity estimates and backups.
 
 ### Video delivery
 
