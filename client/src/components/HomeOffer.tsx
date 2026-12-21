@@ -4,7 +4,7 @@ import { setupI18n } from '@lingui/core'
 import { messages as ar } from '../i18n/ar/messages'
 import { messages as en } from '../i18n/en/messages'
 import { formatKWD } from '../lib/pricing'
-import type { Product } from '../lib/types'
+import type { HeroTarget } from '../../../server/lib/homepage'
 
 // The editor can preview Arabic without changing the staff member's language.
 export function HomeLabels({ locale, children }: { locale?: 'ar' | 'en'; children: ReactNode }) {
@@ -33,7 +33,7 @@ export function HomePrice({ price }: { price: number }) {
     : <bdi dir="ltr">{formatKWD(price)}</bdi>
 }
 
-export function HomeOffer({ product, locale }: { product: Product; locale: 'ar' | 'en' }) {
+export function HomeOffer({ product, locale }: { product: NonNullable<HeroTarget['product']>; locale: 'ar' | 'en' }) {
   const { i18n } = useLingui()
   const volume = product.has_variants ? null : product.volume
   const size = volume?.match(/^((?:\d+\s*[×x]\s*)?\d+(?:\.\d+)?)\s*ml$/i)

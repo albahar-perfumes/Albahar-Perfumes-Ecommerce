@@ -61,6 +61,8 @@
   letter-spacing: -.03em;
 }
 .home-headline span { display: inline-block; }
+html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { display: none; }
+.home-opening .home-headline { overflow: hidden; max-height: 28cqh; }
 .home-hero[data-house=true] .home-caption::before {
   content: '';
   position: absolute;
@@ -219,7 +221,7 @@
   .home-primary .home-arrow { transition: translate 180ms var(--home-ease); }
   .home-primary:hover .home-arrow { translate: 3px; }
   .home-primary:dir(rtl):hover .home-arrow { translate: -3px; }
-  .home-hero:not([data-preview=true]) .home-headline span { animation: home-name 750ms var(--home-ease) backwards; }
-  .home-hero:not([data-preview=true]) .home-headline span + span { animation-delay: 60ms; }
+  .home-hero:not([data-preview=true], .home-opening) .home-headline span { animation: home-name 750ms var(--home-ease) backwards; }
+  .home-hero:not([data-preview=true], .home-opening) .home-headline span + span { animation-delay: 60ms; }
 }
 @keyframes home-name { from { opacity: .76; transform: translateY(12px); } }

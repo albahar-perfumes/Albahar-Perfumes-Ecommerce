@@ -2,6 +2,11 @@ export type HeroPhoto = { url: string; width: number; height: number }
 export type HeroCrop = { poster: HeroPhoto | null; video: string | null; x: number; y: number }
 export type HeroCaption = { title: string; cta: string; alt: string }
 export type HeroDestination = { type: 'house' } | { type: 'all' } | { type: 'product' | 'category'; id: number }
+export type HeroTarget = {
+  path: string
+  product?: { price: number; list_price?: number | null; volume: string | null; has_variants?: boolean }
+}
+export type HomeOpening = { hero: HomeHero; target: HeroTarget | null }
 export type HomeHero = {
   kind: 'still' | 'video'
   desk: HeroCrop

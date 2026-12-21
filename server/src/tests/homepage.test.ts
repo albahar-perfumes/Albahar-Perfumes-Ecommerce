@@ -78,6 +78,24 @@ it('restores only the last publication as a draft, rejects stale writes and disc
   assert.deepEqual(discarded.published, next)
 })
 
+it('serves the published action and current public offer before the client loads', async () => {
+  const { revision } = await editor()
+  const title = `Oud & $& </script><b>"'`
+  const hero = { ...campaign, en: { ...campaign.en, title } }
+  await data(request(author.token, '/publish', { revision, hero }))
+  const render = () => homepageWithPoster('<div id="root"></div>')
+  const html = render()
+  assert.match(html, /href="\/products\/test-oud"/)
+  assert.ok(!html.includes('</script><b>'))
+  assert.ok(html.includes('Oud &amp; $&amp; &lt;/script&gt;'))
+  const opening = () => JSON.parse(render().split('type="application/json">')[1].split('</script>')[0])
+  assert.equal(opening().hero.en.title, title)
+  assert.deepEqual(opening().target.product, { price: 2000, list_price: null, volume: null })
+  app.db.prepare('UPDATE product_variants SET stock = 0 WHERE id=1').run()
+  assert.equal(opening().target.product.price, 3000)
+  app.db.prepare('UPDATE product_variants SET stock = 5 WHERE id=1').run()
+})
+
 it('expires a staff preview after fifteen minutes or the next save', async () => {
   const { revision } = await editor()
   const saved = await data<HomepageEditor>(request(author.token, '/draft', { revision, hero: campaign }))

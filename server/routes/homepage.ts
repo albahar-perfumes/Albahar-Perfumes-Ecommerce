@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { houseHero, type HomeHero, type HomepageEditor } from '../lib/homepage.js'
+import { houseHero, type HomeHero, type HomepageEditor, type HeroTarget } from '../lib/homepage.js'
+import { catalog } from '../lib/pricing.js'
 import { requirePermission } from '../middleware/auth.js'
 import { signHomePreview, validHomePreview } from '../lib/token.js'
 import { mediaUrls, receiveMedia, serveMedia, validMedia } from '../lib/homepageMedia.js'
@@ -54,26 +55,55 @@ function publishedHero(page: Page) {
   return null
 }
 
+function shoppingTarget({ destination }: HomeHero): HeroTarget | null {
+  if (destination.type === 'all') return { path: '/products' }
+  if (destination.type === 'category') {
+    const slug = getDb().prepare('SELECT slug FROM categories WHERE id=?').pluck().get(destination.id)
+    return typeof slug === 'string' ? { path: `/products?category_slug=${encodeURIComponent(slug)}` } : null
+  }
+  const house = destination.type === 'house'
+  const row = getDb().prepare(`SELECT slug, current_price AS price, list_price,
+      CASE WHEN NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id=products.id) THEN volume END AS volume
+    FROM ${catalog} WHERE ${house ? 'sku' : 'id'}=?`).get(house ? 'MUSK-SAFFRON' : destination.id) as
+      { slug: string; price: number; list_price: number | null; volume: string | null } | undefined
+  if (!row?.slug) return null
+  const { slug, ...product } = row
+  return { path: `/products/${encodeURIComponent(slug)}`, product }
+}
+
+function text(value: string) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
 // Resolve these on each home request. Prerendered HTML can outlive a publication.
 export function homepageWithPoster(html: string) {
   const current = publishedHero(readPage()) ?? houseHero
+  const target = shoppingTarget(current)
   // Uploaded paths have already passed the local WebP URL schema above.
   const { desk, shade } = current
   const mobile = current.mobile ?? desk
   const phone = mobile.poster?.url ?? '/g1/portrait.webp'
   const desktop = desk.poster?.url ?? '/g1/horizon.webp'
   // Keep staff copy out of HTML markup, including closing tags and replacement patterns.
-  const snapshot = JSON.stringify(current).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
+  const snapshot = JSON.stringify({ hero: current, target }).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
   const preloads = `<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="${phone}">
     <link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="${desktop}">`
   return html.replace('<!--published-poster-->', preloads).replace('<div id="root"></div>', () => `<div id="root">
-    <div class="home-hero" data-house="${!desk.poster}" aria-hidden="true"
-      style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100}">
-      <div class="home-scene"><picture>
+    <main class="home-page">
+    <section class="home-hero home-opening" data-house="${!desk.poster}"
+      style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100};--home-tint:${(shade - 66) / 100}">
+      <div class="home-scene" aria-hidden="true"><picture>
         <source media="(max-width: 660px)" srcset="${phone}">
         <img src="${desktop}" alt="" width="4400" height="1000" fetchpriority="high">
       </picture></div>
-    </div>
+      <div class="home-caption">
+        <h1 class="home-headline"><span lang="ar">${text(current.ar.title)}</span><span lang="en">${text(current.en.title)}</span></h1>
+        <div class="home-action"><a id="opening-link" class="home-primary" href="${target?.path ?? '/products'}">
+          <span lang="ar">${text(target ? current.ar.cta : 'تصفح المنتجات')}</span><span lang="en">${text(target ? current.en.cta : 'Browse products')}</span>
+        </a></div>
+      </div>
+    </section>
+    </main>
     <script id="published-home" type="application/json">${snapshot}</script>
   </div>`)
 }

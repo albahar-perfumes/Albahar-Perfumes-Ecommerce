@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
 import { getHomeHero, type HomeHero } from '../lib/api/homepage'
+import type { HomeOpening } from '../../../server/lib/homepage'
 import { HomeHeroView } from '../components/HomeHeroView'
 import { HomeDepartments } from '../components/HomeDepartments'
 import { HomeCollection, HomeDiscovery } from '../components/HomeCollection'
@@ -80,10 +81,11 @@ export function HomePage() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   // React replaces this element on the first render. Later visits fetch the current publication.
-  const [hero, setHero] = useState<HomeHero | null | undefined>(() => {
+  const [opening] = useState(() => {
     const snapshot = document.getElementById('published-home')?.textContent
-    return snapshot ? JSON.parse(snapshot) as HomeHero : undefined
+    return snapshot ? JSON.parse(snapshot) as HomeOpening : undefined
   })
+  const [hero, setHero] = useState<HomeHero | null | undefined>(opening?.hero)
   useEffect(() => {
     if (hero !== undefined) return
     const ac = new AbortController()
@@ -96,7 +98,7 @@ export function HomePage() {
   return <div className="home-page">
     <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
       image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}${hero?.desk.poster?.url ?? '/g1/horizon.webp'}`} />
-    {hero === undefined ? <div className="home-hero" aria-busy="true" /> : <HomeHeroView hero={hero} locale={locale} />}
+    {hero === undefined ? <div className="home-hero" aria-busy="true" /> : <HomeHeroView hero={hero} locale={locale} initialTarget={opening?.target} />}
     <Catalogue />
     <div className="home-more">
       <ServicesSection />
