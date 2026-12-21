@@ -14,6 +14,51 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Saved products"
+msgstr "Saved products"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Name, note or size"
+msgstr "Name, note or size"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Could not sync saved products."
+msgstr "Could not sync saved products."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Select the heart on a fragrance to save it here."
+msgstr "Select the heart on a fragrance to save it here."
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Choose size"
+msgstr "Choose size"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Add {name} to cart"
+msgstr "Add {name} to cart"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Choose size for {name}"
+msgstr "Choose size for {name}"
+
+#. js-lingui-explicit-id
+#: src/components/shop/SaveProduct.tsx
+msgid "Retry loading saved products"
+msgstr "Retry loading saved products"
+
+#. js-lingui-explicit-id
+#: src/components/shop/SaveProduct.tsx
+msgid "Save {name}"
+msgstr "Save {name}"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -315,6 +360,12 @@ msgid "Qty"
 msgstr "Qty"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Delivery estimate"
+msgstr "Delivery estimate"
+
+#. js-lingui-explicit-id
 #: src/components/Price.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminOrders.tsx
@@ -323,6 +374,7 @@ msgstr "Qty"
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 #: src/pages/PaymentReturn.tsx
+#: src/pages/ProductsPage.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -898,15 +950,33 @@ msgid "Failed to load product"
 msgstr "Failed to load product"
 
 #. js-lingui-explicit-id
+#: src/components/PageState.tsx
+#: src/components/ReviewPopup.tsx
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/ProductPage.tsx
+#: src/pages/ProductsPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Loading..."
+msgstr "Loading..."
+
+#. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
 msgid "Product not found"
 msgstr "Product not found"
 
 #. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
 #: src/components/ProductImage.tsx
 #: src/pages/ProductPage.tsx
 msgid "Sold Out"
 msgstr "Sold Out"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Product photo {number}"
+msgstr "Product photo {number}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -948,11 +1018,6 @@ msgstr "Out of Stock"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Product photo {number}"
-msgstr "Product photo {number}"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
 msgid "Added!"
 msgstr "Added!"
 
@@ -963,6 +1028,7 @@ msgid "Add to Cart"
 msgstr "Add to Cart"
 
 #. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
 #: src/pages/ProductPage.tsx
 msgid "Added to cart"
 msgstr "Added to cart"
@@ -1004,11 +1070,6 @@ msgid "You May Also Like"
 msgstr "You May Also Like"
 
 #. js-lingui-explicit-id
-#: src/pages/ProductsPage.tsx
-msgid "Failed to load categories"
-msgstr "Failed to load categories"
-
-#. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminProducts.tsx
@@ -1022,9 +1083,35 @@ msgid "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 msgstr "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminSales.tsx
 #: src/pages/ProductsPage.tsx
-msgid "Filters"
-msgstr "Filters"
+msgid "Category"
+msgstr "Category"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
+#: src/pages/ProductsPage.tsx
+msgid "All categories"
+msgstr "All categories"
+
+#. js-lingui-explicit-id
+#: src/components/ProductSection.tsx
+#: src/pages/ProductsPage.tsx
+msgid "View All"
+msgstr "View All"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load categories"
+msgstr "Failed to load categories"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Search products..."
+msgstr "Search products..."
 
 #. js-lingui-explicit-id
 #: src/components/NominatimAreaInput.tsx
@@ -1033,34 +1120,19 @@ msgid "Search..."
 msgstr "Search..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/admin/AdminSales.tsx
 #: src/pages/ProductsPage.tsx
-msgid "Category"
-msgstr "Category"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/OrderSourceReport.tsx
-#: src/pages/ProductsPage.tsx
-msgid "All"
-msgstr "All"
+msgid "Filters"
+msgstr "Filters"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
-msgid "Availability"
-msgstr "Availability"
+msgid "Clear All"
+msgstr "Clear All"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "In Stock Only"
 msgstr "In Stock Only"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Price"
-msgstr "Price"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
@@ -1091,11 +1163,6 @@ msgstr "Price: Low to High"
 #: src/pages/ProductsPage.tsx
 msgid "Price: High to Low"
 msgstr "Price: High to Low"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductsPage.tsx
-msgid "Clear All"
-msgstr "Clear All"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -1361,16 +1428,6 @@ msgstr "Order"
 #: src/pages/ProfilePage.tsx
 msgid "Cancel this order?"
 msgstr "Cancel this order?"
-
-#. js-lingui-explicit-id
-#: src/components/PageState.tsx
-#: src/components/ReviewPopup.tsx
-#: src/pages/admin/AdminLayout.tsx
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/admin/AdminSettings.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Loading..."
-msgstr "Loading..."
 
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
@@ -2336,6 +2393,11 @@ msgstr "Description (AR)"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Price"
+msgstr "Price"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Stock"
 msgstr "Stock"
 
@@ -2383,12 +2445,6 @@ msgstr "SEO Fields (optional)"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Create Product"
 msgstr "Create Product"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Search products..."
-msgstr "Search products..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2563,11 +2619,6 @@ msgstr "Add sale"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
-msgid "All categories"
-msgstr "All categories"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSales.tsx
 msgid "Select all shown"
 msgstr "Select all shown"
 
@@ -2655,11 +2706,6 @@ msgstr "Cash order limit (KD)"
 #: src/pages/admin/AdminSettings.tsx
 msgid "Return window for sealed products (days)"
 msgstr "Return window for sealed products (days)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Delivery estimate"
-msgstr "Delivery estimate"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
@@ -3337,6 +3383,12 @@ msgid "Choose a valid date range."
 msgstr "Choose a valid date range."
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "All"
+msgstr "All"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "No campaign"
 msgstr "No campaign"
@@ -3729,11 +3781,6 @@ msgid "Accepted payment methods"
 msgstr "Accepted payment methods"
 
 #. js-lingui-explicit-id
-#: src/components/ProductSection.tsx
-msgid "View All"
-msgstr "View All"
-
-#. js-lingui-explicit-id
 #: src/components/ReturnPolicy.tsx
 msgid "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
 msgstr "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
@@ -3921,6 +3968,11 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+#~ msgid "Availability"
+#~ msgstr "Availability"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx

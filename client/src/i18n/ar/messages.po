@@ -14,6 +14,51 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Saved products"
+msgstr "المفضلة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Name, note or size"
+msgstr "اسم أو نفحة أو حجم"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Could not sync saved products."
+msgstr "تعذّرت مزامنة المفضلة."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Select the heart on a fragrance to save it here."
+msgstr "اضغط على رمز القلب بجانب العطر لحفظه هنا."
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Choose size"
+msgstr "اختر الحجم"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Add {name} to cart"
+msgstr "أضف {name} إلى السلة"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Choose size for {name}"
+msgstr "اختر حجم {name}"
+
+#. js-lingui-explicit-id
+#: src/components/shop/SaveProduct.tsx
+msgid "Retry loading saved products"
+msgstr "أعد تحميل المفضلة"
+
+#. js-lingui-explicit-id
+#: src/components/shop/SaveProduct.tsx
+msgid "Save {name}"
+msgstr "احفظ {name} في المفضلة"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -315,6 +360,12 @@ msgid "Qty"
 msgstr "الكمية"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Delivery estimate"
+msgstr "موعد التوصيل المتوقع"
+
+#. js-lingui-explicit-id
 #: src/components/Price.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminOrders.tsx
@@ -323,6 +374,7 @@ msgstr "الكمية"
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 #: src/pages/PaymentReturn.tsx
+#: src/pages/ProductsPage.tsx
 msgid "Retry"
 msgstr "إعادة المحاولة"
 
@@ -898,15 +950,33 @@ msgid "Failed to load product"
 msgstr "فشل تحميل المنتج"
 
 #. js-lingui-explicit-id
+#: src/components/PageState.tsx
+#: src/components/ReviewPopup.tsx
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/ProductPage.tsx
+#: src/pages/ProductsPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Loading..."
+msgstr "...جارٍ التحميل"
+
+#. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
 msgid "Product not found"
 msgstr "المنتج غير موجود"
 
 #. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
 #: src/components/ProductImage.tsx
 #: src/pages/ProductPage.tsx
 msgid "Sold Out"
 msgstr "نفد من المخزون"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Product photo {number}"
+msgstr "صورة المنتج {number}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -948,11 +1018,6 @@ msgstr "نفد من المخزون"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Product photo {number}"
-msgstr "صورة المنتج {number}"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
 msgid "Added!"
 msgstr "تمت الإضافة!"
 
@@ -963,6 +1028,7 @@ msgid "Add to Cart"
 msgstr "أضف إلى السلة"
 
 #. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
 #: src/pages/ProductPage.tsx
 msgid "Added to cart"
 msgstr "أضيف إلى السلة"
@@ -1004,11 +1070,6 @@ msgid "You May Also Like"
 msgstr "قد ينال إعجابك"
 
 #. js-lingui-explicit-id
-#: src/pages/ProductsPage.tsx
-msgid "Failed to load categories"
-msgstr "فشل تحميل التصنيفات"
-
-#. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminProducts.tsx
@@ -1022,9 +1083,35 @@ msgid "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 msgstr "تسوق أفضل العطور والعود والبخور وزيوت المسك في الكويت"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminSales.tsx
 #: src/pages/ProductsPage.tsx
-msgid "Filters"
-msgstr "تصفية"
+msgid "Category"
+msgstr "التصنيف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
+#: src/pages/ProductsPage.tsx
+msgid "All categories"
+msgstr "كل الفئات"
+
+#. js-lingui-explicit-id
+#: src/components/ProductSection.tsx
+#: src/pages/ProductsPage.tsx
+msgid "View All"
+msgstr "عرض الكل"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Failed to load categories"
+msgstr "فشل تحميل التصنيفات"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Search products..."
+msgstr "بحث عن منتجات..."
 
 #. js-lingui-explicit-id
 #: src/components/NominatimAreaInput.tsx
@@ -1033,34 +1120,19 @@ msgid "Search..."
 msgstr "بحث..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/admin/AdminSales.tsx
 #: src/pages/ProductsPage.tsx
-msgid "Category"
-msgstr "التصنيف"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/OrderSourceReport.tsx
-#: src/pages/ProductsPage.tsx
-msgid "All"
-msgstr "الكل"
+msgid "Filters"
+msgstr "تصفية"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
-msgid "Availability"
-msgstr "التوفر"
+msgid "Clear All"
+msgstr "مسح الكل"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "In Stock Only"
 msgstr "المتاح فقط"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Price"
-msgstr "السعر"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
@@ -1091,11 +1163,6 @@ msgstr "السعر: من الأقل إلى الأعلى"
 #: src/pages/ProductsPage.tsx
 msgid "Price: High to Low"
 msgstr "السعر: من الأعلى إلى الأقل"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductsPage.tsx
-msgid "Clear All"
-msgstr "مسح الكل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -1361,16 +1428,6 @@ msgstr "طلب"
 #: src/pages/ProfilePage.tsx
 msgid "Cancel this order?"
 msgstr "إلغاء هذا الطلب؟"
-
-#. js-lingui-explicit-id
-#: src/components/PageState.tsx
-#: src/components/ReviewPopup.tsx
-#: src/pages/admin/AdminLayout.tsx
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/admin/AdminSettings.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Loading..."
-msgstr "...جارٍ التحميل"
 
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
@@ -2336,6 +2393,11 @@ msgstr "الوصف (عربي)"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Price"
+msgstr "السعر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Stock"
 msgstr "المخزون"
 
@@ -2383,12 +2445,6 @@ msgstr "حقول SEO (اختياري)"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Create Product"
 msgstr "إنشاء منتج"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Search products..."
-msgstr "بحث عن منتجات..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2563,11 +2619,6 @@ msgstr "إضافة تخفيض"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
-msgid "All categories"
-msgstr "كل الفئات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSales.tsx
 msgid "Select all shown"
 msgstr "تحديد كل المنتجات المعروضة"
 
@@ -2655,11 +2706,6 @@ msgstr "حد الدفع النقدي بالدينار"
 #: src/pages/admin/AdminSettings.tsx
 msgid "Return window for sealed products (days)"
 msgstr "مهلة إرجاع المنتجات المغلقة بالأيام"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Delivery estimate"
-msgstr "موعد التوصيل المتوقع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
@@ -3337,6 +3383,12 @@ msgid "Choose a valid date range."
 msgstr "اختر فترة زمنية صحيحة."
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "All"
+msgstr "الكل"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "No campaign"
 msgstr "لا توجد حملة"
@@ -3729,11 +3781,6 @@ msgid "Accepted payment methods"
 msgstr "طرق الدفع المقبولة"
 
 #. js-lingui-explicit-id
-#: src/components/ProductSection.tsx
-msgid "View All"
-msgstr "عرض الكل"
-
-#. js-lingui-explicit-id
 #: src/components/ReturnPolicy.tsx
 msgid "Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store."
 msgstr "يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. يُردّ المبلغ في الفرع."
@@ -3921,6 +3968,11 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+#~ msgid "Availability"
+#~ msgstr "التوفر"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
