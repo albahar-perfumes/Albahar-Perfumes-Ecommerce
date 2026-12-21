@@ -1,126 +1,77 @@
-import { Link } from 'react-router-dom'
+import { useRef } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useLingui } from '@lingui/react'
 import { Seo } from '../components/Seo'
 import { useCart } from '../contexts/CartContext'
 import { measurePurchaseBar } from '../lib/purchaseBar'
 import { useLocale } from '../contexts/LocaleContext'
-import { useLingui } from '@lingui/react'
-import { formatKWD, cartKey } from '../lib/pricing'
+import { formatKWD, cartKey, itemPrice } from '../lib/pricing'
 import { CartPriceNotice, Price } from '../components/Price'
 import { useCartPrices } from '../hooks/useCartPrices'
-import { ProductImage } from '../components/ProductImage'
 import { ALBAHAR_BRAND } from '../lib/config'
-import { EmptyState } from '../components/EmptyState'
-import { i18n } from '@lingui/core'
+import { shopImages } from '../lib/shopImages'
+import { productUrl, rememberShopLink, restoreShopFocus } from '../lib/shopNavigation'
+import { Quantity } from '../components/shop/Quantity'
+import { ShopIcon } from '../components/shop/ShopIcon'
+import { ShopPhoto } from '../components/shop/ShopPhoto'
+import '../components/shop/purchase.css'
 
 export function CartPage() {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
   const { items, total, updateQuantity, removeItem } = useCart()
+  const { key } = useLocation()
   const prices = useCartPrices()
-
-  if (items.length === 0) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-16">
-        <Seo title={i18n.t('Cart')} description={i18n.t('Your shopping cart at {brand}', { brand: ALBAHAR_BRAND })} />
-        <EmptyState
-          icon="🛍️"
-          title={i18n.t('Your cart is empty')}
-          description={i18n.t('Discover our collection of premium oud, incense, and musk oils.')}
-          ctaText={i18n.t('Browse Products')}
-          ctaTo="/products"
-        />
-      </div>
-    )
-  }
-
-  return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <Seo title={i18n.t('Cart')} description={i18n.t('Your shopping cart at {brand}', { brand: ALBAHAR_BRAND })} />
-      <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Your Cart')}</h1>
+  const heading = useRef<HTMLHeadingElement>(null)
+  const rows = useRef(new Map<string, HTMLAnchorElement>())
+  return <div className="g1-shop">
+    <Seo title={i18n.t('Cart')} description={i18n.t('Your shopping cart at {brand}', { brand: ALBAHAR_BRAND })} />
+    <div className="g1-cart">
+      <div className="g1-cart-head"><h1 className="g1-shop-title" ref={heading} tabIndex={-1}>{i18n.t('Your Cart')}</h1></div>
       <CartPriceNotice {...prices} />
-      <div className="space-y-4">
-        {items.map((item) => (
-          <div
-            key={cartKey(item.product.id, item.variant?.id)}
-            className="flex items-center gap-3 border border-border rounded-md p-3"
-          >
-            <div className="w-16 h-16 bg-neutral-subtle rounded shrink-0 overflow-hidden">
-              <ProductImage images={item.product.images} alt={locale === 'ar' ? item.product.name_ar : item.product.name_en} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <Link to={`/products/${item.product.slug}`} className="font-semibold break-words line-clamp-1 text-sm hover:text-primary">
-                {locale === 'ar' ? item.product.name_ar : item.product.name_en}
+      {items.length === 0 ? <div className="g1-empty-cart">
+        <ShopIcon name="bag" /><h2>{i18n.t('Your cart is empty')}</h2>
+        <p>{i18n.t('Discover our collection of premium oud, incense, and musk oils.')}</p>
+        <Link className="g1-buy" to="/products">{i18n.t('Browse Products')} <ShopIcon name="arrow" /></Link>
+      </div> : <>
+        <ul className="g1-cart-items">
+          {items.map((item, index) => {
+            const { product, variant } = item
+            const name = locale === 'ar' ? product.name_ar : product.name_en
+            const size = variant ? (locale === 'ar' ? variant.name_ar : variant.name_en) : product.volume
+            const label = [name, size].filter(Boolean).join(' · ')
+            const id = cartKey(product.id, variant?.id)
+            return <li key={id} className="g1-cart-item">
+              <Link to={productUrl(product.slug || String(product.id), variant?.id)} state={{ shopBack: true }}
+                className="g1-cart-product" aria-label={label} onClick={e => rememberShopLink(e, key, id)} ref={el => {
+                  if (el) rows.current.set(id, el); else rows.current.delete(id)
+                  restoreShopFocus(el, key, id)
+                }}>
+                <span className="g1-cart-photo"><ShopPhoto src={shopImages(product.images)[0]} size={96} /></span>
+                <span><strong>{name}</strong>{size && <bdi>{size}</bdi>}</span>
               </Link>
-              {item.variant && (
-                <p className="text-xs text-ink-dim">{locale === 'ar' ? item.variant.name_ar : item.variant.name_en}</p>
-              )}
-              <p className="text-primary font-bold text-sm">
-                <Price item={item.variant ?? item.product} />
-              </p>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => updateQuantity(item.product.id, item.variant?.id, item.quantity - 1)}
-                className={`w-9 h-9 inline-flex items-center justify-center border rounded text-sm ${item.quantity <= 1 ? 'opacity-30 cursor-not-allowed' : ''}`}
-                disabled={item.quantity <= 1}
-                aria-label={i18n.t('Decrease quantity')}
-              >
-                -
-              </button>
-              <span className="w-7 text-center text-sm">{item.quantity}</span>
-              <button
-                type="button"
-                onClick={() => updateQuantity(item.product.id, item.variant?.id, item.quantity + 1)}
-                className="w-9 h-9 inline-flex items-center justify-center border rounded text-sm"
-                aria-label={i18n.t('Increase quantity')}
-              >
-                +
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => removeItem(item.product.id, item.variant?.id)}
-              className="w-9 h-9 inline-flex items-center justify-center text-destructive hover:text-destructive/80 text-sm shrink-0"
-              aria-label={i18n.t('Remove')}
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="hidden md:block border-t border-border mt-6 pt-6">
-        <div className="flex justify-between text-xl font-bold">
-          <span>{i18n.t('Total')}</span>
-          <span>{formatKWD(total)}</span>
+              <div className="g1-price">
+                {items.length === 1 && item.quantity > 1 && <span className="g1-unit">{i18n.t('Unit price')}</span>}
+                <Price item={{ price: itemPrice(item), list_price: (variant ?? product).list_price }} quantity={items.length === 1 ? 1 : item.quantity} />
+              </div>
+              <Quantity label={label} value={item.quantity} max={variant?.stock} onChange={v => updateQuantity(product.id, variant?.id, v)} />
+              <button type="button" className="g1-remove" aria-label={`${i18n.t('Remove')}: ${label}`} onClick={() => {
+                const next = items[index + 1] ?? items[index - 1]
+                const target = next ? rows.current.get(cartKey(next.product.id, next.variant?.id)) : heading.current
+                target?.focus({ preventScroll: true })
+                removeItem(product.id, variant?.id)
+              }}><ShopIcon name="remove" /></button>
+            </li>
+          })}
+        </ul>
+        <div className="g1-cart-summary mobile-purchase" ref={measurePurchaseBar}>
+          <div className="g1-cart-total" aria-live="polite"><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(total)}</bdi></div>
+          <Link className="g1-buy" to="/checkout">
+            <span className="hidden md:inline">{i18n.t('Proceed to Checkout')}</span><span className="md:hidden">{i18n.t('Checkout')}</span><ShopIcon name="arrow" />
+          </Link>
         </div>
-        <Link
-          to="/checkout"
-          className="block text-center bg-[var(--color-primary-button)] text-white px-8 py-3 rounded-md mt-4 hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out"
-        >
-          {i18n.t('Proceed to Checkout')}
-        </Link>
-        <Link
-          to="/products"
-          className="block text-center text-sm text-ink-dim hover:text-ink-muted mt-3"
-        >
-          {i18n.t('Continue Shopping')}
-        </Link>
-      </div>
-
-      <div ref={measurePurchaseBar} className="mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 flex items-center gap-3">
-        <div className="flex-1">
-          <span className="text-xs text-ink-dim">{i18n.t('Total')}</span>
-          <p className="text-primary font-bold text-lg leading-tight">{formatKWD(total)}</p>
-        </div>
-        <Link
-          to="/checkout"
-          className="bg-[var(--color-primary-button)] text-white px-6 py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out text-sm font-semibold"
-        >
-          {i18n.t('Checkout')}
-        </Link>
-      </div>
-      <div className="md:hidden h-16" />
+        <Link className="g1-text-link" to="/products">{i18n.t('Continue Shopping')} <ShopIcon name="arrow" /></Link>
+      </>}
     </div>
-  )
+  </div>
 }

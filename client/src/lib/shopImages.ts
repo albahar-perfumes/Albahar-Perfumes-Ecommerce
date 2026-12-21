@@ -6,7 +6,7 @@ const prints: Readonly<Record<string, string>> = {
   'product-prachin-thai-oud': 'sun-prachin', 'product-hindi-antique-oud': 'sun-hindi',
   'product-koh-kong-oud': 'sun-koh', 'product-sumbawa-oud': 'sun-sumbawa', 'product-istanbul-rose': 'sun-istanbul',
   'product-signature-perfume-1': 'sun-signature', 'product-mystery-perfume-1': 'sun-mystery',
-  'product-heritage-perfume-1': 'sun-heritage', 'product-joy-perfume-1': 'sun-joy', 'product-culture-perfume-1': 'sun-culture',
+  'product-heritage-perfume-1': 'sun-heritage', 'product-joy-perfume-1': 'sun-joy', 'product-culture-perfume': 'sun-culture',
   'product-discovery-set-1': 'discovery', 'product-discovery-set-3': 'gift',
   'product-peach-musk': 'peach', 'product-pomegranate-musk': 'pomegranate', 'product-saffron-musk': 'saffron',
 }

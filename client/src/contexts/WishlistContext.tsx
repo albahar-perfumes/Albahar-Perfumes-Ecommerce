@@ -14,6 +14,19 @@ interface Wishlist {
 const WishlistContext = createContext<Wishlist | null>(null)
 const empty: number[] = []
 
+async function syncWishlist(token: string, signal: AbortSignal, pending: number[]) {
+  const headers = { Authorization: `Bearer ${token}` }
+  if (!pending.length) return fetchApi<number[]>('/wishlist', { headers }, signal)
+  // Oldest batch first. A failed response leaves the full guest list for a safe retry.
+  let ids: number[] = []
+  for (let end = pending.length; end > 0; end -= 100) {
+    const product_ids = pending.slice(Math.max(0, end - 100), end)
+    ids = await fetchApi<number[]>('/wishlist/merge', { method: 'POST', headers, body: JSON.stringify({ product_ids }) }, signal)
+    if (!Array.isArray(ids)) throw new Error('Invalid wishlist response')
+  }
+  return ids
+}
+
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const { user, token } = useAuth()
   const session = user && token
@@ -30,13 +43,12 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     const ac = new AbortController()
     const pending = guestWishlist.get()
     const current = () => !ac.signal.aborted && getTokenFromStorage() === session
-    const merge = pending.length > 0
-    fetchApi<number[]>(merge ? '/wishlist/merge' : '/wishlist', {
-      method: merge ? 'POST' : 'GET', body: merge ? JSON.stringify({ product_ids: pending }) : undefined,
-      headers: { Authorization: `Bearer ${session}` },
-    }, ac.signal).then(ids => {
+    syncWishlist(session, ac.signal, pending).then(ids => {
       if (!current()) return
-      if (merge) guestWishlist.set(guestWishlist.get().filter(id => !pending.includes(id)))
+      if (pending.length) {
+        const merged = new Set(pending)
+        guestWishlist.set(guestWishlist.get().filter(id => !merged.has(id)))
+      }
       setAccount({ session, ids, error: false })
     }).catch(() => { if (current()) setAccount({ session, ids: [], error: true }) })
     return () => { ac.abort(); write.current?.abort(); write.current = null }

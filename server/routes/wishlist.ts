@@ -20,7 +20,7 @@ router.get('/', (req, res) => {
 
 router.post('/merge', (req, res) => {
   const ids: unknown = req.body?.product_ids
-  if (!Array.isArray(ids) || !ids.every(id => Number.isSafeInteger(id) && id > 0)) {
+  if (!Array.isArray(ids) || ids.length > 100 || !ids.every(id => Number.isSafeInteger(id) && id > 0)) {
     return void res.status(400).json({ ok: false, error: 'Invalid product IDs' })
   }
   // A product may have been deleted since the guest saved it. Keep the rest.

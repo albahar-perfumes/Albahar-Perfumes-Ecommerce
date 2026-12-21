@@ -9,6 +9,11 @@
   min-width: 0;
 }
 :lang(ar):is(.g1-shop, .g1-piece) { --shop-heading: var(--g1-arabic, var(--font-display)); }
+.dark :is(.g1-shop, .g1-piece) {
+  --g1-ink: var(--color-ink);
+  --g1-paper: var(--color-bg);
+  --g1-wine: var(--color-primary-text);
+}
 .g1-shop { background: var(--g1-paper, #faf6ee); }
 :is(.g1-shop, .g1-piece) :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 :is(.g1-shop, .g1-piece) button:not(:disabled) { cursor: pointer; }

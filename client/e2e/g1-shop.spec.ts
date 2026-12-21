@@ -54,3 +54,77 @@ test('a guest can save a product and retry a failed account merge without losing
   await expect(page.getByRole('heading', { name: 'Musk' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[]')
 })
+
+test('a size match opens at its sale price and Back restores the search result after changing sizes', async ({ page }) => {
+  await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 1,
+    data: [{ ...rosewood, price: 11, list_price: 12, variant_id: 12, variant_name_en: '30 ml', variant_name_ar: '٣٠ مل' }] } }))
+  await page.goto('/products?q=Rosewood+30ml')
+  const match = page.getByRole('link', { name: /Rosewood.*30 ml.*11\.000/ })
+  await match.press('Enter')
+  await expect(page).toHaveURL(/rosewood\?variant=12$/)
+  await expect(page.getByRole('button', { name: /30 ml.*11\.000/ })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /Increase quantity.*Rosewood.*30 ml/ }).click()
+  await expect(page.getByText('22.000 KWD', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /15 ml.*5\.500/ }).click()
+  await expect(page.getByRole('button', { name: /Increase quantity.*Rosewood.*15 ml/ })).toBeDisabled()
+  await page.goBack()
+  await expect(match).toBeFocused()
+})
+
+test('two sizes have separate cart totals, controls and links back to their selected sizes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/products/rosewood?variant=12x')
+  const button = (name: RegExp) => page.getByRole('button', { name })
+  await expect(button(/15 ml.*5\.500/)).toHaveAttribute('aria-pressed', 'true')
+  await button(/Add to Cart/).click()
+  await button(/30 ml.*11\.000/).click()
+  await button(/Add to Cart/).click()
+  await page.goto('/cart')
+  await expect(button(/Increase quantity.*Rosewood.*15 ml/)).toBeDisabled()
+  await button(/Increase quantity.*Rosewood.*30 ml/).press('Enter')
+  await expect(page.getByText('27.500 KWD', { exact: true })).toBeVisible()
+  await button(/Remove.*Rosewood.*15 ml/).press('Enter')
+  await expect(button(/Remove.*Rosewood.*15 ml/)).toHaveCount(0)
+  await expect(page.getByText('22.000 KWD', { exact: true }).first()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await page.getByRole('link', { name: /Rosewood.*30 ml/ }).click()
+  await expect(page).toHaveURL(/rosewood\?variant=12$/)
+  await expect(button(/Increase quantity.*Rosewood.*30 ml/)).toBeDisabled()
+})
+
+test('a late account response cannot overwrite guest saves after logout', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'customer' }))
+    localStorage.setItem('token', JSON.stringify('signed-in'))
+  })
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/wishlist', async route => {
+    await held
+    await route.fulfill({ json: { ok: true, data: [1] } })
+  })
+  const pending = page.waitForRequest('**/api/wishlist', { timeout: 20000 })
+  await page.goto('/products')
+  await pending
+  await page.evaluate(() => { window.dispatchEvent(new Event('session-expired')) })
+  await page.getByRole('button', { name: 'Save Musk', exact: true }).click()
+  release()
+  await page.getByRole('main').getByRole('link', { name: 'Saved products' }).click()
+  await expect(page.getByRole('heading', { name: 'Musk' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Rosewood' })).toHaveCount(0)
+})
+
+test('an unavailable size remains unavailable through a direct link and changing the photo keeps focus', async ({ page }) => {
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, images: '["front.webp","back.webp"]' } } }))
+  await page.route('**/imgs/**', route => route.fulfill({ status: 204 }))
+  await page.route('**/api/products/rosewood/variants', route => route.fulfill({ json: { ok: true, data: [sizes[0], { ...sizes[1], stock: 0 }] } }))
+  await page.goto('/products/rosewood?variant=12')
+  const second = page.getByRole('button', { name: 'Product photo 2' })
+  await second.press('Enter')
+  await expect(second).toBeFocused()
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('img', { name: 'Rosewood' })).toHaveAttribute('src', '/imgs/back.webp')
+  await expect(page.getByRole('button', { name: /Out of Stock.*30 ml/ })).toBeDisabled()
+  await page.getByRole('button', { name: /15 ml.*5\.500/ }).click()
+  await expect(page.getByRole('button', { name: /Add to Cart.*15 ml/ })).toBeEnabled()
+})
