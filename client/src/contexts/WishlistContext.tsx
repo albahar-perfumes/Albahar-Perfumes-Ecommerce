@@ -1,0 +1,78 @@
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useAuth } from './AuthContext'
+import { fetchApi, getTokenFromStorage } from '../lib/api/core'
+import { guestWishlist } from '../lib/guestWishlist'
+
+interface Wishlist {
+  ids: number[]
+  loading: boolean
+  error: boolean
+  toggle: (id: number) => void
+  retry: () => void
+}
+
+const WishlistContext = createContext<Wishlist | null>(null)
+const empty: number[] = []
+
+export function WishlistProvider({ children }: { children: ReactNode }) {
+  const { user, token } = useAuth()
+  const session = user && token
+  const guest = useSyncExternalStore(guestWishlist.subscribe, guestWishlist.get)
+  const [account, setAccount] = useState<{ session: string; ids: number[]; error: boolean } | null>(null)
+  const [refresh, setRefresh] = useState(0)
+  const [writing, setWriting] = useState<string | null>(null)
+  const write = useRef<AbortController | null>(null)
+  const [previousSession, setPreviousSession] = useState(session)
+  if (previousSession !== session) { setPreviousSession(session); setAccount(null); setWriting(null) }
+
+  useEffect(() => {
+    if (!session) return
+    const ac = new AbortController()
+    const pending = guestWishlist.get()
+    const current = () => !ac.signal.aborted && getTokenFromStorage() === session
+    const merge = pending.length > 0
+    fetchApi<number[]>(merge ? '/wishlist/merge' : '/wishlist', {
+      method: merge ? 'POST' : 'GET', body: merge ? JSON.stringify({ product_ids: pending }) : undefined,
+      headers: { Authorization: `Bearer ${session}` },
+    }, ac.signal).then(ids => {
+      if (!current()) return
+      if (merge) guestWishlist.set(guestWishlist.get().filter(id => !pending.includes(id)))
+      setAccount({ session, ids, error: false })
+    }).catch(() => { if (current()) setAccount({ session, ids: [], error: true }) })
+    return () => { ac.abort(); write.current?.abort(); write.current = null }
+  }, [session, refresh])
+
+  const active = session && account?.session === session ? account : null
+  const retry = () => { setAccount(null); setWriting(null); setRefresh(n => n + 1) }
+  function toggle(id: number) {
+    if (!session) {
+      const current = guestWishlist.get()
+      guestWishlist.set(current.includes(id) ? current.filter(i => i !== id) : [id, ...current])
+      return
+    }
+    if (!active || active.error || write.current || getTokenFromStorage() !== session) return
+    const ac = new AbortController()
+    write.current = ac
+    setWriting(session)
+    fetchApi<number[]>(`/wishlist/${id}`, { method: active.ids.includes(id) ? 'DELETE' : 'PUT',
+      headers: { Authorization: `Bearer ${session}` } }, ac.signal).then(ids => {
+      if (!ac.signal.aborted && getTokenFromStorage() === session) setAccount({ session, ids, error: false })
+    }).catch(() => {
+      if (!ac.signal.aborted && getTokenFromStorage() === session) setAccount({ ...active, error: true })
+    }).finally(() => {
+      if (write.current === ac) { write.current = null; setWriting(null) }
+    })
+  }
+
+  return <WishlistContext.Provider value={{ ids: session ? active?.ids ?? empty : guest,
+    loading: !!session && (!active || writing === session), error: !!active?.error, retry, toggle }}>
+    {children}
+  </WishlistContext.Provider>
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useWishlist() {
+  const value = useContext(WishlistContext)
+  if (!value) throw new Error('useWishlist must be used within WishlistProvider')
+  return value
+}
