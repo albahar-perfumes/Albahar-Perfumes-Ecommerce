@@ -18,6 +18,12 @@ export function HomeArrow({ diagonal = false }: { diagonal?: boolean }) {
   </svg>
 }
 
+export function HomeChevron() {
+  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m5 9 7 6 7-6" />
+  </svg>
+}
+
 export function HomeOffer({ product, locale }: { product: Product; locale: 'ar' | 'en' }) {
   const { i18n } = useLingui()
   const { current, original } = displayPrices(product)
@@ -25,7 +31,7 @@ export function HomeOffer({ product, locale }: { product: Product; locale: 'ar' 
   const size = volume?.match(/^(\d+(?:\.\d+)?)\s*ml$/i)
   const amount = size ? Number(size[1]).toLocaleString(locale === 'ar' ? 'ar-KW' : 'en') : null
   return <div className="home-offer">
-    {volume && volume !== 'set' && <bdi>{amount ? i18n.t('{amount} ml', { amount }) : volume}</bdi>}
+    {volume && volume !== 'set' && <bdi>{amount ? <>{amount} {i18n.t('ml')}</> : volume}</bdi>}
     <span>{original && <del dir="ltr">{original}</del>}<bdi dir="ltr">{current}</bdi></span>
   </div>
 }

@@ -1,0 +1,164 @@
+import { expect, test, type Page } from '@playwright/test'
+import { houseFilm, houseHero, type HomeHero } from '../../server/lib/homepage'
+
+const categorySlugs = ['perfumes', 'oud-oils', 'incense', 'musk-oils', 'flower-oils']
+const categories = categorySlugs.map((slug, i) => ({ id: i + 1, slug, name_en: slug, name_ar: slug }))
+const products = [
+  [1, 'MUSK-SAFFRON', 'saffron-test', 4, 17.321, '12ml'],
+  [2, 'OUD-PRACHIN', 'prachin-test', 2, 26.007, '3ml'],
+  [3, 'ROSE-ISTANBUL', 'istanbul-test', 5, 4.005, '3ml'],
+  [4, 'PERF-DISCOVERY', 'gift-test', 1, 19.456, 'set'],
+  [5, 'OUD-SECOND', 'second-oud', 2, 12, '6ml'],
+  [6, 'PERF-SIGNATURE', 'signature-test', 1, 60, '50ml'],
+].map(([id, sku, slug, category_id, price, volume]) => ({ id, sku, slug, category_id, price, volume,
+  name_en: `Sample ${sku}`, name_ar: `عينة ${sku}`, images: '[]', in_stock: true, has_variants: false,
+  description_en: 'A catalogue description.', description_ar: 'وصف المنتج.' }))
+
+async function storefront(page: Page, baseURL: string | undefined, campaign: HomeHero | null = null, enabled = false) {
+  await page.addInitScript(() => localStorage.setItem('cookie-consent:v1', 'rejected'))
+  await page.context().route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (url.pathname.startsWith('/imgs/')) return route.fulfill({ status: 204 })
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    let data: unknown = []
+    if (url.pathname === '/api/settings') data = { homepageVideoEnabled: enabled, announcement: { enabled: false }, returnDays: 15 }
+    if (url.pathname === '/api/homepage') data = campaign
+    if (url.pathname === '/api/categories') data = categories
+    if (url.pathname === '/api/products/featured') data = products.slice(0, 4)
+    if (url.pathname === '/api/products') {
+      const id = categorySlugs.indexOf(url.searchParams.get('category_slug') ?? '') + 1
+      const sku = url.searchParams.get('sku')
+      data = products.filter(p => (!id || p.category_id === id) && (!sku || p.sku === sku))
+    }
+    if (/^\/api\/products\/\d+$/.test(url.pathname)) data = products.find(p => p.id === Number(url.pathname.split('/').at(-1)))
+    return route.fulfill({ json: { ok: true, data, total: Array.isArray(data) ? data.length : 0 } })
+  })
+}
+
+test('the published offer uses its own caption, destination and catalogue price', async ({ page, baseURL }) => {
+  await storefront(page, baseURL, { ...houseHero, destination: { type: 'product', id: 4 },
+    en: { title: 'A winter gift', cta: 'See the box', alt: 'The winter gift' } })
+  let publish!: () => void
+  const released = new Promise<void>(resolve => { publish = resolve })
+  await page.route('**/api/homepage', async route => { await released; await route.fallback() })
+  await page.goto('/?lang=en')
+  await expect(page.getByRole('heading', { name: 'Saffron Musk' })).toHaveCount(0)
+  publish()
+  const hero = page.getByRole('region', { name: 'A winter gift' })
+  await expect(hero.getByRole('heading', { level: 1 })).toHaveText('A winter gift')
+  await expect(hero.getByRole('link', { name: 'See the box' })).toHaveAttribute('href', '/products/gift-test')
+  await expect(hero).toContainText('19.456')
+})
+
+test('desktop pauses behind a modal, resumes and respects a manual pause across rotation', async ({ page, baseURL }) => {
+  await storefront(page, baseURL, houseFilm, true)
+  // Exercise browser playback signals independently of installed H.264 codecs.
+  await page.addInitScript(() => {
+    const active = new WeakSet<HTMLVideoElement>()
+    Object.defineProperties(HTMLVideoElement.prototype, {
+      paused: { get() { return !active.has(this) } },
+      play: { value() { active.add(this); this.dispatchEvent(new Event('playing')); return Promise.resolve() } },
+      pause: { value() { active.delete(this); this.dispatchEvent(new Event('pause')) } },
+    })
+  })
+  await page.goto('/?lang=en')
+  const hero = page.getByRole('region', { name: 'Saffron Musk' })
+  const pause = hero.getByRole('button', { name: 'Pause video' })
+  const play = hero.getByRole('button', { name: 'Play video' })
+  await expect(pause).toBeVisible()
+  await page.evaluate(() => document.body.appendChild(document.createElement('dialog')).showModal())
+  await expect(page.locator('main video')).toHaveJSProperty('paused', true)
+  await page.keyboard.press('Escape')
+  await pause.click()
+  await expect(play).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(hero.getByRole('img')).toHaveJSProperty('currentSrc', `${baseURL}/g1/portrait.webp`)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(hero.getByRole('img')).toHaveJSProperty('currentSrc', `${baseURL}/g1/horizon.webp`)
+  await expect(play).toBeVisible()
+  await expect(hero.locator('video[src]')).toHaveCount(0)
+})
+
+for (const setting of ['off', 'reduce', 'saveData', 'phone-still'] as const) {
+  test(`poster only before interaction: ${setting}`, async ({ page, baseURL }) => {
+    const phone = setting === 'phone-still'
+    if (phone) await page.setViewportSize({ width: 390, height: 844 })
+    if (setting === 'reduce') await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (setting === 'saveData') await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) })
+    })
+    await storefront(page, baseURL, phone ? { ...houseFilm, mobile: houseHero.desk } : houseFilm, setting !== 'off')
+    await page.goto('/?lang=en')
+    const hero = page.getByRole('region', { name: 'Saffron Musk' })
+    await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test')
+    await expect(hero.getByRole('button')).toHaveCount(phone || setting === 'off' ? 0 : 1)
+    await expect(hero.locator('video[src]')).toHaveCount(0)
+  })
+}
+
+test('a phone waits for activation and keeps the offer when the separate film fails', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await storefront(page, baseURL, houseFilm, true)
+  const requests: string[] = []
+  await page.route('**/*.mp4', route => {
+    requests.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ status: 404 })
+  })
+  await page.goto('/?lang=en')
+  const hero = page.getByRole('region', { name: 'Saffron Musk' })
+  const poster = hero.getByRole('img')
+  await expect(poster).toHaveJSProperty('currentSrc', `${baseURL}/g1/portrait.webp`)
+  await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test')
+  await expect(hero).toContainText('17.321')
+  expect(requests).toEqual([])
+  await hero.getByRole('button', { name: 'Play video' }).press('Enter')
+  await expect(hero.getByRole('status')).toContainText('Video unavailable')
+  expect(new Set(requests)).toEqual(new Set(['/g1/saffron-phone.mp4']))
+  await expect(poster).toBeVisible()
+  await expect(hero.getByRole('link')).toBeVisible()
+})
+
+for (const locale of ['en', 'ar']) {
+  test(`all six departments fit the phone opening and gifts use the current Discovery URL in ${locale}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await storefront(page, baseURL)
+    await page.goto(`/?lang=${locale}`)
+    const main = page.getByRole('main')
+    const links = main.getByRole('navigation').first().getByRole('link')
+    await expect(links).toHaveCount(6)
+    await expect(links.last()).toHaveAttribute('href', '/products/gift-test')
+    for (const [index, slug] of categorySlugs.entries()) {
+      await expect(links.nth(index)).toHaveAttribute('href', `/products?category_slug=${slug}`)
+    }
+    await page.evaluate(() => document.fonts.ready)
+    const bottom = await links.evaluateAll(items => Math.max(...items.map(el => el.getBoundingClientRect().bottom)))
+    const top = await main.evaluate(el => el.getBoundingClientRect().top)
+    expect(bottom - top).toBeLessThanOrEqual(844)
+    await expect(page.locator('#discovery')).toContainText('19.456')
+    await expect(page.locator('#discovery a[href="/products/signature-test"]')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  })
+}
+
+test('changing an oil updates its unit cost, product link and saved selection', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  await page.goto('/?lang=en')
+  const comparison = page.getByRole('region', { name: 'Oud, musk or rose?' })
+  await expect(comparison).toContainText('8.669')
+  await comparison.getByRole('button', { name: 'Change oils' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Compare oils' })
+  await dialog.getByRole('combobox').first().selectOption({ label: 'Sample OUD-SECOND' })
+  await dialog.getByRole('button', { name: 'View comparison' }).click()
+  await expect(comparison.getByRole('link', { name: /OUD-SECOND/ })).toHaveAttribute('href', '/products/second-oud')
+  await expect(comparison).toContainText('2.000 KWD')
+  await page.reload()
+  await expect(comparison.getByRole('link', { name: /OUD-SECOND/ })).toBeVisible()
+})
+
+test('a direct comparison link scrolls to the requested oil after catalogue loading', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  await page.goto('/?lang=en&compare=5#compare')
+  const comparison = page.getByRole('region', { name: 'Oud, musk or rose?' })
+  await expect(comparison.getByRole('link', { name: /OUD-SECOND/ })).toBeInViewport()
+})
