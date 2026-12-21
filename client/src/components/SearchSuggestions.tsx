@@ -51,7 +51,7 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
     const length = suggestions?.length ?? 0
     if (length) {
       input.setAttribute('aria-controls', listId)
-      input.setAttribute('aria-autocomplete', 'list')
+      input.setAttribute('aria-expanded', 'true')
     }
     if (activeIndex >= 0) {
       input.setAttribute('aria-activedescendant', `${listId}-${activeIndex}`)
@@ -82,7 +82,7 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
     return () => {
       input.removeEventListener('keydown', handleKey)
       input.removeAttribute('aria-controls')
-      input.removeAttribute('aria-autocomplete')
+      input.setAttribute('aria-expanded', 'false')
       input.removeAttribute('aria-activedescendant')
     }
   }, [activeIndex, suggestions, onSelect, anchorRef, inline, listId])

@@ -16,6 +16,39 @@ class Homepage {
   }
 }
 
+test('a signed-out preview keeps its private destination and the guest list through staff login', async ({ page, baseURL }) => {
+  const unexpected: string[] = []
+  await page.addInitScript(() => {
+    localStorage.setItem('locale', 'en')
+    localStorage.setItem('cookie-consent:v1', 'accepted')
+    localStorage.setItem('wishlist', '[20]')
+  })
+  await page.route('**/*', route => {
+    const req = route.request()
+    const url = new URL(req.url())
+    if (url.origin !== baseURL || url.pathname.startsWith('/api/wishlist') || url.search.includes('private-link')) {
+      unexpected.push(url.hostname + url.pathname)
+      return route.abort()
+    }
+    if (url.pathname === '/api/auth/login') return route.fulfill({ json: { ok: true, data: {
+      token: 'fixture', user: { id: 7, role: 'staff', permissions: ['manage_pages_and_content'] },
+    } } })
+    if (url.pathname === '/api/admin/homepage/preview/read') {
+      expect(req.postDataJSON()).toEqual({ token: 'private-link' })
+      return route.fulfill({ status: 410, json: { ok: false, error: 'Preview expired' } })
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
+    return route.continue()
+  })
+  await page.goto('/admin/homepage#preview=private-link')
+  await page.getByLabel('Email', { exact: true }).fill('editor@example.test')
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-test')
+  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('Preview unavailable. Ask an editor for a new link.')
+  expect(unexpected).toEqual([])
+  expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[20]')
+})
+
 test('editors can preview a saved draft privately and publish both languages together', async ({ browser, page, context, baseURL }) => {
   test.slow()
   const state: HomepageEditor = { revision: 0, draft: null, published: null, updated: null, publishedBy: null, canRestore: false }

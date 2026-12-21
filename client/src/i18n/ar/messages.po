@@ -923,7 +923,7 @@ msgstr "شارع عبدالله السالم - قسيمة تجارية رقم ٩
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
 msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+msgstr "الدور الأرضي - محل ٢ - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -4104,7 +4104,7 @@ msgstr "زورونا في المباركية"
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
 msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧ - شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز) - الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧ - شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز) - الدور الأرضي - محل ٢ - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx

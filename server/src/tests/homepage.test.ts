@@ -113,6 +113,21 @@ it('expires a staff preview after fifteen minutes or the next save', async () =>
   assert.equal((await read()).status, 410)
 })
 
+it('restores a campaign with a deleted product privately until its destination is repaired', async () => {
+  const { revision } = await editor()
+  const first: HomeHero = { ...campaign, destination: { type: 'product', id: 3 } }
+  await data(request(author.token, '/publish', { revision, hero: first }))
+  await data(request(author.token, '/publish', { revision: revision + 1, hero: campaign }))
+  app.db.prepare('DELETE FROM products WHERE id=3').run()
+  const restored = await data<HomepageEditor>(request(author.token, '/restore', { revision: revision + 2 }))
+  assert.deepEqual(restored.draft, first)
+  assert.deepEqual(await live(), campaign)
+  assert.equal((await request(author.token, '/publish', { revision: restored.revision, hero: first })).status, 422)
+  const repaired = { ...first, destination: { type: 'all' } }
+  await data(request(author.token, '/publish', { revision: restored.revision, hero: repaired }))
+  assert.deepEqual(await live(), repaired)
+})
+
 it('saves unfinished captions privately and rejects incomplete or invalid publications without changing the live page', async () => {
   let { revision } = await editor()
   const before = await live()

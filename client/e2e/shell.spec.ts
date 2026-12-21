@@ -7,7 +7,7 @@ class Storefront {
   get menu() { return this.header.getByRole('button', { name: 'Menu', exact: true }) }
   get drawer() { return this.page.getByRole('dialog') }
   get search() { return this.header.getByRole('button', { name: /Search products|بحث عن منتجات/ }) }
-  get query() { return this.drawer.getByRole('textbox') }
+  get query() { return this.drawer.getByRole('combobox') }
 }
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -210,9 +210,11 @@ for (const language of ['en', 'ar']) {
     if (language === 'ar') await store.header.getByRole('button', { name: 'Switch to Arabic' }).click()
     await store.search.click()
     await expect(store.query).toBeFocused()
+    await expect(store.query).toHaveAttribute('aria-expanded', 'false')
     await store.query.fill(query)
     const result = store.drawer.getByRole('option', { name: language === 'ar' ? /زيت خشب الورد/ : /Rosewood oil/ })
     await expect(result).toContainText(language === 'ar' ? '٣٠ مل' : '30 ml')
+    await expect(store.query).toHaveAttribute('aria-expanded', 'true')
     await expect(result).toContainText('9.500 KWD')
     await expect(result.locator('del')).toHaveText('12.000 KWD')
     if (language === 'en') {

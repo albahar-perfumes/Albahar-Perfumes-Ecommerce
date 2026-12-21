@@ -125,7 +125,7 @@ export function ProductsPage() {
       <div className="g1-browse g1-tools">
         <form role="search" onSubmit={event => { event.preventDefault(); setFocused(false); updateFilter('q', draft.value.trim()) }}>
           <button type="submit" aria-label={i18n.t('Search products...')}><ShopIcon name="search" /></button>
-          <input ref={searchRef} id="products-search" dir="auto" type="text" autoComplete="off" maxLength={120}
+          <input ref={searchRef} id="products-search" role="combobox" aria-autocomplete="list" aria-expanded={false} dir="auto" type="text" autoComplete="off" maxLength={120}
             value={draft.value} placeholder={i18n.t('Name, note or size')} aria-label={i18n.t('Search...')}
             onChange={e => { setDraft({ committed: q, value: e.target.value }); setFocused(true) }}
             onFocus={() => { clearTimeout(blurTimer.current); setFocused(true) }}

@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { i18n } from '@lingui/core'
 
-export function LoginPage() {
+export function LoginPage({ staffPreview = false }: { staffPreview?: boolean }) {
   useLingui()
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -28,7 +28,7 @@ export function LoginPage() {
     setLoading(true)
     try {
       await login(email, password)
-      navigate(redirect)
+      if (!staffPreview) navigate(redirect)
     } catch (err) {
       setError(err instanceof Error ? err.message : i18n.t('Login failed'))
     } finally {
@@ -84,22 +84,22 @@ export function LoginPage() {
               )}
             </button>
           </div>
-          <div className="flex justify-end mt-1">
+          {!staffPreview && <div className="flex justify-end mt-1">
             <Link to="/forgot-password" className="inline-block py-2 text-xs text-primary hover:underline">
               {i18n.t('Forgot password?')}
             </Link>
-          </div>
+          </div>}
         </div>
         <Button type="submit" className="w-full" disabled={loading}>
           {i18n.t('Login')}
         </Button>
       </form>
-      <p className="text-center mt-4 text-sm text-ink-muted">
+      {!staffPreview && <p className="text-center mt-4 text-sm text-ink-muted">
         {i18n.t("Don't have an account?")}{' '}
         <Link to={redirect !== '/' ? `/signup?redirect=${encodeURIComponent(redirect)}` : '/signup'} className="text-primary hover:underline">
           {i18n.t('Sign up')}
         </Link>
-      </p>
+      </p>}
     </div>
   )
 }

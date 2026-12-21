@@ -84,6 +84,10 @@ export function homepageWithPoster(html: string) {
   const mobile = current.mobile ?? desk
   const phone = mobile.poster?.url ?? '/g1/portrait.webp'
   const desktop = desk.poster?.url ?? '/g1/horizon.webp'
+  const headings = (['ar', 'en'] as const).map(lang => {
+    const edited = desk.poster || current[lang].title !== houseHero[lang].title
+    return `<h1 class="home-headline" lang="${lang}"${edited ? ' data-edited="true"' : ''}>${text(current[lang].title)}</h1>`
+  }).join('')
   // Keep staff copy out of HTML markup, including closing tags and replacement patterns.
   const snapshot = JSON.stringify({ hero: current, target }).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
   const preloads = `<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="${phone}">
@@ -97,7 +101,7 @@ export function homepageWithPoster(html: string) {
         <img src="${desktop}" alt="" width="4400" height="1000" fetchpriority="high">
       </picture></div>
       <div class="home-caption">
-        <h1 class="home-headline"><span lang="ar">${text(current.ar.title)}</span><span lang="en">${text(current.en.title)}</span></h1>
+        ${headings}
         <div class="home-action"><a id="opening-link" class="home-primary" href="${target?.path ?? '/products'}">
           <span lang="ar">${text(target ? current.ar.cta : 'تصفح المنتجات')}</span><span lang="en">${text(target ? current.en.cta : 'Browse products')}</span>
         </a></div>
@@ -176,7 +180,7 @@ for (const action of ['draft', 'publish', 'discard', 'restore']) {
       }
       const next = 'hero' in parsed.data ? hero.parse(parsed.data.hero) : readHero(page.previous)
       if (!next) return null
-      if (!validDestination(next) || !validMedia(next) || (action === 'publish' && !complete(next))) return 'invalid'
+      if (!validMedia(next) || (action !== 'restore' && !validDestination(next)) || (action === 'publish' && !complete(next))) return 'invalid'
       const content = serialize(next)
       if (action !== 'publish') {
         db.prepare(`UPDATE pages SET draft=?, updated_by=?, updated_at=?, revision=revision+1 WHERE slug='home'`)

@@ -62,7 +62,6 @@
 }
 .home-headline span { display: inline-block; }
 html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { display: none; }
-.home-opening .home-headline { overflow: hidden; max-height: 28cqh; }
 .home-hero[data-house=true] .home-caption::before {
   content: '';
   position: absolute;
@@ -213,6 +212,19 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
 }
 @media (orientation: landscape) and (max-width: 660px) {
   .home-hero[data-house=true] .home-video-button { top: max(172px, 28cqh); }
+}
+/* A replacement title may use all 40 characters. Leave room under the masthead in both renders. */
+.home-hero[data-house] .home-headline[data-edited] {
+  font-size: clamp(24px, min(4.5vw, 8cqh), 72px);
+  line-height: 1.35;
+}
+@media (max-width: 660px) {
+  .home-hero[data-house] .home-headline[data-edited] { font-size: clamp(21px, 6.6vw, 38px); }
+  .home-hero[data-house=true] .home-headline[data-edited] {
+    top: calc(var(--g1-header-height) + 12px);
+    transform: none;
+    width: calc(100% - 2 * var(--home-pad));
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .home-film { transition: opacity 320ms ease; }

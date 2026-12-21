@@ -5,7 +5,14 @@ import { HomeHeroView } from '../../../components/HomeHeroView'
 import { HomeDepartments } from '../../../components/HomeDepartments'
 import { useAdminFetch } from '../../../hooks/useAdminFetch'
 import { readHomepagePreview, type HomeHero } from '../../../lib/api/homepage'
+import { getProducts } from '../../../lib/api/products'
 import { Choice, type Language, type Slot } from './CampaignMedia'
+
+function PreviewDepartments({ language }: { language: Language }) {
+  const { data } = useAdminFetch(signal => getProducts({ sku: 'PERF-DISCOVERY', limit: '1' }, signal))
+  const gift = data?.find(item => item.sku === 'PERF-DISCOVERY')
+  return <HomeDepartments locale={language} giftUrl={gift && `/products/${encodeURIComponent(gift.slug)}`} />
+}
 
 export function StaffPreview({ token, language }: { token: string; language: Language }) {
   const { i18n } = useLingui()
@@ -14,7 +21,7 @@ export function StaffPreview({ token, language }: { token: string; language: Lan
   if (!data) return <p className="p-6" role="alert">{i18n.t('Preview unavailable. Ask an editor for a new link.')}</p>
   return <div className="storefront">
     <HomeHeroView hero={data} locale={language} preview />
-    <HomeDepartments locale={language} />
+    <PreviewDepartments language={language} />
   </div>
 }
 
@@ -82,7 +89,7 @@ export function HeroPreview({ hero, language, screen, select, live, compare, tog
       <div className="he-mark"><img src="/g1/crest.png" width="40" height="56" alt="" />
         {language === 'ar' ? 'البحر للعطور' : 'Al Bahar Perfumes'}</div>
       <HomeHeroView hero={hero} locale={language} preview playbackRef={setPlayback} onPlayingChange={setPlaying} />
-      <HomeDepartments locale={language} />
+      <PreviewDepartments language={language} />
     </Device>
     <div className="he-note">
       <p><bdi dir="ltr">{phone ? '390 × 844' : '1440 × 900'}</bdi> · {language === 'ar' ? 'العربية' : 'English'} · {film ? i18n.t('Silent video') : i18n.t('Still photo')}</p>

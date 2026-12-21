@@ -63,36 +63,9 @@ function HeroAction({ destination, locale, cta, original, initialTarget }: Pick<
   </>
 }
 
-// Staff can edit the title independently of the artwork. Fit it above the bottle
-// or in the shaded area of a replacement photo, including after fonts arrive.
-function HeroTitle({ title, house, standard }: { title: string; house: boolean; standard: boolean }) {
-  const ref = useRef<HTMLHeadingElement>(null)
-  useLayoutEffect(() => {
-    const heading = ref.current
-    const stage = heading?.closest('section')
-    const win = heading?.ownerDocument.defaultView
-    if (standard || !heading || !stage || !win) return
-    function fit() {
-      if (!heading || !stage || !win) return
-      heading.style.removeProperty('font-size')
-      const height = stage.clientHeight
-      const max = house && win.matchMedia('(max-width: 660px)').matches
-        ? Math.min(height * .158, height * .28 - 70) : height * (house ? .42 : .28)
-      let size = parseFloat(win.getComputedStyle(heading).fontSize)
-      while (size > 18 && heading.offsetHeight > max) {
-        size -= 2
-        heading.style.fontSize = `${size}px`
-      }
-    }
-    fit()
-    const observer = new ResizeObserver(fit)
-    observer.observe(stage)
-    void heading.ownerDocument.fonts.ready.then(() => { if (heading.isConnected) fit() })
-    return () => observer.disconnect()
-  }, [title, house, standard])
-
+function HeroTitle({ title, standard }: { title: string; standard: boolean }) {
   const [first, last] = title.split(' ')
-  return <h1 ref={ref} className="home-headline" aria-label={title}>
+  return <h1 className="home-headline" data-edited={!standard || undefined} aria-label={title}>
     {standard ? <><span>{first}</span> <span>{last}</span></> : title}
   </h1>
 }
@@ -138,7 +111,7 @@ function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaying
       </picture>
     </div>
     <div className="home-caption">
-      <HeroTitle key={String(standard)} title={title} house={house} standard={standard} />
+      <HeroTitle title={title} standard={standard} />
       <HeroAction key={`${destination.type}:${'id' in destination ? destination.id : ''}`} destination={destination} locale={locale} cta={cta} original={house} initialTarget={initialTarget} />
     </div>
     {canPlay && phone !== undefined && crop.video && <HomeFilm key={`${phone}:${crop.video}:${poster}`}

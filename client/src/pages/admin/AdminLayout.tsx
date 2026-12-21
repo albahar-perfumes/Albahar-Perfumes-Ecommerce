@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { fetchApi } from '../../lib/api/core'
 import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { LoginPage } from '../LoginPage'
 
 function RefreshLegacyProfile() {
   const { updateUser } = useAuth()
@@ -18,10 +19,14 @@ function RefreshLegacyProfile() {
 export function AdminLayout() {
   const { user, requestedLogout } = useAuth()
   const { i18n } = useLingui()
-  const path = useLocation().pathname.toLowerCase().replace(/\/+$/, '')
+  const { pathname, hash } = useLocation()
+  const path = pathname.toLowerCase().replace(/\/+$/, '')
+  const preview = path === '/admin/homepage' && new URLSearchParams(hash.slice(1)).has('preview')
 
+  if (!user && preview && !requestedLogout) return <LoginPage staffPreview />
   if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
   if (requestedLogout) return null
+  if (preview && !hasAdminNavigation(user.role)) return <p className="p-6" role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
   if (user.role !== 'staff' && user.role !== 'owner') return <RefreshLegacyProfile />
   const nav: { path: string; label: string; any: Permission[] }[] = [

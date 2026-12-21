@@ -17,16 +17,14 @@ export function CookieConsent() {
     if (editing) element.focus({ preventScroll: true })
     // Only other fixed controls need the strip's measured height, including at large text sizes.
     const style = document.documentElement.style
-    const measure = () => {
-      const height = element.offsetHeight
+    const observer = new ResizeObserver(([entry]) => {
+      const height = Math.ceil(entry.borderBoxSize[0].blockSize)
       style.setProperty('--consent-height', `${height}px`)
       // A shorter strip after rotation must not shrink the scroll range under the shopper.
       const reach = parseFloat(style.getPropertyValue('--consent-reach')) || 0
       if (height > reach) style.setProperty('--consent-reach', `${height}px`)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
+    })
+    observer.observe(element, { box: 'border-box' })
     return () => {
       observer.disconnect()
       style.removeProperty('--consent-height')

@@ -141,7 +141,7 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
             }}>
               <div className="shop-search-field">
                 <button type="submit" aria-label={i18n.t('Search')}><StoreIcon name="search" /></button>
-                <input ref={input} dir="auto" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" maxLength={120}
+                <input ref={input} role="combobox" aria-autocomplete="list" aria-expanded={false} dir="auto" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" maxLength={120}
                   placeholder={i18n.t('Name, note or size')} aria-label={i18n.t('Search products...')} />
                 {query && <button type="button" aria-label={i18n.t('Clear')} onClick={() => { setQuery(''); input.current?.focus() }}><StoreIcon name="close" /></button>}
               </div>

@@ -13,7 +13,7 @@ async function openMobileMenu(page: Page) {
 test('menu search finds products', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('banner').getByRole('button', { name: 'بحث عن منتجات...' }).click()
-  const input = page.getByRole('dialog').getByRole('textbox')
+  const input = page.getByRole('dialog').getByRole('combobox')
   await input.fill('oud')
   await input.press('Enter')
   await expect(page).toHaveURL(/\/products\?q=oud$/)

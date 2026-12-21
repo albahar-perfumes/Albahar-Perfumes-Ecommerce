@@ -27,7 +27,7 @@
 .g1-browse, .g1-filters:not([hidden]) { display: flex; align-items: center; gap: 8px clamp(16px, 2.5vw, 32px); justify-content: space-between; flex-wrap: wrap; min-width: 0; font-size: .9375rem; }
 .g1-browse select, .g1-filters select { min-width: 0; max-width: 100%; min-height: 44px; background: var(--g1-paper, #faf6ee); cursor: pointer; }
 .g1-tools, .g1-filters { margin-bottom: clamp(20px, 2.6vw, 56px); }
-.g1-tools form { min-width: 8rem; display: flex; align-items: center; flex: 1; max-width: 32rem; margin-inline-end: auto; border-bottom: 1px solid var(--shop-line); }
+.g1-tools form { position: relative; min-width: 8rem; display: flex; align-items: center; flex: 1; max-width: 32rem; margin-inline-end: auto; border-bottom: 1px solid var(--shop-line); }
 .g1-tools form button { display: grid; place-items: center start; width: 44px; height: 44px; }
 .g1-tools input { flex: 1; min-width: 0; height: 44px; font-size: 1rem; }
 .g1-tools input::placeholder { color: var(--shop-muted); }

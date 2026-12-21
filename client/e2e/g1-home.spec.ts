@@ -36,6 +36,26 @@ async function storefront(page: Page, baseURL: string | undefined, campaign: Hom
   })
 }
 
+test('Gifts never opens a different department while the current set loads', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route(url => url.searchParams.get('sku') === 'PERF-DISCOVERY', async route => {
+    await held
+    await route.fallback()
+  })
+  await page.goto('/?lang=en')
+  const shelf = page.getByRole('main').getByRole('navigation', { name: 'Departments' })
+  await expect(shelf.getByText('Gifts')).toBeVisible()
+  const link = shelf.getByRole('link', { name: 'Gifts' })
+  try {
+    expect(await link.count()).toBe(0)
+  } finally {
+    release()
+  }
+  await expect(link).toHaveAttribute('href', '/products/gift-test')
+})
+
 test('the published offer uses its own caption, destination and catalogue price', async ({ page, baseURL }) => {
   await storefront(page, baseURL, { ...houseHero, destination: { type: 'product', id: 4 },
     en: { title: 'A winter gift', cta: 'See the box', alt: 'The winter gift' } })

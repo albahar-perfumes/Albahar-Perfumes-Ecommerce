@@ -66,7 +66,7 @@ function Catalogue() {
   }, [hash, ready])
 
   return <>
-    <HomeDepartments giftUrl={gift && `/products/${gift.slug}`} />
+    <HomeDepartments giftUrl={gift && `/products/${encodeURIComponent(gift.slug)}`} />
     {failed && <div className="home-retry" role="status">
       <p>{i18n.t('Failed to load products')}</p>
       <button type="button" className="home-line" onClick={() => { setFailed(false); setRevision(n => n + 1) }}>{i18n.t('Retry')}</button>
