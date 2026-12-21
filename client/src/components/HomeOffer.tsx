@@ -3,7 +3,7 @@ import { I18nProvider, useLingui } from '@lingui/react'
 import { setupI18n } from '@lingui/core'
 import { messages as ar } from '../i18n/ar/messages'
 import { messages as en } from '../i18n/en/messages'
-import { displayPrices } from '../lib/pricing'
+import { formatKWD } from '../lib/pricing'
 import type { Product } from '../lib/types'
 
 // The editor can preview Arabic without changing the staff member's language.
@@ -24,14 +24,25 @@ export function HomeChevron() {
   </svg>
 }
 
+const arabicPrice = new Intl.NumberFormat('ar-KW-u-nu-arab', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+
+export function HomePrice({ price }: { price: number }) {
+  const { i18n } = useLingui()
+  return i18n.locale === 'ar'
+    ? <bdi dir="rtl"><bdi>{arabicPrice.format(price)}</bdi> {i18n.t('KWD')}</bdi>
+    : <bdi dir="ltr">{formatKWD(price)}</bdi>
+}
+
 export function HomeOffer({ product, locale }: { product: Product; locale: 'ar' | 'en' }) {
   const { i18n } = useLingui()
-  const { current, original } = displayPrices(product)
   const volume = product.has_variants ? null : product.volume
-  const size = volume?.match(/^(\d+(?:\.\d+)?)\s*ml$/i)
-  const amount = size ? Number(size[1]).toLocaleString(locale === 'ar' ? 'ar-KW' : 'en') : null
+  const size = volume?.match(/^((?:\d+\s*[×x]\s*)?\d+(?:\.\d+)?)\s*ml$/i)
+  const amount = size?.[1].split(/\s*[×x]\s*/i).map(n => Number(n).toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')).join(' × ')
   return <div className="home-offer">
-    {volume && volume !== 'set' && <bdi>{amount ? <>{amount} {i18n.t('ml')}</> : volume}</bdi>}
-    <span>{original && <del dir="ltr">{original}</del>}<bdi dir="ltr">{current}</bdi></span>
+    {volume && volume !== 'set' && <bdi>{amount ? <><bdi dir="ltr">{amount}</bdi> {i18n.t('ml')}</> : volume}</bdi>}
+    <span>
+      {product.list_price != null && product.list_price > product.price && <del><HomePrice price={product.list_price} /></del>}
+      <HomePrice price={product.price} />
+    </span>
   </div>
 }

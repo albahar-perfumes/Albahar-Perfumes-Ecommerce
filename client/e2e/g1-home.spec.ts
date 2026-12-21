@@ -67,6 +67,16 @@ test('desktop pauses behind a modal, resumes and respects a manual pause across 
   const pause = hero.getByRole('button', { name: 'Pause video' })
   const play = hero.getByRole('button', { name: 'Play video' })
   await expect(pause).toBeVisible()
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(play).toBeVisible()
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(pause).toBeVisible()
   await page.evaluate(() => document.body.appendChild(document.createElement('dialog')).showModal())
   await expect(page.locator('main video')).toHaveJSProperty('paused', true)
   await page.keyboard.press('Escape')
@@ -99,22 +109,21 @@ for (const setting of ['off', 'reduce', 'saveData', 'phone-still'] as const) {
 
 test('a phone waits for activation and keeps the offer when the separate film fails', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await storefront(page, baseURL, houseFilm, true)
-  const requests: string[] = []
-  await page.route('**/*.mp4', route => {
-    requests.push(new URL(route.request().url()).pathname)
-    return route.fulfill({ status: 404 })
-  })
+  // The native media pipeline can bypass browser request interception. This
+  // phone file is absent on the isolated server as well as in the fixture.
+  const missing = '/api/homepage/media/00000000-0000-4000-8000-000000000000.mp4'
+  await storefront(page, baseURL, { ...houseFilm, mobile: { ...houseHero.desk, video: missing } }, true)
+  await page.route(`**${missing}`, route => route.fulfill({ status: 404 }))
   await page.goto('/?lang=en')
   const hero = page.getByRole('region', { name: 'Saffron Musk' })
   const poster = hero.getByRole('img')
   await expect(poster).toHaveJSProperty('currentSrc', `${baseURL}/g1/portrait.webp`)
   await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test')
   await expect(hero).toContainText('17.321')
-  expect(requests).toEqual([])
+  await expect(hero.locator('video[src]')).toHaveCount(0)
   await hero.getByRole('button', { name: 'Play video' }).press('Enter')
   await expect(hero.getByRole('status')).toContainText('Video unavailable')
-  expect(new Set(requests)).toEqual(new Set(['/g1/saffron-phone.mp4']))
+  await expect(hero.locator('video')).toHaveAttribute('src', missing)
   await expect(poster).toBeVisible()
   await expect(hero.getByRole('link')).toBeVisible()
 })
@@ -135,7 +144,7 @@ for (const locale of ['en', 'ar']) {
     const bottom = await links.evaluateAll(items => Math.max(...items.map(el => el.getBoundingClientRect().bottom)))
     const top = await main.evaluate(el => el.getBoundingClientRect().top)
     expect(bottom - top).toBeLessThanOrEqual(844)
-    await expect(page.locator('#discovery')).toContainText('19.456')
+    await expect(page.locator('#discovery')).toContainText(locale === 'en' ? '19.456' : '١٩٫٤٥٦')
     await expect(page.locator('#discovery a[href="/products/signature-test"]')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
@@ -161,4 +170,22 @@ test('a direct comparison link scrolls to the requested oil after catalogue load
   await page.goto('/?lang=en&compare=5#compare')
   const comparison = page.getByRole('region', { name: 'Oud, musk or rose?' })
   await expect(comparison.getByRole('link', { name: /OUD-SECOND/ })).toBeInViewport()
+})
+
+test('a separate phone poster follows its own crop and the current category slug', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await storefront(page, baseURL, {
+    ...houseFilm,
+    desk: { ...houseFilm.desk, poster: { url: '/g1/wood.webp', width: 1240, height: 698 } },
+    mobile: { poster: { url: '/g1/discovery.webp', width: 960, height: 960 }, video: null, x: 25, y: 75 },
+    en: { title: 'The weekend collection', cta: 'Shop this collection', alt: 'A selection of oils' },
+    destination: { type: 'category', id: 2 },
+  }, true)
+  await page.goto('/?lang=en')
+  const hero = page.getByRole('region', { name: 'The weekend collection' })
+  const image = hero.getByRole('img', { name: 'A selection of oils' })
+  await expect(image).toHaveJSProperty('currentSrc', `${baseURL}/g1/discovery.webp`)
+  await expect(image).toHaveCSS('object-position', '25% 75%')
+  await expect(hero.getByRole('link')).toHaveAttribute('href', '/products?category_slug=oud-oils')
+  await expect(hero.getByRole('button')).toHaveCount(0)
 })

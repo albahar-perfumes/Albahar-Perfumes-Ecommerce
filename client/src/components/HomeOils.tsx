@@ -3,10 +3,10 @@ import { Link, useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { formatKWD, lineFils } from '../lib/pricing'
+import { lineFils } from '../lib/pricing'
 import { shopImages } from '../lib/shopImages'
 import type { Product } from '../lib/types'
-import { HomeArrow, HomeChevron, HomeOffer } from './HomeOffer'
+import { HomeArrow, HomeChevron, HomeOffer, HomePrice } from './HomeOffer'
 import { StoreIcon } from './StoreIcon'
 import './home-oils.css'
 
@@ -69,7 +69,7 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
     <div aria-live="polite" className="home-specimens">
       {selected.map(({ product, ml }, index) => {
         const image = shopImages(product.images)[0]
-        const unitPrice = formatKWD(Math.round(lineFils(product.price, 1) / ml) / 1000)
+        const unitPrice = Math.round(lineFils(product.price, 1) / ml) / 1000
         return <article key={index}>
           <Link className="home-oil-row" to={`/products/${product.slug}`}>
             <div className="home-oil-photo">{image && <img src={image} alt="" width="95" height="95" loading="lazy" />}</div>
@@ -78,7 +78,7 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
             <HomeArrow diagonal />
           </Link>
           <div className="home-unit">
-            <span>{i18n.t('Per ml')} ≈ <bdi dir="ltr">{unitPrice}</bdi></span>
+            <span>{i18n.t('Per ml')} ≈ <HomePrice price={unitPrice} /></span>
             {canChange && <button type="button" aria-haspopup="dialog" aria-label={i18n.t('Change {oil}', { oil: name(product) })}
               onClick={event => {
                 event.currentTarget.focus({ preventScroll: true })
@@ -103,14 +103,14 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
             {oils.map(({ product: other }) => <option key={other.id} value={other.id}
               disabled={product.id !== other.id && editing.draft.some(o => o.product.id === other.id)}>{name(other)}</option>)}
           </select>
-          <span>{product.volume} · <bdi dir="ltr">{formatKWD(product.price)}</bdi></span>
+          <span>{product.volume} · <HomePrice price={product.price} /></span>
         </label>)}
         <button type="button" className="home-primary" onClick={() => choose(editing.draft)}>{i18n.t('View comparison')}</button>
       </> : <>
         <p>{i18n.t('Replace {oil}', { oil: name(selected[editing.index].product) })}</p>
         {oils.filter(oil => !selected.includes(oil)).map(oil => <button className="home-swap" type="button" key={oil.product.id}
           onClick={() => choose(selected.with(editing.index!, oil))}>
-          {name(oil.product)}<span>{oil.product.volume} · <bdi dir="ltr">{formatKWD(oil.product.price)}</bdi></span>
+          {name(oil.product)}<span>{oil.product.volume} · <HomePrice price={oil.product.price} /></span>
         </button>)}
       </>}
     </dialog>}
