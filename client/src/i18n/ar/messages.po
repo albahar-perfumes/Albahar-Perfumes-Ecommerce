@@ -4251,7 +4251,7 @@ msgid "Play video"
 msgstr "تشغيل الفيديو"
 
 #. js-lingui-explicit-id
-#: src/components/HomeFilm.tsx
+#: src/components/HomeHeroView.tsx
 #: src/pages/admin/homepage/HeroPreview.tsx
 msgid "Video unavailable. Showing the photo."
 msgstr "تعذّر تشغيل الفيديو. نعرض الصورة."

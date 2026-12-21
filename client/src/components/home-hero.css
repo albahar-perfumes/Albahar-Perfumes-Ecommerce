@@ -8,15 +8,20 @@
   font-size-adjust: none;
 }
 .home-hero {
-  container-type: size;
-  isolation: isolate;
-  position: relative;
-  height: clamp(540px, min(54vw, 81svh), 1180px);
-  min-height: 32vw;
+  --hero-height: clamp(540px, min(54vw, 81svh), 1180px);
+  --hero-min-height: 32vw;
   color: var(--home-pale);
   background: var(--home-deep);
   --home-offset: 20vw;
   --home-side: 90deg;
+}
+.home-hero-stage, .home-opening, .home-hero[aria-busy=true] {
+  container-type: size;
+  isolation: isolate;
+  position: relative;
+  height: var(--hero-height);
+  min-height: var(--hero-min-height);
+  max-height: var(--hero-max-height, none);
 }
 .home-hero:dir(rtl) { --home-offset: -20vw; --home-side: 270deg; }
 .home-scene, .home-scene :is(img, video), .home-scene::after, .home-caption {
@@ -94,7 +99,7 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
 .home-arrow:dir(rtl) { transform: scaleX(-1); }
 .home-hero[data-house=true] .home-primary { background: var(--home-light); }
 @media (min-width: 661px) {
-  .home-hero[data-house=false] { min-height: 0; max-height: max(380px, 100svh); }
+  .home-hero[data-house=false] { --hero-min-height: 0px; --hero-max-height: max(380px, 100svh); }
   .home-hero[data-house=true] {
     .home-caption {
       inset-inline: var(--home-pad) 49%;
@@ -126,9 +131,11 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
   .home-hero[data-house=false] .home-scene img { object-position: var(--phone-focus, var(--home-focus)); }
   .home-hero, .home-page { --home-pad: var(--g1-pad, clamp(16px, 4.8vw, 28px)); }
   .home-hero {
-    height: clamp(448px, min(149vw, 71svh), 720px);
-    height: round(nearest, clamp(448px, min(149vw, 71svh), 720px), 1px);
-    min-height: 0;
+    --hero-height: clamp(448px, min(149vw, 71svh), 720px);
+    --hero-min-height: 0px;
+  }
+  @supports (height: round(nearest, 1px, 1px)) {
+    .home-hero { --hero-height: round(nearest, clamp(448px, min(149vw, 71svh), 720px), 1px); }
   }
   .home-caption { padding-inline: var(--home-pad); }
   .home-headline, .home-headline:lang(en) { font-size: clamp(28px, 8.9vw, 54px); line-height: 1.5; }
@@ -158,7 +165,7 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
     .home-offer { flex: auto; min-width: 0; }
   }
 }
-@media (min-width: 481px) and (max-width: 660px) { .home-hero { height: clamp(520px, 126vw, 792px); } }
+@media (min-width: 481px) and (max-width: 660px) { .home-hero { --hero-height: clamp(520px, 126vw, 792px); } }
 @media (max-width: 370px) {
   .home-action .home-primary { font-size: 13px; padding-inline: 12px; gap: 8px; }
   .home-action .home-offer { font-size: 13px; gap: 7px; }
@@ -166,7 +173,7 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
   .home-action .home-arrow { display: none; }
 }
 @media (min-width: 661px) and (orientation: landscape) and (max-height: 560px) {
-  .home-hero { height: clamp(380px, 100svh, 540px); }
+  .home-hero { --hero-height: clamp(380px, 100svh, 540px); }
   .home-hero[data-house=true] {
     .home-caption { padding-top: var(--g1-header-height, 64px); }
     .home-headline { font-size: min(8.5vw, 17cqh); }
@@ -194,21 +201,17 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
   cursor: pointer;
 }
 .home-film-error {
-  position: absolute;
-  top: calc(var(--g1-header-height, 90px) + 10px);
-  inset-inline-start: var(--home-pad);
   background: var(--home-deep);
-  padding: 4px 10px;
-  font-size: 13px;
+  padding: 6px var(--home-pad);
+  font-size: 0.9375rem;
+  text-align: center;
 }
 @media (max-width: 660px) {
   .home-video-button { width: 44px; height: 44px; bottom: 20cqh; }
   .home-hero[data-house=false] .home-video-button { bottom: auto; top: calc(var(--g1-header-height, 68px) + 3cqh); }
-  .home-film-error { top: 27%; inset-inline: 0; font-size: 12px; text-align: center; padding: 2px; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .home-video-button { top: clamp(92px, 25svh, 114px); bottom: auto; }
-  .home-hero[data-house=true] .home-film-error { top: 86px; }
 }
 @media (orientation: landscape) and (max-width: 660px) {
   .home-hero[data-house=true] .home-video-button { top: max(172px, 28cqh); }

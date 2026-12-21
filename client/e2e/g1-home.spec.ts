@@ -101,6 +101,22 @@ test('a late Gifts category takes priority over Discovery without moving a menu 
   await expect(page.locator('footer a').filter({ hasText: 'Gifts' })).toHaveAttribute('href', target)
   await page.mouse.click(initial.x + 30, initial.y + initial.height / 2)
   await expect(page).toHaveURL(/\/products$/)
+  await expect(page.locator('.g1-collection-head')).toBeVisible()
+  let finish!: () => void
+  const refreshing = new Promise<void>(resolve => { finish = resolve })
+  await page.route('**/api/categories', async route => {
+    await refreshing
+    await route.fulfill({ json: { ok: true, data: categories } })
+  })
+  await page.goBack()
+  await expect(page.locator('#discovery')).toBeAttached()
+  try {
+    expect(await gift.count()).toBe(0)
+    expect(await page.locator(`a[href="${target}"]`).count()).toBe(0)
+  } finally {
+    finish()
+  }
+  await expect(gift).toHaveAttribute('href', '/products/gift-test')
 })
 
 test('the published offer uses its own caption, destination and catalogue price', async ({ page, baseURL }) => {
@@ -193,17 +209,23 @@ test('a phone can pause a requested film before the first frame', async ({ page,
   await control.press('Space')
   await expect(control).toHaveAccessibleName('Play video')
   await expect(page.locator('video')).toHaveJSProperty('paused', true)
+  await page.locator('video').evaluate(video => video.dispatchEvent(new Event('error')))
+  await expect(control).toHaveAccessibleName('Play video')
+  await expect(page.locator('.home-film-error')).toHaveCount(0)
+  await control.press('Enter')
+  await expect(control).toHaveAccessibleName('Pause video')
 })
 
 test('a phone waits for activation and keeps the offer when the separate film fails', async ({ page, baseURL }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 320, height: 844 })
   // The native media pipeline can bypass browser request interception. This
   // phone file is absent on the isolated server as well as in the fixture.
   const missing = '/api/homepage/media/00000000-0000-4000-8000-000000000000.mp4'
-  await storefront(page, baseURL, { ...houseFilm, mobile: { ...houseHero.desk, video: missing } }, true)
+  const title = 'The winter fragrances of Al Mubarakiya'
+  await storefront(page, baseURL, { ...houseFilm, en: { ...houseFilm.en, title }, mobile: { ...houseHero.desk, video: missing } }, true)
   await page.route(`**${missing}`, route => route.fulfill({ status: 404 }))
   await page.goto('/?lang=en')
-  const hero = page.getByRole('region', { name: 'Saffron Musk' })
+  const hero = page.getByRole('region', { name: title })
   const poster = hero.getByRole('img')
   await expect(poster).toHaveJSProperty('currentSrc', `${baseURL}/g1/portrait.webp`)
   await expect(hero.getByRole('link')).toHaveAttribute('href', '/products/saffron-test')
@@ -212,6 +234,12 @@ test('a phone waits for activation and keeps the offer when the separate film fa
   await hero.getByRole('button', { name: 'Play video' }).press('Enter')
   await expect(hero.getByRole('status')).toContainText('Video unavailable')
   await expect(hero.getByRole('button', { name: 'Retry' })).toBeFocused()
+  await page.evaluate(() => document.fonts.ready)
+  const heading = (await hero.getByRole('heading').boundingBox())!
+  const notice = (await hero.getByRole('status').boundingBox())!
+  expect(notice.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+  const offer = (await hero.getByRole('link').boundingBox())!
+  expect(notice.y).toBeGreaterThanOrEqual(offer.y + offer.height)
   await expect(hero.locator('video')).toHaveAttribute('src', missing)
   await expect(poster).toBeVisible()
   await expect(hero.getByRole('link')).toBeVisible()

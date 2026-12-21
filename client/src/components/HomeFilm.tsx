@@ -33,7 +33,7 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayba
     const video = movie.current!
     const doc = video.ownerDocument
     const win = doc.defaultView!
-    const hero = video.closest('section')!
+    const hero = video.closest('.home-hero-stage')!
     const photo = hero.querySelector('picture img') as HTMLImageElement
     const motion = win.matchMedia('(prefers-reduced-motion: reduce)')
     const touch = win.matchMedia('(pointer: coarse)')
@@ -43,6 +43,7 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayba
     let inView = false
     let painted = false
     let manual = start === 'manual'
+    let cancelled = false
     let broken = false
     let suspended = false
     let attempt = 0
@@ -64,7 +65,8 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayba
       broken = true
       attempt++
       video.pause()
-      report('failed')
+      // A native error may arrive after Pause. Reload on the next deliberate Play.
+      if (!cancelled) report('failed')
     }
     function sync() {
       if (!allowed()) {
@@ -88,9 +90,10 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayba
       })
     }
     toggle.current = pause => {
+      cancelled = pause
       stoppedRef.current = pause
       manual = !pause
-      if (broken) {
+      if (!pause && (broken || video.error)) {
         broken = false
         video.load()
       }
@@ -167,6 +170,5 @@ export function HomeFilm({ source, manualOnly, stoppedRef, playbackRef, onPlayba
           : <path d="M4 5Q4 1 8 3L20 10Q23 12 20 14L8 21Q4 23 4 19Z" />}
       </svg>
     </button>
-    {state === 'failed' && <p className="home-film-error" role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
   </>
 }

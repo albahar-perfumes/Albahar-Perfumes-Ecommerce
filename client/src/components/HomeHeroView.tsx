@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useSettings } from '../contexts/SettingsContext'
@@ -75,12 +75,18 @@ export function HomeHeroView(props: HeroProps) {
 }
 
 function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaybackChange }: HeroProps) {
+  const { i18n } = useLingui()
   const { settings } = useSettings()
   const campaign = hero ?? houseHero
   const { title, cta, alt } = campaign[locale]
   const [stage, setStage] = useState<HTMLElement | null>(null)
   const [phone, setPhone] = useState<boolean>()
   const stoppedRef = useRef(false)
+  const [filmFailed, setFilmFailed] = useState(false)
+  const reportPlayback = useCallback((state: PlaybackState) => {
+    setFilmFailed(state === 'failed')
+    onPlaybackChange?.(state)
+  }, [onPlaybackChange])
   useLayoutEffect(() => {
     // A portal into the editor's iframe has a different viewport from its host.
     const media = stage?.ownerDocument.defaultView?.matchMedia('(max-width: 660px)')
@@ -103,19 +109,22 @@ function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaybac
   } as CSSProperties
   return <section ref={setStage} aria-label={title} lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}
     className="home-hero" data-house={house} data-preview={preview} style={style}>
-    <div className="home-scene">
-      <picture>
-        <source media="(max-width: 660px)" srcSet={(campaign.mobile ?? campaign.desk).poster?.url ?? '/g1/portrait.webp'} />
-        <img src={campaign.desk.poster?.url ?? '/g1/horizon.webp'} width="4400" height="1000" alt={alt}
-          fetchPriority="high" loading="eager" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = false }} />
-      </picture>
+    <div className="home-hero-stage">
+      <div className="home-scene">
+        <picture>
+          <source media="(max-width: 660px)" srcSet={(campaign.mobile ?? campaign.desk).poster?.url ?? '/g1/portrait.webp'} />
+          <img src={campaign.desk.poster?.url ?? '/g1/horizon.webp'} width="4400" height="1000" alt={alt}
+            fetchPriority="high" loading="eager" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = false }} />
+        </picture>
+      </div>
+      <div className="home-caption">
+        <HeroTitle title={title} standard={standard} />
+        <HeroAction key={`${destination.type}:${'id' in destination ? destination.id : ''}`} destination={destination} locale={locale} cta={cta} original={house} initialTarget={initialTarget} />
+      </div>
+      {canPlay && phone !== undefined && crop.video && <HomeFilm key={`${phone}:${crop.video}:${poster}`}
+        source={crop.video} manualOnly={phone || !!preview} stoppedRef={stoppedRef}
+        playbackRef={playbackRef} onPlaybackChange={reportPlayback} />}
     </div>
-    <div className="home-caption">
-      <HeroTitle title={title} standard={standard} />
-      <HeroAction key={`${destination.type}:${'id' in destination ? destination.id : ''}`} destination={destination} locale={locale} cta={cta} original={house} initialTarget={initialTarget} />
-    </div>
-    {canPlay && phone !== undefined && crop.video && <HomeFilm key={`${phone}:${crop.video}:${poster}`}
-      source={crop.video} manualOnly={phone || !!preview} stoppedRef={stoppedRef}
-      playbackRef={playbackRef} onPlaybackChange={onPlaybackChange} />}
+    {filmFailed && <p className="home-film-error" role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
   </section>
 }

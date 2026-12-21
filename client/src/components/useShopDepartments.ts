@@ -23,9 +23,10 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   const [requested, setRequested] = useState(false)
   const [discovery, setDiscovery] = useState<Product>()
   const [previousShelf, setPreviousShelf] = useState(showShelf)
-  // The layout survives Back. A previous visit's fallback may have been withdrawn.
+  // Both the category and its fallback can change while the shopper is away.
   if (previousShelf !== showShelf) {
     setPreviousShelf(showShelf)
+    setCategories(undefined)
     setDiscovery(undefined)
     setRequested(false)
   }
@@ -35,11 +36,11 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    getCategories(controller.signal).then(data => {
+    getCategories(controller.signal, 'no-cache').then(data => {
       if (!controller.signal.aborted) setCategories(data)
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [enabled, revision])
+  }, [enabled, revision, showShelf])
 
   // The seed has no Gifts category. Resolve the live set when the links are needed.
   const hasGifts = categories?.some(category => category.slug === 'gifts')

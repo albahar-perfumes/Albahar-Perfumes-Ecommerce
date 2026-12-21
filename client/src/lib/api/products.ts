@@ -27,8 +27,8 @@ export function getProduct(slug: string | number, signal?: AbortSignal) {
   return fetchApi<Product>(`/products/${slug}`, undefined, signal)
 }
 
-export function getCategories(signal?: AbortSignal) {
-  return fetchApi<Category[]>('/categories', undefined, signal)
+export function getCategories(signal?: AbortSignal, cache?: RequestCache) {
+  return fetchApi<Category[]>('/categories', { cache }, signal)
 }
 
 export function getProductVariants(slug: string | number, signal?: AbortSignal) {
