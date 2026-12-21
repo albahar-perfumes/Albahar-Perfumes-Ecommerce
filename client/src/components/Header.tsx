@@ -157,8 +157,8 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
       onCancel={() => setConfirmLogout(false)} onConfirm={async () => {
         setConfirmLogout(false)
         await logout()
-        if (onAdminPage) window.location.replace('/')
-        else navigate('/')
+        // AdminLayout handles the signed-out session and replaces its history entry.
+        if (!onAdminPage) navigate('/')
       }} />}
   </>
 }

@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { HomeHero, HomepageEditor } from '../../server/lib/homepage'
+
+class Homepage {
+  constructor(private page: Page) {}
+
+  async setTitle(language: string, text: string) {
+    await this.page.getByRole('button', { name: language, exact: true }).click()
+    await this.page.getByLabel('Title', { exact: true }).fill(text)
+  }
+
+  async publish() {
+    await this.page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await this.page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(this.page.getByText('Homepage published in both languages.')).toBeVisible()
+  }
+}
+
+test('editors can preview a saved draft privately and publish both languages together', async ({ browser, page, context, baseURL }) => {
+  test.slow()
+  const state: HomepageEditor = { revision: 0, draft: null, published: null, updated: null, publishedBy: null, canRestore: false }
+  const staff = { id: 7, name_ar: 'ليلى', name_en: 'Laila', role: 'staff', permissions: ['manage_pages_and_content'] }
+  const stamp = { ...staff, at: '2026-12-20T09:00:00Z' }
+  const unexpected: string[] = []
+  await context.route('**/*', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== baseURL || url.pathname.startsWith('/api/wishlist')) {
+      unexpected.push(url.hostname + url.pathname)
+      return route.abort()
+    }
+    const path = url.pathname
+    if (!path.startsWith('/api/')) return route.continue()
+    const respond = (data: unknown) => route.fulfill({ json: { ok: true, data, total: 0 } })
+    if (path === '/api/admin/homepage') return respond(state)
+    if (path === '/api/admin/homepage/preview') return respond({ token: 'fixture-link' })
+    if (path === '/api/admin/homepage/preview/read') {
+      expect(request.postDataJSON()).toEqual({ token: 'fixture-link' })
+      return respond(state.draft)
+    }
+    if (path === '/api/admin/homepage/draft' || path === '/api/admin/homepage/publish') {
+      const { revision, hero } = request.postDataJSON() as { revision: number; hero: HomeHero }
+      expect(revision).toBe(state.revision)
+      state.revision++
+      if (path.endsWith('/draft')) {
+        state.draft = hero
+        state.updated = stamp
+      } else {
+        state.published = hero
+        state.publishedBy = stamp
+        state.draft = null
+        state.updated = null
+      }
+      return respond(state)
+    }
+    return respond([])
+  })
+  await context.addInitScript(user => {
+    if (location.pathname.startsWith('/admin/')) {
+      localStorage.setItem('user', JSON.stringify(user))
+      localStorage.setItem('token', JSON.stringify('fixture-staff'))
+      localStorage.setItem('cookie-consent:v1', 'accepted')
+      if (localStorage.getItem('wishlist') === null) localStorage.setItem('wishlist', '[17]')
+    }
+  }, staff)
+  await page.goto('/admin/homepage?lang=en')
+  const editor = new Homepage(page)
+  await editor.setTitle('English', 'Oud oils')
+  await editor.setTitle('العربية', 'دهن العود')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Oud oils')
+  await page.getByRole('button', { name: 'Create preview link' }).click()
+  const opened = context.waitForEvent('page')
+  await page.getByRole('link', { name: 'Open preview' }).click()
+  const preview = await opened
+  await expect(preview.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible()
+  expect(unexpected).toEqual([])
+  expect(await preview.evaluate(() => localStorage.getItem('wishlist'))).toBe('[17]')
+  await preview.close()
+
+  const shop = await browser.newPage({ baseURL })
+  await shop.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const data = url.pathname === '/api/homepage' ? state.published : []
+    return route.fulfill({ json: { ok: true, data, total: 0 } })
+  })
+  try {
+    await shop.goto('/?lang=en')
+    await expect(shop.getByRole('heading', { name: 'Saffron Musk', level: 1 })).toBeVisible()
+    await editor.publish()
+    await shop.reload()
+    await expect(shop.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible()
+    await shop.getByRole('banner').getByRole('button', { name: 'Switch to Arabic' }).click()
+    await expect(shop.getByRole('heading', { name: 'دهن العود', level: 1 })).toBeVisible()
+    expect(unexpected).toEqual([])
+  } finally {
+    await shop.close()
+  }
+})

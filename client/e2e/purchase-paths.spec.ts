@@ -736,7 +736,7 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
   await expect(page.getByText('Nice scent')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  const large = page.getByRole('button', { name: /Large/ })
+  const large = page.getByRole('group', { name: 'Size / Quantity' }).getByRole('button', { name: /Large/ })
   await large.click()
   await expect(large).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Increase quantity' }).click({ clickCount: 2 })

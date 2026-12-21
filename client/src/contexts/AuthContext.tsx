@@ -1,4 +1,4 @@
-import { createContext, useContext, useCallback, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { loginApi, signupApi, logoutApi } from '../lib/api'
 import { getTokenFromStorage } from '../lib/api/core'
@@ -7,6 +7,7 @@ import type { User } from '../lib/types'
 interface AuthContextValue {
   user: User | null
   token: string | null
+  requestedLogout: boolean
   login: (email: string, password: string) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
@@ -18,20 +19,24 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useLocalStorage<User | null>('user', null, true)
   const [token, setToken] = useLocalStorage<string | null>('token', null)
+  const [requestedLogout, setRequestedLogout] = useState(false)
 
   const login = useCallback(async (email: string, password: string) => {
     const { user: u, token: t } = await loginApi(email, password)
+    setRequestedLogout(false)
     setUser(u)
     setToken(t)
   }, [setUser, setToken])
 
   const signup = useCallback(async (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => {
     const { user: u, token: t } = await signupApi(data)
+    setRequestedLogout(false)
     setUser(u)
     setToken(t)
   }, [setUser, setToken])
 
   const logout = useCallback(async () => {
+    setRequestedLogout(true)
     await logoutApi().catch(() => { console.warn('logout: server unreachable, session cleared locally') })
     // A caller can load a new document before useLocalStorage's effects run.
     try {
@@ -70,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, login, signup, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, login, signup, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

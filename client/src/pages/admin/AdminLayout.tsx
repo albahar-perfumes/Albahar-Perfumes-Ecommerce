@@ -16,11 +16,12 @@ function RefreshLegacyProfile() {
 }
 
 export function AdminLayout() {
-  const { user } = useAuth()
+  const { user, requestedLogout } = useAuth()
   const { i18n } = useLingui()
   const path = useLocation().pathname.toLowerCase().replace(/\/+$/, '')
 
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
+  if (requestedLogout) return null
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
   if (user.role !== 'staff' && user.role !== 'owner') return <RefreshLegacyProfile />
   const nav: { path: string; label: string; any: Permission[] }[] = [

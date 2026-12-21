@@ -10,14 +10,15 @@ const sharp = server('sharp')
 const app = express()
 
 const products = ['bo-rai-oud', 'burmi-oud', 'chanthaburi-oud', 'chiang-mai-oud', 'culture-perfume', 'fruity-musk'].map((image, i) => ({
-  id: i + 1, slug: `sample-${i + 1}`, sku: `LAB-${i + 1}`, category_id: 1,
+  id: i + 1, slug: `sample-${i + 1}`, sku: i === 0 ? 'MUSK-SAFFRON' : `LAB-${i + 1}`, category_id: 1,
   name_en: `Amber Oud ${i + 1}`, name_ar: `دهن عود العنبر ${i + 1}`,
   description_en: 'A blend of amber, rose and oud oil.', description_ar: 'مزيج من العنبر والورد ودهن العود.',
-  price: 12, in_stock: true, images: JSON.stringify([`product-${image}.webp`]),
+  price: 12, in_stock: true, has_variants: false, volume: '12ml', images: JSON.stringify([`product-${image}.webp`]),
 }))
 export const product = products[0]
 export const productPath = `/products/${product.slug}`
 const fixtures = {
+  '/homepage': null,
   '/settings': { deliveryFee: 3, cashOrderLimit: 100, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال ٢٤ ساعة' }, announcement: { enabled: false } },
   '/categories': [{ id: 1, slug: 'perfumes', name_en: 'Perfumes', name_ar: 'العطور' }],
   '/products': products,
@@ -35,8 +36,12 @@ app.use((_req, res, next) => {
 })
 app.use(server('compression')())
 app.use('/api', async (req, res) => {
-  const data = fixtures[req.path]
-  if (!data) return res.status(404).json({ ok: false, error: 'Missing mobile lab fixture' })
+  if (!Object.hasOwn(fixtures, req.path)) return res.status(404).json({ ok: false, error: 'Missing mobile lab fixture' })
+  let data = fixtures[req.path]
+  if (req.path === '/products') {
+    const { sku, category_slug } = req.query
+    data = products.filter(p => (!sku || sku === p.sku) && (!category_slug || category_slug === 'perfumes'))
+  }
   // Let the loading state paint, even on loopback.
   await delay(300)
   res.json({ ok: true, data, total: Array.isArray(data) ? data.length : undefined })

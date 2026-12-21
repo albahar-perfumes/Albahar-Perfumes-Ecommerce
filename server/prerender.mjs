@@ -95,6 +95,13 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
         } catch(e) {}
         document.documentElement.lang = locale
         document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
+        ${canonicalPath === '/' ? `var font = document.createElement('link')
+        font.rel = 'preload'
+        font.as = 'font'
+        font.type = 'font/woff2'
+        font.crossOrigin = 'anonymous'
+        font.href = '/g1/fonts/' + (locale === 'ar' ? 'aref-ruqaa-arabic-700-normal.woff2' : 'playfair-display-latin-wght-normal.woff2')
+        document.head.appendChild(font)` : ''}
         ${firstImages ? `if (!location.search) {
           ${JSON.stringify(firstImages)}.forEach(function (path) {
             var image = document.createElement('link')
