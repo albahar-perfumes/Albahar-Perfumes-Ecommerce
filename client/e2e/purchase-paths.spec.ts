@@ -890,7 +890,7 @@ for (const [change, quantity] of [
     if (quantity === 2) {
       await other.getByRole('button', { name: 'Increase quantity' }).click()
     } else {
-      await other.getByRole('button', { name: 'Remove', exact: true }).click()
+      await other.getByRole('button', { name: 'Remove: Test Oud', exact: true }).click()
       await expect(other.getByText('Your cart is empty')).toBeVisible()
       await other.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', price: 12.345, images: '[]', in_stock: true } } }))
       await other.goto('/products/test-oud')
