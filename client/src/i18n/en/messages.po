@@ -2396,13 +2396,11 @@ msgstr "Avg Order Value"
 
 #. js-lingui-explicit-id
 #: src/components/LocaleToggle.tsx
-#: src/pages/admin/AdminHomepage.tsx
 msgid "Switch to English"
 msgstr "Switch to English"
 
 #. js-lingui-explicit-id
 #: src/components/LocaleToggle.tsx
-#: src/pages/admin/AdminHomepage.tsx
 msgid "Switch to Arabic"
 msgstr "Switch to Arabic"
 
@@ -4267,6 +4265,7 @@ msgstr "KWD"
 
 #. js-lingui-explicit-id
 #: src/components/HomeOffer.tsx
+#: src/components/HomeOils.tsx
 msgid "ml"
 msgstr "ml"
 

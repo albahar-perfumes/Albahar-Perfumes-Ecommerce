@@ -2396,13 +2396,11 @@ msgstr "متوسط قيمة الطلب"
 
 #. js-lingui-explicit-id
 #: src/components/LocaleToggle.tsx
-#: src/pages/admin/AdminHomepage.tsx
 msgid "Switch to English"
 msgstr "التبديل إلى الإنجليزية"
 
 #. js-lingui-explicit-id
 #: src/components/LocaleToggle.tsx
-#: src/pages/admin/AdminHomepage.tsx
 msgid "Switch to Arabic"
 msgstr "التبديل إلى العربية"
 
@@ -4267,6 +4265,7 @@ msgstr "د.ك"
 
 #. js-lingui-explicit-id
 #: src/components/HomeOffer.tsx
+#: src/components/HomeOils.tsx
 msgid "ml"
 msgstr "مل"
 

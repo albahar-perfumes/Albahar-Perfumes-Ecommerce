@@ -2,7 +2,7 @@ import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { Header } from './Header'
-import { useShopDepartments } from './useShopDepartments'
+import { GiftContext, useShopDepartments } from './useShopDepartments'
 import { useSettings } from '../contexts/SettingsContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { Footer } from './Footer'
@@ -23,7 +23,7 @@ export function Layout() {
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const admin = path === '/admin' || path.startsWith('/admin/')
   const editor = path === '/admin/homepage'
-  const { departments, footer, requestGift } = useShopDepartments(!editor)
+  const { departments, footer, requestGift, gift } = useShopDepartments(!editor, pathname === '/')
   const announcement = useSettings().settings?.announcement
   // A new route can start a fresh document before the shopper edits it.
   // PaymentReturn waits for confirmation and any open review instead.
@@ -48,7 +48,7 @@ export function Layout() {
       </div>}
       {!editor && <Header key={key} home={pathname === '/'} departments={departments} onOpen={requestGift} />}
       <main id="main-content" tabIndex={-1} className="flex-1 bg-bg">
-        <Outlet />
+        <GiftContext.Provider value={gift}><Outlet /></GiftContext.Provider>
         <ScrollRestoration />
       </main>
       {!editor && <Footer footerRef={footer} departments={departments} home={pathname === '/'} />}

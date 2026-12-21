@@ -5,13 +5,12 @@ import { HomeHeroView } from '../../../components/HomeHeroView'
 import { HomeDepartments } from '../../../components/HomeDepartments'
 import { useAdminFetch } from '../../../hooks/useAdminFetch'
 import { readHomepagePreview, type HomeHero } from '../../../lib/api/homepage'
-import { getProducts } from '../../../lib/api/products'
+import { useShopDepartments } from '../../../components/useShopDepartments'
 import { Choice, type Language, type Slot } from './CampaignMedia'
 
 function PreviewDepartments({ language }: { language: Language }) {
-  const { data } = useAdminFetch(signal => getProducts({ sku: 'PERF-DISCOVERY', limit: '1' }, signal))
-  const gift = data?.find(item => item.sku === 'PERF-DISCOVERY')
-  return <HomeDepartments locale={language} giftUrl={gift && `/products/${encodeURIComponent(gift.slug)}`} />
+  const { gift } = useShopDepartments(true, true)
+  return <HomeDepartments locale={language} giftUrl={gift.giftUrl} />
 }
 
 export function StaffPreview({ token, language }: { token: string; language: Language }) {

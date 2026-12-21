@@ -4,6 +4,7 @@ import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
+import { LocaleToggle } from '../../components/LocaleToggle'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import {
@@ -16,11 +17,10 @@ import { HeroPreview, StaffPreview } from './homepage/HeroPreview'
 import './homepage/editor.css'
 
 export default function AdminHomepage() {
-  const { locale, setLocale } = useLocale()
+  const { locale } = useLocale()
   const { i18n } = useLingui()
   const [language, setLanguage] = useState<Language>(locale)
   const token = new URLSearchParams(useLocation().hash.slice(1)).get('preview')
-  const other = locale === 'ar' ? 'en' : 'ar'
   return <div className="he-page">
     <title>{token ? i18n.t('Draft preview') : i18n.t('Homepage editor')}</title>
     <meta name="robots" content="noindex,nofollow,noarchive" />
@@ -33,8 +33,7 @@ export default function AdminHomepage() {
           </svg>
           <span>{i18n.t('Back to admin')}</span>
         </a>
-        <button type="button" lang={other} aria-label={locale === 'ar' ? i18n.t('Switch to English') : i18n.t('Switch to Arabic')}
-          onClick={() => { setLanguage(other); setLocale(other) }}>{other === 'en' ? 'English' : 'العربية'}</button>
+        <LocaleToggle onSwitch={setLanguage} />
         <a href="/" target="_blank" rel="noopener noreferrer">{i18n.t('Open shop')}</a>
       </header>
       {token === null && <LoadEditor language={language} setLanguage={setLanguage} />}

@@ -77,6 +77,7 @@ test('editors can preview a saved draft privately and publish both languages tog
     if (!path.startsWith('/api/')) return route.continue()
     const respond = (data: unknown) => route.fulfill({ json: { ok: true, data, total: 0 } })
     if (path === '/api/admin/homepage') return respond(state)
+    if (path === '/api/categories') return respond([{ id: 1, slug: 'gifts', name_ar: 'الهدايا', name_en: 'Gifts' }])
     if (path === '/api/admin/homepage/preview') return respond({ token: 'fixture-link' })
     if (path === '/api/admin/homepage/preview/read') {
       expect(request.postDataJSON()).toEqual({ token: 'fixture-link' })
@@ -109,6 +110,8 @@ test('editors can preview a saved draft privately and publish both languages tog
   }, staff)
   await page.goto('/admin/homepage?lang=en')
   const editor = new Homepage(page)
+  await expect(page.frameLocator('iframe').locator('.home-departments a').last()).toHaveAttribute('href', '/products?category_slug=gifts')
+  await expect(page.getByRole('button', { name: 'Switch to Arabic' })).toHaveAccessibleName(/العربية/)
   await editor.setTitle('English', 'Oud oils')
   await editor.setTitle('العربية', 'دهن العود')
   await page.getByRole('button', { name: 'Switch to Arabic' }).click()
@@ -129,7 +132,8 @@ test('editors can preview a saved draft privately and publish both languages tog
   const opened = context.waitForEvent('page')
   await page.getByRole('link', { name: 'Open preview' }).click()
   const preview = await opened
-  await expect(preview.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible()
+  await expect(preview.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible({ timeout: 20000 })
+  await expect(preview.getByRole('link', { name: 'Gifts' })).toHaveAttribute('href', '/products?category_slug=gifts')
   expect(unexpected).toEqual([])
   expect(await preview.evaluate(() => localStorage.getItem('wishlist'))).toBe('[17]')
   await preview.close()

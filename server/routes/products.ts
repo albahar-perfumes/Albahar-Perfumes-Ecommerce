@@ -7,13 +7,18 @@ import { validateOrderItems } from '../lib/createOrder.js'
 
 const router = Router()
 function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
+  // For a single size the catalogue price belongs to that size, not the parent volume.
   return `SELECT *, ${stock} > 0 AS has_stock,
-    EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = products.id) AS has_variants FROM ${source}`
+    EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = products.id) AS has_variants,
+    (SELECT json_object('id', v.id, 'name_en', v.name_en, 'name_ar', v.name_ar)
+      FROM product_variants v WHERE v.product_id = products.id
+      GROUP BY v.product_id HAVING count(*) = 1) AS single_variant FROM ${source}`
 }
 
 function sanitizeProduct(p: Record<string, unknown>) {
-  const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, has_stock, has_variants, current_price, ...rest } = p
-  return { ...rest, price: current_price, in_stock: has_stock === 1, has_variants: has_variants === 1 }
+  const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, has_stock, has_variants, single_variant, current_price, ...rest } = p
+  return { ...rest, price: current_price, in_stock: has_stock === 1, has_variants: has_variants === 1,
+    single_variant: typeof single_variant === 'string' ? JSON.parse(single_variant) : undefined }
 }
 
 router.get('/', async (req, res) => {

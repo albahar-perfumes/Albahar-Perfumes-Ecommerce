@@ -22,7 +22,7 @@ export function searchCatalog(query: string) {
   // Staff can enter either local digit set in a size label.
   const digits = [amount, ...['٠', '۰'].map(zero => amount.replace(/\d/g, d => String.fromCharCode(zero.charCodeAt(0) + Number(d))))]
   const labels = digits.flatMap(n => units.map(unit => n + unit))
-  const matches = (field: string) => `lower(replace(${field}, ' ', '')) IN (${labels.map(() => '?').join(',')})`
+  const matches = (field: string) => `lower(replace(replace(${field}, ' ', ''), '٫', '.')) IN (${labels.map(() => '?').join(',')})`
   const source = `(SELECT p.*, v.id AS variant_id, v.name_ar AS variant_name_ar, v.name_en AS variant_name_en,
       coalesce(v.stock, p.stock) AS matched_stock, q.price AS current_price, q.list_price
     FROM products p LEFT JOIN product_variants v ON v.id=(

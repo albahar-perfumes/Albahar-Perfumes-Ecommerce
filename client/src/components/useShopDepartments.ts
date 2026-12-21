@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { getCategories, getProducts } from '../lib/api/products'
-import type { Category } from '../lib/types'
+import type { Category, Product } from '../lib/types'
+import { productUrl } from '../lib/shopNavigation'
 import { useLocale } from '../contexts/LocaleContext'
 
 const photos = new Map([
@@ -11,41 +12,48 @@ const photos = new Map([
 const order = [...photos.keys()]
 const rank = (slug: string) => photos.has(slug) ? order.indexOf(slug) : order.length
 
-export function useShopDepartments(enabled: boolean) {
+export const GiftContext = createContext<{
+  giftUrl?: string; discovery?: Product; failed: boolean; retry: () => void
+}>({ failed: false, retry: () => {} })
+
+export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   const { locale } = useLocale()
   const { i18n } = useLingui()
   const [categories, setCategories] = useState<Category[]>()
   const [requested, setRequested] = useState(false)
-  const [gift, setGift] = useState('')
+  const [discovery, setDiscovery] = useState<Product>()
+  const [failed, setFailed] = useState(false)
+  const [revision, setRevision] = useState(0)
   const footer = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
     getCategories(controller.signal).then(data => {
       if (!controller.signal.aborted) setCategories(data)
-    }).catch(error => { if (!controller.signal.aborted) console.error('Categories fetch failed', error) })
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [enabled])
+  }, [enabled, revision])
 
   // The seed has no Gifts category. Resolve the live set when the links are needed.
   const hasGifts = categories?.some(category => category.slug === 'gifts')
   useEffect(() => {
-    if (!enabled || requested || !footer.current) return
+    if (!enabled || showShelf || requested || !footer.current) return
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) setRequested(true)
     }, { rootMargin: '200px' })
     observer.observe(footer.current)
     return () => observer.disconnect()
-  }, [enabled, requested])
+  }, [enabled, showShelf, requested])
 
+  const needDiscovery = showShelf || (requested && hasGifts === false)
   useEffect(() => {
-    if (!enabled || !requested || hasGifts !== false) return
+    if (!enabled || !needDiscovery) return
     const controller = new AbortController()
-    getProducts({ sku: 'PERF-DISCOVERY', limit: '1' }, controller.signal).then(([item]) => {
-      if (!controller.signal.aborted && item?.sku === 'PERF-DISCOVERY') setGift(item.slug)
-    }).catch(error => { if (!controller.signal.aborted) console.error('Gift lookup failed', error) })
+    getProducts({ sku: 'PERF-DISCOVERY', limit: '1' }, controller.signal).then(items => {
+      if (!controller.signal.aborted) setDiscovery(items.find(item => item.sku === 'PERF-DISCOVERY' && item.slug))
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [enabled, requested, hasGifts])
+  }, [enabled, needDiscovery, revision])
 
   const departments = (categories ?? []).filter(c => c.slug !== 'services').map(category => ({
     to: `/products?${new URLSearchParams({ category_slug: category.slug })}`,
@@ -53,9 +61,13 @@ export function useShopDepartments(enabled: boolean) {
     photo: photos.get(category.slug),
     slug: category.slug,
   }))
-  if (gift && !hasGifts) departments.push({ to: `/products/${gift}`, label: i18n.t('Gifts'), photo: 'gifts', slug: 'gifts' })
   departments.sort((a, b) => rank(a.slug) - rank(b.slug))
-  return { departments, footer, requestGift: () => setRequested(true) }
+  if (hasGifts === false && discovery) {
+    departments.push({ to: productUrl(discovery.slug), label: i18n.t('Gifts'), photo: 'gifts', slug: 'gifts' })
+  }
+  const giftUrl = departments.find(item => item.slug === 'gifts')?.to
+  const retry = () => { setFailed(false); setRevision(n => n + 1) }
+  return { departments, footer, requestGift: () => setRequested(true), gift: { giftUrl, discovery, failed, retry } }
 }
 
 export type ShopDepartments = ReturnType<typeof useShopDepartments>['departments']

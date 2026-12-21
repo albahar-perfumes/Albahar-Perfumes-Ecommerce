@@ -115,7 +115,6 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
             <button type="button" aria-label={i18n.t('Close')} onClick={dismiss}><StoreIcon name="close" /></button>
           </div>
           {panel === 'menu' ? <nav className="shop-drawer-body" aria-labelledby="store-drawer-title">
-            {departments.map(({ to, label, slug, photo }) => menuLink(to, label, pathname === '/products' && selected.get('category_slug') === slug, photo))}
             {menuLink('/products', i18n.t('All products'), pathname === '/products' && !search)}
             {menuLink('/#compare', i18n.t('Compare oils'))}
             {menuLink('/products?saved=1', i18n.t('Favourites'), pathname === '/products' && selected.get('saved') === '1')}
@@ -128,6 +127,8 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
               <button type="button" className="shop-menu-link" onClick={() => { dismiss(); setConfirmLogout(true) }}>{i18n.t('Logout')}</button>
             </> : menuLink('/login', i18n.t('Login'), pathname === '/login')}
             <div className="shop-preferences"><LocaleToggle /><ThemeToggle /></div>
+            {/* Append live rows so a late response never changes the target under a finger. */}
+            {departments.map(({ to, label, slug, photo }) => menuLink(to, label, pathname === '/products' && selected.get('category_slug') === slug, photo))}
           </nav> : <div className="shop-drawer-body">
             <form role="search" onSubmit={e => {
               e.preventDefault()

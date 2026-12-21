@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext'
 import type { Category, Product, Variant, Review } from '../lib/types'
 import { shopImages } from '../lib/shopImages'
 import { productUrl } from '../lib/shopNavigation'
+import { oilVolume } from '../lib/oilVolume'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
 import { PageState } from '../components/PageState'
@@ -117,8 +118,8 @@ function ProductDetail({ slug }: { slug: string }) {
   const count = max == null ? quantity : Math.min(quantity, max)
   const categoryName = (locale === 'ar' ? category?.name_ar : category?.name_en) || i18n.t('Products')
   const categoryLink = category ? `/products?category_slug=${encodeURIComponent(category.slug)}` : '/products'
-  const compare = category && ['oud-oils', 'flower-oils', 'musk-oils'].includes(category.slug) && variants.length <= 1 &&
-    /^\d+(?:\.\d+)?\s*ml$/i.test(selected?.name_en ?? product.volume ?? '')
+  const compare = category && ['oud-oils', 'flower-oils', 'musk-oils'].includes(category.slug) &&
+    variants.length <= 1 && selected?.id === product.single_variant?.id && oilVolume(product)
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
   const image = shopImages(product.images)[0]
   const productImageUrl = image ? `${siteUrl}${image}` : undefined

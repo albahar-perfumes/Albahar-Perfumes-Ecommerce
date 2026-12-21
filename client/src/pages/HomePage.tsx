@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
@@ -6,6 +6,7 @@ import { getHomeHero, type HomeHero } from '../lib/api/homepage'
 import type { HomeOpening } from '../../../server/lib/homepage'
 import { HomeHeroView } from '../components/HomeHeroView'
 import { HomeDepartments } from '../components/HomeDepartments'
+import { GiftContext } from '../components/useShopDepartments'
 import { HomeCollection, HomeDiscovery } from '../components/HomeCollection'
 import { HomeOils } from '../components/HomeOils'
 import { getFeaturedProducts, getProducts } from '../lib/api/products'
@@ -29,7 +30,7 @@ function Catalogue() {
   const { i18n } = useLingui()
   const { hash } = useLocation()
   const [featured, setFeatured] = useState<Product[]>()
-  const [gift, setGift] = useState<Product>()
+  const { discovery: gift, giftUrl, failed: giftFailed, retry: retryGift } = useContext(GiftContext)
   const [perfumes, setPerfumes] = useState<Product[]>([])
   const [oils, setOils] = useState<Product[][]>([])
   const [failed, setFailed] = useState(false)
@@ -40,9 +41,6 @@ function Catalogue() {
     const failed = () => { if (!signal.aborted) setFailed(true) }
     getFeaturedProducts(signal).then(data => {
       if (!signal.aborted) setFeatured(selectFeatured(data))
-    }).catch(failed)
-    getProducts({ sku: 'PERF-DISCOVERY', limit: '1' }, signal).then(data => {
-      if (!signal.aborted) setGift(data.find(p => p.sku === 'PERF-DISCOVERY'))
     }).catch(failed)
     getProducts({ category_slug: 'perfumes', limit: '100' }, signal).then(data => {
       if (!signal.aborted) setPerfumes(data)
@@ -66,10 +64,13 @@ function Catalogue() {
   }, [hash, ready])
 
   return <>
-    <HomeDepartments giftUrl={gift && `/products/${encodeURIComponent(gift.slug)}`} />
-    {failed && <div className="home-retry" role="status">
+    <HomeDepartments giftUrl={giftUrl} />
+    {(failed || giftFailed) && <div className="home-retry" role="status">
       <p>{i18n.t('Failed to load products')}</p>
-      <button type="button" className="home-line" onClick={() => { setFailed(false); setRevision(n => n + 1) }}>{i18n.t('Retry')}</button>
+      <button type="button" className="home-line" onClick={() => {
+        if (giftFailed) retryGift()
+        if (failed) { setFailed(false); setRevision(n => n + 1) }
+      }}>{i18n.t('Retry')}</button>
     </div>}
     <HomeCollection products={featured ?? (failed ? [] : undefined)} />
     <HomeOils groups={oils} />

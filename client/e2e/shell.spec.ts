@@ -69,8 +69,10 @@ test('a wrapped announcement keeps the menu and hero together on a phone', async
   await store.menu.click()
   await store.drawer.getByRole('button', { name: 'Dark Mode' }).click()
   await expect(store.drawer.getByRole('button', { name: 'Light Mode' })).toBeVisible()
+  await expect(store.drawer.getByRole('button', { name: 'Switch to Arabic' })).toHaveAccessibleName(/العربية/)
   await store.drawer.getByRole('button', { name: 'Switch to Arabic' }).click()
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await expect(store.drawer.getByRole('button', { name: 'التبديل إلى الإنجليزية' })).toHaveAccessibleName(/English/)
 })
 
 test('Gifts opens the live Discovery Set when the shop has no gift category', async ({ page }) => {

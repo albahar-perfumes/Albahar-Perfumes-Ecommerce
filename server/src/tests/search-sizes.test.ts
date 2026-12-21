@@ -34,4 +34,18 @@ it('returns the same size, sale price and availability in search suggestions and
   app.db.exec('UPDATE product_variants SET stock=0 WHERE id=2')
   assert.equal((await search('products', '30ml', '&in_stock=1')).total, 0)
   assert.equal((await search('search/suggest', '30ml')).data[0].in_stock, false)
+  app.db.exec(`UPDATE product_variants SET name_en='Sample', name_ar='٣٫٥ مل' WHERE id=1`)
+  for (const path of ['products', 'search/suggest']) {
+    for (const query of ['خشب الورد ٣٫٥ مل', 'Rosewood 3.5 ml']) {
+      const { data } = await search(path, query)
+      assert.deepEqual(data.map(p => [p.variant_id, p.price]), [[1, 6]], `${path}: ${query}`)
+    }
+  }
+  const product = async () => (await search('products', 'Rosewood')).data[0]
+  assert.equal((await product()).single_variant, undefined)
+  app.db.exec('DELETE FROM sale_targets; DELETE FROM product_variants WHERE id=2')
+  const single = await product()
+  assert.deepEqual(single.single_variant, { id: 1, name_en: 'Sample', name_ar: '٣٫٥ مل' })
+  assert.equal(single.price, 6)
+  assert.equal(single.volume, '15ml')
 })

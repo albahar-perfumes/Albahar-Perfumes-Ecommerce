@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { lineFils } from '../lib/pricing'
 import { shopImages } from '../lib/shopImages'
+import { productUrl } from '../lib/shopNavigation'
+import { oilVolume } from '../lib/oilVolume'
 import type { Product } from '../lib/types'
 import { HomeArrow, HomeChevron, HomeOffer, HomePrice } from './HomeOffer'
 import { StoreIcon } from './StoreIcon'
@@ -13,9 +15,8 @@ import './home-oils.css'
 type Oil = { product: Product; ml: number }
 
 function wearableOil(product: Product): Oil[] {
-  const ml = Number(product.volume?.match(/^(\d+(?:\.\d+)?)\s*ml$/i)?.[1])
-  // A listing's price may be for a different size from its parent volume.
-  return !product.has_variants && ml > 0 && Number.isFinite(ml) ? [{ product, ml }] : []
+  const ml = oilVolume(product)
+  return ml ? [{ product, ml }] : []
 }
 
 function selectOils(groups: Oil[][], saved: number[], requested: number) {
@@ -35,9 +36,10 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
   const location = useLocation()
   const [saved, setSaved] = useLocalStorage<number[]>('home-oils', [])
   const [editing, setEditing] = useState<{ draft: Oil[]; index: number | null }>()
-  const [handled, setHandled] = useState('')
+  const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
-  const requested = handled === location.key ? 0 : Number(new URLSearchParams(location.search).get('compare'))
+  const params = new URLSearchParams(location.search)
+  const requested = Number(params.get('compare'))
   const collections = groups.map(group => group.flatMap(wearableOil))
   const oils = collections.flat()
   const selected = selectOils(collections, saved, requested)
@@ -51,8 +53,11 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
 
   function choose(next: Oil[]) {
     setSaved(next.map(oil => oil.product.id))
-    setHandled(location.key)
     dialog.current?.close()
+    if (params.has('compare')) {
+      params.delete('compare')
+      void navigate({ search: params.toString(), hash: location.hash }, { replace: true, preventScrollReset: true, state: location.state })
+    }
   }
 
   if (!selected.length) return null
@@ -71,10 +76,10 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
         const image = shopImages(product.images)[0]
         const unitPrice = Math.round(lineFils(product.price, 1) / ml) / 1000
         return <article key={index}>
-          <Link className="home-oil-row" to={`/products/${product.slug}`}>
+          <Link className="home-oil-row" to={productUrl(product.slug, product.single_variant?.id)}>
             <div className="home-oil-photo">{image && <img src={image} alt="" width="95" height="95" loading="lazy" />}</div>
             <div><h3>{name(product)}</h3><p>{note(product)}</p></div>
-            <HomeOffer product={product} locale={locale} />
+            <HomeOffer product={{ volume: `${ml} ml`, price: product.price, list_price: product.list_price }} locale={locale} />
             <HomeArrow diagonal />
           </Link>
           <div className="home-unit">
@@ -94,7 +99,7 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
         <button type="button" aria-label={i18n.t('Close')} onClick={() => dialog.current?.close()}><StoreIcon name="close" /></button>
       </div>
       {editing.index === null ? <>
-        {editing.draft.map(({ product }, index) => <label key={index}>
+        {editing.draft.map(({ product, ml }, index) => <label key={index}>
           {i18n.t('Oil {number}', { number: index + 1 })}
           <select value={product.id} onChange={event => {
             const oil = oils.find(o => o.product.id === Number(event.currentTarget.value))
@@ -103,14 +108,14 @@ export function HomeOils({ groups }: { groups: Product[][] }) {
             {oils.map(({ product: other }) => <option key={other.id} value={other.id}
               disabled={product.id !== other.id && editing.draft.some(o => o.product.id === other.id)}>{name(other)}</option>)}
           </select>
-          <span>{product.volume} · <HomePrice price={product.price} /></span>
+          <span>{ml.toLocaleString(locale)} {i18n.t('ml')} · <HomePrice price={product.price} /></span>
         </label>)}
         <button type="button" className="home-primary" onClick={() => choose(editing.draft)}>{i18n.t('View comparison')}</button>
       </> : <>
         <p>{i18n.t('Replace {oil}', { oil: name(selected[editing.index].product) })}</p>
         {oils.filter(oil => !selected.includes(oil)).map(oil => <button className="home-swap" type="button" key={oil.product.id}
           onClick={() => choose(selected.with(editing.index!, oil))}>
-          {name(oil.product)}<span>{oil.product.volume} · <HomePrice price={oil.product.price} /></span>
+          {name(oil.product)}<span>{oil.ml.toLocaleString(locale)} {i18n.t('ml')} · <HomePrice price={oil.product.price} /></span>
         </button>)}
       </>}
     </dialog>}

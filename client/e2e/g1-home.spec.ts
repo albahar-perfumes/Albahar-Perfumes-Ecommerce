@@ -56,6 +56,32 @@ test('Gifts never opens a different department while the current set loads', asy
   await expect(link).toHaveAttribute('href', '/products/gift-test')
 })
 
+test('a late Gifts category takes priority over Discovery without moving a menu target', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await storefront(page, baseURL)
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/categories', async route => {
+    await held
+    await route.fulfill({ json: { ok: true, data: [...categories, { id: 10, slug: 'gifts', name_en: 'Gifts', name_ar: 'الهدايا' }] } })
+  })
+  await page.goto('/?lang=en')
+  await expect(page.locator('#discovery')).toBeAttached()
+  const gift = page.locator('main .home-departments a').filter({ hasText: 'Gifts' })
+  await page.locator('#store-menu').click()
+  const menu = page.getByRole('dialog')
+  const all = menu.getByRole('link', { name: 'All products' })
+  const initial = (await all.boundingBox())!
+  expect.soft(await gift.count()).toBe(0)
+  release()
+  const target = '/products?category_slug=gifts'
+  await expect(menu.getByRole('link', { name: 'Gifts' })).toHaveAttribute('href', target)
+  await expect.soft(gift).toHaveAttribute('href', target)
+  await expect(page.locator('footer a').filter({ hasText: 'Gifts' })).toHaveAttribute('href', target)
+  await page.mouse.click(initial.x + 30, initial.y + initial.height / 2)
+  await expect(page).toHaveURL(/\/products$/)
+})
+
 test('the published offer uses its own caption, destination and catalogue price', async ({ page, baseURL }) => {
   await storefront(page, baseURL, { ...houseHero, destination: { type: 'product', id: 4 },
     en: { title: 'A winter gift', cta: 'See the box', alt: 'The winter gift' } })
@@ -190,6 +216,25 @@ test('a direct comparison link scrolls to the requested oil after catalogue load
   await page.goto('/?lang=en&compare=5#compare')
   const comparison = page.getByRole('region', { name: 'Oud, musk or rose?' })
   await expect(comparison.getByRole('link', { name: /OUD-SECOND/ })).toBeInViewport()
+  await comparison.getByRole('button', { name: /Change Sample OUD-SECOND/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /ROSE-ISTANBUL/ }).click()
+  await expect(page).toHaveURL(/\/\?lang=en#compare$/)
+  await page.reload()
+  await expect(comparison.getByRole('link', { name: /ROSE-ISTANBUL/ })).toBeInViewport()
+  await expect(comparison.getByRole('link', { name: /OUD-SECOND/ })).toHaveCount(0)
+})
+
+test('the comparison uses the volume and link of the single variant', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  const oil = { ...products[4], price: 9.125, has_variants: true, volume: '12 ml',
+    single_variant: { id: 73, name_en: '3 ml', name_ar: '٣ مل' } }
+  await page.route(url => url.searchParams.get('category_slug') === 'oud-oils', route =>
+    route.fulfill({ json: { ok: true, data: [products[1], oil], total: 2 } }))
+  await page.goto('/?lang=en&compare=5#compare')
+  const row = page.locator('#compare article').filter({ hasText: 'OUD-SECOND' })
+  await expect(row.getByRole('link')).toHaveAttribute('href', '/products/second-oud?variant=73')
+  await expect(row).toContainText('3 ml')
+  await expect(row).toContainText('3.042 KWD')
 })
 
 test('a separate phone poster follows its own crop and the current category slug', async ({ page, baseURL }) => {
