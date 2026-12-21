@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { execFileSync } from 'node:child_process'
 import { houseFilm } from '../../lib/homepage.js'
+import { homepageWithPoster } from '../../routes/homepage.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
 import type { HomepageEditor, HomeHero, HeroCrop } from '../../lib/homepage.js'
 
@@ -138,10 +139,15 @@ it('checks decoded image bytes and dimensions, then exposes only media used by t
   }
   await data(request(author.token, '/draft', { revision, hero }))
   assert.equal((await app.fetch(url)).status, 404)
+  const firstResponse = () => homepageWithPoster('<div id="root"></div>')
+  assert.ok(!firstResponse().includes(url))
   await data(request(author.token, '/publish', { revision: revision + 1, hero }))
   assert.equal((await app.fetch(url)).status, 200)
+  assert.ok(firstResponse().includes(url))
+  assert.ok(!firstResponse().includes('/g1/'))
   await data(request(author.token, '/publish', { revision: revision + 2, hero: campaign }))
   assert.equal((await app.fetch(url)).status, 404)
+  assert.ok(!firstResponse().includes(url))
   assert.equal((await privateMedia()).status, 200)
 })
 

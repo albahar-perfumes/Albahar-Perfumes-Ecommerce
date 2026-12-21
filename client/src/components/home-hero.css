@@ -122,6 +122,7 @@
   }
 }
 @media (max-width: 660px) {
+  .home-hero[data-house=false] .home-scene img { object-position: var(--phone-focus, var(--home-focus)); }
   .home-hero, .home-page { --home-pad: var(--g1-pad, clamp(16px, 4.8vw, 28px)); }
   .home-hero {
     height: clamp(448px, min(149vw, 71svh), 720px);

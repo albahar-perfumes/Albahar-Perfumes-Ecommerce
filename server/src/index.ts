@@ -20,7 +20,7 @@ import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
-import { homepage } from '../routes/homepage.js'
+import { homepage, homepageWithPoster } from '../routes/homepage.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
@@ -356,6 +356,11 @@ if (isProduction) {
     if (route) {
       const lang = (req.query.lang === 'en' || req.query.lang === 'ar') ? req.query.lang : 'ar'
       const file = join(prerenderDir, String(lang), `${route}.html`)
+      if (p === '/') {
+        const html = readFileSync(existsSync(file) ? file : join(clientDist, 'index.html'), 'utf8')
+        res.set('Cache-Control', 'no-store').send(homepageWithPoster(html))
+        return
+      }
       if (existsSync(file)) {
         // The HTML is generated at startup, but the offer can change at any moment.
         if (p.startsWith('/products/')) {

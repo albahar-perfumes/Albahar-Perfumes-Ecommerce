@@ -79,16 +79,19 @@ function Catalogue() {
 export function HomePage() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  // Undefined reserves the opening while the publication is unknown. Only null
-  // authorizes the house fallback, including when the public request fails.
-  const [hero, setHero] = useState<HomeHero | null>()
+  // React replaces this element on the first render. Later visits fetch the current publication.
+  const [hero, setHero] = useState<HomeHero | null | undefined>(() => {
+    const snapshot = document.getElementById('published-home')?.textContent
+    return snapshot ? JSON.parse(snapshot) as HomeHero : undefined
+  })
   useEffect(() => {
+    if (hero !== undefined) return
     const ac = new AbortController()
     getHomeHero(ac.signal).catch(() => null).then(data => {
       if (!ac.signal.aborted) setHero(data?.desk ? data : null)
     })
     return () => ac.abort()
-  }, [])
+  }, [hero])
 
   return <div className="home-page">
     <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}

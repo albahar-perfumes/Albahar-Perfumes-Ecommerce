@@ -53,6 +53,29 @@ function publishedHero(page: Page) {
   }
   return null
 }
+
+// Resolve these on each home request. Prerendered HTML can outlive a publication.
+export function homepageWithPoster(html: string) {
+  const current = publishedHero(readPage()) ?? houseHero
+  // Uploaded paths have already passed the local WebP URL schema above.
+  const { desk, shade } = current
+  const mobile = current.mobile ?? desk
+  const phone = mobile.poster?.url ?? '/g1/portrait.webp'
+  const desktop = desk.poster?.url ?? '/g1/horizon.webp'
+  // Keep staff copy out of HTML markup, including closing tags and replacement patterns.
+  const snapshot = JSON.stringify(current).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
+  return html.replace('<div id="root"></div>', () => `<div id="root">
+    <div class="home-hero" data-house="${!desk.poster}" aria-hidden="true"
+      style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100}">
+      <div class="home-scene"><picture>
+        <source media="(max-width: 660px)" srcset="${phone}">
+        <img src="${desktop}" alt="" width="4400" height="1000" fetchpriority="high">
+      </picture></div>
+    </div>
+    <script id="published-home" type="application/json">${snapshot}</script>
+  </div>`)
+}
+
 function validDestination({ destination: d }: HomeHero) {
   if (d.type === 'product') return !!getDb().prepare('SELECT 1 FROM products WHERE id=?').get(d.id)
   if (d.type === 'category') return !!getDb().prepare('SELECT 1 FROM categories WHERE id=?').get(d.id)
