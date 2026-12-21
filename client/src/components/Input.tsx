@@ -1,6 +1,6 @@
 import { type InputHTMLAttributes, forwardRef } from 'react'
 
-const INPUT_CLASSES = 'w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary'
+const INPUT_CLASSES = 'shared-input w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:border-primary'
 
 type InputProps = InputHTMLAttributes<HTMLInputElement>
 

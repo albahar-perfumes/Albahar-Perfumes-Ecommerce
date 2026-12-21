@@ -1,0 +1,184 @@
+import { expect, test, type Page } from '@playwright/test'
+
+class Storefront {
+  constructor(readonly page: Page) {}
+
+  get header() { return this.page.getByRole('banner') }
+  get menu() { return this.header.getByRole('button', { name: 'Menu', exact: true }) }
+  get drawer() { return this.page.getByRole('dialog') }
+  get search() { return this.header.getByRole('button', { name: /Search products|بحث عن منتجات/ }) }
+  get query() { return this.drawer.getByRole('textbox') }
+}
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('locale', 'en')
+    localStorage.setItem('cookie-consent:v1', 'rejected')
+  })
+  await page.context().route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (url.pathname.startsWith('/imgs/')) return route.fulfill({ status: 204 })
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const fixtures: Record<string, unknown> = {
+      '/api/settings': { announcement: { enabled: false } },
+      '/api/categories': [{ id: 17, slug: 'test-oils', name_en: 'Test oils', name_ar: 'زيوت الاختبار' }],
+    }
+    return route.fulfill({ json: { ok: true, data: fixtures[url.pathname] ?? [], total: 0 } })
+  })
+})
+
+test('only the homepage starts under the masthead and its menu follows the live catalogue', async ({ page }) => {
+  const store = new Storefront(page)
+  await page.goto('/')
+  const main = page.getByRole('main')
+  await expect(main).toBeVisible()
+  expect((await main.boundingBox())?.y).toBe(0)
+  await store.menu.click()
+  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await expect(store.drawer.getByRole('link', { name: 'Favourites' })).toHaveAttribute('href', '/products?saved=1')
+  await store.drawer.getByRole('link', { name: 'Test oils' }).click()
+  await expect(page).toHaveURL(/\/products\?category_slug=test-oils$/)
+  await expect(store.drawer).toBeHidden()
+  await expect.poll(async () => {
+    const header = (await store.header.boundingBox())!
+    return (await main.boundingBox())!.y - (header.y + header.height)
+  }).toBeGreaterThanOrEqual(0)
+  await store.menu.click()
+  await expect(store.drawer.getByRole('link', { name: 'Test oils' })).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Escape')
+  await expect(store.menu).toBeFocused()
+})
+
+test('a wrapped announcement keeps the menu and hero together on a phone', async ({ page }) => {
+  const store = new Storefront(page)
+  const en = 'A long store announcement with enough text to wrap to several lines on a narrow phone.'
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    announcement: { enabled: true, en, ar: 'إعلان', link: '/contact' },
+  } } }))
+  await page.goto('/')
+  const announcement = page.getByRole('link', { name: en })
+  await expect(announcement).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const notice = (await announcement.boundingBox())!
+  const header = (await store.header.boundingBox())!
+  expect(header.y).toBeCloseTo(notice.y + notice.height)
+  expect((await page.getByRole('main').boundingBox())?.y).toBe(header.y)
+  await store.menu.click()
+  await store.drawer.getByRole('button', { name: 'Dark Mode' }).click()
+  await expect(store.drawer.getByRole('button', { name: 'Light Mode' })).toBeVisible()
+  await store.drawer.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+})
+
+test('Gifts opens the live Discovery Set when the shop has no gift category', async ({ page }) => {
+  const store = new Storefront(page)
+  await page.route(url => url.pathname === '/api/products' && url.searchParams.get('sku') === 'PERF-DISCOVERY', route =>
+    route.fulfill({ json: { ok: true, data: [{ sku: 'PERF-DISCOVERY', slug: 'current-gift-set' }], total: 1 } }))
+  await page.goto('/')
+  await store.menu.click()
+  await expect(store.drawer.getByRole('link', { name: 'Gifts' })).toHaveAttribute('href', '/products/current-gift-set')
+})
+
+test('staff enter and leave admin in separate documents', async ({ page }) => {
+  test.slow() // Three full document loads with the unbundled client.
+  const store = new Storefront(page)
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 19, role: 'owner', name_en: 'Test owner' })))
+  await page.goto('/')
+  const original = await page.evaluate(() => performance.timeOrigin)
+  await store.menu.click()
+  await store.drawer.getByRole('link', { name: 'Admin' }).click()
+  await expect(page).toHaveURL(/\/admin$/)
+  const admin = await page.evaluate(() => performance.timeOrigin)
+  expect(admin).not.toBe(original)
+  await store.header.getByRole('link', { name: 'Cart', exact: true }).click({ timeout: 20000 })
+  await expect(page).toHaveURL(/\/cart$/)
+  expect(await page.evaluate(() => performance.timeOrigin)).not.toBe(admin)
+})
+
+test('cancelling logout keeps staff signed in and confirming it clears the session before the shop loads', async ({ page }) => {
+  const store = new Storefront(page)
+  await page.addInitScript(() => {
+    if (location.pathname !== '/admin') return
+    localStorage.setItem('user', JSON.stringify({ id: 19, role: 'owner', name_en: 'Test owner' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.goto('/admin')
+  await store.menu.click()
+  await store.drawer.getByRole('button', { name: 'Logout' }).click()
+  await store.drawer.getByRole('button', { name: 'Cancel' }).click()
+  await store.menu.click()
+  await store.drawer.getByRole('button', { name: 'Logout' }).click()
+  await store.drawer.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await store.menu.click()
+  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+})
+
+test('the homepage editor owns its navigation but retains the skip link', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 19, role: 'owner', name_en: 'Test owner' })))
+  await page.goto('/ADMIN/HomePage/?preview=phone#caption')
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main-content')
+  await expect(page.locator('#main-content')).toBeVisible()
+  await expect(page.locator('header a[href="/cart"]')).toHaveCount(0)
+  await expect(page.locator('footer a[href="/terms#privacy"]')).toHaveCount(0)
+})
+
+test('footer search returns keyboard focus to its trigger and keeps the shopper in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const store = new Storefront(page)
+  await page.goto('/')
+  const footer = page.getByRole('contentinfo')
+  const trigger = footer.getByRole('button', { name: 'Find a fragrance' })
+  await expect(footer.getByRole('link', { name: 'Test oils' })).toHaveAttribute('href', '/products?category_slug=test-oils')
+  await trigger.scrollIntoViewIfNeeded()
+  await trigger.focus()
+  await expect(trigger).toBeInViewport()
+  await trigger.press('Enter')
+  await expect(store.query).toBeFocused()
+  await store.query.fill('عود')
+  await store.query.press('Escape')
+  await expect(trigger).toBeFocused()
+  await expect(trigger).toBeInViewport()
+  const top = footer.getByRole('link', { name: 'Back to top' })
+  await top.click()
+  await expect(store.menu).toBeInViewport()
+  await expect(store.menu).toBeFocused()
+})
+
+for (const language of ['en', 'ar']) {
+  test(`a mixed-script ${language} search opens the matched size at its sale price`, async ({ page }) => {
+    const store = new Storefront(page)
+    const query = language === 'ar' ? 'خشب الورد 30ml' : 'Rosewood ٣٠ مل'
+    const item = {
+      id: 12, slug: 'test-rosewood', name_en: 'Rosewood oil', name_ar: 'زيت خشب الورد',
+      price: 9.5, list_price: 12, volume: '15ml', in_stock: false, image: null,
+      variant_id: 42, variant_name_en: '30 ml', variant_name_ar: '٣٠ مل',
+    }
+    await page.route('**/api/search/suggest?*', route => {
+      const exact = new URL(route.request().url()).searchParams.get('q') === query
+      return route.fulfill({ json: { ok: true, data: exact ? [item] : [] } })
+    })
+    await page.route('**/api/products/test-rosewood', route => route.fulfill({ json: { ok: true, data: { ...item, images: '[]' } } }))
+    await page.goto('/')
+    if (language === 'ar') await store.header.getByRole('button', { name: 'Switch to Arabic' }).click()
+    await store.search.click()
+    await expect(store.query).toBeFocused()
+    await store.query.fill(query)
+    const result = store.drawer.getByRole('option', { name: language === 'ar' ? /زيت خشب الورد/ : /Rosewood oil/ })
+    await expect(result).toContainText(language === 'ar' ? '٣٠ مل' : '30 ml')
+    await expect(result).toContainText('9.500 KWD')
+    await expect(result.locator('del')).toHaveText('12.000 KWD')
+    if (language === 'en') {
+      await expect(result).toContainText('Sold Out')
+      await store.query.press('ArrowDown')
+      await expect(result).toHaveAttribute('aria-selected', 'true')
+      await store.query.press('Enter')
+    } else {
+      await result.getByRole('link').click()
+    }
+    await expect(page).toHaveURL(/\/products\/test-rosewood\?variant=42$/)
+    await expect(store.drawer).toBeHidden()
+  })
+}

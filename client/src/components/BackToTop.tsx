@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
+import { StoreIcon } from './StoreIcon'
 
 export function BackToTop() {
   useLingui()
@@ -10,6 +11,7 @@ export function BackToTop() {
     function onScroll() {
       setVisible(window.scrollY > window.innerHeight)
     }
+    onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
@@ -19,13 +21,14 @@ export function BackToTop() {
   return (
     <button
       type="button"
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      onClick={() => {
+        document.getElementById('store-menu')?.focus({ preventScroll: true })
+        window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+      }}
       aria-label={i18n.t('Back to top')}
-      className="store-float fixed left-6 md:bottom-6 md:left-20 z-40 bg-surface border border-border text-ink-dim hover:text-ink w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:shadow-lg transition-colors duration-200"
+      className="store-float fixed start-4 md:bottom-6 md:start-6 z-40 bg-surface border border-border text-ink hover:text-primary w-11 h-11 flex items-center justify-center transition-colors duration-150"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="18 15 12 9 6 15" />
-      </svg>
+      <StoreIcon name="up" />
     </button>
   )
 }
