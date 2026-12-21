@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { houseFilm } from '../../lib/homepage.js'
 import { homepageWithPoster } from '../../routes/homepage.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
-import type { HomepageEditor, HomeHero, HeroCrop } from '../../lib/homepage.js'
+import type { HomepageEditor, HomeHero, HeroCrop, HomeOpening } from '../../lib/homepage.js'
 
 let app: TestApp
 let author: { token: string; userId: number }, publisher: typeof author, settings: typeof author
@@ -88,11 +88,11 @@ it('serves the published action and current public offer before the client loads
   assert.match(html, /href="\/products\/test-oud"/)
   assert.ok(!html.includes('</script><b>'))
   assert.ok(html.includes('Oud &amp; $&amp; &lt;/script&gt;'))
-  const opening = () => JSON.parse(render().split('type="application/json">')[1].split('</script>')[0])
+  const opening = () => JSON.parse(render().split('type="application/json">')[1].split('</script>')[0]) as HomeOpening
   assert.equal(opening().hero.en.title, title)
-  assert.deepEqual(opening().target.product, { price: 2000, list_price: null, volume: null })
+  assert.deepEqual(opening().target?.product, { price: 2000, list_price: null, volume: null })
   app.db.prepare('UPDATE product_variants SET stock = 0 WHERE id=1').run()
-  assert.equal(opening().target.product.price, 3000)
+  assert.equal(opening().target?.product?.price, 3000)
   app.db.prepare('UPDATE product_variants SET stock = 5 WHERE id=1').run()
 })
 
