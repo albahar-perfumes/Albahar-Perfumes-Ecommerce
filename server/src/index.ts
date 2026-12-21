@@ -317,6 +317,9 @@ if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
   const prerenderDir = join(clientDist, '__prerender')
 
+  // Missing campaign media must not return the HTML application shell.
+  app.use('/g1', express.static(join(clientDist, 'g1')), (_req, res) => res.sendStatus(404))
+
   const manifestPath = join(prerenderDir, 'manifest.json')
   const prerenderRoutes: Set<string> = new Set()
   const prerenderSlugs: { products: Set<string>; blog: Set<string> } = { products: new Set(), blog: new Set() }

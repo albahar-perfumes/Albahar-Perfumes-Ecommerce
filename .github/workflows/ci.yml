@@ -9,6 +9,8 @@ on:
 jobs:
   server:
     runs-on: ubuntu-latest
+    env:
+      FFMPEG_PATH: /usr/bin/ffmpeg
     defaults:
       run:
         working-directory: server
@@ -19,6 +21,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: server/package-lock.json
+      - name: Install video processing tools
+        run: |
+          if [ ! -x "$FFMPEG_PATH" ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          "$FFMPEG_PATH" -hide_banner -encoders | grep ' libx264 '
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit

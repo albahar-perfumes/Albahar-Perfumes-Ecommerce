@@ -89,6 +89,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - **Node.js** `>=20.19.0` (production Docker image uses `node:22-alpine`)
 - **npm** `10.x` (ships with Node 22)
 - **Docker** + **Docker Compose** (for production deployment)
+- The server needs FFmpeg with the `libx264` encoder for homepage video uploads and their tests. The container installs it. For local runs, put `ffmpeg` on `PATH` or set `FFMPEG_PATH` to the executable.
 
 ---
 
@@ -443,6 +444,35 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 ---
 
 For branch returns and manual refunds, send `If-Match` with the latest order history event ID in double quotes, or `"0"` for an empty history. If the server returns 412, refresh the order and review the last action before retrying.
+
+## Homepage campaigns
+
+Staff with `manage_pages_and_content` can open `/admin/homepage`. Save a draft to review a campaign before it reaches the shop. Check the title, button, image description and destination in Arabic and English. Review the desktop and phone crops. A preview link is temporary and requires staff access. Keep it private.
+
+Publish updates both languages together. Discard removes the draft and leaves the published campaign in place. To reverse a publication, restore the previous version, check its preview and publish again. Keep the original media files. The database holds the uploaded media alongside the campaign, so include it in capacity estimates and backups.
+
+### Video delivery
+
+The homepage shows a self-hosted poster first. On phones, the shop requests the movie only after the shopper presses Play. A separate phone crop can have its own movie or just a photo. On desktop, the muted film plays once after page load when the hero is visible. It pauses off screen. Reduced motion and data saver require manual play. Other public pages do not load a campaign movie.
+
+The store setting `homepageVideoEnabled` starts off. Staff with `edit_store_settings` can turn it off to keep the published poster and text without changing the campaign. Staff can still play a preview. Before enabling a new film, compare several cold mobile loads with the same campaign and the switch in each position. Keep it off if median LCP rises more than 10%, CLS reaches 0.1, or the median performance score falls by more than five points. Check for zero movie requests before a tap and verify playback after the tap.
+
+### Upload limits
+
+`POST /api/admin/homepage/upload` accepts one multipart `file`. Photos can be JPEG, PNG or WebP up to 8 MiB. Movies can be MP4 or WebM up to 40 MiB. The server processes video locally. Use short silent clips and a poster that communicates the offer without playback.
+
+Before release, check the entire proxy path. The setup example uses `client_max_body_size 20M`, which rejects larger clips before they reach the app. Give only the exact upload location `41M` for the file and multipart overhead. Preserve the existing host, forwarding and access rules on this location. Keep all other request limits unchanged. The isolated QA proxy uses the same exception.
+
+```nginx
+location = /api/admin/homepage/upload {
+    client_max_body_size 41M;
+    proxy_pass http://127.0.0.1:3001;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
 
 ## Localisation
 

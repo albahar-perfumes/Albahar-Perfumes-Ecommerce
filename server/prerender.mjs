@@ -105,12 +105,6 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
             document.head.appendChild(image)
           })
         }` : ''}
-        ${canonicalPath === '/' ? `var hero = document.createElement('link')
-        hero.rel = 'preload'
-        hero.as = 'image'
-        hero.fetchPriority = 'high'
-        hero.href = '/imgs/hero-' + locale + '-' + (document.documentElement.classList.contains('dark') ? 'dark' : 'light') + (matchMedia('(min-width: 768px)').matches ? '' : '-phone') + '.webp'
-        document.head.appendChild(hero)` : ''}
         if (history.scrollRestoration) history.scrollRestoration = 'manual'
       })()
     </script>
