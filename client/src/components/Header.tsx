@@ -44,19 +44,18 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
   function open(next: Panel, event: MouseEvent<HTMLButtonElement>) {
     // A collection or footer button can also open this same drawer.
     const active = document.activeElement
-    opener.current = active instanceof HTMLElement && active !== document.body ? active : event.currentTarget
+    opener.current = !event.isTrusted && active instanceof HTMLButtonElement ? active : event.currentTarget
     onOpen()
     setPanel(next)
   }
 
   function dismiss() {
     dialog.current?.close()
+    const trigger = opener.current
+    trigger?.focus({ preventScroll: true })
+    if (trigger?.closest('footer')) trigger.scrollIntoView({ block: 'nearest' })
     setPanel(null)
     setQuery('')
-  }
-
-  function follow(event: MouseEvent<HTMLAnchorElement>) {
-    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) dismiss()
   }
 
   useEffect(() => {
@@ -64,7 +63,8 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
     const element = dialog.current
     element?.showModal()
     if (panel === 'search') input.current?.focus({ preventScroll: true })
-    return () => { element?.close(); opener.current?.focus({ preventScroll: true }) }
+    // Navigation replaces this header. Only an explicit dismissal should restore its opener.
+    return () => element?.close()
   }, [panel])
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
 
   const selected = new URLSearchParams(search)
   const menuLink = (to: string, label: string, current = false, photo?: string) => (
-    <StoreLink key={to} className="shop-menu-link" to={to} onClick={follow} aria-current={current ? 'page' : undefined}>
+    <StoreLink key={to} className="shop-menu-link" to={to} aria-current={current ? 'page' : undefined}>
       {photo && <img src={`/g1/nav-${photo}.webp`} width="56" height="48" loading="lazy" alt="" />}
       <span>{label}</span><StoreIcon name="arrow" />
     </StoreLink>
@@ -137,7 +137,6 @@ export function Header({ home, departments, onOpen }: HeaderProps) {
               const url = `/products?q=${encodeURIComponent(term)}`
               if (onAdminPage) { window.location.href = url; return }
               ga4.search(term)
-              dismiss()
               navigate(url)
             }}>
               <div className="shop-search-field">

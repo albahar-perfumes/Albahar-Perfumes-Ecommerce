@@ -1,3 +1,5 @@
+import { Component } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { CookieConsent } from './CookieConsent'
 import { LocaleToggle } from './LocaleToggle'
@@ -13,20 +15,47 @@ interface FooterProps {
   footerRef: React.RefObject<HTMLElement | null>
 }
 
+type DepartmentLinksProps = { departments: ShopDepartments; allProducts: string }
+type FooterPosition = { atBottom: boolean; active: Element | null; visible: boolean }
+
+// Read the scroll position just before inserting the links. The shopper may have left the footer.
+class DepartmentLinks extends Component<DepartmentLinksProps, unknown, FooterPosition> {
+  getSnapshotBeforeUpdate(previous: DepartmentLinksProps): FooterPosition | null {
+    if (this.props.departments.length <= previous.departments.length || window.scrollY <= 0) return null
+    const atBottom = document.documentElement.scrollHeight - window.innerHeight - window.scrollY <= 1
+    const active = document.activeElement
+    const box = active?.closest('footer') && active.getBoundingClientRect()
+    const visible = !!box && box.top >= 0 && box.bottom <= window.innerHeight
+    return atBottom || visible ? { atBottom, active, visible } : null
+  }
+
+  componentDidUpdate(_previous: DepartmentLinksProps, _state: unknown, position?: FooterPosition) {
+    // A fragment target can receive focus in the same update as the new links.
+    if (!position || position.active !== document.activeElement) return
+    if (position.atBottom) window.scrollTo(0, document.documentElement.scrollHeight)
+    if (position.visible) position.active?.scrollIntoView({ block: 'nearest' })
+  }
+
+  render() {
+    return <nav aria-labelledby="footer-shop-title">
+      {this.props.departments.map(({ to, label }) => <StoreLink to={to} key={to}>{label}</StoreLink>)}
+      <StoreLink to="/products">{this.props.allProducts}</StoreLink>
+    </nav>
+  }
+}
+
 export function Footer({ departments, home, footerRef }: FooterProps) {
   const { i18n } = useLingui()
+  const { key } = useLocation()
   return (
     <footer ref={footerRef} className={`store-footer relative mt-auto${home ? '' : ' shop-footer-with-floats'}`}>
-      <div className="shop-footer-grid">
+      <div key={key} className="shop-footer-grid">
         <StoreLink to="/" className="shop-stamp">
           <img src="/g1/rider.webp" width="320" height="400" loading="lazy" alt={i18n.t('Al Bahar Perfumes')} />
         </StoreLink>
         <div className="shop-footer-departments">
           <h2 id="footer-shop-title">{i18n.t('Shop')}</h2>
-          <nav aria-labelledby="footer-shop-title">
-            {departments.map(({ to, label }) => <StoreLink to={to} key={to}>{label}</StoreLink>)}
-            <StoreLink to="/products">{i18n.t('All products')}</StoreLink>
-          </nav>
+          <DepartmentLinks departments={departments} allProducts={i18n.t('All products')} />
         </div>
         <div className="shop-visit">
           <h2>{i18n.t('Visit Al-Mubarakiya')}</h2>

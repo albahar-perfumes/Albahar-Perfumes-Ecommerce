@@ -194,6 +194,45 @@ test('footer search returns keyboard focus to its trigger and keeps the shopper 
   await expect(store.menu).toBeFocused()
 })
 
+test('late departments keep footer search and the last links in view after Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const store = new Storefront(page)
+  const departments = Array.from({ length: 30 }, (_, id) => ({
+    id: id + 1, slug: `oils-${id}`, name_en: `Oils ${id}`, name_ar: `زيوت ${id}`,
+  }))
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/categories', async route => {
+    await held
+    await route.fulfill({ json: { ok: true, data: departments } })
+  })
+  const footer = page.getByRole('contentinfo')
+  const search = footer.getByRole('button', { name: 'Find a fragrance' })
+  const last = footer.getByRole('link', { name: 'Back to top' })
+  try {
+    await page.goto('/')
+    await expect(page.locator('.home-shelf')).toHaveAttribute('aria-busy', 'false')
+    await expect(page.locator('.home-more .animate-pulse')).toHaveCount(0)
+    await page.evaluate(() => document.fonts.ready)
+    await page.keyboard.press('End')
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThanOrEqual(1)
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await search.press('Enter')
+    await expect(store.query).toBeFocused()
+  } finally {
+    release()
+  }
+  await expect(store.drawer.getByRole('link', { name: 'Oils 29' })).toBeVisible()
+  await store.query.press('Escape')
+  await expect(search).toBeFocused()
+  // WebKit rounds fractional intersections. Check both vertical edges directly.
+  await expect(search).toBeInViewport()
+  const box = (await search.boundingBox())!
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(844)
+  await expect(last).toBeInViewport({ ratio: 1 })
+})
+
 for (const language of ['en', 'ar']) {
   test(`a mixed-script ${language} search opens the matched size at its sale price`, async ({ page }) => {
     const store = new Storefront(page)

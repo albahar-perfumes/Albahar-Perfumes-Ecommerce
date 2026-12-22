@@ -105,7 +105,7 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
         return <li key={href} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}>
           <Card><StoreLink to={href} tabIndex={-1}
             onMouseDown={e => { if (e.button === 0 || e.button === 1) e.preventDefault() }}
-            onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect() }}>
+            onClick={e => { if (!inline && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect() }}>
             {item.image && <picture>
               <source srcSet={`/imgs/${item.image.replace(/\.[^.]+$/, '')}.webp?w=160`} type="image/webp" />
               <img src={`/imgs/${item.image}`} alt="" width="76" height="76" loading="lazy"

@@ -220,6 +220,7 @@ html:has(.shop-drawer[open]) { overflow: hidden; }
 .shop-visit a:not([href]), .shop-visit a[href=''] { display: none; }
 .shop-visit svg { fill: currentColor; }
 .shop-utilities { display: flex; flex-direction: column; align-items: start; }
+.shop-utilities button { scroll-margin-block: 4px; }
 .shop-support { display: flex; flex-wrap: wrap; gap: 0 2vw; margin-bottom: 12px; font-size: 14px; }
 .shop-utilities > *, .shop-footer-departments a, .shop-support > :is(a, button), .shop-footline a {
   min-height: 44px;
