@@ -83,7 +83,7 @@ async function submitReview(page: Page) {
 test('a review that fails after Cart and Back can be retried with the original draft', async ({ page }) => {
   const { requests, comment, submit } = await submitReview(page)
   await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
-  await expect(page).toHaveURL(/\/cart$/)
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
   await page.goBack()
   await expect(page.getByText('No reviews yet')).toBeVisible()
   await requests[0].fulfill({ status: 503, json: { ok: false } })
@@ -100,11 +100,21 @@ test('a review that fails after Cart and Back can be retried with the original d
 test('a review saved in Cart stays private and cannot be resubmitted after Back', async ({ page }) => {
   const { requests, submit } = await submitReview(page)
   await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
-  await expect(page).toHaveURL(/\/cart$/)
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
+  const saved = page.waitForResponse('**/api/reviews')
   await requests[0].fulfill({ status: 201, json: { ok: true, data: {} } })
+  await (await saved).finished()
+  const list = Promise.withResolvers<void>()
+  await page.route('**/api/reviews?product_id=1', async route => {
+    await list.promise
+    await route.fulfill({ json: { ok: true, data: [] } })
+  })
   await page.goBack()
+  const received = page.getByText('We received your review. It will appear once approved.')
+  await expect(received).toBeVisible()
+  list.resolve()
   await expect(page.getByText('No reviews yet')).toBeVisible()
-  await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+  await expect(received).toBeVisible()
   await expect(submit).toHaveCount(0)
   await expect(page.getByText('Cedar and rose')).toHaveCount(0)
   expect(requests).toHaveLength(1)

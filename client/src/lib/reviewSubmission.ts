@@ -16,14 +16,18 @@ export function getReviewSubmission(key: string) {
   return submissions.get(key)
 }
 
-function publish(key: string, submission: Submission) {
-  submissions.set(key, submission)
+function publish(key: string, submission?: Submission) {
+  if (submission) submissions.set(key, submission)
+  else submissions.delete(key)
   listeners.forEach(listener => listener())
 }
 
-export function confirmReview(key: string, state: 'pending' | 'approved') {
-  // Retire the draft, but keep the acknowledgement if another Back returns an older status.
-  if (submissions.has(key)) publish(key, { state })
+export function reconcileReview(key: string, state: 'pending' | 'approved' | null) {
+  const previous = submissions.get(key)
+  if (!previous) return
+  // Only a lookup after server confirmation can tell us moderation removed the review.
+  if (state) publish(key, { state })
+  else if (previous.state === 'pending' || previous.state === 'approved') publish(key)
 }
 
 export async function submitReview(key: string, productId: number, draft: Draft) {
