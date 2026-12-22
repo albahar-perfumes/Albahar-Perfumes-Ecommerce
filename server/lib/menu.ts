@@ -1,0 +1,41 @@
+export type MenuLink = { ar: string; en: string; url: string }
+export type MenuGroup = { ar: string; en: string; items: MenuLink[] }
+export type MenuTree = Record<'header' | 'mega' | 'footer', MenuGroup[]>
+export type MenuEditor = { revision: number; menu: MenuTree; pages: MenuLink[] }
+
+// Bilingual starting content for the editor. Account and checkout actions stay in the shop shell.
+const header = [
+  { ar: 'كل المنتجات', en: 'All products', url: '/products' },
+  { ar: 'مقارنة الأدهان', en: 'Compare oils', url: '/#compare' },
+  { ar: 'المفضلة', en: 'Favourites', url: '/products?saved=1' },
+  { ar: 'الرئيسية', en: 'Home', url: '/' },
+  { ar: 'الخدمات', en: 'Services', url: '/services' },
+  { ar: 'اتصل بنا', en: 'Contact Us', url: '/contact' },
+]
+const support = [
+  { ar: 'المدونة', en: 'Blog', url: '/blog' },
+  { ar: 'طلب اتفاقية عدم إفصاح', en: 'NDA Request', url: '/nda-request' },
+  { ar: 'صندوق الشكاوي', en: 'Complaints', url: '/complaints' },
+  { ar: 'الشروط والأحكام', en: 'Terms & Conditions', url: '/terms' },
+  { ar: 'سياسة الخصوصية', en: 'Privacy policy', url: '/terms#privacy' },
+]
+export const storePages = [...header, ...support]
+export const publicSlug = /^\/(products|blog)\/([\p{L}\p{N}_-]+)$/u
+export const categoryPath = /^\/products\?category_slug=[a-zA-Z\d%+*_.-]+$/
+
+export function defaultMenu(departments: MenuLink[]): MenuTree {
+  const [all, compare, favourites, , services, contact] = header
+  const oils = departments.filter(item => item.url.endsWith('-oils'))
+  const others = departments.filter(item => !oils.includes(item))
+  return {
+    header: [{ ar: 'أقسام البحر', en: 'Departments', items: header }],
+    mega: [
+      { ar: 'الأدهان العطرية', en: 'Perfume oils', items: oils },
+      { ar: 'العطور والبخور', en: 'Perfumes & incense', items: others },
+    ].filter(group => group.items.length),
+    footer: [
+      { ar: 'المتجر', en: 'Shop', items: [...departments, all, favourites, compare] },
+      { ar: 'الدعم', en: 'Support', items: [contact, services, ...support] },
+    ],
+  }
+}

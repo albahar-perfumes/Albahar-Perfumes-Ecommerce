@@ -3,6 +3,7 @@ import { Outlet, ScrollRestoration, useLocation, useMatch } from 'react-router-d
 import { Helmet } from 'react-helmet-async'
 import { Header } from './Header'
 import { GiftContext, useShopDepartments } from './useShopDepartments'
+import { useShopMenu } from './useShopMenu'
 import { useSettings } from '../contexts/SettingsContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { Footer } from './Footer'
@@ -23,7 +24,8 @@ export function Layout() {
   const waitingForReview = useSyncExternalStore(subscribeSubmissions, hasPendingSubmission) && !!retry
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const admin = path === '/admin' || path.startsWith('/admin/')
-  const editor = path === '/admin/homepage'
+  const editor = path === '/admin/homepage' || path === '/admin/menu'
+  const menu = useShopMenu(!editor)
   const { departments, footer, requestGift, gift } = useShopDepartments(!editor, pathname === '/')
   const announcement = useSettings().settings?.announcement
   // A new route can start a fresh document before the shopper edits it.
@@ -47,12 +49,12 @@ export function Layout() {
       {!admin && announcement?.enabled && <div className="bg-surface text-center break-words">
         {announcement.link ? <a className="block p-3 underline" href={announcement.link}>{announcement[locale]}</a> : <p className="p-3">{announcement[locale]}</p>}
       </div>}
-      {!editor && <Header key={key} home={pathname === '/'} departments={departments} onOpen={requestGift} />}
+      {!editor && <Header key={key} home={pathname === '/'} departments={departments} menu={menu} onOpen={requestGift} />}
       <main id="main-content" tabIndex={-1} className="flex-1 bg-bg">
         <GiftContext.Provider value={gift}><Outlet /></GiftContext.Provider>
         <ScrollRestoration />
       </main>
-      {!editor && <Footer footerRef={footer} departments={departments} home={pathname === '/'} />}
+      {!editor && <Footer footerRef={footer} departments={departments} groups={menu?.footer} home={pathname === '/'} />}
       {!admin && pathname !== '/' && !productPage && <WhatsAppButton />}
       {!editor && pathname !== '/' && <BackToTop />}
     </div>

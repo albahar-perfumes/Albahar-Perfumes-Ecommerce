@@ -48,6 +48,7 @@ const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
 const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
 const AdminHomepage = lazy(() => import('../pages/admin/AdminHomepage'))
+const AdminMenu = lazy(() => import('../pages/admin/AdminMenu'))
 const AdminSettings = lazy(() => import('../pages/admin/AdminSettings'))
 
 // A tracker loaded in the shop can observe later navigations in the same document.
@@ -118,6 +119,7 @@ export const router = createBrowserRouter(
           <Route path="instagram" element={<Suspense fallback={null}><AdminInstagram /></Suspense>} />
           <Route path="blog" element={<Suspense fallback={null}><AdminBlog /></Suspense>} />
           <Route path="homepage" element={<Suspense fallback={null}><AdminHomepage /></Suspense>} />
+          <Route path="menu" element={<Suspense fallback={null}><AdminMenu /></Suspense>} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

@@ -20,6 +20,7 @@ import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
+import { menu } from '../routes/menu.js'
 import { homepage, homepageWithPoster } from '../routes/homepage.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
@@ -305,6 +306,7 @@ app.use('/api/addresses', addressRoutes)
 app.use('/api/reviews', reviewRoutes)
 mountAdminRoutes(app)
 app.use('/api', settings)
+app.use('/api', menu)
 app.use('/api', homepage)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)

@@ -14,6 +14,251 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminMenu.tsx
+msgid "Menu editor"
+msgstr "محرر القوائم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Access required"
+msgstr "يلزم الحصول على صلاحية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Ask the owner for the following permission to edit the store menu."
+msgstr "اطلب من المالك الصلاحية التالية لتعديل قائمة المتجر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Could not open the menu editor. Check your access and try again."
+msgstr "تعذر فتح محرر القوائم. تحقق من صلاحياتك وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Untitled"
+msgstr "بلا تسمية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Menu saved."
+msgstr "حُفظت القائمة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Check the marked fields before saving."
+msgstr "راجع الحقول المحددة قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Staff access"
+msgstr "صلاحية الموظف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Select a link or group in the tree to edit its details."
+msgstr "اختر رابطًا أو مجموعة من الشجرة لتعديل التفاصيل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Menu tree"
+msgstr "شجرة القائمة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Item details"
+msgstr "تفاصيل العنصر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Add group"
+msgstr "إضافة مجموعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "There are no links in this group."
+msgstr "لا توجد روابط في هذه المجموعة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Add link"
+msgstr "إضافة رابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Link details"
+msgstr "تفاصيل الرابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Group details"
+msgstr "تفاصيل المجموعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Mega menu"
+msgstr "القائمة الموسعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Header"
+msgstr "رأس الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Footer"
+msgstr "تذييل الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Arabic label"
+msgstr "التسمية العربية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "English label"
+msgstr "التسمية الإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Enter a label in this language."
+msgstr "أدخل تسمية بهذه اللغة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Group titles organize links and have no destination."
+msgstr "عناوين المجموعات تنظّم الروابط وليس لها وجهة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Group"
+msgstr "المجموعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Menu location"
+msgstr "موضع القائمة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Position"
+msgstr "الترتيب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Move up"
+msgstr "نقل للأعلى"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Move down"
+msgstr "نقل للأسفل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Add link to group"
+msgstr "إضافة رابط إلى المجموعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Remove link"
+msgstr "حذف الرابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Remove group"
+msgstr "حذف المجموعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Unsaved changes"
+msgstr "تغييرات غير محفوظة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "No unsaved changes"
+msgstr "جميع التغييرات محفوظة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Store setting · header and footer"
+msgstr "إعداد المتجر · رأس الصفحة وتذييلها"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "View saved menu"
+msgstr "عرض القائمة المحفوظة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Save menu"
+msgstr "حفظ القائمة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Saved menu"
+msgstr "القائمة المحفوظة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Remove this link?"
+msgstr "حذف هذا الرابط؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Remove this group?"
+msgstr "حذف هذه المجموعة؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "The owner grants this permission to staff who edit the menu."
+msgstr "يمنح المالك هذه الصلاحية للموظفين الذين يعدّلون القوائم."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "The saved menu stays unchanged until you save."
+msgstr "تبقى القائمة المحفوظة كما هي حتى تحفظ التغييرات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Internal destination"
+msgstr "الوجهة الداخلية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Known page"
+msgstr "صفحة معروفة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Unknown page"
+msgstr "صفحة غير معروفة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Select another page or enter a store path."
+msgstr "اختر صفحة أخرى أو أدخل مسارًا من المتجر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "This path does not match a known store page."
+msgstr "هذا المسار لا يطابق أي صفحة معروفة في المتجر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Known store pages"
+msgstr "صفحات المتجر المعروفة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/menu/MenuParts.tsx
+msgid "Choose a page"
+msgstr "اختر صفحة"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
 #: src/pages/admin/homepage/HeroPreview.tsx
 msgid "Draft preview"

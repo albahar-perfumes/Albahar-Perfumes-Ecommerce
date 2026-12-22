@@ -45,10 +45,12 @@ export function AdminLayout() {
     { path: '/admin/instagram', label: i18n.t('Instagram Feed'), any: ['manage_pages_and_content'] },
     { path: '/admin/blog', label: i18n.t('Blog'), any: ['manage_pages_and_content'] },
     { path: '/admin/homepage', label: i18n.t('Homepage editor'), any: ['manage_pages_and_content'] },
+    { path: '/admin/menu', label: i18n.t('Menu editor'), any: ['manage_pages_and_content'] },
     { path: '/admin/settings', label: i18n.t('Store settings'), any: ['edit_store_settings'] },
   ]
   const visible = nav.filter(item => item.any.some(permission => can(user, permission)))
   if (path === '/admin' && visible.length && visible[0].path !== path) return <Navigate to={visible[0].path} replace />
+  if (path === '/admin/menu') return <Outlet key={user.id} />
   if (path === '/admin/homepage') return can(user, 'manage_pages_and_content') ? <Outlet key={user.id} /> : (
     <div className="p-6">
       <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>

@@ -5,7 +5,7 @@ import type { Category, Product } from '../lib/types'
 import { productUrl } from '../lib/shopNavigation'
 import { useLocale } from '../contexts/LocaleContext'
 
-const photos = new Map([
+export const photos = new Map([
   ['perfumes', 'perfume'], ['oud-oils', 'oud'], ['incense', 'bakhoor'],
   ['musk-oils', 'musk'], ['flower-oils', 'rose'], ['gifts', 'gifts'],
 ])
