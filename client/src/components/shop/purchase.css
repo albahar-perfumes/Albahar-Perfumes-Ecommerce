@@ -4,10 +4,11 @@
 .g1-detail { --detail-pad: max(var(--g1-pad), (100% - 1220px) / 2); padding-bottom: 72px; }
 .g1-detail > :is(nav, .g1-spread, .g1-information, .g1-payments, .g1-reviews, .g1-related) { margin-inline: var(--detail-pad); }
 .g1-detail-head { display: flex; align-items: center; gap: 14px; min-height: clamp(64px, 5.1vw, 82px); font-size: .875rem; color: var(--shop-muted); white-space: nowrap; }
-.g1-detail-head :is(a, [aria-current]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: max(44px, 1.65em); }
+.g1-detail-head :is(a, [aria-current]) { overflow: hidden; text-overflow: ellipsis; line-height: max(44px, 1.65em); }
 .g1-detail-head :is(a, button) { min-width: 44px; min-height: 44px; }
+.g1-detail-head a { text-align: center; }
 .g1-detail-head button { display: flex; align-items: center; justify-content: center; width: 44px; margin-inline-start: -12px; }
-.g1-detail-head [aria-current] { color: var(--g1-ink); }
+.g1-detail-head [aria-current] { color: var(--g1-ink); min-width: 0; flex: 1; }
 .g1-detail-head .g1-icon { rotate: 180deg; }
 .g1-spread { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr); align-items: center; gap: 7%; margin-bottom: clamp(44px, 4vw, 76px); }
 .g1-gallery-main { position: relative; width: 100%; aspect-ratio: 1; background: var(--shop-sand); }

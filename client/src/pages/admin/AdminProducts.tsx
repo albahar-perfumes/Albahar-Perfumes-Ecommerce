@@ -21,6 +21,11 @@ const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', desc
 const EMPTY_VARIANT = { name_en: '', name_ar: '', sku: '', price: '', wholesale_price: '', stock: '0' }
 const EDITABLE_FIELDS = Object.keys(EMPTY_FORM) as (keyof typeof EMPTY_FORM)[]
 
+function revealConflict(alert: HTMLParagraphElement | null) {
+  alert?.focus({ preventScroll: true })
+  alert?.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
+
 function invalidAmounts(price: number | undefined, stock: number | undefined, wholesale?: number | null) {
   return [price, wholesale].some(value => value != null && (!Number.isFinite(value) || value < 0)) ||
     (stock != null && (!Number.isSafeInteger(stock) || stock < 0))
@@ -231,7 +236,7 @@ export function AdminProducts() {
     } catch (e) {
       if (signal.aborted) return
       if (e instanceof HttpError && e.status === 409 && e.message === 'Product details changed') {
-        setError(i18n.t('Someone edited the product details or photos. Copy your changes, then reload the page before editing again.'))
+        setError('details-conflict')
       } else setError(e instanceof Error ? e.message : i18n.t('Update failed'))
     } finally {
       writes.finish(editId, signal.aborted)
@@ -311,7 +316,7 @@ export function AdminProducts() {
         {catalogue && <Button disabled={creating || uploading} onClick={() => { setShowForm(!showForm); setUploadedFiles([]); setForm(EMPTY_FORM); setError('') }}>{showForm ? i18n.t('Cancel') : i18n.t('Add Product')}</Button>}
       </div>
 
-      {error && <p role="alert" className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
+      {error && error !== 'details-conflict' && <p role="alert" className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
 
       {catalogue && showForm && (
         <fieldset disabled={creating} className="min-w-0 p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
@@ -403,7 +408,12 @@ export function AdminProducts() {
                       <Button onClick={toggleDetails} disabled={savingEdit} variant="ghost">{showMoreEdit ? i18n.t('Show less') : i18n.t('Show more')}</Button>
                     </td>
                   </tr>
-                   {showMoreEdit && (
+                  {error === 'details-conflict' && <tr><td colSpan={columns} className="p-2">
+                    <p role="alert" tabIndex={-1} ref={revealConflict} className="sticky start-2 w-[calc(100cqi-1rem)] text-destructive bg-error-subtle px-3 py-2">
+                      {i18n.t('Someone edited the product details or photos. Copy your changes, then reload the page before editing again.')}
+                    </p>
+                  </td></tr>}
+                  {showMoreEdit && (
                     <>
                       <tr className="border-b border-neutral-subtle">
                         <td colSpan={columns} className="py-3 px-2">

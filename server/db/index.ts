@@ -656,9 +656,16 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
   {
     name: '2026-12-22-product-details',
     run(db) {
-      db.exec(`ALTER TABLE products ADD COLUMN details TEXT NOT NULL DEFAULT '{}';
-        ALTER TABLE products ADD COLUMN details_version INTEGER NOT NULL DEFAULT 0`)
+      db.exec(`ALTER TABLE products ADD COLUMN details TEXT NOT NULL DEFAULT '{}'`)
       seedSettings(db)
+    },
+  },
+  {
+    name: '2026-12-22-details-version',
+    run(db) {
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('products') WHERE name = 'details_version'").get()) {
+        db.exec('ALTER TABLE products ADD COLUMN details_version INTEGER NOT NULL DEFAULT 0')
+      }
     },
   },
 ]

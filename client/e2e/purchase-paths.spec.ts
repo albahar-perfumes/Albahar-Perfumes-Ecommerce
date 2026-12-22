@@ -481,6 +481,23 @@ test.describe('product editor', () => {
     } })
   })
 
+  test('a conflicting save shows the recovery message and keeps the last row draft', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const data = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, sku: `OUD-${i}`, name_en: 'Oud', price: 4, details_version: 3 }))
+    await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data, total: data.length } }))
+    await page.route('**/api/admin/products/20', route => route.fulfill({ status: 409, json: { ok: false, error: 'Product details changed' } }))
+    await page.reload()
+    await page.getByRole('row').filter({ hasText: 'OUD-19' }).getByRole('button', { name: 'Edit' }).click()
+    await page.getByRole('button', { name: 'Show more' }).click()
+    const usage = page.getByRole('textbox', { name: 'How to use (EN)' })
+    await usage.fill('Shake once')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    const conflict = page.getByRole('alert').filter({ hasText: 'Copy your changes' })
+    await expect(conflict).toBeInViewport({ ratio: 1 })
+    await expect(conflict).toBeFocused()
+    await expect(usage).toHaveValue('Shake once')
+  })
+
   test('saving a size alone does not write computed stock to the product', async ({ page }) => {
     const size = { product_id: 1, id: 10, name_en: 'Small', sku: 'S', stock: 3, price: 4 }
     const writes: unknown[] = []
