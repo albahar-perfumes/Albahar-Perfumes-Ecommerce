@@ -138,6 +138,7 @@ test('staff can retry approval and only pending reviews have an Approve action',
 })
 
 test('guest reviews combine sizes and distinguish a duplicate from a new submission', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 })
   const item = { product_id: 1, name_en: 'Rosewood', quantity: 1 }
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
   await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
@@ -149,10 +150,10 @@ test('guest reviews combine sizes and distinguish a duplicate from a new submiss
   await page.getByRole('button', { name: '5 out of 5 stars' }).click()
   await page.getByRole('button', { name: 'Submit Review' }).click()
   await expect(page.getByText('Product 2 of 2')).toBeVisible()
-  await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+  await expect(page.getByText('We received your review. It will appear once approved.')).toBeInViewport({ ratio: 1 })
   await page.getByRole('button', { name: '5 out of 5 stars' }).click()
   await page.getByRole('button', { name: 'Submit Review' }).click()
-  await expect(page.getByText('You already reviewed this product')).toBeVisible({ timeout: 3000 })
+  await expect(page.getByText('You already reviewed this product')).toBeInViewport({ ratio: 1 })
   await expect(page.getByText('We received your review. It will appear once approved.')).toHaveCount(0)
 })
 

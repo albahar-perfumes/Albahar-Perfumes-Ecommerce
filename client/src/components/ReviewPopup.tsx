@@ -69,7 +69,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
 
   if (!items.length) return null
   const previous = items[currentIdx - 1]
-  const notice = previous && outcome && <div key={previous.product_id} role="status" className="mb-4 text-sm wrap-anywhere">
+  const notice = previous && outcome && <div role="status" className="mb-4 text-sm wrap-anywhere">
     {items.length > 1 && <strong dir="auto">{locale === 'ar' ? previous.name_ar : previous.name_en}</strong>}
     <p>{outcome === 'received' ? i18n.t('We received your review. It will appear once approved.')
       : i18n.t('You already reviewed this product')}</p>
@@ -77,7 +77,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   if (currentIdx >= items.length) {
     return (
       <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-        <div className="bg-surface rounded-lg p-6 sm:p-8 max-w-md w-full text-center animate-fade-in relative">
+        <div key="result" className="bg-surface rounded-lg p-6 sm:p-8 max-w-md w-full max-h-full overflow-y-auto text-center animate-fade-in relative">
           <button
             type="button"
             onClick={onClose}
@@ -137,7 +137,8 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-surface rounded-lg p-6 sm:p-8 max-w-md w-full max-h-full overflow-y-auto animate-fade-in relative">
+      {/* Start each product at the confirmation, but keep the scroll position on retry. */}
+      <div key={item.product_id} className="bg-surface rounded-lg p-6 sm:p-8 max-w-md w-full max-h-full overflow-y-auto animate-fade-in relative">
         <button
           type="button"
           onClick={onClose}
