@@ -11,9 +11,9 @@ function formatReviewDate(iso: string) {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-export function ReviewList({ productId, refreshToken }: { productId: number; refreshToken?: number }) {
+export function ReviewList({ productId }: { productId: number }) {
   const [retry, setRetry] = useState(0)
-  return <Reviews key={`${productId}:${refreshToken}:${retry}`} productId={productId} onRetry={() => setRetry(n => n + 1)} />
+  return <Reviews key={`${productId}:${retry}`} productId={productId} onRetry={() => setRetry(n => n + 1)} />
 }
 
 function Reviews({ productId, onRetry }: { productId: number; onRetry: () => void }) {
@@ -70,7 +70,6 @@ function Reviews({ productId, onRetry }: { productId: number; onRetry: () => voi
       <EmptyState
         icon={<span className="text-4xl">&#11088;</span>}
         title={i18n.t('No reviews yet')}
-        description={i18n.t('Be the first to review this product')}
       />
     )
   }

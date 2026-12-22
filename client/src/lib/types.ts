@@ -33,6 +33,8 @@ export interface Product {
   description_en: string
   price: number
   list_price?: number | null
+  rating_average?: number | null
+  review_count?: number
   category_id: number | null
   tags: string | null
   concentration: string | null
@@ -221,6 +223,7 @@ export interface AdminUser {
 }
 
 export interface AdminReview extends Review {
+  approved: 0 | 1
   product_name_ar: string
   product_name_en: string
   user_name_ar: string

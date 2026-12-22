@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getAdminReviews, deleteAdminReview } from '../../lib/api'
+import { getAdminReviews, approveAdminReview, deleteAdminReview } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { Seo } from '../../components/Seo'
@@ -14,11 +14,21 @@ export function AdminReviews() {
   useLingui()
   const { locale } = useLocale()
   const { data: reviews, loading, error, reload: load, pagination } = useAdminPage(getAdminReviews, i18n.t('Failed to load reviews'))
-  const [actionError, setActionError] = useState('');
+  const [actionError, setActionError] = useState<'approve' | 'delete' | null>(null)
+  const [approving, setApproving] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
-  function confirmDelete(id: number) {
-    setConfirmDeleteId(id)
+  async function approve(id: number) {
+    setApproving(true)
+    setActionError(null)
+    try {
+      await approveAdminReview(id)
+      load()
+    } catch {
+      setActionError('approve')
+    } finally {
+      setApproving(false)
+    }
   }
 
   return (
@@ -28,7 +38,9 @@ export function AdminReviews() {
         <h1 className="text-2xl font-semibold">{i18n.t('Reviews')}</h1>
       </div>
 
-      <PageState loading={loading} error={error || actionError} empty={!loading && !error && (reviews || []).length === 0} emptyMessage={i18n.t('No reviews yet')}>
+      {actionError && <p role="alert" className="text-destructive">{actionError === 'approve'
+        ? i18n.t('Could not approve the review. Try again.') : i18n.t('Delete failed')}</p>}
+      <PageState loading={loading} error={error} empty={!loading && !error && (reviews || []).length === 0} emptyMessage={i18n.t('No reviews yet')}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -38,6 +50,7 @@ export function AdminReviews() {
                 <th className="pb-2 font-semibold">{i18n.t('Rating')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('Comment')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('Date')}</th>
+                <th className="pb-2 font-semibold">{i18n.t('Status')}</th>
                 <th className="pb-2 font-semibold">{i18n.t('Actions')}</th>
               </tr>
             </thead>
@@ -47,10 +60,14 @@ export function AdminReviews() {
                   <td className="py-2 text-sm">{locale === 'ar' ? r.product_name_ar : r.product_name_en}</td>
                   <td className="py-2 text-sm">{locale === 'ar' ? r.user_name_ar : r.user_name_en}</td>
                   <td className="py-2">{'★'.repeat(Math.min(5, r.rating))}{'☆'.repeat(Math.max(0, 5 - r.rating))}</td>
-                  <td className="py-2 text-sm max-w-xs truncate">{r.comment || '—'}</td>
+                  <td className="py-2 text-sm max-w-xs wrap-anywhere" dir="auto">{r.comment}</td>
                   <td className="py-2 text-xs text-ink-dim">{r.created_at?.slice(0, 10)}</td>
+                  <td className="py-2">{r.approved ? i18n.t('Approved') : i18n.t('Pending approval')}</td>
                   <td className="py-2">
-                    <Button onClick={() => confirmDelete(r.id)} variant="ghost">{i18n.t('Delete')}</Button>
+                    <div className="flex items-center gap-3">
+                      {!r.approved && <Button className="min-h-11 text-primary-text" disabled={approving} onClick={() => approve(r.id)} variant="ghost">{i18n.t('Approve')}</Button>}
+                      <Button className="min-h-11" disabled={approving} onClick={() => setConfirmDeleteId(r.id)} variant="ghost">{i18n.t('Delete')}</Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -63,8 +80,8 @@ export function AdminReviews() {
         <ConfirmDialog
           message={i18n.t('Delete this review?')}
           onConfirm={() => {
-            setActionError('')
-            deleteAdminReview(confirmDeleteId).then(load).catch((e) => setActionError(e instanceof Error ? e.message : (i18n.t('Delete failed'))))
+            setActionError(null)
+            deleteAdminReview(confirmDeleteId).then(load).catch(() => setActionError('delete'))
             setConfirmDeleteId(null)
           }}
           onCancel={() => setConfirmDeleteId(null)}

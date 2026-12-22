@@ -642,6 +642,17 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       )`)
     },
   },
+  {
+    name: '2026-12-22-review-approval',
+    run(db) {
+      // Only reviews already public at migration time bypass moderation.
+      db.exec(`ALTER TABLE reviews ADD COLUMN approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1));
+        UPDATE reviews SET approved = 1;
+        CREATE VIEW review_totals AS
+          SELECT product_id, ROUND(AVG(rating), 1) AS rating_average, COUNT(*) AS review_count
+          FROM reviews WHERE approved = 1 GROUP BY product_id`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

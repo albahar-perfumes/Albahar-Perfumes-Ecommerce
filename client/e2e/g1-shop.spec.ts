@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const rosewood = { id: 1, sku: 'WOOD', slug: 'rosewood', name_en: 'Rosewood', name_ar: 'خشب الورد', price: 5.5, has_variants: true, in_stock: true, category_id: 1, images: '[]' }
 const musk = { ...rosewood, id: 2, sku: 'MUSK', slug: 'musk', name_en: 'Musk', name_ar: 'مسك', price: 8, has_variants: false }
@@ -24,9 +24,172 @@ test.beforeEach(async ({ page, baseURL }) => {
     else if (path === '/api/products/cart') {
       const { items } = route.request().postDataJSON() as { items: { variant_id?: number }[] }
       data = { lines: items.map(i => sizes.find(s => s.id === i.variant_id) ?? musk) }
-    } else if (path.startsWith('/api/')) data = []
+    } else if (path.startsWith('/imgs/')) return route.fulfill({ status: 204 })
+    else if (path.startsWith('/api/')) data = []
     else return route.continue()
     return route.fulfill({ json: { ok: true, data, total: Array.isArray(data) ? data.length : 0 } })
+  })
+})
+
+test('cards show the approved average and count, keep unrated sizes and respect stock', async ({ page }) => {
+  await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 3, data: [
+    { ...musk, volume: '12ML', list_price: 10, rating_average: 4.75, review_count: 24 },
+    { ...rosewood, rating_average: null, review_count: 0 },
+    { ...musk, id: 3, slug: 'oud', name_en: 'Oud', in_stock: false, rating_average: 5, review_count: 1 },
+  ] } }))
+  await page.goto('/products')
+  const cards = page.getByRole('article')
+  const rated = cards.filter({ has: page.getByRole('heading', { name: 'Musk' }) })
+  await expect(rated.getByRole('img', { name: 'Rating: 4.8 out of 5. Reviews: 24' })).toContainText('4.8 (24)')
+  await expect(rated).toContainText('12 ml')
+  await expect(rated.locator('del')).toHaveText('10.000 KWD')
+  await expect(rated.getByRole('link')).toHaveAccessibleName(/Original price.*10\.000 KWD.*Sale price.*8\.000 KWD/)
+  await expect(rated.getByText('8.000 KWD', { exact: true })).toBeVisible()
+  const unrated = cards.filter({ has: page.getByRole('heading', { name: 'Rosewood' }) })
+  await expect(unrated).toContainText('Choose size')
+  await expect(unrated.getByRole('img')).toHaveCount(0)
+  await expect(unrated).not.toContainText(/reviews|\(0\)/i)
+  await expect(unrated).not.toContainText(/Original price|Sale price/)
+  const sold = cards.filter({ has: page.getByRole('heading', { name: 'Oud' }) })
+  await expect(sold).toContainText('Sold Out')
+  await expect(sold.getByRole('button', { name: 'Save Oud' })).toBeVisible()
+  await expect(sold.getByRole('button', { name: 'Add Oud to cart' })).toHaveCount(0)
+  await rated.getByRole('button', { name: 'Add Musk to cart' }).click()
+  await expect(rated.getByRole('status')).toHaveText('Added to cart')
+})
+
+async function signInShopper(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'customer' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+}
+
+test('the product page uses approved totals and keeps a pending review private across reloads', async ({ page }) => {
+  await signInShopper(page)
+  let pending = false
+  await page.route('**/products/rosewood', async route => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const response = await route.fetch()
+    const metadata = '<script type="application/ld+json" data-prerendered-product>{"@type":"Product","name":"Old"}</script>'
+    await route.fulfill({ response, body: (await response.text()).replace('</head>', `${metadata}</head>`) })
+  })
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, rating_average: 4.8, review_count: 32 } } }))
+  await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: pending ? 'pending' : null } }))
+  await page.route('**/api/reviews', route => { pending = true; return route.fulfill({ status: 201, json: { ok: true, data: {} } }) })
+  await page.goto('/products/rosewood')
+  await expect(page.getByRole('link', { name: '32 reviews' })).toBeVisible()
+  const products = () => page.locator('script[type="application/ld+json"]').evaluateAll(scripts =>
+    scripts.map(s => JSON.parse(s.textContent || '{}')).filter(row => row['@type'] === 'Product'))
+  await expect.poll(products).toEqual([expect.objectContaining({ aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.8, reviewCount: 32 } })])
+  await page.getByRole('button', { name: '5 out of 5 stars', disabled: false }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Pending approval')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Submit Review' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '32 reviews' })).toBeVisible()
+  await page.getByRole('link', { name: 'Browse Products' }).click()
+  await expect.poll(products).toEqual([])
+})
+
+test('a failed review preserves the draft and a duplicate cannot be submitted again', async ({ page }) => {
+  await signInShopper(page)
+  await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
+  let attempts = 0
+  await page.route('**/api/reviews', route => route.fulfill({ status: ++attempts === 1 ? 500 : 409, json: { ok: false, error: 'Fixture failure' } }))
+  await page.goto('/products/rosewood')
+  const draft = page.getByPlaceholder('Share your experience with this product...')
+  await draft.fill('Light floral scent')
+  await page.getByRole('button', { name: '5 out of 5 stars' }).click()
+  const submit = page.getByRole('button', { name: 'Submit Review' })
+  await submit.click()
+  await expect(page.getByText('Failed to submit review')).toBeVisible()
+  await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).click()
+  await expect(page.getByRole('alert')).toHaveText('فشل إرسال التقييم')
+  await page.getByRole('banner').getByRole('button', { name: /التبديل إلى الإنجليزية/ }).click()
+  await expect(draft).toHaveValue('Light floral scent')
+  await submit.click()
+  await expect(page.getByText('You already reviewed this product')).toBeVisible()
+  await expect(submit).toHaveCount(0)
+})
+
+test('staff can retry approval and only pending reviews have an Approve action', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 8, role: 'staff', permissions: ['manage_reviews'] }))
+    localStorage.setItem('token', JSON.stringify('moderator'))
+  })
+  let attempts = 0
+  await page.route('**/api/admin/reviews?*', route => route.fulfill({ json: { ok: true, total: 1,
+    data: [{ id: 3, product_name_en: 'Musk', user_name_en: 'Shopper', rating: 4, approved: attempts === 2 ? 1 : 0 }] } }))
+  await page.route('**/api/admin/reviews/3/approve', route => route.fulfill(++attempts === 1
+    ? { status: 500, json: { ok: false } } : { json: { ok: true, data: null } }))
+  await page.goto('/admin/reviews')
+  await expect(page.getByText('Pending approval')).toBeVisible()
+  const approve = page.getByRole('button', { name: 'Approve', exact: true })
+  await approve.click()
+  await expect(page.getByRole('alert')).toHaveText('Could not approve the review. Try again.')
+  await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).click()
+  await expect(page.getByRole('alert')).toHaveText('تعذّر اعتماد التقييم. حاول مرة أخرى.')
+  await page.getByRole('banner').getByRole('button', { name: /التبديل إلى الإنجليزية/ }).click()
+  await approve.click()
+  await expect(page.getByRole('cell', { name: 'Approved' })).toBeVisible()
+  await expect(approve).toHaveCount(0)
+})
+
+test('guest reviews combine sizes and distinguish a duplicate from a new submission', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 })
+  const item = { product_id: 1, name_en: 'Rosewood', quantity: 1 }
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
+    items: [...sizes.map(size => ({ ...item, variant_name_en: size.name_en })), { ...item, product_id: 2, name_en: 'Musk' }],
+  } } }))
+  await page.route('**/api/reviews/guest', route => route.fulfill(route.request().postDataJSON().product_id === 1
+    ? { status: 201, json: { ok: true, data: {} } } : { status: 409, json: { ok: false } }))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  await page.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(page.getByText('Product 2 of 2')).toBeVisible()
+  await expect(page.getByText('We received your review. It will appear once approved.')).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(page.getByText('You already reviewed this product')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText('We received your review. It will appear once approved.')).toHaveCount(0)
+})
+
+test('the desktop card previews its second photo and keeps the first when the pointer leaves', async ({ page }) => {
+  await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 1,
+    data: [{ ...musk, images: '["product-saffron-musk.webp","product-pomegranate-musk.webp"]' }] } }))
+  await page.goto('/products')
+  const card = page.getByRole('article')
+  const photos = card.locator('picture img')
+  await expect(photos).toHaveCount(1)
+  await photos.first().hover()
+  await expect(photos.last()).toHaveAttribute('src', '/g1/pomegranate.webp')
+  await expect(card.locator('picture').last()).toHaveCSS('opacity', '1')
+  await page.getByRole('heading', { level: 1 }).hover()
+  await expect(photos).toHaveCount(1)
+  await expect(photos).toHaveAttribute('src', '/g1/saffron.webp')
+})
+
+test.describe('Arabic touch catalogue', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 680 } })
+
+  test('shows localized weight and rating without requesting a second photo', async ({ page }) => {
+    const requests: string[] = []
+    page.on('request', request => { if (request.url().includes('second.webp')) requests.push(request.url()) })
+    await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 1,
+    data: [{ ...musk, volume: '12gm', list_price: 10, images: '["product-saffron-musk.webp","second.webp"]', rating_average: 5, review_count: 1 }] } }))
+    await page.goto('/products')
+    await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).tap()
+    const card = page.getByRole('article')
+    await expect(card).toContainText('12 غ')
+    await expect(card.getByRole('link')).toHaveAccessibleName(/السعر قبل الخصم.*10\.000 KWD.*السعر بعد الخصم.*8\.000 KWD/)
+    await expect(card.getByRole('img', { name: 'التقييم: 5.0 من 5. عدد التقييمات: 1' })).toBeVisible()
+    await card.locator('picture img').first().hover()
+    await card.getByRole('button', { name: 'احفظ مسك في المفضلة' }).tap()
+    await expect(card.getByRole('button', { name: 'احفظ مسك في المفضلة' })).toHaveAttribute('aria-pressed', 'true')
+    expect(requests).toEqual([])
   })
 })
 

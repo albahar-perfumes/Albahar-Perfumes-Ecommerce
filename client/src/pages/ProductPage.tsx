@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
-import { getCategories, getProduct, getProductVariants, getProducts, getReviews } from '../lib/api'
+import { getCategories, getProduct, getProductVariants, getProducts } from '../lib/api'
 import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useAuth } from '../contexts/AuthContext'
-import type { Category, Product, Variant, Review } from '../lib/types'
+import type { Category, Product, Variant } from '../lib/types'
 import { shopImages } from '../lib/shopImages'
 import { productUrl } from '../lib/shopNavigation'
 import { oilVolume } from '../lib/oilVolume'
@@ -44,8 +44,6 @@ function ProductDetail({ slug }: { slug: string }) {
   const [added, setAdded] = useState(false)
   const [category, setCategory] = useState<Category>()
   const [related, setRelated] = useState<Product[]>([])
-  const [reviews, setReviews] = useState<Review[]>([])
-  const [reviewsKey, setReviewsKey] = useState(0)
   const [shareNotice, setShareNotice] = useState('')
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const product = data?.product
@@ -79,12 +77,9 @@ function ProductDetail({ slug }: { slug: string }) {
   }, [product, selected, name, price])
 
   useEffect(() => {
-    if (!product) return
-    const ac = new AbortController()
-    getReviews(product.id, ac.signal).then(rows => { if (!ac.signal.aborted) setReviews(rows) })
-      .catch(e => { if (!ac.signal.aborted) console.error('Reviews fetch failed', e) })
-    return () => ac.abort()
-  }, [product, reviewsKey])
+    // Remove the static copy once the client takes over the product metadata.
+    document.querySelector('script[data-prerendered-product]')?.remove()
+  }, [])
 
   useEffect(() => {
     if (!product?.category_id) return
@@ -105,8 +100,9 @@ function ProductDetail({ slug }: { slug: string }) {
     <div className="g1-spread" aria-hidden="true"><div className="g1-piece-skeleton" /></div>
   </div>
 
-  const average = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0
-  const userReview = user && reviews.find(r => r.user_id === user.id)
+  const reviewCount = product.review_count ?? 0
+  const average = reviewCount > 0 ? product.rating_average ?? 0 : 0
+  const reviewsLabel = i18n.t('{count, plural, one {# review} other {# reviews}}', { count: reviewCount })
   const size = selected ? (locale === 'ar' ? selected.name_ar : selected.name_en) : product.volume
   const label = [name, size].filter(Boolean).join(' · ')
   const inCart = items.find(item => item.product.id === product.id && item.variant?.id === selected?.id)?.quantity ?? 0
@@ -151,6 +147,7 @@ function ProductDetail({ slug }: { slug: string }) {
     <div className="g1-detail">
       <Seo title={metaTitle || name} description={(metaDescription || description)?.slice(0, 160)} image={productImageUrl}
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Product', name, description: description?.slice(0, 300), image: productImageUrl,
+          aggregateRating: average > 0 ? { '@type': 'AggregateRating', ratingValue: average, reviewCount } : undefined,
           brand: { '@type': 'Brand', name: 'Al Bahar Perfumes' }, offers: { '@type': 'Offer', price: price.toFixed(3), priceCurrency: 'KWD',
             availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${siteUrl}${offerUrl}` } }} />
       <div className="g1-detail-head">
@@ -165,8 +162,8 @@ function ProductDetail({ slug }: { slug: string }) {
           {(product.origin || product.concentration) && <p className="g1-specs" dir="auto">
             {[product.origin, product.concentration].filter(Boolean).join(' · ')}
           </p>}
-          {average > 0 && <div className="g1-rating"><Stars rating={Math.round(average)} size="sm" />
-            <a href="#reviews">{i18n.t('{count} reviews', { count: reviews.length })}</a></div>}
+          {average > 0 && <div className="g1-rating"><strong>{average.toFixed(1)}</strong><Stars rating={Math.round(average)} size="sm" />
+            <a href="#reviews">{reviewsLabel}</a></div>}
           {description && description.length <= 180 && <p className="g1-specs" dir="auto">{description}</p>}
           {variants.length > 0 && <div className="g1-sizes" role="group" aria-label={i18n.t('Size / Quantity')}>
             {variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id} disabled={v.stock <= 0}
@@ -214,11 +211,11 @@ function ProductDetail({ slug }: { slug: string }) {
         <h2>{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div>
-            <ReviewForm productId={product.id} productName={name} onReviewSubmitted={() => setReviewsKey(k => k + 1)} existingReviewId={userReview?.id} />
+            <ReviewForm key={user?.id} productId={product.id} productName={name} />
             {average > 0 && <div className="g1-rating"><strong>{average.toFixed(1)}</strong><Stars rating={Math.round(average)} size="sm" />
-              {i18n.t('{count} reviews', { count: reviews.length })}</div>}
+              {reviewsLabel}</div>}
           </div>
-          <ReviewList productId={product.id} refreshToken={reviewsKey} />
+          <ReviewList productId={product.id} />
         </div>
       </section>
       {related.length > 0 && <section className="g1-related">
