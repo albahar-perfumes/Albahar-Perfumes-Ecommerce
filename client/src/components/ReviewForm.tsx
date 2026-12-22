@@ -50,7 +50,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
   const [status, setStatus] = useState<'pending' | 'approved' | 'submitted' | 'duplicate' | null>()
 
   useEffect(() => {
@@ -82,11 +82,8 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   }
 
   const handleSubmit = async () => {
-    if (rating === 0) {
-      setError(i18n.t('Please select a rating'))
-      return
-    }
-    setError('')
+    if (!rating || submitting) return
+    setFailed(false)
     setSubmitting(true)
     try {
       const body: { product_id: number; rating: number; comment?: string } = { product_id: productId, rating }
@@ -95,7 +92,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
       setStatus('submitted')
     } catch (e: unknown) {
       if (e instanceof HttpError && e.status === 409) setStatus('duplicate')
-      else setError(i18n.t('Failed to submit review'))
+      else setFailed(true)
     } finally {
       setSubmitting(false)
     }
@@ -126,7 +123,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
         <p className="text-xs text-ink-dim mt-1 text-end">{comment.length}/1000</p>
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-600 mb-3">{error}</p>}
+      {failed && <p role="alert" className="text-sm text-red-600 mb-3">{i18n.t('Failed to submit review')}</p>}
 
       <Button
         onClick={handleSubmit}

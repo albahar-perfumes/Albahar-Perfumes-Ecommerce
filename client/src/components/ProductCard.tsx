@@ -24,6 +24,8 @@ const desktopHover = '(min-width: 861px) and (hover: hover) and (pointer: fine) 
 
 function CardSize({ value }: { value: string }) {
   const { i18n } = useLingui()
+  // These catalogue values describe a product type, not a size.
+  if (/^(set|document)$/i.test(value.trim())) return null
   const size = value.trim().match(/^((?:\p{Nd}+\s*[×x]\s*)?\p{Nd}+(?:[.٫]\p{Nd}+)?)\s*(ml|مل|gm?|غرام|غ|جم)$/iu)
   if (!size) return <bdi>{value}</bdi>
   return <bdi><bdi dir="ltr">{size[1]}</bdi> {/^(ml|مل)$/i.test(size[2]) ? i18n.t('ml') : i18n.t('g')}</bdi>

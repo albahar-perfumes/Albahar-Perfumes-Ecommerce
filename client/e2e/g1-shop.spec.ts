@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const rosewood = { id: 1, sku: 'WOOD', slug: 'rosewood', name_en: 'Rosewood', name_ar: 'خشب الورد', price: 5.5, has_variants: true, in_stock: true, category_id: 1, images: '[]' }
 const musk = { ...rosewood, id: 2, sku: 'MUSK', slug: 'musk', name_en: 'Musk', name_ar: 'مسك', price: 8, has_variants: false }
@@ -58,11 +58,15 @@ test('cards show the approved average and count, keep unrated sizes and respect 
   await expect(rated.getByRole('status')).toHaveText('Added to cart')
 })
 
-test('the product page uses approved totals and keeps a pending review private across reloads', async ({ page }) => {
+async function signInShopper(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 7, role: 'customer' }))
     localStorage.setItem('token', JSON.stringify('fixture'))
   })
+}
+
+test('the product page uses approved totals and keeps a pending review private across reloads', async ({ page }) => {
+  await signInShopper(page)
   let pending = false
   await page.route('**/products/rosewood', async route => {
     if (route.request().resourceType() !== 'document') return route.fallback()
@@ -90,10 +94,7 @@ test('the product page uses approved totals and keeps a pending review private a
 })
 
 test('a failed review preserves the draft and a duplicate cannot be submitted again', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'customer' }))
-    localStorage.setItem('token', JSON.stringify('fixture'))
-  })
+  await signInShopper(page)
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
   let attempts = 0
   await page.route('**/api/reviews', route => route.fulfill({ status: ++attempts === 1 ? 500 : 409, json: { ok: false, error: 'Fixture failure' } }))
@@ -104,6 +105,9 @@ test('a failed review preserves the draft and a duplicate cannot be submitted ag
   const submit = page.getByRole('button', { name: 'Submit Review' })
   await submit.click()
   await expect(page.getByText('Failed to submit review')).toBeVisible()
+  await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).click()
+  await expect(page.getByRole('alert')).toHaveText('فشل إرسال التقييم')
+  await page.getByRole('banner').getByRole('button', { name: /التبديل إلى الإنجليزية/ }).click()
   await expect(draft).toHaveValue('Light floral scent')
   await submit.click()
   await expect(page.getByText('You already reviewed this product')).toBeVisible()
@@ -125,22 +129,31 @@ test('staff can retry approval and only pending reviews have an Approve action',
   const approve = page.getByRole('button', { name: 'Approve', exact: true })
   await approve.click()
   await expect(page.getByRole('alert')).toHaveText('Could not approve the review. Try again.')
+  await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).click()
+  await expect(page.getByRole('alert')).toHaveText('تعذّر اعتماد التقييم. حاول مرة أخرى.')
+  await page.getByRole('banner').getByRole('button', { name: /التبديل إلى الإنجليزية/ }).click()
   await approve.click()
   await expect(page.getByRole('cell', { name: 'Approved' })).toBeVisible()
   await expect(approve).toHaveCount(0)
 })
 
-test('a guest sees the approval notice once for two sizes of one product', async ({ page }) => {
+test('guest reviews combine sizes and distinguish a duplicate from a new submission', async ({ page }) => {
   const item = { product_id: 1, name_en: 'Rosewood', quantity: 1 }
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
   await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
-    items: sizes.map(size => ({ ...item, variant_name_en: size.name_en })),
+    items: [...sizes.map(size => ({ ...item, variant_name_en: size.name_en })), { ...item, product_id: 2, name_en: 'Musk' }],
   } } }))
-  await page.route('**/api/reviews/guest', route => route.fulfill({ status: 201, json: { ok: true, data: {} } }))
+  await page.route('**/api/reviews/guest', route => route.fulfill(route.request().postDataJSON().product_id === 1
+    ? { status: 201, json: { ok: true, data: {} } } : { status: 409, json: { ok: false } }))
   await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
   await page.getByRole('button', { name: '5 out of 5 stars' }).click()
   await page.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(page.getByText('Product 2 of 2')).toBeVisible()
   await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+  await page.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(page.getByText('You already reviewed this product')).toBeVisible({ timeout: 3000 })
+  await expect(page.getByText('We received your review. It will appear once approved.')).toHaveCount(0)
 })
 
 test('the desktop card previews its second photo and keeps the first when the pointer leaves', async ({ page }) => {

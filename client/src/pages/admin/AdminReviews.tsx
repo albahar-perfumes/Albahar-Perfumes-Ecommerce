@@ -14,18 +14,18 @@ export function AdminReviews() {
   useLingui()
   const { locale } = useLocale()
   const { data: reviews, loading, error, reload: load, pagination } = useAdminPage(getAdminReviews, i18n.t('Failed to load reviews'))
-  const [actionError, setActionError] = useState('')
+  const [actionError, setActionError] = useState<'approve' | 'delete' | null>(null)
   const [approving, setApproving] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
   async function approve(id: number) {
     setApproving(true)
-    setActionError('')
+    setActionError(null)
     try {
       await approveAdminReview(id)
       load()
     } catch {
-      setActionError(i18n.t('Could not approve the review. Try again.'))
+      setActionError('approve')
     } finally {
       setApproving(false)
     }
@@ -38,7 +38,8 @@ export function AdminReviews() {
         <h1 className="text-2xl font-semibold">{i18n.t('Reviews')}</h1>
       </div>
 
-      {actionError && <p role="alert" className="text-destructive">{actionError}</p>}
+      {actionError && <p role="alert" className="text-destructive">{actionError === 'approve'
+        ? i18n.t('Could not approve the review. Try again.') : i18n.t('Delete failed')}</p>}
       <PageState loading={loading} error={error} empty={!loading && !error && (reviews || []).length === 0} emptyMessage={i18n.t('No reviews yet')}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -79,8 +80,8 @@ export function AdminReviews() {
         <ConfirmDialog
           message={i18n.t('Delete this review?')}
           onConfirm={() => {
-            setActionError('')
-            deleteAdminReview(confirmDeleteId).then(load).catch((e) => setActionError(e instanceof Error ? e.message : (i18n.t('Delete failed'))))
+            setActionError(null)
+            deleteAdminReview(confirmDeleteId).then(load).catch(() => setActionError('delete'))
             setConfirmDeleteId(null)
           }}
           onCancel={() => setConfirmDeleteId(null)}

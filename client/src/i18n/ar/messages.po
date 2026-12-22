@@ -4481,12 +4481,6 @@ msgstr "تعذّر اعتماد التقييم. حاول مرة أخرى."
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
 #: src/components/ReviewPopup.tsx
-msgid "Please select a rating"
-msgstr "يرجى اختيار التقييم"
-
-#. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-#: src/components/ReviewPopup.tsx
 msgid "Failed to submit review"
 msgstr "فشل إرسال التقييم"
 

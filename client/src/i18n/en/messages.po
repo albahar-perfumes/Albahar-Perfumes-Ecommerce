@@ -4481,12 +4481,6 @@ msgstr "Could not approve the review. Try again."
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
 #: src/components/ReviewPopup.tsx
-msgid "Please select a rating"
-msgstr "Please select a rating"
-
-#. js-lingui-explicit-id
-#: src/components/ReviewForm.tsx
-#: src/components/ReviewPopup.tsx
 msgid "Failed to submit review"
 msgstr "Failed to submit review"
 
