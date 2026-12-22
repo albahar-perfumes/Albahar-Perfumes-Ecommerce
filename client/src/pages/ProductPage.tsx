@@ -185,7 +185,6 @@ function ProductDetail({ slug }: { slug: string }) {
             <div className="g1-purchase-actions">
               <button type="button" className="g1-buy" disabled={unavailable} aria-label={`${action}: ${label}`}
                 onClick={() => {
-                  if (unavailable) return
                   addItem(product, selected, count)
                   setAdded(true)
                   clearTimeout(addedTimer.current)

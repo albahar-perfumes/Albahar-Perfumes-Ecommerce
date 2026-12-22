@@ -32,6 +32,7 @@
 .g1-buy:disabled { background: var(--shop-muted); }
 .g1-shop .g1-buy:focus-visible { outline-color: var(--g1-ink, #2c100c); }
 .g1-purchase-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.g1-purchase-actions a:not([href]) { visibility: hidden; }
 .g1-purchase-actions :is(.g1-buy, .g1-text-link) { gap: 6px; padding: 4px; text-align: center; line-height: 1.35; }
 .g1-limit { min-height: 1lh; font-size: .875rem; color: var(--shop-muted); margin-top: 8px; }
 .g1-detail-actions, .g1-payments { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; margin-top: 16px; }
@@ -86,9 +87,17 @@
   .g1-shop .mobile-purchase:not([data-in-flow]) { inset-inline: 0; bottom: var(--consent-height, 0px); z-index: 40; padding: 6px 18px max(12px, env(safe-area-inset-bottom)); background: var(--g1-paper, #faf6ee); border-top: 1px solid var(--shop-line); }
   @container (width >= 19rem) {
     .g1-shop .mobile-purchase:not([data-in-flow]) { position: fixed; }
+    .g1-purchase-bar:not([data-in-flow]) .g1-choice { border-top: 0; margin: 0; padding-block: 6px 12px; }
+    .g1-purchase-bar:not([data-in-flow]) + .g1-detail-actions { margin-block: 18px var(--purchase-height, 0px); }
   }
-  .g1-purchase-bar:not([data-in-flow]) .g1-choice { border-top: 0; margin: 0; padding-block: 6px 12px; }
-  .g1-purchase-bar:not([data-in-flow]) + .g1-detail-actions { margin-block: 18px var(--purchase-height, 0px); }
+  /* Below the fixed-bar threshold, measuring the bar must not change its size. */
+  @container (width < 19rem) {
+    .g1-shop .g1-purchase-bar:not([data-in-flow]) { padding: 0; border: 0; }
+    .g1-purchase-actions { grid-template-columns: 1fr; }
+    .g1-choice .g1-price { display: grid; align-items: center; line-height: 1.5; min-height: 2lh; }
+    .g1-purchase-actions a { min-height: calc(2lh + 9px); }
+    .g1-limit { min-height: 2lh; }
+  }
   .g1-shop .g1-quantity button { padding-inline: 0; }
 }
 @media (max-width: 360px) {

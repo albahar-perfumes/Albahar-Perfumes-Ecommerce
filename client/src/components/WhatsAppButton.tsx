@@ -12,7 +12,8 @@ interface WhatsAppButtonProps {
 export function WhatsAppButton({ inline = false, product }: WhatsAppButtonProps) {
   useLingui()
   const whatsapp = useSettings().settings?.whatsapp
-  if (!whatsapp) return null
+  // Reserve the product action's space while the store number loads.
+  if (!whatsapp && !product) return null
   const msg = encodeURIComponent(product?.message ?? i18n.t('Hey there, I have a question!'))
   const label = product?.label ?? i18n.t('Chat on WhatsApp')
 
@@ -20,7 +21,7 @@ export function WhatsAppButton({ inline = false, product }: WhatsAppButtonProps)
     <a
       onClick={events.contact}
       onAuxClick={event => { if (event.button === 1) events.contact() }}
-      href={`https://api.whatsapp.com/send/?phone=${whatsapp}&text=${msg}&type=phone_number&app_absent=0`}
+      href={whatsapp ? `https://api.whatsapp.com/send/?phone=${whatsapp}&text=${msg}&type=phone_number&app_absent=0` : undefined}
       target={product ? undefined : '_blank'}
       rel="noopener noreferrer"
       className={product ? 'g1-text-link' : inline ? 'gap-2' : 'store-float fixed md:bottom-6 end-4 md:end-6 z-30 bg-[var(--g1-wine)] text-[var(--g1-pale)] border border-[var(--g1-hairline)] w-12 h-12 rounded-full flex items-center justify-center hover:brightness-110 transition-[filter] duration-150'}

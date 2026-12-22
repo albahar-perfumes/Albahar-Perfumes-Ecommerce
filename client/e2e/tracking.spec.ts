@@ -229,7 +229,7 @@ test('the product WhatsApp link follows the selected size and reports contact on
     id: 1, sku: 'TEST', name_en: 'Rose & Oud', price: 5, images: '[]', in_stock: true, has_variants: true,
   } } }))
   await page.route('**/api/products/oud/variants', route => route.fulfill({ json: { ok: true, data: [
-    { id: 11, name_en: '15 ml', stock: 3, price: 5, list_price: 7 },
+    { id: 11, name_en: '15 ml', stock: 3, price: 8.875, list_price: 12 },
     { id: 12, name_en: '30 ml', stock: 0, price: 9 },
   ] } }))
   await page.goto('/products/oud?utm_source=test')
@@ -238,7 +238,7 @@ test('the product WhatsApp link follows the selected size and reports contact on
   await page.getByRole('button', { name: 'Increase quantity' }).click()
   const link = new URL((await chat.getAttribute('href'))!)
   expect(link.searchParams.get('phone')).toBe('96500000042')
-  expect(link.searchParams.get('text')).toBe(`I would like to order Rose & Oud · 15 ml\nQuantity: 2\nPrice: 10.000 KWD\n${baseURL}/products/oud?variant=11`)
+  expect(link.searchParams.get('text')).toBe(`I would like to order Rose & Oud · 15 ml\nQuantity: 2\nPrice: 17.750 KWD\n${baseURL}/products/oud?variant=11`)
   await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
   await chat.click()
   expect(await shoppingActions(page)).toEqual([[], [], []])
@@ -250,6 +250,20 @@ test('the product WhatsApp link follows the selected size and reports contact on
   expect(inquiry.searchParams.get('text')).toBe(`Is Rose & Oud · 30 ml available?\nQuantity: 1\nPrice: 9.000 KWD\n${baseURL}/products/oud?variant=12`)
   await chat.press('Enter')
   expect(await shoppingActions(page)).toEqual([['contact'], ['Contact'], ['Contact']])
+
+  // Enlarged text can make the purchase bar oscillate between fixed and in-flow sizes.
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addStyleTag({ content: 'html { font-size: 125% !important }' })
+  const heights = await page.locator('.mobile-purchase').evaluate(async bar => {
+    await document.fonts.ready
+    const values = new Set<number>()
+    for (let frame = 0; frame < 5; frame++) {
+      await new Promise(requestAnimationFrame)
+      values.add(bar.getBoundingClientRect().height)
+    }
+    return [...values]
+  })
+  expect(heights).toHaveLength(1)
 })
 
 test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL, browserName }) => {

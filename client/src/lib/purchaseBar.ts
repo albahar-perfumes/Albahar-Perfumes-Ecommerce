@@ -12,13 +12,20 @@ export function measurePurchaseBar(node: HTMLDivElement | null) {
     const fixed = getComputedStyle(node).position === 'fixed'
     style.setProperty('--purchase-height', `${fixed ? height : 0}px`)
   }
-  const observer = new ResizeObserver(measure)
+  // Switching a bar between fixed and in-flow can resize the observed element.
+  // Apply that change on the next frame, outside ResizeObserver delivery.
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(measure)
+  })
   observer.observe(node)
   if (header) observer.observe(header)
   window.addEventListener('resize', measure)
   measure()
   return () => {
     observer.disconnect()
+    cancelAnimationFrame(frame)
     window.removeEventListener('resize', measure)
     style.removeProperty('--purchase-height')
   }
