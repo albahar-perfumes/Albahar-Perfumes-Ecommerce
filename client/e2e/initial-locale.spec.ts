@@ -14,6 +14,7 @@ for (const { name, stored, url, locale, denied } of [
     await page.route('**/*', route => {
       const target = new URL(route.request().url())
       if (target.origin !== baseURL) return route.abort()
+      if (target.pathname === '/api/homepage') return route.fulfill({ json: { ok: true, data: null } })
       if (target.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
       if (target.pathname.startsWith('/imgs/')) return route.fulfill({ status: 204 })
       return route.continue()
@@ -24,7 +25,12 @@ for (const { name, stored, url, locale, denied } of [
     if (stored) await page.addInitScript(value => localStorage.setItem('locale', value), stored)
     await page.goto(url)
     if (url.startsWith('/checkout')) await expect(page.getByText('No items to checkout')).toBeVisible()
-    else await expect(page.locator('main picture source').first()).toHaveAttribute('srcset', `/imgs/hero-${locale}-light-phone.webp`)
+    else {
+      const title = locale === 'ar' ? 'مسك الزعفران' : 'Saffron Musk'
+      const hero = page.getByRole('region', { name: title })
+      await expect(hero.getByRole('heading', { level: 1 })).toHaveText(title)
+      await expect(hero.locator('picture source')).toHaveAttribute('srcset', '/g1/portrait.webp')
+    }
     await expect(page.locator('html')).toHaveAttribute('lang', locale)
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr')
     if (!denied) await expect.poll(() => page.evaluate(() => localStorage.getItem('locale'))).toBe(JSON.stringify(locale))

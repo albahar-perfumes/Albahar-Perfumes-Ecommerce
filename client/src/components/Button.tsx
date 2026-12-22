@@ -5,16 +5,18 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'outline'
 }
 
-const styles: Record<'primary' | 'secondary' | 'ghost' | 'outline', string> = {
-  outline: 'border border-primary text-primary px-8 py-[14px] rounded-md hover:bg-primary-dim/20 transition-colors duration-200',
-  primary: 'bg-[var(--color-primary-button)] text-white px-8 py-[14px] rounded-md hover:brightness-110 transition-colors duration-200 ease-out',
-  secondary: 'border border-border text-ink px-8 py-[14px] rounded-md hover:bg-primary-dim/20 transition-colors duration-200 ease-out',
-  ghost: 'text-ink hover:text-primary hover:underline transition-colors duration-200',
+const variants = {
+  outline: 'border border-primary text-primary enabled:hover:bg-primary-dim/20',
+  primary: 'bg-primary-button text-white enabled:hover:brightness-110',
+  secondary: 'border border-border text-ink enabled:hover:bg-primary-dim/20',
+  ghost: 'text-ink enabled:hover:text-primary enabled:hover:underline',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ children, variant = 'primary', className = '', ...props }, ref) => (
-    <button ref={ref} className={`${styles[variant]} active:scale-[0.98] transition-transform duration-150 ${className}`.trim()} {...props}>
+    <button ref={ref} data-variant={variant}
+      className={`shared-button ${variants[variant]} ${variant === 'ghost' ? '' : 'rounded-md px-8 py-[14px]'} enabled:cursor-pointer motion-safe:enabled:active:scale-[0.98] transition-[scale,background-color,color,filter] duration-150 ${className}`}
+      {...props}>
       {children}
     </button>
   )

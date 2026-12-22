@@ -1,0 +1,11 @@
+const paths = {
+  heart: 'M20.5 4.8c-2.4-2.1-6-.9-8.5 1.8C9.5 3.9 5.9 2.7 3.5 4.8-.5 8.5 3.2 14.6 12 21c8.8-6.4 12.5-12.5 8.5-16.2Z',
+  bag: 'M5.6 8h12.8l2 11.5A2 2 0 0 1 18.4 22H5.6a2 2 0 0 1-2-2.5L5.6 8ZM8.5 9V5.6a3.5 3.5 0 0 1 7 0V9',
+  arrow: 'M3 12h17m-7-7 7 7-7 7', plus: 'M12 4v16M4 12h16', minus: 'M4 12h16',
+  remove: 'M3 6h18M9 6V3h6v3M5 6l1.3 14h11.4L19 6M10 10v6m4-6v6',
+  check: 'm4 12 5 5L20 6', search: 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
+}
+export function ShopIcon({ name, filled = false }: { name: keyof typeof paths; filled?: boolean }) {
+  return <svg aria-hidden="true" focusable="false" className={`g1-icon g1-icon-${name}`} width="21" height="21" viewBox="0 0 24 24"
+    fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
+}

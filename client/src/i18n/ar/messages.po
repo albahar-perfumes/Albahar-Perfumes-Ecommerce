@@ -14,6 +14,457 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Draft preview"
+msgstr "معاينة المسودة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminLayout.tsx
+msgid "Homepage editor"
+msgstr "واجهة المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminLayout.tsx
+msgid "Back to admin"
+msgstr "العودة إلى الإدارة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Open shop"
+msgstr "فتح المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Could not open the homepage editor. Check your access and try again."
+msgstr "تعذّر فتح محرّر الواجهة. تحقّق من صلاحياتك وحاول مجدداً."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Showing the published homepage."
+msgstr "تظهر الآن واجهة المتجر المنشورة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Saved draft reopened. The shop is unchanged."
+msgstr "فُتحت المسودة المحفوظة. لم يتغيّر المتجر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Unsaved changes. Only you can see this preview."
+msgstr "تغييرات غير محفوظة. المعاينة خاصة بك."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Draft saved."
+msgstr "حُفظت المسودة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Homepage published in both languages."
+msgstr "نُشرت الواجهة باللغتين."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Previous version restored as a draft. Publish to update the shop."
+msgstr "استُعيدت النسخة السابقة كمسودة. انشرها لتظهر في المتجر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Draft discarded. Showing the published version."
+msgstr "حُذفت المسودة. تظهر الآن النسخة المنشورة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Checking the file..."
+msgstr "جارٍ التحقق من الملف..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Another editor saved changes. Reload to open the latest version."
+msgstr "حفظ محرّر آخر تغييرات. أعد تحميل الصفحة لفتح آخر نسخة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Check the captions, media and destination before saving."
+msgstr "تحقّق من النصوص والملفات ووجهة الزر قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Could not confirm the change. Check your connection and reload."
+msgstr "تعذّر تأكيد التغيير. تحقّق من اتصالك وأعد تحميل الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Complete the title, button and image description in both languages."
+msgstr "أكمل العنوان ونص الزر ووصف الصورة باللغتين."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Choose a video for the main campaign or switch to Photo."
+msgstr "اختر فيديو للحملة الرئيسية أو انتقل إلى وضع الصورة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Check both captions and the link. Add image descriptions before publishing."
+msgstr "راجع النص والرابط باللغتين. أضف وصفاً للصورة قبل النشر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Choose a JPG, PNG or WebP image at least 240 px on each side, up to 32 megapixels."
+msgstr "اختر صورة JPG أو PNG أو WebP لا يقل طول كل ضلع فيها عن ٢٤٠ بكسل، وحتى ٣٢ ميغابكسل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Choose an MP4 or WebM video between 1 and 60 seconds, up to 4K."
+msgstr "اختر فيديو MP4 أو WebM مدته من ثانية إلى ٦٠ ثانية، بدقة لا تتجاوز 4K."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "This file is empty. Choose another file."
+msgstr "الملف فارغ. اختر ملفاً آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Choose an image no larger than 8 MB."
+msgstr "اختر صورة بحجم ٨ م.ب أو أقل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Choose a video no larger than 40 MB."
+msgstr "اختر فيديو بحجم ٤٠ م.ب أو أقل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "The server rejected this file size. Choose a smaller file or contact the administrator."
+msgstr "تجاوز الملف الحجم الذي يقبله الخادم. اختر ملفاً أصغر أو تواصل مع المسؤول."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Could not upload this file. Try again or choose another file."
+msgstr "تعذّر رفع الملف. حاول مجدداً أو اختر ملفاً آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Only staff with editing access can open this link. It expires in 15 minutes or at the next save."
+msgstr "هذا الرابط متاح للموظفين الذين يملكون صلاحية التعديل. تنتهي صلاحيته بعد ١٥ دقيقة أو عند الحفظ التالي."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Publish this homepage?"
+msgstr "نشر هذه الواجهة؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Both languages will update in the shop. You can restore the previous version."
+msgstr "سيظهر التغيير في المتجر باللغتين. يمكنك استعادة النسخة السابقة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Publish"
+msgstr "نشر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Discard draft?"
+msgstr "تجاهل المسودة؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "This removes all edits, including the saved draft."
+msgstr "ستُحذف جميع التعديلات، بما فيها المسودة المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Discard"
+msgstr "تجاهل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Replace current edits?"
+msgstr "استبدال التغييرات الحالية؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "This replaces the captions and media in both languages. The shop stays unchanged until you publish."
+msgstr "سيُستبدل النص والملفات باللغتين. لن يتغيّر المتجر قبل النشر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Replace"
+msgstr "استبدال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Reload the editor?"
+msgstr "إعادة تحميل المحرّر؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Unsaved changes will be lost."
+msgstr "ستفقد التغييرات غير المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Reload"
+msgstr "إعادة التحميل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "{name} has an unpublished draft. Saving will replace it."
+msgstr "لدى {name} مسودة غير منشورة. سيؤدي الحفظ إلى استبدالها."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Publication"
+msgstr "النشر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Published by {name} on {date}"
+msgstr "نشرها {name} بتاريخ {date}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Restore previous version"
+msgstr "استعادة النسخة السابقة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Create preview link"
+msgstr "إنشاء رابط معاينة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Open preview"
+msgstr "فتح المعاينة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Preview phone"
+msgstr "معاينة الهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Preview desktop"
+msgstr "معاينة الكمبيوتر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Save draft"
+msgstr "حفظ المسودة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Title"
+msgstr "العنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Button text"
+msgstr "نص الزر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Image description"
+msgstr "وصف الصورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Caption and link"
+msgstr "النص والرابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Button destination"
+msgstr "وجهة الزر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Choose a new destination"
+msgstr "اختر وجهة جديدة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Saffron Musk"
+msgstr "مسك الزعفران"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Product links show the current price and size."
+msgstr "يظهر السعر الحالي والحجم عند ربط الزر بمنتج."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Video file"
+msgstr "ملف الفيديو"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Poster and fallback"
+msgstr "صورة الغلاف والبديل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Campaign photo"
+msgstr "صورة الحملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Choose"
+msgstr "اختيار"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "No video selected"
+msgstr "لم يُختر فيديو"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Silent video"
+msgstr "فيديو صامت"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Could not update the video setting. Try again."
+msgstr "تعذّر تحديث إعداد الفيديو. حاول مجدداً."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Tap to play on phones. On desktop the film plays once, muted."
+msgstr "على الهاتف، اضغط لتشغيل الفيديو. على الكمبيوتر يعمل مرة واحدة بلا صوت."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "This switch updates the shop immediately."
+msgstr "يتغيّر هذا الإعداد في المتجر فوراً."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Main campaign"
+msgstr "الحملة الرئيسية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Photo"
+msgstr "صورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Video"
+msgstr "فيديو"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Try the Saffron film"
+msgstr "جرّب فيلم الزعفران"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Original photo"
+msgstr "الصورة الأصلية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Separate phone media"
+msgstr "نسخة خاصة بالهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Desktop file"
+msgstr "ملف الكمبيوتر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Phone file"
+msgstr "ملف الهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "One file serves both screen sizes."
+msgstr "يُستخدم الملف نفسه لكل الشاشات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "MP4 or WebM, up to 40 MB, 1 to 60 seconds"
+msgstr "MP4 أو WebM، حتى ٤٠ م.ب، من ثانية إلى ٦٠ ثانية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "JPG, PNG or WebP, up to 8 MB"
+msgstr "JPG أو PNG أو WebP، حتى ٨ م.ب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Choosing a video creates a poster. You can replace it afterwards."
+msgstr "نستخرج غلافاً من الفيديو عند اختياره. يمكنك تغييره بعدها."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Leave the phone video empty to show the poster only."
+msgstr "اترك فيديو الهاتف فارغاً لعرض الغلاف فقط."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Horizontal focus"
+msgstr "موضع أفقي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Vertical focus"
+msgstr "موضع عمودي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Shading behind text"
+msgstr "تعتيم خلف النص"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "A new campaign resets the link to all products. Adjust the crop and check both screens."
+msgstr "عند تغيير الحملة نعيد الرابط إلى كل المنتجات. اضبط موضع الصورة وراجع الشاشتين."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Preview unavailable. Ask an editor for a new link."
+msgstr "المعاينة غير متاحة. اطلب رابطاً جديداً من المحرّر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Homepage preview"
+msgstr "معاينة الواجهة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Desktop"
+msgstr "كمبيوتر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Still photo"
+msgstr "صورة ثابتة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Play preview"
+msgstr "تشغيل المعاينة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Show draft"
+msgstr "عرض المسودة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Show published"
+msgstr "عرض المنشور"
+
+#. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx
 #: src/main.tsx
 #: src/pages/PaymentReturn.tsx
@@ -67,6 +518,7 @@ msgstr "العودة للمدونة"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
+#: src/components/HomeCollection.tsx
 #: src/pages/CartPage.tsx
 msgid "Cart"
 msgstr "سلة التسوق"
@@ -78,39 +530,36 @@ msgstr "سلة التسوق الخاصة بك في {brand}"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+msgid "Your Cart"
+msgstr "سلة التسوق"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
 msgid "Your cart is empty"
 msgstr "سلة التسوق فارغة"
 
 #. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
 #: src/pages/CartPage.tsx
 msgid "Discover our collection of premium oud, incense, and musk oils."
 msgstr "اكتشف مجموعتنا من العود الفاخر والبخور وزيوت المسك."
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+#: src/pages/ProductPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Browse Products"
 msgstr "تصفح المنتجات"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/CartPage.tsx
-msgid "Your Cart"
-msgstr "سلة التسوق"
-
-#. js-lingui-explicit-id
-#: src/pages/CartPage.tsx
-#: src/pages/ProductPage.tsx
-msgid "Decrease quantity"
-msgstr "تقليل الكمية"
-
-#. js-lingui-explicit-id
-#: src/pages/CartPage.tsx
-#: src/pages/ProductPage.tsx
-msgid "Increase quantity"
-msgstr "زيادة الكمية"
+msgid "Unit price"
+msgstr "سعر الوحدة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/homepage/CampaignMedia.tsx
 #: src/pages/CartPage.tsx
 msgid "Remove"
 msgstr "إزالة"
@@ -130,15 +579,15 @@ msgstr "متابعة الشراء"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-#: src/pages/PaymentReturn.tsx
-msgid "Continue Shopping"
-msgstr "متابعة التسوق"
-
-#. js-lingui-explicit-id
-#: src/pages/CartPage.tsx
 #: src/pages/CheckoutPage.tsx
 msgid "Checkout"
 msgstr "إتمام الشراء"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/PaymentReturn.tsx
+msgid "Continue Shopping"
+msgstr "متابعة التسوق"
 
 #. js-lingui-explicit-id
 #: src/hooks/useAdminFetch.ts
@@ -276,6 +725,7 @@ msgid "Enter a valid delivery phone number."
 msgstr "أدخل رقم هاتف صحيحًا للتوصيل."
 
 #. js-lingui-explicit-id
+#: src/components/SearchSuggestions.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
@@ -304,6 +754,7 @@ msgid "No items to checkout"
 msgstr "لا توجد منتجات للشراء"
 
 #. js-lingui-explicit-id
+#: src/components/HomeHeroView.tsx
 #: src/pages/CheckoutPage.tsx
 msgid "Browse products"
 msgstr "تصفح المنتجات"
@@ -315,14 +766,27 @@ msgid "Qty"
 msgstr "الكمية"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Delivery estimate"
+msgstr "موعد التوصيل المتوقع"
+
+#. js-lingui-explicit-id
+#: src/components/HomeFilm.tsx
 #: src/components/Price.tsx
 #: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminHomepage.tsx
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/homepage/CampaignCopy.tsx
+#: src/pages/admin/homepage/CampaignMedia.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 #: src/pages/PaymentReturn.tsx
+#: src/pages/ProductPage.tsx
+#: src/pages/ProductsPage.tsx
 msgid "Retry"
 msgstr "إعادة المحاولة"
 
@@ -461,7 +925,7 @@ msgstr "شارع عبدالله السالم - قسيمة تجارية رقم ٩
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
 msgid "Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+msgstr "الدور الأرضي - محل ٢ - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -469,7 +933,6 @@ msgid "Office hours: Sun–Thu, 9 AM – 6 PM"
 msgstr "ساعات العمل: الأحد – الخميس، 9 صباحاً – 6 مساءً"
 
 #. js-lingui-explicit-id
-#: src/components/Footer.tsx
 #: src/pages/ContactPage.tsx
 msgid "Follow Us"
 msgstr "تابعنا"
@@ -504,6 +967,7 @@ msgstr "الموضوع"
 #: src/pages/admin/AdminPartners.tsx
 #: src/pages/admin/AdminSettings.tsx
 #: src/pages/admin/AdminStaff.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
 #: src/pages/ContactPage.tsx
 #: src/pages/SignupPage.tsx
 msgid "Phone"
@@ -571,46 +1035,6 @@ msgstr "الرئيسية"
 #: src/pages/HomePage.tsx
 msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
 msgstr "عود وبخور وزيوت عطرية فاخرة في الكويت"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
-msgstr "عود وبخور وزيوت عطرية أصيلة، مصنوعة في الكويت"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Shop Now"
-msgstr "تسوق الآن"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Perfumes"
-msgstr "عطور"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Natural Oud Oils"
-msgstr "دهن عود طبيعي"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "{brand} banner"
-msgstr "لافتة {brand}"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Incense"
-msgstr "بخور"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Perfume Oils"
-msgstr "زيوت العطور"
-
-#. js-lingui-explicit-id
-#: src/pages/HomePage.tsx
-msgid "Musk Oils"
-msgstr "دهن مسك"
 
 #. js-lingui-explicit-id
 #: src/pages/LoginPage.tsx
@@ -898,47 +1322,19 @@ msgid "Failed to load product"
 msgstr "فشل تحميل المنتج"
 
 #. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Product not found"
-msgstr "المنتج غير موجود"
-
-#. js-lingui-explicit-id
-#: src/components/ProductImage.tsx
-#: src/pages/ProductPage.tsx
-msgid "Sold Out"
-msgstr "نفد من المخزون"
-
-#. js-lingui-explicit-id
+#: src/components/PageState.tsx
+#: src/components/ReviewPopup.tsx
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/homepage/CampaignCopy.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
 #: src/pages/ProductPage.tsx
-msgid "Concentration"
-msgstr "التركيز"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/ProductPage.tsx
-msgid "Volume"
-msgstr "الحجم"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Size / Quantity"
-msgstr "الحجم / الكمية"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Sold out"
-msgstr "نفذ"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Description"
-msgstr "الوصف"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
-msgid "Only {qty} left in this size"
-msgstr "بقي {qty} فقط في هذا الحجم"
+#: src/pages/ProductsPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Loading..."
+msgstr "...جارٍ التحميل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
@@ -948,8 +1344,8 @@ msgstr "نفد من المخزون"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Product photo {number}"
-msgstr "صورة المنتج {number}"
+msgid "All available units are in your cart"
+msgstr "أضفت كل الكمية المتاحة إلى سلتك"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
@@ -963,9 +1359,15 @@ msgid "Add to Cart"
 msgstr "أضف إلى السلة"
 
 #. js-lingui-explicit-id
+#: src/components/SearchSuggestions.tsx
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/homepage/CampaignCopy.tsx
 #: src/pages/ProductPage.tsx
-msgid "Added to cart"
-msgstr "أضيف إلى السلة"
+#: src/pages/ProductsPage.tsx
+msgid "Products"
+msgstr "المنتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InvoiceActions.tsx
@@ -975,8 +1377,49 @@ msgstr "تم نسخ الرابط!"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Back"
+msgstr "رجوع"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "{count} reviews"
+msgstr "{count} تقييمات"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Size / Quantity"
+msgstr "الحجم / الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Sold out"
+msgstr "نفذ"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Only {qty} left in this size"
+msgstr "بقي {qty} فقط في هذا الحجم"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+#: src/pages/ProductPage.tsx
+msgid "Added to cart"
+msgstr "أضيف إلى السلة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Compare this oil"
+msgstr "قارن هذا الدهن"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "Share"
 msgstr "مشاركة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Description"
+msgstr "الوصف"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
@@ -995,42 +1438,18 @@ msgstr "تقييمات العملاء"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "{count} reviews"
-msgstr "{count} تقييمات"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
 msgid "You May Also Like"
 msgstr "قد ينال إعجابك"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
-msgid "Failed to load categories"
-msgstr "فشل تحميل التصنيفات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-#: src/pages/admin/AdminLayout.tsx
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Products"
-msgstr "المنتجات"
+msgid "Saved products"
+msgstr "المفضلة"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 msgstr "تسوق أفضل العطور والعود والبخور وزيوت المسك في الكويت"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductsPage.tsx
-msgid "Filters"
-msgstr "تصفية"
-
-#. js-lingui-explicit-id
-#: src/components/NominatimAreaInput.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Search..."
-msgstr "بحث..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -1040,27 +1459,56 @@ msgid "Category"
 msgstr "التصنيف"
 
 #. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/OrderSourceReport.tsx
+#: src/pages/admin/AdminSales.tsx
 #: src/pages/ProductsPage.tsx
-msgid "All"
-msgstr "الكل"
+msgid "All categories"
+msgstr "كل الفئات"
+
+#. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
+#: src/components/ProductSection.tsx
+#: src/pages/ProductsPage.tsx
+msgid "View All"
+msgstr "عرض الكل"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
-msgid "Availability"
-msgstr "التوفر"
+msgid "Failed to load categories"
+msgstr "فشل تحميل التصنيفات"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminProducts.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Search products..."
+msgstr "بحث عن منتجات..."
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Name, note or size"
+msgstr "اسم أو نفحة أو حجم"
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+#: src/pages/ProductsPage.tsx
+msgid "Search..."
+msgstr "بحث..."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Filters"
+msgstr "تصفية"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Clear All"
+msgstr "مسح الكل"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "In Stock Only"
 msgstr "المتاح فقط"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/ProductsPage.tsx
-msgid "Price"
-msgstr "السعر"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
@@ -1094,10 +1542,16 @@ msgstr "السعر: من الأعلى إلى الأقل"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
-msgid "Clear All"
-msgstr "مسح الكل"
+msgid "Could not sync saved products."
+msgstr "تعذّرت مزامنة المفضلة."
 
 #. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Select the heart on a fragrance to save it here."
+msgstr "اضغط على رمز القلب بجانب العطر لحفظه هنا."
+
+#. js-lingui-explicit-id
+#: src/components/SearchSuggestions.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/ProductsPage.tsx
 msgid "No products found"
@@ -1131,6 +1585,7 @@ msgid "Both names are required"
 msgstr "كلا الاسمين مطلوبان"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
 #: src/pages/ProfilePage.tsx
 msgid "My Profile"
 msgstr "ملفي الشخصي"
@@ -1180,6 +1635,7 @@ msgid "Phone (+965 XXXXXXXX)"
 msgstr "الهاتف (+965 XXXXXXXX)"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 #: src/pages/admin/AdminSettings.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Saving..."
@@ -1200,6 +1656,7 @@ msgstr "حفظ"
 #: src/pages/admin/AdminBlog.tsx
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
+#: src/pages/admin/AdminHomepage.tsx
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminPartners.tsx
 #: src/pages/admin/AdminProducts.tsx
@@ -1363,16 +1820,6 @@ msgid "Cancel this order?"
 msgstr "إلغاء هذا الطلب؟"
 
 #. js-lingui-explicit-id
-#: src/components/PageState.tsx
-#: src/components/ReviewPopup.tsx
-#: src/pages/admin/AdminLayout.tsx
-#: src/pages/admin/AdminProducts.tsx
-#: src/pages/admin/AdminSettings.tsx
-#: src/pages/ProfilePage.tsx
-msgid "Loading..."
-msgstr "...جارٍ التحميل"
-
-#. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
 msgid "Password must be at least 8 characters"
 msgstr "يجب أن تكون كلمة المرور 8 أحرف على الأقل"
@@ -1438,6 +1885,7 @@ msgid "Failed to load services"
 msgstr "فشل تحميل الخدمات"
 
 #. js-lingui-explicit-id
+#: src/components/Footer.tsx
 #: src/components/Header.tsx
 #: src/pages/ServicesPage.tsx
 msgid "Services"
@@ -1611,6 +2059,7 @@ msgstr "المحتوى (AR) *"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminBlog.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
 msgid "Published"
 msgstr "منشور"
 
@@ -1667,6 +2116,7 @@ msgstr "إدارة التصنيفات"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/homepage/CampaignCopy.tsx
 msgid "Categories"
 msgstr "التصنيفات"
 
@@ -1947,6 +2397,16 @@ msgid "Avg Order Value"
 msgstr "متوسط قيمة الطلب"
 
 #. js-lingui-explicit-id
+#: src/components/LocaleToggle.tsx
+msgid "Switch to English"
+msgstr "التبديل إلى الإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/components/LocaleToggle.tsx
+msgid "Switch to Arabic"
+msgstr "التبديل إلى العربية"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminInstagram.tsx
 msgid "Failed to load Instagram posts"
 msgstr "فشل تحميل منشورات إنستغرام"
@@ -2208,6 +2668,7 @@ msgid "Select product..."
 msgstr "اختر منتج..."
 
 #. js-lingui-explicit-id
+#: src/components/shop/Quantity.tsx
 #: src/pages/admin/AdminOrders.tsx
 msgid "Quantity {line}"
 msgstr "الكمية {line}"
@@ -2216,11 +2677,6 @@ msgstr "الكمية {line}"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Size {line}"
 msgstr "الحجم {line}"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Unit price"
-msgstr "سعر الوحدة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -2336,6 +2792,11 @@ msgstr "الوصف (عربي)"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+msgid "Price"
+msgstr "السعر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
 msgid "Stock"
 msgstr "المخزون"
 
@@ -2348,6 +2809,16 @@ msgstr "بدون تصنيف"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Tags (comma-separated)"
 msgstr "الوسوم (مفصولة بفواصل)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Concentration"
+msgstr "التركيز"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Volume"
+msgstr "الحجم"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2383,12 +2854,6 @@ msgstr "حقول SEO (اختياري)"
 #: src/pages/admin/AdminProducts.tsx
 msgid "Create Product"
 msgstr "إنشاء منتج"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-#: src/pages/admin/AdminProducts.tsx
-msgid "Search products..."
-msgstr "بحث عن منتجات..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -2563,11 +3028,6 @@ msgstr "إضافة تخفيض"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
-msgid "All categories"
-msgstr "كل الفئات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSales.tsx
 msgid "Select all shown"
 msgstr "تحديد كل المنتجات المعروضة"
 
@@ -2593,6 +3053,7 @@ msgstr "جدولة التخفيض"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
 msgid "Pause"
 msgstr "إيقاف مؤقت"
 
@@ -2633,8 +3094,25 @@ msgstr "شريط الإعلان"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
+msgid "Homepage video"
+msgstr "فيديو الواجهة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
 msgid "Save section"
 msgstr "حفظ القسم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Enable video in the shop"
+msgstr "السماح بالفيديو في المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "When video is off, shoppers see the poster. Staff can still play the preview."
+msgstr "عند إيقاف الفيديو، يرى الزوار صورة الغلاف. يمكن للموظفين تشغيل الفيديو في المعاينة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
@@ -2655,11 +3133,6 @@ msgstr "حد الدفع النقدي بالدينار"
 #: src/pages/admin/AdminSettings.tsx
 msgid "Return window for sealed products (days)"
 msgstr "مهلة إرجاع المنتجات المغلقة بالأيام"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminSettings.tsx
-msgid "Delivery estimate"
-msgstr "موعد التوصيل المتوقع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
@@ -3337,6 +3810,12 @@ msgid "Choose a valid date range."
 msgstr "اختر فترة زمنية صحيحة."
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderSourceReport.tsx
+msgid "All"
+msgstr "الكل"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "No campaign"
 msgstr "لا توجد حملة"
@@ -3366,6 +3845,13 @@ msgstr "قيمة المبيعات"
 #: src/pages/admin/PartnerReport.tsx
 msgid "Discount"
 msgstr "الخصم"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/components/Header.tsx
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "All products"
+msgstr "كل المنتجات"
 
 #. js-lingui-explicit-id
 #: src/lib/formatAddress.ts
@@ -3544,6 +4030,7 @@ msgstr "لا توجد عناوين محفوظة. أضف عنواناً باست�
 
 #. js-lingui-explicit-id
 #: src/components/BackToTop.tsx
+#: src/components/Footer.tsx
 msgid "Back to top"
 msgstr "العودة إلى أعلى الصفحة"
 
@@ -3600,18 +4087,43 @@ msgstr "الأسئلة الشائعة"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
-msgid "We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services."
-msgstr "نمزج بين الأناقة الكويتية التقليدية والعطور العصرية. اكتشف روائح خالدة واستمتع بخدمات العطور الفاخرة وخدمات الامتثال"
+#: src/components/Header.tsx
+msgid "Al Bahar Perfumes"
+msgstr "البحر للعطور"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
-msgid "Location"
-msgstr "الموقع"
+msgid "Shop"
+msgstr "المتجر"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Visit Al-Mubarakiya"
+msgstr "زورونا في المباركية"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
 msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building), Ground Floor, Shop 2, Address Automated Number 20746184"
-msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧ - شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز) - الدور الأرضي - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧ - شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز) - الدور الأرضي - محل ٢ - الرقم الآلي للعنوان ٢٠٧٤٦١٨٤"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+msgid "Find a fragrance"
+msgstr "ابحث عن عطر"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/components/Header.tsx
+#: src/components/HomeCollection.tsx
+msgid "Favourites"
+msgstr "المفضلة"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/components/Header.tsx
+#: src/components/HomeOils.tsx
+msgid "Compare oils"
+msgstr "مقارنة الأدهان"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
@@ -3620,23 +4132,8 @@ msgstr "الدعم"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
-msgid "All rights reserved"
-msgstr "جميع الحقوق محفوظة"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Clear"
-msgstr "مسح"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Admin"
-msgstr "مشرف"
-
-#. js-lingui-explicit-id
-#: src/components/Header.tsx
-msgid "Close menu"
-msgstr "إغلاق القائمة"
+msgid "Kuwait · KWD"
+msgstr "الكويت · د.ك"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -3645,8 +4142,185 @@ msgstr "القائمة"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
+#: src/components/HomeCollection.tsx
+msgid "Search"
+msgstr "بحث"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/components/HomeDepartments.tsx
+msgid "Departments"
+msgstr "أقسام البحر"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/components/HomeOils.tsx
+#: src/components/ReviewPopup.tsx
+msgid "Close"
+msgstr "إغلاق"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Admin"
+msgstr "مشرف"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Clear"
+msgstr "مسح"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Search in Arabic or English"
+msgstr "ابحث بالعربية أو بالإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
 msgid "Are you sure you want to log out?"
 msgstr "هل أنت متأكد من تسجيل الخروج؟"
+
+#. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
+msgid "The house collection"
+msgstr "تشكيلة البحر"
+
+#. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
+msgid "Browse by department"
+msgstr "تصفّح الأقسام"
+
+#. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
+msgid "Discovery Set"
+msgstr "مجموعة الاكتشاف"
+
+#. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
+msgid "Try the apple and cardamom of Signature alongside the orange and carnation of Heritage. Five miniatures share the box."
+msgstr "جرّب التفاح والهيل في توقيع، ثم البرتقال والقرنفل في تراث. تجمع العلبة خمسة عطور مصغّرة."
+
+#. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
+msgid "Inside the set"
+msgstr "محتويات العلبة"
+
+#. js-lingui-explicit-id
+#: src/components/HomeCollection.tsx
+msgid "Explore the full bottles"
+msgstr "تعرّف على كل عطر بحجمه الكامل"
+
+#. js-lingui-explicit-id
+#: src/components/HomeDepartments.tsx
+msgid "Perfumes"
+msgstr "عطور"
+
+#. js-lingui-explicit-id
+#: src/components/HomeDepartments.tsx
+msgid "Oud oils"
+msgstr "دهن العود"
+
+#. js-lingui-explicit-id
+#: src/components/HomeDepartments.tsx
+msgid "Bakhoor"
+msgstr "البخور"
+
+#. js-lingui-explicit-id
+#: src/components/HomeDepartments.tsx
+msgid "Musk oils"
+msgstr "دهن المسك"
+
+#. js-lingui-explicit-id
+#: src/components/HomeDepartments.tsx
+msgid "Rose oils"
+msgstr "دهن الورد"
+
+#. js-lingui-explicit-id
+#: src/components/HomeDepartments.tsx
+#: src/components/useShopDepartments.ts
+msgid "Gifts"
+msgstr "الهدايا"
+
+#. js-lingui-explicit-id
+#: src/components/HomeFilm.tsx
+msgid "Pause video"
+msgstr "إيقاف الفيديو مؤقتاً"
+
+#. js-lingui-explicit-id
+#: src/components/HomeFilm.tsx
+msgid "Play video"
+msgstr "تشغيل الفيديو"
+
+#. js-lingui-explicit-id
+#: src/components/HomeHeroView.tsx
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Video unavailable. Showing the photo."
+msgstr "تعذّر تشغيل الفيديو. نعرض الصورة."
+
+#. js-lingui-explicit-id
+#: src/components/HomeHeroView.tsx
+msgid "Warm saffron and white musk"
+msgstr "زعفران دافئ ومسك أبيض"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOffer.tsx
+msgid "KWD"
+msgstr "د.ك"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOffer.tsx
+#: src/components/HomeOils.tsx
+msgid "ml"
+msgstr "مل"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Oud, musk or rose?"
+msgstr "بين العود والمسك والورد"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Compare each note and the cost per millilitre, even when the bottles differ in size."
+msgstr "قارن الرائحة والسعر لكل مل، حتى مع اختلاف حجم الزجاجة."
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Change oils"
+msgstr "تغيير الأدهان"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Per ml"
+msgstr "لكل مل"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Change {oil}"
+msgstr "استبدال {oil}"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Change"
+msgstr "تغيير"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Choose an oil"
+msgstr "اختر دهنًا"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Oil {number}"
+msgstr "الدهن {number}"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "View comparison"
+msgstr "عرض المقارنة"
+
+#. js-lingui-explicit-id
+#: src/components/HomeOils.tsx
+msgid "Replace {oil}"
+msgstr "بدلاً من {oil}"
 
 #. js-lingui-explicit-id
 #: src/components/InstagramFeed.tsx
@@ -3680,13 +4354,8 @@ msgstr "تخطي إلى المحتوى"
 
 #. js-lingui-explicit-id
 #: src/components/LocaleToggle.tsx
-msgid "Switch to English"
-msgstr "التبديل إلى الإنجليزية"
-
-#. js-lingui-explicit-id
-#: src/components/LocaleToggle.tsx
-msgid "Switch to Arabic"
-msgstr "التبديل إلى العربية"
+msgid "العربية"
+msgstr "English"
 
 #. js-lingui-explicit-id
 #: src/components/NominatimAreaInput.tsx
@@ -3729,9 +4398,26 @@ msgid "Accepted payment methods"
 msgstr "طرق الدفع المقبولة"
 
 #. js-lingui-explicit-id
-#: src/components/ProductSection.tsx
-msgid "View All"
-msgstr "عرض الكل"
+#: src/components/ProductCard.tsx
+#: src/components/ProductImage.tsx
+#: src/components/SearchSuggestions.tsx
+msgid "Sold Out"
+msgstr "نفد من المخزون"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Choose size"
+msgstr "اختر الحجم"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Add {name} to cart"
+msgstr "أضف {name} إلى السلة"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Choose size for {name}"
+msgstr "اختر حجم {name}"
 
 #. js-lingui-explicit-id
 #: src/components/ReturnPolicy.tsx
@@ -3814,11 +4500,6 @@ msgstr "كن أول من يقيم هذا المنتج"
 
 #. js-lingui-explicit-id
 #: src/components/ReviewPopup.tsx
-msgid "Close"
-msgstr "إغلاق"
-
-#. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
 msgid "Thank you for your review!"
 msgstr "شكراً على تقييمك!"
 
@@ -3856,6 +4537,11 @@ msgstr "تخطي"
 #: src/components/SearchSuggestions.tsx
 msgid "Searching..."
 msgstr "جارٍ البحث..."
+
+#. js-lingui-explicit-id
+#: src/components/SearchSuggestions.tsx
+msgid "Products: {count}"
+msgstr "المنتجات: {count}"
 
 #. js-lingui-explicit-id
 #: src/components/ServicesSection.tsx
@@ -3921,6 +4607,96 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductGallery.tsx
+msgid "Product photo {number}"
+msgstr "صورة المنتج {number}"
+
+#. js-lingui-explicit-id
+#: src/components/shop/Quantity.tsx
+msgid "Decrease quantity"
+msgstr "تقليل الكمية"
+
+#. js-lingui-explicit-id
+#: src/components/shop/Quantity.tsx
+msgid "Increase quantity"
+msgstr "زيادة الكمية"
+
+#. js-lingui-explicit-id
+#: src/components/shop/SaveProduct.tsx
+msgid "Retry loading saved products"
+msgstr "أعد تحميل المفضلة"
+
+#. js-lingui-explicit-id
+#: src/components/shop/SaveProduct.tsx
+msgid "Save {name}"
+msgstr "احفظ {name} في المفضلة"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#~ msgid "We blend traditional Kuwaiti elegance with modern fragrances. Discover timeless scents and enjoy premium perfume and compliance services."
+#~ msgstr "نمزج بين الأناقة الكويتية التقليدية والعطور العصرية. اكتشف روائح خالدة واستمتع بخدمات العطور الفاخرة وخدمات الامتثال"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#~ msgid "Location"
+#~ msgstr "الموقع"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#~ msgid "All rights reserved"
+#~ msgstr "جميع الحقوق محفوظة"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#~ msgid "Close menu"
+#~ msgstr "إغلاق القائمة"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Authentic oud, bakhoor and perfume oils, crafted in Kuwait"
+#~ msgstr "عود وبخور وزيوت عطرية أصيلة، مصنوعة في الكويت"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Shop Now"
+#~ msgstr "تسوق الآن"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Natural Oud Oils"
+#~ msgstr "دهن عود طبيعي"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "{brand} banner"
+#~ msgstr "لافتة {brand}"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Incense"
+#~ msgstr "بخور"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Perfume Oils"
+#~ msgstr "زيوت العطور"
+
+#. js-lingui-explicit-id
+#: src/pages/HomePage.tsx
+#~ msgid "Musk Oils"
+#~ msgstr "دهن مسك"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+#~ msgid "Product not found"
+#~ msgstr "المنتج غير موجود"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+#~ msgid "Availability"
+#~ msgstr "التوفر"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -4130,11 +4906,6 @@ msgstr "لماذا تختار {brand}؟"
 #: src/pages/admin/AdminCoupons.tsx
 #~ msgid "Min order (fils)"
 #~ msgstr "الحد الأدنى للطلب (فلس)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-#~ msgid "Change"
-#~ msgstr "تغيير"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx

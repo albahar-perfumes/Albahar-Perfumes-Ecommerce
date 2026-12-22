@@ -22,6 +22,7 @@ export default function AdminSettings() {
   const sections = {
     delivery: i18n.t('Delivery and returns'), contact: i18n.t('Contact details'),
     social: i18n.t('Social links'), announcement: i18n.t('Announcement bar'),
+    homepage: i18n.t('Homepage video'),
   }
   function field(name: string, saved: string | number | null) {
     return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement>) => {
@@ -41,6 +42,7 @@ export default function AdminSettings() {
           else (changes.announcement ??= {})[name] = value
           break
         case 'enabled': (changes.announcement ??= {}).enabled = value === 'true'; break
+        case 'homepageVideoEnabled': changes.homepageVideoEnabled = value === 'true'; break
         case 'link': (changes.announcement ??= {}).link = value; break
         case 'phone': case 'whatsapp': case 'email': case 'instagram': case 'facebook': case 'tiktok': case 'snapchat':
           changes[name] = value
@@ -68,6 +70,15 @@ export default function AdminSettings() {
           ))}
         </nav>
         <fieldset key={section} disabled={saving} className="min-w-0 grid sm:grid-cols-2 gap-4 items-end [&_input]:mt-1">
+          {section === 'homepage' && <div className="sm:col-span-2">
+            <label className="flex items-center min-h-11 gap-2">
+              <input type="checkbox" role="switch" name="homepageVideoEnabled"
+                checked={draft.homepageVideoEnabled === undefined ? settings.homepageVideoEnabled : draft.homepageVideoEnabled === 'true'}
+                onChange={e => setDraft({ homepageVideoEnabled: String(e.target.checked) })} />
+              {i18n.t('Enable video in the shop')}
+            </label>
+            <p>{i18n.t('When video is off, shoppers see the poster. Staff can still play the preview.')}</p>
+          </div>}
           {section === 'delivery' && <>
             <label>{i18n.t('Fallback delivery fee (KD)')}<Input type="number" min="0" step="0.001" required {...field('deliveryFee', settings.deliveryFee)} /></label>
             <label>{i18n.t('Free delivery from (KD, optional)')}<Input type="number" min="0" step="0.001" {...field('freeDeliveryThreshold', settings.freeDeliveryThreshold)} /></label>

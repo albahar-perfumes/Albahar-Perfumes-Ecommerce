@@ -1,18 +1,26 @@
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLingui } from '@lingui/react'
 import { fetchApi } from '../lib/api/core'
-import { i18n } from '@lingui/core'
 import type { Product } from '../lib/types'
 import { Price } from './Price'
+import { StoreLink } from './StoreLink'
+import { Badge } from './Badge'
+import { Card } from './Card'
+import { Skeleton } from './Skeleton'
 
-type Suggestion = Pick<Product, 'name_ar' | 'name_en' | 'slug' | 'price' | 'list_price'> & { image: string | null }
+type Suggestion = Pick<Product, 'id' | 'name_ar' | 'name_en' | 'slug' | 'price' | 'list_price' | 'in_stock' | 'volume'> & {
+  image: string | null
+  variant_id: number | null
+  variant_name_ar: string | null
+  variant_name_en: string | null
+}
 
 interface SearchSuggestionsDropdownProps {
   query: string
   locale: string
   onSelect: () => void
   anchorRef: React.RefObject<HTMLInputElement | null>
+  inline?: boolean
 }
 
 export function SearchSuggestionsDropdown(props: SearchSuggestionsDropdownProps) {
@@ -20,97 +28,98 @@ export function SearchSuggestionsDropdown(props: SearchSuggestionsDropdownProps)
   return query.length < 2 ? null : <Suggestions key={query} {...props} query={query} />
 }
 
-function Suggestions({ query, locale, onSelect, anchorRef }: SearchSuggestionsDropdownProps) {
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
-  const [loading, setLoading] = useState(true)
-  const navigate = useNavigate()
-  const [pos, setPos] = useState({ top: 0, left: 0, width: 0 })
+function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSuggestionsDropdownProps) {
+  const { i18n } = useLingui()
+  const [suggestions, setSuggestions] = useState<Suggestion[]>()
+  const [failed, setFailed] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
+  const list = useRef<HTMLUListElement>(null)
+  const listId = inline ? 'drawer-suggestions' : 'catalogue-suggestions'
 
   useEffect(() => {
     const ac = new AbortController()
     const timer = setTimeout(() => {
       fetchApi<Suggestion[]>(`/search/suggest?q=${encodeURIComponent(query)}`, undefined, ac.signal)
-        .then(setSuggestions).catch(() => setSuggestions([])).finally(() => setLoading(false))
-    }, 500)
+        .then(setSuggestions).catch(() => { if (!ac.signal.aborted) setFailed(true) })
+    }, 300)
     return () => { clearTimeout(timer); ac.abort() }
   }, [query])
 
-  useEffect(() => {
-    const el = anchorRef.current
-    if (!el) return
-    function update() {
-      if (!el) return
-      const r = el.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, left: r.left, width: r.width })
+  useLayoutEffect(() => {
+    const input = anchorRef.current
+    if (!input) return
+    const length = suggestions?.length ?? 0
+    if (length) {
+      input.setAttribute('aria-controls', listId)
+      input.setAttribute('aria-expanded', 'true')
     }
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    window.addEventListener('scroll', update, true)
-    window.addEventListener('resize', update)
-    return () => {
-      window.removeEventListener('resize', update)
-      window.removeEventListener('scroll', update, true)
-      observer.disconnect()
+    if (activeIndex >= 0) {
+      input.setAttribute('aria-activedescendant', `${listId}-${activeIndex}`)
     }
-  }, [anchorRef])
-
-  useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (e.target !== anchorRef.current) return
-      if (e.key === 'ArrowDown') {
+      if (e.isComposing) return
+      if (length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault()
-        setActiveIndex((prev) => Math.min(prev + 1, suggestions.length - 1))
-      } else if (e.key === 'ArrowUp') {
+        const next = e.key === 'ArrowDown' ? Math.min(activeIndex + 1, length - 1) : Math.max(activeIndex - 1, -1)
+        setActiveIndex(next)
+        const option = list.current?.children[next]
+        const scroller = inline ? list.current?.closest('dialog') : list.current?.parentElement
+        if (!option || !scroller) return
+        const bounds = scroller.getBoundingClientRect()
+        const rect = option.getBoundingClientRect()
+        const top = bounds.top + (inline ? parseFloat(getComputedStyle(scroller).scrollPaddingTop) : 0)
+        if (rect.bottom > bounds.bottom) scroller.scrollTop += rect.bottom - bounds.bottom
+        else if (rect.top < top) scroller.scrollTop -= top - rect.top
+      } else if (e.key === 'Enter' && activeIndex >= 0) {
         e.preventDefault()
-        setActiveIndex((prev) => Math.max(prev - 1, -1))
-      } else if (e.key === 'Enter' && activeIndex >= 0 && suggestions[activeIndex]) {
-        e.preventDefault()
-        navigate(`/products/${suggestions[activeIndex].slug}`)
-        onSelect()
+        list.current?.children[activeIndex]?.querySelector('a')?.click()
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onSelect()
       }
     }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [activeIndex, suggestions, navigate, onSelect, anchorRef])
+    input.addEventListener('keydown', handleKey)
+    return () => {
+      input.removeEventListener('keydown', handleKey)
+      input.removeAttribute('aria-controls')
+      input.setAttribute('aria-expanded', 'false')
+      input.removeAttribute('aria-activedescendant')
+    }
+  }, [activeIndex, suggestions, onSelect, anchorRef, inline, listId])
 
-  if (!pos.width || (suggestions.length === 0 && !loading)) return null
+  const status = failed ? i18n.t('Failed to load products')
+    : !suggestions ? i18n.t('Searching...')
+    : !suggestions.length ? i18n.t('No products found')
+    : i18n.t('Products: {count}', { count: suggestions.length.toLocaleString(locale) })
 
-  return createPortal(
-    <ul role="listbox" className="fixed bg-surface border border-border rounded-md shadow-lg z-[100] max-h-64 overflow-y-auto" style={pos}>
-      {loading && suggestions.length === 0 && (
-        <li className="px-4 py-3 text-sm text-ink-dim">{i18n.t('Searching...')}</li>
-      )}
-      {suggestions.map((s, i) => (
-        <li
-          key={s.slug}
-          role="option"
-          aria-selected={i === activeIndex}
-          onMouseEnter={() => setActiveIndex(i)}
-          className={`border-b border-border last:border-b-0 ${i === activeIndex ? 'bg-primary/10 text-primary' : 'text-ink hover:bg-surface-alt'}`}
-        >
-          <Link to={`/products/${s.slug}`} className="flex items-center gap-3 px-4 py-2.5 text-sm" tabIndex={-1}
+  return <div className={inline ? 'shop-results' : 'shop-results shop-dropdown'}>
+    <p role="status" className={!inline && suggestions?.length ? 'sr-only' : 'shop-search-status'}>{status}</p>
+    {!failed && !suggestions && inline && <div className="flex items-center gap-4 py-4" aria-hidden="true">
+      <Skeleton className="size-14" /><div className="space-y-2"><Skeleton className="w-32" /><Skeleton className="w-16" /></div>
+    </div>}
+    {!!suggestions?.length && <ul ref={list} id={listId} role="listbox" aria-label={i18n.t('Products')}>
+      {suggestions.map((item, index) => {
+        const href = `/products/${item.slug}` + (item.variant_id == null ? '' : `?variant=${item.variant_id}`)
+        const name = locale === 'ar' ? item.name_ar : item.name_en
+        const size = item.variant_id == null ? item.volume : locale === 'ar' ? item.variant_name_ar : item.variant_name_en
+        return <li key={href} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}>
+          <Card><StoreLink to={href} tabIndex={-1}
             onMouseDown={e => { if (e.button === 0 || e.button === 1) e.preventDefault() }}
-            onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect() }}>
-          {s.image && (
-            <picture>
-              <source srcSet={`/imgs/${s.image.replace(/\.[^.]+$/, '')}.webp?w=80`} type="image/webp" width="40" height="40" />
-              <img src={`/imgs/${s.image}`} alt="" className="w-10 h-10 rounded object-cover shrink-0 bg-surface-alt" loading="lazy" width="40" height="40" />
-            </picture>
-          )}
-          <div className="min-w-0 flex-1">
-            <span className="block truncate" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
-              {locale === 'ar' ? s.name_ar : s.name_en}
-            </span>
-            <span className="text-ink-dim text-xs"><Price item={s} /></span>
-          </div>
-          </Link>
+            onClick={e => { if (!inline && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect() }}>
+            {item.image && <picture>
+              <source srcSet={`/imgs/${item.image.replace(/\.[^.]+$/, '')}.webp?w=160`} type="image/webp" />
+              <img src={`/imgs/${item.image}`} alt="" width="76" height="76" loading="lazy"
+                onError={e => { e.currentTarget.hidden = true }} />
+            </picture>}
+            <div className="shop-result-copy">
+              <strong><bdi>{name || item.name_ar || item.name_en}</bdi></strong>
+              {size && <bdi>{size}</bdi>}
+              {item.in_stock === false && <Badge>{i18n.t('Sold Out')}</Badge>}
+            </div>
+            <div className="shop-result-price"><Price item={item} /></div>
+          </StoreLink></Card>
         </li>
-      ))}
-    </ul>,
-    document.body,
-  )
+      })}
+    </ul>}
+  </div>
 }

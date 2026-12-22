@@ -11,10 +11,10 @@ import App from './App'
 import { captureOrderSource } from './lib/orderSource'
 import { initializeTracking } from './lib/trackers'
 import { restoreShoppingActions } from './lib/events'
-import { router } from './lib/routes'
+import { adminDocument, router } from './lib/routes'
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
-if (SENTRY_DSN) {
+if (SENTRY_DSN && !adminDocument) {
   Sentry.init({
     dsn: SENTRY_DSN,
     integrations: [Sentry.browserTracingIntegration()],
@@ -48,7 +48,7 @@ if (SENTRY_DSN) {
   })
 }
 
-captureOrderSource()
+if (!adminDocument) captureOrderSource()
 i18n.load('ar', arMessages)
 i18n.load('en', enMessages)
 // The initial HTML already resolved the saved preference and page language.
@@ -70,8 +70,10 @@ if (sig || token) {
   // start trackers in a fresh document with the cleaned history entry.
   location.reload()
 } else {
-  initializeTracking()
-  restoreShoppingActions()
+  if (!adminDocument) {
+    initializeTracking()
+    restoreShoppingActions()
+  }
   const root = document.getElementById('root')!
   createRoot(root).render(
     <StrictMode>

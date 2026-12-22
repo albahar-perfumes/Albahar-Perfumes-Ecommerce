@@ -736,7 +736,7 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
   await expect(page.getByText('Nice scent')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  const large = page.getByRole('button', { name: /Large/ })
+  const large = page.getByRole('group', { name: 'Size / Quantity' }).getByRole('button', { name: /Large/ })
   await large.click()
   await expect(large).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Increase quantity' }).click({ clickCount: 2 })
@@ -785,7 +785,7 @@ test('desktop suggestions show keyboard selection in forced colors and support m
   await page.goto('/checkout')
   const header = page.getByRole('banner')
   await header.getByRole('button', { name: 'Search products...' }).click()
-  const search = header.getByRole('textbox', { name: 'Search products...' })
+  const search = header.getByRole('combobox', { name: 'Search products...' })
   await search.fill('Oud')
   const option = page.getByRole('option', { name: /Test Oud/ })
   await expect(option).toBeVisible()
@@ -814,10 +814,22 @@ test('desktop suggestions show keyboard selection in forced colors and support m
 })
 
 test('choosing a product suggestion opens its page instead of submitting a filter', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/products')
   const search = page.locator('#products-search')
   await search.fill('Oud')
-  await expect(page.getByRole('option', { name: /Test Oud/ })).toBeVisible()
+  const result = page.getByRole('option', { name: /Test Oud/ })
+  await expect(result).toBeInViewport({ ratio: 0.99 })
+  const field = (await search.boundingBox())!
+  const gap = (await result.boundingBox())!.y - field.y - field.height
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThan(16)
+  await expect(search).toHaveRole('combobox')
+  await expect(search).toHaveAttribute('aria-expanded', 'true')
+  await search.press('Escape')
+  await expect(search).toHaveAttribute('aria-expanded', 'false')
+  await search.fill('Test Oud')
+  await expect(result).toBeInViewport({ ratio: 0.99 })
   await search.press('ArrowDown')
   await search.press('Enter')
   await expect(page).toHaveURL(/\/products\/test-oud$/)
@@ -890,7 +902,7 @@ for (const [change, quantity] of [
     if (quantity === 2) {
       await other.getByRole('button', { name: 'Increase quantity' }).click()
     } else {
-      await other.getByRole('button', { name: 'Remove', exact: true }).click()
+      await other.getByRole('button', { name: 'Remove: Test Oud', exact: true }).click()
       await expect(other.getByText('Your cart is empty')).toBeVisible()
       await other.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', price: 12.345, images: '[]', in_stock: true } } }))
       await other.goto('/products/test-oud')

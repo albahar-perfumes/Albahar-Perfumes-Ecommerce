@@ -1,306 +1,172 @@
-import { useEffect, useState, useMemo, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useState, useRef } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useLingui } from '@lingui/react'
 import { getProducts, getCategories } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
-import { useLingui } from '@lingui/react'
+import { useWishlist } from '../contexts/WishlistContext'
 import type { Product, Category } from '../lib/types'
 import { ProductCard } from '../components/ProductCard'
-import { Input } from '../components/Input'
-import { Button } from '../components/Button'
 import { Seo } from '../components/Seo'
 import { PageState } from '../components/PageState'
 import { SearchSuggestionsDropdown } from '../components/SearchSuggestions'
-import { i18n } from '@lingui/core'
+import { ShopIcon } from '../components/shop/ShopIcon'
 
 const PAGE_SIZE = 12
+type Result = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
+// A cached first paint lets ScrollRestoration return to the exact catalogue row.
+const productsCache = new Map<string, Result[]>()
 
-// Last product list per API query, kept for the session. Returning to this page
-// (browser back from a product) then renders the full list on the first paint,
-// so ScrollRestoration can put the shopper back where they were.
-const productsCache = new Map<string, Product[]>()
-
-// Builds the /products API query string from the page's filter params.
-function productsQuery(searchParams: URLSearchParams, displayCount: number): string {
+function productsQuery(searchParams: URLSearchParams, displayCount: number) {
   const params = new URLSearchParams()
-  for (const key of ['q', 'category', 'category_slug', 'sort', 'min_price', 'max_price'] as const) {
+  for (const key of ['q', 'category', 'category_slug', 'sku', 'sort', 'min_price', 'max_price']) {
     const value = searchParams.get(key)
     if (value) params.set(key, value)
   }
   if (searchParams.get('in_stock') === '1') params.set('in_stock', '1')
-  // Keep an extra product so the list knows when to offer Load More.
   params.set('limit', String(Math.ceil((displayCount + 1) / 100) * 100))
   return params.toString()
 }
 
+async function savedProducts(query: string, ids: number[], signal: AbortSignal) {
+  const params = new URLSearchParams(query)
+  params.set('limit', '100')
+  const list: Result[] = []
+  for (let i = 0; i < ids.length; i += 100) {
+    params.set('ids', ids.slice(i, i + 100).join(','))
+    list.push(...await getProducts(params.toString(), signal))
+  }
+  const order = new Map(ids.map((id, index) => [id, index]))
+  const sort = params.get('sort')
+  return list.filter(p => order.has(p.id)).sort((a, b) => {
+    if (sort && a.price !== b.price) return sort === 'price_desc' ? b.price - a.price : a.price - b.price
+    return order.get(a.id)! - order.get(b.id)!
+  })
+}
+
 export function ProductsPage() {
-  useLingui()
+  const { i18n } = useLingui()
   const { locale } = useLocale()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const show = Number(searchParams.get('show'))
+  const [params, setParams] = useSearchParams()
+  const wishlist = useWishlist()
+  const saved = params.get('saved') === '1'
+  const ids = saved ? wishlist.ids : null
+  const show = Number(params.get('show'))
   const displayCount = Number.isSafeInteger(show) && show >= PAGE_SIZE ? show : PAGE_SIZE
-  const apiQuery = productsQuery(searchParams, displayCount)
-  const [products, setProducts] = useState<Product[]>(() => productsCache.get(apiQuery) ?? [])
+  const apiQuery = productsQuery(params, displayCount)
+  const cacheKey = ids ? `saved=${ids.join(',')}&${apiQuery}` : apiQuery
+  const [result, setResult] = useState<{ key: string; list: Result[]; failed?: boolean }>()
   const [categories, setCategories] = useState<Category[]>([])
-  const [loading, setLoading] = useState(() => !productsCache.has(apiQuery))
-  const [error, setError] = useState('')
-  const [categoryError, setCategoryError] = useState('')
-  const q = searchParams.get('q') || ''
+  const [categoryError, setCategoryError] = useState(false)
+  const q = params.get('q') || ''
   const [draft, setDraft] = useState({ committed: q, value: q })
-  const query = draft.committed === q ? draft.value : q
   if (draft.committed !== q) setDraft({ committed: q, value: q })
-  const productsSearchRef = useRef<HTMLInputElement>(null)
-  const [queryFocused, setQueryFocused] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [focused, setFocused] = useState(false)
   const blurTimer = useRef(0)
-  const [showFilters, setShowFilters] = useState(false)
-
-  const category = searchParams.get('category') || ''
-  const categorySlug = searchParams.get('category_slug') || ''
-  const sort = searchParams.get('sort') || ''
-  const inStock = searchParams.get('in_stock') || ''
-  const minPrice = searchParams.get('min_price') || ''
-  const maxPrice = searchParams.get('max_price') || ''
-
-  const matchedCategory = useMemo(() => {
-    if (!categorySlug) return null
-    return categories.find((c) => c.slug === categorySlug) || null
-  }, [categories, categorySlug])
+  const [filters, setFilters] = useState(false)
+  const category = params.get('category') || ''
+  const categorySlug = params.get('category_slug') || ''
+  const sort = params.get('sort') || ''
+  const inStock = params.get('in_stock') === '1'
+  const minPrice = params.get('min_price') || ''
+  const maxPrice = params.get('max_price') || ''
+  const selected = categories.find(c => categorySlug ? c.slug === categorySlug : String(c.id) === category)
+  const filtered = !!(q || category || categorySlug || sort || inStock || minPrice || maxPrice || params.has('sku'))
+  const title = saved ? i18n.t('Saved products') : selected ? (locale === 'ar' ? selected.name_ar : selected.name_en) : i18n.t('Products')
 
   useEffect(() => {
     const ac = new AbortController()
-    getCategories(ac.signal).then(setCategories).catch((e) => {
-      if (e?.name === 'AbortError') return
-      console.error('Categories fetch failed', e)
-      setCategoryError(i18n.t('Failed to load categories'))
-    })
-    return () => ac.abort()
+    getCategories(ac.signal).then(setCategories).catch(() => { if (!ac.signal.aborted) setCategoryError(true) })
+    return () => { ac.abort(); clearTimeout(blurTimer.current) }
   }, [])
 
   useEffect(() => {
     const ac = new AbortController()
-    const cached = productsCache.get(apiQuery)
-    // Cached lists show immediately and refresh quietly; otherwise show the skeleton.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (cached) setProducts(cached)
-    else setLoading(true)
-    setError('')
-    getProducts(apiQuery, ac.signal).then((r) => {
+    const request = ids ? savedProducts(apiQuery, ids, ac.signal) : getProducts(apiQuery, ac.signal)
+    request.then(list => {
       if (ac.signal.aborted) return
-      const list = r ?? []
-      productsCache.set(apiQuery, list)
-      setProducts(list)
-    }).catch((e) => {
-      if (e?.name === 'AbortError') return
-      if (!cached) setError(e instanceof Error ? e.message : (i18n.t('Failed to load products')))
-    }).finally(() => {
-      if (!ac.signal.aborted) setLoading(false)
+      if (productsCache.size >= 30) productsCache.delete(productsCache.keys().next().value!)
+      productsCache.set(cacheKey, list)
+      setResult({ key: cacheKey, list })
+    }).catch(() => {
+      if (!ac.signal.aborted) setResult({ key: cacheKey, list: [], failed: true })
     })
     return () => ac.abort()
-  }, [apiQuery])
+  }, [apiQuery, cacheKey, ids])
 
-  // Changing any filter starts the list over at the first page.
   function updateFilter(key: string, value: string) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      if (value) next.set(key, value)
-      else next.delete(key)
-      next.delete('show')
-      return next
-    })
+    const next = new URLSearchParams(params)
+    if (key === 'category_slug') next.delete('category')
+    if (value) next.set(key, value)
+    else next.delete(key)
+    next.delete('show')
+    setParams(next, { preventScrollReset: true })
   }
 
-  function loadMore() {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set('show', String(displayCount + PAGE_SIZE))
-      return next
-    }, { replace: true, preventScrollReset: true })
-  }
-
-  function clearAllFilters() {
-    setSearchParams(new URLSearchParams())
-    setDraft({ committed: '', value: '' })
-  }
-
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault()
-    setQueryFocused(false)
-    updateFilter('q', query.trim())
-  }
-
-  const hasActiveFilters = q || category || categorySlug || sort || inStock || minPrice || maxPrice
-
-  const pageTitle = matchedCategory
-    ? (locale === 'ar' ? matchedCategory.name_ar : matchedCategory.name_en)
-    : i18n.t('Products')
-
-  return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <Seo title={pageTitle} description={i18n.t('Shop premium perfumes, oud, incense, and musk oils in Kuwait')} />
-      <h1 className="text-3xl font-semibold font-display mb-6">{pageTitle}</h1>
-
-      <button
-        type="button"
-        onClick={() => setShowFilters(!showFilters)}
-        className="md:hidden flex items-center gap-2 w-full mb-4 px-4 py-2.5 border border-border rounded-lg bg-bg text-ink text-sm hover:bg-surface transition-colors"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="12" y1="18" x2="20" y2="18"/>
-        </svg>
-        <span className="font-medium">{i18n.t('Filters')}</span>
-        <svg className={`transition-transform ml-auto ${showFilters ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
-      </button>
-
-      <div className="flex flex-col md:flex-row gap-8">
-        <aside className={`${showFilters ? 'block' : 'hidden'} md:block w-full md:w-64 shrink-0 space-y-6`}>
-          <form onSubmit={handleSearch}>
-            <div className="relative">
-              <label htmlFor="products-search">
-                <span className="sr-only">{i18n.t('Search...')}</span>
-                <Input
-                  key={q}
-                  ref={productsSearchRef}
-                  id="products-search"
-                  autoComplete="off"
-                  type="text"
-                  value={query}
-                  onChange={(e) => { setDraft({ committed: q, value: e.target.value }); setQueryFocused(true) }}
-                  onFocus={() => { clearTimeout(blurTimer.current); setQueryFocused(true) }}
-                  onBlur={() => { blurTimer.current = setTimeout(() => setQueryFocused(false), 200) }}
-                  placeholder={i18n.t('Search...')}
-                />
-              </label>
-              {queryFocused && <SearchSuggestionsDropdown query={query} locale={locale} onSelect={() => setQueryFocused(false)} anchorRef={productsSearchRef} />}
-            </div>
-          </form>
-
-          <div>
-            <h3 className="font-semibold mb-2">{i18n.t('Category')}</h3>
-            <select
-              value={categorySlug || category}
-              onChange={(e) => {
-                const val = e.target.value
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev)
-                  if (!val) {
-                    next.delete('category')
-                    next.delete('category_slug')
-                  } else if (categories.find((c) => String(c.id) === val)) {
-                    next.set('category', val)
-                    next.delete('category_slug')
-                  } else {
-                    next.set('category_slug', val)
-                    next.delete('category')
-                  }
-                  next.delete('show')
-                  return next
-                })
-              }}
-              className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
-            >
-              <option value="">{i18n.t('All')}</option>
-              {(categories ?? []).map((cat) => (
-                <option key={cat.id} value={cat.slug}>
-                  {locale === 'ar' ? cat.name_ar : cat.name_en}
-                </option>
-              ))}
-            </select>
-            {categoryError && <p className="text-xs text-destructive mt-1">{categoryError}</p>}
-          </div>
-
-          <div>
-            <h3 className="font-semibold mb-2">{i18n.t('Availability')}</h3>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={inStock === '1'}
-                onChange={(e) => updateFilter('in_stock', e.target.checked ? '1' : '')}
-                className="accent-primary"
-              />
-              {i18n.t('In Stock Only')}
-            </label>
-          </div>
-
-          <div>
-            <h3 className="font-semibold mb-2">{i18n.t('Price')}</h3>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="0"
-                placeholder={i18n.t('Min')}
-                value={minPrice}
-                onChange={(e) => updateFilter('min_price', e.target.value)}
-                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-base focus:outline-none focus:border-primary"
-              />
-              <span className="text-ink-dim">—</span>
-              <input
-                type="number"
-                min="0"
-                placeholder={i18n.t('Max')}
-                value={maxPrice}
-                onChange={(e) => updateFilter('max_price', e.target.value)}
-                className="w-full border border-border rounded-sm px-3 py-2 bg-bg text-ink text-base focus:outline-none focus:border-primary"
-              />
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-semibold mb-2">{i18n.t('Sort')}</h3>
-            <select
-              value={sort}
-              onChange={(e) => updateFilter('sort', e.target.value)}
-              className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
-            >
-              <option value="">{i18n.t('Newest')}</option>
-              <option value="price_asc">{i18n.t('Price: Low to High')}</option>
-              <option value="price_desc">{i18n.t('Price: High to Low')}</option>
-            </select>
-          </div>
-
-          {hasActiveFilters && (
-            <Button type="button" variant="outline" onClick={clearAllFilters} className="w-full">
-              {i18n.t('Clear All')}
-            </Button>
-          )}
-        </aside>
-
-        <div className="flex-1">
-          {loading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6" aria-hidden="true">
-              {Array.from({ length: PAGE_SIZE }).map((_, i) => (
-                <div key={i} className="bg-surface rounded-md p-3 sm:p-5 border border-border">
-                  <div className="aspect-[3/4] rounded mb-2 animate-pulse bg-border/60" />
-                  <div className="min-h-[40px] sm:min-h-[44px] mb-1">
-                    <div className="h-5 sm:h-[22px] rounded animate-pulse bg-border/60 mb-1" />
-                    <div className="h-5 sm:h-[22px] w-2/3 rounded animate-pulse bg-border/60" />
-                  </div>
-                  <div className="h-5 sm:h-6 w-1/3 rounded animate-pulse bg-border/60" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <PageState error={error} empty={products.length === 0} emptyMessage={i18n.t('No products found')}>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
-              {(products ?? []).slice(0, displayCount).map((product, index) => (
-                <ProductCard key={product.id} product={product} priority={index < 2} heading="h2" />
-              ))}
-            </div>
-            {displayCount < products.length && (
-              <div className="text-center mt-8">
-                <button
-                  type="button"
-                  onClick={loadMore}
-                  className="px-6 py-2 border border-primary text-primary rounded-md hover:bg-primary-dim/20 transition-colors duration-200"
-                >
-                  {i18n.t('Load More')}
-                </button>
-              </div>
-            )}
-            </PageState>
-          )}
+  const current = result?.key === cacheKey ? result : null
+  const list = current?.list ?? productsCache.get(cacheKey)
+  const loading = !list || (saved && wishlist.loading && !ids?.length)
+  const emptySaved = saved && !filtered
+  return <div className="g1-shop">
+    <Seo title={title} description={i18n.t('Shop premium perfumes, oud, incense, and musk oils in Kuwait')} />
+    <div className="g1-collection">
+      <div className="g1-collection-head">
+        <h1 className="g1-shop-title">{title}</h1>
+        <div className="g1-browse">
+          <select aria-label={i18n.t('Category')} value={selected?.slug ?? categorySlug} onChange={e => updateFilter('category_slug', e.target.value)}>
+            <option value="">{i18n.t('All categories')}</option>
+            {categories.map(c => <option key={c.id} value={c.slug}>{locale === 'ar' ? c.name_ar : c.name_en}</option>)}
+          </select>
+          {saved ? <Link className="g1-text-link" to="/products">{i18n.t('View All')} <ShopIcon name="arrow" /></Link>
+            : <Link className="g1-text-link" to="/products?saved=1"><ShopIcon name="heart" filled={wishlist.ids.length > 0} />{i18n.t('Saved products')}</Link>}
         </div>
       </div>
+      {categoryError && <p role="alert">{i18n.t('Failed to load categories')}</p>}
+      <div className="g1-browse g1-tools">
+        <form role="search" onSubmit={event => { event.preventDefault(); setFocused(false); updateFilter('q', draft.value.trim()) }}>
+          <button type="submit" aria-label={i18n.t('Search products...')}><ShopIcon name="search" /></button>
+          <input ref={searchRef} id="products-search" role="combobox" aria-autocomplete="list" aria-expanded={false} dir="auto" type="text" autoComplete="off" maxLength={120}
+            value={draft.value} placeholder={i18n.t('Name, note or size')} aria-label={i18n.t('Search...')}
+            onChange={e => { setDraft({ committed: q, value: e.target.value }); setFocused(true) }}
+            onFocus={() => { clearTimeout(blurTimer.current); setFocused(true) }}
+            onBlur={() => { blurTimer.current = setTimeout(() => setFocused(false), 200) }} />
+          {focused && <SearchSuggestionsDropdown query={draft.value} locale={locale} onSelect={() => setFocused(false)} anchorRef={searchRef} />}
+        </form>
+        <button type="button" className="g1-text-link" onClick={() => setFilters(!filters)} aria-expanded={filters} aria-controls="shop-filters">
+          {i18n.t('Filters')} <ShopIcon name={filters ? 'minus' : 'plus'} />
+        </button>
+        {filtered && <button type="button" className="g1-text-link" onClick={() => {
+          setParams(saved ? { saved: '1' } : {})
+          setDraft({ committed: '', value: '' })
+        }}>{i18n.t('Clear All')}</button>}
+      </div>
+      <div id="shop-filters" hidden={!filters} className="g1-filters">
+        <label><input type="checkbox" checked={inStock} onChange={e => updateFilter('in_stock', e.target.checked ? '1' : '')} /> {i18n.t('In Stock Only')}</label>
+        <label>{i18n.t('Min')}<input type="number" min="0" step="0.001" value={minPrice} onChange={e => updateFilter('min_price', e.target.value)} /></label>
+        <label>{i18n.t('Max')}<input type="number" min="0" step="0.001" value={maxPrice} onChange={e => updateFilter('max_price', e.target.value)} /></label>
+        <label>{i18n.t('Sort')}<select value={sort} onChange={e => updateFilter('sort', e.target.value)}>
+          <option value="">{i18n.t('Newest')}</option>
+          <option value="price_asc">{i18n.t('Price: Low to High')}</option>
+          <option value="price_desc">{i18n.t('Price: High to Low')}</option>
+        </select></label>
+      </div>
+      {wishlist.error && <p role="alert">{i18n.t('Could not sync saved products.')} <button type="button" className="g1-text-link" onClick={wishlist.retry}>{i18n.t('Retry')}</button></p>}
+      {loading ? <div className="g1-product-grid" role="status" aria-label={i18n.t('Loading...')}>
+        {Array.from({ length: PAGE_SIZE }, (_, i) => <div key={i} className="g1-piece-skeleton" aria-hidden="true" />)}
+      </div> : !(saved && wishlist.error && !list.length) && <PageState error={current?.failed ? i18n.t('Failed to load products') : null}
+        empty={!list.length} emptyMessage={emptySaved ? i18n.t('Select the heart on a fragrance to save it here.') : i18n.t('No products found')}>
+        <div className="g1-product-grid">
+          {list.slice(0, displayCount).map((product, index) => <ProductCard key={product.id} product={product} heading="h2"
+            priority={index < 2} variantId={product.variant_id} size={locale === 'ar' ? product.variant_name_ar : product.variant_name_en} />)}
+        </div>
+        {displayCount < list.length && <div className="text-center mt-8">
+          <button type="button" className="g1-text-link" onClick={() => {
+            const next = new URLSearchParams(params)
+            next.set('show', String(displayCount + PAGE_SIZE))
+            setParams(next, { replace: true, preventScrollReset: true })
+          }}>{i18n.t('Load More')}</button>
+        </div>}
+      </PageState>}
     </div>
-  )
+  </div>
 }

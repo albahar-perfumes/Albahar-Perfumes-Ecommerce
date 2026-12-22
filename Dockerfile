@@ -9,12 +9,12 @@ WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY client/ ./
-COPY server/lib/permissions.ts /app/server/lib/permissions.ts
+COPY server/lib/permissions.ts server/lib/homepage.ts /app/server/lib/
 ARG VITE_SITE_URL=https://albaharperfumes.com
 RUN npx lingui compile && npm run build
 
 FROM node:22-alpine AS server
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ ffmpeg && ffmpeg -hide_banner -encoders | grep -q ' libx264 '
 WORKDIR /app
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --no-audit --no-fund

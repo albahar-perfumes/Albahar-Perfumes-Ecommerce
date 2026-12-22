@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createBrowserRouter, createRoutesFromElements, Route, Outlet } from 'react-router-dom'
-import { lazy, Suspense } from 'react'
+import { createBrowserRouter, createRoutesFromElements, Route, Outlet, useMatches } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
 import { Layout } from '../components/Layout'
 import { HomePage } from '../pages/HomePage'
 import { ProductsPage } from '../pages/ProductsPage'
@@ -22,6 +22,7 @@ import { NotFoundPage } from '../pages/NotFoundPage'
 import { LocaleProvider } from '../contexts/LocaleContext'
 import { ThemeProvider } from '../contexts/ThemeContext'
 import { AuthProvider } from '../contexts/AuthContext'
+import { WishlistProvider } from '../contexts/WishlistContext'
 import { CartProvider } from '../contexts/CartContext'
 import { SettingsProvider } from '../contexts/SettingsContext'
 import { ProductWritesProvider } from '../contexts/ProductWrites'
@@ -46,7 +47,19 @@ const AdminStaff = lazy(() => import('../pages/admin/AdminStaff'))
 const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
 const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
+const AdminHomepage = lazy(() => import('../pages/admin/AdminHomepage'))
 const AdminSettings = lazy(() => import('../pages/admin/AdminSettings'))
+
+// A tracker loaded in the shop can observe later navigations in the same document.
+// Cross the staff boundary before rendering private content, including on redirects.
+function DocumentOutlet() {
+  const admin = useMatches().some(match => match.id === 'admin')
+  useEffect(() => {
+    if (admin !== adminDocument) location.reload()
+  }, [admin])
+  if (admin !== adminDocument) return null
+  return admin ? <Outlet /> : <WishlistProvider><Outlet /></WishlistProvider>
+}
 
 function Providers() {
   return (
@@ -56,7 +69,7 @@ function Providers() {
           <CartProvider>
             <ProductWritesProvider>
               <ErrorBoundary>
-                <SettingsProvider><Outlet /></SettingsProvider>
+                <SettingsProvider><DocumentOutlet /></SettingsProvider>
               </ErrorBoundary>
             </ProductWritesProvider>
           </CartProvider>
@@ -89,7 +102,7 @@ export const router = createBrowserRouter(
         <Route path="/blog/:slug" element={<BlogPostPage />} />
         <Route path="/complaints" element={<ComplaintsPage />} />
         <Route path="/nda-request" element={<NdaPage />} />
-        <Route path="/admin" element={<Suspense fallback={<div className="p-8 text-center text-ink-dim">{'Loading...'}</div>}><AdminLayout /></Suspense>}>
+        <Route id="admin" path="/admin" element={<Suspense fallback={null}><AdminLayout /></Suspense>}>
           <Route index element={<Suspense fallback={null}><AdminDashboard /></Suspense>} />
           <Route path="products" element={<Suspense fallback={null}><AdminProducts /></Suspense>} />
           <Route path="orders" element={<Suspense fallback={null}><AdminOrders /></Suspense>} />
@@ -103,11 +116,14 @@ export const router = createBrowserRouter(
           <Route path="staff" element={<Suspense fallback={null}><AdminStaff /></Suspense>} />
           <Route path="reviews" element={<Suspense fallback={null}><AdminReviews /></Suspense>} />
           <Route path="instagram" element={<Suspense fallback={null}><AdminInstagram /></Suspense>} />
-            <Route path="blog" element={<Suspense fallback={null}><AdminBlog /></Suspense>} />
-            <Route path="settings" element={<AdminSettings />} />
+          <Route path="blog" element={<Suspense fallback={null}><AdminBlog /></Suspense>} />
+          <Route path="homepage" element={<Suspense fallback={null}><AdminHomepage /></Suspense>} />
+          <Route path="settings" element={<AdminSettings />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Route>
   )
 )
+
+export const adminDocument = router.state.matches.some(match => match.route.id === 'admin')

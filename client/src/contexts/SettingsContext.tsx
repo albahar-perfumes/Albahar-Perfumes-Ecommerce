@@ -14,6 +14,7 @@ export interface StoreSettings {
   freeDeliveryThreshold: number | null
   cashOrderLimit: number
   returnDays: number
+  homepageVideoEnabled: boolean
   deliveryEstimate: Localized
   announcement: Localized & { enabled: boolean; link: string }
 }

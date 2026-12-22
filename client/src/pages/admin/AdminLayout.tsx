@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { fetchApi } from '../../lib/api/core'
 import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { LoginPage } from '../LoginPage'
 
 function RefreshLegacyProfile() {
   const { updateUser } = useAuth()
@@ -16,11 +17,16 @@ function RefreshLegacyProfile() {
 }
 
 export function AdminLayout() {
-  const { user } = useAuth()
+  const { user, requestedLogout } = useAuth()
   const { i18n } = useLingui()
-  const path = useLocation().pathname.toLowerCase().replace(/\/+$/, '')
+  const { pathname, hash } = useLocation()
+  const path = pathname.toLowerCase().replace(/\/+$/, '')
+  const preview = path === '/admin/homepage' && new URLSearchParams(hash.slice(1)).has('preview')
 
-  if (!user) return <Navigate to="/login" replace />
+  if (!user && preview && !requestedLogout) return <LoginPage staffPreview />
+  if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
+  if (requestedLogout) return null
+  if (preview && !hasAdminNavigation(user.role)) return <p className="p-6" role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
   if (user.role !== 'staff' && user.role !== 'owner') return <RefreshLegacyProfile />
   const nav: { path: string; label: string; any: Permission[] }[] = [
@@ -38,10 +44,17 @@ export function AdminLayout() {
     { path: '/admin/reviews', label: i18n.t('Reviews'), any: ['manage_reviews'] },
     { path: '/admin/instagram', label: i18n.t('Instagram Feed'), any: ['manage_pages_and_content'] },
     { path: '/admin/blog', label: i18n.t('Blog'), any: ['manage_pages_and_content'] },
+    { path: '/admin/homepage', label: i18n.t('Homepage editor'), any: ['manage_pages_and_content'] },
     { path: '/admin/settings', label: i18n.t('Store settings'), any: ['edit_store_settings'] },
   ]
   const visible = nav.filter(item => item.any.some(permission => can(user, permission)))
   if (path === '/admin' && visible.length && visible[0].path !== path) return <Navigate to={visible[0].path} replace />
+  if (path === '/admin/homepage') return can(user, 'manage_pages_and_content') ? <Outlet key={user.id} /> : (
+    <div className="p-6">
+      <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
+      <a className="inline-flex items-center min-h-11 underline" href="/admin">{i18n.t('Back to admin')}</a>
+    </div>
+  )
 
   return (
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)]">

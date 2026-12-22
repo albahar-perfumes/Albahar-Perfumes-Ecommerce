@@ -20,10 +20,12 @@ import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
+import { homepage, homepageWithPoster } from '../routes/homepage.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
 import authRoutes from '../routes/auth.js'
+import wishlistRoutes from '../routes/wishlist.js'
 import orderRoutes from '../routes/orders.js'
 import addressRoutes from '../routes/addresses.js'
 import reviewRoutes from '../routes/reviews.js'
@@ -99,6 +101,7 @@ app.use(helmet({
       connectSrc: ["'self'", 'https://*.ingest.de.sentry.io', 'https://o4511541110833152.ingest.de.sentry.io', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.clarity.ms', 'https://ad.doubleclick.net', ...googleReports, ...tiktok, 'https://www.facebook.com', 'https://connect.facebook.net'],
       imgSrc: ["'self'", 'data:', 'https://www.google-analytics.com', ...googleReports, ...tiktok, 'https://www.facebook.com'],
       fontSrc: ["'self'"],
+      mediaSrc: ["'self'"],
       baseUri: ["'self'"],
       formAction: ["'self'", 'https://www.facebook.com'],
       frameAncestors: ["'none'"],
@@ -296,11 +299,13 @@ app.use('/api/products', productRoutes)
 app.use('/api', searchRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/auth', authRoutes)
+app.use('/api/wishlist', wishlistRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/addresses', addressRoutes)
 app.use('/api/reviews', reviewRoutes)
 mountAdminRoutes(app)
 app.use('/api', settings)
+app.use('/api', homepage)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)
 app.use('/api', paymentCallbackRoutes)
@@ -316,6 +321,9 @@ const SITE_URL = process.env.SERVER_URL || 'https://albaharperfumes.com'
 if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
   const prerenderDir = join(clientDist, '__prerender')
+
+  // Missing campaign media must not return the HTML application shell.
+  app.use('/g1', express.static(join(clientDist, 'g1')), (_req, res) => res.sendStatus(404))
 
   const manifestPath = join(prerenderDir, 'manifest.json')
   const prerenderRoutes: Set<string> = new Set()
@@ -348,6 +356,11 @@ if (isProduction) {
     if (route) {
       const lang = (req.query.lang === 'en' || req.query.lang === 'ar') ? req.query.lang : 'ar'
       const file = join(prerenderDir, String(lang), `${route}.html`)
+      if (p === '/') {
+        const html = readFileSync(existsSync(file) ? file : join(clientDist, 'index.html'), 'utf8')
+        res.set('Cache-Control', 'no-store').send(homepageWithPoster(html))
+        return
+      }
       if (existsSync(file)) {
         // The HTML is generated at startup, but the offer can change at any moment.
         if (p.startsWith('/products/')) {

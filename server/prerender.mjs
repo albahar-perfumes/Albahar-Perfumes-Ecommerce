@@ -80,8 +80,7 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
     <link rel="alternate" hreflang="ar" href="${arUrl}" />
     <link rel="alternate" hreflang="x-default" href="${canonical}" />
     ${SPA_SHELL.iconLink}
-    ${ASSET_TAGS.links.filter(l => l.includes('stylesheet') || l.includes('modulepreload')).join('\n    ')}
-    ${canonicalPath.startsWith('/products/') && ogImage ? [800, 1600].map(w => `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${w === 800 ? '(width < 768px)' : '(min-width: 768px)'}" href="${esc(ogImage.slice(SITE_URL.length))}?w=${w}" />`).join('\n    ') : ''}
+    ${canonicalPath === '/' ? '<!--published-poster-->' : ''}
     <script>
       (function() {
         var locale = '${lang}'
@@ -95,6 +94,13 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
         } catch(e) {}
         document.documentElement.lang = locale
         document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
+        ${canonicalPath === '/' ? `var font = document.createElement('link')
+        font.rel = 'preload'
+        font.as = 'font'
+        font.type = 'font/woff2'
+        font.crossOrigin = 'anonymous'
+        font.href = '/g1/fonts/' + (locale === 'ar' ? 'aref-ruqaa-arabic-700-normal.woff2' : 'playfair-display-latin-wght-normal.woff2')
+        document.head.appendChild(font)` : ''}
         ${firstImages ? `if (!location.search) {
           ${JSON.stringify(firstImages)}.forEach(function (path) {
             var image = document.createElement('link')
@@ -105,15 +111,12 @@ ${ogImage ? `    <meta property="og:image" content="${esc(ogImage)}" />
             document.head.appendChild(image)
           })
         }` : ''}
-        ${canonicalPath === '/' ? `var hero = document.createElement('link')
-        hero.rel = 'preload'
-        hero.as = 'image'
-        hero.fetchPriority = 'high'
-        hero.href = '/imgs/hero-' + locale + '-' + (document.documentElement.classList.contains('dark') ? 'dark' : 'light') + (matchMedia('(min-width: 768px)').matches ? '' : '-phone') + '.webp'
-        document.head.appendChild(hero)` : ''}
         if (history.scrollRestoration) history.scrollRestoration = 'manual'
       })()
     </script>
+    ${ASSET_TAGS.links.filter(l => l.includes('stylesheet')).join('\n    ')}
+    ${canonicalPath.startsWith('/products/') && ogImage ? [800, 1600].map(w => `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${w === 800 ? '(width < 768px)' : '(min-width: 768px)'}" href="${esc(ogImage.slice(SITE_URL.length))}?w=${w}" />`).join('\n    ') : ''}
+    ${ASSET_TAGS.links.filter(l => l.includes('modulepreload')).join('\n    ')}
 ${jsonLd ? `    <script type="application/ld+json">
 ${jsonLd}
     </script>

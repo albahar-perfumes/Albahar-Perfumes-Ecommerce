@@ -41,6 +41,7 @@ export interface Product {
   /** Derived (variant stock when variants exist) — admin list only. */
   effective_stock?: number
   has_variants?: boolean
+  single_variant?: Pick<Variant, 'id' | 'name_ar' | 'name_en'>
   images: string | null
   slug: string
   featured: number

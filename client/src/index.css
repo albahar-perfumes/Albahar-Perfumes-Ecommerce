@@ -1,7 +1,69 @@
 @import './fonts.css';
 @import "tailwindcss";
+@import './components/shop-shell.css';
 
 @custom-variant dark (&:is(.dark *));
+
+/* Keep the existing static fonts for the admin workspace. */
+@font-face {
+  font-family: 'Aref Ruqaa';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/g1/fonts/aref-ruqaa-arabic-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Playfair Display Variable';
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/g1/fonts/playfair-display-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Naskh Arabic Variable';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/g1/fonts/noto-naskh-arabic-arabic-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url('/g1/fonts/dm-sans-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans Arabic';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/g1/fonts/noto-sans-arabic-arabic-wght-normal.woff2') format('woff2');
+}
+
+:root {
+  --g1-paper: #faf6ee;
+  --g1-ink: #2c100c;
+  --g1-wine: #521912;
+  --g1-gold: #eab674;
+  --g1-pale: #fff8e9;
+  --g1-light: #f9dfb5;
+  --g1-sand: #f2e8d7;
+  --g1-muted: #6c5245;
+  --g1-line: #d9cbb8;
+  --g1-hairline: #fff0ce4f;
+  --g1-display: 'Playfair Display Variable', 'Noto Naskh Arabic Variable', Georgia, serif;
+  --g1-naskh: 'Noto Naskh Arabic Variable', 'DM Sans', serif;
+  --g1-arabic: 'Aref Ruqaa', var(--g1-naskh);
+  --g1-body: 'DM Sans', 'Noto Sans Arabic', sans-serif;
+  --g1-header-height: clamp(82px, 10svh, 104px);
+  --g1-pad: clamp(24px, 5vw, 116px);
+}
+
+@media (max-width: 660px) {
+  :root {
+    --g1-header-height: 68px;
+    --g1-pad: clamp(16px, 4.8vw, 28px);
+  }
+}
+@media (min-width: 661px) and (orientation: landscape) and (max-height: 560px) {
+  :root { --g1-header-height: 64px; }
+}
 
 @media (forced-colors: active) {
   [role="listbox"] [role="option"][aria-selected="true"],
@@ -104,6 +166,68 @@
   --color-amber-50: #3D2D1A;
 }
 
+.storefront {
+  --font-body: var(--g1-body);
+  --font-display: var(--g1-display);
+  --animate-pulse: none;
+  font-family: var(--font-body);
+  font-size-adjust: none;
+  color: var(--color-ink);
+  accent-color: var(--color-primary);
+}
+.storefront:lang(ar) { --font-display: var(--g1-naskh); }
+html:not(.dark) .storefront {
+  --color-bg: var(--g1-paper);
+  --color-nav-bg: var(--g1-ink);
+  --color-ink: var(--g1-ink);
+  --color-ink-muted: var(--g1-muted);
+  --color-ink-dim: var(--g1-muted);
+  --color-surface: var(--g1-sand);
+  --color-surface-raised: var(--g1-pale);
+  --color-border: var(--g1-line);
+  --color-primary: var(--g1-wine);
+  --color-primary-text: var(--g1-wine);
+  --color-primary-hover: #70291b;
+  --color-primary-button: var(--g1-wine);
+  --color-primary-dim: var(--g1-gold);
+}
+.dark .storefront {
+  --color-primary: var(--g1-gold);
+  --color-primary-text: var(--g1-light);
+  --color-primary-button: var(--g1-wine);
+}
+
+.storefront .shared-button {
+  min-height: 44px;
+  min-width: 44px;
+  text-underline-offset: 5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.storefront .shared-button:not([data-variant='ghost']) {
+  min-height: 52px;
+  padding: 10px 26px;
+  border-radius: 0;
+}
+.storefront .shared-button[data-variant='primary'] { color: var(--g1-pale); }
+.storefront .shared-button[data-variant='secondary'] { border-color: var(--color-ink-muted); }
+.storefront .shared-input {
+  min-height: 48px;
+  padding-block: 10px;
+  border-color: var(--color-ink-muted);
+  border-radius: 0;
+  caret-color: var(--color-primary);
+}
+.storefront .shared-input::placeholder { color: var(--color-ink-dim); }
+.storefront .shared-input:focus { border-color: var(--color-primary); }
+.storefront .shared-button:disabled, .storefront .shared-input:disabled { opacity: .55; }
+
+@layer components {
+  .store-card { min-width: 0; border-bottom: 1px solid var(--color-border); color: var(--color-ink); }
+  .store-badge { display: inline-block; color: var(--color-primary-text); font-size: .8125rem; font-weight: 650; }
+  .store-skeleton { display: block; height: .75rem; background: var(--color-surface); }
+}
+
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -160,11 +284,12 @@ html {
 }
 
 .cookie-strip {
-  background: #1c1a18;
-  color: #fff;
+  background: var(--g1-ink);
+  color: var(--g1-pale);
+  border-top: 1px solid var(--g1-hairline);
   overflow-wrap: anywhere;
 }
-.cookie-strip a { color: #d4bfa8; }
+.cookie-strip a { color: var(--g1-light); }
 .cookie-strip :focus-visible { outline: 2px solid white; outline-offset: -3px; }
 
 /* Compare against the actual text size, including a shopper's enlarged font. */
@@ -178,11 +303,9 @@ html {
   .cookie-strip { padding-bottom: env(safe-area-inset-bottom); }
   .mobile-purchase { bottom: var(--consent-height, 0px); }
   .mobile-purchase[data-in-flow] { position: static; padding-inline: 0; }
-  .mobile-purchase button, .mobile-purchase a { padding-inline: 0.625rem; }
+  .mobile-purchase button, .mobile-purchase a, .storefront .mobile-purchase .shared-button:not([data-variant='ghost']) { padding-inline: 0.625rem; }
   .store-float { max-width: 56px; max-height: 56px; bottom: calc(var(--fixed-bottom) + 12px); }
   @media (height < 32rem) {
-    /* Let a tall header scroll away when the strip leaves little reading room. */
-    header.sticky { position: relative; }
     .store-float { width: 44px; height: 44px; bottom: calc(var(--fixed-bottom) + 6px); }
     .store-float svg { width: 24px; height: 24px; }
   }
@@ -233,23 +356,8 @@ body:lang(en) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-}
-
-@view-transition {
-  navigation: auto;
-}
-
-::view-transition-old(root) {
-  animation: fade-out 0.2s ease-out;
-}
-
-::view-transition-new(root) {
-  animation: fade-in 0.3s ease-out;
-}
-
-@keyframes fade-out {
-  to { opacity: 0; }
 }
 
 .hero-grain::after {
@@ -267,7 +375,7 @@ body:lang(en) {
 html {
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+  scrollbar-color: var(--color-ink-muted) transparent;
 }
 
 html::-webkit-scrollbar { width: 5px; }

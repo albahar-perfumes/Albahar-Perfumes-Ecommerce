@@ -8,7 +8,7 @@ import { listen, product, productPath } from './mobile-fixtures.mjs'
 const client = createRequire(new URL('../client/package.json', import.meta.url))
 const executablePath = client('@playwright/test').chromium.executablePath()
 const pages = [
-  { name: 'Home', path: '/', selector: 'main h1' },
+  { name: 'Home', path: '/', selector: `main section a[href="${productPath}"]`, image: 'section picture img' },
   { name: 'Listing', path: '/products', selector: 'main h2' },
   { name: 'Product', path: productPath, selector: 'main h1' },
   { name: 'Cart', path: '/cart', selector: 'main a[href="/checkout"]', seedCart: true },
@@ -18,7 +18,7 @@ const clsLimit = 0.1
 const port = Number(process.env.MOBILE_LAB_PORT ?? 53137)
 const origin = `http://127.0.0.1:${port}`
 
-async function measure(browser, { path, selector, seedCart }, lang) {
+async function measure(browser, { path, selector, seedCart, image = `img[src="/imgs/${JSON.parse(product.images)[0]}"]` }, lang) {
   const context = await browser.createBrowserContext()
   try {
     const page = await context.newPage()
@@ -31,12 +31,17 @@ async function measure(browser, { path, selector, seedCart }, lang) {
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`) })
-    const { lhr } = await lighthouse(url, { onlyCategories: ['performance'], formFactor: 'mobile' }, undefined, page)
+    // A same-origin blank page keeps the navigation URL in Chromium's trace.
+    const { lhr } = await lighthouse(url, { onlyCategories: ['performance'], formFactor: 'mobile', blankPage: `${origin}/lab-blank.html` }, undefined, page)
     if (lhr.runtimeError) throw Error(lhr.runtimeError.message)
-    const ready = await page.evaluate((selector, lang, product) => {
-      const image = document.querySelector(`main img[alt="${product}"]`)
-      return document.documentElement.lang === lang && document.querySelector(selector) && image?.naturalWidth > 0
-    }, selector, lang, product[`name_${lang}`])
+    const ready = await page.evaluate(async (selector, lang, product, imageSelector) => {
+      const main = document.querySelector('main')
+      // Resetting mobile emulation can switch a responsive product image back to 1x.
+      const image = main?.querySelector(imageSelector)
+      if (!image || !main.innerText.includes(product)) return false
+      await image.decode()
+      return document.documentElement.lang === lang && document.querySelector(selector) && image.naturalWidth > 0
+    }, selector, lang, product[`name_${lang}`], image)
     if (!ready || page.url() !== url || errors.length) throw Error(`Invalid storefront at ${url}: ${errors.join(', ')}`)
     const cls = lhr.audits['cumulative-layout-shift'].numericValue
     const lcp = lhr.audits['largest-contentful-paint'].numericValue

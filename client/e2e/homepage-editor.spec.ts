@@ -1,0 +1,182 @@
+import { expect, test, type Page } from '@playwright/test'
+import { houseFilm, type HomeHero, type HomepageEditor } from '../../server/lib/homepage'
+
+class Homepage {
+  constructor(private page: Page) {}
+
+  async setTitle(language: string, text: string) {
+    await this.page.getByRole('button', { name: language, exact: true }).click()
+    await this.page.getByLabel('Title', { exact: true }).fill(text)
+  }
+
+  async publish() {
+    await this.page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await this.page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(this.page.getByText('Homepage published in both languages.')).toBeVisible()
+  }
+}
+
+test('a signed-out preview keeps its private destination and the guest list through staff login', async ({ page, context, baseURL }) => {
+  test.slow()
+  const unexpected: string[] = []
+  await context.addInitScript(() => {
+    localStorage.setItem('locale', 'en')
+    localStorage.setItem('cookie-consent:v1', 'accepted')
+    if (!localStorage.getItem('wishlist')) localStorage.setItem('wishlist', '[20]')
+  })
+  await context.route('**/*', route => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const leaked = req.url().includes('private-link') || req.headers().referer?.includes('private-link')
+    if (url.origin !== baseURL && req.frame().page() !== page && !leaked) return route.abort()
+    if (url.origin !== baseURL || url.pathname.startsWith('/api/wishlist') || leaked) {
+      unexpected.push(url.hostname + url.pathname)
+      return route.abort()
+    }
+    if (url.pathname === '/api/auth/login') return route.fulfill({ json: { ok: true, data: {
+      token: 'fixture', user: { id: 7, role: 'staff', permissions: ['manage_pages_and_content'] },
+    } } })
+    if (url.pathname === '/api/admin/homepage/preview/read') {
+      expect(req.postDataJSON()).toEqual({ token: 'private-link' })
+      return route.fulfill({ status: 410, json: { ok: false, error: 'Preview expired' } })
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
+    return route.continue()
+  })
+  const shop = await context.newPage()
+  await shop.goto('/cart')
+  await expect(shop.getByRole('banner')).toBeVisible()
+  await page.goto('/admin/homepage#preview=private-link')
+  await page.getByLabel('Email', { exact: true }).fill('editor@example.test')
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-test')
+  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('Preview unavailable. Ask an editor for a new link.')
+  await shop.bringToFront()
+  await shop.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(shop.getByRole('link', { name: 'Admin', exact: true })).toBeVisible()
+  await shop.reload()
+  await expect(shop.getByRole('banner')).toBeVisible()
+  expect(unexpected).toEqual([])
+  expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[20]')
+})
+
+test('a failed film keeps the editor retry focused and reports the error outside the preview frame', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
+    localStorage.setItem('token', JSON.stringify('fixture-staff'))
+  })
+  const crop = { ...houseFilm.desk, video: '/api/homepage/media/00000000-0000-4000-8000-000000000000.mp4' }
+  const draft = { ...houseFilm, desk: crop, mobile: null }
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (url.pathname === crop.video) return route.fulfill({ status: 404 })
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft } : []
+    return route.fulfill({ json: { ok: true, data, total: 0 } })
+  })
+  await page.goto('/admin/homepage?lang=en')
+  await page.getByRole('button', { name: 'Play preview' }).press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Video unavailable' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeFocused()
+})
+
+test('editors can preview a saved draft privately and publish both languages together', async ({ browser, page, context, baseURL }) => {
+  test.slow()
+  const state: HomepageEditor = { revision: 0, draft: null, published: null, updated: null, publishedBy: null, canRestore: false }
+  const staff = { id: 7, name_ar: 'ليلى', name_en: 'Laila', role: 'staff', permissions: ['manage_pages_and_content'] }
+  const stamp = { ...staff, at: '2026-12-20T09:00:00Z' }
+  const unexpected: string[] = []
+  await context.route('**/*', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== baseURL || url.pathname.startsWith('/api/wishlist')) {
+      unexpected.push(url.hostname + url.pathname)
+      return route.abort()
+    }
+    const path = url.pathname
+    if (!path.startsWith('/api/')) return route.continue()
+    const respond = (data: unknown) => route.fulfill({ json: { ok: true, data, total: 0 } })
+    if (path === '/api/admin/homepage') return respond(state)
+    if (path === '/api/categories') return respond([{ id: 1, slug: 'gifts', name_ar: 'الهدايا', name_en: 'Gifts' }])
+    if (path === '/api/admin/homepage/preview') return respond({ token: 'fixture-link' })
+    if (path === '/api/admin/homepage/preview/read') {
+      expect(request.postDataJSON()).toEqual({ token: 'fixture-link' })
+      return respond(state.draft)
+    }
+    if (path === '/api/admin/homepage/draft' || path === '/api/admin/homepage/publish') {
+      const { revision, hero } = request.postDataJSON() as { revision: number; hero: HomeHero }
+      expect(revision).toBe(state.revision)
+      state.revision++
+      if (path.endsWith('/draft')) {
+        state.draft = hero
+        state.updated = stamp
+      } else {
+        state.published = hero
+        state.publishedBy = stamp
+        state.draft = null
+        state.updated = null
+      }
+      return respond(state)
+    }
+    return respond([])
+  })
+  await context.addInitScript(user => {
+    if (location.pathname.startsWith('/admin/')) {
+      localStorage.setItem('user', JSON.stringify(user))
+      localStorage.setItem('token', JSON.stringify('fixture-staff'))
+      localStorage.setItem('cookie-consent:v1', 'accepted')
+      if (localStorage.getItem('wishlist') === null) localStorage.setItem('wishlist', '[17]')
+    }
+  }, staff)
+  await page.goto('/admin/homepage?lang=en')
+  const editor = new Homepage(page)
+  await expect(page.frameLocator('iframe').locator('.home-departments a').last()).toHaveAttribute('href', '/products?category_slug=gifts')
+  await expect(page.getByRole('button', { name: 'Switch to Arabic' })).toHaveAccessibleName(/العربية/)
+  await editor.setTitle('English', 'Oud oils')
+  await editor.setTitle('العربية', 'دهن العود')
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  const description = page.getByLabel('وصف الصورة', { exact: true })
+  await description.fill('')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('button', { name: 'نشر', exact: true }).click()
+  await expect(page.getByText('أكمل العنوان ونص الزر ووصف الصورة باللغتين.')).toBeVisible()
+  await expect(description).toBeFocused()
+  await expect(description).toHaveAttribute('lang', 'ar')
+  await description.fill('زجاجة دهن عود')
+  await page.getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Oud oils')
+  await page.getByRole('button', { name: 'Create preview link' }).click()
+  const opened = context.waitForEvent('page')
+  await page.getByRole('link', { name: 'Open preview' }).click()
+  const preview = await opened
+  await expect(preview.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible({ timeout: 20000 })
+  await expect(preview.getByRole('link', { name: 'Gifts' })).toHaveAttribute('href', '/products?category_slug=gifts')
+  expect(unexpected).toEqual([])
+  expect(await preview.evaluate(() => localStorage.getItem('wishlist'))).toBe('[17]')
+  await preview.close()
+
+  const shop = await browser.newPage({ baseURL })
+  await shop.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const data = url.pathname === '/api/homepage' ? state.published : []
+    return route.fulfill({ json: { ok: true, data, total: 0 } })
+  })
+  try {
+    await shop.goto('/?lang=en')
+    await expect(shop.getByRole('heading', { name: 'Saffron Musk', level: 1 })).toBeVisible()
+    await editor.publish()
+    await shop.reload()
+    await expect(shop.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible()
+    await shop.getByRole('banner').getByRole('button', { name: 'Switch to Arabic' }).click()
+    await expect(shop.getByRole('heading', { name: 'دهن العود', level: 1 })).toBeVisible()
+    expect(unexpected).toEqual([])
+  } finally {
+    await shop.close()
+  }
+})

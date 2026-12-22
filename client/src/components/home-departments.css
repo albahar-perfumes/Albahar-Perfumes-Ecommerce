@@ -1,0 +1,54 @@
+.home-departments {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding-inline: var(--g1-pad, 5vw);
+  color: var(--g1-ink);
+  background: var(--g1-paper);
+  border-bottom: 1px solid var(--g1-line, var(--color-border));
+  font: 650 clamp(19px, 1.6vw, 30px)/1.4 var(--g1-naskh, var(--font-display));
+  font-size-adjust: none;
+}
+.home-departments:lang(en) { font: 550 clamp(15px, 1.24vw, 22px)/1.45 var(--g1-body, var(--font-body)); }
+.home-departments > * {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1vw, 20px);
+  min-height: clamp(116px, 10vw, 164px);
+  text-align: center;
+}
+.home-departments > * + *::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 21%;
+  height: 58%;
+  border-inline-start: 1px solid var(--g1-line, var(--color-border));
+}
+.home-departments img {
+  object-fit: contain;
+  width: clamp(52px, 5vw, 82px);
+  height: clamp(60px, 6vw, 106px);
+  mix-blend-mode: multiply;
+}
+.home-departments > :is(:nth-child(3), :nth-child(6)) img { width: clamp(52px, 5.2vw, 114px); }
+.home-departments .home-arrow { width: 16px; opacity: .76; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-departments img { transition: transform 240ms cubic-bezier(.23, 1, .32, 1); }
+  .home-departments a:hover img { transform: translateY(-4px); }
+}
+@media (max-width: 1100px) {
+  .home-departments { padding-inline: 8px; font-size: 18px; }
+  .home-departments > * { flex-direction: column; gap: 7px; padding-block: 16px; }
+  .home-departments .home-arrow { display: none; }
+}
+@media (max-width: 660px) {
+  .home-departments { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 19px; }
+  .home-departments:lang(en) { font-size: 15px; }
+  .home-departments > * { min-height: 0; height: clamp(88px, 13.3svh, 118px); padding: 8px 2px; gap: 5px; }
+  .home-departments > :nth-child(4)::before { display: none; }
+  .home-departments > :nth-child(n+4) { border-top: 1px solid var(--g1-line, var(--color-border)); }
+  .home-departments img { height: clamp(43px, 7.5svh, 68px); min-height: 0; }
+  .home-departments > :is(:nth-child(3), :nth-child(6)) img { width: 64px; }
+}

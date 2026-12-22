@@ -1,13 +1,17 @@
-import { createContext, useContext, useCallback, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { loginApi, signupApi, logoutApi } from '../lib/api'
 import { getTokenFromStorage } from '../lib/api/core'
 import type { User } from '../lib/types'
 
+// A preview sign-in is shared with other tabs, but it does not claim guest favourites.
+type SessionUser = User & { previewLogin?: true }
+
 interface AuthContextValue {
-  user: User | null
+  user: SessionUser | null
   token: string | null
-  login: (email: string, password: string) => Promise<void>
+  requestedLogout: boolean
+  login: (email: string, password: string, previewLogin?: boolean) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
   updateUser: (u: User) => void
@@ -16,29 +20,38 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useLocalStorage<User | null>('user', null, true)
+  const [user, setUser] = useLocalStorage<SessionUser | null>('user', null, true)
   const [token, setToken] = useLocalStorage<string | null>('token', null)
+  const [requestedLogout, setRequestedLogout] = useState(false)
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, previewLogin = false) => {
     const { user: u, token: t } = await loginApi(email, password)
-    setUser(u)
+    setRequestedLogout(false)
+    setUser(previewLogin ? { ...u, previewLogin: true } : u)
     setToken(t)
   }, [setUser, setToken])
 
   const signup = useCallback(async (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => {
     const { user: u, token: t } = await signupApi(data)
+    setRequestedLogout(false)
     setUser(u)
     setToken(t)
   }, [setUser, setToken])
 
   const logout = useCallback(async () => {
+    setRequestedLogout(true)
     await logoutApi().catch(() => { console.warn('logout: server unreachable, session cleared locally') })
+    // A caller can load a new document before useLocalStorage's effects run.
+    try {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    } catch { /* Storage is optional. Still clear the session in memory. */ }
     setUser(null)
     setToken(null)
   }, [setUser, setToken])
 
   const updateUser = useCallback((u: User) => {
-    setUser(u)
+    setUser(previous => previous?.previewLogin && previous.id === u.id ? { ...u, previewLogin: true } : u)
   }, [setUser])
 
   useEffect(() => {
@@ -65,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, login, signup, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, login, signup, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

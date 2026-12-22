@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { PERMISSIONS } from '../lib/permissions.js'
 import { seedSettings } from '../lib/settings.js'
 import { priceView } from '../lib/pricing.js'
+import { wishlistSchema } from './wishlist.js'
 import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -624,6 +625,23 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         CREATE INDEX order_source_dates ON orders(created_at) WHERE status <> 'cancelled'`)
     },
   },
+  {
+    name: '2026-12-21-homepage',
+    run(db) {
+      seedSettings(db)
+      db.exec(`CREATE TABLE pages (
+        slug TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0,
+        published TEXT, published_by INTEGER REFERENCES users(id), published_at TEXT,
+        draft TEXT, updated_by INTEGER REFERENCES users(id), updated_at TEXT,
+        previous TEXT
+      );
+      INSERT INTO pages (slug) VALUES ('home');
+      CREATE TABLE homepage_media (
+        url TEXT PRIMARY KEY, width INTEGER NOT NULL, height INTEGER NOT NULL,
+        bytes BLOB NOT NULL, created_at INTEGER NOT NULL DEFAULT (unixepoch())
+      )`)
+    },
+  },
 ]
 
 export function initializeDb(): void {
@@ -656,6 +674,7 @@ export function initializeDb(): void {
       if (restoreKeys) d.pragma('foreign_keys = ON')
     }
   }
+  d.exec(wishlistSchema)
 }
 
 export function closeDb(): void {

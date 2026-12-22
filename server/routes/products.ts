@@ -1,27 +1,62 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
-import { productSearchFilter } from '../lib/search.js'
+import { productSearchFilter, searchCatalog } from '../lib/search.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { catalog, quoteItems } from '../lib/pricing.js'
 import { validateOrderItems } from '../lib/createOrder.js'
 
 const router = Router()
+function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
+  // For a single size the catalogue price belongs to that size, not the parent volume.
+  return `SELECT *, ${stock} > 0 AS has_stock,
+    EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = products.id) AS has_variants,
+    (SELECT json_object('id', v.id, 'name_en', v.name_en, 'name_ar', v.name_ar)
+      FROM product_variants v WHERE v.product_id = products.id
+      GROUP BY v.product_id HAVING count(*) = 1) AS single_variant FROM ${source}`
+}
 
 function sanitizeProduct(p: Record<string, unknown>) {
-  const { wholesale_price: _wholesale, stock: _stock, has_stock, current_price, ...rest } = p
-  return { ...rest, price: current_price, in_stock: has_stock === 1 }
+  const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, has_stock, has_variants, single_variant, current_price, ...rest } = p
+  return { ...rest, price: current_price, in_stock: has_stock === 1, has_variants: has_variants === 1,
+    single_variant: typeof single_variant === 'string' ? JSON.parse(single_variant) : undefined }
 }
 
 router.get('/', async (req, res) => {
-  const { q, category, category_slug, min_price, max_price, sort, limit, offset } = req.query
+  const { q, sku, category, category_slug, min_price, max_price, sort, limit, offset } = req.query
   const db = getDb()
-  let sql = `SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM ${catalog} WHERE 1=1`
-  const params: unknown[] = []
-  let countSql = `SELECT COUNT(*) as total FROM ${catalog} WHERE 1=1`
-  const countParams: unknown[] = []
+  const search = searchCatalog(String(q || ''))
+  let sql = `${publicProducts(search.source, search.stock)} WHERE 1=1`
+  const params: unknown[] = [...search.params]
+  let countSql = `SELECT COUNT(*) as total FROM ${search.source} WHERE 1=1`
+  const countParams: unknown[] = [...search.params]
 
-  if (q) {
-    const filter = await productSearchFilter(String(q))
+  if (sku !== undefined) {
+    if (typeof sku !== 'string' || !sku.trim()) {
+      res.status(400).json({ ok: false, error: 'Invalid SKU' })
+      return
+    }
+    sql += ' AND sku = ?'
+    countSql += ' AND sku = ?'
+    params.push(sku)
+    countParams.push(sku)
+  }
+
+  if (req.query.ids !== undefined) {
+    const values = typeof req.query.ids === 'string' ? req.query.ids.split(',') : []
+    if (!values.length || values.length > 100 || values.some(id => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+      res.status(400).json({ ok: false, error: 'Invalid product IDs' })
+      return
+    }
+    const ids = [...new Set(values.map(Number))]
+    const filter = ` AND id IN (${ids.map(() => '?').join(',')})`
+    sql += filter
+    countSql += filter
+    params.push(...ids)
+    countParams.push(...ids)
+  }
+
+  if (search.term) {
+    const filter = await productSearchFilter(search.term)
     sql += ` AND (${filter.sql})`
     countSql += ` AND (${filter.sql})`
     params.push(...filter.params)
@@ -75,7 +110,7 @@ router.get('/', async (req, res) => {
   }
 
   if (req.query.in_stock === '1') {
-    const filter = ` AND (${EFFECTIVE_STOCK_SQL}) > 0`
+    const filter = ` AND (${search.stock}) > 0`
     sql += filter
     countSql += filter
   }
@@ -115,7 +150,7 @@ router.get('/', async (req, res) => {
 
 router.get('/featured', (_req, res) => {
   const db = getDb()
-  const products = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM ${catalog} WHERE featured = 1`).all()
+  const products = db.prepare(`${publicProducts()} WHERE featured = 1`).all()
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
 })
 
@@ -133,7 +168,7 @@ router.get('/:slug', (req, res) => {
   const db = getDb()
   const param = req.params.slug
   const id = Number(param)
-  const product = db.prepare(`SELECT *, ${EFFECTIVE_STOCK_SQL} > 0 AS has_stock FROM ${catalog} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param)
+  const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param)
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
