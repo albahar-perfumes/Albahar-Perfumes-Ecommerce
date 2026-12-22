@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getCategories, getProduct, getProductVariants, getProducts } from '../lib/api'
@@ -73,7 +73,7 @@ function ProductDetail({ slug }: { slug: string }) {
   }, [slug, attempt])
 
   const viewedId = price != null ? product?.id : undefined
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (viewedId) recordProductView(viewedId)
   }, [viewedId])
 

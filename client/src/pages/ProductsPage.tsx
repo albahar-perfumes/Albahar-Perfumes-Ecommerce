@@ -168,7 +168,7 @@ export function ProductsPage() {
           }}>{i18n.t('Load More')}</button>
         </div>}
       </PageState>}
-      {saved && <RecentlyViewed />}
+      {saved && <RecentlyViewed savedCount={loading ? undefined : Math.min(list.length, displayCount)} />}
     </div>
   </div>
 }

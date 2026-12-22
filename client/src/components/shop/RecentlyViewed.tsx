@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { recentlyViewed } from '../../lib/recentlyViewed'
+import { cancelShopFocus } from '../../lib/shopNavigation'
 import type { ApiResponse, Product } from '../../lib/types'
 import { ProductCard } from '../ProductCard'
+
+const focusPrefix = 'recent:'
 
 async function loadProducts(ids: number[], signal: AbortSignal) {
   // The shared API client attaches the account token. Keep this public lookup anonymous and unordered.
@@ -16,27 +20,47 @@ async function loadProducts(ids: number[], signal: AbortSignal) {
   return ids.flatMap(id => data.find(p => p.id === id) ?? [])
 }
 
-// On Back the last product moves to the front, outside the restored viewport on phones.
-function revealRestoredLink(section: HTMLElement | null) {
-  section?.querySelector('a:focus')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-}
-
-export function RecentlyViewed() {
+export function RecentlyViewed({ savedCount }: { savedCount?: number }) {
   const { i18n } = useLingui()
-  const [products, setProducts] = useState<Product[]>([])
+  const { key } = useLocation()
+  const section = useRef<HTMLElement>(null)
+  const [ids] = useState(recentlyViewed)
+  const [products, setProducts] = useState<Product[]>()
+  const scrolledAway = useRef(false)
   useEffect(() => {
-    const ids = recentlyViewed()
     if (!ids.length) return
     const ac = new AbortController()
-    loadProducts(ids, ac.signal).then(rows => {
+    loadProducts(ids, ac.signal).catch(() => []).then(rows => {
       if (!ac.signal.aborted) setProducts(rows)
-    }).catch(() => { /* A missing row should not interrupt saved products. */ })
+    })
     return () => ac.abort()
-  }, [])
+  }, [ids])
 
-  if (!products.length) return null
-  return <section ref={revealRestoredLink} className="g1-related" aria-labelledby="recently-viewed">
+  // A shopper may already be typing or scrolling by the time the cards arrive.
+  useLayoutEffect(() => {
+    if (!ids.length || (products && savedCount !== undefined)) return
+    const ac = new AbortController()
+    const cancel = (event: Event) => {
+      if (!products) cancelShopFocus(key, focusPrefix)
+      else scrolledAway.current = event.type !== 'focusin' && event.type !== 'click'
+    }
+    for (const event of ['focusin', 'keydown', 'pointerdown', 'wheel', 'click']) {
+      window.addEventListener(event, cancel, { signal: ac.signal, passive: true })
+    }
+    return () => ac.abort()
+  }, [key, ids, products, savedCount])
+
+  // Reordering on Back or replacing the saved grid can move the focused card offscreen.
+  useLayoutEffect(() => {
+    const control = section.current?.querySelector(':focus')
+    if (!control || scrolledAway.current) return
+    const { top, bottom } = control.getBoundingClientRect()
+    if (top < 0 || bottom > window.innerHeight) control.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [products, savedCount])
+
+  if (!products?.length) return null
+  return <section ref={section} className="g1-related" aria-labelledby="recently-viewed">
     <h2 id="recently-viewed">{i18n.t('Recently viewed')}</h2>
-    <div className="g1-product-grid">{products.map(product => <ProductCard key={product.id} product={product} focusPrefix="recent:" />)}</div>
+    <div className="g1-product-grid">{products.map(product => <ProductCard key={product.id} product={product} focusPrefix={focusPrefix} />)}</div>
   </section>
 }

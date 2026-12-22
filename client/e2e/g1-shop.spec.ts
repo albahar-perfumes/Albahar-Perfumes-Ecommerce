@@ -328,6 +328,42 @@ test('recently viewed lists successful visits in browser order, independently of
   await expect(link).toBeFocused()
 })
 
+test('Back keeps recent focus visible when the saved grid finishes loading, without interrupting a new search', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addInitScript(() => {
+    localStorage.setItem('wishlist', '[1,2]')
+    localStorage.setItem('recently-viewed', '[2,1]')
+  })
+  await page.goto('/products?saved=1')
+  const viewed = page.getByRole('region', { name: 'Recently viewed' })
+  const size = viewed.getByRole('link', { name: 'Choose size for Rosewood' })
+  await size.press('Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rosewood')
+  await page.getByRole('button', { name: 'Save Rosewood' }).press('Space')
+  const saved = Promise.withResolvers<void>()
+  await page.route('**/api/products?*', async route => {
+    if (new URL(route.request().url()).searchParams.get('ids') === '2') await saved.promise
+    await route.fallback()
+  })
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter')
+  await expect(size).toBeFocused()
+  saved.resolve()
+  await expect(page.getByRole('heading', { level: 2, name: 'Musk' })).toBeVisible()
+  await expect(size).toBeFocused()
+  await expect(size).toBeInViewport()
+
+  await size.press('Enter')
+  const recent = Promise.withResolvers<void>()
+  await page.route('**/api/products?ids=*', async route => { await recent.promise; await route.fallback() })
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter')
+  const search = page.getByRole('combobox', { name: 'Search...' })
+  await search.press('r')
+  recent.resolve()
+  await expect(size).toBeVisible()
+  await page.keyboard.press('o')
+  await expect(search).toHaveValue('ro')
+})
+
 test('a guest can save a product and retry a failed account merge without losing it', async ({ page }) => {
   await page.goto('/products')
   await page.getByRole('button', { name: 'Save Rosewood', exact: true }).click()
