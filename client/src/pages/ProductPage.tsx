@@ -20,6 +20,8 @@ import { Price } from '../components/Price'
 import { WhatsAppButton } from '../components/WhatsAppButton'
 import { productWhatsAppMessage } from '../lib/productWhatsApp'
 import { ProductGallery } from '../components/shop/ProductGallery'
+import { ProductInformation } from '../components/shop/ProductInformation'
+import { formatKWD } from '../lib/pricing'
 import { Quantity } from '../components/shop/Quantity'
 import { ShopIcon } from '../components/shop/ShopIcon'
 import { metaPixel } from '../lib/metaPixel'
@@ -104,11 +106,16 @@ function ProductDetail({ slug }: { slug: string }) {
     <PageState error={i18n.t('Failed to load product')} />
     <button type="button" className="g1-text-link" onClick={() => { setFailed(false); setAttempt(n => n + 1) }}>{i18n.t('Retry')}</button>
   </div>
-  if (!product || price == null) return <div className="g1-shop g1-detail min-h-screen" role="status" aria-label={i18n.t('Loading...')}>
-    <div className="g1-spread" aria-hidden="true"><div className="g1-piece-skeleton" /></div>
+  if (!product || price == null) return <div className="g1-shop min-h-screen" role="status" aria-label={i18n.t('Loading...')}>
+    <div className="g1-detail" aria-hidden="true">
+      <div className="g1-detail-head" />
+      <div className="g1-spread"><div className="g1-gallery"><div className="g1-gallery-main" /></div></div>
+    </div>
   </div>
 
   const reviewCount = product.review_count ?? 0
+  const offer = selected?.price != null ? selected : product
+  const discount = offer.list_price && offer.list_price > price ? Math.round((1 - price / offer.list_price) * 100) : 0
   const average = reviewCount > 0 ? product.rating_average ?? 0 : 0
   const reviewsLabel = i18n.t('{count, plural, one {# review} other {# reviews}}', { count: reviewCount })
   const size = selected ? (locale === 'ar' ? selected.name_ar : selected.name_en) : product.volume
@@ -161,54 +168,57 @@ function ProductDetail({ slug }: { slug: string }) {
           aggregateRating: average > 0 ? { '@type': 'AggregateRating', ratingValue: average, reviewCount } : undefined,
           brand: { '@type': 'Brand', name: 'Al Bahar Perfumes' }, offers: { '@type': 'Offer', price: price.toFixed(3), priceCurrency: 'KWD',
             availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${siteUrl}${offerUrl}` } }} />
-      <div className="g1-detail-head">
+      <nav className="g1-detail-head" aria-label={i18n.t('Breadcrumb')}>
         {location.state?.shopBack ? <button type="button" aria-label={i18n.t('Back')} onClick={() => navigate(-1)}><ShopIcon name="arrow" /></button>
-          : <Link aria-label={i18n.t('Browse Products')} to={categoryLink}><ShopIcon name="arrow" /></Link>}
-        <Link to={categoryLink}>{categoryName}</Link>
-      </div>
+          : <Link to="/products">{i18n.t('Browse Products')}</Link>}
+        {(category || location.state?.shopBack) && <><span aria-hidden="true">/</span><Link to={categoryLink}>{categoryName}</Link></>}
+        <span aria-hidden="true">/</span><span aria-current="page">{name}</span>
+      </nav>
       <div className="g1-spread">
         <ProductGallery product={product} name={name} />
         <div className="g1-purchase">
-          <h1 className="g1-shop-title">{name}</h1>
-          {(product.origin || product.concentration) && <p className="g1-specs" dir="auto">
-            {[product.origin, product.concentration].filter(Boolean).join(' · ')}
-          </p>}
-          {average > 0 && <div className="g1-rating"><strong>{average.toFixed(1)}</strong><Stars rating={Math.round(average)} size="sm" />
-            <a href="#reviews">{reviewsLabel}</a></div>}
-          {description && description.length <= 180 && <p className="g1-specs" dir="auto">{description}</p>}
-          {variants.length > 0 && <div className="g1-sizes" role="group" aria-label={i18n.t('Size / Quantity')}>
+          <div className="g1-identity">
+            <h1 className="g1-shop-title">{name}</h1>
+            <p className="g1-specs">{[product.concentration, product.origin, !selected && size].filter(Boolean).join(' · ')}</p>
+          </div>
+          {description && description.length <= 180 && <p className="g1-intro" dir="auto">{description}</p>}
+          <div className="g1-rating">
+            {average > 0 && <><ShopIcon name="star" filled /><strong>{average.toFixed(1)}</strong></>}
+            <a href="#reviews">{average > 0 ? reviewsLabel : i18n.t('No ratings yet')}</a>
+          </div>
+          <div className="g1-offer" role="status">
+            <Price item={offer} />
+            {discount > 0 && <span>{i18n.t('Save {percent}%', { percent: discount.toLocaleString(locale) })}</span>}
+          </div>
+          {variants.length > 0 && <fieldset className="g1-sizes" aria-label={i18n.t('Size / Quantity')}>
+            <legend>{i18n.t('Choose size')}</legend>
             {variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id}
               onClick={() => selectSize(v)}>
               <span>{locale === 'ar' ? v.name_ar : v.name_en}</span>
-              <Price item={v} />{v.stock <= 0 && <span>{i18n.t('Sold out')}</span>}
+              <span className="sr-only"><Price item={v} /></span>{v.stock <= 0 && <small>{i18n.t('Sold out')}</small>}
             </button>)}
-          </div>}
-          <div ref={measurePurchaseBar} className="mobile-purchase g1-purchase-bar">
+          </fieldset>}
+          <div className="mobile-purchase g1-purchase-bar">
             <div className="g1-choice">
-              {selected ? <span className="g1-selected-size">
-                {variants.map(v => <bdi key={v.id} className={v.id === selected.id ? undefined : 'invisible'}>
-                  {locale === 'ar' ? v.name_ar : v.name_en}
-                </bdi>)}
-              </span> : size && <bdi>{size}</bdi>}
-              <Quantity label={label} value={count} max={unavailable ? 1 : max} onChange={setQuantity} />
-              <div className="g1-price" role="status"><Price item={selected?.price != null ? selected : product} quantity={count} /></div>
+              <div>{i18n.t('Quantity')}<Quantity label={label} value={count} max={unavailable ? 1 : max} onChange={setQuantity} /></div>
+              <div role="status">{i18n.t('Subtotal')}<bdi dir="ltr">{formatKWD(price * count)}</bdi></div>
             </div>
-            <div className="g1-purchase-actions">
+            <div ref={measurePurchaseBar} className="g1-purchase-actions">
               <button type="button" className="g1-buy" disabled={unavailable} aria-label={`${action}: ${label}`}
                 onClick={() => {
-                  addItem(product, selected, count)
+                  addItem({ ...product, details: undefined }, selected, count)
                   setAdded(true)
                   clearTimeout(addedTimer.current)
                   addedTimer.current = setTimeout(() => setAdded(false), 1600)
                 }}>
-                {action} <ShopIcon name={added ? 'check' : 'bag'} />
+                <ShopIcon name={added ? 'check' : 'bag'} /> {action}
               </button>
               <WhatsAppButton product={{
                 label: soldOut ? i18n.t('Ask about availability') : i18n.t('Order on WhatsApp'),
                 message: productWhatsAppMessage({ label, price, quantity: count, url, soldOut }),
               }} />
             </div>
-            {selected && <p className="g1-limit" role="status">{limitNotice}</p>}
+            {limitNotice && <p className="g1-limit" role="status">{limitNotice}</p>}
             <span className="sr-only" role="status">{added && i18n.t('Added to cart')}</span>
           </div>
           <div className="g1-detail-actions">
@@ -219,9 +229,7 @@ function ProductDetail({ slug }: { slug: string }) {
           <span role="status">{shareNotice}</span>
         </div>
       </div>
-      {description && description.length > 180 && <details className="g1-description" open>
-        <summary>{i18n.t('Description')}</summary><p dir="auto">{description}</p>
-      </details>}
+      <ProductInformation details={product.details} name={name} description={description && description.length > 180 ? description : undefined} />
       <div className="g1-payments">
         <div><p>{i18n.t('Accepted Payments')}</p><PaymentBadges /></div>
         <picture><source srcSet="/imgs/trust-badges.webp" type="image/webp" />

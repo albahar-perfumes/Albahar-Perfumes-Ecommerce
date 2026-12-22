@@ -12,9 +12,10 @@ import { PageState } from '../../components/PageState'
 import { Input, Textarea } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import type { Product, Category, AdminVariant } from '../../lib/types'
+import type { Product, ProductDetails, Category, AdminVariant } from '../../lib/types'
+import { ProductFields, PhotoFields } from './ProductFields'
 
-const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '' }
+const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '', details: {} as ProductDetails }
 
 const EMPTY_VARIANT = { name_en: '', name_ar: '', sku: '', price: '', wholesale_price: '', stock: '0' }
 const EDITABLE_FIELDS = Object.keys(EMPTY_FORM) as (keyof typeof EMPTY_FORM)[]
@@ -44,6 +45,7 @@ export function AdminProducts() {
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
   const editor = useRef<AbortController | null>(null)
+  const originalProduct = useRef<Product>(undefined)
   useEffect(() => () => editor.current?.abort(), [])
   const [uploading, setUploading] = useState(false)
   const [uploadingEdit, setUploadingEdit] = useState(false)
@@ -53,6 +55,8 @@ export function AdminProducts() {
   const [loadedRevision, setLoadedRevision] = useState(writes.revision)
   const [creating, setCreating] = useState(false)
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
+  const createFiles = parseImages(form.images)
+  const uploadedCount = uploadedFiles.filter(file => createFiles.includes(file)).length
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [showMoreEdit, setShowMoreEdit] = useState(false)
   const [variants, setVariants] = useState<AdminVariant[]>([])
@@ -101,6 +105,7 @@ export function AdminProducts() {
     if (product && rowBusy(product.id)) return
     editor.current?.abort()
     editor.current = product ? new AbortController() : null
+    originalProduct.current = product
     setError('')
     setEditId(product?.id ?? null)
     const draft: Partial<Product> = { ...product }
@@ -208,8 +213,9 @@ export function AdminProducts() {
     if (editId == null || !signal || signal.aborted || saveBlocked) return
     if (invalidAmounts(editData.price, editData.stock, editData.wholesale_price)) return setError(i18n.t('Enter non-negative prices and whole stock quantities.'))
     setError('')
-    const original = products.find(p => p.id === editId)
-    if (!original) return
+    // A search refresh replaces the list and its details objects while the draft stays open.
+    const original = originalProduct.current
+    if (!original || original.id !== editId) return
     const changes = Object.fromEntries(EDITABLE_FIELDS
       .filter(key => editData[key] !== undefined && editData[key] !== original[key])
       .map(key => [key, editData[key]]))
@@ -245,6 +251,7 @@ export function AdminProducts() {
       name_en: form.name_en,
       description_ar: form.description_ar,
       description_en: form.description_en,
+      details: form.details,
       price: Number(form.price),
       stock: Number(form.stock),
       featured: form.featured ? 1 : 0,
@@ -253,8 +260,7 @@ export function AdminProducts() {
     if (form.tags) body.tags = form.tags
     if (form.concentration) body.concentration = form.concentration
     if (form.volume) body.volume = form.volume
-    const images = [...parseImages(form.images), ...uploadedFiles]
-    if (images.length) body.images = images
+    if (createFiles.length) body.images = createFiles
     if (form.wholesale_price) body.wholesale_price = Number(form.wholesale_price)
     if (form.meta_title_ar) body.meta_title_ar = form.meta_title_ar
     if (form.meta_title_en) body.meta_title_en = form.meta_title_en
@@ -283,6 +289,7 @@ export function AdminProducts() {
     setUploading(true)
     try {
       const names = await uploadImages(files)
+      setForm(current => ({ ...current, images: [...parseImages(current.images), ...names].join(', ') }))
       setUploadedFiles(current => [...current, ...names])
     } catch (e) {
       setError(e instanceof Error ? e.message : (i18n.t('Upload failed')))
@@ -325,13 +332,16 @@ export function AdminProducts() {
                 {uploading ? (i18n.t('Uploading...')) : (i18n.t('Upload Images'))}
               </button>
               <input ref={createImages} type="file" disabled={uploading} multiple accept="image/*" hidden onChange={(e) => { void handleUpload(e.target.files); e.target.value = '' }} />
-              {uploadedFiles.length > 0 && <span className="text-xs text-success">{uploadedFiles.length} {i18n.t('uploaded')}</span>}
+              {uploadedCount > 0 && <span className="text-xs text-success">{uploadedCount} {i18n.t('uploaded')}</span>}
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} />
               {i18n.t('Featured')}
             </label>
           </div>
+          <PhotoFields files={createFiles} details={form.details} onChange={details => setForm({ ...form, details })}
+            onFiles={files => setForm({ ...form, images: files.join(', ') })} />
+          <ProductFields details={form.details} onChange={details => setForm({ ...form, details })} />
           <details className="text-sm">
             <summary className="text-primary cursor-pointer py-1">{i18n.t('SEO Fields (optional)')}</summary>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2 pt-2 border-t border-neutral-subtle">
@@ -350,7 +360,7 @@ export function AdminProducts() {
       </div>
 
       <PageState loading={loading} error={loadError} empty={!loading && !loadError && products.length === 0} emptyMessage={i18n.t('No products found')}>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto @container">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-neutral-border text-start">
@@ -407,23 +417,10 @@ export function AdminProducts() {
                       <tr className="border-b border-neutral-subtle">
                         <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Images')}</label>
-                          <div className="flex flex-wrap gap-3 mb-3">
-                            {parseImages(editData.images).map((img: string, i: number) => (
-                              <div key={i} className="relative group w-24 h-24 rounded-lg overflow-hidden bg-surface border border-border">
-                                <img src={`/imgs/${img}`} alt="" className="w-full h-full object-cover" width="96" height="96" />
-                                <button
-                                  type="button"
-                                  disabled={savingEdit}
-                                  aria-label={`${i18n.t('Remove')} ${img}`}
-                                  onClick={() => {
-                                    const imgs = parseImages(editData.images)
-                                    imgs.splice(i, 1)
-                                    setEditData({ ...editData, images: JSON.stringify(imgs) })
-                                  }}
-                                  className="absolute top-1 ltr:right-1 rtl:left-1 bg-danger text-white rounded-full w-6 h-6 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100"
-                                >✕</button>
-                              </div>
-                            ))}
+                          <fieldset disabled={savingEdit} className="sticky start-2 min-w-0 w-[calc(100cqi-1rem)] mb-3">
+                            <PhotoFields files={parseImages(editData.images)} details={editData.details}
+                              onChange={details => setEditData({ ...editData, details })}
+                              onFiles={files => setEditData({ ...editData, images: JSON.stringify(files) })} />
                             <button type="button" aria-label={i18n.t('Upload Images')} disabled={savingEdit || uploadingEdit}
                               onClick={() => editImages.current?.click()}
                               className="w-24 h-24 rounded-lg border-2 border-dashed border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors">
@@ -454,7 +451,10 @@ export function AdminProducts() {
                                   }
                                 }}
                               />
-                          </div>
+                          </fieldset>
+                          <fieldset disabled={savingEdit} className="sticky start-2 min-w-0 w-[calc(100cqi-1rem)] border-t border-border pt-4">
+                            <ProductFields details={editData.details} onChange={details => setEditData({ ...editData, details })} />
+                          </fieldset>
                         </td>
                       </tr>
                       <tr className="border-b border-neutral-subtle">

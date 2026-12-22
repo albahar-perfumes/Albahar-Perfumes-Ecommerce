@@ -457,6 +457,25 @@ test.describe('product editor', () => {
     await expect(page.getByText('1 uploaded')).toBeVisible()
   })
 
+  test('reordering photos keeps both translations and saves the edited notes with the product', async ({ page }) => {
+    await page.route('**/api/admin/upload', route => route.fulfill({ json: { ok: true, data: ['box.webp', 'cap.webp'] } }))
+    await page.route('**/api/admin/products/1', route => route.fulfill({ json: { ok: true, data: {} } }))
+    await page.getByRole('button', { name: 'Show more' }).click()
+    await page.locator('tbody input[type=file]').setInputFiles(['box.jpg', 'cap.jpg'].map(name => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from('fixture') })))
+    const field = (name: string) => page.getByRole('textbox', { name, exact: true })
+    await field('Alt text for photo 2 (EN)').fill('Gold cap')
+    await field('Alt text for photo 2 (AR)').fill('غطاء ذهبي')
+    await page.getByRole('button', { name: 'Move photo 2 up' }).press('Enter')
+    await expect(page.getByRole('button', { name: 'Move photo 1 down' })).toBeFocused()
+    await expect(field('Alt text for photo 1 (AR)')).toHaveValue('غطاء ذهبي')
+    await field('Heart (EN)').fill('Rose')
+    const saved = page.waitForRequest('**/api/admin/products/1')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    expect((await saved).postDataJSON()).toEqual({ images: '["cap.webp","box.webp"]', details: {
+      heart: { en: 'Rose' }, alt: { 'cap.webp': { en: 'Gold cap', ar: 'غطاء ذهبي' } },
+    } })
+  })
+
   test('saving a size alone does not write computed stock to the product', async ({ page }) => {
     const size = { product_id: 1, id: 10, name_en: 'Small', sku: 'S', stock: 3, price: 4 }
     const writes: unknown[] = []

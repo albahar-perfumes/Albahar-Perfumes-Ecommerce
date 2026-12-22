@@ -653,6 +653,13 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
           FROM reviews WHERE approved = 1 GROUP BY product_id`)
     },
   },
+  {
+    name: '2026-12-22-product-details',
+    run(db) {
+      db.exec(`ALTER TABLE products ADD COLUMN details TEXT NOT NULL DEFAULT '{}'`)
+      seedSettings(db)
+    },
+  },
 ]
 
 export function initializeDb(): void {

@@ -16,12 +16,13 @@ export interface StoreSettings {
   returnDays: number
   homepageVideoEnabled: boolean
   deliveryEstimate: Localized
+  shipping: Localized
+  returns: Localized
   announcement: Localized & { enabled: boolean; link: string }
 }
 
-export type SettingsPatch = Partial<Omit<StoreSettings, 'announcement' | 'deliveryEstimate'>> & {
-  announcement?: Partial<StoreSettings['announcement']>
-  deliveryEstimate?: Partial<Localized>
+export type SettingsPatch = {
+  [Key in keyof StoreSettings]?: StoreSettings[Key] extends Localized ? Partial<StoreSettings[Key]> : StoreSettings[Key]
 }
 
 const SettingsContext = createContext<{

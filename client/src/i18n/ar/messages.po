@@ -4671,6 +4671,141 @@ msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
 
 #. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Shipping"
+msgstr "الشحن"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Returns and exchanges"
+msgstr "الإرجاع والاستبدال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "{field} (AR)"
+msgstr "{field} بالعربية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "{field} (EN)"
+msgstr "{field} بالإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Fragrance notes"
+msgstr "النوتات العطرية"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Top"
+msgstr "الافتتاحية"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Heart"
+msgstr "القلب"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Base"
+msgstr "القاعدة"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Ingredients"
+msgstr "المكوّنات"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "How to use"
+msgstr "طريقة الاستخدام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Product FAQ"
+msgstr "الأسئلة الشائعة عن المنتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Add question"
+msgstr "إضافة سؤال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Question {number}"
+msgstr "السؤال {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Answer {number}"
+msgstr "الجواب {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Remove question {number}"
+msgstr "حذف السؤال {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Alt text for photo {number}"
+msgstr "النص البديل للصورة {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Move photo {number} up"
+msgstr "نقل الصورة {number} للأعلى"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Move photo {number} down"
+msgstr "نقل الصورة {number} للأسفل"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+msgid "Product details"
+msgstr "تفاصيل العطر"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+msgid "Questions about {name}"
+msgstr "أسئلة عن {name}"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductGallery.tsx
+msgid "Enlarge photo"
+msgstr "تكبير الصورة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Save {percent}%"
+msgstr "خصم {percent}٪"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Quantity"
+msgstr "الكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Breadcrumb"
+msgstr "مسار التصفح"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "No ratings yet"
+msgstr "لا توجد تقييمات بعد"
+
+#. js-lingui-explicit-id
 #: src/components/shop/ProductGallery.tsx
 msgid "Product photo {number}"
 msgstr "صورة المنتج {number}"

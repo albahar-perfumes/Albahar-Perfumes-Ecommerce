@@ -490,3 +490,34 @@ test('an unavailable size remains unavailable through a direct link and changing
   await page.getByRole('button', { name: /15 ml.*5\.500/ }).click()
   await expect(page.getByRole('button', { name: /Add to Cart.*15 ml/ })).toBeEnabled()
 })
+
+test('product details follow the language and the visible photo after filtering the gallery', async ({ page }) => {
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    shipping: { en: 'Local delivery', ar: 'توصيل محلي' }, returns: { en: 'Bring the receipt' },
+  } } }))
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: {
+    ...rosewood, images: '["product-discovery-set-2.jpg","product-joy-perfume-1.jpg"]',
+    details: {
+      top: { en: 'Lime', ar: 'ليمون' }, ingredients: { en: 'Rose water', ar: 'ماء الورد' },
+      faq: [{ question: { en: 'When?' }, answer: { en: 'At night' } }],
+      alt: { 'product-joy-perfume-1.jpg': { en: 'Bottle in sunlight', ar: 'زجاجة في الشمس' } },
+    },
+  } } }))
+  await page.goto('/products/rosewood')
+  await expect(page.getByText('At night')).toBeVisible()
+  await expect(page.getByText('Rose water')).toBeVisible()
+  await page.getByText('Returns and exchanges', { exact: true }).click()
+  await expect(page.getByText('Bring the receipt')).toBeVisible()
+  const zoom = page.getByRole('button', { name: /Enlarge photo/ })
+  await zoom.press('Enter')
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'Bottle in sunlight' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(zoom).toBeFocused()
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.getByRole('img', { name: 'زجاجة في الشمس' })).toHaveAttribute('src', '/g1/sun-joy.webp')
+  await expect(page.getByText('ليمون')).toBeVisible()
+  await page.getByText('الشحن', { exact: true }).click()
+  await expect(page.getByText('توصيل محلي')).toBeVisible()
+  await expect(page.getByText('At night')).toHaveCount(0)
+  await expect(page.getByText('الإرجاع والاستبدال')).toHaveCount(0)
+})
