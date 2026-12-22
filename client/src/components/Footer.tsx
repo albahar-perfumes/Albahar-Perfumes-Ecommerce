@@ -16,23 +16,23 @@ interface FooterProps {
 }
 
 type DepartmentLinksProps = { departments: ShopDepartments; allProducts: string }
-type FooterPosition = { atBottom: boolean; active: Element | null; visible: boolean }
+type FooterPosition = { active: Element | null; visible: boolean }
 
 // Read the scroll position just before inserting the links. The shopper may have left the footer.
 class DepartmentLinks extends Component<DepartmentLinksProps, unknown, FooterPosition> {
   getSnapshotBeforeUpdate(previous: DepartmentLinksProps): FooterPosition | null {
     if (this.props.departments.length <= previous.departments.length || window.scrollY <= 0) return null
-    const atBottom = document.documentElement.scrollHeight - window.innerHeight - window.scrollY <= 1
+    if (document.documentElement.scrollHeight - window.innerHeight - window.scrollY > 1) return null
     const active = document.activeElement
     const box = active?.closest('footer') && active.getBoundingClientRect()
     const visible = !!box && box.top >= 0 && box.bottom <= window.innerHeight
-    return atBottom || visible ? { atBottom, active, visible } : null
+    return { active, visible }
   }
 
   componentDidUpdate(_previous: DepartmentLinksProps, _state: unknown, position?: FooterPosition) {
     // A fragment target can receive focus in the same update as the new links.
     if (!position || position.active !== document.activeElement) return
-    if (position.atBottom) window.scrollTo(0, document.documentElement.scrollHeight)
+    window.scrollTo(0, document.documentElement.scrollHeight)
     if (position.visible) position.active?.scrollIntoView({ block: 'nearest' })
   }
 

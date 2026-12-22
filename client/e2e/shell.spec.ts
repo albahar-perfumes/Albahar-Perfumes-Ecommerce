@@ -194,7 +194,7 @@ test('footer search returns keyboard focus to its trigger and keeps the shopper 
   await expect(store.menu).toBeFocused()
 })
 
-test('late departments keep footer search and the last links in view after Escape', async ({ page }) => {
+async function openFooterSearchBeforeDepartments(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 })
   const store = new Storefront(page)
   const departments = Array.from({ length: 30 }, (_, id) => ({
@@ -209,19 +209,21 @@ test('late departments keep footer search and the last links in view after Escap
   const footer = page.getByRole('contentinfo')
   const search = footer.getByRole('button', { name: 'Find a fragrance' })
   const last = footer.getByRole('link', { name: 'Back to top' })
-  try {
-    await page.goto('/')
-    await expect(page.locator('.home-shelf')).toHaveAttribute('aria-busy', 'false')
-    await expect(page.locator('.home-more .animate-pulse')).toHaveCount(0)
-    await page.evaluate(() => document.fonts.ready)
-    await page.keyboard.press('End')
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThanOrEqual(1)
-    await expect(last).toBeInViewport({ ratio: 1 })
-    await search.press('Enter')
-    await expect(store.query).toBeFocused()
-  } finally {
-    release()
-  }
+  await page.goto('/')
+  await expect(page.locator('.home-shelf')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('.home-more .animate-pulse')).toHaveCount(0)
+  await page.evaluate(() => document.fonts.ready)
+  await page.keyboard.press('End')
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThanOrEqual(1)
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await search.press('Enter')
+  await expect(store.query).toBeFocused()
+  return { store, footer, search, last, release }
+}
+
+test('late departments keep footer search and the last links in view after Escape', async ({ page }) => {
+  const { store, search, last, release } = await openFooterSearchBeforeDepartments(page)
+  release()
   await expect(store.drawer.getByRole('link', { name: 'Oils 29' })).toBeVisible()
   await store.query.press('Escape')
   await expect(search).toBeFocused()
@@ -231,6 +233,21 @@ test('late departments keep footer search and the last links in view after Escap
   expect(box.y).toBeGreaterThanOrEqual(0)
   expect(box.y + box.height).toBeLessThanOrEqual(844)
   await expect(last).toBeInViewport({ ratio: 1 })
+})
+
+test('late departments respect scrolling away after closing footer search', async ({ page }) => {
+  const { store, footer, search, release } = await openFooterSearchBeforeDepartments(page)
+  await store.query.press('Escape')
+  await expect(search).toBeFocused()
+  const position = await page.evaluate(() => {
+    window.scrollBy(0, -180)
+    return window.scrollY
+  })
+  await expect(search).toBeInViewport()
+  release()
+  await expect(footer.getByRole('link', { name: 'Oils 29' })).toBeVisible()
+  await expect(search).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(position)
 })
 
 for (const language of ['en', 'ar']) {
