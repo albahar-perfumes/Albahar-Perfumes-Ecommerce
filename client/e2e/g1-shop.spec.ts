@@ -347,6 +347,7 @@ test('Back keeps recent focus visible when the saved grid finishes loading, with
   })
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter')
   await expect(size).toBeFocused()
+  await page.keyboard.press('Shift')
   saved.resolve()
   await expect(page.getByRole('heading', { level: 2, name: 'Musk' })).toBeVisible()
   await expect(size).toBeFocused()

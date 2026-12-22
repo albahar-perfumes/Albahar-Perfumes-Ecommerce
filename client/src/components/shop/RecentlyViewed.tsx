@@ -7,6 +7,7 @@ import type { ApiResponse, Product } from '../../lib/types'
 import { ProductCard } from '../ProductCard'
 
 const focusPrefix = 'recent:'
+const scrollKeys = new Set([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'])
 
 async function loadProducts(ids: number[], signal: AbortSignal) {
   // The shared API client attaches the account token. Keep this public lookup anonymous and unordered.
@@ -41,10 +42,12 @@ export function RecentlyViewed({ savedCount }: { savedCount?: number }) {
     if (!ids.length || (products && savedCount !== undefined)) return
     const ac = new AbortController()
     const cancel = (event: Event) => {
+      if (event instanceof KeyboardEvent && (event.defaultPrevented || !scrollKeys.has(event.key) ||
+        (event.key === ' ' && event.target instanceof HTMLButtonElement))) return
       if (!products) cancelShopFocus(key, focusPrefix)
       else scrolledAway.current = event.type !== 'focusin' && event.type !== 'click'
     }
-    for (const event of ['focusin', 'keydown', 'pointerdown', 'wheel', 'click']) {
+    for (const event of ['focusin', 'keydown', 'pointerdown', 'wheel', 'touchmove', 'click']) {
       window.addEventListener(event, cancel, { signal: ac.signal, passive: true })
     }
     return () => ac.abort()
@@ -52,8 +55,12 @@ export function RecentlyViewed({ savedCount }: { savedCount?: number }) {
 
   // Reordering on Back or replacing the saved grid can move the focused card offscreen.
   useLayoutEffect(() => {
+    if (scrolledAway.current) {
+      scrolledAway.current = false
+      return
+    }
     const control = section.current?.querySelector(':focus')
-    if (!control || scrolledAway.current) return
+    if (!control) return
     const { top, bottom } = control.getBoundingClientRect()
     if (top < 0 || bottom > window.innerHeight) control.scrollIntoView({ block: 'center', behavior: 'instant' })
   }, [products, savedCount])
