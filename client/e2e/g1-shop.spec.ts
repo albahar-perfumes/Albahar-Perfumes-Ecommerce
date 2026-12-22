@@ -146,7 +146,19 @@ test('keyboard review submission keeps focus for a retry and moves it to the res
   await requests[2].fulfill({ status: 409, json: { ok: false } })
   const notice = page.getByText('You already reviewed this product')
   await expect(notice).toBeFocused()
+  await page.keyboard.press('Enter')
+  // End can still be scrolling when the response replaces the button.
+  await page.evaluate(() => new Promise<void>(resolve => {
+    let timer: number
+    function onScroll() {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => { window.removeEventListener('scroll', onScroll); resolve() }, 150)
+    }
+    window.addEventListener('scroll', onScroll)
+    onScroll()
+  }))
   await expect(notice).toBeInViewport({ ratio: 1 })
+  expect(requests).toHaveLength(3)
 })
 
 test('a successful review leaves focus alone after the shopper leaves the form', async ({ page }) => {

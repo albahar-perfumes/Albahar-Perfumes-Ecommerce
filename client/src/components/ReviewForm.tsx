@@ -11,13 +11,15 @@ interface ReviewFormProps {
   productName: string
 }
 
+const scrollKeys = new Set([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'])
+
 function revealFocusedControl(control: HTMLElement, keyboardScroll: boolean, region = control) {
   const reveal = () => {
     if (document.activeElement === control) region.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }
   reveal()
   if (!keyboardScroll) return
-  // A keyboard scroll can outlast the form's own scroll. Stop correcting on new input.
+  // A keyboard scroll can outlast the form's own scroll. Let a new scroll take precedence.
   const ac = new AbortController()
   let timer: number
   const cancel = () => { clearTimeout(timer); ac.abort() }
@@ -28,7 +30,11 @@ function revealFocusedControl(control: HTMLElement, keyboardScroll: boolean, reg
   const options = { signal: ac.signal, once: true }
   afterScroll()
   document.addEventListener('scroll', afterScroll, { signal: ac.signal })
-  for (const event of ['keydown', 'pointerdown', 'wheel']) document.addEventListener(event, cancel, options)
+  document.addEventListener('keydown', event => {
+    if (!event.defaultPrevented && scrollKeys.has(event.key) && !(event.key === ' ' && control instanceof HTMLButtonElement)) cancel()
+  }, { signal: ac.signal })
+  document.addEventListener('pointerdown', cancel, options)
+  document.addEventListener('wheel', cancel, options)
   control.addEventListener('blur', cancel, options)
   return cancel
 }
@@ -131,7 +137,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   return (
     <div className="bg-surface rounded-lg p-4 sm:p-6"
       onKeyDown={event => {
-        if (!event.defaultPrevented && [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key)) keyboardScroll.current = true
+        if (submitting && !event.defaultPrevented && scrollKeys.has(event.key)) keyboardScroll.current = true
       }}
       onFocus={() => { focusWithin.current = true }} onBlur={() => { focusWithin.current = false }}>
       <h3 className="font-semibold text-base sm:text-lg mb-3">
