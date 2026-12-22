@@ -1476,6 +1476,11 @@ msgid "Saved products"
 msgstr "Saved products"
 
 #. js-lingui-explicit-id
+#: src/components/shop/RecentlyViewed.tsx
+msgid "Recently viewed"
+msgstr "Recently viewed"
+
+#. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 msgstr "Shop premium perfumes, oud, incense, and musk oils in Kuwait"

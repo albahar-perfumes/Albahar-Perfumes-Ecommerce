@@ -1476,6 +1476,11 @@ msgid "Saved products"
 msgstr "المفضلة"
 
 #. js-lingui-explicit-id
+#: src/components/shop/RecentlyViewed.tsx
+msgid "Recently viewed"
+msgstr "شاهدت مؤخراً"
+
+#. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "Shop premium perfumes, oud, incense, and musk oils in Kuwait"
 msgstr "تسوق أفضل العطور والعود والبخور وزيوت المسك في الكويت"
