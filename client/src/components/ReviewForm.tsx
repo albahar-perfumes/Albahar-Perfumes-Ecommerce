@@ -11,6 +11,21 @@ interface ReviewFormProps {
   productName: string
 }
 
+function revealFocusedControl(control: HTMLElement) {
+  const reveal = () => {
+    if (document.activeElement === control) control.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }
+  reveal()
+  // A keyboard scroll can outlast the form's own scroll. Stop correcting on new input.
+  const ac = new AbortController()
+  const cancel = () => ac.abort()
+  const options = { signal: ac.signal, once: true }
+  document.addEventListener('scrollend', reveal, { signal: ac.signal })
+  for (const event of ['keydown', 'pointerdown', 'wheel']) document.addEventListener(event, cancel, options)
+  control.addEventListener('blur', cancel, options)
+  return cancel
+}
+
 function Stars({ rating, interactive, onChange, size = 'md' }: {
   rating: number
   interactive?: boolean
@@ -34,6 +49,7 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
             onMouseLeave={() => interactive && setHover(0)}
             onClick={(e) => { e.stopPropagation(); if (interactive && onChange) onChange(star) }}
             aria-label={i18n.t('{count} out of 5 stars', { count: star })}
+            aria-pressed={onChange ? rating === star : undefined}
             tabIndex={interactive ? 0 : -1}
           >
             <svg viewBox="0 0 24 24" fill={filled ? '#f59e0b' : 'none'} stroke={filled ? '#f59e0b' : '#d1d5db'} strokeWidth="1.5" className="w-full h-full">
@@ -59,15 +75,20 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   const busy = submitting || status === undefined
   const result = submission && !('draft' in submission) ? submission.state : status
   const focusWithin = useRef(false)
-  const pressedWhileBusy = useRef(false)
+  const pointerReady = useRef(false)
+  const spaceReady = useRef(false)
+  const submit = useRef<HTMLButtonElement>(null)
   const notice = useRef<HTMLParagraphElement>(null)
 
   useLayoutEffect(() => {
-    if (result && focusWithin.current) {
-      notice.current?.focus()
+    if (result && focusWithin.current && notice.current) {
       focusWithin.current = false
+      notice.current.focus({ preventScroll: true })
+      return revealFocusedControl(notice.current)
+    } else if (submission?.state === 'failed' && submit.current && submit.current === document.activeElement) {
+      return revealFocusedControl(submit.current)
     }
-  }, [result])
+  }, [result, submission])
 
   useEffect(() => {
     if (!userId || token !== getTokenFromStorage()) return
@@ -93,7 +114,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
 
   if (status === undefined && !submission) return <div role="status" aria-label={i18n.t('Loading...')} className="h-16 bg-surface" />
   if (result) {
-    return <p role="status" ref={notice} tabIndex={-1} className="scroll-mt-4 bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
+    return <p role="status" ref={notice} tabIndex={-1} className="scroll-my-4 bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
       {result === 'submitted' ? i18n.t('We received your review. It will appear once approved.')
         : result === 'pending' ? i18n.t('Pending approval') : i18n.t('You already reviewed this product')}
     </p>
@@ -109,12 +130,13 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
 
       <div className="mb-4 [&_button:disabled]:min-h-11 [&_button:disabled]:w-11">
         <label className="block text-sm font-medium mb-2">{i18n.t('Your Rating')}</label>
-        <Stars rating={rating} interactive={!submitting} onChange={setRating} size="lg" />
+        <Stars key={submitting ? 'sending' : 'editing'} rating={rating} interactive={!submitting} onChange={setRating} size="lg" />
       </div>
 
       <div className="mb-4">
-        <label className="block text-sm font-medium mb-2">{i18n.t('Your Review (optional)')}</label>
+        <label htmlFor="product-review-comment" className="block text-sm font-medium mb-2">{i18n.t('Your Review (optional)')}</label>
         <Textarea
+          id="product-review-comment"
           rows={3}
           maxLength={1000}
           readOnly={submitting}
@@ -129,19 +151,25 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
       {submission?.state === 'failed' && <p role="alert" className="text-sm text-red-600 mb-3">{i18n.t('Failed to submit review')}</p>}
 
       <Button
-        onPointerDown={() => { pressedWhileBusy.current = busy }}
+        ref={submit}
+        onPointerDown={() => { pointerReady.current = !busy }}
         onClick={event => {
-          if (busy || (event.detail && pressedWhileBusy.current) || token !== getTokenFromStorage()) return
+          if (busy || (event.detail && !pointerReady.current) || token !== getTokenFromStorage()) return
+          // An overlapping press must not become a retry when released after an error.
+          pointerReady.current = spaceReady.current = false
           void submitReview(key, productId, { rating, comment })
         }}
         onKeyDown={event => {
-          // Don't turn a held key or a delayed Space release into a retry.
+          if (!event.repeat && event.key === ' ') spaceReady.current = !busy
           if ((busy || event.repeat) && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+        }}
+        onKeyUp={event => {
+          if (event.key === ' ' && !spaceReady.current) event.preventDefault()
         }}
         disabled={rating === 0}
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
-        className="w-full sm:w-auto"
+        className="w-full sm:w-auto scroll-my-2"
       >
         {submitting ? i18n.t('Submitting...') : i18n.t('Submit Review')}
       </Button>
