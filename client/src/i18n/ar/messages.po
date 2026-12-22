@@ -1416,11 +1416,6 @@ msgstr "{count, plural, one {تقييم واحد} two {تقييمان} few {# ت
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Size / Quantity"
-msgstr "الحجم / الكمية"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
 msgid "Sold out"
 msgstr "نفذ"
 
@@ -4669,6 +4664,11 @@ msgstr "تم فتح واتساب. يرجى إرسال الرسالة لإكما�
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "لماذا تختار {brand}؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Someone edited the product details or photos. Copy your changes, then reload the page before editing again."
+msgstr "عدّل شخص آخر تفاصيل المنتج أو صوره. انسخ تغييراتك ثم أعد تحميل الصفحة قبل التعديل مجدداً."
 
 #. js-lingui-explicit-id
 #: src/components/shop/ProductInformation.tsx

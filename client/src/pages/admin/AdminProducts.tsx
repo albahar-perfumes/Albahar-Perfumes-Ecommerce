@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, Fragment } from 'react'
 import { getAdminProductsWithTotal, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages, getAdminProductVariants, createAdminVariant, updateAdminVariant, deleteAdminVariant } from '../../lib/api'
 import { formatKWD } from '../../lib/pricing'
+import { HttpError } from '../../lib/api/core'
 import { parseImages } from '../../lib/parseImages'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -220,6 +221,7 @@ export function AdminProducts() {
       .filter(key => editData[key] !== undefined && editData[key] !== original[key])
       .map(key => [key, editData[key]]))
     if (!Object.keys(changes).length) { changeEditor(); return }
+    if ('details' in changes || 'images' in changes) changes.details_version = original.details_version
     writes.start(editId, 'product')
     try {
       const saved = await updateAdminProduct(editId, changes)
@@ -227,7 +229,10 @@ export function AdminProducts() {
       setProducts(current => current.map(p => p.id === editId ? { ...p, ...saved } : p))
       changeEditor()
     } catch (e) {
-      if (!signal.aborted) setError(e instanceof Error ? e.message : i18n.t('Update failed'))
+      if (signal.aborted) return
+      if (e instanceof HttpError && e.status === 409 && e.message === 'Product details changed') {
+        setError(i18n.t('Someone edited the product details or photos. Copy your changes, then reload the page before editing again.'))
+      } else setError(e instanceof Error ? e.message : i18n.t('Update failed'))
     } finally {
       writes.finish(editId, signal.aborted)
     }

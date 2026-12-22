@@ -57,6 +57,7 @@ export interface Product {
   single_variant?: Pick<Variant, 'id' | 'name_ar' | 'name_en'>
   images: string | null
   details?: ProductDetails
+  details_version?: number
   slug: string
   featured: number
   origin: string | null

@@ -521,3 +521,21 @@ test('product details follow the language and the visible photo after filtering 
   await expect(page.getByText('At night')).toHaveCount(0)
   await expect(page.getByText('الإرجاع والاستبدال')).toHaveCount(0)
 })
+
+test('a late category keeps the gallery in place on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: {
+    ...rosewood, name_en: 'Midnight Cedar Eau de Parfum', images: '["product-joy-perfume-1.jpg"]',
+  } } }))
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/categories', async route => { await held; await route.fallback() })
+  await page.goto('/products/rosewood')
+  const gallery = page.getByRole('button', { name: /Enlarge photo/ })
+  await expect(gallery).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const before = await gallery.boundingBox()
+  release()
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Oils' })).toBeVisible()
+  expect((await gallery.boundingBox())?.y).toBe(before?.y)
+})

@@ -24,6 +24,7 @@ type FieldsProps = { details?: ProductDetails; onChange: (details: ProductDetail
 export function ProductFields({ details = {}, onChange }: FieldsProps) {
   const { i18n } = useLingui()
   const faq = details.faq ?? []
+  const addingQuestion = useRef(false)
   const fields = { top: i18n.t('Top'), heart: i18n.t('Heart'), base: i18n.t('Base'),
     ingredients: i18n.t('Ingredients'), usage: i18n.t('How to use') }
   return <div className="space-y-3">
@@ -32,7 +33,12 @@ export function ProductFields({ details = {}, onChange }: FieldsProps) {
       value={details[key]} onChange={value => onChange({ ...details, [key]: value })}
       rows={key === 'ingredients' || key === 'usage' ? 3 : 1} />)}
     <h3 className="font-semibold pt-3">{i18n.t('Product FAQ')}</h3>
-    {faq.map((item, i) => <div key={i} className="space-y-2 border-b border-border">
+    {faq.map((item, i) => <div key={i} className="space-y-2 border-b border-border" ref={row => {
+      if (row && addingQuestion.current && i === faq.length - 1) {
+        row.querySelector('textarea')?.focus()
+        addingQuestion.current = false
+      }
+    }}>
       {(['question', 'answer'] as const).map(key => <TextPair key={key} value={item[key]}
         label={key === 'question' ? i18n.t('Question {number}', { number: i + 1 }) : i18n.t('Answer {number}', { number: i + 1 })}
         onChange={value => onChange({ ...details, faq: faq.map((entry, j) => j === i ? { ...item, [key]: value } : entry) })} />)}
@@ -41,7 +47,10 @@ export function ProductFields({ details = {}, onChange }: FieldsProps) {
       </Button>
     </div>)}
     <Button type="button" variant="outline" disabled={faq.length >= 20}
-      onClick={() => onChange({ ...details, faq: [...faq, { question: {}, answer: {} }] })}>{i18n.t('Add question')}</Button>
+      onClick={() => {
+        addingQuestion.current = true
+        onChange({ ...details, faq: [...faq, { question: {}, answer: {} }] })
+      }}>{i18n.t('Add question')}</Button>
   </div>
 }
 

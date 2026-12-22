@@ -3,9 +3,10 @@
 .g1-cart { margin-inline: auto; width: min(96%, 1020px); padding: 12px 32px 72px; }
 .g1-detail { --detail-pad: max(var(--g1-pad), (100% - 1220px) / 2); padding-bottom: 72px; }
 .g1-detail > :is(nav, .g1-spread, .g1-information, .g1-payments, .g1-reviews, .g1-related) { margin-inline: var(--detail-pad); }
-.g1-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: clamp(64px, 5.1vw, 82px); font-size: .875rem; color: var(--shop-muted); }
-.g1-detail-head > * { display: inline-flex; align-items: center; min-height: 44px; }
-.g1-detail-head button { justify-content: center; width: 44px; margin-inline-start: -12px; }
+.g1-detail-head { display: flex; align-items: center; gap: 14px; min-height: clamp(64px, 5.1vw, 82px); font-size: .875rem; color: var(--shop-muted); white-space: nowrap; }
+.g1-detail-head :is(a, [aria-current]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: max(44px, 1.65em); }
+.g1-detail-head :is(a, button) { min-width: 44px; min-height: 44px; }
+.g1-detail-head button { display: flex; align-items: center; justify-content: center; width: 44px; margin-inline-start: -12px; }
 .g1-detail-head [aria-current] { color: var(--g1-ink); }
 .g1-detail-head .g1-icon { rotate: 180deg; }
 .g1-spread { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr); align-items: center; gap: 7%; margin-bottom: clamp(44px, 4vw, 76px); }
@@ -141,9 +142,12 @@
   .g1-purchase-actions { grid-template-columns: minmax(0, .95fr) minmax(0, 1.1fr); gap: 8px; }
   .g1-purchase-actions :is(.g1-buy, .g1-text-link) { font-size: .875rem; }
   .g1-notes { padding-block: 32px; }
-  .g1-notes dl { display: block; }
+  .g1-notes dl { display: block; container-type: inline-size; }
   .g1-notes dl > div, .g1-notes dl > div:first-child { display: grid; grid-template-columns: 26% 1fr; align-items: baseline; gap: 8px; padding: 12px 0; border: 0; border-top: 1px solid var(--g1-hairline); }
   .g1-notes dt { font-size: 1.1875rem; margin: 0; }
+  @container (width < 17rem) {
+    .g1-notes dl > div, .g1-notes dl > div:first-child { grid-template-columns: minmax(0, 1fr); }
+  }
   .g1-information:has(section) { grid-template-columns: minmax(0, 1fr); padding-block: 40px 0; gap: 36px; }
   .g1-information summary { min-height: 56px; font-size: 1rem; }
 }
@@ -161,7 +165,10 @@
   @container (width >= 19rem) {
     .g1-cart-summary:not([data-in-flow]) { margin-bottom: 0; }
     .g1-cart-summary:not([data-in-flow]) .g1-cart-total { margin: 0; padding-block: 6px; }
-    .g1-shop :is(.g1-cart-summary, .g1-purchase-actions):not([data-in-flow]) { position: fixed; inset-inline: 0; bottom: var(--consent-height, 0px); z-index: 40; padding: 6px 18px max(12px, env(safe-area-inset-bottom)); background: var(--g1-paper); border-top: 1px solid var(--shop-line); }
+    /* The measured bar needs the same width and padding in both positions. */
+    .g1-purchase-actions, .g1-cart-summary:not([data-in-flow]) { padding: 6px 18px max(12px, env(safe-area-inset-bottom)); background: var(--g1-paper); border-top: 1px solid var(--shop-line); }
+    .g1-purchase-actions[data-in-flow] { margin-inline: calc(-1 * max(var(--g1-pad), (100cqi - 530px) / 2)); }
+    .g1-shop :is(.g1-cart-summary, .g1-purchase-actions):not([data-in-flow]) { position: fixed; inset-inline: 0; bottom: var(--consent-height, 0px); z-index: 40; }
   }
   @container (width < 19rem) {
     .g1-purchase-actions { grid-template-columns: 1fr; }

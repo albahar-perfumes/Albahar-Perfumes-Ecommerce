@@ -1416,11 +1416,6 @@ msgstr "{count, plural, one {# review} other {# reviews}}"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Size / Quantity"
-msgstr "Size / Quantity"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
 msgid "Sold out"
 msgstr "Sold out"
 
@@ -4669,6 +4664,11 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Someone edited the product details or photos. Copy your changes, then reload the page before editing again."
+msgstr "Someone edited the product details or photos. Copy your changes, then reload the page before editing again."
 
 #. js-lingui-explicit-id
 #: src/components/shop/ProductInformation.tsx

@@ -24,8 +24,34 @@ it('publishes bilingual product details and keeps photo descriptions with the or
   assert.equal((await edit({ images: ['jar.jpg', 'box.jpg'] })).status, 200)
   assert.deepEqual((await read()).details, details)
   assert.deepEqual(JSON.parse((await read()).images), ['jar.jpg', 'box.jpg'])
-  assert.equal((await edit({ details: { top: { en: 42 } } })).status, 400)
+  assert.equal((await edit({ details: { top: { en: 42 } }, details_version: 1 })).status, 400)
   assert.deepEqual((await read()).details, details)
-  assert.equal((await edit({ images: ['box.jpg'], details: { ...details, faq: [] } })).status, 200)
+  assert.equal((await edit({ images: ['box.jpg'], details: { ...details, faq: [] }, details_version: 1 })).status, 200)
   assert.deepEqual((await read()).details, { ...details, faq: [], alt: { 'box.jpg': details.alt['box.jpg'] } })
+})
+
+it('rejects a stale product draft without undoing newer notes or photo descriptions', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const { token } = await app.loginAs('staff', ['edit_products_and_stock'])
+  const headers = { Authorization: `Bearer ${token}` }
+  const read = async () => {
+    const { data } = await (await app.fetch('/api/admin/products?q=TEST-002', { headers })).json() as {
+      data: { details_version: number; details: object; images: string }[]
+    }
+    return data[0]
+  }
+  const save = (version: number, patch: object) => app.fetch('/api/admin/products/2', {
+    method: 'PUT', headers, body: JSON.stringify({ details_version: version, ...patch }),
+  })
+  const original = await read()
+  const details = { heart: { ar: 'ياسمين' }, alt: { 'box.jpg': { ar: 'علبة' } } }
+  assert.equal((await save(original.details_version, { images: ['box.jpg'], details })).status, 200)
+  assert.equal((await save(original.details_version, { details: { usage: { en: 'Spray' } } })).status, 409)
+  assert.equal((await save(original.details_version, { images: [] })).status, 409)
+  const latest = await read()
+  assert.deepEqual(latest.details, details)
+  assert.equal(latest.images, '["box.jpg"]')
+  assert.equal((await save(latest.details_version, { details: {} })).status, 200)
+  assert.deepEqual((await read()).details, {})
 })

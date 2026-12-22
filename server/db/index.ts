@@ -656,7 +656,8 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
   {
     name: '2026-12-22-product-details',
     run(db) {
-      db.exec(`ALTER TABLE products ADD COLUMN details TEXT NOT NULL DEFAULT '{}'`)
+      db.exec(`ALTER TABLE products ADD COLUMN details TEXT NOT NULL DEFAULT '{}';
+        ALTER TABLE products ADD COLUMN details_version INTEGER NOT NULL DEFAULT 0`)
       seedSettings(db)
     },
   },

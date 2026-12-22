@@ -190,7 +190,7 @@ function ProductDetail({ slug }: { slug: string }) {
             <Price item={offer} />
             {discount > 0 && <span>{i18n.t('Save {percent}%', { percent: discount.toLocaleString(locale) })}</span>}
           </div>
-          {variants.length > 0 && <fieldset className="g1-sizes" aria-label={i18n.t('Size / Quantity')}>
+          {variants.length > 0 && <fieldset className="g1-sizes">
             <legend>{i18n.t('Choose size')}</legend>
             {variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id}
               onClick={() => selectSize(v)}>

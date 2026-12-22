@@ -388,7 +388,7 @@ test('size changes stay with the current product and can be retried after reject
 test.describe('product editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_products_and_stock', 'edit_wholesale_prices'] })))
-    const product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, effective_stock: 3 }
+    const product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, effective_stock: 3, details_version: 7 }
     await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: [product], total: 1 } }))
     await page.goto('/admin/products')
     await page.getByRole('button', { name: 'Edit' }).click()
@@ -469,9 +469,14 @@ test.describe('product editor', () => {
     await expect(page.getByRole('button', { name: 'Move photo 1 down' })).toBeFocused()
     await expect(field('Alt text for photo 1 (AR)')).toHaveValue('غطاء ذهبي')
     await field('Heart (EN)').fill('Rose')
+    await page.getByRole('button', { name: 'Add question' }).press('Enter')
+    await expect(field('Question 1 (AR)')).toBeFocused()
+    await field('Question 1 (AR)').fill('الحجم؟')
+    await field('Answer 1 (AR)').fill('صغير')
     const saved = page.waitForRequest('**/api/admin/products/1')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    expect((await saved).postDataJSON()).toEqual({ images: '["cap.webp","box.webp"]', details: {
+    expect((await saved).postDataJSON()).toEqual({ images: '["cap.webp","box.webp"]', details_version: 7, details: {
+      faq: [{ question: { ar: 'الحجم؟' }, answer: { ar: 'صغير' } }],
       heart: { en: 'Rose' }, alt: { 'cap.webp': { en: 'Gold cap', ar: 'غطاء ذهبي' } },
     } })
   })
@@ -523,7 +528,7 @@ test.describe('product editor', () => {
       await expect(page.locator('tbody img[src="/imgs/photo.webp"]')).toBeAttached()
       const request = page.waitForRequest('**/api/admin/products/1')
       await submit.click()
-      expect((await request).postDataJSON()).toEqual({ name_en: 'New Oud', images: '["photo.webp"]' })
+      expect((await request).postDataJSON()).toEqual({ name_en: 'New Oud', images: '["photo.webp"]', details_version: 7 })
       await expect(submit).toBeDisabled({ timeout: 1000 })
     } finally { upload(); save() }
     await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
@@ -755,7 +760,7 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
   await expect(page.getByText('Nice scent')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  const large = page.getByRole('group', { name: 'Size / Quantity' }).getByRole('button', { name: /Large/ })
+  const large = page.getByRole('group', { name: 'Choose size' }).getByRole('button', { name: /Large/ })
   await large.click()
   await expect(large).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Increase quantity' }).click({ clickCount: 2 })

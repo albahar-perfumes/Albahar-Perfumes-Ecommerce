@@ -22,7 +22,7 @@ const productDetails = z.object({
   alt: z.record(z.string(), localized),
 }).strict().partial()
 
-type ProductRow = { images: string | null; details: string; [key: string]: unknown }
+type ProductRow = { images: string | null; details: string; details_version: number; [key: string]: unknown }
 
 function adminProduct(row: ProductRow) {
   return { ...row, details: JSON.parse(row.details) }
@@ -119,7 +119,12 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
     return
   }
   const body = { ...req.body }
-  if (body.details !== undefined || body.images !== undefined) {
+  const editsDetails = body.details !== undefined || body.images !== undefined
+  if (editsDetails) {
+    // Older editors send only images. They must still invalidate any open details drafts.
+    if ((body.details !== undefined || body.details_version !== undefined) && !Number.isSafeInteger(body.details_version)) {
+      return void res.status(400).json({ ok: false, error: 'Missing product details version' })
+    }
     body.details = serializeDetails(body.details === undefined ? JSON.parse(existing.details) : body.details,
       body.images === undefined ? existing.images : body.images)
     if (!body.details) return void res.status(400).json({ ok: false, error: 'Invalid product details' })
@@ -159,7 +164,11 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
     return body[f]
   })
   values.push(Number(req.params.id))
-  db.prepare(`UPDATE products SET ${setClause}, updated_at = datetime('now') WHERE id = ?`).run(...values)
+  const version = editsDetails ? ', details_version = details_version + 1' : ''
+  const guard = editsDetails ? ' AND details_version = ?' : ''
+  if (editsDetails) values.push(body.details_version ?? existing.details_version)
+  const result = db.prepare(`UPDATE products SET ${setClause}${version}, updated_at = datetime('now') WHERE id = ?${guard}`).run(...values)
+  if (!result.changes) return void res.status(409).json({ ok: false, error: 'Product details changed' })
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as ProductRow
   indexProduct(product)
   res.json({ ok: true, data: adminProduct(product) })
