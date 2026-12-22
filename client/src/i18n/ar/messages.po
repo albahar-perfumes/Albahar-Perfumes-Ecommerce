@@ -1349,6 +1349,35 @@ msgstr "أضفت كل الكمية المتاحة إلى سلتك"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Order on WhatsApp"
+msgstr "اطلب عبر واتساب"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Ask about availability"
+msgstr "اسأل عن التوفر"
+
+#. js-lingui-explicit-id
+#: src/lib/productWhatsApp.ts
+msgid "I would like to order {label}"
+msgstr "أود طلب {label}"
+
+#. js-lingui-explicit-id
+#: src/lib/productWhatsApp.ts
+msgid "Is {label} available?"
+msgstr "هل يتوفر {label}؟"
+
+#. js-lingui-explicit-id
+#: src/lib/productWhatsApp.ts
+msgid ""
+"Quantity: {quantity}\n"
+"Price: {price}"
+msgstr ""
+"الكمية: {quantity}\n"
+"السعر: {price}"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "Added!"
 msgstr "تمت الإضافة!"
 

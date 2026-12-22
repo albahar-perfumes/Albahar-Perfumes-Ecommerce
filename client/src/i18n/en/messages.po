@@ -1349,6 +1349,35 @@ msgstr "All available units are in your cart"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
+msgid "Order on WhatsApp"
+msgstr "Order on WhatsApp"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Ask about availability"
+msgstr "Ask about availability"
+
+#. js-lingui-explicit-id
+#: src/lib/productWhatsApp.ts
+msgid "I would like to order {label}"
+msgstr "I would like to order {label}"
+
+#. js-lingui-explicit-id
+#: src/lib/productWhatsApp.ts
+msgid "Is {label} available?"
+msgstr "Is {label} available?"
+
+#. js-lingui-explicit-id
+#: src/lib/productWhatsApp.ts
+msgid ""
+"Quantity: {quantity}\n"
+"Price: {price}"
+msgstr ""
+"Quantity: {quantity}\n"
+"Price: {price}"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
 msgid "Added!"
 msgstr "Added!"
 
