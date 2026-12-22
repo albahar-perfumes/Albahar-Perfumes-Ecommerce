@@ -137,7 +137,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   return (
     <div className="bg-surface rounded-lg p-4 sm:p-6"
       onKeyDown={event => {
-        if (submitting && !event.defaultPrevented && scrollKeys.has(event.key)) keyboardScroll.current = true
+        if (!event.defaultPrevented && scrollKeys.has(event.key)) keyboardScroll.current = true
       }}
       onFocus={() => { focusWithin.current = true }} onBlur={() => { focusWithin.current = false }}>
       <h3 className="font-semibold text-base sm:text-lg mb-3">
