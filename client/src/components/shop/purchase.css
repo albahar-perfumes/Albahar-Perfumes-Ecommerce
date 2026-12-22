@@ -32,7 +32,7 @@
 .g1-buy { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 2vw, 30px); padding: 12px 16px; font-weight: 650; width: 100%; min-height: 52px; color: var(--g1-paper, #faf6ee); background: var(--g1-wine, #521912); transition: background-color .16s ease-out; }
 .g1-buy:disabled { background: var(--shop-muted); }
 .g1-shop .g1-buy:focus-visible { outline-color: var(--g1-ink, #2c100c); }
-.g1-purchase-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.g1-purchase-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 8px; }
 .g1-purchase-actions a { min-height: calc(2lh + 9px); }
 .g1-purchase-actions a:not([href]) { visibility: hidden; }
 .g1-purchase-actions :is(.g1-buy, .g1-text-link) { gap: 6px; padding: 4px; text-align: center; line-height: 1.35; }
@@ -93,7 +93,6 @@
     .g1-purchase-bar:not([data-in-flow]) + .g1-detail-actions { margin-block: 18px var(--purchase-height, 0px); }
   }
   @container (width < 19rem) {
-    .g1-purchase-actions { grid-template-columns: 1fr; }
     .g1-choice .g1-price { line-height: 1.5; }
     .g1-limit { min-height: 2lh; }
   }

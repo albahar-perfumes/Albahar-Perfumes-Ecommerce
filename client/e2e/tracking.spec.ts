@@ -232,6 +232,7 @@ test('the product WhatsApp link follows the selected size and reports contact on
     { id: 11, name_en: '15 ml', stock: 3, price: 8.875, list_price: 12 },
     { id: 12, name_en: '30 ml', stock: 0, price: 9 },
   ] } }))
+  await page.setViewportSize({ width: 375, height: 500 })
   await page.goto('/products/oud?utm_source=test')
   const chat = page.locator('a[href^="https://api.whatsapp.com/"]')
   await expect(chat).toHaveAccessibleName('Order on WhatsApp')
@@ -243,6 +244,8 @@ test('the product WhatsApp link follows the selected size and reports contact on
   await chat.click()
   expect(await shoppingActions(page)).toEqual([[], [], []])
   await accept.click()
+  await chat.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const target = (await chat.boundingBox())!
   // Continue straight to WhatsApp without waiting for the router to render again.
   const destination = await page.getByRole('button', { name: /30 ml.*Sold out/ }).evaluate(size => {
     const order = document.querySelector<HTMLAnchorElement>('a[href^="https://api.whatsapp.com/"]')!
@@ -258,6 +261,10 @@ test('the product WhatsApp link follows the selected size and reports contact on
   const inquiry = new URL(destination)
   expect(inquiry.searchParams.get('text')).toBe(`Is Rose & Oud · 30 ml available?\nQuantity: 1\nPrice: 9.000 KWD\n${baseURL}/products/oud?variant=12`)
   expect(await shoppingActions(page)).toEqual([['contact'], ['Contact'], ['Contact']])
+  // A replacement header must not move the action out from under the pointer.
+  await page.evaluate(async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame) })
+  await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
+  expect(await shoppingActions(page)).toEqual([['contact', 'contact'], ['Contact', 'Contact'], ['Contact', 'Contact']])
 
   // Enlarged text can make the purchase bar oscillate between fixed and in-flow sizes.
   await page.setViewportSize({ width: 320, height: 568 })
