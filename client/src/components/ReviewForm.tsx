@@ -11,16 +11,23 @@ interface ReviewFormProps {
   productName: string
 }
 
-function revealFocusedControl(control: HTMLElement) {
+function revealFocusedControl(control: HTMLElement, keyboardScroll: boolean) {
   const reveal = () => {
     if (document.activeElement === control) control.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }
   reveal()
+  if (!keyboardScroll) return
   // A keyboard scroll can outlast the form's own scroll. Stop correcting on new input.
   const ac = new AbortController()
-  const cancel = () => ac.abort()
+  let timer: number
+  const cancel = () => { clearTimeout(timer); ac.abort() }
+  const afterScroll = () => {
+    clearTimeout(timer)
+    timer = window.setTimeout(() => { cancel(); reveal() }, 100)
+  }
   const options = { signal: ac.signal, once: true }
-  document.addEventListener('scrollend', reveal, { signal: ac.signal })
+  afterScroll()
+  document.addEventListener('scroll', afterScroll, { signal: ac.signal })
   for (const event of ['keydown', 'pointerdown', 'wheel']) document.addEventListener(event, cancel, options)
   control.addEventListener('blur', cancel, options)
   return cancel
@@ -75,6 +82,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   const busy = submitting || status === undefined
   const result = submission && !('draft' in submission) ? submission.state : status
   const focusWithin = useRef(false)
+  const keyboardScroll = useRef(false)
   const pointerReady = useRef(false)
   const spaceReady = useRef(false)
   const submit = useRef<HTMLButtonElement>(null)
@@ -84,9 +92,9 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
     if (result && focusWithin.current && notice.current) {
       focusWithin.current = false
       notice.current.focus({ preventScroll: true })
-      return revealFocusedControl(notice.current)
+      return revealFocusedControl(notice.current, keyboardScroll.current)
     } else if (submission?.state === 'failed' && submit.current && submit.current === document.activeElement) {
-      return revealFocusedControl(submit.current)
+      return revealFocusedControl(submit.current, keyboardScroll.current)
     }
   }, [result, submission])
 
@@ -122,6 +130,9 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
 
   return (
     <div className="bg-surface rounded-lg p-4 sm:p-6"
+      onKeyDown={event => {
+        if (submitting && !event.defaultPrevented) keyboardScroll.current = [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key)
+      }}
       onFocus={() => { focusWithin.current = true }} onBlur={() => { focusWithin.current = false }}>
       <h3 className="font-semibold text-base sm:text-lg mb-3">
         {i18n.t('Write a Review')}
@@ -156,7 +167,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
         onClick={event => {
           if (busy || (event.detail && !pointerReady.current) || token !== getTokenFromStorage()) return
           // An overlapping press must not become a retry when released after an error.
-          pointerReady.current = spaceReady.current = false
+          pointerReady.current = spaceReady.current = keyboardScroll.current = false
           void submitReview(key, productId, { rating, comment })
         }}
         onKeyDown={event => {
