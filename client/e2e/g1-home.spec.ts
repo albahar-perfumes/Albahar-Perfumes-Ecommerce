@@ -77,6 +77,32 @@ test('Gifts never opens a different department while the current set loads', asy
   }
 })
 
+test('Back clears a previous department error when the homepage loads successfully', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  await page.goto('/?lang=en')
+  const shelf = page.getByRole('main').getByRole('navigation', { name: 'Departments' })
+  const gifts = shelf.getByRole('link', { name: 'Gifts' })
+  await expect(gifts).toHaveAttribute('href', '/products/gift-test')
+
+  let failures = 0
+  await page.route('**/api/categories', async route => {
+    await route.fulfill({ status: 503, json: { ok: false } })
+    failures++
+  })
+  await shelf.getByRole('link', { name: 'Perfumes' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Failed to load categories')
+  // Both the catalogue and shared navigation exhaust their three attempts.
+  await expect.poll(() => failures).toBeGreaterThanOrEqual(6)
+  await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: [
+    ...categories, { id: 10, slug: 'gifts', name_en: 'Gifts', name_ar: 'الهدايا' },
+  ] } }))
+  await page.goBack()
+  await expect(gifts).toHaveAttribute('href', '/products?category_slug=gifts')
+  await expect(page.locator('#discovery .home-primary')).toHaveAttribute('href', '/products/gift-test')
+  await expect(page.getByText('Failed to load products')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+})
+
 test('a late Gifts category takes priority over Discovery without moving a menu target', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await storefront(page, baseURL)

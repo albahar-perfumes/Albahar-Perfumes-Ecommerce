@@ -22,6 +22,7 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   const [categories, setCategories] = useState<Category[]>()
   const [requested, setRequested] = useState(false)
   const [discovery, setDiscovery] = useState<Product>()
+  const [failed, setFailed] = useState(false)
   const [previousShelf, setPreviousShelf] = useState(showShelf)
   // Both the category and its fallback can change while the shopper is away.
   if (previousShelf !== showShelf) {
@@ -29,8 +30,8 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
     setCategories(undefined)
     setDiscovery(undefined)
     setRequested(false)
+    setFailed(false)
   }
-  const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
   const footer = useRef<HTMLElement>(null)
   useEffect(() => {
