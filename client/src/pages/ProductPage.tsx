@@ -16,6 +16,8 @@ import { Seo } from '../components/Seo'
 import { ReviewForm, Stars } from '../components/ReviewForm'
 import { ReviewList } from '../components/ReviewList'
 import { Price } from '../components/Price'
+import { WhatsAppButton } from '../components/WhatsAppButton'
+import { productWhatsAppMessage } from '../lib/productWhatsApp'
 import { ProductGallery } from '../components/shop/ProductGallery'
 import { Quantity } from '../components/shop/Quantity'
 import { ShopIcon } from '../components/shop/ShopIcon'
@@ -107,11 +109,13 @@ function ProductDetail({ slug }: { slug: string }) {
   const label = [name, size].filter(Boolean).join(' · ')
   const inCart = items.find(item => item.product.id === product.id && item.variant?.id === selected?.id)?.quantity ?? 0
   const max = selected ? Math.max(0, selected.stock - inCart) : undefined
-  const soldOut = !product.in_stock || (selected && selected.stock <= 0)
-  const unavailable = !!soldOut || max === 0
-  const action = soldOut ? i18n.t('Out of Stock') : max === 0 ? i18n.t('All available units are in your cart')
+  const soldOut = !product.in_stock || (selected != null && selected.stock <= 0)
+  const unavailable = soldOut || max === 0
+  const action = soldOut ? i18n.t('Out of Stock') : max === 0 ? i18n.t('Added to cart')
     : added ? i18n.t('Added!') : i18n.t('Add to Cart')
-  const count = max == null ? quantity : Math.min(quantity, max)
+  const count = unavailable ? 1 : max == null ? quantity : Math.min(quantity, max)
+  const limitNotice = !soldOut && max === 0 ? i18n.t('All available units are in your cart')
+    : !unavailable && max === count ? i18n.t('Only {qty} left in this size', { qty: max }) : ''
   const categoryName = (locale === 'ar' ? category?.name_ar : category?.name_en) || i18n.t('Products')
   const categoryLink = category ? `/products?category_slug=${encodeURIComponent(category.slug)}` : '/products'
   const compare = category && ['oud-oils', 'flower-oils', 'musk-oils'].includes(category.slug) &&
@@ -120,6 +124,7 @@ function ProductDetail({ slug }: { slug: string }) {
   const image = shopImages(product.images)[0]
   const productImageUrl = image ? `${siteUrl}${image}` : undefined
   const offerUrl = productUrl(product.slug || slug, selected?.id)
+  const url = new URL(offerUrl, window.location.origin).href
   const metaTitle = locale === 'ar' ? product.meta_title_ar : product.meta_title_en
   const metaDescription = locale === 'ar' ? product.meta_description_ar : product.meta_description_en
 
@@ -134,7 +139,6 @@ function ProductDetail({ slug }: { slug: string }) {
   }
 
   async function share() {
-    const url = new URL(offerUrl, window.location.origin).href
     try {
       if (navigator.share) await navigator.share({ title: name, url })
       else { await navigator.clipboard.writeText(url); setShareNotice(i18n.t('Link copied!')) }
@@ -166,7 +170,7 @@ function ProductDetail({ slug }: { slug: string }) {
             <a href="#reviews">{reviewsLabel}</a></div>}
           {description && description.length <= 180 && <p className="g1-specs" dir="auto">{description}</p>}
           {variants.length > 0 && <div className="g1-sizes" role="group" aria-label={i18n.t('Size / Quantity')}>
-            {variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id} disabled={v.stock <= 0}
+            {variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id}
               onClick={() => selectSize(v)}>
               <span>{locale === 'ar' ? v.name_ar : v.name_en}</span>
               <Price item={v} />{v.stock <= 0 && <span>{i18n.t('Sold out')}</span>}
@@ -175,20 +179,26 @@ function ProductDetail({ slug }: { slug: string }) {
           <div ref={measurePurchaseBar} className="mobile-purchase g1-purchase-bar">
             <div className="g1-choice">
               {size && <bdi>{size}</bdi>}
-              <Quantity label={label} value={unavailable ? 0 : count} max={max} onChange={setQuantity} />
-              <div className="g1-price" role="status"><Price item={selected ?? product} quantity={count || 1} /></div>
+              <Quantity label={label} value={count} max={unavailable ? 1 : max} onChange={setQuantity} />
+              <div className="g1-price" role="status"><Price item={selected?.price != null ? selected : product} quantity={count} /></div>
             </div>
-            <button type="button" className="g1-buy" disabled={unavailable} aria-label={`${action}: ${label}`}
-              onClick={() => {
-                if (unavailable || !count) return
-                addItem(product, selected, count)
-                setAdded(true)
-                clearTimeout(addedTimer.current)
-                addedTimer.current = setTimeout(() => setAdded(false), 1600)
-              }}>
-              {action} <ShopIcon name={added ? 'check' : 'bag'} />
-            </button>
-            {max != null && max > 0 && count >= max && <p className="g1-limit">{i18n.t('Only {qty} left in this size', { qty: max })}</p>}
+            <div className="g1-purchase-actions">
+              <button type="button" className="g1-buy" disabled={unavailable} aria-label={`${action}: ${label}`}
+                onClick={() => {
+                  if (unavailable) return
+                  addItem(product, selected, count)
+                  setAdded(true)
+                  clearTimeout(addedTimer.current)
+                  addedTimer.current = setTimeout(() => setAdded(false), 1600)
+                }}>
+                {action} <ShopIcon name={added ? 'check' : 'bag'} />
+              </button>
+              <WhatsAppButton product={{
+                label: soldOut ? i18n.t('Ask about availability') : i18n.t('Order on WhatsApp'),
+                message: productWhatsAppMessage({ label, price, quantity: count, url, soldOut }),
+              }} />
+            </div>
+            {selected && <p className="g1-limit" role="status">{limitNotice}</p>}
             <span className="sr-only" role="status">{added && i18n.t('Added to cart')}</span>
           </div>
           <div className="g1-detail-actions">

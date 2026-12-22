@@ -132,7 +132,7 @@ test('withdrawing consent keeps the selected quantity and keyboard focus', async
   await settings.click()
   await accept.click()
   await expect(settings).toBeFocused()
-  const chat = page.getByRole('link', { name: 'Chat on WhatsApp' })
+  const chat = page.getByRole('link', { name: 'Order on WhatsApp' })
   await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
   await chat.click()
   await page.getByRole('button', { name: 'Add to Cart' }).click()
@@ -160,7 +160,7 @@ for (const revoked of [false, true]) test(`queued actions ${revoked ? 'expire on
   await reject.click()
   await settings.click()
   await accept.click()
-  const chat = page.getByRole('link', { name: 'Chat on WhatsApp' })
+  const chat = page.getByRole('link', { name: 'Order on WhatsApp' })
   await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
   await chat.click()
   await page.getByRole('button', { name: 'Add to Cart' }).click()
@@ -222,6 +222,36 @@ test('rejection survives reload if an old grant is read-only', async ({ page, ba
   expect(requests).toEqual([])
 })
 
+test('the product WhatsApp link follows the selected size and reports contact only after consent', async ({ page, baseURL }) => {
+  const { accept } = await storefront(page, baseURL, 'en')
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000042' } } }))
+  await page.route('**/api/products/oud', route => route.fulfill({ json: { ok: true, data: {
+    id: 1, sku: 'TEST', name_en: 'Rose & Oud', price: 5, images: '[]', in_stock: true, has_variants: true,
+  } } }))
+  await page.route('**/api/products/oud/variants', route => route.fulfill({ json: { ok: true, data: [
+    { id: 11, name_en: '15 ml', stock: 3, price: 5, list_price: 7 },
+    { id: 12, name_en: '30 ml', stock: 0, price: 9 },
+  ] } }))
+  await page.goto('/products/oud?utm_source=test')
+  const chat = page.locator('a[href^="https://api.whatsapp.com/"]')
+  await expect(chat).toHaveAccessibleName('Order on WhatsApp')
+  await page.getByRole('button', { name: 'Increase quantity' }).click()
+  const link = new URL((await chat.getAttribute('href'))!)
+  expect(link.searchParams.get('phone')).toBe('96500000042')
+  expect(link.searchParams.get('text')).toBe(`I would like to order Rose & Oud · 15 ml\nQuantity: 2\nPrice: 10.000 KWD\n${baseURL}/products/oud?variant=11`)
+  await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
+  await chat.click()
+  expect(await shoppingActions(page)).toEqual([[], [], []])
+  await accept.click()
+  await page.getByRole('button', { name: /30 ml.*Sold out/ }).click()
+  await expect(page.getByRole('button', { name: /Out of Stock.*30 ml/ })).toBeDisabled()
+  await expect(chat).toHaveAccessibleName('Ask about availability')
+  const inquiry = new URL((await chat.getAttribute('href'))!)
+  expect(inquiry.searchParams.get('text')).toBe(`Is Rose & Oud · 30 ml available?\nQuantity: 1\nPrice: 9.000 KWD\n${baseURL}/products/oud?variant=12`)
+  await chat.press('Enter')
+  expect(await shoppingActions(page)).toEqual([['contact'], ['Contact'], ['Contact']])
+})
+
 test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL, browserName }) => {
   const { accept, requests } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
@@ -233,7 +263,7 @@ test('TikTok receives the current page and a cart addition only after acceptance
   expect(requests).toEqual([])
   await accept.click()
   await page.getByRole('button', { name: 'Add to Cart' }).click()
-  const chat = page.getByRole('link', { name: 'Chat on WhatsApp' })
+  const chat = page.getByRole('link', { name: 'Order on WhatsApp' })
   await chat.evaluate(el => el.addEventListener('click', event => event.preventDefault()))
   await chat.click()
   const events = await page.evaluate(() => Array.from((window as Window & { ttq?: unknown[] }).ttq ?? []))
@@ -517,8 +547,11 @@ for (const lang of ['ar', 'en']) {
     }
     for (const [width, height] of [[320, 400], [667, 375], [740, 360], [667, 520]]) {
       await page.setViewportSize({ width, height })
+      const order = page.getByRole('link', { name: lang === 'ar' ? 'اطلب عبر واتساب' : 'Order on WhatsApp' })
+      await order.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await order.click({ trial: true })
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-      await page.locator('a.store-float').click({ trial: true })
+      await expect(page.locator('a.store-float')).toHaveCount(0)
       await page.locator('button.store-float').click({ trial: true })
     }
     await page.setViewportSize({ width: 320, height: 320 })
@@ -566,7 +599,9 @@ for (const lang of ['ar', 'en']) {
         await expect(top).toBeVisible()
         const targets = [
           page.locator('.mobile-purchase').getByRole(role, { name }).first(),
-          page.getByRole('link', { name: ar ? 'تحدث عبر واتساب' : 'Chat on WhatsApp' }),
+          path === '/products/test-oud'
+            ? page.getByRole('link', { name: ar ? 'اطلب عبر واتساب' : 'Order on WhatsApp' })
+            : page.getByRole('link', { name: ar ? 'تحدث عبر واتساب' : 'Chat on WhatsApp' }),
           top,
           ...(choice === 'open' ? [reject] : []),
         ]

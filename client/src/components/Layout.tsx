@@ -1,5 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react'
-import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
+import { Outlet, ScrollRestoration, useLocation, useMatch } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { Header } from './Header'
 import { GiftContext, useShopDepartments } from './useShopDepartments'
@@ -18,6 +18,7 @@ export function Layout() {
   useLingui()
   const { locale } = useLocale()
   const { pathname, state, key } = useLocation()
+  const productPage = useMatch('/products/:slug')
   const retry = state?.retry
   const waitingForReview = useSyncExternalStore(subscribeSubmissions, hasPendingSubmission) && !!retry
   const path = pathname.toLowerCase().replace(/\/+$/, '')
@@ -52,7 +53,7 @@ export function Layout() {
         <ScrollRestoration />
       </main>
       {!editor && <Footer footerRef={footer} departments={departments} home={pathname === '/'} />}
-      {!admin && pathname !== '/' && <WhatsAppButton />}
+      {!admin && pathname !== '/' && !productPage && <WhatsAppButton />}
       {!editor && pathname !== '/' && <BackToTop />}
     </div>
   )
