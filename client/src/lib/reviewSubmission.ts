@@ -1,0 +1,42 @@
+import { createReview, HttpError } from './api'
+
+type Draft = { rating: number; comment: string }
+type Submission = { state: 'sending' | 'failed'; draft: Draft } | { state: 'submitted' | 'duplicate' | 'pending' | 'approved' }
+
+// Keep only attempted submissions across storefront navigation. A reload checks /reviews/mine.
+const submissions = new Map<string, Submission>()
+const listeners = new Set<() => void>()
+
+export function subscribeReviewSubmissions(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+export function getReviewSubmission(key: string) {
+  return submissions.get(key)
+}
+
+function publish(key: string, submission: Submission) {
+  submissions.set(key, submission)
+  listeners.forEach(listener => listener())
+}
+
+export function confirmReview(key: string, state: 'pending' | 'approved') {
+  // Retire the draft, but keep the acknowledgement if another Back returns an older status.
+  if (submissions.has(key)) publish(key, { state })
+}
+
+export async function submitReview(key: string, productId: number, draft: Draft) {
+  const previous = submissions.get(key)
+  if (!draft.rating || (previous && previous.state !== 'failed')) return
+  const sending = { state: 'sending', draft } as const
+  publish(key, sending)
+  let result: Submission
+  try {
+    await createReview({ product_id: productId, rating: draft.rating, comment: draft.comment.trim() || undefined })
+    result = { state: 'submitted' }
+  } catch (error) {
+    result = error instanceof HttpError && error.status === 409 ? { state: 'duplicate' } : { state: 'failed', draft }
+  }
+  if (submissions.get(key) === sending) publish(key, result)
+}

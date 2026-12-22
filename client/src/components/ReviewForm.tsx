@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
-import { createReview, getMyReviewStatus, HttpError } from '../lib/api'
+import { getMyReviewStatus, getTokenFromStorage } from '../lib/api'
+import { confirmReview, getReviewSubmission, submitReview, subscribeReviewSubmissions } from '../lib/reviewSubmission'
 import { Button } from './Button'
 import { Textarea } from './Input'
 
@@ -46,24 +47,41 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
 }
 
 export function ReviewForm({ productId, productName }: ReviewFormProps) {
-  const userId = useAuth().user?.id
-  const [rating, setRating] = useState(0)
-  const [comment, setComment] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const [status, setStatus] = useState<'pending' | 'approved' | 'submitted' | 'duplicate' | null>()
+  const { user, token } = useAuth()
+  const userId = user?.id
+  const key = `${userId}:${productId}`
+  const submission = useSyncExternalStore(subscribeReviewSubmissions, () => getReviewSubmission(key))
+  const restoredDraft = submission && 'draft' in submission ? submission.draft : undefined
+  const [rating, setRating] = useState(restoredDraft?.rating ?? 0)
+  const [comment, setComment] = useState(restoredDraft?.comment ?? '')
+  const [status, setStatus] = useState<'pending' | 'approved' | null>()
+  const submitting = submission?.state === 'sending'
+  const busy = submitting || status === undefined
+  const result = submission && !('draft' in submission) ? submission.state : status
+  const focusWithin = useRef(false)
+  const pressedWhileBusy = useRef(false)
+  const notice = useRef<HTMLParagraphElement>(null)
+
+  useLayoutEffect(() => {
+    if (result && focusWithin.current) {
+      notice.current?.focus()
+      focusWithin.current = false
+    }
+  }, [result])
 
   useEffect(() => {
-    if (!userId) return
+    if (!userId || token !== getTokenFromStorage()) return
     const ac = new AbortController()
     getMyReviewStatus(productId, ac.signal).then(value => {
-      if (!ac.signal.aborted) setStatus(value)
+      if (ac.signal.aborted) return
+      setStatus(value)
+      if (value) confirmReview(key, value)
     }).catch(() => {
       // A failed lookup should not block submission. The server rejects duplicates.
       if (!ac.signal.aborted) setStatus(null)
     })
     return () => ac.abort()
-  }, [productId, userId])
+  }, [key, productId, userId, token])
 
   if (!userId) {
     return (
@@ -73,41 +91,25 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
     )
   }
 
-  if (status === undefined) return <div role="status" aria-label={i18n.t('Loading...')} className="h-16 bg-surface" />
-  if (status) {
-    return <p role="status" className="bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
-      {status === 'submitted' ? i18n.t('We received your review. It will appear once approved.')
-        : status === 'pending' ? i18n.t('Pending approval') : i18n.t('You already reviewed this product')}
+  if (status === undefined && !submission) return <div role="status" aria-label={i18n.t('Loading...')} className="h-16 bg-surface" />
+  if (result) {
+    return <p role="status" ref={notice} tabIndex={-1} className="scroll-mt-4 bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
+      {result === 'submitted' ? i18n.t('We received your review. It will appear once approved.')
+        : result === 'pending' ? i18n.t('Pending approval') : i18n.t('You already reviewed this product')}
     </p>
   }
 
-  const handleSubmit = async () => {
-    if (!rating || submitting) return
-    setFailed(false)
-    setSubmitting(true)
-    try {
-      const body: { product_id: number; rating: number; comment?: string } = { product_id: productId, rating }
-      if (comment.trim()) body.comment = comment.trim()
-      await createReview(body)
-      setStatus('submitted')
-    } catch (e: unknown) {
-      if (e instanceof HttpError && e.status === 409) setStatus('duplicate')
-      else setFailed(true)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   return (
-    <div className="bg-surface rounded-lg p-4 sm:p-6">
+    <div className="bg-surface rounded-lg p-4 sm:p-6"
+      onFocus={() => { focusWithin.current = true }} onBlur={() => { focusWithin.current = false }}>
       <h3 className="font-semibold text-base sm:text-lg mb-3">
         {i18n.t('Write a Review')}
       </h3>
       <p className="text-sm text-ink-dim mb-4">{productName}</p>
 
-      <div className="mb-4">
+      <div className="mb-4 [&_button:disabled]:min-h-11 [&_button:disabled]:w-11">
         <label className="block text-sm font-medium mb-2">{i18n.t('Your Rating')}</label>
-        <Stars rating={rating} interactive onChange={setRating} size="lg" />
+        <Stars rating={rating} interactive={!submitting} onChange={setRating} size="lg" />
       </div>
 
       <div className="mb-4">
@@ -115,6 +117,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
         <Textarea
           rows={3}
           maxLength={1000}
+          readOnly={submitting}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           placeholder={i18n.t('Share your experience with this product...')}
@@ -123,11 +126,21 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
         <p className="text-xs text-ink-dim mt-1 text-end">{comment.length}/1000</p>
       </div>
 
-      {failed && <p role="alert" className="text-sm text-red-600 mb-3">{i18n.t('Failed to submit review')}</p>}
+      {submission?.state === 'failed' && <p role="alert" className="text-sm text-red-600 mb-3">{i18n.t('Failed to submit review')}</p>}
 
       <Button
-        onClick={handleSubmit}
-        disabled={submitting || rating === 0}
+        onPointerDown={() => { pressedWhileBusy.current = busy }}
+        onClick={event => {
+          if (busy || (event.detail && pressedWhileBusy.current) || token !== getTokenFromStorage()) return
+          void submitReview(key, productId, { rating, comment })
+        }}
+        onKeyDown={event => {
+          // Don't turn a held key or a delayed Space release into a retry.
+          if ((busy || event.repeat) && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+        }}
+        disabled={rating === 0}
+        aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
         className="w-full sm:w-auto"
       >
         {submitting ? i18n.t('Submitting...') : i18n.t('Submit Review')}
