@@ -1,6 +1,23 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
-import { createFullTestApp, type TestApp } from '../helpers.js'
+import { createFullTestApp, createTestDb, seedBasicTestData, seedTestUsers, type TestApp } from '../helpers.js'
+import { initializeDb } from '../../../db/index.js'
+import { refreshProductMetadata } from '../../../lib/productMetadata.js'
+
+it('grandfathers existing reviews once and leaves later submissions pending on restart', async t => {
+  const db = createTestDb()
+  t.after(() => db.close())
+  seedBasicTestData(db)
+  await seedTestUsers(db)
+  db.exec(`DELETE FROM _migrations WHERE name='2026-12-22-review-approval';
+    DROP VIEW review_totals;
+    ALTER TABLE reviews DROP COLUMN approved;
+    INSERT INTO reviews(product_id, user_id, rating) VALUES (1, 1, 4)`)
+  initializeDb()
+  db.exec('INSERT INTO reviews(product_id, user_id, rating) VALUES (2, 1, 5)')
+  initializeDb()
+  assert.deepStrictEqual(db.prepare('SELECT approved FROM reviews ORDER BY id').pluck().all(), [1, 0])
+})
 
 describe('products', () => {
   let app: TestApp
@@ -39,6 +56,21 @@ describe('products', () => {
     assert.deepStrictEqual(variants.map((v: any) => v.stock), [5, 3])
   })
 
+  it('counts all approved reviews on product, search, saved and featured reads beyond the latest 20', async () => {
+    const user = app.db.prepare(`INSERT INTO users(email, password_hash, name_ar, name_en) VALUES (?, 'test', 'عميل', 'Shopper')`)
+    const review = app.db.prepare('INSERT INTO reviews(product_id, user_id, rating, approved) VALUES (1, ?, ?, ?)')
+    for (let i = 0; i < 22; i++) review.run(user.run(`review${i}@example.test`).lastInsertRowid, i === 0 ? 1 : 5, i === 21 ? 0 : 1)
+    const comments = await getJson('/api/reviews?product_id=1')
+    assert.strictEqual(comments.length, 20)
+    assert.ok(comments.every((review: { rating: number }) => review.rating === 5))
+    for (const path of ['1', 'featured', '?q=oud', '?ids=1', '?category=1']) {
+      const data = await getJson(`/api/products${path.startsWith('?') ? '' : '/'}${path}`)
+      const p = Array.isArray(data) ? data.find(row => row.id === 1) : data
+      assert.strictEqual(p.review_count, 21, path)
+      assert.strictEqual(p.rating_average, 4.8, path)
+    }
+  })
+
   it('derives availability from variant stock, not the product stock column', async () => {
     assert.strictEqual((await getJson('/api/products/4')).in_stock, false, 'sold-out variants should gate availability')
     assert.strictEqual((await getJson('/api/products/5')).in_stock, true, 'variant stock should satisfy availability')
@@ -63,7 +95,7 @@ describe('reviews and coupons', () => {
   before(async () => { app = await createFullTestApp() })
   after(() => { app.server.close() })
 
-  it('allows one review per customer per product, rated 1 to 5', async () => {
+  it('keeps reviews private until approved by staff and prevents duplicate submissions', async () => {
     const { token } = await app.loginAs('customer')
     const review = (body: Record<string, unknown>) => app.fetch('/api/reviews', {
       method: 'POST',
@@ -72,8 +104,44 @@ describe('reviews and coupons', () => {
     })
     assert.strictEqual((await review({ product_id: 2, rating: 0 })).status, 400)
     assert.strictEqual((await review({ product_id: 2, rating: 6 })).status, 400)
-    assert.strictEqual((await review({ product_id: 1, rating: 5, comment: 'Excellent!' })).status, 201)
+    const response = await review({ product_id: 1, rating: 5, comment: 'Excellent!', approved: 1 })
+    assert.strictEqual(response.status, 201)
+    const { data: { id } } = await response.json() as { data: { id: number } }
     assert.strictEqual((await review({ product_id: 1, rating: 3, comment: 'Duplicate' })).status, 409)
+    const headers = (bearer: string) => ({ Authorization: `Bearer ${bearer}` })
+    const mine = '/api/reviews/mine?product_id=1'
+    const status = async (bearer: string, path = mine) => (await (await app.fetch(path, { headers: headers(bearer) })).json() as { data: unknown }).data
+    assert.strictEqual((await app.fetch(mine)).status, 401)
+    assert.strictEqual(await status(token), 'pending')
+    const other = await app.loginAs('staff')
+    assert.strictEqual(await status(other.token, `${mine}&user_id=1`), null)
+    for (const path of ['/api/reviews', '/api/reviews?product_id=1']) {
+      assert.deepStrictEqual(await status(token, path), [])
+      assert.deepStrictEqual(await status(other.token, path), [])
+    }
+    const summary = async () => {
+      const { data } = await (await app.fetch('/api/products/1')).json() as { data: { review_count: number; rating_average: number | null } }
+      return [data.review_count, data.rating_average]
+    }
+    const metadata = () => refreshProductMetadata('<script type="application/ld+json">{"@type":"Product","offers":{"price":"1.000"},"aggregateRating":{"reviewCount":30}}</script>', 'test-oud')
+    assert.doesNotMatch(metadata(), /aggregateRating/)
+    assert.deepStrictEqual(await summary(), [0, null])
+    const approve = (bearer: string) => app.fetch(`/api/admin/reviews/${id}/approve`, { method: 'POST', headers: headers(bearer) })
+    assert.strictEqual((await approve(other.token)).status, 403)
+    assert.strictEqual((await approve(token)).status, 403)
+    assert.strictEqual((await app.fetch('/api/admin/reviews', { headers: headers(other.token) })).status, 403)
+    const moderator = await app.loginAs('staff', ['manage_reviews'])
+    assert.strictEqual((await approve(moderator.token)).status, 200)
+    assert.strictEqual(await status(token), 'approved')
+    assert.match(metadata(), /"ratingValue":5,"reviewCount":1/)
+    assert.match(metadata(), /"price":"2000.000"/)
+    assert.deepStrictEqual((await status(token, '/api/reviews?product_id=1') as { id: number }[]).map(row => row.id), [id])
+    assert.deepStrictEqual(await summary(), [1, 5])
+    assert.strictEqual((await review({ product_id: 1, rating: 3 })).status, 409)
+    assert.strictEqual((await app.fetch(`/api/admin/reviews/${id}`, { method: 'DELETE', headers: headers(moderator.token) })).status, 200)
+    assert.deepStrictEqual(await summary(), [0, null])
+    assert.doesNotMatch(metadata(), /aggregateRating/)
+    assert.strictEqual((await approve(moderator.token)).status, 404)
   })
 
   it('reports the coupon validation code the checkout shows to customers', async () => {

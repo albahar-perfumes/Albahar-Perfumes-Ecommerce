@@ -1382,8 +1382,8 @@ msgstr "Back"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "{count} reviews"
-msgstr "{count} reviews"
+msgid "{count, plural, one {# review} other {# reviews}}"
+msgstr "{count, plural, one {# review} other {# reviews}}"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
@@ -4269,6 +4269,7 @@ msgstr "KWD"
 #. js-lingui-explicit-id
 #: src/components/HomeOffer.tsx
 #: src/components/HomeOils.tsx
+#: src/components/ProductCard.tsx
 msgid "ml"
 msgstr "ml"
 
@@ -4406,6 +4407,16 @@ msgstr "Sold Out"
 
 #. js-lingui-explicit-id
 #: src/components/ProductCard.tsx
+msgid "g"
+msgstr "g"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Rating: {rating} out of 5. Reviews: {count}"
+msgstr "Rating: {rating} out of 5. Reviews: {count}"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
 msgid "Choose size"
 msgstr "Choose size"
 
@@ -4436,13 +4447,36 @@ msgstr "Please log in to leave a review"
 
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
 msgid "You already reviewed this product"
 msgstr "You already reviewed this product"
 
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
-msgid "Review submitted successfully"
-msgstr "Review submitted successfully"
+#: src/components/ReviewPopup.tsx
+msgid "We received your review. It will appear once approved."
+msgstr "We received your review. It will appear once approved."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Pending approval"
+msgstr "Pending approval"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Approved"
+msgstr "Approved"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Approve"
+msgstr "Approve"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Could not approve the review. Try again."
+msgstr "Could not approve the review. Try again."
 
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
@@ -4494,19 +4528,19 @@ msgid "Try Again"
 msgstr "Try Again"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
-msgid "Be the first to review this product"
-msgstr "Be the first to review this product"
+#: src/components/Price.tsx
+msgid "Original price"
+msgstr "Original price"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Thank you for your review!"
-msgstr "Thank you for your review!"
+#: src/components/Price.tsx
+msgid "Sale price"
+msgstr "Sale price"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Your feedback helps other customers."
-msgstr "Your feedback helps other customers."
+#: src/pages/admin/AdminReviews.tsx
+msgid "Status"
+msgstr "Status"
 
 #. js-lingui-explicit-id
 #: src/components/ReviewPopup.tsx
@@ -4840,11 +4874,6 @@ msgstr "Save {name}"
 #: src/pages/admin/OrderCard.tsx
 #~ msgid "Dispatch"
 #~ msgstr "Dispatch"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-#~ msgid "Status"
-#~ msgstr "Status"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx

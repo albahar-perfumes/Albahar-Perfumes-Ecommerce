@@ -130,7 +130,7 @@ ${jsonLd}
 </html>`
 }
 
-function productJsonLd(p, slug, lang, reviewAgg) {
+function productJsonLd(p, slug, lang) {
   const name = esc(lang === 'ar' ? p.name_ar : p.name_en)
   const desc = esc(smartTrim(lang === 'ar' ? p.description_ar : p.description_en || '', 300))
   const img = p.images ? (() => { try { const arr = JSON.parse(p.images); return arr[0] || null } catch { return p.images } })() : null
@@ -151,11 +151,11 @@ function productJsonLd(p, slug, lang, reviewAgg) {
       "url": `${SITE_URL}/products/${slug}`,
     },
   }
-  if (reviewAgg && reviewAgg.count > 0) {
+  if (p.review_count > 0) {
     obj.aggregateRating = {
       "@type": "AggregateRating",
-      "ratingValue": Math.round(reviewAgg.avg_rating * 10) / 10,
-      "reviewCount": reviewAgg.count,
+      "ratingValue": p.rating_average,
+      "reviewCount": p.review_count,
     }
   }
   return JSON.stringify(obj, null, 2)
@@ -233,18 +233,10 @@ function main() {
     const products = db.prepare(
       `SELECT * FROM (SELECT id, sku, name_ar, name_en, description_ar, description_en, price,
         COALESCE((SELECT SUM(stock) FROM product_variants WHERE product_id = products.id), products.stock) AS stock,
-        images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en
-       FROM products) WHERE stock > 0`
+        images, slug, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en,
+        rating_average, review_count
+       FROM products LEFT JOIN review_totals ON review_totals.product_id = products.id) WHERE stock > 0`
     ).all()
-
-    const avgRatingStmt = db.prepare('SELECT AVG(rating) as avg_rating, COUNT(*) as count FROM reviews WHERE product_id = ?')
-    const reviewCache = new Map()
-    function getReviewAgg(productId) {
-      if (reviewCache.has(productId)) return reviewCache.get(productId)
-      const row = avgRatingStmt.get(productId)
-      reviewCache.set(productId, row)
-      return row
-    }
 
     for (const p of products) {
       const slug = `products-${p.slug}`
@@ -254,8 +246,7 @@ function main() {
         const desc = smartTrim(lang === 'ar' ? (p.meta_description_ar || p.description_ar) : (p.meta_description_en || p.description_en) || '', 160)
         const img = p.images ? (() => { try { const arr = JSON.parse(p.images); return arr[0] || null } catch { return p.images } })() : null
         const ogImage = productImageUrl(img)
-        const reviewAgg = getReviewAgg(p.id)
-        const jsonLd = productJsonLd(p, p.slug, lang, reviewAgg)
+        const jsonLd = productJsonLd(p, p.slug, lang)
         const html = buildHtml({ lang, dir, title, description: desc, ogImage, canonicalPath: `/products/${p.slug}`, jsonLd })
         writeFile(join(PRERENDER_DIR, lang), `${slug}.html`, html)
         count++

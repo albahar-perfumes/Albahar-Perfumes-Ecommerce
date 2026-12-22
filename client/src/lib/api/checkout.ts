@@ -29,6 +29,10 @@ export function getReviews(productId?: number, signal?: AbortSignal) {
   return fetchApi<Review[]>(`/reviews${qs}`, undefined, signal)
 }
 
+export function getMyReviewStatus(productId: number, signal: AbortSignal) {
+  return fetchApi<'pending' | 'approved' | null>(`/reviews/mine?product_id=${productId}`, { cache: 'no-store' }, signal)
+}
+
 export function validateCoupon(code: string, items: CartItem[], phone: string) {
   return fetchApi<{ subtotal: number; discount: number; skipped: boolean }>('/coupons/validate', {
     method: 'POST', body: JSON.stringify({ code, items: cartLines(items), phone }),

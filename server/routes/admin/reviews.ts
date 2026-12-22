@@ -13,7 +13,13 @@ router.get('/reviews', requirePermission('manage_reviews'), (req, res) => {
     FROM reviews r JOIN products p ON p.id = r.product_id JOIN users u ON u.id = r.user_id
     ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?`).all(limit, (page - 1) * limit)
   const countRow = db.prepare('SELECT COUNT(*) as total FROM reviews').get() as { total: number }
-  res.json({ ok: true, data: reviews, total: countRow.total, page, limit })
+  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: reviews, total: countRow.total, page, limit })
+})
+
+router.post('/reviews/:id/approve', requirePermission('manage_reviews'), (req, res) => {
+  const result = getDb().prepare('UPDATE reviews SET approved = 1 WHERE id = ?').run(Number(req.params.id))
+  if (!result.changes) return void res.status(404).json({ ok: false, error: 'Review not found' })
+  res.json({ ok: true, data: null })
 })
 
 router.delete('/reviews/:id', requirePermission('manage_reviews'), (req, res) => {

@@ -1382,8 +1382,8 @@ msgstr "رجوع"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "{count} reviews"
-msgstr "{count} تقييمات"
+msgid "{count, plural, one {# review} other {# reviews}}"
+msgstr "{count, plural, one {تقييم واحد} two {تقييمان} few {# تقييمات} many {# تقييمًا} other {# تقييم}}"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
@@ -4269,6 +4269,7 @@ msgstr "د.ك"
 #. js-lingui-explicit-id
 #: src/components/HomeOffer.tsx
 #: src/components/HomeOils.tsx
+#: src/components/ProductCard.tsx
 msgid "ml"
 msgstr "مل"
 
@@ -4406,6 +4407,16 @@ msgstr "نفد من المخزون"
 
 #. js-lingui-explicit-id
 #: src/components/ProductCard.tsx
+msgid "g"
+msgstr "غ"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
+msgid "Rating: {rating} out of 5. Reviews: {count}"
+msgstr "التقييم: {rating} من 5. عدد التقييمات: {count}"
+
+#. js-lingui-explicit-id
+#: src/components/ProductCard.tsx
 msgid "Choose size"
 msgstr "اختر الحجم"
 
@@ -4436,13 +4447,36 @@ msgstr "يرجى تسجيل الدخول لترك تقييم"
 
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
 msgid "You already reviewed this product"
-msgstr "لقد قمت بتقييم هذا المنتج بالفعل"
+msgstr "سبق أن قيّمت هذا المنتج."
 
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
-msgid "Review submitted successfully"
-msgstr "تم إرسال التقييم بنجاح"
+#: src/components/ReviewPopup.tsx
+msgid "We received your review. It will appear once approved."
+msgstr "وصلنا تقييمك. سيظهر بعد الموافقة عليه."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/pages/admin/AdminReviews.tsx
+msgid "Pending approval"
+msgstr "بانتظار الموافقة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Approved"
+msgstr "معتمد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Approve"
+msgstr "اعتماد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminReviews.tsx
+msgid "Could not approve the review. Try again."
+msgstr "تعذّر اعتماد التقييم. حاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/components/ReviewForm.tsx
@@ -4494,19 +4528,19 @@ msgid "Try Again"
 msgstr "حاول مرة أخرى"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
-msgid "Be the first to review this product"
-msgstr "كن أول من يقيم هذا المنتج"
+#: src/components/Price.tsx
+msgid "Original price"
+msgstr "السعر قبل الخصم"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Thank you for your review!"
-msgstr "شكراً على تقييمك!"
+#: src/components/Price.tsx
+msgid "Sale price"
+msgstr "السعر بعد الخصم"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewPopup.tsx
-msgid "Your feedback helps other customers."
-msgstr "ملاحظاتك تساعد العملاء الآخرين."
+#: src/pages/admin/AdminReviews.tsx
+msgid "Status"
+msgstr "الحالة"
 
 #. js-lingui-explicit-id
 #: src/components/ReviewPopup.tsx
@@ -4840,11 +4874,6 @@ msgstr "احفظ {name} في المفضلة"
 #: src/pages/admin/OrderCard.tsx
 #~ msgid "Dispatch"
 #~ msgstr "إرسال"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-#~ msgid "Status"
-#~ msgstr "الحالة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderCard.tsx

@@ -1,15 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
-import { createReview } from '../lib/api'
+import { createReview, getMyReviewStatus, HttpError } from '../lib/api'
 import { Button } from './Button'
 import { Textarea } from './Input'
 
 interface ReviewFormProps {
   productId: number
   productName: string
-  onReviewSubmitted: () => void
-  existingReviewId?: number
 }
 
 function Stars({ rating, interactive, onChange, size = 'md' }: {
@@ -47,15 +45,27 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
   )
 }
 
-export function ReviewForm({ productId, productName, onReviewSubmitted, existingReviewId }: ReviewFormProps) {
-  const { user } = useAuth()
+export function ReviewForm({ productId, productName }: ReviewFormProps) {
+  const userId = useAuth().user?.id
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState(false)
+  const [status, setStatus] = useState<'pending' | 'approved' | 'submitted' | 'duplicate' | null>()
 
-  if (!user) {
+  useEffect(() => {
+    if (!userId) return
+    const ac = new AbortController()
+    getMyReviewStatus(productId, ac.signal).then(value => {
+      if (!ac.signal.aborted) setStatus(value)
+    }).catch(() => {
+      // A failed lookup should not block submission. The server rejects duplicates.
+      if (!ac.signal.aborted) setStatus(null)
+    })
+    return () => ac.abort()
+  }, [productId, userId])
+
+  if (!userId) {
     return (
       <div className="bg-surface rounded-lg p-4 sm:p-6 text-center">
         <p className="text-sm text-ink-dim">{i18n.t('Please log in to leave a review')}</p>
@@ -63,21 +73,12 @@ export function ReviewForm({ productId, productName, onReviewSubmitted, existing
     )
   }
 
-  if (existingReviewId) {
-    return (
-      <div className="bg-surface rounded-lg p-4 sm:p-6 text-center">
-        <p className="text-sm text-ink-dim">{i18n.t('You already reviewed this product')}</p>
-      </div>
-    )
-  }
-
-  if (success) {
-    return (
-      <div className="bg-surface rounded-lg p-4 sm:p-6 text-center animate-fade-in">
-        <div className="text-3xl mb-2">&#10003;</div>
-        <p className="text-sm font-medium text-ink">{i18n.t('Review submitted successfully')}</p>
-      </div>
-    )
+  if (status === undefined) return <div role="status" aria-label={i18n.t('Loading...')} className="h-16 bg-surface" />
+  if (status) {
+    return <p role="status" className="bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
+      {status === 'submitted' ? i18n.t('We received your review. It will appear once approved.')
+        : status === 'pending' ? i18n.t('Pending approval') : i18n.t('You already reviewed this product')}
+    </p>
   }
 
   const handleSubmit = async () => {
@@ -91,15 +92,10 @@ export function ReviewForm({ productId, productName, onReviewSubmitted, existing
       const body: { product_id: number; rating: number; comment?: string } = { product_id: productId, rating }
       if (comment.trim()) body.comment = comment.trim()
       await createReview(body)
-      setSuccess(true)
-      onReviewSubmitted()
+      setStatus('submitted')
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : ''
-      if (msg.includes('already reviewed')) {
-        setError(i18n.t('You already reviewed this product'))
-      } else {
-        setError(msg || i18n.t('Failed to submit review'))
-      }
+      if (e instanceof HttpError && e.status === 409) setStatus('duplicate')
+      else setError(i18n.t('Failed to submit review'))
     } finally {
       setSubmitting(false)
     }
@@ -130,7 +126,7 @@ export function ReviewForm({ productId, productName, onReviewSubmitted, existing
         <p className="text-xs text-ink-dim mt-1 text-end">{comment.length}/1000</p>
       </div>
 
-      {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600 mb-3">{error}</p>}
 
       <Button
         onClick={handleSubmit}

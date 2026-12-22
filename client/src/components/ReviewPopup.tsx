@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
-import { getPaymentOrderItems, createReview, createGuestReview } from '../lib/api'
+import { getPaymentOrderItems, createReview, createGuestReview, HttpError } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { useAuth } from '../contexts/AuthContext'
 import { Stars } from './ReviewForm'
@@ -29,7 +29,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [submitted, setSubmitted] = useState<Set<number>>(new Set())
+  const [received, setReceived] = useState(false)
   const [loading, setLoading] = useState(true)
   const { locale } = useLocale()
   const { user } = useAuth()
@@ -38,7 +38,8 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
     const ac = new AbortController()
     getPaymentOrderItems(orderId, sig)
       .then((data) => {
-        if (!ac.signal.aborted) setItems(data.items)
+        // A purchase can include multiple sizes of the same reviewable product.
+        if (!ac.signal.aborted) setItems(data.items.filter((item, index, rows) => rows.findIndex(row => row.product_id === item.product_id) === index))
       })
       .catch(() => { /* An unavailable review should not block order tracking. */ })
       .finally(() => {
@@ -50,11 +51,11 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   useEffect(() => {
     if (loading) return
     if (!items.length) onClose()
-    else if (submitted.size >= items.length) {
-      const t = setTimeout(() => onClose(), 2000)
+    else if (currentIdx >= items.length) {
+      const t = setTimeout(() => onClose(), 4000)
       return () => clearTimeout(t)
     }
-  }, [loading, submitted.size, items.length, onClose])
+  }, [loading, currentIdx, items.length, onClose])
 
   if (loading) {
     return (
@@ -66,15 +67,8 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
     )
   }
 
-  const item = items[currentIdx]
-  if (!item) return null
-
-  const variant = locale === 'ar' ? item.variant_name_ar : item.variant_name_en
-  const productName = [locale === 'ar' ? item.name_ar : item.name_en, variant].filter(Boolean).join(' — ')
-  const isLast = currentIdx === items.length - 1
-  const allSubmitted = submitted.size >= items.length
-
-  if (allSubmitted) {
+  if (!items.length) return null
+  if (currentIdx >= items.length) {
     return (
       <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
         <div className="bg-surface rounded-lg p-6 sm:p-8 max-w-md w-full text-center animate-fade-in relative">
@@ -86,14 +80,19 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
-          <div className="text-4xl mb-3">&#127881;</div>
-          <h2 className="text-lg font-semibold mb-2">{i18n.t('Thank you for your review!')}</h2>
-          <p className="text-sm text-ink-dim mb-4">{i18n.t('Your feedback helps other customers.')}</p>
+          <p role="status" className="text-lg font-semibold mb-4">{received
+            ? i18n.t('We received your review. It will appear once approved.')
+            : i18n.t('You already reviewed this product')}</p>
           <Button onClick={onClose}>{i18n.t('Close')}</Button>
         </div>
       </div>
     )
   }
+
+  const item = items[currentIdx]
+  const variant = locale === 'ar' ? item.variant_name_ar : item.variant_name_en
+  const productName = [locale === 'ar' ? item.name_ar : item.name_en, variant].filter(Boolean).join(' · ')
+  const isLast = currentIdx === items.length - 1
 
   const handleSubmit = async () => {
     if (rating === 0) {
@@ -120,32 +119,18 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
         if (comment.trim()) body.comment = comment.trim()
         await createGuestReview(body)
       }
-      const next = new Set(submitted)
-      next.add(currentIdx)
-      setSubmitted(next)
-      setRating(0)
-      setComment('')
-      if (isLast) {
-        setCurrentIdx(-1)
-      } else {
-        setCurrentIdx(currentIdx + 1)
-      }
+      setReceived(true)
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : ''
-      if (msg.includes('already reviewed')) {
-        const next = new Set(submitted)
-        next.add(currentIdx)
-        setSubmitted(next)
-        setRating(0)
-        setComment('')
-        if (isLast) setCurrentIdx(-1)
-        else setCurrentIdx(currentIdx + 1)
-      } else {
-        setError(msg || i18n.t('Failed to submit review'))
+      if (!(e instanceof HttpError && e.status === 409)) {
+        setError(i18n.t('Failed to submit review'))
+        return
       }
     } finally {
       setSubmitting(false)
     }
+    setRating(0)
+    setComment('')
+    setCurrentIdx(currentIdx + 1)
   }
 
   return (
@@ -190,7 +175,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
           />
         </div>
 
-        {error && <p className="text-sm text-red-600 mb-3 text-center">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600 mb-3 text-center">{error}</p>}
 
         <div className="flex gap-3 justify-center">
           {!isLast && (

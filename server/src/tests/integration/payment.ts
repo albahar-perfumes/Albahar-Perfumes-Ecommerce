@@ -241,8 +241,11 @@ describe('payment', () => {
     assert.equal(charge.customer.mobile, '+96550000002')
     assert.deepEqual(app.db.prepare('SELECT phone FROM users WHERE id=1').get(), { phone: '+96550000001' })
     app.db.prepare("UPDATE orders SET status='dispatched', payment_status='paid', upi_status='paid' WHERE id=?").run(id)
-    const res = await app.fetch('/api/reviews/guest', { method: 'POST', body: JSON.stringify({ order_id: id, sig: signOrderId(id), product_id: 2, rating: 5 }) })
-    assert.equal(res.status, 201)
+    const submit = () => app.fetch('/api/reviews/guest', { method: 'POST', body: JSON.stringify({ order_id: id, sig: signOrderId(id), product_id: 2, rating: 5, approved: 1 }) })
+    assert.equal((await submit()).status, 201)
+    assert.equal((await submit()).status, 409)
+    assert.deepEqual(await (await app.fetch('/api/reviews?product_id=2')).json(), { ok: true, data: [] })
+    assert.deepEqual(app.db.prepare('SELECT approved FROM reviews WHERE product_id = 2').get(), { approved: 0 })
   })
 
   it('does not open a payment link after the coupon is exhausted or the price changes', async () => {

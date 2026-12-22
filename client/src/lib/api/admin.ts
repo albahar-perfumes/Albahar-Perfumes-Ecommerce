@@ -146,6 +146,10 @@ export function getAdminReviews(page: number, signal: AbortSignal) {
   return fetchPage<AdminReview>(`/admin/reviews?page=${page}`, signal)
 }
 
+export function approveAdminReview(id: number) {
+  return fetchApi<null>(`/admin/reviews/${id}/approve`, { method: 'POST' })
+}
+
 export function deleteAdminReview(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/reviews/${id}`, { method: 'DELETE' }, signal)
 }
