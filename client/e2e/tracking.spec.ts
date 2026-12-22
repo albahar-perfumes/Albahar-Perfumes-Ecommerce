@@ -243,12 +243,20 @@ test('the product WhatsApp link follows the selected size and reports contact on
   await chat.click()
   expect(await shoppingActions(page)).toEqual([[], [], []])
   await accept.click()
-  await page.getByRole('button', { name: /30 ml.*Sold out/ }).click()
+  // Continue straight to WhatsApp without waiting for the router to render again.
+  const destination = await page.getByRole('button', { name: /30 ml.*Sold out/ }).evaluate(size => {
+    const order = document.querySelector<HTMLAnchorElement>('a[href^="https://api.whatsapp.com/"]')!
+    let href = ''
+    order.addEventListener('click', () => { href = order.href }, { once: true })
+    if (!(size instanceof HTMLButtonElement)) throw new Error('Expected a size button')
+    size.click()
+    order.click()
+    return href
+  })
   await expect(page.getByRole('button', { name: /Out of Stock.*30 ml/ })).toBeDisabled()
   await expect(chat).toHaveAccessibleName('Ask about availability')
-  const inquiry = new URL((await chat.getAttribute('href'))!)
+  const inquiry = new URL(destination)
   expect(inquiry.searchParams.get('text')).toBe(`Is Rose & Oud · 30 ml available?\nQuantity: 1\nPrice: 9.000 KWD\n${baseURL}/products/oud?variant=12`)
-  await chat.press('Enter')
   expect(await shoppingActions(page)).toEqual([['contact'], ['Contact'], ['Contact']])
 
   // Enlarged text can make the purchase bar oscillate between fixed and in-flow sizes.

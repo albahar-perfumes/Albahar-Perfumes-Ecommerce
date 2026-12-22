@@ -23,7 +23,8 @@
 .g1-price { font-variant-numeric: tabular-nums; font-weight: 650; text-align: end; }
 .g1-price > span { justify-content: end; }
 .g1-choice > bdi { flex: 1; }
-.g1-choice .g1-price { flex: 2; min-width: min(100%, 6.5rem); line-height: 1.35; }
+/* Leave room for a wrapped sale price and both translated actions. */
+.g1-choice .g1-price { flex: 2; display: grid; align-items: center; min-width: min(100%, 6.5rem); min-height: 2lh; line-height: 1.35; }
 .g1-quantity { display: inline-flex; align-items: center; border: 1px solid var(--shop-line); width: fit-content; }
 .g1-quantity button, .g1-remove { display: grid; place-items: center; width: 44px; min-height: 44px; }
 .g1-quantity button:disabled { color: var(--shop-muted); opacity: .62; }
@@ -32,6 +33,7 @@
 .g1-buy:disabled { background: var(--shop-muted); }
 .g1-shop .g1-buy:focus-visible { outline-color: var(--g1-ink, #2c100c); }
 .g1-purchase-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.g1-purchase-actions a { min-height: calc(2lh + 9px); }
 .g1-purchase-actions a:not([href]) { visibility: hidden; }
 .g1-purchase-actions :is(.g1-buy, .g1-text-link) { gap: 6px; padding: 4px; text-align: center; line-height: 1.35; }
 .g1-limit { min-height: 1lh; font-size: .875rem; color: var(--shop-muted); margin-top: 8px; }
@@ -82,20 +84,17 @@
   .g1-cart-items { --cart-thumb: 54px; }
   .g1-cart-item > .g1-price { font-size: .8125rem; max-width: 8rem; }
   .g1-cart-item .g1-price > span { flex-direction: column; align-items: end; }
-  .g1-cart-summary:not([data-in-flow]) { margin-bottom: 0; }
-  .g1-cart-summary:not([data-in-flow]) .g1-cart-total { margin: 0; padding-block: 6px; }
-  .g1-shop .mobile-purchase:not([data-in-flow]) { inset-inline: 0; bottom: var(--consent-height, 0px); z-index: 40; padding: 6px 18px max(12px, env(safe-area-inset-bottom)); background: var(--g1-paper, #faf6ee); border-top: 1px solid var(--shop-line); }
+  /* Only compact bars that can be fixed. Otherwise measurement can change their size. */
   @container (width >= 19rem) {
-    .g1-shop .mobile-purchase:not([data-in-flow]) { position: fixed; }
+    .g1-cart-summary:not([data-in-flow]) { margin-bottom: 0; }
+    .g1-cart-summary:not([data-in-flow]) .g1-cart-total { margin: 0; padding-block: 6px; }
+    .g1-shop .mobile-purchase:not([data-in-flow]) { position: fixed; inset-inline: 0; bottom: var(--consent-height, 0px); z-index: 40; padding: 6px 18px max(12px, env(safe-area-inset-bottom)); background: var(--g1-paper, #faf6ee); border-top: 1px solid var(--shop-line); }
     .g1-purchase-bar:not([data-in-flow]) .g1-choice { border-top: 0; margin: 0; padding-block: 6px 12px; }
     .g1-purchase-bar:not([data-in-flow]) + .g1-detail-actions { margin-block: 18px var(--purchase-height, 0px); }
   }
-  /* Below the fixed-bar threshold, measuring the bar must not change its size. */
   @container (width < 19rem) {
-    .g1-shop .g1-purchase-bar:not([data-in-flow]) { padding: 0; border: 0; }
     .g1-purchase-actions { grid-template-columns: 1fr; }
-    .g1-choice .g1-price { display: grid; align-items: center; line-height: 1.5; min-height: 2lh; }
-    .g1-purchase-actions a { min-height: calc(2lh + 9px); }
+    .g1-choice .g1-price { line-height: 1.5; }
     .g1-limit { min-height: 2lh; }
   }
   .g1-shop .g1-quantity button { padding-inline: 0; }

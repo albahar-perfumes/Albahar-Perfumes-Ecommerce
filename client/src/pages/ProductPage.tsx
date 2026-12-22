@@ -131,11 +131,12 @@ function ProductDetail({ slug }: { slug: string }) {
   function selectSize(variant: Variant) {
     const next = new URLSearchParams(params)
     next.set('variant', String(variant.id))
-    setParams(next, { replace: true, preventScrollReset: true, state: location.state })
     clearTimeout(addedTimer.current)
     setAdded(false)
     setShareNotice('')
     setQuantity(Math.max(1, Math.min(quantity, variant.stock)))
+    // A second tap must use the new size and quantity even before the next paint.
+    setParams(next, { replace: true, preventScrollReset: true, state: location.state, flushSync: true })
   }
 
   async function share() {
