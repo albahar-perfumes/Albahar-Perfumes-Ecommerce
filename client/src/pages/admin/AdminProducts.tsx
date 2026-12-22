@@ -409,8 +409,8 @@ export function AdminProducts() {
                     </td>
                   </tr>
                   {error === 'details-conflict' && <tr><td colSpan={columns} className="p-2">
-                    <p role="alert" tabIndex={-1} ref={revealConflict} className="sticky start-2 w-[calc(100cqi-1rem)] text-destructive bg-error-subtle px-3 py-2">
-                      {i18n.t('Someone edited the product details or photos. Copy your changes, then reload the page before editing again.')}
+                    <p role="alert" tabIndex={-1} ref={revealConflict} className="sticky start-2 w-[calc(100cqi-1rem)] scroll-mb-[72px] text-destructive bg-error-subtle px-1 py-2 leading-snug">
+                      {i18n.t('This product changed. Copy your changes, then reload the page.')}
                     </p>
                   </td></tr>}
                   {showMoreEdit && (

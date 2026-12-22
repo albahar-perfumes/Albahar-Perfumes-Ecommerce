@@ -4667,8 +4667,8 @@ msgstr "لماذا تختار {brand}؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
-msgid "Someone edited the product details or photos. Copy your changes, then reload the page before editing again."
-msgstr "عدّل شخص آخر تفاصيل المنتج أو صوره. انسخ تغييراتك ثم أعد تحميل الصفحة قبل التعديل مجدداً."
+msgid "This product changed. Copy your changes, then reload the page."
+msgstr "تغيّر هذا المنتج. انسخ تغييراتك ثم أعد تحميل الصفحة."
 
 #. js-lingui-explicit-id
 #: src/components/shop/ProductInformation.tsx
