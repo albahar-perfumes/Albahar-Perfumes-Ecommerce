@@ -179,7 +179,11 @@ function ProductDetail({ slug }: { slug: string }) {
           </div>}
           <div ref={measurePurchaseBar} className="mobile-purchase g1-purchase-bar">
             <div className="g1-choice">
-              {size && <bdi>{size}</bdi>}
+              {selected ? <span className="g1-selected-size">
+                {variants.map(v => <bdi key={v.id} className={v.id === selected.id ? undefined : 'invisible'}>
+                  {locale === 'ar' ? v.name_ar : v.name_en}
+                </bdi>)}
+              </span> : size && <bdi>{size}</bdi>}
               <Quantity label={label} value={count} max={unavailable ? 1 : max} onChange={setQuantity} />
               <div className="g1-price" role="status"><Price item={selected?.price != null ? selected : product} quantity={count} /></div>
             </div>

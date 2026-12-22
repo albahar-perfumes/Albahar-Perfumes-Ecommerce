@@ -230,7 +230,7 @@ test('the product WhatsApp link follows the selected size and reports contact on
   } } }))
   await page.route('**/api/products/oud/variants', route => route.fulfill({ json: { ok: true, data: [
     { id: 11, name_en: '15 ml', stock: 3, price: 8.875, list_price: 12 },
-    { id: 12, name_en: '30 ml', stock: 0, price: 9 },
+    { id: 12, name_en: '2 × 15 ml', stock: 0, price: 9 },
   ] } }))
   await page.setViewportSize({ width: 375, height: 500 })
   await page.goto('/products/oud?utm_source=test')
@@ -247,7 +247,7 @@ test('the product WhatsApp link follows the selected size and reports contact on
   await chat.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const target = (await chat.boundingBox())!
   // Continue straight to WhatsApp without waiting for the router to render again.
-  const destination = await page.getByRole('button', { name: /30 ml.*Sold out/ }).evaluate(size => {
+  const destination = await page.getByRole('button', { name: /2 × 15 ml.*Sold out/ }).evaluate(size => {
     const order = document.querySelector<HTMLAnchorElement>('a[href^="https://api.whatsapp.com/"]')!
     let href = ''
     order.addEventListener('click', () => { href = order.href }, { once: true })
@@ -256,10 +256,10 @@ test('the product WhatsApp link follows the selected size and reports contact on
     order.click()
     return href
   })
-  await expect(page.getByRole('button', { name: /Out of Stock.*30 ml/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Out of Stock.*2 × 15 ml/ })).toBeDisabled()
   await expect(chat).toHaveAccessibleName('Ask about availability')
   const inquiry = new URL(destination)
-  expect(inquiry.searchParams.get('text')).toBe(`Is Rose & Oud · 30 ml available?\nQuantity: 1\nPrice: 9.000 KWD\n${baseURL}/products/oud?variant=12`)
+  expect(inquiry.searchParams.get('text')).toBe(`Is Rose & Oud · 2 × 15 ml available?\nQuantity: 1\nPrice: 9.000 KWD\n${baseURL}/products/oud?variant=12`)
   expect(await shoppingActions(page)).toEqual([['contact'], ['Contact'], ['Contact']])
   // A replacement header must not move the action out from under the pointer.
   await page.evaluate(async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame) })

@@ -22,7 +22,10 @@
 .g1-choice, .g1-cart-total { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--shop-line); padding-block: 12px 28px; margin-top: 18px; }
 .g1-price { font-variant-numeric: tabular-nums; font-weight: 650; text-align: end; }
 .g1-price > span { justify-content: end; }
-.g1-choice > bdi { flex: 1; min-inline-size: min(100%, 4em); }
+.g1-choice > bdi, .g1-selected-size { flex: 1; min-inline-size: min(100%, 4em); }
+/* Share a grid cell so the tallest size sets the row height for every selection. */
+.g1-selected-size { display: grid; align-items: center; }
+.g1-selected-size bdi { grid-area: 1 / 1; }
 /* Leave room for a wrapped sale price and both translated actions. */
 .g1-choice .g1-price { flex: 2; display: grid; align-items: center; min-width: min(100%, 6.5rem); min-height: 2lh; line-height: 1.35; }
 .g1-quantity { display: inline-flex; align-items: center; border: 1px solid var(--shop-line); width: fit-content; }
