@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { fetchApi } from '../lib/api/core'
-import { categoryPath, publicSlug, storePages, type MenuGroup, type MenuLink, type MenuTree } from '../../../server/lib/menu'
+import { categoryPath, matchMenuPage, storePages, type MenuGroup, type MenuLink, type MenuTree } from '../../../server/lib/menu'
 
 export function useCurrentMenuLink() {
   const { pathname, search, hash } = useLocation()
   const params = new URLSearchParams(search)
   return (url: string) => {
     if (pathname === '/products') {
-      if (url === '/products?saved=1') return params.get('saved') === '1'
+      if (params.get('saved') === '1') return url === '/products?saved=1'
       if (categoryPath.test(url)) return params.get('category_slug') === new URLSearchParams(url.split('?')[1]).get('category_slug')
     }
-    return (publicSlug.test(url) ? encodeURI(url) : url) === pathname + search + hash
+    return (matchMenuPage(url) ? encodeURI(url) : url) === pathname + search + hash
   }
 }
 
@@ -21,7 +21,7 @@ function labeled(item: MenuGroup | MenuLink) {
 }
 function usableLink(link: MenuLink) {
   return labeled(link) && typeof link.url === 'string' && (storePages.some(page => page.url === link.url)
-    || categoryPath.test(link.url) || publicSlug.test(link.url))
+    || categoryPath.test(link.url) || !!matchMenuPage(link.url))
 }
 function usable(menu: MenuTree | null) {
   return menu?.header?.length === 1 && [menu.header, menu.mega, menu.footer].every(groups =>

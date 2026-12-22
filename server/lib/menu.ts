@@ -20,8 +20,14 @@ const support = [
   { ar: 'سياسة الخصوصية', en: 'Privacy policy', url: '/terms#privacy' },
 ]
 export const storePages = [...header, ...support]
-export const publicSlug = /^\/(products|blog)\/([\p{L}\p{N}_-]+)$/u
 export const categoryPath = /^\/products\?category_slug=[a-zA-Z\d%+*_.-]+$/
+
+// The product endpoint also looks up IDs, so numeric slugs can open another product.
+export function matchMenuPage(url: string) {
+  const match = /^\/(products|blog)\/([\p{L}\p{N}_-]+)$/u.exec(url)
+  if (match?.[1] === 'products' && (!Number.isNaN(Number(match[2])) || match[2].toLowerCase() === 'featured')) return null
+  return match
+}
 
 export function defaultMenu(departments: MenuLink[]): MenuTree {
   const [all, compare, favourites, , services, contact] = header

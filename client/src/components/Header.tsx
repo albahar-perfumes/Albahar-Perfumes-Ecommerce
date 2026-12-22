@@ -84,7 +84,6 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
     return () => document.removeEventListener('keydown', shortcut)
   }, [])
 
-  const selected = new URLSearchParams(search)
   const menuLink = (to: string, label: string, current = false, photo?: string, key = to) => (
     <StoreLink key={key} className="shop-menu-link" to={to} aria-current={current ? 'page' : undefined}>
       {photo && <img src={`/g1/nav-${photo}.webp`} width="56" height="48" loading="lazy" alt="" />}
@@ -129,7 +128,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
             {menu ? menu.header[0].items.map(savedLink) : <>
               {menuLink('/products', i18n.t('All products'), pathname === '/products' && !search)}
               {menuLink('/#compare', i18n.t('Compare oils'))}
-              {menuLink('/products?saved=1', i18n.t('Favourites'), pathname === '/products' && selected.get('saved') === '1')}
+              {menuLink('/products?saved=1', i18n.t('Favourites'), current('/products?saved=1'))}
               {menuLink('/', i18n.t('Home'), home)}
               {menuLink('/services', i18n.t('Services'), pathname === '/services')}
               {menuLink('/contact', i18n.t('Contact Us'), pathname === '/contact')}
@@ -144,7 +143,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
             {menu ? menu.mega.map((group, i) => group.items.length > 0 && <section key={i} className="mt-6">
               <h3 className="font-semibold">{group[locale]}</h3>
               {group.items.map(savedLink)}
-            </section>) : departments.map(({ to, label, slug, photo }) => menuLink(to, label, pathname === '/products' && selected.get('category_slug') === slug, photo))}
+            </section>) : departments.map(({ to, label, photo }) => menuLink(to, label, current(to), photo))}
           </nav> : <div className="shop-drawer-body">
             <form role="search" onSubmit={e => {
               e.preventDefault()

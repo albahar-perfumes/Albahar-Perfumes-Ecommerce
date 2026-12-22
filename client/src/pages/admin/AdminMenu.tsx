@@ -73,8 +73,9 @@ function Editor({ initial }: { initial: MenuEditor }) {
   const other = locale === 'ar' ? 'en' : 'ar'
   const dirty = JSON.stringify(saved.menu) !== JSON.stringify(draft)
   const blocker = useBlocker(dirty)
-  const leaving = blocker.state === 'blocked'
   const busy = status === 'saving'
+  const leaving = blocker.state === 'blocked' && !busy
+  const waitingForSave = useRef(false)
   const routes = new Set(saved.pages.map(page => page.url))
   const title = (o: MenuGroup | MenuLink) => o[locale].trim() || i18n.t('Untitled')
   const number = (value: number) => value.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
@@ -98,7 +99,19 @@ function Editor({ initial }: { initial: MenuEditor }) {
     if (dirty) window.addEventListener('beforeunload', warn)
     return () => { document.removeEventListener('keydown', shortcut); window.removeEventListener('beforeunload', warn) }
   }, [dirty])
-  useEffect(() => { if (modal || leaving) dialog.current?.showModal() }, [modal, leaving])
+  useEffect(() => {
+    // Back cannot discard an in-flight write. Leave only if the server confirms it.
+    if (blocker.state === 'blocked') {
+      if (busy) { waitingForSave.current = true; return }
+      if (waitingForSave.current || !dirty) {
+        waitingForSave.current = false
+        if (dirty) blocker.reset()
+        else blocker.proceed()
+        return
+      }
+    }
+    if (modal || leaving) dialog.current?.showModal()
+  }, [modal, leaving, busy, blocker, dirty])
 
   function select(next: Selection, focus?: Field) {
     setSelection(next)
@@ -197,7 +210,7 @@ function Editor({ initial }: { initial: MenuEditor }) {
   return <div className="me-content">
     <div className="flex items-center justify-between gap-2">
       <h1>{i18n.t('Menu editor')}</h1>
-      <button className="me-action" onClick={() => setModal('access')}><Icon name="lock" />{i18n.t('Staff access')}</button>
+      <button className="me-action" disabled={busy} onClick={() => setModal('access')}><Icon name="lock" />{i18n.t('Staff access')}</button>
     </div>
     <p className="me-intro">{i18n.t('Select a link or group in the tree to edit its details.')}</p>
     <Locations active={area} menu={draft} select={next => { setSelection(first(draft, next)); setDetails(false) }} />
@@ -274,7 +287,7 @@ function Editor({ initial }: { initial: MenuEditor }) {
         <small>{i18n.t('Store setting · header and footer')}</small>
       </div>
       <div className="he-buttons">
-        <button className="me-action" onClick={() => { setPreview(area); setModal('preview') }}><Icon name="eye" />{i18n.t('View saved menu')}</button>
+        <button className="me-action" disabled={busy} onClick={() => { setPreview(area); setModal('preview') }}><Icon name="eye" />{i18n.t('View saved menu')}</button>
         <button ref={saveButton} className="he-primary" onClick={save} disabled={!dirty || busy || status === 'conflict' || status === 'denied'}>
           <Icon name="save" />{i18n.t('Save menu')}
         </button>

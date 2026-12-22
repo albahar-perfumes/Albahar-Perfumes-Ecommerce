@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { categoryPath, defaultMenu, publicSlug, storePages, type MenuLink, type MenuTree } from '../lib/menu.js'
+import { categoryPath, defaultMenu, matchMenuPage, storePages, type MenuLink, type MenuTree } from '../lib/menu.js'
 import { requirePermission } from '../middleware/auth.js'
 
 const label = z.string().trim().min(1).max(90).regex(/[^\s\p{Cf}]/u)
@@ -9,13 +9,6 @@ const link = z.object({ ar: label, en: label, url: z.string().max(512) }).strict
 const group = z.object({ ar: label, en: label, items: z.array(link).max(100) }).strict()
 const tree = z.object({ header: z.array(group).length(1), mega: z.array(group).max(20), footer: z.array(group).max(20) }).strict() satisfies z.ZodType<MenuTree>
 const change = z.object({ revision: z.number().int().nonnegative(), menu: tree }).strict()
-
-// The product endpoint also looks up IDs, so numeric slugs can open another product.
-function matchPage(url: string) {
-  const match = publicSlug.exec(url)
-  if (match?.[1] === 'products' && (!Number.isNaN(Number(match[2])) || match[2].toLowerCase() === 'featured')) return null
-  return match
-}
 
 function destinations() {
   const db = getDb()
@@ -27,7 +20,7 @@ function destinations() {
     UNION ALL SELECT title_ar, title_en, '/blog/' || slug, 0 FROM blog_posts WHERE published = 1`).all() as (MenuLink & { gift: number })[]
   const publicPages: MenuLink[] = []
   for (const { gift, ...page } of pages) {
-    if (!matchPage(page.url) || page.url.length > 512) continue
+    if (!matchMenuPage(page.url) || page.url.length > 512) continue
     if (gift && !departments.some(c => c.slug === 'gifts')) links.push({ ar: 'الهدايا', en: 'Gifts', url: page.url })
     else publicPages.push(page)
   }
@@ -46,7 +39,7 @@ function pageExists() {
       const params = new URLSearchParams(url.split('?')[1])
       return url === `/products?${params}` && !!category.get(params.get('category_slug'))
     }
-    const match = matchPage(url)
+    const match = matchMenuPage(url)
     return !!match && !!(match[1] === 'blog' ? post : product).get(match[2])
   }
 }
