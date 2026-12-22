@@ -122,7 +122,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
 
   if (status === undefined && !submission) return <div role="status" aria-label={i18n.t('Loading...')} className="h-16 bg-surface" />
   if (result) {
-    return <p role="status" ref={notice} tabIndex={-1} className="scroll-my-4 max-md:scroll-mb-[76px] bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
+    return <p role="status" ref={notice} tabIndex={-1} className="scroll-mt-4 scroll-mb-[76px] md:scroll-mb-20 bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
       {result === 'submitted' ? i18n.t('We received your review. It will appear once approved.')
         : result === 'pending' ? i18n.t('Pending approval') : i18n.t('You already reviewed this product')}
     </p>
@@ -131,7 +131,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   return (
     <div className="bg-surface rounded-lg p-4 sm:p-6"
       onKeyDown={event => {
-        if (submitting && !event.defaultPrevented) keyboardScroll.current = [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key)
+        if (!event.defaultPrevented && [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key)) keyboardScroll.current = true
       }}
       onFocus={() => { focusWithin.current = true }} onBlur={() => { focusWithin.current = false }}>
       <h3 className="font-semibold text-base sm:text-lg mb-3">
@@ -159,14 +159,14 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
         <p className="text-xs text-ink-dim mt-1 text-end">{comment.length}/1000</p>
       </div>
 
-      <div ref={actions} className="scroll-my-2 max-md:scroll-mb-[76px]">
+      <div ref={actions} className="scroll-mt-2 scroll-mb-[76px] md:scroll-mb-20">
         {submission?.state === 'failed' && <p role="alert" className="text-sm text-red-600 mb-3">{i18n.t('Failed to submit review')}</p>}
         <Button
-          onPointerDown={() => { pointerReady.current = !busy }}
+          onPointerDown={() => { pointerReady.current = !busy; keyboardScroll.current = false }}
           onClick={event => {
             if (busy || (event.detail && !pointerReady.current) || token !== getTokenFromStorage()) return
             // An overlapping press must not become a retry when released after an error.
-            pointerReady.current = spaceReady.current = keyboardScroll.current = false
+            pointerReady.current = spaceReady.current = false
             void submitReview(key, productId, { rating, comment })
           }}
           onKeyDown={event => {

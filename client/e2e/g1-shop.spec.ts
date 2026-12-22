@@ -136,6 +136,7 @@ test('keyboard review submission keeps focus for a retry and moves it to the res
   await page.keyboard.down('Space')
   await page.keyboard.press('Enter')
   await expect.poll(() => requests.length).toBe(2)
+  await page.keyboard.press('End')
   await requests[1].fulfill({ status: 503, json: { ok: false } })
   await expect(submit).toBeEnabled()
   await page.keyboard.up('Space')
@@ -143,7 +144,9 @@ test('keyboard review submission keeps focus for a retry and moves it to the res
   await page.keyboard.press('Enter')
   await expect.poll(() => requests.length).toBe(3)
   await requests[2].fulfill({ status: 409, json: { ok: false } })
-  await expect(page.getByText('You already reviewed this product')).toBeFocused()
+  const notice = page.getByText('You already reviewed this product')
+  await expect(notice).toBeFocused()
+  await expect(notice).toBeInViewport({ ratio: 1 })
 })
 
 test('a successful review leaves focus alone after the shopper leaves the form', async ({ page }) => {
