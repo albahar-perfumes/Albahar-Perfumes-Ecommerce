@@ -14,6 +14,7 @@ import { StoreIcon } from './StoreIcon'
 import { StoreLink } from './StoreLink'
 import { ThemeToggle } from './ThemeToggle'
 import type { ShopDepartments } from './useShopDepartments'
+import { useCurrentMenuLink } from './useShopMenu'
 import type { MenuLink, MenuTree } from '../../../server/lib/menu'
 
 type Panel = 'menu' | 'search'
@@ -30,7 +31,8 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   const { locale } = useLocale()
   const { user, logout } = useAuth()
   const { items } = useCart()
-  const { pathname, search, hash } = useLocation()
+  const { pathname, search } = useLocation()
+  const current = useCurrentMenuLink()
   const navigate = useNavigate()
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -91,9 +93,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   )
   function savedLink(item: MenuLink, index: number) {
     const department = departments.find(d => d.to === item.url)
-    const current = item.url === pathname + search + hash || (pathname === '/products' && (
-      (department && selected.get('category_slug') === department.slug) || (item.url === '/products?saved=1' && selected.get('saved') === '1')))
-    return menuLink(item.url, item[locale], current, department?.photo, `${index}:${item.url}`)
+    return menuLink(item.url, item[locale], current(item.url), department?.photo, `${index}:${item.url}`)
   }
 
   return <>

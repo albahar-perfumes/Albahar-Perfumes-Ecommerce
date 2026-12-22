@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { fetchApi } from '../lib/api/core'
 import { categoryPath, publicSlug, storePages, type MenuGroup, type MenuLink, type MenuTree } from '../../../server/lib/menu'
+
+export function useCurrentMenuLink() {
+  const { pathname, search, hash } = useLocation()
+  const params = new URLSearchParams(search)
+  return (url: string) => {
+    if (pathname === '/products') {
+      if (url === '/products?saved=1') return params.get('saved') === '1'
+      if (categoryPath.test(url)) return params.get('category_slug') === new URLSearchParams(url.split('?')[1]).get('category_slug')
+    }
+    return (publicSlug.test(url) ? encodeURI(url) : url) === pathname + search + hash
+  }
+}
 
 // Only render complete responses with internal paths. The API also checks that each target exists.
 function labeled(item: MenuGroup | MenuLink) {

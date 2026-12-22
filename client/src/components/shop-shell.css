@@ -125,7 +125,13 @@ html:has(.shop-drawer[open]) { overflow: hidden; }
   padding: 14px var(--drawer-pad);
   border-bottom: 1px solid var(--color-border);
 }
-.shop-drawer-heading h2 { font: 600 28px/1.35 var(--font-display); }
+.shop-drawer-heading h2 {
+  font: 600 28px/1.35 var(--font-display);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .shop-drawer-heading h2:lang(en) { letter-spacing: -.03em; }
 .shop-drawer-heading button { margin-inline-end: -10px; }
 .shop-drawer-body { padding: 22px var(--drawer-pad) calc(32px + env(safe-area-inset-bottom)); }

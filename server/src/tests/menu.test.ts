@@ -61,6 +61,15 @@ it('rejects invalid trees and unknown destinations without replacing the last me
   assert.ok((await current()).pages.some(page => page.url === oud.url))
 })
 
+it('excludes product slugs that the shop can interpret as a different product ID', async () => {
+  app.db.prepare("UPDATE products SET slug = '1' WHERE id = 2").run()
+  const { revision, pages } = await current()
+  const url = '/products/1'
+  assert.ok(!pages.some(page => page.url === url))
+  const menu = { ...tree, mega: [{ ...shop, items: [{ ...oud, url }] }] }
+  assert.equal((await editor(author, { revision, menu })).status, 400)
+})
+
 it('rejects a stale save and lets staff repair a removed destination without serving a broken link', async () => {
   const { revision } = await current()
   await read(editor(author, { revision, menu: tree }))

@@ -10,21 +10,26 @@ const group = z.object({ ar: label, en: label, items: z.array(link).max(100) }).
 const tree = z.object({ header: z.array(group).length(1), mega: z.array(group).max(20), footer: z.array(group).max(20) }).strict() satisfies z.ZodType<MenuTree>
 const change = z.object({ revision: z.number().int().nonnegative(), menu: tree }).strict()
 
+// The product endpoint also looks up IDs, so numeric slugs can open another product.
+function matchPage(url: string) {
+  const match = publicSlug.exec(url)
+  if (match?.[1] === 'products' && (!Number.isNaN(Number(match[2])) || match[2].toLowerCase() === 'featured')) return null
+  return match
+}
+
 function destinations() {
   const db = getDb()
   const departments = db.prepare(`SELECT name_ar ar, name_en en, slug FROM categories
     WHERE slug != 'services' ORDER BY id`).all() as { ar: string; en: string; slug: string }[]
   const links = departments.map(({ ar, en, slug }) => ({ ar, en, url: `/products?${new URLSearchParams({ category_slug: slug })}` }))
     .filter(page => categoryPath.test(page.url) && page.url.length <= 512)
-  const pages = db.prepare(`SELECT name_ar ar, name_en en, '/products/' || slug url FROM products WHERE lower(slug) != 'featured'
-    UNION ALL SELECT title_ar, title_en, '/blog/' || slug FROM blog_posts WHERE published = 1`).all() as MenuLink[]
-  // Product and article pages pass their route parameter on to the API as one path segment.
-  const publicPages = pages.filter(p => publicSlug.test(p.url) && p.url.length <= 512)
-  const gift = db.prepare("SELECT '/products/' || slug FROM products WHERE sku = 'PERF-DISCOVERY'").pluck().get()
-  const discovery = publicPages.findIndex(p => p.url === gift)
-  if (!departments.some(c => c.slug === 'gifts') && discovery >= 0) {
-    const [page] = publicPages.splice(discovery, 1)
-    links.push({ ar: 'الهدايا', en: 'Gifts', url: page.url })
+  const pages = db.prepare(`SELECT name_ar ar, name_en en, '/products/' || slug url, sku = 'PERF-DISCOVERY' gift FROM products
+    UNION ALL SELECT title_ar, title_en, '/blog/' || slug, 0 FROM blog_posts WHERE published = 1`).all() as (MenuLink & { gift: number })[]
+  const publicPages: MenuLink[] = []
+  for (const { gift, ...page } of pages) {
+    if (!matchPage(page.url) || page.url.length > 512) continue
+    if (gift && !departments.some(c => c.slug === 'gifts')) links.push({ ar: 'الهدايا', en: 'Gifts', url: page.url })
+    else publicPages.push(page)
   }
   return { departments: links, pages: [...storePages, ...links, ...publicPages] }
 }
@@ -33,7 +38,7 @@ function destinations() {
 function pageExists() {
   const db = getDb()
   const category = db.prepare("SELECT 1 FROM categories WHERE slug = ? AND slug != 'services'")
-  const product = db.prepare("SELECT 1 FROM products WHERE slug = ? AND lower(slug) != 'featured'")
+  const product = db.prepare('SELECT 1 FROM products WHERE slug = ?')
   const post = db.prepare('SELECT 1 FROM blog_posts WHERE slug = ? AND published = 1')
   return ({ url }: MenuLink) => {
     if (storePages.some(page => page.url === url)) return true
@@ -41,7 +46,7 @@ function pageExists() {
       const params = new URLSearchParams(url.split('?')[1])
       return url === `/products?${params}` && !!category.get(params.get('category_slug'))
     }
-    const match = publicSlug.exec(url)
+    const match = matchPage(url)
     return !!match && !!(match[1] === 'blog' ? post : product).get(match[2])
   }
 }

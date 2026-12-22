@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
+import { useBlocker } from 'react-router-dom'
 import { LocaleToggle } from '../../components/LocaleToggle'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
@@ -59,7 +60,7 @@ function Editor({ initial }: { initial: MenuEditor }) {
   const [details, setDetails] = useState(false)
   const [preview, setPreview] = useState<Area>('mega')
   const [modal, setModal] = useState<'remove' | 'access' | 'preview'>()
-  const [status, setStatus] = useState<'saving' | 'saved' | 'invalid' | 'conflict' | 'failed' | 'denied'>()
+  const [status, setStatus] = useState<'saving' | 'saved' | 'invalid' | 'conflict' | 'failed' | 'denied' | 'rejected'>()
   const dialog = useRef<HTMLDialogElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   const { area, group: gi, link: li } = selection
@@ -71,6 +72,8 @@ function Editor({ initial }: { initial: MenuEditor }) {
   const length = link ? group.items.length : groups.length
   const other = locale === 'ar' ? 'en' : 'ar'
   const dirty = JSON.stringify(saved.menu) !== JSON.stringify(draft)
+  const blocker = useBlocker(dirty)
+  const leaving = blocker.state === 'blocked'
   const busy = status === 'saving'
   const routes = new Set(saved.pages.map(page => page.url))
   const title = (o: MenuGroup | MenuLink) => o[locale].trim() || i18n.t('Untitled')
@@ -79,6 +82,7 @@ function Editor({ initial }: { initial: MenuEditor }) {
     saving: i18n.t('Saving...'), saved: i18n.t('Menu saved.'), invalid: i18n.t('Check the marked fields before saving.'),
     conflict: i18n.t('Another editor saved changes. Reload to open the latest version.'),
     failed: i18n.t('Could not confirm the change. Check your connection and reload.'),
+    rejected: i18n.t('Menu not saved. Check the labels and destinations.'),
     denied: i18n.t('You do not have access to this page. Ask the owner for permission.'),
   }
 
@@ -94,7 +98,7 @@ function Editor({ initial }: { initial: MenuEditor }) {
     if (dirty) window.addEventListener('beforeunload', warn)
     return () => { document.removeEventListener('keydown', shortcut); window.removeEventListener('beforeunload', warn) }
   }, [dirty])
-  useEffect(() => { if (modal) dialog.current?.showModal() }, [modal])
+  useEffect(() => { if (modal || leaving) dialog.current?.showModal() }, [modal, leaving])
 
   function select(next: Selection, focus?: Field) {
     setSelection(next)
@@ -129,6 +133,9 @@ function Editor({ initial }: { initial: MenuEditor }) {
       ;[list[next], list[position]] = [list[position], list[next]]
     })
     select(link ? { ...selection, link: next } : { area, group: next })
+    if (next === 0 || next === length - 1) {
+      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.me-order button:enabled')?.focus({ preventScroll: true }))
+    }
   }
   function remove() {
     dialog.current?.close()
@@ -142,23 +149,27 @@ function Editor({ initial }: { initial: MenuEditor }) {
       ;(selected ?? add)?.focus()
     })
   }
-  function invalid(o: MenuGroup | MenuLink): Field | undefined {
-    for (const field of ['ar', 'en'] as const) if (!/[^\s\p{Cf}]/u.test(o[field])) return field
-    if ('url' in o && !routes.has(o.url)) return 'url'
+  function invalid(o: MenuGroup | MenuLink, known = routes): Field | undefined {
+    for (const field of ['ar', 'en'] as const) if (!/[^\s\p{Cf}]/u.test(o[field]) || o[field].trim().length > 90) return field
+    if ('url' in o && !known.has(o.url)) return 'url'
   }
-  async function save() {
+  function markInvalid(known: Set<string>) {
     for (const area of areas) {
       for (const [group, g] of draft[area].entries()) {
         for (const [i, o] of [g, ...g.items].entries()) {
-          const field = invalid(o)
+          const field = invalid(o, known)
           if (field) {
             setStatus('invalid')
             select({ area, group, link: i ? i - 1 : undefined }, field)
-            return
+            return true
           }
         }
       }
     }
+    return false
+  }
+  async function save() {
+    if (markInvalid(routes)) return
     setStatus('saving')
     try {
       const result = await fetchApi<Pick<MenuEditor, 'revision' | 'menu'>>('/admin/menu', {
@@ -169,6 +180,16 @@ function Editor({ initial }: { initial: MenuEditor }) {
       setStatus('saved')
     } catch (error) {
       const code = error instanceof HttpError && error.status
+      if (code === 400) {
+        // A page may have disappeared since this draft was opened. Keep the edits and revision.
+        const latest = await fetchApi<MenuEditor>('/admin/menu').catch(() => null)
+        if (latest) {
+          setSaved({ ...saved, pages: latest.pages })
+          if (markInvalid(new Set(latest.pages.map(page => page.url)))) return
+        }
+        setStatus('rejected')
+        return
+      }
       setStatus(code === 409 ? 'conflict' : code === 403 ? 'denied' : 'failed')
     }
   }
@@ -217,7 +238,8 @@ function Editor({ initial }: { initial: MenuEditor }) {
           <input id={`menu-${lang}`} dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} required maxLength={90} value={item[lang]}
             aria-invalid={invalid(item) === lang} aria-describedby={invalid(item) === lang ? 'menu-required' : undefined}
             onChange={event => update(lang, event.target.value)} />
-          {invalid(item) === lang && <small id="menu-required" className="me-error">{i18n.t('Enter a label in this language.')}</small>}
+          {invalid(item) === lang && <small id="menu-required" className="me-error">{item[lang].trim().length > 90
+            ? i18n.t('Use 90 characters or fewer.') : i18n.t('Enter a label in this language.')}</small>}
         </div>)}</div>
         {link ? <Destination link={link} pages={saved.pages} known={routes.has(link.url)} change={url => update('url', url)} />
           : <p>{i18n.t('Group titles organize links and have no destination.')}</p>}
@@ -258,16 +280,20 @@ function Editor({ initial }: { initial: MenuEditor }) {
         </button>
       </div>
     </div>
-    <dialog ref={dialog} aria-labelledby="menu-dialog" onClose={() => setModal(undefined)} data-preview={modal === 'preview'}>
-      <div className="me-head"><h2 id="menu-dialog">{modal === 'preview' ? i18n.t('Saved menu') : modal === 'access' ? i18n.t('Staff access')
+    <dialog ref={dialog} aria-labelledby="menu-dialog" onClose={() => {
+      if (leaving) blocker.reset()
+      setModal(undefined)
+    }} data-preview={modal === 'preview' && !leaving}>
+      <div className="me-head"><h2 id="menu-dialog">{leaving ? i18n.t('Discard draft?') : modal === 'preview' ? i18n.t('Saved menu') : modal === 'access' ? i18n.t('Staff access')
         : link ? i18n.t('Remove this link?') : i18n.t('Remove this group?')}</h2>
         <button aria-label={i18n.t('Close')} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </div>
-      {modal === 'access' && <><p>{i18n.t('The owner grants this permission to staff who edit the menu.')}</p><strong>{i18n.t('Manage pages and content')}</strong></>}
-      {modal === 'remove' && <><p><strong>{title(item)}</strong></p><p>{i18n.t('The saved menu stays unchanged until you save.')}</p>
+      {!leaving && modal === 'access' && <><p>{i18n.t('The owner grants this permission to staff who edit the menu.')}</p><strong>{i18n.t('Manage pages and content')}</strong></>}
+      {(leaving || modal === 'remove') && <>
+        {leaving ? <p>{i18n.t('Unsaved changes will be lost.')}</p> : <><p><strong>{title(item)}</strong></p><p>{i18n.t('The saved menu stays unchanged until you save.')}</p></>}
         <div className="he-buttons"><button className="he-outline" onClick={() => dialog.current?.close()}>{i18n.t('Cancel')}</button>
-          <button className="he-primary" onClick={remove}>{i18n.t('Remove')}</button></div></>}
-      {modal === 'preview' && <>
+          <button className="he-primary" onClick={leaving ? blocker.proceed : remove}>{leaving ? i18n.t('Discard') : i18n.t('Remove')}</button></div></>}
+      {!leaving && modal === 'preview' && <>
         <Locations active={preview} menu={saved.menu} select={setPreview} />
         <div className="me-preview" data-footer={preview === 'footer'}>
           {saved.menu[preview].map((g, index) => <section key={index}><strong>{g[locale]}</strong>

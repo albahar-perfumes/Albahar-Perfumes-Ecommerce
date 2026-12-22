@@ -46,6 +46,16 @@ msgstr "حُفظت القائمة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminMenu.tsx
+msgid "Use 90 characters or fewer."
+msgstr "استخدم ٩٠ حرفًا أو أقل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Menu not saved. Check the labels and destinations."
+msgstr "لم تُحفظ القائمة. راجع التسميات والوجهات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
 msgid "Check the marked fields before saving."
 msgstr "راجع الحقول المحددة قبل الحفظ."
 

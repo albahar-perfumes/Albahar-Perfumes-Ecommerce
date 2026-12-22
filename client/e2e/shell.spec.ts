@@ -95,6 +95,25 @@ test('a late menu response waits for the next drawer opening before changing a l
   await expect(store.drawer.getByRole('link', { name: 'Our journal' })).toHaveAttribute('href', '/blog')
 })
 
+test('a late menu keeps the focused footer link usable until navigation', async ({ page }) => {
+  const group = { ar: 'المتجر', en: 'Collections', items: [{ ar: 'الكل', en: 'Shop all', url: '/products' }] }
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/menu', async route => {
+    await held
+    await route.fulfill({ json: { ok: true, data: { header: [group], mega: [], footer: [group] } } })
+  })
+  await page.goto('/terms')
+  const footer = page.getByRole('contentinfo')
+  await footer.getByRole('link', { name: 'All products' }).focus()
+  const response = page.waitForResponse('**/api/menu')
+  release()
+  await response
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/products$/)
+  await expect(footer.getByRole('link', { name: 'Shop all' })).toBeVisible()
+})
+
 test('a wrapped announcement keeps the menu and hero together on a phone', async ({ page }) => {
   const store = new Storefront(page)
   const en = 'A long store announcement with enough text to wrap to several lines on a narrow phone.'
@@ -227,9 +246,19 @@ test('staff can move a bilingual link and correct its destination before saving 
     if (route.request().method() === 'PUT') saved = route.request().postDataJSON().menu
     return route.fulfill({ json: { ok: true, data: { revision: saved ? 1 : 0, menu: saved ?? menu, pages: [pageLink, edited] } } })
   })
-  await page.goto('/admin/menu')
+  await page.goto('/admin/instagram')
+  await page.getByRole('link', { name: 'Menu editor' }).click()
   await page.getByLabel('English label').fill(edited.en)
   await page.getByLabel('Arabic label').fill(edited.ar)
+  await page.goBack()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByLabel('English label')).toHaveValue(edited.en)
+  await page.getByRole('button', { name: /Shop/ }).click()
+  const up = page.getByRole('button', { name: 'Move up' })
+  await page.getByRole('button', { name: 'Move down' }).press('Enter')
+  await expect(up).toBeFocused()
+  await up.press('Enter')
+  await page.getByRole('button', { name: /Call us/ }).click()
   await page.getByLabel('Group', { exact: true }).selectOption({ label: 'Support' })
   await expect(page.getByRole('button', { name: /Call us/, pressed: true })).toBeVisible()
   const path = page.getByLabel('Internal destination', { exact: true })

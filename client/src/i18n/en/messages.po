@@ -46,6 +46,16 @@ msgstr "Menu saved."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminMenu.tsx
+msgid "Use 90 characters or fewer."
+msgstr "Use 90 characters or fewer."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
+msgid "Menu not saved. Check the labels and destinations."
+msgstr "Menu not saved. Check the labels and destinations."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminMenu.tsx
 msgid "Check the marked fields before saving."
 msgstr "Check the marked fields before saving."
 

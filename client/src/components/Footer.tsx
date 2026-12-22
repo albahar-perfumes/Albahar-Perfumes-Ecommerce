@@ -1,4 +1,4 @@
-import { Component } from 'react'
+import { Component, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
@@ -9,6 +9,7 @@ import { SocialIcons } from './SocialIcons'
 import { StoreIcon } from './StoreIcon'
 import { StoreLink } from './StoreLink'
 import type { ShopDepartments } from './useShopDepartments'
+import { useCurrentMenuLink } from './useShopMenu'
 import { WhatsAppButton } from './WhatsAppButton'
 
 interface FooterProps {
@@ -47,15 +48,22 @@ class DepartmentLinks extends Component<DepartmentLinksProps, unknown, FooterPos
   }
 }
 
-export function Footer({ departments, groups, home, footerRef }: FooterProps) {
+export function Footer({ departments, groups: published, home, footerRef }: FooterProps) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { key, pathname, search, hash } = useLocation()
+  const { key } = useLocation()
+  const current = useCurrentMenuLink()
+  // Don't replace the default links during keyboard navigation through the footer.
+  const [focusedKey, setFocusedKey] = useState<string>()
+  if (focusedKey && focusedKey !== key) setFocusedKey(undefined)
+  const groups = focusedKey === key ? undefined : published
   const [shop, ...support] = groups?.filter(group => group.items.length) ?? []
   const links = (group: MenuGroup) => group.items.map((item, index) => <StoreLink key={index} to={item.url}
-    aria-current={pathname + search + hash === item.url ? 'page' : undefined}>{item[locale]}</StoreLink>)
+    aria-current={current(item.url) ? 'page' : undefined}>{item[locale]}</StoreLink>)
   return (
-    <footer ref={footerRef} className={`store-footer relative mt-auto${home ? '' : ' shop-footer-with-floats'}`}>
+    <footer ref={footerRef} className={`store-footer relative mt-auto${home ? '' : ' shop-footer-with-floats'}`}
+      onFocus={() => { if (!published) setFocusedKey(key) }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocusedKey(undefined) }}>
       <div key={key} className="shop-footer-grid">
         <StoreLink to="/" className="shop-stamp">
           <img src="/g1/rider.webp" width="320" height="400" loading="lazy" alt={i18n.t('Al Bahar Perfumes')} />
