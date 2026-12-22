@@ -194,10 +194,6 @@ html:has(.shop-drawer[open]) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .shop-footer-with-floats { padding-bottom: 78px; }
-.store-footer:not(.shop-footer-with-floats) .shop-footer-grid {
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 540px;
-}
 .shop-footer-grid {
   display: grid;
   grid-template-columns: .66fr 1.1fr 1.25fr auto;
