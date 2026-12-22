@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 
 const rosewood = { id: 1, sku: 'WOOD', slug: 'rosewood', name_en: 'Rosewood', name_ar: 'خشب الورد', price: 5.5, has_variants: true, in_stock: true, category_id: 1, images: '[]' }
 const musk = { ...rosewood, id: 2, sku: 'MUSK', slug: 'musk', name_en: 'Musk', name_ar: 'مسك', price: 8, has_variants: false }
@@ -64,6 +64,111 @@ async function signInShopper(page: Page) {
     localStorage.setItem('token', JSON.stringify('fixture'))
   })
 }
+
+async function submitReview(page: Page) {
+  await signInShopper(page)
+  await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
+  const requests: Route[] = []
+  await page.route('**/api/reviews', route => { requests.push(route) })
+  await page.goto('/products/rosewood')
+  await page.getByRole('button', { name: '4 out of 5 stars', disabled: false }).click()
+  const comment = page.getByRole('textbox', { name: 'Your Review (optional)' })
+  await comment.fill('Cedar and rose')
+  const submit = page.getByRole('button', { name: /Submit Review|Submitting/ })
+  await submit.press('Enter')
+  await expect.poll(() => requests.length).toBe(1)
+  return { requests, comment, submit }
+}
+
+test('a review that fails after Cart and Back can be retried with the original draft', async ({ page }) => {
+  const { requests, comment, submit } = await submitReview(page)
+  await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText('No reviews yet')).toBeVisible()
+  await requests[0].fulfill({ status: 503, json: { ok: false } })
+  await expect(page.getByRole('alert')).toHaveText('Failed to submit review')
+  await expect(comment).toHaveValue('Cedar and rose')
+  await expect(page.getByRole('button', { name: '4 out of 5 stars', pressed: true })).toBeVisible()
+  await submit.click()
+  await expect.poll(() => requests.length).toBe(2)
+  expect(requests[1].request().postDataJSON()).toMatchObject({ product_id: 1, rating: 4, comment: 'Cedar and rose' })
+  await requests[1].fulfill({ status: 201, json: { ok: true, data: {} } })
+  await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+})
+
+test('a review saved in Cart stays private and cannot be resubmitted after Back', async ({ page }) => {
+  const { requests, submit } = await submitReview(page)
+  await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
+  const saved = page.waitForResponse('**/api/reviews')
+  await requests[0].fulfill({ status: 201, json: { ok: true, data: {} } })
+  await (await saved).finished()
+  const list = Promise.withResolvers<void>()
+  await page.route('**/api/reviews?product_id=1', async route => {
+    await list.promise
+    await route.fulfill({ json: { ok: true, data: [] } })
+  })
+  await page.goBack()
+  const received = page.getByText('We received your review. It will appear once approved.')
+  await expect(received).toBeVisible()
+  list.resolve()
+  await expect(page.getByText('No reviews yet')).toBeVisible()
+  await expect(received).toBeVisible()
+  await expect(submit).toHaveCount(0)
+  await expect(page.getByText('Cedar and rose')).toHaveCount(0)
+  expect(requests).toHaveLength(1)
+})
+
+test('keyboard review submission keeps focus for a retry and moves it to the result', async ({ page }) => {
+  const { requests, submit } = await submitReview(page)
+  await expect(submit).toBeFocused()
+  await expect(submit).toHaveAttribute('aria-busy', 'true')
+  await expect(submit).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Enter')
+  await page.keyboard.down('Space')
+  await requests[0].fulfill({ status: 503, json: { ok: false } })
+  await expect(page.getByRole('alert')).toHaveText('Failed to submit review')
+  await page.keyboard.up('Space')
+  await expect(submit).toBeFocused()
+  await expect(submit).toBeEnabled()
+  expect(requests).toHaveLength(1)
+  await page.keyboard.down('Space')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => requests.length).toBe(2)
+  await requests[1].fulfill({ status: 503, json: { ok: false } })
+  await expect(submit).toBeEnabled()
+  await page.keyboard.up('Space')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => requests.length).toBe(3)
+  await requests[2].fulfill({ status: 409, json: { ok: false } })
+  const notice = page.getByText('You already reviewed this product')
+  await expect(notice).toBeFocused()
+  await page.keyboard.press('Enter')
+  // End can still be scrolling when the response replaces the button.
+  await page.evaluate(() => new Promise<void>(resolve => {
+    let timer: number
+    function onScroll() {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => { window.removeEventListener('scroll', onScroll); resolve() }, 150)
+    }
+    window.addEventListener('scroll', onScroll)
+    onScroll()
+  }))
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  expect(requests).toHaveLength(3)
+})
+
+test('a successful review leaves focus alone after the shopper leaves the form', async ({ page }) => {
+  const { requests } = await submitReview(page)
+  const cart = page.getByRole('banner').getByRole('link', { name: 'Cart' })
+  await cart.focus()
+  await requests[0].fulfill({ status: 201, json: { ok: true, data: {} } })
+  await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+  await expect(cart).toBeFocused()
+})
 
 test('the product page uses approved totals and keeps a pending review private across reloads', async ({ page }) => {
   await signInShopper(page)
