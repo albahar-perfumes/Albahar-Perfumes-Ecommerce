@@ -18,7 +18,8 @@ function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
 }
 
 function sanitizeProduct(p: Record<string, unknown>) {
-  const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, has_stock, has_variants, single_variant, current_price, ...rest } = p
+  const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, details: _details, details_version: _version,
+    has_stock, has_variants, single_variant, current_price, ...rest } = p
   return { ...rest, price: current_price, in_stock: has_stock === 1, has_variants: has_variants === 1,
     single_variant: typeof single_variant === 'string' ? JSON.parse(single_variant) : undefined }
 }
@@ -170,12 +171,12 @@ router.get('/:slug', (req, res) => {
   const db = getDb()
   const param = req.params.slug
   const id = Number(param)
-  const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param)
+  const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param) as { details: string } | undefined
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  res.json({ ok: true, data: sanitizeProduct(product as Record<string, unknown>) })
+  res.json({ ok: true, data: { ...sanitizeProduct(product), details: JSON.parse(product.details) } })
 })
 
 // Public variants expose the size's stock so the storefront can grey out

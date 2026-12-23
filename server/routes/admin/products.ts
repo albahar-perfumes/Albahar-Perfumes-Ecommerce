@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter } from '../../lib/search.js'
@@ -12,6 +13,36 @@ const readProducts = requirePermission('edit_products_and_stock', 'edit_wholesal
 const editFields = requirePermission(req => Object.keys(req.body ?? {}).some(key => key !== 'wholesale_price')
   ? 'edit_products_and_stock' : 'edit_wholesale_prices')
 const checkPrices = requirePermission(req => req.body?.wholesale_price !== undefined ? 'edit_wholesale_prices' : 'edit_products_and_stock')
+
+const text = z.string().trim().max(4000)
+const localized = z.object({ ar: text, en: text }).strict().partial()
+const productDetails = z.object({
+  top: localized, heart: localized, base: localized, ingredients: localized, usage: localized,
+  faq: z.array(z.object({ question: localized, answer: localized }).strict()).max(20),
+  alt: z.record(z.string(), localized),
+}).strict().partial()
+
+type ProductRow = { images: string | null; details: string; details_version: number; [key: string]: unknown }
+
+function adminProduct(row: ProductRow) {
+  return { ...row, details: JSON.parse(row.details) }
+}
+
+function serializeDetails(value: unknown, images: unknown) {
+  const parsed = productDetails.safeParse(value)
+  if (!parsed.success) return null
+  const details = parsed.data
+  if (details.alt) {
+    // The create form sends an array, while edits can send the stored JSON string.
+    let files = images
+    if (typeof files === 'string') {
+      try { files = JSON.parse(files) } catch { return null }
+    }
+    const names = new Set(Array.isArray(files) ? files : [])
+    details.alt = Object.fromEntries(Object.entries(details.alt).filter(([name]) => names.has(name)))
+  }
+  return JSON.stringify(details)
+}
 
 function validateAmounts({ price, wholesale_price, stock }: Record<string, unknown>): string | null {
   for (const value of [price, wholesale_price === null ? undefined : wholesale_price]) {
@@ -38,9 +69,9 @@ router.get('/products', readProducts, async (req, res) => {
   sql += ' ORDER BY products.id DESC LIMIT ? OFFSET ?'
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
-  const products = db.prepare(sql).all(...filter.params, limit, (page - 1) * limit)
+  const products = db.prepare<unknown[], ProductRow>(sql).all(...filter.params, limit, (page - 1) * limit)
   const countRow = db.prepare(`SELECT COUNT(*) as total FROM products WHERE ${filter.sql}`).get(...filter.params) as { total: number }
-  res.json({ ok: true, data: products, total: countRow.total, page, limit })
+  res.json({ ok: true, data: products.map(adminProduct), total: countRow.total, page, limit })
 })
 
 router.post('/products', editProducts, checkPrices, (req, res) => {
@@ -55,6 +86,8 @@ router.post('/products', editProducts, checkPrices, (req, res) => {
     res.status(400).json({ ok: false, error: invalid })
     return
   }
+  const details = serializeDetails(req.body.details ?? {}, images)
+  if (!details) return void res.status(400).json({ ok: false, error: 'Invalid product details' })
   const slug = bodySlug || name_en.toLowerCase()
     .replace(/[-–—|/\\]/g, ' ')
     .replace(/[^a-z0-9\s]/g, '')
@@ -62,16 +95,16 @@ router.post('/products', editProducts, checkPrices, (req, res) => {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
   try {
-    const result = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    const result = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, details)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       sku, name_ar, name_en, description_ar || '', description_en || '', typeof price === 'number' ? price : 0,
       wholesale_price ?? null, category_id || null, tags || null, concentration || null, volume || null,
       typeof stock === 'number' ? stock : 0, images ? JSON.stringify(images) : null, slug, featured ? 1 : 0, origin || null,
-      meta_title_ar || null, meta_title_en || null, meta_description_ar || null, meta_description_en || null,
+      meta_title_ar || null, meta_title_en || null, meta_description_ar || null, meta_description_en || null, details,
     )
-    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(result.lastInsertRowid)
-    indexProduct(product as Record<string, unknown>)
-    res.status(201).json({ ok: true, data: product })
+    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(result.lastInsertRowid) as ProductRow
+    indexProduct(product)
+    res.status(201).json({ ok: true, data: adminProduct(product) })
   } catch (err: unknown) {
     console.error('Failed to create product:', err)
     res.status(400).json({ ok: false, error: 'Failed to create product. Check for duplicate SKU or invalid data.' })
@@ -80,12 +113,22 @@ router.post('/products', editProducts, checkPrices, (req, res) => {
 
 router.put('/products/:id', editFields, checkPrices, (req, res) => {
   const db = getDb()
-  const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id))
+  const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as ProductRow | undefined
   if (!existing) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  const body = req.body
+  const body = { ...req.body }
+  const editsDetails = body.details !== undefined || body.images !== undefined
+  if (editsDetails) {
+    // Older editors send only images. They must still invalidate any open details drafts.
+    if ((body.details !== undefined || body.details_version !== undefined) && !Number.isSafeInteger(body.details_version)) {
+      return void res.status(400).json({ ok: false, error: 'Missing product details version' })
+    }
+    body.details = serializeDetails(body.details === undefined ? JSON.parse(existing.details) : body.details,
+      body.images === undefined ? existing.images : body.images)
+    if (!body.details) return void res.status(400).json({ ok: false, error: 'Invalid product details' })
+  }
   const invalid = validateAmounts(body)
   if (invalid) {
     res.status(400).json({ ok: false, error: invalid })
@@ -103,7 +146,7 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
     }
   }
 
-  const fields = ['sku', 'name_ar', 'name_en', 'description_ar', 'description_en', 'price', 'wholesale_price', 'category_id', 'tags', 'concentration', 'volume', 'stock', 'images', 'slug', 'featured', 'origin', 'meta_title_ar', 'meta_title_en', 'meta_description_ar', 'meta_description_en']
+  const fields = ['sku', 'name_ar', 'name_en', 'description_ar', 'description_en', 'price', 'wholesale_price', 'category_id', 'tags', 'concentration', 'volume', 'stock', 'images', 'slug', 'featured', 'origin', 'meta_title_ar', 'meta_title_en', 'meta_description_ar', 'meta_description_en', 'details']
   const updates = fields.filter((f) => body[f] !== undefined)
   if (updates.length === 0) {
     res.status(400).json({ ok: false, error: 'No fields to update' })
@@ -121,10 +164,14 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
     return body[f]
   })
   values.push(Number(req.params.id))
-  db.prepare(`UPDATE products SET ${setClause}, updated_at = datetime('now') WHERE id = ?`).run(...values)
-  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id))
-  indexProduct(product as Record<string, unknown>)
-  res.json({ ok: true, data: product })
+  const version = editsDetails ? ', details_version = details_version + 1' : ''
+  const guard = editsDetails ? ' AND details_version = ?' : ''
+  if (editsDetails) values.push(body.details_version ?? existing.details_version)
+  const result = db.prepare(`UPDATE products SET ${setClause}${version}, updated_at = datetime('now') WHERE id = ?${guard}`).run(...values)
+  if (!result.changes) return void res.status(409).json({ ok: false, error: 'Product details changed' })
+  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as ProductRow
+  indexProduct(product)
+  res.json({ ok: true, data: adminProduct(product) })
 })
 
 function deleteWithTargets(actor: number, id: number, variant: boolean) {

@@ -2,7 +2,7 @@ import { useState, type ChangeEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
-import { Input } from '../../components/Input'
+import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch } from '../../contexts/SettingsContext'
 
 export default function AdminSettings() {
@@ -25,7 +25,7 @@ export default function AdminSettings() {
     homepage: i18n.t('Homepage video'),
   }
   function field(name: string, saved: string | number | null) {
-    return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement>) => {
+    return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft({ ...draft, [name]: event.target.value })
     } }
   }
@@ -37,6 +37,8 @@ export default function AdminSettings() {
       switch (name) {
         case 'deliveryFee': case 'cashOrderLimit': case 'returnDays': changes[name] = Number(value); break
         case 'freeDeliveryThreshold': changes[name] = value ? Number(value) : null; break
+        case 'shipping_ar': case 'shipping_en': (changes.shipping ??= {})[name === 'shipping_ar' ? 'ar' : 'en'] = value; break
+        case 'returns_ar': case 'returns_en': (changes.returns ??= {})[name === 'returns_ar' ? 'ar' : 'en'] = value; break
         case 'ar': case 'en':
           if (section === 'delivery') (changes.deliveryEstimate ??= {})[name] = value
           else (changes.announcement ??= {})[name] = value
@@ -105,6 +107,13 @@ export default function AdminSettings() {
             <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} required={section === 'delivery'} {...field('ar', copy.ar)} /></label>
             <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} required={section === 'delivery'} {...field('en', copy.en)} /></label>
           </>}
+          {section === 'delivery' && (['shipping', 'returns'] as const).map(key => {
+            const title = key === 'shipping' ? i18n.t('Shipping') : i18n.t('Returns and exchanges')
+            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4">
+              <label>{i18n.t('{field} (AR)', { field: title })}<Textarea dir="rtl" lang="ar" rows={3} maxLength={4000} {...field(`${key}_ar`, settings[key]?.ar)} /></label>
+              <label>{i18n.t('{field} (EN)', { field: title })}<Textarea dir="ltr" lang="en" rows={3} maxLength={4000} {...field(`${key}_en`, settings[key]?.en)} /></label>
+            </div>
+          })}
           {result === 'saved' && <p role="status">{i18n.t('Settings saved')}</p>}
           {result === 'error' && <p className="sm:col-span-2 text-destructive" role="alert">{i18n.t('Could not save this section. Check the fields and try again.')}</p>}
         </fieldset>

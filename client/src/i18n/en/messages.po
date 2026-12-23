@@ -1416,11 +1416,6 @@ msgstr "{count, plural, one {# review} other {# reviews}}"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Size / Quantity"
-msgstr "Size / Quantity"
-
-#. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
 msgid "Sold out"
 msgstr "Sold out"
 
@@ -4669,6 +4664,146 @@ msgstr "WhatsApp opened. Please send the message to complete."
 #: src/components/WhyChooseUs.tsx
 msgid "Why Choose {brand}?"
 msgstr "Why Choose {brand}?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "This product changed. Copy your changes, then reload the page."
+msgstr "This product changed. Copy your changes, then reload the page."
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Shipping"
+msgstr "Shipping"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Returns and exchanges"
+msgstr "Returns and exchanges"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "{field} (AR)"
+msgstr "{field} (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "{field} (EN)"
+msgstr "{field} (EN)"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Fragrance notes"
+msgstr "Fragrance notes"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Top"
+msgstr "Top"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Heart"
+msgstr "Heart"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Base"
+msgstr "Base"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "Ingredients"
+msgstr "Ingredients"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+#: src/pages/admin/ProductFields.tsx
+msgid "How to use"
+msgstr "How to use"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Product FAQ"
+msgstr "Product FAQ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Add question"
+msgstr "Add question"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Question {number}"
+msgstr "Question {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Answer {number}"
+msgstr "Answer {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Remove question {number}"
+msgstr "Remove question {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Alt text for photo {number}"
+msgstr "Alt text for photo {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Move photo {number} up"
+msgstr "Move photo {number} up"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ProductFields.tsx
+msgid "Move photo {number} down"
+msgstr "Move photo {number} down"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+msgid "Product details"
+msgstr "Product details"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductInformation.tsx
+msgid "Questions about {name}"
+msgstr "Questions about {name}"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductGallery.tsx
+msgid "Enlarge photo"
+msgstr "Enlarge photo"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Save {percent}%"
+msgstr "Save {percent}%"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Quantity"
+msgstr "Quantity"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Breadcrumb"
+msgstr "Breadcrumb"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "No ratings yet"
+msgstr "No ratings yet"
 
 #. js-lingui-explicit-id
 #: src/components/shop/ProductGallery.tsx

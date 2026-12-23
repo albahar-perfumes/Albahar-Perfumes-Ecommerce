@@ -5,6 +5,9 @@ const money = z.number().min(0).max(999999).multipleOf(0.001)
 const phone = z.string().trim().regex(/^\+?[1-9]\d{7,14}$/)
 const social = z.string().trim().max(1024).url().regex(/^https:\/\//i)
 const text = z.string().trim().min(1).max(240)
+const policyText = z.string().trim().max(4000)
+const policy = z.object({ ar: policyText, en: policyText }).strict()
+const policyPatch = policy.partial().refine(p => Object.keys(p).length > 0)
 const announcement = z.object({
   enabled: z.boolean(), ar: text.or(z.literal('')), en: text.or(z.literal('')),
   link: z.union([z.literal(''), social, z.string().max(1024).regex(/^\/(?!\/)[^\s\\]*$/)]),
@@ -18,11 +21,13 @@ const publicSettings = z.object({
   returnDays: z.number().int().min(1).max(3650),
   homepageVideoEnabled: z.boolean(),
   deliveryEstimate: z.object({ ar: text, en: text }).strict(),
+  shipping: policy, returns: policy,
   announcement: announcement.refine(a => !a.enabled || (a.ar && a.en)),
 })
 export const settingsPatch = publicSettings.extend({
   announcement: announcement.partial().refine(p => Object.keys(p).length > 0),
   deliveryEstimate: publicSettings.shape.deliveryEstimate.partial().refine(p => Object.keys(p).length > 0),
+  shipping: policyPatch, returns: policyPatch,
 }).partial().strict().refine(p => Object.keys(p).length > 0)
 type Settings = z.infer<typeof publicSettings>
 type Db = ReturnType<typeof getDb>
@@ -37,6 +42,7 @@ export function seedSettings(db: Db) {
     facebook: 'https://www.facebook.com/AlBaharPerfumes78/', snapchat: 'https://www.snapchat.com/@albaharscent',
     deliveryFee: money.safeParse(fee).data ?? 3, freeDeliveryThreshold: null, cashOrderLimit: 100, returnDays: 14,
     deliveryEstimate: { ar: 'التوصيل خلال ٢٤ ساعة', en: 'Delivery within 24 hours' },
+    shipping: { ar: '', en: '' }, returns: { ar: '', en: '' },
     homepageVideoEnabled: false,
     announcement: { enabled: false, ar: '', en: '', link: '' },
   }
@@ -63,6 +69,8 @@ export function saveSettings(changes: z.infer<typeof settingsPatch>, staffId: nu
     const merged = publicSettings.safeParse({ ...current, ...changes,
       announcement: { ...current.announcement, ...changes.announcement },
       deliveryEstimate: { ...current.deliveryEstimate, ...changes.deliveryEstimate },
+      shipping: { ...current.shipping, ...changes.shipping },
+      returns: { ...current.returns, ...changes.returns },
     })
     if (!merged.success) return null
     const write = db.prepare('UPDATE store_settings SET value = ? WHERE key = ?')

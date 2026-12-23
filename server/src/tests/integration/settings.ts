@@ -27,7 +27,22 @@ describe('store settings', () => {
     assert.equal(settings.deliveryFee, 1.25)
     assert.equal(settings.whatsapp, changes.whatsapp)
     assert.equal(settings.homepageVideoEnabled, true)
-    assert.deepEqual(Object.keys(settings).sort(), ['announcement', 'cashOrderLimit', 'deliveryEstimate', 'deliveryFee', 'email', 'facebook', 'freeDeliveryThreshold', 'homepageVideoEnabled', 'instagram', 'phone', 'returnDays', 'snapchat', 'tiktok', 'whatsapp'])
+    assert.deepEqual(Object.keys(settings).sort(), ['announcement', 'cashOrderLimit', 'deliveryEstimate', 'deliveryFee', 'email', 'facebook', 'freeDeliveryThreshold', 'homepageVideoEnabled', 'instagram', 'phone', 'returnDays', 'returns', 'shipping', 'snapchat', 'tiktok', 'whatsapp'])
+  })
+
+  it('publishes only the policy translations staff set and lets them clear one language', async () => {
+    const { token } = await app.loginAs('staff', ['edit_store_settings'])
+    const save = (changes: object) => app.fetch('/api/admin/settings', {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(changes),
+    })
+    const read = async () => (await (await app.fetch('/api/settings')).json() as { data: { shipping: object; returns: object } }).data
+    assert.deepEqual((await read()).shipping, { ar: '', en: '' })
+    assert.equal((await save({ shipping: { ar: 'الشحن', en: 'Ship' }, returns: { en: 'Exchange' } })).status, 200)
+    assert.equal((await save({ shipping: { en: '' }, returns: { ar: 'استبدال' } })).status, 200)
+    assert.equal((await save({ returns: { en: 42 } })).status, 400)
+    const settings = await read()
+    assert.deepEqual(settings.shipping, { ar: 'الشحن', en: '' })
+    assert.deepEqual(settings.returns, { ar: 'استبدال', en: 'Exchange' })
   })
 
   it('charges the saved fallback below the free delivery threshold after discounts', async () => {

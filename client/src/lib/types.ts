@@ -24,6 +24,17 @@ export interface User {
   created_at: string
 }
 
+export type ProductText = { ar?: string; en?: string }
+export interface ProductDetails {
+  top?: ProductText
+  heart?: ProductText
+  base?: ProductText
+  ingredients?: ProductText
+  usage?: ProductText
+  faq?: { question: ProductText; answer: ProductText }[]
+  alt?: Record<string, ProductText>
+}
+
 export interface Product {
   id: number
   sku: string
@@ -45,6 +56,8 @@ export interface Product {
   has_variants?: boolean
   single_variant?: Pick<Variant, 'id' | 'name_ar' | 'name_en'>
   images: string | null
+  details?: ProductDetails
+  details_version?: number
   slug: string
   featured: number
   origin: string | null

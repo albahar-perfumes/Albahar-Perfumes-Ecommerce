@@ -490,3 +490,59 @@ test('an unavailable size remains unavailable through a direct link and changing
   await page.getByRole('button', { name: /15 ml.*5\.500/ }).click()
   await expect(page.getByRole('button', { name: /Add to Cart.*15 ml/ })).toBeEnabled()
 })
+
+test('product details follow the language and the visible photo after filtering the gallery', async ({ page }) => {
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    shipping: { en: 'Local delivery', ar: 'توصيل محلي' }, returns: { en: 'Bring the receipt' },
+  } } }))
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: {
+    ...rosewood, images: '["product-discovery-set-2.jpg","product-joy-perfume-1.jpg"]',
+    details: {
+      top: { en: 'Lime', ar: 'ليمون' }, ingredients: { en: 'Rose water', ar: 'ماء الورد' },
+      faq: [{ question: { en: 'When?' }, answer: { en: 'At night' } }],
+      alt: { 'product-joy-perfume-1.jpg': { en: 'Bottle in sunlight', ar: 'زجاجة في الشمس' } },
+    },
+  } } }))
+  await page.goto('/products/rosewood')
+  await expect(page.getByText('At night')).toBeVisible()
+  await expect(page.getByText('Rose water')).toBeVisible()
+  await page.getByText('Returns and exchanges', { exact: true }).click()
+  await expect(page.getByText('Bring the receipt')).toBeVisible()
+  const zoom = page.getByRole('button', { name: /Enlarge photo/ })
+  await zoom.press('Enter')
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'Bottle in sunlight' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(zoom).toBeFocused()
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.getByRole('img', { name: 'زجاجة في الشمس' })).toHaveAttribute('src', '/g1/sun-joy.webp')
+  await expect(page.getByText('ليمون')).toBeVisible()
+  await page.getByText('الشحن', { exact: true }).click()
+  await expect(page.getByText('توصيل محلي')).toBeVisible()
+  await expect(page.getByText('At night')).toHaveCount(0)
+  await expect(page.getByText('الإرجاع والاستبدال')).toHaveCount(0)
+})
+
+test('a late category keeps the gallery in place on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: {
+    ...rosewood, name_en: 'Midnight Cedar Eau de Parfum', images: '["product-joy-perfume-1.jpg"]',
+  } } }))
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/categories', async route => { await held; await route.fallback() })
+  await page.goto('/products/rosewood')
+  const gallery = page.getByRole('button', { name: /Enlarge photo/ })
+  await expect(gallery).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const before = await gallery.boundingBox()
+  release()
+  const category = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Oils' })
+  await expect(category).toBeVisible()
+  expect((await category.boundingBox())?.width).toBeGreaterThanOrEqual(44)
+  expect((await gallery.boundingBox())?.y).toBe(before?.y)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+  const current = page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Midnight Cedar Eau de Parfum')
+  expect((await current.boundingBox())?.width).toBeGreaterThanOrEqual(44)
+  expect((await category.boundingBox())?.width).toBeGreaterThanOrEqual(44)
+})

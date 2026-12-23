@@ -266,19 +266,24 @@ test('the product WhatsApp link follows the selected size and reports contact on
   await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
   expect(await shoppingActions(page)).toEqual([['contact', 'contact'], ['Contact', 'Contact'], ['Contact', 'Contact']])
 
-  // Enlarged text can make the purchase bar oscillate between fixed and in-flow sizes.
-  await page.setViewportSize({ width: 320, height: 568 })
-  await page.addStyleTag({ content: 'html { font-size: 125% !important }' })
-  const heights = await page.locator('.mobile-purchase').evaluate(async bar => {
-    await document.fonts.ready
-    const values = new Set<number>()
-    for (let frame = 0; frame < 5; frame++) {
+  // On short screens, switching between fixed and in-flow must settle on one position.
+  for (const [width, height, fontSize] of [[640, 360, 100], [320, 568, 125]]) {
+    await page.setViewportSize({ width, height })
+    await page.addStyleTag({ content: `html { font-size: ${fontSize}% !important }` })
+    const positions = await chat.evaluate(async link => {
+      await document.fonts.ready
       await new Promise(requestAnimationFrame)
-      values.add(bar.getBoundingClientRect().height)
-    }
-    return [...values]
-  })
-  expect(heights).toHaveLength(1)
+      await new Promise(requestAnimationFrame)
+      const values = new Set<string>()
+      for (let frame = 0; frame < 8; frame++) {
+        await new Promise(requestAnimationFrame)
+        const { top, height } = link.getBoundingClientRect()
+        values.add(`${top}:${height}`)
+      }
+      return [...values]
+    })
+    expect(positions).toHaveLength(1)
+  }
 })
 
 test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL, browserName }) => {
