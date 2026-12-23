@@ -37,7 +37,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const [direct, setDirect] = useState<string>()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
-      : initialStatus === 'cancelled' ? 'cancelled' : 'error'
+      : 'error'
   )
 
   useEffect(() => {
@@ -126,11 +126,13 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
           {status === 'pending' ? <><span className="sr-only">{title}</span><span aria-hidden="true" className="block mx-auto w-48 h-8 bg-surface-raised rounded-sm" /></> : title}
         </h1>
         <p className="mb-2">{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
-        {status === 'cash_on_delivery' && <p className="text-ink-muted">{i18n.t('Pay the driver in cash when your order arrives.')}</p>}
-        {status === 'cash_paid' && <p>{i18n.t('Payment')}: {i18n.t('Paid')}</p>}
-        {(status === 'cash_on_delivery' || status === 'cash_paid') && invoice}
-        {status === 'unconfirmed' && <Button onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button>}
-        {status !== 'pending' && trackOrder}
+        <div className="min-h-36">
+          {status === 'cash_on_delivery' && <p className="text-ink-muted">{i18n.t('Pay the driver in cash when your order arrives.')}</p>}
+          {status === 'cash_paid' && <p>{i18n.t('Payment')}: {i18n.t('Paid')}</p>}
+          {(status === 'cash_on_delivery' || status === 'cash_paid') && invoice}
+          {status === 'unconfirmed' && <Button onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button>}
+          {status !== 'pending' && trackOrder}
+        </div>
         <div className="mt-4"><Link to="/products" className="inline-flex min-h-11 items-center text-primary-text underline">{i18n.t('Continue Shopping')}</Link></div>
       </div>
     )

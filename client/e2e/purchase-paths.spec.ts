@@ -210,6 +210,28 @@ test('Buy Now leaves a matching cart alone through Back and a pending cash order
   expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
 })
 
+test('Buy Now recovers a cash confirmation that arrived while editing the selection', async ({ page }) => {
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  const buy = page.getByRole('link', { name: /Buy Now/ })
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await buy.click()
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order/ }).click()
+  const request = await pending
+  await page.getByRole('link', { name: 'Edit selection' }).click()
+  await expect(buy).toBeVisible()
+  const done = page.waitForResponse('**/api/checkout')
+  await request.fulfill({ json: { ok: true, data: { order_id: 73, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  await (await done).finished()
+  await expect(page).toHaveURL(/\/products\//)
+  await buy.click()
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await expect(page.getByText(/#73/)).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
 test('guest Buy Now retries the same size after cancellation without writing the cart', async ({ page, baseURL }) => {
   test.slow() // Includes two payment returns and their signature-free document reloads.
   const cart = await buyNowProduct(page)
@@ -245,6 +267,12 @@ test('guest Buy Now retries the same size after cancellation without writing the
     status: 'cancelled', buy_now: { product_id: 1, variant_id: 12, quantity: 2 },
   } } }))
   await page.goto('/payment/return?status=cancelled&order_id=42&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Payment Cancelled' })).toBeVisible()
+  const copied = await page.context().newPage()
+  await copied.goto(page.url())
+  await expect(copied.getByRole('main').getByRole('link', { name: 'Continue Shopping' })).toHaveAttribute('href', '/products')
+  await expect(copied.getByRole('link', { name: 'Back to Checkout' })).toHaveCount(0)
+  await copied.close()
   await page.getByRole('link', { name: 'Back to Checkout' }).click()
   await expect(page).toHaveURL(url)
   await expect(page.getByRole('button', { name: /Pay 30\.000/ })).toBeVisible()
@@ -258,13 +286,18 @@ test('guest Buy Now retries the same size after cancellation without writing the
 })
 
 test('Buy Now never substitutes a sold-out size or the saved cart, even after reload', async ({ page }) => {
+  await savedAddress(page)
   const cart = await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await expect(page.getByRole('button', { name: /Pay 33\.000/ })).toBeEnabled()
   await page.route('**/api/products/1/variants', route => route.fulfill({ json: { ok: true, data: [
     { id: 11, product_id: 1, name_en: '15 ml', price: 10, stock: 2 },
     { id: 12, product_id: 1, name_en: '30 ml', price: 15, stock: 0 },
   ] } }))
-  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await page.route('**/api/checkout', route => route.fulfill({ status: 400, json: { ok: false, error: 'Insufficient stock for variant 12' } }))
+  await page.getByRole('button', { name: /Pay 33\.000/ }).click()
   await expect(page.getByRole('alert')).toHaveText('This selection is unavailable.')
+  await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('alert')).toHaveText('This selection is unavailable.')
   await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0)

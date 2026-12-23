@@ -41,6 +41,16 @@ msgstr "إضافة كلمة بحث"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "Your cash order is processing in another tab."
+msgstr "طلب الدفع عند الاستلام قيد المعالجة في علامة تبويب أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Check your previous cash order before ordering again."
+msgstr "تحقق من طلب الدفع عند الاستلام السابق قبل تقديم طلب آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "This selection is unavailable."
 msgstr "هذا الاختيار غير متوفر."
 

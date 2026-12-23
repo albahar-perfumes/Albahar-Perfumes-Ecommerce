@@ -41,6 +41,7 @@ export function validateCoupon(code: string, items: CartItem[], phone: string) {
 
 export function initiatePayment(data: {
   buy_now?: true
+  cash_attempt?: string
   locale?: 'ar' | 'en'
   payment_method?: Order['payment_method']
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>

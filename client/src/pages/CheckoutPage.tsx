@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot, cartTotal } from '../lib/pricing'
-import { buyNowSelection, buyNowUrl, loadSelection, type Selection } from '../lib/buyNow'
+import { buyNowSelection, cashAttempt, loadSelection, type Selection } from '../lib/buyNow'
 import { productUrl } from '../lib/shopNavigation'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
@@ -33,12 +33,14 @@ const emptyAddress: AddressForm = { label: '', street: '', city: 'Kuwait', area:
 interface Submission {
   userId?: number
   snapshot: string
+  attempt?: ReturnType<typeof cashAttempt>
   phone: string
   total: number
   cash: boolean
   request: ReturnType<typeof initiatePayment>
 }
 const pendingCash = new Map<string, Submission>()
+const stockRefusal = /insufficient stock|stock conflict|one of its sizes|does not belong/i
 
 export function CheckoutPage() {
   useLingui()
@@ -51,8 +53,7 @@ export function CheckoutPage() {
       <Link to="/products" className="g1-text-link">{i18n.t('Browse products')}</Link>
     </div>
   }
-  const direct = selection && buyNowUrl(selection.id, selection.quantity, selection.variantId)
-  return <Checkout key={`${user?.id ?? 'guest'}:${direct ?? 'cart'}`} selection={selection} />
+  return <Checkout key={`${user?.id ?? 'guest'}:${selection?.url ?? 'cart'}`} selection={selection} />
 }
 
 function Checkout({ selection }: { selection: Selection | null }) {
@@ -79,8 +80,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const emailInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
   const alert = useRef<HTMLParagraphElement>(null)
-  const direct = selection && buyNowUrl(selection.id, selection.quantity, selection.variantId)
-  const snapshot = direct ?? cartSnapshot(items)
+  const snapshot = selection ? `cash:${user?.id ?? 'guest'}:${selection.url}` : cartSnapshot(items)
+  const [attempt] = useState(() => selection ? cashAttempt(snapshot) : undefined)
   const product = selection ? productUrl(items[0]?.product.slug || String(selection.id), selection.variantId)
     + `${selection.variantId ? '&' : '?'}quantity=${selection.quantity}` : undefined
   const edit = <Link to={product ?? '/cart'}>{product ? i18n.t('Edit selection') : i18n.t('Edit cart')}</Link>
@@ -134,6 +135,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
       if (!stillHere()) return
       if (submission.userId !== user?.id) return setSubmission(undefined)
       if (result.payment_method === 'cash_on_delivery') {
+        if (submission.attempt) {
+          submission.attempt.acknowledge()
+          pendingCash.delete(submission.snapshot)
+        }
         navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
       } else if (result.url) {
         try {
@@ -165,7 +170,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setRetry(n => n + 1)
         if (raw !== 'CASH_LIMIT') reloadSettings()
       }
-      if (stale) {
+      if (stale || (selection && stockRefusal.test(raw))) {
         setApplied(null)
         retryPrices()
       }
@@ -271,12 +276,14 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   function paymentError(msg: string) {
-    if (selection && /insufficient stock|stock conflict|one of its sizes|does not belong/i.test(msg)) return i18n.t('This selection is unavailable.')
+    if (selection && stockRefusal.test(msg)) return i18n.t('This selection is unavailable.')
     if (/insufficient stock|stock conflict/i.test(msg)) return i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities')
     if (/one of its sizes/i.test(msg)) return i18n.t('A product in your cart is now sold by size — please re-add it from its product page')
     switch (msg) {
       case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
       case 'CASH_ADDRESS': return cashAddressError
+      case 'CASH_PENDING': return i18n.t('Your cash order is processing in another tab.')
+      case 'CASH_ATTEMPT_CONFLICT': return i18n.t('Check your previous cash order before ordering again.')
       case 'GATEWAY': return i18n.t('Payment gateway unreachable')
       case 'LOAD': return i18n.t('Failed to load data')
       case 'NETWORK': return i18n.t('Network error. Please try again.')
@@ -359,8 +366,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
     setPayError('')
     setPhoneError('')
-    const request = initiatePayment({
+    const send = (cash_attempt?: string) => initiatePayment({
       locale,
+      cash_attempt,
       buy_now: selection ? true : undefined,
       payment_method: cash ? 'cash_on_delivery' : 'online',
       items: cartLines(items),
@@ -373,11 +381,12 @@ function Checkout({ selection }: { selection: Selection | null }) {
       phone: trimmedPhone,
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
     })
-    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request }
+    const request = cash && attempt ? attempt.submit(send) : send()
+    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
     // Finish cart bookkeeping even when the shopper leaves the route.
     if (cash) pendingCash.set(snapshot, pending)
     request.then(result => {
-      if (cash) pendingCash.delete(snapshot)
+      if (cash && (!selection || result.payment_method !== 'cash_on_delivery')) pendingCash.delete(snapshot)
       if (!selection && result.payment_method === 'cash_on_delivery') cart.clearCart(items)
     }, error => {
       if (cash) pendingCash.delete(snapshot)
@@ -402,7 +411,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
           </div>
           <div className="order-summary min-h-72" aria-hidden="true" />
         </div>
-        : <p role="alert">{i18n.t('This selection is unavailable.')}</p>}
+        : <p role="alert" tabIndex={-1} ref={alert}>{i18n.t('This selection is unavailable.')}</p>}
     </div>
     return (
       <div className="g1-shop order-page">

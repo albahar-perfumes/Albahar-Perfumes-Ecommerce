@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { getDb } from '../../db/index.js'
 import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { orderItemsFor } from '../../lib/orders.js'
@@ -37,6 +37,10 @@ router.post('/checkout', async (req, res) => {
   if (req.body.buy_now !== undefined && (req.body.buy_now !== true || sanitizedItems.length !== 1)) {
     return void res.status(400).json({ ok: false, error: 'Buy Now requires one item' })
   }
+  const attempt = cash && req.body.buy_now ? req.body.cash_attempt : null
+  if (cash && req.body.buy_now && (typeof attempt !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(attempt))) {
+    return void res.status(400).json({ ok: false, error: 'Invalid cash attempt' })
+  }
 
   if (!cash && !UPAY_API_KEY) {
     res.status(500).json({ ok: false, error: 'Payment gateway not configured' })
@@ -65,6 +69,12 @@ router.post('/checkout', async (req, res) => {
     ? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(address_id,req.user!.id) as typeof address
     : address && { ...address, city: address.city || 'Kuwait' }
   if (!fullAddr) return void res.status(400).json({ ok: false, error: 'Invalid delivery address' })
+  // Never return a guest's signed confirmation for a different request, even
+  // if a caller reuses the same attempt ID. Don't store a second copy of the address.
+  const requestKey = attempt && createHmac('sha256', process.env.TOKEN_SECRET || '').update(JSON.stringify([
+    req.user?.id, guest_email, guest_name, req.body.phone, address_id, fullAddr, sanitizedItems,
+    req.body.expected_prices, req.body.expected_total, coupon_code, notes,
+  ])).digest('hex')
   const actualDeliveryFee = await estimateFee({ address: {
     area: fullAddr.area, block: fullAddr.block, street: fullAddr.street, building: fullAddr.building,
     latitude: fullAddr.latitude, longitude: fullAddr.longitude,
@@ -73,6 +83,14 @@ router.post('/checkout', async (req, res) => {
   // Do not leave a guest account or address behind when stock, prices or a code change.
   // The fee lookup stays outside the write transaction.
   const submit = db.transaction(() => {
+    if (attempt) {
+      const prior = db.prepare('SELECT order_id, request_key FROM direct_cash_attempts WHERE attempt=?').get(attempt) as
+        { order_id: number; request_key: string } | undefined
+      if (prior) {
+        if (prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
+        return { orderId: prior.order_id, replay: true } as const
+      }
+    }
     if (isGuest) {
       db.prepare(`INSERT INTO users(email,name_en,name_ar,password_hash,role,locale)
         VALUES (?,?,?,'','customer','en') ON CONFLICT(email) DO NOTHING`)
@@ -98,22 +116,24 @@ router.post('/checkout', async (req, res) => {
     // A payment can return in a different tab. Mark the order inside the same
     // transaction so a retry can recover the exact selection without a saved cart.
     if (req.body.buy_now) db.prepare('UPDATE orders SET buy_now=1 WHERE id=?').run(orderId)
-    return { orderId, user, customerPhone, addressId }
+    if (attempt) db.prepare('INSERT INTO direct_cash_attempts (attempt, request_key, order_id) VALUES (?, ?, ?)').run(attempt, requestKey, orderId)
+    return { orderId, user, customerPhone, addressId, replay: false } as const
   })
   let result: ReturnType<typeof submit>
   try {
     result = submit.immediate()
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
-    return void res.status(400).json({ ok: false, error: msg })
+    return void res.status(msg === 'CASH_ATTEMPT_CONFLICT' ? 409 : 400).json({ ok: false, error: msg })
   }
-  const { orderId, user, customerPhone } = result
+  const { orderId } = result
 
-  if (cash) {
-    notifyConfirmedOrder(orderId)
+  if (cash || result.replay) {
+    if (!result.replay) notifyConfirmedOrder(orderId)
     return void res.json({ ok: true, data: { order_id: orderId, payment_method: method, sig: signOrderId(orderId) } })
   }
 
+  const { user, customerPhone } = result
   const paymentReference = randomUUID().replaceAll('-', '')
   db.prepare("UPDATE orders SET upi_status = 'pending', upi_reference = ? WHERE id = ?").run(paymentReference, orderId)
 

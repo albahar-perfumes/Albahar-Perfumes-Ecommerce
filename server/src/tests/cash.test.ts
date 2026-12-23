@@ -140,3 +140,21 @@ it('quotes and books a Kuwait map location even when the district spelling is mi
     assert.partialDeepStrictEqual(app.armada.bookings.at(-1), { destination_format: 'location_format', destination: { ...location, first_line: `${area}, 1, 3, 42` } })
   }
 })
+
+it('confirms a direct cash attempt once across concurrent retries and rejects reuse for another order', async () => {
+  app.db.exec('UPDATE product_variants SET price=4 WHERE id=1')
+  const item = { product_id: 1, variant_id: 1, quantity: 2 }
+  const fields = { buy_now: true, cash_attempt: '8326741d-1506-485b-a3d2-cb647710077f', items: [item], expected_total: 11 }
+  const alerts = app.armada.alerts.length
+  const [first, retry] = await Promise.all([checkout(fields), checkout(fields)])
+  assert.equal(first.status, 200)
+  assert.deepEqual(await retry.json(), await first.json())
+  assert.equal(app.armada.alerts.length, alerts + 1)
+  const sizes = await app.fetch('/api/products/1/variants')
+  assert.partialDeepStrictEqual(await sizes.json(), { data: [{ id: 1, stock: 3 }] })
+  for (const different of [{ guest_email: 'other@example.test' }, { items: [{ ...item, quantity: 1 }] }, { phone: '50000001' }]) {
+    assert.equal((await checkout({ ...fields, ...different })).status, 409)
+  }
+  assert.equal((await checkout(fields, customer)).status, 409)
+  assert.equal((await checkout({ ...fields, cash_attempt: '0998b68a-258f-4bb4-a53e-e35f97e725a1' })).status, 200)
+})
