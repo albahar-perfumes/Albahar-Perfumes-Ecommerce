@@ -122,8 +122,8 @@
   .order-lines .g1-price > span { align-items: start; }
 }
 @media (max-width: 660px) {
-  /* A restored checkout can start halfway through the address. Avoid rewrapping its mixed script on font swap. */
-  main:has(.order-form) + .store-footer .shop-visit address:lang(ar) { font-family: sans-serif; }
+  /* Reloading the cart or checkout can restore a scroll position halfway through the address. */
+  main:has(.order-page) + .store-footer .shop-visit address:lang(ar) { font-family: sans-serif; }
 }
 @media (width < 48rem) {
   @container (width < 30rem) {
@@ -148,6 +148,7 @@
   }
   @container (width < 19rem) {
     .order-head h1 { font-size: 1.5rem; }
+    aside.order-summary > h2:lang(en) { width: min-content; overflow-wrap: break-word; }
     .order-progress { flex-wrap: wrap; gap: 0 8px; font-size: .82rem; }
     .order-progress li { flex: 1 0 auto; }
     .order-progress svg { display: none; }
