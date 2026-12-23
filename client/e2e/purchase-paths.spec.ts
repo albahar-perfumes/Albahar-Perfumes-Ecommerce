@@ -149,6 +149,53 @@ test('Enter activates the focused dialog button and never deletes on Cancel', as
   expect(deleted).toBe(1)
 })
 
+test('checkout shows the localized delivery promise before payment and waits for a delivery quote to advance', async ({ page }) => {
+  const quote = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/delivery/estimate', route => resolve(route)))
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
+  await page.goto('/cart')
+  const step = page.locator('main [aria-current=step]')
+  await expect(step).toHaveText('Cart')
+  await page.getByRole('link', { name: /Checkout/ }).click()
+  await expect(step).toHaveText('Delivery')
+  await expect(page.getByRole('region', { name: 'Delivery estimate' })).toHaveText('Within 24 hours')
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  const estimate = page.getByRole('region', { name: 'موعد التوصيل المتوقع' })
+  await expect(estimate).toHaveText('خلال ٢٤ ساعة')
+  const cash = page.getByRole('radio', { name: 'الدفع عند الاستلام' })
+  await expect(cash).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^دفع/ })).toBeDisabled()
+  await (await quote).fulfill({ json: { ok: true, data: { fee: 3, kuwait_address: true } } })
+  await expect(step).toHaveText('الدفع')
+  await expect(cash).toBeEnabled()
+  const box = (await estimate.boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual((await page.getByRole('group', { name: 'طريقة الدفع' }).boundingBox())!.y)
+})
+
+test('editing a discount code that brought the order to the cash limit requires switching back to online payment', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    deliveryEstimate: { en: 'Tomorrow', ar: 'غدًا' }, cashOrderLimit: 14.110, deliveryFee: 3,
+  } } }))
+  await page.goto('/checkout')
+  const summary = page.getByRole('complementary', { name: 'Order summary' })
+  const cash = page.getByRole('radio', { name: 'Cash on delivery' })
+  await expect(cash).toHaveAccessibleDescription(/exceeds the cash limit/)
+  await summary.getByText('Discount code', { exact: true }).click()
+  const code = summary.getByRole('textbox', { name: 'Discount code' })
+  await code.fill('TEN')
+  await summary.getByRole('button', { name: 'Apply' }).click()
+  await cash.check()
+  await expect(page.getByRole('button', { name: /Place order 14\.110/ })).toBeEnabled()
+  await code.fill('NEW')
+  await expect(cash).toBeDisabled()
+  await expect(cash).toHaveAccessibleDescription(/exceeds the cash limit/)
+  await expect(page.getByRole('button', { name: /Place order 15\.345/ })).toBeDisabled()
+  await page.getByRole('radio', { name: 'Pay online' }).check()
+  await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
+})
+
 test('guest orders a product for cash at the limit and sees the confirmed order number', async ({ page }) => {
   await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: 97, list_price: null }] } } }))
   await page.addInitScript(() => { if (location.pathname === '/products/test-oud') localStorage.setItem('cart', '[]') })
@@ -197,6 +244,7 @@ test('guest orders a product for cash at the limit and sees the confirmed order 
 test('renewing consent keeps guest checkout fields', async ({ page }) => {
   await page.goto('/checkout')
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  await page.getByText('Discount code', { exact: true }).click()
   const fields = [page.getByPlaceholder('Email *'), page.locator('input[type=tel]'), page.getByPlaceholder('Discount code')]
   const values = ['guest@example.com', '50000000', 'OUD']
   for (const [i, field] of fields.entries()) await field.fill(values[i])
@@ -797,6 +845,7 @@ test('enlarged Arabic checkout keeps item prices within the viewport', async ({ 
 
 test('editing a coupon removes the old discount and preserves fils precision', async ({ page }) => {
   await page.goto('/checkout')
+  await page.getByText('Discount code', { exact: true }).click()
   const code = page.getByPlaceholder('Discount code')
   await code.fill('TEN')
   await page.getByRole('button', { name: 'Apply' }).click()

@@ -1,4 +1,6 @@
 import { i18n } from '@lingui/core'
+import { Input } from './Input'
+import { ShopIcon } from './shop/ShopIcon'
 
 interface CouponInputProps {
   coupon: string
@@ -11,22 +13,16 @@ interface CouponInputProps {
 export function CouponInput({ coupon, onCouponChange, onApply, couponError, couponApplied }: CouponInputProps) {
   return (
     <>
-      <div className="flex gap-2 mb-6">
-        <input
-          type="text"
-          value={coupon}
-          onChange={(e) => onCouponChange(e.target.value)}
-          placeholder={i18n.t('Discount code')}
-          className="w-full border border-border rounded-sm px-[14px] py-[10px] bg-bg text-ink focus:outline-none focus:border-primary"
-        />
-        <button
-          type="button"
-          onClick={onApply}
-          className="border border-solid border-primary text-primary px-8 py-[14px] rounded-md hover:bg-primary-dim/20 transition-colors duration-200"
-        >
-          {i18n.t('Apply')}
-        </button>
-      </div>
+      <details className="order-details">
+        <summary>{i18n.t('Discount code')}<ShopIcon name="down" /></summary>
+        <div className="flex flex-wrap gap-2 pb-3">
+          <Input aria-label={i18n.t('Discount code')} value={coupon} onChange={e => onCouponChange(e.target.value)}
+            placeholder={i18n.t('Discount code')} className="min-w-0 flex-[1_1_7rem]" />
+          <button type="button" onClick={onApply} className="min-h-11 border border-primary text-primary px-4 hover:bg-primary-dim/20">
+            {i18n.t('Apply')}
+          </button>
+        </div>
+      </details>
       {couponApplied && <p role="status" className="text-primary-text text-sm mb-4">{i18n.t('Discount code applied')}: <bdi>{couponApplied}</bdi></p>}
       {couponError && <p role="alert" className="text-destructive text-sm mb-4">{couponError}</p>}
     </>

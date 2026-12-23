@@ -9,18 +9,20 @@ import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot } from '../lib/p
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
-import { measurePurchaseBar } from '../lib/purchaseBar'
-import { ProductImage } from '../components/ProductImage'
+import { shopImages } from '../lib/shopImages'
+import { ShopIcon } from '../components/shop/ShopIcon'
+import { ShopPhoto } from '../components/shop/ShopPhoto'
+import { CheckoutProgress, DeliveryEstimate } from '../components/shop/CheckoutProgress'
 import { CartPriceNotice, Price } from '../components/Price'
 import { useCartPrices } from '../hooks/useCartPrices'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
-import { Button } from '../components/Button'
-import { OrderSummary } from '../components/OrderSummary'
+import { OrderAction, OrderSummary } from '../components/OrderSummary'
 import { CouponInput } from '../components/CouponInput'
 import { AddressSelector, type AddressForm } from '../components/AddressSelector'
 import type { Address } from '../lib/types'
 import { i18n } from '@lingui/core'
+import '../components/shop/purchase.css'
 
 const emptyAddress: AddressForm = { label: '', street: '', city: 'Kuwait', area: '', block: '', building: '', floor: '', apartment: '' }
 
@@ -38,7 +40,8 @@ function Checkout() {
   const prices = useCartPrices()
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
-  const restoreEstimateFocus = useRef(false)
+  const emailInput = useRef<HTMLInputElement>(null)
+  const phoneInput = useRef<HTMLInputElement>(null)
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
@@ -114,7 +117,8 @@ function Checkout() {
     : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
-  const disabled = prices.pending || paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
+  const hasEstimate = !!settings?.deliveryEstimate?.[locale]
+  const disabled = !hasEstimate || prices.pending || paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = paying ? i18n.t('Processing...') : cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
 
@@ -201,18 +205,21 @@ function Checkout() {
     if (!user) {
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
         setGuestEmailError(i18n.t('Valid email is required'))
+        emailInput.current?.focus()
         return
       }
     }
 
     if (!selectedAddress) {
       setPayError(i18n.t('Please select a delivery address'))
+      document.getElementById('add-address')?.focus()
       return
     }
 
     const trimmedPhone = phone.trim()
     if (!trimmedPhone) {
       setPhoneError(i18n.t('Phone number is required for delivery'))
+      phoneInput.current?.focus()
       return
     }
 
@@ -257,6 +264,7 @@ function Checkout() {
         setCash(false)
       } else if (raw === 'CASH_PHONE') {
         setPhoneError(i18n.t('Enter a valid delivery phone number.'))
+        phoneInput.current?.focus()
       } else if (raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
         setRetry(n => n + 1)
@@ -282,183 +290,140 @@ function Checkout() {
 
   if (items.length === 0) {
     return (
-      <div className="text-center py-12">
+      <div className="g1-shop order-page">
         <Seo title={i18n.t('Checkout')} />
-        <p className="text-ink-dim mb-4">{i18n.t('No items to checkout')}</p>
-        <Link to="/products" className="text-primary hover:underline">
+        <h1 className="g1-shop-title mb-4">{i18n.t('No items to checkout')}</h1>
+        <Link to="/products" className="g1-text-link">
           {i18n.t('Browse products')}
         </Link>
       </div>
     )
   }
 
-  const deliveryEstimate = settings?.deliveryEstimate?.[locale]
+  const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !guestEmailError && !phoneError
   return (
-    <div ref={checkoutRef} className="max-w-3xl mx-auto px-4 py-8">
+    <div ref={checkoutRef} className="g1-shop order-page">
       <Seo title={i18n.t('Checkout')} />
-      <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Checkout')}</h1>
-      <CartPriceNotice {...prices} />
+      <div className="order-head">
+        <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
+        <CheckoutProgress current={deliveryReady ? 'payment' : 'delivery'} />
+      </div>
 
-      <div className="space-y-4 mb-6">
-        {items.map((item) => (
-          <div key={cartKey(item.product.id, item.variant?.id)} className="flex flex-wrap items-center gap-4 border-b border-border pb-4">
-            <div className="w-16 h-16 bg-surface rounded shrink-0 overflow-hidden">
-              <ProductImage images={item.product.images} alt={locale === 'ar' ? item.product.name_ar : item.product.name_en} />
-            </div>
-            <div className="min-w-0 flex-[1_1_5rem] [overflow-wrap:anywhere]">
-              <p className="font-semibold">{locale === 'ar' ? item.product.name_ar : item.product.name_en}</p>
-              {item.variant && (
-                <p className="text-xs text-ink-dim">{locale === 'ar' ? item.variant.name_ar : item.variant.name_en}</p>
-              )}
-              <p className="text-sm text-ink-dim">{i18n.t('Qty')}: {item.quantity}</p>
-            </div>
-            <p className="max-w-full font-bold [overflow-wrap:anywhere]"><Price item={item.variant ?? item.product} quantity={item.quantity} /></p>
+      <div className="order-layout">
+        <div className="order-form">
+          <DeliveryEstimate />
+          <div className="order-heading">
+            <h2>{i18n.t('Contact Information')}</h2>
+            {!user && <span className="text-sm text-ink-muted">{i18n.t('Guest checkout')}</span>}
           </div>
-        ))}
-      </div>
-
-      <div key={deliveryEstimate} role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={deliveryEstimate ? 0 : undefined}
-        ref={node => {
-          if (!node) return
-          if (restoreEstimateFocus.current) node.focus({ preventScroll: true })
-          return () => { restoreEstimateFocus.current = document.activeElement === node }
-        }}
-        className="h-[2lh] overflow-y-auto [overflow-wrap:anywhere] mb-2 text-ink-muted">
-        {deliveryEstimate}
-      </div>
-      <OrderSummary
-        subtotal={subtotal}
-        discount={discount}
-        effectiveFee={effectiveFee}
-        feeIsFallback={feeIsFallback}
-        feeLoading={feeLoading}
-        grandTotal={grandTotal}
-        addressSelected={selectedAddress !== null && !feeFailed}
-      />
-
-      {feeFailed && <p className="text-destructive">{i18n.t('Failed to load data')} <button type="button" className="underline" onClick={() => { setQuoteError(null); setQuote(null); setRetry(n => n + 1) }}>{i18n.t('Retry')}</button></p>}
-      <CouponInput
-        coupon={coupon}
-        onCouponChange={(v) => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
-        onApply={applyCoupon}
-        couponError={couponError ? codeError(couponError) : ''}
-        couponApplied={couponApplied}
-      />
-      {couponApplied && applied?.skipped && <p className="mb-4 text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
-
-      {!user && (
-        <div className="mb-6 p-4 border border-border rounded-md space-y-3">
-          <h3 className="font-semibold">{i18n.t('Contact Information')}</h3>
-          <Input
-            type="email"
-            value={guestEmail}
-            onChange={(e) => { setGuestEmail(e.target.value); setGuestEmailError('') }}
-            placeholder={i18n.t('Email *')}
-            autoComplete="email"
-          />
-          {guestEmailError && <p className="text-destructive text-sm">{guestEmailError}</p>}
-          <Input
-            type="text"
-            value={guestName}
-            onChange={(e) => setGuestName(e.target.value)}
-            placeholder={i18n.t('Name')}
-            autoComplete="name"
-          />
-          <p className="text-xs text-ink-dim">{i18n.t('Continue as guest — no password needed')}</p>
-        </div>
-      )}
-
-      <AddressSelector
-        addresses={addresses}
-        loadingAddr={loadingAddr}
-        showAddrForm={showAddrForm}
-        addrForm={addrForm}
-        addrError={addrError}
-        savingAddr={savingAddr}
-        selectedAddress={selectedAddress}
-        guestAddress={guestAddress}
-        onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
-        onAddrFormChange={setAddrForm}
-        onSaveAddress={saveAddress}
-        onSelectAddress={(id) => {
-          if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }
-        }}
-      />
-
-      <div className="mb-6">
-        <h3 className="font-semibold mb-2">{i18n.t('Contact Phone')}</h3>
-        <Input
-          type="tel"
-          value={phone}
-          onChange={(e) => {
-            setPhone(e.target.value); setPhoneError('')
-            couponRequest.current++; setCheckingCoupon(false)
-            if (applied) {
-              setApplied(null)
-              setCouponError('PHONE_CHANGED')
-            }
-          }}
-          placeholder={i18n.t('+965 ** *** ****')}
-        />
-        {phoneError && <p className="text-destructive text-sm mt-1">{phoneError}</p>}
-      </div>
-
-      <div className="mb-6">
-        <h3 className="font-semibold mb-2">{i18n.t('Notes')}</h3>
-        <Textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder={i18n.t('Any notes for your order?')}
-          rows={3}
-        />
-      </div>
-
-      <fieldset className="mb-6" disabled={paying}>
-        <legend className="font-semibold mb-1">{i18n.t('Payment method')}</legend>
-        <label className="flex gap-3 min-h-11 items-center cursor-pointer">
-          <input type="radio" name="payment" checked={!cash} onChange={() => { setCash(false); setPayError('') }} />
-          {i18n.t('Pay online')}
-        </label>
-        <label className="flex gap-3 min-h-11 items-center flex-wrap has-disabled:text-ink-muted has-enabled:cursor-pointer">
-          <input type="radio" name="payment" checked={cash} disabled={!!cashReason} aria-describedby="cash-info" onChange={() => { setCash(true); setPayError('') }} />
-          {i18n.t('Cash on delivery')}
-        </label>
-        <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
-          {limit != null && <p>{i18n.t('Cash limit')}: <bdi>{formatKWD(limit)}</bdi></p>}
-          {cashReason && <p>{cashReason}</p>}
-        </div>
-      </fieldset>
-      {payError && <p role="alert" className="text-destructive text-sm mb-4">
-        {payError.startsWith('COUPON_') || payError === 'MIN_ORDER_NOT_MET' || payError === 'CHECKOUT_TOTAL_CHANGED' ? codeError(payError) : payError}
-      </p>}
-      <div className="hidden md:block">
-        <Button
-          type="button"
-          className="w-full min-h-[48px]"
-          onClick={handlePay}
-          disabled={disabled}
-        >
-          {submitLabel} {formatKWD(grandTotal)}
-        </Button>
-      </div>
-
-      <div ref={measurePurchaseBar} className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 ${(paying || loadingAddr) ? 'opacity-60' : ''}`}>
-        <div className="flex items-center gap-3">
-          <div className="flex-1">
-            <span className="text-xs text-ink-dim">{i18n.t('Total')}</span>
-            <p className="text-primary font-bold text-lg leading-tight">{formatKWD(grandTotal)}</p>
+          <div className="order-contact">
+            {!user && <>
+              <label>{i18n.t('Email *')}
+                <Input ref={emailInput} type="email" dir="ltr" value={guestEmail} required autoComplete="email"
+                  onChange={e => { setGuestEmail(e.target.value); setGuestEmailError('') }}
+                  placeholder={i18n.t('Email *')} aria-invalid={!!guestEmailError} />
+                {guestEmailError && <span role="alert">{guestEmailError}</span>}
+              </label>
+              <label>{i18n.t('Name')}
+                <Input value={guestName} onChange={e => setGuestName(e.target.value)} autoComplete="name" />
+              </label>
+            </>}
+            <label>{i18n.t('Contact Phone')} *
+              <Input ref={phoneInput} type="tel" dir="ltr" value={phone} required autoComplete="tel" aria-invalid={!!phoneError}
+                onChange={e => {
+                  setPhone(e.target.value); setPhoneError('')
+                  couponRequest.current++; setCheckingCoupon(false)
+                  if (applied) {
+                    setApplied(null)
+                    setCouponError('PHONE_CHANGED')
+                  }
+                }} placeholder={i18n.t('+965 ** *** ****')} />
+              {phoneError && <span role="alert">{phoneError}</span>}
+            </label>
           </div>
-          <Button
-            type="button"
-            onClick={handlePay}
-            disabled={disabled}
-            className="min-h-[48px]"
-          >
-            {submitLabel}
-          </Button>
+          <AddressSelector
+            addresses={addresses}
+            loadingAddr={loadingAddr}
+            showAddrForm={showAddrForm}
+            addrForm={addrForm}
+            addrError={addrError}
+            savingAddr={savingAddr}
+            selectedAddress={selectedAddress}
+            guestAddress={guestAddress}
+            onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
+            onAddrFormChange={setAddrForm}
+            onSaveAddress={saveAddress}
+            onSelectAddress={id => {
+              if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }
+            }}
+          />
+          {feeFailed && <p role="alert">{i18n.t('Failed to load data')}{' '}
+            <button type="button" className="min-h-11 underline" onClick={() => { setQuoteError(null); setQuote(null); setRetry(n => n + 1) }}>
+              {i18n.t('Retry')}
+            </button>
+          </p>}
+          <details className="order-details">
+            <summary>{i18n.t('Notes')}<ShopIcon name="down" /></summary>
+            <Textarea value={notes} onChange={e => setNotes(e.target.value)} aria-label={i18n.t('Notes')}
+              placeholder={i18n.t('Any notes for your order?')} rows={3} />
+          </details>
+          <fieldset className="order-payment" disabled={paying}>
+            <legend>{i18n.t('Payment method')}</legend>
+            <label>
+              <input type="radio" name="payment" checked={!cash} onChange={() => { setCash(false); setPayError('') }} />
+              {i18n.t('Pay online')} <ShopIcon name="card" />
+            </label>
+            <label>
+              <input type="radio" name="payment" checked={cash} disabled={!!cashReason} aria-describedby="cash-info" onChange={() => { setCash(true); setPayError('') }} />
+              {i18n.t('Cash on delivery')} <ShopIcon name="cash" />
+            </label>
+            <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
+              {limit != null && <p>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></p>}
+              {cashReason && <p>{cashReason}</p>}
+            </div>
+          </fieldset>
+          {payError && <p role="alert" className="text-sm">
+            {payError.startsWith('COUPON_') || payError === 'MIN_ORDER_NOT_MET' || payError === 'CHECKOUT_TOTAL_CHANGED' ? codeError(payError) : payError}
+          </p>}
         </div>
+        <aside className="order-summary" aria-labelledby="summary-title">
+          <div className="order-review">
+            <div className="order-heading">
+              <h2 id="summary-title">{i18n.t('Order summary')}</h2>
+              <Link to="/cart">{i18n.t('Edit cart')}</Link>
+            </div>
+            <ul className="order-lines">
+              {items.map(item => {
+                const { product, variant, quantity } = item
+                const size = variant ? (locale === 'ar' ? variant.name_ar : variant.name_en) : product.volume
+                return <li key={cartKey(product.id, variant?.id)}>
+                  <ShopPhoto src={shopImages(product.images)[0]} size={64} />
+                  <div><h3>{locale === 'ar' ? product.name_ar : product.name_en}</h3>
+                    <span>{size && <><bdi>{size}</bdi> · </>}{i18n.t('Qty')}: {quantity.toLocaleString(locale)}</span>
+                  </div>
+                  <div className="g1-price"><Price item={{ price: itemPrice(item), list_price: (variant ?? product).list_price }} quantity={quantity} /></div>
+                </li>
+              })}
+            </ul>
+            <CartPriceNotice {...prices} />
+          </div>
+          <CouponInput
+            coupon={coupon}
+            onCouponChange={v => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
+            onApply={applyCoupon}
+            couponError={couponError ? codeError(couponError) : ''}
+            couponApplied={couponApplied}
+          />
+          {couponApplied && applied?.skipped && <p className="text-sm text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
+          <OrderSummary subtotal={subtotal} discount={discount} effectiveFee={effectiveFee} feeIsFallback={feeIsFallback}
+            feeLoading={feeLoading} addressSelected={selectedAddress !== null && !feeFailed} />
+          <OrderAction total={grandTotal}>
+            <button type="button" className="g1-buy" disabled={disabled} onClick={handlePay} aria-label={`${submitLabel} ${formatKWD(grandTotal)}`}>
+              {submitLabel}<ShopIcon name="arrow" />
+            </button>
+          </OrderAction>
+        </aside>
       </div>
-      <div className="md:hidden h-16" />
     </div>
   )
 }

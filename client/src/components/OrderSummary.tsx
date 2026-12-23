@@ -1,4 +1,6 @@
-import { i18n } from '@lingui/core'
+import { useLingui } from '@lingui/react'
+import type { ReactNode } from 'react'
+import { measurePurchaseBar } from '../lib/purchaseBar'
 import { formatKWD } from '../lib/pricing'
 
 interface OrderSummaryProps {
@@ -7,33 +9,37 @@ interface OrderSummaryProps {
   effectiveFee: number
   feeIsFallback: boolean
   feeLoading: boolean
-  grandTotal: number
   addressSelected: boolean
 }
 
-export function OrderSummary({ subtotal, discount, effectiveFee, feeIsFallback, feeLoading, grandTotal, addressSelected }: OrderSummaryProps) {
+export function OrderSummary({ subtotal, discount, effectiveFee, feeIsFallback, feeLoading, addressSelected }: OrderSummaryProps) {
+  const { i18n } = useLingui()
   return (
-    <div className="space-y-2 mb-6">
-      <div className="flex justify-between">
+    <div className="order-breakdown">
+      <div>
         <span>{i18n.t('Subtotal')}</span>
-        <span>{formatKWD(subtotal)}</span>
+        <bdi dir="ltr">{formatKWD(subtotal)}</bdi>
       </div>
       {discount > 0 && (
-        <div className="flex justify-between text-success">
+        <div>
           <span>{i18n.t('Discount')}</span>
-          <span>-{formatKWD(discount)}</span>
+          <bdi dir="ltr">-{formatKWD(discount)}</bdi>
         </div>
       )}
       {addressSelected && (
-        <div className="flex flex-wrap justify-between gap-x-2 [overflow-wrap:anywhere]">
+        <div>
           <span>{i18n.t('Delivery')}</span>
-          <span>{feeLoading ? <span className="text-ink-dim">{i18n.t('Calculating...')}</span> : <>{formatKWD(effectiveFee)}{feeIsFallback && <span className="text-xs text-ink-dim ml-1">({i18n.t('estimated')})</span>}</>}</span>
+          <span>{feeLoading ? i18n.t('Calculating...') : <><bdi dir="ltr">{formatKWD(effectiveFee)}</bdi>{feeIsFallback && <small> ({i18n.t('estimated')})</small>}</>}</span>
         </div>
       )}
-      <div className="flex justify-between font-bold text-lg border-t border-border pt-2">
-        <span>{i18n.t('Total')}</span>
-        <span>{formatKWD(grandTotal)}</span>
-      </div>
     </div>
   )
+}
+
+export function OrderAction({ total, children }: { total: number; children: ReactNode }) {
+  const { i18n } = useLingui()
+  return <div ref={measurePurchaseBar} className="order-action mobile-purchase">
+    <div aria-live="polite"><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(total)}</bdi></div>
+    {children}
+  </div>
 }

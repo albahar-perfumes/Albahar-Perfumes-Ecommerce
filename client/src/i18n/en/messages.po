@@ -790,6 +790,47 @@ msgstr "Your Cart"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+msgid "In stock"
+msgstr "In stock"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Order summary"
+msgstr "Order summary"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Original total"
+msgstr "Original total"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Sale savings"
+msgstr "Sale savings"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Calculated at checkout"
+msgstr "Calculated at checkout"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Guest checkout"
+msgstr "Guest checkout"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Edit cart"
+msgstr "Edit cart"
+
+#. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
+msgid "Checkout progress"
+msgstr "Checkout progress"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
 msgid "Your cart is empty"
 msgstr "Your cart is empty"
 
