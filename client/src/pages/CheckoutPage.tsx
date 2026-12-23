@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
-import { useSettings, type StoreSettings } from '../contexts/SettingsContext'
+import { useSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
@@ -37,8 +37,6 @@ interface Submission {
   request: ReturnType<typeof initiatePayment>
 }
 const pendingCash = new Map<string, Submission>()
-// A failed refresh retains the same settings object, even across a trip to Cart.
-const rejectedLimits = new WeakSet<StoreSettings>()
 
 export function CheckoutPage() {
   const { user } = useAuth()
@@ -48,7 +46,7 @@ export function CheckoutPage() {
 function Checkout() {
   useLingui()
   const { locale } = useLocale()
-  const { settings, failed: settingsFailed, reload: reloadSettings } = useSettings()
+  const { settings, failed: settingsFailed, cashLimitRejected, refreshCashLimit, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
   const { items, total: subtotal, refreshPrices, clearCart } = useCart()
   const prices = useCartPrices()
@@ -135,8 +133,6 @@ function Checkout() {
         setPhone(submission.phone)
       }
       const stale = raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
-      // A focus refresh may have replaced the submitted settings before the rejection.
-      if (raw === 'CASH_LIMIT' && settings) rejectedLimits.add(settings)
       if (stale || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
         setRetry(n => n + 1)
@@ -149,7 +145,7 @@ function Checkout() {
       setPayError(raw)
     })
     return () => { active = false }
-  }, [submission, navigate, user?.id, settings, reloadSettings, retryPrices])
+  }, [submission, navigate, user?.id, reloadSettings, retryPrices])
 
   useEffect(() => {
     if (phoneError === 'invalid') { phoneInput.current?.focus(); return }
@@ -195,18 +191,18 @@ function Checkout() {
   const feeIsFallback = !free && quote?.address === destination && quote.is_fallback
   const effectiveFee = free || quote?.address !== destination ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
   const grandTotal = Math.round((Math.max(0, subtotal - discount) + effectiveFee) * 1000) / 1000
-  const limitRejected = !!settings && rejectedLimits.has(settings)
-  const limit = limitRejected ? undefined : settings?.cashOrderLimit
+  const limit = cashLimitRejected ? undefined : settings?.cashOrderLimit
   const cashLimitError = i18n.t('Your total exceeds the cash limit. Please pay online.')
   const cashAddressError = i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
   const blocked = !!blockedPhone && phone.trim() === blockedPhone
-  const cashReason = limitRejected ? cashLimitError
+  const cashReason = cashLimitRejected ? cashLimitError
     : !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
     : blocked ? i18n.t('Cash on delivery is unavailable for this number. Please pay online.')
     : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
   const hasEstimate = !!settings?.deliveryEstimate?.[locale]
+  const cashRefusal = payError === 'CASH_LIMIT' || payError === 'CASH_BLOCKED'
   const disabled = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
@@ -249,7 +245,6 @@ function Checkout() {
     switch (msg) {
       case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
       case 'CASH_ADDRESS': return cashAddressError
-      case 'CASH_LIMIT': return cashLimitError
       case 'GATEWAY': return i18n.t('Payment gateway unreachable')
       case 'LOAD': return i18n.t('Failed to load data')
       case 'NETWORK': return i18n.t('Network error. Please try again.')
@@ -351,10 +346,7 @@ function Checkout() {
       if (result.payment_method === 'cash_on_delivery') clearCart(items)
     }, error => {
       if (cash) pendingCash.delete(snapshot)
-      if (error instanceof Error && error.message === 'CASH_LIMIT' && settings) {
-        rejectedLimits.add(settings)
-        reloadSettings()
-      }
+      if (error instanceof Error && error.message === 'CASH_LIMIT') refreshCashLimit()
     })
     setSubmission(pending)
   }
@@ -475,11 +467,11 @@ function Checkout() {
             </label>
             <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
               <p>{limit != null && <>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></>}</p>
-              {hasEstimate && cashReason && <p ref={payError === 'CASH_BLOCKED' ? alert : undefined} tabIndex={-1}>{cashReason}</p>}
-              {limitRejected && settingsFailed && <button className="min-h-11 underline" type="button" onClick={reloadSettings}>{i18n.t('Retry')}</button>}
+              {hasEstimate && cashReason && <p ref={cashRefusal ? alert : undefined} role={cashRefusal ? 'alert' : undefined} tabIndex={-1}>{cashReason}</p>}
+              {cashLimitRejected && settingsFailed && <button className="min-h-11 underline" type="button" onClick={reloadSettings}>{i18n.t('Retry')}</button>}
             </div>
           </fieldset>
-          {payError && payError !== 'CASH_BLOCKED' &&
+          {payError && !cashRefusal &&
             <p role="alert" tabIndex={-1} ref={alert} className="text-sm">{paymentError(payError)}</p>}
         </div>
         <aside className="order-summary" aria-labelledby="summary-title">

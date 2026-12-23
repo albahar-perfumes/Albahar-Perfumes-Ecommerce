@@ -28,6 +28,8 @@ export type SettingsPatch = {
 const SettingsContext = createContext<{
   settings?: StoreSettings
   failed: boolean
+  cashLimitRejected: boolean
+  refreshCashLimit: () => void
   reload: () => void
   save: (changes: SettingsPatch) => Promise<void>
 } | null>(null)
@@ -35,14 +37,23 @@ const SettingsContext = createContext<{
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<StoreSettings>()
   const [failed, setFailed] = useState(false)
+  const [cashLimitRejected, setCashLimitRejected] = useState(false)
   const [revision, setRevision] = useState(0)
   const request = useRef(0)
+  // The refusal can arrive while Checkout is unmounted. Only a later settings
+  // request can make the cash limit usable again, even if a focus refresh races it.
+  function refreshCashLimit() {
+    request.current++
+    setCashLimitRejected(true)
+    setRevision(n => n + 1)
+  }
+
   useEffect(() => {
     const ac = new AbortController()
     function load() {
       const current = ++request.current
       fetchApi<StoreSettings>('/settings', undefined, ac.signal).then(data => {
-        if (current === request.current) { setSettings(data); setFailed(false) }
+        if (current === request.current) { setSettings(data); setFailed(false); setCashLimitRejected(false) }
       }).catch(() => { if (!ac.signal.aborted && current === request.current) setFailed(true) })
     }
     load()
@@ -56,7 +67,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings(updated)
     setFailed(false)
   }
-  return <SettingsContext.Provider value={{ settings, failed, reload: () => setRevision(n => n + 1), save }}>{children}</SettingsContext.Provider>
+  return <SettingsContext.Provider value={{ settings, failed, cashLimitRejected, refreshCashLimit, reload: () => setRevision(n => n + 1), save }}>{children}</SettingsContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

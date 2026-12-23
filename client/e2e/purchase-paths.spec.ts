@@ -199,22 +199,37 @@ test('editing a discount code that brought the order to the cash limit requires 
   await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
 })
 
-test('a fresh quote cannot restore cash before a rejected cash limit is refreshed', async ({ page }) => {
+for (const leave of [false, true]) test(`cash waits for a fresh limit after rejection ${leave ? 'in cart' : 'at checkout'}`, async ({ page }) => {
   await savedAddress(page)
   await page.goto('/checkout')
   const cash = page.getByRole('radio', { name: 'Cash on delivery' })
   await cash.check()
-  await page.route('**/api/checkout', route => route.fulfill({ status: 400, json: { ok: false, error: 'CASH_LIMIT' } }))
-  const settings = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/settings', route => resolve(route)))
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
   await page.getByRole('button', { name: /Place order/ }).click()
+  const order = await pending
+  const current = { deliveryEstimate: { en: 'Tomorrow', ar: 'غدًا' }, cashOrderLimit: 100, deliveryFee: 3 }
+  if (leave) {
+    await page.getByRole('link', { name: 'Edit cart' }).click()
+    await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: current } }))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('region', { name: 'Delivery estimate' })).toHaveText('Tomorrow')
+  }
+  const settings = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/settings', route => resolve(route), { times: 1 }))
+  await order.fulfill({ status: 400, json: { ok: false, error: 'CASH_LIMIT' } })
   const refresh = await settings
+  if (leave) await page.getByRole('link', { name: 'Checkout' }).click()
   await expect(page.locator('main [aria-current=step]')).toHaveText('Payment')
   await expect(cash).toBeDisabled()
-  await page.getByRole('radio', { name: 'Pay online' }).check()
-  await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
-  await refresh.fulfill({ json: { ok: true, data: { deliveryEstimate: { en: 'Tomorrow', ar: 'غدًا' }, cashOrderLimit: 10, deliveryFee: 3 } } })
-  await expect(cash).toHaveAccessibleDescription(/10\.000 KWD.*exceeds the cash limit/)
+  await refresh.fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
   await expect(cash).toBeDisabled()
+  if (leave) await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { ...current, cashOrderLimit: 15.345 } } }))
+  await retry.click()
+  await expect(cash).toBeEnabled()
+  await expect(cash).toHaveAccessibleDescription('Cash limit: 15.345 KWD')
+  await expect(page.getByText(/exceeds the cash limit/)).toHaveCount(0)
 })
 
 for (const outcome of ['confirmed', 'price changed'] as const) test(`returning to a pending cash order: ${outcome}`, async ({ page }) => {
