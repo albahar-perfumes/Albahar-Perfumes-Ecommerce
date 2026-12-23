@@ -88,6 +88,7 @@ export default function AdminSettings() {
               {(['ar', 'en'] as const).map(lang => <label key={lang} className="min-w-0 col-start-1 sm:col-auto">
                 {lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')} {i + 1}
                 <Input lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} required maxLength={60} pattern=".*[^\s\p{Cf}].*"
+                  autoFocus={lang === 'ar' && !term.ar && !term.en}
                   value={term[lang]} onChange={e => editTerms(terms.map((row, j) => i === j ? { ...row, [lang]: e.target.value } : row))} />
               </label>)}
               <Button type="button" variant="ghost" className="size-11 col-start-2 row-start-1 row-span-2 self-center sm:col-auto sm:row-auto sm:self-end"

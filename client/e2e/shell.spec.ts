@@ -148,6 +148,32 @@ test('keyboard shoppers can browse every published group and switch to curated s
   await expect(page).toHaveURL(url => url.pathname === '/products' && url.searchParams.get('q') === 'ورد ومسك')
 })
 
+test('phone shoppers can enter the scrolling suggestions, return to search and leave for filters', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const data = Array.from({ length: 8 }, (_, i) => ({ slug: `oud-${i}`, name_en: `Oud ${i}`, price: 10, in_stock: true }))
+  await page.route('**/api/search/suggest?*', route => route.fulfill({ json: { ok: true, data } }))
+  await page.goto('/products')
+  const field = page.getByRole('combobox', { name: 'Search...' })
+  const list = page.getByRole('listbox', { name: 'Products' })
+  await field.fill('Oud')
+  await expect(list).toBeVisible()
+  await field.press('Tab')
+  await expect(list).toBeFocused()
+  for (let i = 0; i < data.length; i++) await page.keyboard.press('ArrowDown')
+  const last = list.getByRole('option').last()
+  await expect(last).toHaveAttribute('aria-selected', 'true')
+  await expect(last).toBeInViewport({ ratio: .95 })
+  await page.keyboard.press('Escape')
+  await expect(field).toBeFocused()
+  await expect(list).toBeHidden()
+  await field.fill('Rose')
+  await expect(list).toBeVisible()
+  await field.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Filters' })).toBeFocused()
+  await expect(list).toBeHidden()
+})
+
 test('listing and product breadcrumbs share the category path with structured data and keep filtered Back', async ({ page }) => {
   const categories = [
     { id: 3, parent_id: 2, name_en: 'White musk', name_ar: 'المسك الأبيض', slug: 'white-musk' },
@@ -339,6 +365,7 @@ test('settings staff save only the bilingual search list, including an intention
   await page.goto('/admin/settings')
   await page.getByRole('button', { name: 'Popular searches' }).click()
   await page.getByRole('button', { name: 'Add term' }).click()
+  await expect(page.getByLabel('Arabic 2')).toBeFocused()
   await page.getByLabel('Arabic 2').fill(' مسك ')
   await page.getByLabel('English 2').fill('Musk')
   const save = page.getByRole('button', { name: 'Save section' })

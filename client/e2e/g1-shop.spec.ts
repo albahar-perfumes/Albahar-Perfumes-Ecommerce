@@ -552,15 +552,24 @@ test('a late category keeps the gallery in place on a narrow screen', async ({ p
 
 test('a long category path arriving after the products keeps mobile layout shift below 0.1', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Requires layout-shift performance entries')
-  await page.setViewportSize({ width: 390, height: 844 })
   const categories = ['White musk and sandalwood', 'Traditional musk oils', 'Perfume oils'].map((name_en, i) => ({
     id: i + 1, parent_id: i === 2 ? null : i + 2, slug: `oil-${i}`, name_en, name_ar: 'المسك',
   }))
-  for (const url of ['/products/rosewood', '/products?category_slug=oil-0&q=rose&in_stock=1']) {
-    const gate = Promise.withResolvers<void>()
-    await page.route('**/api/categories', async route => { await gate.promise; await route.fulfill({ json: { ok: true, data: categories } }) })
-    await page.goto(url)
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '150%' }))
+  let gate = Promise.withResolvers<void>()
+  await page.route('**/api/categories', async route => { await gate.promise; await route.fulfill({ json: { ok: true, data: categories } }) })
+  const trail = page.getByRole('navigation', { name: 'Breadcrumb' })
+  for (const step of ['product', 'listing', 'card']) {
+    gate = Promise.withResolvers<void>()
+    if (step === 'card') {
+      await page.getByRole('article').first().getByRole('link').first().press('Enter')
+      await expect(trail.getByRole('button', { name: 'Back' })).toBeVisible()
+      await expect(trail.getByText('Traditional musk oils')).toBeVisible()
+    } else {
+      await page.goto(step === 'product' ? '/products/rosewood' : '/products?category_slug=oil-0&q=rose&in_stock=1')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    }
     const shifts = await page.evaluateHandle(async () => {
       await document.fonts.ready
       const values: number[] = []
@@ -568,10 +577,8 @@ test('a long category path arriving after the products keeps mobile layout shift
       return values
     })
     gate.resolve()
-    const trail = page.getByRole('navigation', { name: 'Breadcrumb' })
     await expect(trail.getByText('White musk and sandalwood', { exact: true })).toBeVisible()
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     expect(await shifts.evaluate(values => values.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.1)
-    await page.unroute('**/api/categories')
   }
 })

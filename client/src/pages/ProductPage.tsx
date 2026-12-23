@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getCategories, getProduct, getProductVariants, getProducts } from '../lib/api'
 import { useCart } from '../contexts/CartContext'
@@ -48,7 +48,9 @@ function ProductDetail({ slug }: { slug: string }) {
   const [attempt, setAttempt] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
-  const [categories, setCategories] = useState<Category[]>([])
+  // Keep the loaded department path in place while revalidating the product's category.
+  const departments = useOutletContext<Category[] | undefined>()
+  const [categories = departments ?? [], setCategories] = useState<Category[]>()
   const [related, setRelated] = useState<Product[]>([])
   const [shareNotice, setShareNotice] = useState('')
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)

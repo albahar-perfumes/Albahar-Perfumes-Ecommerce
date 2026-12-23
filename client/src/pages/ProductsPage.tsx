@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getProducts, getCategories } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
@@ -57,7 +57,8 @@ export function ProductsPage() {
   const apiQuery = productsQuery(params, displayCount)
   const cacheKey = ids ? `saved=${ids.join(',')}&${apiQuery}` : apiQuery
   const [result, setResult] = useState<{ key: string; list: Result[]; failed?: boolean }>()
-  const [categories, setCategories] = useState<Category[]>([])
+  const departments = useOutletContext<Category[] | undefined>()
+  const [categories = departments ?? [], setCategories] = useState<Category[]>()
   const [categoryError, setCategoryError] = useState(false)
   const q = params.get('q') || ''
   const [draft, setDraft] = useState({ committed: q, value: q })
@@ -127,13 +128,17 @@ export function ProductsPage() {
       </div>
       {categoryError && <p role="alert">{i18n.t('Failed to load categories')}</p>}
       <div className="g1-browse g1-tools">
-        <form role="search" onSubmit={event => { event.preventDefault(); setFocused(false); updateFilter('q', draft.value.trim()) }}>
+        <form role="search" onSubmit={event => { event.preventDefault(); setFocused(false); updateFilter('q', draft.value.trim()) }}
+          onBlur={event => {
+            if (event.currentTarget.contains(event.relatedTarget)) return
+            if (event.relatedTarget) setFocused(false)
+            else blurTimer.current = setTimeout(() => setFocused(false), 200)
+          }}>
           <button type="submit" aria-label={i18n.t('Search products...')}><ShopIcon name="search" /></button>
           <input ref={searchRef} id="products-search" role="combobox" aria-autocomplete="list" aria-expanded={false} dir="auto" type="text" autoComplete="off" maxLength={120}
             value={draft.value} placeholder={i18n.t('Name, note or size')} aria-label={i18n.t('Search...')}
             onChange={e => { setDraft({ committed: q, value: e.target.value }); setFocused(true) }}
-            onFocus={() => { clearTimeout(blurTimer.current); setFocused(true) }}
-            onBlur={() => { blurTimer.current = setTimeout(() => setFocused(false), 200) }} />
+            onFocus={() => { clearTimeout(blurTimer.current); setFocused(true) }} />
           {focused && <SearchSuggestionsDropdown query={draft.value} locale={locale} onSelect={() => setFocused(false)} anchorRef={searchRef} />}
         </form>
         <button type="button" className="g1-text-link" onClick={() => setFilters(!filters)} aria-expanded={filters} aria-controls="shop-filters">
