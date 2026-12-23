@@ -86,6 +86,31 @@ export function HeroPreview({ sections, language, screen, select, live, compare,
   </section>
 }
 
+function FilmAction({ playback, state, label }: { playback: HTMLButtonElement; state?: PlaybackState; label: string }) {
+  const { i18n } = useLingui()
+  const row = useRef<HTMLDivElement>(null)
+  const canPause = state === 'starting' || state === 'playing'
+  useLayoutEffect(() => {
+    if (row.current?.contains(document.activeElement)) row.current.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [state])
+  function activate() {
+    const stage = playback.closest('.home-hero-stage')
+    const frame = playback.ownerDocument.defaultView
+    if (stage && frame && !canPause) {
+      // Scroll only the preview. scrollIntoView would also move the editor's focused control.
+      const { top, height } = stage.getBoundingClientRect()
+      frame.scrollBy({ top: top + (height - frame.innerHeight) / 2, behavior: 'instant' })
+    }
+    playback.click()
+  }
+  return <div ref={row} className="he-film-row">
+    <button type="button" className="he-text he-film-action" onClick={activate}>
+      {state === 'failed' ? i18n.t('Retry') : canPause ? i18n.t('Pause') : i18n.t('Play preview')}{label}
+    </button>
+    {state === 'failed' && <p role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
+  </div>
+}
+
 function PreviewFrame({ visible, language, phone, compare, live, toggle }: {
   visible: HomeSection[]; language: Language; phone: boolean; compare: boolean; live: boolean; toggle: () => void
 }) {
@@ -112,17 +137,10 @@ function PreviewFrame({ visible, language, phone, compare, live, toggle }: {
       {visible.map((s, index) => {
         const playback = buttons[index], state = states[index]
         if (s.type !== 'hero' || !playback) return null
-        const canPause = state === 'starting' || state === 'playing'
-        return <button key={index} type="button" className="he-text he-film-action" onClick={() => {
-          if (!canPause) playback.closest('.home-hero-stage')?.scrollIntoView({ block: 'center', behavior: 'instant' })
-          playback.click()
-        }}>
-          {state === 'failed' ? i18n.t('Retry') : canPause ? i18n.t('Pause') : i18n.t('Play preview')}
-          {multiple && <> · {index + 1}. {s.content[language].title}</>}
-        </button>
+        return <FilmAction key={index} playback={playback} state={state}
+          label={multiple ? ` · ${index + 1}. ${s.content[language].title}` : ''} />
       })}
       <button type="button" className="he-text" disabled={!compare} onClick={toggle}>{live ? i18n.t('Show draft') : i18n.t('Show published')}</button>
     </div>
-    {Object.values(states).includes('failed') && <p role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
   </>
 }

@@ -64,6 +64,7 @@ test('a signed-out preview keeps its private destination and the guest list thro
 })
 
 test('a failed film keeps the editor retry focused and reports the error outside the preview frame', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
     localStorage.setItem('token', JSON.stringify('fixture-staff'))
@@ -75,22 +76,24 @@ test('a failed film keeps the editor retry focused and reports the error outside
     if (url.origin !== baseURL) return route.abort()
     if (url.pathname === crop.video) return route.fulfill({ status: 404 })
     if (!url.pathname.startsWith('/api/')) return route.continue()
-    const [hero, faq] = originalSections(draft)
-    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft: [hero, faq, faq, hero] } : []
+    const [hero] = originalSections(draft)
+    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft: [hero, hero, hero, hero] } : []
     return route.fulfill({ json: { ok: true, data, total: 0 } })
   })
   await page.goto('/admin/homepage?lang=en')
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
   const controls = page.getByRole('button', { name: /Play preview/ })
-  await expect(controls).toHaveCount(2)
-  const second = controls.last()
-  const { width, height } = (await second.boundingBox())!
+  await expect(controls).toHaveCount(4)
+  const last = controls.last()
+  const { width, height } = (await last.boundingBox())!
   expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
-  await second.press('Enter')
+  await last.press('Enter')
   await expect(page.frameLocator('iframe').locator('.home-hero').last()).toBeInViewport()
-  await expect(page.getByRole('status').filter({ hasText: 'Video unavailable' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Retry.*4\. Saffron Musk/ })).toBeFocused()
-  await expect(controls).toHaveCount(1)
+  const retry = page.getByRole('button', { name: /Retry.*4\. Saffron Musk/ })
+  await expect(retry).toBeFocused()
+  await expect(retry).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('status').filter({ hasText: 'Video unavailable' })).toBeInViewport({ ratio: 1 })
+  await expect(controls).toHaveCount(3)
 })
 
 test('editors can preview a saved draft privately and publish both languages together', async ({ browser, page, context, baseURL }) => {

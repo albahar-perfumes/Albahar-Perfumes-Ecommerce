@@ -58,6 +58,9 @@
 .he-sections .he-status button { flex: none; }
 .he-sections .he-buttons .he-primary { min-width: 124px; }
 .he-preview-page { margin: auto; max-width: 1520px; padding: 10px var(--he-edge) 24px; }
+.he-film-row { min-width: 0; max-width: 100%; scroll-margin-block: 12px; }
+.he-film-row p { margin-top: 8px; }
+.he-film-row .he-film-action { max-width: 100%; text-align: start; }
 .he-mark[data-overlay=false] { position: static; background: var(--g1-ink); }
 html:has(.he-editor dialog[open]) { overflow: hidden; }
 @media (hover:hover) {

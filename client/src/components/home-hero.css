@@ -216,7 +216,20 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
 }
 @media (max-width: 660px) {
   .home-video-button { width: 44px; height: 44px; bottom: 20cqh; }
-  .home-hero[data-house=false] .home-video-button { bottom: auto; top: calc(var(--g1-header-height, 68px) + 3cqh); }
+  .home-hero[data-phone-house=false] .home-video-button { bottom: auto; top: calc(var(--g1-header-height, 68px) + 12px); }
+  .home-hero[data-phone-house=false] .home-hero-stage {
+    container-type: normal;
+    height: auto;
+    min-height: var(--hero-height);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    .home-caption {
+      position: relative;
+      padding-block: calc(var(--g1-header-height, 68px) + 12px) calc(var(--hero-height) * .04);
+    }
+    .home-caption:has(~ .home-video-button) { padding-top: calc(var(--g1-header-height, 68px) + 68px); }
+    .home-offer { flex-wrap: wrap; justify-content: center; }
+  }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .home-video-button { top: clamp(92px, 25svh, 114px); bottom: auto; }
