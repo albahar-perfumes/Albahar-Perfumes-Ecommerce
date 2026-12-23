@@ -56,11 +56,14 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
     }
   }, [open])
 
-  // Keep the in-flow results in place between a pointer press and its click. Otherwise
-  // a button below the list moves away before the browser activates it.
-  useEffect(() => {
-    if (!results) return
-    function start() { pressing.current = true }
+  // A touch can start before the input blurs. Cancel pending results before they
+  // can move the target, but keep an existing list in place until the click.
+  useLayoutEffect(() => {
+    if (!loading && !results) return
+    function start(event: PointerEvent) {
+      if (loading && event.target !== input.current) dismiss()
+      else pressing.current = true
+    }
     function finish() {
       pressing.current = false
       if (document.activeElement !== input.current) dismiss()
@@ -72,7 +75,7 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
     document.addEventListener('pointercancel', finish, options)
     document.addEventListener('keydown', finish, options)
     return () => { pressing.current = false; events.abort() }
-  }, [results])
+  }, [loading, results])
 
   async function search() {
     const q = [searchPrefix, area].filter(Boolean).join(' ').trim()

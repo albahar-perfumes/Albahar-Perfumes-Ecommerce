@@ -116,6 +116,34 @@ test('saving a typed address works on the first click while suggestions are open
   await expect(page.getByRole('radio', { name: /Test/ })).toBeChecked()
 })
 
+test('a pending area lookup cannot replace the street under a touch', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/places/search?*', async route => {
+    await held
+    await route.fallback()
+  })
+  await page.goto('/checkout?lang=en&firstVisit')
+  await page.getByRole('button', { name: 'Add Address' }).press('Enter')
+  const area = page.getByRole('combobox', { name: 'Area *' })
+  const street = page.getByRole('combobox', { name: 'Street *' })
+  await street.fill('Main Road')
+  await area.fill('Town')
+  const requested = page.waitForRequest('**/api/places/search?*')
+  await area.press('Enter')
+  await requested
+  // Touch does not transfer focus until release. Deliver the response in between.
+  await street.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true })
+  release()
+  await expect(page.getByRole('button', { name: /Search.*Area/ })).toBeEnabled()
+  await expect(area).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await street.click()
+  await expect(street).toBeFocused()
+  await expect(street).toHaveValue('Main Road')
+  await expect(area).toHaveValue('Town')
+})
+
 for (const lang of ['ar', 'en']) {
   for (const path of ['/', '/products', '/products/oud', '/cart', '/checkout']) {
     test(`axe WCAG A and AA on ${lang} ${path}`, async ({ page }) => {
@@ -222,10 +250,20 @@ for (const size of [16, 24]) test(`a late Discovery Set keeps footer links and f
   await page.evaluate(() => document.fonts.ready)
   await search.focus()
   await search.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
-  const positions = () => Promise.all([all, search].map(target => target.evaluate(el => el.getBoundingClientRect().top)))
+  const positions = () => Promise.all([all, search].map(target => target.evaluate(el => {
+    const top = el.getBoundingClientRect().top
+    return { documentTop: top + scrollY, top }
+  })))
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   const before = await positions()
   release()
   await expect(footer.getByRole('link', { name: 'Gifts' })).toHaveAttribute('href', '/products/discovery')
   await expect(search).toBeFocused()
-  expect(await positions()).toEqual(before)
+  const after = await positions()
+  for (const [i, position] of after.entries()) {
+    // Firefox can round the final scroll position by one pixel. The links themselves must not move.
+    expect(position.documentTop).toBeCloseTo(before[i].documentTop, 2)
+    expect(Math.abs(position.top - before[i].top)).toBeLessThanOrEqual(1)
+  }
+  await expect(search).toBeInViewport({ ratio: 0.99 })
 })
