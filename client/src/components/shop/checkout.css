@@ -1,4 +1,4 @@
-.order-page { width: min(1200px, 100% - 2 * var(--g1-pad)); margin-inline: auto; padding-bottom: max(72px, var(--purchase-height, 0px)); min-height: calc(100svh - var(--g1-header-height)); }
+.order-page { position: relative; width: min(1200px, 100% - 2 * var(--g1-pad)); margin-inline: auto; padding-bottom: max(72px, var(--purchase-height, 0px)); min-height: calc(100svh - var(--g1-header-height)); }
 .order-navigation { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; padding-block: 4px; border-bottom: 1px solid var(--color-border); font-size: .9rem; }
 .order-navigation .g1-text-link { flex: none; min-width: 44px; max-width: 100%; height: max(44px, 2lh); font-size: inherit; border: 0; }
 .order-navigation svg { rotate: 180deg; }
@@ -17,6 +17,9 @@
 .order-progress svg { width: 18px; }
 .order-layout { display: grid; grid-template-columns: minmax(0, 1.58fr) minmax(340px, 1fr); gap: clamp(32px, 5vw, 80px); align-items: start; }
 .order-layout > *, .order-page :is(input, textarea, fieldset) { min-width: 0; }
+.order-layout[inert] { opacity: 0; pointer-events: none; }
+.order-page .order-layout { transition: none; }
+.order-processing { position: absolute; inset-inline: 0; }
 .order-page :is(button, a, input, textarea, summary, [tabindex]) { scroll-margin-block: 16px 88px; }
 .order-page [role=alert] { color: var(--color-primary-text); font-weight: 600; }
 /* Two lines keep delayed settings and language changes from moving the form. */
@@ -133,6 +136,9 @@
     .order-page .order-lines h3 { font-size: 1rem; }
     .order-page .order-lines .g1-price { grid-column: 1 / -1; }
     .order-page .g1-cart-item > .g1-quantity { grid-column: 1; }
+    .order-payment #cash-info { min-height: calc(6lh + 4px); }
+    #cash-info p:first-child { min-height: 2lh; }
+    .order-breakdown > div { min-height: 2lh; }
   }
 }
 .order-page .order-pending { scroll-margin-block: 0 64px; gap: 8px; padding-top: 8px; }

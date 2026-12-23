@@ -150,8 +150,11 @@ function Checkout() {
   useEffect(() => {
     if (phoneError === 'invalid') { phoneInput.current?.focus(); return }
     if (!payError || payError === 'NO_ADDRESS' || payError === 'LOAD') return
-    alert.current?.focus({ preventScroll: true })
-    alert.current?.scrollIntoView({ block: 'center' })
+    const frame = requestAnimationFrame(() => {
+      alert.current?.focus({ preventScroll: true })
+      alert.current?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [payError, phoneError])
 
   useEffect(() => {
@@ -351,26 +354,7 @@ function Checkout() {
     setSubmission(pending)
   }
 
-  if (submission) return <div ref={checkoutRef} className="g1-shop order-page">
-    <Seo title={i18n.t('Checkout')} />
-    <OrderNavigation />
-    <div className="order-head">
-      <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
-      <CheckoutProgress current="payment" />
-    </div>
-    <div className="order-summary">
-      <div className="order-heading">
-        <h2>{submission.cash ? i18n.t('Cash on delivery') : i18n.t('Pay online')}</h2>
-        <Link to="/cart">{i18n.t('Edit cart')}</Link>
-      </div>
-      <div ref={pendingSummary} tabIndex={-1} className="order-action order-pending" role="status">
-        <div><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(submission.total)}</bdi></div>
-        <button type="button" disabled className="g1-buy" aria-label={`${i18n.t('Processing...')} ${formatKWD(submission.total)}`}>{i18n.t('Processing...')}</button>
-      </div>
-    </div>
-  </div>
-
-  if (items.length === 0) {
+  if (!submission && items.length === 0) {
     return (
       <div className="g1-shop order-page">
         <Seo title={i18n.t('Checkout')} />
@@ -390,10 +374,21 @@ function Checkout() {
       <OrderNavigation />
       <div className="order-head">
         <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
-        <CheckoutProgress current={deliveryReady ? 'payment' : 'delivery'} />
+        <CheckoutProgress current={submission || deliveryReady ? 'payment' : 'delivery'} />
       </div>
 
-      <div className="order-layout">
+      {/* Reserve the form's space so a delayed refusal does not move the footer. */}
+      {submission && <div className="order-summary order-processing">
+        <div className="order-heading">
+          <h2>{submission.cash ? i18n.t('Cash on delivery') : i18n.t('Pay online')}</h2>
+          <Link to="/cart">{i18n.t('Edit cart')}</Link>
+        </div>
+        <div ref={pendingSummary} tabIndex={-1} className="order-action order-pending" role="status">
+          <div><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(submission.total)}</bdi></div>
+          <button type="button" disabled className="g1-buy" aria-label={`${i18n.t('Processing...')} ${formatKWD(submission.total)}`}>{i18n.t('Processing...')}</button>
+        </div>
+      </div>}
+      <div className="order-layout" inert={!!submission} aria-hidden={!!submission}>
         <div className="order-form">
           <DeliveryEstimate />
           <div className="order-heading">
@@ -466,9 +461,11 @@ function Checkout() {
               {i18n.t('Cash on delivery')} <ShopIcon name="cash" />
             </label>
             <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
-              <p>{limit != null && <>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></>}</p>
+              <p>
+                {limit != null && <>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></>}
+                {cashLimitRejected && settingsFailed && <button className="min-h-[44px] underline" type="button" onClick={reloadSettings}>{i18n.t('Retry')}</button>}
+              </p>
               {hasEstimate && cashReason && <p ref={cashRefusal ? alert : undefined} role={cashRefusal ? 'alert' : undefined} tabIndex={-1}>{cashReason}</p>}
-              {cashLimitRejected && settingsFailed && <button className="min-h-11 underline" type="button" onClick={reloadSettings}>{i18n.t('Retry')}</button>}
             </div>
           </fieldset>
           {payError && !cashRefusal &&
