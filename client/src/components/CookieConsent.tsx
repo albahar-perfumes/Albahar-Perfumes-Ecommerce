@@ -41,9 +41,9 @@ export function CookieConsent() {
     <button ref={settings} type="button" className="min-h-11 hover:text-primary-text" onClick={() => setEditing(true)}>{i18n.t('Cookie settings')}</button>
     {open && <section ref={bar} tabIndex={-1} aria-label={i18n.t('Cookie settings')}
       className="cookie-strip fixed inset-x-0 bottom-0 z-40 mx-auto flex flex-col max-h-[42dvh] text-sm rtl:text-[1.0625rem] leading-normal shadow-lg md:bottom-6 md:w-fit md:max-w-[min(48rem,calc(100%-256px))] md:rounded-md">
-      <p className="px-4 py-3 overflow-y-auto text-center text-balance md:text-start md:px-6 md:max-w-[33rem]">
+      <p className="px-4 pt-3 overflow-y-auto text-center text-balance md:text-start md:px-6 md:max-w-[33rem]">
         {i18n.t('May we use optional cookies for analytics and advertising?')}{' '}
-        <Link className="underline underline-offset-4 hover:text-white" to="/terms#privacy">{i18n.t('Privacy policy')}</Link>
+        <Link className="inline-flex items-center min-h-11 underline underline-offset-4 hover:text-white" to="/terms#privacy">{i18n.t('Privacy policy')}</Link>
       </p>
       <div className="grid grid-cols-2 shrink-0 border-t border-white/30">
         <button className="min-h-12 font-semibold hover:bg-white/10" type="button" onClick={() => choose('accepted')}>{i18n.t('Accept')}</button>

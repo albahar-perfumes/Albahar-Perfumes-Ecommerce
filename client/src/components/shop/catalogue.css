@@ -28,18 +28,19 @@
 .g1-browse, .g1-filters:not([hidden]) { display: flex; align-items: center; gap: 8px clamp(16px, 2.5vw, 32px); justify-content: space-between; flex-wrap: wrap; min-width: 0; font-size: .9375rem; }
 .g1-browse select, .g1-filters select { min-width: 0; max-width: 100%; min-height: 44px; background: var(--g1-paper, #faf6ee); cursor: pointer; }
 .g1-tools, .g1-filters { margin-bottom: clamp(20px, 2.6vw, 56px); }
-.g1-tools form { position: relative; min-width: 8rem; display: flex; align-items: center; flex: 1; max-width: 32rem; margin-inline-end: auto; border-bottom: 1px solid var(--shop-line); }
+.g1-tools form { position: relative; min-width: 8rem; display: flex; align-items: center; flex: 1; max-width: 32rem; margin-inline-end: auto; border-bottom: 1px solid var(--shop-muted); }
 .g1-tools form button { display: grid; place-items: center start; width: 44px; height: 44px; }
 .g1-tools input { flex: 1; min-width: 0; height: 44px; font-size: 1rem; }
 .g1-tools input::placeholder { color: var(--shop-muted); }
 .g1-filters label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; }
-.g1-filters input[type=number] { border: 1px solid var(--shop-line); padding-inline: 8px; width: 7rem; height: 44px; }
+.g1-filters input[type=number] { border: 1px solid var(--shop-muted); padding-inline: 8px; width: 7rem; height: 44px; }
 .g1-filters input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--g1-wine, #521912); }
 .g1-piece-skeleton { aspect-ratio: 1; background: var(--shop-sand); margin-bottom: 6rem; }
 /* Reserve the facts, clamped title and notes, and quick purchase row below each square. */
 .g1-product-grid .g1-piece-skeleton { margin-bottom: 12.5rem; }
 .g1-product-grid .g1-piece-skeleton:lang(ar) { margin-bottom: 14rem; }
-.g1-text-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; gap: 10px; border-bottom: 1px solid; font-size: .9375rem; }
+.g1-text-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 10px; border-bottom: 1px solid; font-size: .9375rem; }
+.g1-rating a { min-width: 44px; justify-content: center; }
 .g1-product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(30px, 3vw, 64px) clamp(12px, 1.75vw, 36px); }
 .g1-piece, .g1-piece-link { display: flex; flex-direction: column; position: relative; }
 .g1-piece { container-type: inline-size; }

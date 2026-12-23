@@ -19,7 +19,7 @@ interface FooterProps {
   footerRef: React.RefObject<HTMLElement | null>
 }
 
-type DepartmentLinksProps = { departments: ShopDepartments; allProducts: string }
+type DepartmentLinksProps = { departments: ShopDepartments; allProducts: string; gifts: string }
 type FooterPosition = { active: Element | null; visible: boolean }
 
 // Read the scroll position just before inserting the links. The shopper may have left the footer.
@@ -41,9 +41,12 @@ class DepartmentLinks extends Component<DepartmentLinksProps, unknown, FooterPos
   }
 
   render() {
+    const { departments, allProducts } = this.props
     return <nav aria-labelledby="footer-shop-title">
-      {this.props.departments.map(({ to, label }) => <StoreLink to={to} key={to}>{label}</StoreLink>)}
-      <StoreLink to="/products">{this.props.allProducts}</StoreLink>
+      {departments.map(({ to, label }) => <StoreLink to={to} key={to}>{label}</StoreLink>)}
+      {/* Reserve the fallback's grid cell while Discovery loads near the viewport. */}
+      {!departments.some(d => d.slug === 'gifts') && <span aria-hidden="true" className="invisible min-h-11">{this.props.gifts}</span>}
+      <StoreLink to="/products">{allProducts}</StoreLink>
     </nav>
   }
 }
@@ -74,7 +77,7 @@ export function Footer({ departments, groups: published, home, footerRef }: Foot
             <nav aria-labelledby="footer-shop-title">{links(shop)}</nav>
           </> : <>
             <h2 id="footer-shop-title">{i18n.t('Shop')}</h2>
-            <DepartmentLinks departments={departments} allProducts={i18n.t('All products')} />
+            <DepartmentLinks departments={departments} allProducts={i18n.t('All products')} gifts={i18n.t('Gifts')} />
           </>}
         </div>
         <div className="shop-visit">

@@ -32,6 +32,7 @@ export function AddressSelector({
   selectedAddress, guestAddress, onToggleForm, onAddrFormChange, onSaveAddress, onSelectAddress,
 }: AddressSelectorProps) {
   useLingui()
+  const missing = (value: string) => !!addrError && !value.trim()
   const saved = useRef<HTMLInputElement>(null)
   const wasEditing = useRef(false)
   useEffect(() => {
@@ -51,10 +52,13 @@ export function AddressSelector({
 
       {showAddrForm && (
         <div className="my-3 space-y-3">
-          <Input type="text" aria-label={i18n.t('Label (e.g. Home)')} placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
+          <label className="block"><span className="text-sm text-ink-dim mb-1 block">{i18n.t('Label (e.g. Home)')}</span>
+            <Input type="text" value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
+          </label>
 
           <NominatimAreaInput
             area={addrForm.area}
+            invalid={missing(addrForm.area)}
             street={addrForm.street}
             block={addrForm.block}
             building={addrForm.building}
@@ -65,11 +69,13 @@ export function AddressSelector({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="checkout-block" className="text-sm text-ink-dim mb-1 block">{i18n.t('Block *')}</label>
-              <Input id="checkout-block" type="text" placeholder={i18n.t('Block number')} value={addrForm.block} onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="off" />
+              <Input id="checkout-block" type="text" required aria-invalid={missing(addrForm.block)} aria-describedby={missing(addrForm.block) ? 'address-error' : undefined}
+                placeholder={i18n.t('Block number')} value={addrForm.block} onChange={(e) => onAddrFormChange({ ...addrForm, block: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="off" />
             </div>
             <div>
               <NominatimAreaInput
                 area={addrForm.street}
+                invalid={missing(addrForm.street)}
                 street={addrForm.street}
                 block={addrForm.block}
                 building={addrForm.building}
@@ -82,16 +88,22 @@ export function AddressSelector({
             </div>
           </div>
 
-          <Input type="text" aria-label={i18n.t('Building')} placeholder={i18n.t('Building / House No. (optional)')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="on" />
+          <label className="block"><span className="text-sm text-ink-dim mb-1 block">{i18n.t('Building')}</span>
+            <Input type="text" placeholder={i18n.t('Building / House No. (optional)')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="on" />
+          </label>
 
           <div className="grid grid-cols-2 gap-3">
-            <Input type="text" aria-label={i18n.t('Floor')} placeholder={i18n.t('Floor (optional)')} value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
-            <Input type="text" aria-label={i18n.t('Apartment')} placeholder={i18n.t('Apartment (optional)')} value={addrForm.apartment} onChange={(e) => onAddrFormChange({ ...addrForm, apartment: e.target.value })} autoComplete="off" />
+            <label><span className="text-sm text-ink-dim mb-1 block">{i18n.t('Floor (optional)')}</span>
+              <Input type="text" value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
+            </label>
+            <label><span className="text-sm text-ink-dim mb-1 block">{i18n.t('Apartment (optional)')}</span>
+              <Input type="text" value={addrForm.apartment} onChange={(e) => onAddrFormChange({ ...addrForm, apartment: e.target.value })} autoComplete="off" />
+            </label>
           </div>
 
           <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} />
 
-          {addrError && <p role="alert" className="text-sm">{addrError}</p>}
+          {addrError && <p id="address-error" role="alert" className="text-sm">{addrError}</p>}
           <Button type="button" onClick={onSaveAddress} disabled={savingAddr}>{i18n.t('Save Address')}</Button>
         </div>
       )}

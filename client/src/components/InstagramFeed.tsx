@@ -55,7 +55,7 @@ export function InstagramFeed() {
             href={settings?.instagram}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-primary transition-colors"
+            className="inline-flex min-h-11 items-center hover:text-primary transition-colors"
           >
             {i18n.t('Follow Us on Instagram')}
           </a>
@@ -70,7 +70,7 @@ export function InstagramFeed() {
               href={settings?.instagram}
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-primary transition-colors"
+              className="inline-flex min-h-11 items-center hover:text-primary transition-colors"
             >
               {i18n.t('Follow Us on Instagram')}
             </a>
@@ -79,14 +79,14 @@ export function InstagramFeed() {
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            {posts.map((post) => (
+            {posts.map((post, index) => (
               <a
                 key={post.id}
                 href={post.permalink}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group relative aspect-square overflow-hidden bg-surface rounded-lg"
-                aria-label={i18n.t('View on Instagram')}
+                aria-label={`${i18n.t('View on Instagram')}: ${post.caption?.trim() || (index + 1).toLocaleString(i18n.locale)}`}
               >
                 {post.thumbnail_url ? (
                   <img
@@ -107,7 +107,7 @@ export function InstagramFeed() {
                     </svg>
                   </div>
                 )}
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 group-focus-within:bg-black/40 transition-colors flex items-end p-3">
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/60 group-focus-within:bg-black/60 transition-colors flex items-end p-3">
                   {post.caption && (
                     <p className="text-white text-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity text-center w-full line-clamp-2" title={post.caption}>
                       {post.caption}
@@ -125,7 +125,7 @@ export function InstagramFeed() {
               href={settings?.instagram}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline text-sm"
+              className="inline-flex min-h-11 items-center text-primary hover:underline text-sm"
             >
               {i18n.t('View all on Instagram')}
             </a>

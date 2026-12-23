@@ -5095,6 +5095,11 @@ msgid "Skip"
 msgstr "تخطي"
 
 #. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "Address results: {count}"
+msgstr "نتائج البحث عن العنوان: {count}"
+
+#. js-lingui-explicit-id
 #: src/components/SearchSuggestions.tsx
 msgid "Searching..."
 msgstr "جارٍ البحث..."

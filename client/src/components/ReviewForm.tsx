@@ -47,27 +47,30 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
 }) {
   const [hover, setHover] = useState(0)
   const s = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-8 h-8' : 'w-6 h-6'
+  const label = (count: number) => i18n.t('{count} out of 5 stars', { count })
 
   return (
-    <div className="flex min-w-0 max-w-full gap-0.5" dir="ltr">
+    <div className="flex min-w-0 max-w-full flex-wrap gap-0.5" dir="ltr" role={onChange ? 'group' : 'img'}
+      aria-label={onChange ? i18n.t('Your Rating') : label(rating)}>
       {[1, 2, 3, 4, 5].map((star) => {
         const filled = star <= (hover || rating)
+        const icon = <svg aria-hidden="true" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" className={`${s} text-star`}>
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+        </svg>
+        if (!onChange) return <span key={star}>{icon}</span>
         return (
           <button
             key={star}
-            type={interactive ? 'button' : undefined}
+            type="button"
             disabled={!interactive}
-            className={`${s} min-w-0 ${interactive ? 'cursor-pointer hover:scale-110 transition-transform' : 'cursor-default'}`}
+            className="grid min-h-11 min-w-11 place-items-center enabled:cursor-pointer enabled:hover:scale-110 transition-transform"
             onMouseEnter={() => interactive && setHover(star)}
             onMouseLeave={() => interactive && setHover(0)}
-            onClick={(e) => { e.stopPropagation(); if (interactive && onChange) onChange(star) }}
-            aria-label={i18n.t('{count} out of 5 stars', { count: star })}
-            aria-pressed={onChange ? rating === star : undefined}
-            tabIndex={interactive ? 0 : -1}
+            onClick={(e) => { e.stopPropagation(); onChange(star) }}
+            aria-label={label(star)}
+            aria-pressed={rating === star}
           >
-            <svg viewBox="0 0 24 24" fill={filled ? '#f59e0b' : 'none'} stroke={filled ? '#f59e0b' : '#d1d5db'} strokeWidth="1.5" className="w-full h-full">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-            </svg>
+            {icon}
           </button>
         )
       })}
@@ -145,8 +148,8 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
       </h3>
       <p className="text-sm text-ink-dim mb-4">{productName}</p>
 
-      <div className="mb-4 [&_button:disabled]:min-h-[44px] [&_button:disabled]:w-[44px]">
-        <label className="block text-sm font-medium mb-2">{i18n.t('Your Rating')}</label>
+      <div className="mb-4">
+        <p className="text-sm font-medium mb-2">{i18n.t('Your Rating')}</p>
         <Stars key={submitting ? 'sending' : 'editing'} rating={rating} interactive={!submitting} onChange={setRating} size="lg" />
       </div>
 
