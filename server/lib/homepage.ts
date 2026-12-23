@@ -28,7 +28,7 @@ export const houseHero: HomeHero = {
 export const houseFilm: HomeHero = {
   ...houseHero, kind: 'video',
   desk: { ...houseHero.desk, video: '/g1/saffron.mp4' },
-  mobile: { ...houseHero.desk, video: '/g1/saffron-phone.mp4' },
+  mobile: { ...houseHero.desk, video: '/g1/saffron-phone.mp4', alt: { ar: houseHero.ar.alt, en: houseHero.en.alt } },
 }
 
 export type HomePhoto = HeroPhoto & { alt: Bilingual }

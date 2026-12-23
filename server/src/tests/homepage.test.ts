@@ -42,7 +42,8 @@ const change = (revision: number, hero: object) => ({ revision, sections: single
 it('opens existing campaigns and drafts with their original captions and the store FAQ', async () => {
   assert.deepEqual((await live())[0].content, houseHero)
   const encode = (content: HomeHero) => JSON.stringify([{ type: 'hero', content }])
-  app.db.prepare("UPDATE pages SET published=?, draft=? WHERE slug='home'").run(encode(campaign), encode(houseFilm))
+  const film = { ...houseFilm, mobile: { ...houseHero.desk, video: '/g1/saffron-phone.mp4' } }
+  app.db.prepare("UPDATE pages SET published=?, draft=? WHERE slug='home'").run(encode(campaign), encode(film))
   const page = await editor()
   assert.deepEqual(page.draft?.[0].content, houseFilm)
   assert.deepEqual((await live())[0].content, campaign)

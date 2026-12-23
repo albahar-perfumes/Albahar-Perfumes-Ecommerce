@@ -172,8 +172,10 @@ test('the published offer uses its own caption, destination and catalogue price'
   const released = new Promise<void>(resolve => { publish = resolve })
   await page.route('**/api/homepage', async route => { await released; await route.fallback() })
   await page.goto('/?lang=en')
-  await expect(page.getByRole('heading', { name: 'Saffron Musk' })).toHaveCount(0)
-  publish()
+  try {
+    await expect(page.getByRole('heading', { name: 'Saffron Musk' })).toHaveCount(0)
+    expect(await page.getByRole('contentinfo').evaluate(footer => footer.getBoundingClientRect().top >= innerHeight)).toBe(true)
+  } finally { publish() }
   const hero = page.getByRole('region', { name: 'A winter gift' })
   await expect(hero.getByRole('heading', { level: 1 })).toHaveText('A winter gift')
   await expect(hero.getByRole('link', { name: 'See the box' })).toHaveAttribute('href', '/products/gift-test')

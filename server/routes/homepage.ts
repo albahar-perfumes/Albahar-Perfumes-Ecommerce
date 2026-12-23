@@ -62,16 +62,24 @@ function readSections(json: string | null): HomeSection[] | null {
   try {
     const value: unknown = JSON.parse(json)
     const parsed = sections.safeParse(value)
-    if (parsed.success) return parsed.data
+    if (parsed.success) {
+      for (const section of parsed.data) {
+        if (section.type === 'hero') fillPhoneAlt(section.content)
+      }
+      return parsed.data
+    }
     const old = legacy.safeParse(value)
     if (!old.success) return null
     const campaign = old.data[0].content
-    if (campaign.mobile?.poster && !campaign.mobile.alt) {
-      campaign.mobile.alt = { ar: campaign.ar.alt, en: campaign.en.alt }
-    }
+    fillPhoneAlt(campaign)
     return originalSections(campaign)
   }
   catch { return null }
+}
+// Earlier campaigns had one description for both files. Preserve that text on
+// the independent phone crop before an editor changes the desktop image.
+function fillPhoneAlt(hero: typeof houseHero) {
+  if (hero.mobile && !hero.mobile.alt) hero.mobile.alt = { ar: hero.ar.alt, en: hero.en.alt }
 }
 function complete(section: HomeSection) {
   if (section.type !== 'hero') return true

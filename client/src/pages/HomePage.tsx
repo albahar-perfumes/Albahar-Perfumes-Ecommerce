@@ -99,16 +99,15 @@ function Catalogue({ preview }: { preview?: boolean }) {
   </>
 }
 
-export function HomeContent({ sections, target, preview, ...film }: {
-  sections: HomeSection[]; target?: HomeOpening['target']; preview?: boolean
+export function HomeContent({ sections, target, preview, movie, ...film }: {
+  sections: HomeSection[]; target?: HomeOpening['target']; preview?: boolean; movie?: HomeSection
 } & Pick<React.ComponentProps<typeof HomeSectionView>, 'playbackRef' | 'onPlaybackChange'>) {
   const { locale } = useLocale()
   // Keep the fixed G1 catalogue and services ahead of the closing FAQs. Staff
   // can move an FAQ above the campaign without changing the order of their sections.
   const split = sections.findLastIndex(s => s.type !== 'faq') + 1
-  const movie = sections.findIndex(s => s.type === 'hero' && s.content.kind === 'video')
   const render = (section: HomeSection, index: number) => <HomeSectionView key={index} section={section}
-    locale={locale} preview={preview} initialTarget={index === 0 ? target : undefined} {...(index === movie ? film : {})} />
+    locale={locale} preview={preview} initialTarget={index === 0 ? target : undefined} {...(section === movie ? film : {})} />
   return <div className="home-page" data-opening={sections[0]?.type}>
     {sections.slice(0, split).map(render)}
     <Catalogue preview={preview} />
@@ -143,6 +142,7 @@ export function HomePage() {
   return <>
     <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
       image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}${hero?.desk.poster?.url ?? '/g1/horizon.webp'}`} />
-    {sections ? <HomeContent sections={sections} target={opening?.target} /> : <div className="home-hero" aria-busy="true" />}
+    {sections ? <HomeContent sections={sections} target={opening?.target} /> :
+      <div className="min-h-[100dvh]"><div className="home-hero" aria-busy="true" /></div>}
   </>
 }
