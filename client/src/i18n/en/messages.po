@@ -41,6 +41,11 @@ msgstr "Add term"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "No order was placed. Free up browser storage for cash on delivery or pay online."
+msgstr "No order was placed. Free up browser storage for cash on delivery or pay online."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "The 24-hour recovery window has ended. Contact us if you need help with this order."
 msgstr "The 24-hour recovery window has ended. Contact us if you need help with this order."
 

@@ -83,6 +83,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const recoveryHeading = useRef<HTMLHeadingElement>(null)
   const pendingSummary = useRef<HTMLDivElement>(null)
   const emailInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
@@ -120,6 +121,27 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const feeLoading = !!destination && quote?.address !== destination && !feeFailed
 
   useEffect(() => {
+    if (!recover) return
+    const target = recoveryHeading.current
+    if (!target || (document.activeElement !== document.body && document.activeElement !== target)) return
+    target.focus({ preventScroll: true })
+    // Some browsers restore the old scroll position after pageshow. Keep the
+    // heading visible through restoration, then yield to the shopper's first input.
+    const reveal = () => {
+      if (document.activeElement === target) target.scrollIntoView({ block: 'center', behavior: 'instant' })
+    }
+    const ac = new AbortController()
+    const stop = () => ac.abort()
+    for (const event of ['keydown', 'pointerdown', 'wheel', 'touchstart']) {
+      window.addEventListener(event, stop, { signal: ac.signal, passive: true })
+    }
+    target.addEventListener('blur', stop, { signal: ac.signal })
+    window.addEventListener('scroll', reveal, { signal: ac.signal, once: true })
+    reveal()
+    return stop
+  }, [recover])
+
+  useEffect(() => {
     if (!submission) return
     const frame = requestAnimationFrame(() => {
       pendingSummary.current?.focus({ preventScroll: true })
@@ -155,6 +177,11 @@ function Checkout({ selection }: { selection: Selection | null }) {
       setSubmission(undefined)
       if (submission.userId !== user?.id) return
       const raw = error instanceof TypeError ? 'NETWORK' : error instanceof Error ? error.message : 'FAILED'
+      if (raw === 'CASH_STORAGE') {
+        setCash(false)
+        setPayError(raw)
+        return
+      }
       if (submission.attempt?.current() || raw === 'CASH_PENDING') {
         setRecover(true)
         setPayError(raw === 'CASH_PENDING' ? raw : 'NETWORK')
@@ -289,6 +316,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
     switch (msg) {
       case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
       case 'CASH_ADDRESS': return cashAddressError
+      case 'CASH_STORAGE': return i18n.t('No order was placed. Free up browser storage for cash on delivery or pay online.')
       case 'CASH_PENDING': return i18n.t('Your cash order is processing in another tab.')
       case 'CASH_ATTEMPT_CONFLICT': return i18n.t('Could not confirm your order')
       case 'CASH_ATTEMPT_EXPIRED': return i18n.t('The 24-hour recovery window has ended. Contact us if you need help with this order.')
@@ -437,7 +465,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
         <CheckoutProgress current={recover ? 'payment' : 'delivery'} direct />
       </div>
       {recover ? <section className="order-summary grid gap-4 max-w-lg">
-        <h2 tabIndex={-1} ref={node => { if (node && document.activeElement === document.body) node.focus() }}>{i18n.t('Cash on delivery')}</h2>
+        <h2 tabIndex={-1} ref={recoveryHeading}>{i18n.t('Cash on delivery')}</h2>
         <p>{i18n.t('Check your previous cash order before ordering again.')}</p>
         {!user && payError !== 'CASH_ATTEMPT_EXPIRED' && <>
           <label>{i18n.t('Email *')}<Input type="email" dir="ltr" required autoComplete="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} /></label>

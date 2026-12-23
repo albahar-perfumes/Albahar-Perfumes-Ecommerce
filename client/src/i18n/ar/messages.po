@@ -41,6 +41,11 @@ msgstr "إضافة كلمة بحث"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "No order was placed. Free up browser storage for cash on delivery or pay online."
+msgstr "لم يُسجَّل طلبك. وفّر مساحة في المتصفح للدفع عند الاستلام أو ادفع إلكترونيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "The 24-hour recovery window has ended. Contact us if you need help with this order."
 msgstr "انتهت مهلة استرجاع الطلب بعد ٢٤ ساعة. تواصل معنا إذا احتجت إلى مساعدة بشأن هذا الطلب."
 

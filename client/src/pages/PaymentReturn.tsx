@@ -13,6 +13,9 @@ import { events, purchaseReported, resumeTracking } from '../lib/events'
 import { cartSnapshot } from '../lib/pricing'
 import { buyNowUrl } from '../lib/buyNow'
 
+// Keep the footer below the viewport while a verified result replaces its pending state.
+const resultLayout = 'max-w-lg mx-auto px-4 py-16 text-center min-h-[calc(100svh-var(--g1-header-height))]'
+
 export function PaymentReturn() {
   const [params] = useSearchParams()
   const { key, state } = useLocation()
@@ -120,7 +123,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
       : status === 'pending' ? i18n.t('Checking your order…') : i18n.t('Could not confirm your order')
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center min-h-[calc(100svh-var(--g1-header-height))]">
+      <div className={resultLayout}>
         <Seo title={title} />
         <h1 className="text-2xl font-semibold font-display mb-2" aria-live="polite">
           {status === 'pending' ? <><span className="sr-only">{title}</span><span aria-hidden="true" className="block mx-auto w-48 h-8 bg-surface-raised rounded-sm" /></> : title}
@@ -140,7 +143,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'refunded' || status === 'refund_pending') {
     const heading = status === 'refunded' ? i18n.t('Refunded') : i18n.t('Refund pending')
-    return <div className="max-w-lg mx-auto px-4 py-16 text-center">
+    return <div className={resultLayout}>
       <Seo title={heading} />
       <h1 className="text-2xl font-display mb-2">{heading}</h1>
       <p>{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
@@ -152,7 +155,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'success') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className={resultLayout}>
         <Seo title={i18n.t('Payment Successful')} />
         <div className="text-6xl mb-4 text-success">✓</div>
         <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Payment Successful!')}</h1>
@@ -187,7 +190,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'pending' || status === 'unconfirmed' || status === 'review') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className={resultLayout}>
         <Seo title={i18n.t('Confirming Your Payment')} />
         <h1 className="text-2xl font-semibold font-display mb-2">{status === 'review' ? i18n.t('Payment received for a closed order') : status === 'unconfirmed' ? i18n.t('Payment not yet confirmed') : i18n.t('Confirming your payment…')}</h1>
         <p className="text-ink-dim mb-1">
@@ -210,7 +213,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'cancelled') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className={resultLayout}>
         <Seo title={i18n.t('Payment Cancelled')} />
         <div className="text-6xl mb-4 text-accent">✕</div>
         <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Payment Cancelled')}</h1>
@@ -224,7 +227,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-16 text-center">
+    <div className={resultLayout}>
       <Seo title={i18n.t('Payment Error')} />
         <div className="text-6xl mb-4 text-destructive">!</div>
       <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Something went wrong')}</h1>

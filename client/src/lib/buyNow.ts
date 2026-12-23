@@ -59,8 +59,15 @@ export function cashAttempt(key: string) {
       return exclusive(async () => {
         if (current()) throw new Error('CASH_PENDING')
         if (!cash) return send()
-        id = crypto.randomUUID()
-        try { localStorage.setItem(key, id) } catch { /* Keep the ID for this form. */ }
+        // A reload must be able to recover this attempt even if its response is lost.
+        try {
+          id = crypto.randomUUID()
+          localStorage.setItem(key, id)
+          if (localStorage.getItem(key) !== id) throw new Error()
+        } catch {
+          id = null
+          throw new Error('CASH_STORAGE')
+        }
         try { return await send(id) } catch (error) {
           // A definite refusal is safe to retry. A dropped response can hide a confirmed order.
           if (error instanceof HttpError && error.status === 400) acknowledge()

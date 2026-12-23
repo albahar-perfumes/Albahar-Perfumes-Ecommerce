@@ -210,6 +210,35 @@ test('Buy Now leaves a matching cart alone through Back and a pending cash order
   expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
 })
 
+test('Buy Now sends no cash order if it cannot save the recovery ID, even after reload', async ({ page }) => {
+  await savedAddress(page)
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key.startsWith('cash:')) throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  })
+  const methods: string[] = []
+  await page.route('**/api/checkout', route => {
+    methods.push(route.request().postDataJSON().payment_method)
+    return route.fulfill({ json: { ok: true, data: { order_id: 42, url: null } } })
+  })
+  const cart = await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  for (let i = 0; i < 2; i++) {
+    if (i) await page.reload()
+    await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+    await page.getByRole('button', { name: /Place order/ }).click()
+    await expect(page.getByRole('alert')).toContainText('browser storage')
+    expect(methods).toEqual([])
+    await expect(page.getByRole('radio', { name: 'Pay online' })).toBeChecked()
+  }
+  await page.getByRole('button', { name: /Pay 33\.000/ }).click()
+  await expect.poll(() => methods).toEqual(['online'])
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
 test('Buy Now checks a cash attempt in a second open tab before allowing either payment method', async ({ page, context }) => {
   await savedAddress(page)
   const cart = await buyNowProduct(page)
