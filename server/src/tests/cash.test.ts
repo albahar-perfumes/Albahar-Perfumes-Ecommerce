@@ -183,3 +183,35 @@ it('only the purchasing account can recover a signed-in cash order', async () =>
   assert.equal((await lookup(owner)).status, 403)
   assert.deepEqual(await (await lookup(customer)).json(), await result.json())
 })
+
+it('a negative cash lookup prevents a late checkout from committing after the delivery quote', async () => {
+  const cash_attempt = '8b64e511-143f-45a5-b811-ddcab03a0d57'
+  const body = { buy_now: true, cash_attempt, address_id: 1 }
+  const original = globalThis.fetch
+  const branch = process.env.ARMADA_DEFAULT_BRANCH
+  process.env.ARMADA_DEFAULT_BRANCH = 'fahad'
+  let started!: () => void, release!: () => void
+  const quoting = new Promise<void>(resolve => { started = resolve })
+  const held = new Promise<void>(resolve => { release = resolve })
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).endsWith('/v2/deliveries/estimate')) return original(input, init)
+    started()
+    await held
+    return Response.json({ delivery_fee: 2.75 })
+  }
+  const alerts = app.armada.alerts.length
+  try {
+    const late = checkout(body, customer)
+    await Promise.race([quoting, late.then(() => assert.fail('checkout skipped the delivery quote'))])
+    const result = await app.fetch('/api/checkout/cash-attempt', { method: 'POST', headers: customer, body: JSON.stringify({ cash_attempt }) })
+    assert.deepEqual(await result.json(), { ok: true, data: null })
+    release()
+    assert.equal((await late).status, 409)
+    assert.equal(app.armada.alerts.length, alerts)
+  } finally {
+    release()
+    globalThis.fetch = original
+    if (branch === undefined) delete process.env.ARMADA_DEFAULT_BRANCH
+    else process.env.ARMADA_DEFAULT_BRANCH = branch
+  }
+})

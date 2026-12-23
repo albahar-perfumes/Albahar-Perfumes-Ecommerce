@@ -25,7 +25,11 @@ router.post('/checkout/cash-attempt', (req, res) => {
   if (typeof cash_attempt !== 'string' || !attemptId.test(cash_attempt)) {
     return void res.status(400).json({ ok: false, error: 'Invalid cash attempt' })
   }
-  const order = getDb().prepare(`SELECT o.id, o.user_id, o.guest_locale, u.email, json_extract(o.shipping_address, '$.phone') AS phone, ${expired} AS expired
+  // Claim the same unique ID as the order transaction. A null order_id retires
+  // an interrupted attempt before a late delivery quote can commit its order.
+  const db = getDb()
+  db.prepare('INSERT INTO direct_cash_attempts (attempt) VALUES (?) ON CONFLICT(attempt) DO NOTHING').run(cash_attempt)
+  const order = db.prepare(`SELECT o.id, o.user_id, o.guest_locale, u.email, json_extract(o.shipping_address, '$.phone') AS phone, ${expired} AS expired
     FROM direct_cash_attempts a JOIN orders o ON o.id=a.order_id JOIN users u ON u.id=o.user_id WHERE a.attempt=?`)
     .get(cash_attempt) as { id: number; user_id: number; guest_locale: string | null; email: string; phone: string; expired: number } | undefined
   if (!order) return void res.json({ ok: true, data: null })
@@ -107,10 +111,10 @@ router.post('/checkout', async (req, res) => {
   const submit = db.transaction(() => {
     if (attempt) {
       const prior = db.prepare(`SELECT a.order_id, a.request_key, ${expired} AS expired FROM direct_cash_attempts a
-        JOIN orders o ON o.id=a.order_id WHERE a.attempt=?`).get(attempt) as
-        { order_id: number; request_key: string; expired: number } | undefined
+        LEFT JOIN orders o ON o.id=a.order_id WHERE a.attempt=?`).get(attempt) as
+        { order_id: number | null; request_key: string | null; expired: number } | undefined
       if (prior) {
-        if (prior.expired || prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
+        if (!prior.order_id || prior.expired || prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
         return { orderId: prior.order_id, replay: true } as const
       }
     }

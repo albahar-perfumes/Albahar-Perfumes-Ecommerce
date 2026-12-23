@@ -34,7 +34,6 @@ interface Submission {
   userId?: number
   snapshot: string
   attempt?: ReturnType<typeof cashAttempt>
-  started: number
   phone: string
   total: number
   cash: boolean
@@ -65,10 +64,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const cart = useCart()
   const snapshot = selection ? `cash:${user?.id ?? 'guest'}:${selection.url}` : cartSnapshot(cart.items)
   const [attempt] = useState(() => selection ? cashAttempt(snapshot) : undefined)
-  const [submission, setSubmission] = useState(() => {
-    const previous = pendingCash.get(snapshot)
-    if (!previous?.attempt || Date.now() - previous.started < 86400000) return previous
-  })
+  const [submission, setSubmission] = useState(() => pendingCash.get(snapshot))
   const [recover, setRecover] = useState(() => !!attempt?.current() && !submission)
   const [checking, setChecking] = useState(false)
   useEffect(() => attempt?.watch(() => setRecover(true)), [attempt])
@@ -86,6 +82,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const prices = useCartPrices(refreshPrices, !!selection)
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const pendingSummary = useRef<HTMLDivElement>(null)
   const emailInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
@@ -142,10 +139,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       if (!stillHere()) return
       if (submission.userId !== user?.id) return setSubmission(undefined)
       if (result.payment_method === 'cash_on_delivery') {
-        if (submission.attempt) {
-          submission.attempt.acknowledge()
-          pendingCash.delete(submission.snapshot)
-        }
+        submission.attempt?.acknowledge()
         navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
       } else if (result.url) {
         try {
@@ -396,12 +390,12 @@ function Checkout({ selection }: { selection: Selection | null }) {
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
     })
     const request = attempt ? attempt.submit(cash, send) : send()
-    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt, started: Date.now() }
+    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
     // Finish cart bookkeeping even when the shopper leaves the route.
     if (cash) pendingCash.set(snapshot, pending)
     request.then(result => {
-      // Guests who left the form must reconfirm their contact details to recover a receipt.
-      if (cash && (!selection || !user || result.payment_method !== 'cash_on_delivery')) pendingCash.delete(snapshot)
+      // Once settled, an absent shopper recovers the receipt via the server.
+      if (cash) pendingCash.delete(snapshot)
       if (!selection && result.payment_method === 'cash_on_delivery') cart.clearCart(items)
     }, error => {
       if (cash) pendingCash.delete(snapshot)
@@ -412,9 +406,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
   function startOver() {
     attempt?.acknowledge()
-    pendingCash.delete(snapshot)
     setPayError('')
     setRecover(false)
+    heading.current?.focus()
   }
 
   async function checkCash() {
@@ -426,7 +420,6 @@ function Checkout({ selection }: { selection: Selection | null }) {
       if (!checkoutRef.current || path !== window.location.href) return
       if (receipt) {
         attempt.acknowledge()
-        pendingCash.delete(snapshot)
         navigate(`/payment/return?status=cash_on_delivery&order_id=${receipt.order_id}`, { replace: true, state: { sig: receipt.sig } })
       } else startOver()
     } catch (error) {
@@ -436,19 +429,19 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   if (!submission && (recover || items.length === 0)) {
-    if (selection) return <div ref={checkoutRef} className="g1-shop order-page" aria-busy={prices.pending && !prices.failed}>
+    if (selection) return <div ref={checkoutRef} className="g1-shop order-page" data-recovery={recover || undefined} aria-busy={prices.pending && !prices.failed}>
       <Seo title={i18n.t('Checkout')} />
       <OrderNavigation product={product} />
       <div className="order-head">
-        <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
+        <h1 ref={heading} tabIndex={-1} className="g1-shop-title">{i18n.t('Checkout')}</h1>
         <CheckoutProgress current={recover ? 'payment' : 'delivery'} direct />
       </div>
       {recover ? <section className="order-summary grid gap-4 max-w-lg">
-        <h2>{i18n.t('Cash on delivery')}</h2>
+        <h2 tabIndex={-1} ref={node => { if (node && document.activeElement === document.body) node.focus() }}>{i18n.t('Cash on delivery')}</h2>
         <p>{i18n.t('Check your previous cash order before ordering again.')}</p>
         {!user && payError !== 'CASH_ATTEMPT_EXPIRED' && <>
-          <label>{i18n.t('Email *')}<Input type="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} /></label>
-          <label>{i18n.t('Contact Phone')}<Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+          <label>{i18n.t('Email *')}<Input type="email" dir="ltr" required autoComplete="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} /></label>
+          <label>{i18n.t('Contact Phone')} *<Input type="tel" dir="ltr" required autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} /></label>
         </>}
         {payError && <p role="alert" tabIndex={-1} ref={alert}>{paymentError(payError)}</p>}
         {payError === 'CASH_ATTEMPT_EXPIRED' ? <button type="button" className="g1-buy" onClick={startOver}>{i18n.t('Start a new order')}</button>
@@ -486,7 +479,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       <Seo title={i18n.t('Checkout')} />
       <OrderNavigation product={product} />
       <div className="order-head">
-        <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
+        <h1 ref={heading} tabIndex={-1} className="g1-shop-title">{i18n.t('Checkout')}</h1>
         <CheckoutProgress current={submission || deliveryReady ? 'payment' : 'delivery'} direct={!!selection} />
       </div>
 

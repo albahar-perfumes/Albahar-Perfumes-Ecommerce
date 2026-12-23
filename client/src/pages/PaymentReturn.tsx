@@ -120,7 +120,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
       : status === 'pending' ? i18n.t('Checking your order…') : i18n.t('Could not confirm your order')
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className="max-w-lg mx-auto px-4 py-16 text-center min-h-[calc(100svh-var(--g1-header-height))]">
         <Seo title={title} />
         <h1 className="text-2xl font-semibold font-display mb-2" aria-live="polite">
           {status === 'pending' ? <><span className="sr-only">{title}</span><span aria-hidden="true" className="block mx-auto w-48 h-8 bg-surface-raised rounded-sm" /></> : title}

@@ -674,8 +674,9 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
     run(db) {
       db.exec(`ALTER TABLE orders ADD COLUMN buy_now INTEGER NOT NULL DEFAULT 0 CHECK (buy_now IN (0,1));
         CREATE TABLE direct_cash_attempts (
-          attempt TEXT PRIMARY KEY, request_key TEXT NOT NULL,
-          order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE
+          attempt TEXT PRIMARY KEY, request_key TEXT,
+          order_id INTEGER UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+          CHECK ((order_id IS NULL) = (request_key IS NULL))
         )`)
     },
   },
