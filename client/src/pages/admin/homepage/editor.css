@@ -42,15 +42,13 @@
   z-index: 1;
 }
 .he-loading { height: 64vh; margin: 28px var(--he-edge); background: var(--he-sand); }
-.he-bar, .he-bar h1, .he-heading, .he-note, .he-publish, .he-buttons, .he-file, .he-setting, .he-links, .he-status {
+.he-bar, .he-heading, .he-note, .he-publish, .he-buttons, .he-file, .he-setting, .he-links, .he-status {
   display: flex;
   align-items: center;
   gap: 16px;
 }
 .he-bar, .he-publish { padding: 12px var(--he-edge); }
 .he-bar { gap: 28px; color: var(--he-pale); background: var(--he-deep); }
-.he-bar h1 { margin-inline-end: auto; font: 600 26px/1.35 var(--g1-display, var(--font-display)); }
-.he-bar:dir(rtl) h1 { font-family: var(--g1-naskh, var(--font-display)); }
 .he-bar img { width: 30px; height: 40px; object-fit: contain; }
 .he-back svg { display: none; }
 .he-back:dir(rtl) svg { transform: scaleX(-1); }
@@ -155,7 +153,6 @@ body.he-frame { overflow: auto; background: #faf6ee; }
 }
 @media (max-width: 810px) {
   .he-bar { gap: 14px; padding-block: 8px; font-size: 14px; }
-  .he-bar h1 { font-size: 19px; gap: 8px; }
   .he-bar img { width: 24px; }
   .he-review { padding-block: 12px; }
   .he-heading { margin-bottom: 8px; }
@@ -176,11 +173,9 @@ body.he-frame { overflow: auto; background: #faf6ee; }
   .he-back { order: -1; }
   .he-back svg { display: block; }
   .he-back span { display: none; }
-  .he-bar h1 { font-size: 18px; }
 }
 @media (max-width: 380px) {
   .he-bar { gap: 5px; font-size: 12px; }
-  .he-bar h1 { font-size: 16px; }
   .he-bar img { display: none; }
   .he-editor .he-buttons button { font-size: 13px; padding-inline: 6px; }
 }

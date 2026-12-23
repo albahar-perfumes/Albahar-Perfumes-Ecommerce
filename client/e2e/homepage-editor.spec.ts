@@ -76,15 +76,21 @@ test('a failed film keeps the editor retry focused and reports the error outside
     if (url.pathname === crop.video) return route.fulfill({ status: 404 })
     if (!url.pathname.startsWith('/api/')) return route.continue()
     const [hero, faq] = originalSections(draft)
-    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft: [faq, faq, hero] } : []
+    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft: [hero, faq, faq, hero] } : []
     return route.fulfill({ json: { ok: true, data, total: 0 } })
   })
   await page.goto('/admin/homepage?lang=en')
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await page.getByRole('button', { name: 'Play preview' }).press('Enter')
-  await expect(page.frameLocator('iframe').locator('.home-hero')).toBeInViewport()
+  const controls = page.getByRole('button', { name: /Play preview/ })
+  await expect(controls).toHaveCount(2)
+  const second = controls.last()
+  const { width, height } = (await second.boundingBox())!
+  expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+  await second.press('Enter')
+  await expect(page.frameLocator('iframe').locator('.home-hero').last()).toBeInViewport()
   await expect(page.getByRole('status').filter({ hasText: 'Video unavailable' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: /Retry.*4\. Saffron Musk/ })).toBeFocused()
+  await expect(controls).toHaveCount(1)
 })
 
 test('editors can preview a saved draft privately and publish both languages together', async ({ browser, page, context, baseURL }) => {

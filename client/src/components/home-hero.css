@@ -188,6 +188,9 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
     .home-primary { min-height: 46px; }
   }
   .home-hero[data-house=false] .home-caption { padding-inline: 7vw; }
+  .home-hero[data-house=false] .home-caption:has(~ .home-video-button) { padding-inline: calc(var(--home-pad) + 62px); }
+  .home-hero[data-house=false] .home-action { flex-wrap: wrap; gap: 12px; }
+  .home-hero[data-house=false] .home-offer { flex: none; }
 }
 .home-film { position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: 0; }
 .home-film[data-playing=true] { opacity: 1; }

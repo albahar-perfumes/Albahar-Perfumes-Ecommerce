@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLingui } from '@lingui/react'
 import type { PlaybackState } from '../../../components/HomeFilm'
@@ -75,34 +75,54 @@ export function HeroPreview({ sections, language, screen, select, live, compare,
   live: boolean; compare: boolean; toggle: () => void
 }) {
   const { i18n } = useLingui()
-  const [playback, setPlayback] = useState<HTMLButtonElement | null>(null)
-  const [state, setState] = useState<PlaybackState>('paused')
-  const canPause = state === 'starting' || state === 'playing'
   const phone = screen === 'mobile'
   const visible = sections.filter(s => !s.hidden)
-  const films = visible.filter(s => s.type === 'hero' && s.content.kind === 'video' && ((phone && s.content.mobile) || s.content.desk).video)
-  // With several films each has its own controls inside the frame.
-  const film = films.length === 1 ? films[0] : undefined
   return <section className="he-review" aria-labelledby="he-review-title">
     <div className="he-heading">
       <h2 id="he-review-title" tabIndex={-1}>{live || !compare ? i18n.t('Published') : i18n.t('Draft preview')}</h2>
       <Choice options={[[ 'desk', i18n.t('Desktop') ], [ 'mobile', i18n.t('Phone') ]]} value={screen} select={select} />
     </div>
-    <Device key={`${live}:${screen}`} phone={phone} language={language}>
+    <PreviewFrame key={`${live}:${screen}`} visible={visible} language={language} phone={phone} compare={compare} live={live} toggle={toggle} />
+  </section>
+}
+
+function PreviewFrame({ visible, language, phone, compare, live, toggle }: {
+  visible: HomeSection[]; language: Language; phone: boolean; compare: boolean; live: boolean; toggle: () => void
+}) {
+  const { i18n } = useLingui()
+  const [buttons, setButtons] = useState<Record<number, HTMLButtonElement>>({})
+  const [states, setStates] = useState<Record<number, PlaybackState>>({})
+  const controls = useMemo(() => visible.map((_, index) => ({
+    playbackRef(button: HTMLButtonElement | null) {
+      if (button) setButtons(prev => ({ ...prev, [index]: button }))
+    },
+    onPlaybackChange(state: PlaybackState) {
+      setStates(prev => prev[index] === state ? prev : { ...prev, [index]: state })
+    },
+  })), [visible])
+  const multiple = Object.keys(buttons).length > 1
+  return <>
+    <Device phone={phone} language={language}>
       <div className="he-mark" data-overlay={visible[0]?.type === 'hero'}><img src="/g1/crest.png" width="40" height="56" alt="" />
         {i18n.t('Al Bahar Perfumes')}</div>
-      <PreviewContent sections={visible} movie={film} playbackRef={setPlayback} onPlaybackChange={setState} />
+      <PreviewContent sections={visible} filmControls={index => controls[index]} />
     </Device>
     <div className="he-note">
       <p><bdi dir="ltr">{phone ? '390 × 844' : '1440 × 900'}</bdi> · {i18n.t('Staff only')}</p>
-      {film && playback && <button type="button" className="he-text" onClick={() => {
-        if (!canPause) playback.closest('.home-hero-stage')?.scrollIntoView({ block: 'center', behavior: 'instant' })
-        playback.click()
-      }}>
-        {state === 'failed' ? i18n.t('Retry') : canPause ? i18n.t('Pause') : i18n.t('Play preview')}
-      </button>}
+      {visible.map((s, index) => {
+        const playback = buttons[index], state = states[index]
+        if (s.type !== 'hero' || !playback) return null
+        const canPause = state === 'starting' || state === 'playing'
+        return <button key={index} type="button" className="he-text he-film-action" onClick={() => {
+          if (!canPause) playback.closest('.home-hero-stage')?.scrollIntoView({ block: 'center', behavior: 'instant' })
+          playback.click()
+        }}>
+          {state === 'failed' ? i18n.t('Retry') : canPause ? i18n.t('Pause') : i18n.t('Play preview')}
+          {multiple && <> · {index + 1}. {s.content[language].title}</>}
+        </button>
+      })}
       <button type="button" className="he-text" disabled={!compare} onClick={toggle}>{live ? i18n.t('Show draft') : i18n.t('Show published')}</button>
     </div>
-    {film && state === 'failed' && <p role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
-  </section>
+    {Object.values(states).includes('failed') && <p role="status">{i18n.t('Video unavailable. Showing the photo.')}</p>}
+  </>
 }
