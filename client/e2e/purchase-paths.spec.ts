@@ -149,6 +149,119 @@ test('Enter activates the focused dialog button and never deletes on Cancel', as
   expect(deleted).toBe(1)
 })
 
+async function savedAddress(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
+}
+
+test('checkout shows the localized delivery promise before payment and waits for a delivery quote to advance', async ({ page }) => {
+  const quote = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/delivery/estimate', route => resolve(route)))
+  await savedAddress(page)
+  await page.goto('/cart')
+  const step = page.locator('main [aria-current=step]')
+  await expect(step).toHaveText('Cart')
+  await page.getByRole('link', { name: /Checkout/ }).click()
+  await expect(step).toHaveText('Delivery')
+  await expect(page.getByRole('region', { name: 'Delivery estimate' })).toHaveText('Within 24 hours')
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  const estimate = page.getByRole('region', { name: 'موعد التوصيل المتوقع' })
+  await expect(estimate).toHaveText('خلال ٢٤ ساعة')
+  const cash = page.getByRole('radio', { name: 'الدفع عند الاستلام' })
+  await expect(cash).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^دفع/ })).toBeDisabled()
+  await (await quote).fulfill({ json: { ok: true, data: { fee: 3, kuwait_address: true } } })
+  await expect(step).toHaveText('الدفع')
+  await expect(cash).toBeEnabled()
+  const box = (await estimate.boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual((await page.getByRole('group', { name: 'طريقة الدفع' }).boundingBox())!.y)
+})
+
+test('editing a discount code that brought the order to the cash limit requires switching back to online payment', async ({ page }) => {
+  await savedAddress(page)
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    deliveryEstimate: { en: 'Tomorrow', ar: 'غدًا' }, cashOrderLimit: 14.110, deliveryFee: 3,
+  } } }))
+  await page.goto('/checkout')
+  const summary = page.getByRole('complementary', { name: 'Order summary' })
+  const cash = page.getByRole('radio', { name: 'Cash on delivery' })
+  await expect(cash).toHaveAccessibleDescription(/exceeds the cash limit/)
+  await summary.getByText('Discount code', { exact: true }).click()
+  const code = summary.getByRole('textbox', { name: 'Discount code' })
+  await code.fill('TEN')
+  await summary.getByRole('button', { name: 'Apply' }).click()
+  await cash.check()
+  await expect(page.getByRole('button', { name: /Place order 14\.110/ })).toBeEnabled()
+  await code.fill('NEW')
+  await expect(cash).toBeDisabled()
+  await expect(cash).toHaveAccessibleDescription(/exceeds the cash limit/)
+  await expect(page.getByRole('button', { name: /Place order 15\.345/ })).toBeDisabled()
+  await page.getByRole('radio', { name: 'Pay online' }).check()
+  await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
+})
+
+for (const leave of [false, true]) test(`cash waits for a fresh limit after rejection ${leave ? 'in cart' : 'at checkout'}`, async ({ page }) => {
+  await savedAddress(page)
+  await page.goto('/checkout')
+  const cash = page.getByRole('radio', { name: 'Cash on delivery' })
+  await cash.check()
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
+  await page.getByRole('button', { name: /Place order/ }).click()
+  const order = await pending
+  const current = { deliveryEstimate: { en: 'Tomorrow', ar: 'غدًا' }, cashOrderLimit: 100, deliveryFee: 3 }
+  if (leave) {
+    await page.getByRole('link', { name: 'Edit cart' }).click()
+    await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: current } }))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('region', { name: 'Delivery estimate' })).toHaveText('Tomorrow')
+  }
+  const settings = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/settings', route => resolve(route), { times: 1 }))
+  await order.fulfill({ status: 400, json: { ok: false, error: 'CASH_LIMIT' } })
+  const refresh = await settings
+  if (leave) await page.getByRole('link', { name: 'Checkout' }).click()
+  await expect(page.locator('main [aria-current=step]')).toHaveText('Payment')
+  await expect(cash).toBeDisabled()
+  await refresh.fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  await expect(cash).toBeDisabled()
+  if (leave) await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { ...current, cashOrderLimit: 15.345 } } }))
+  await retry.click()
+  await expect(cash).toBeEnabled()
+  await expect(cash).toHaveAccessibleDescription('Cash limit: 15.345 KWD')
+  await expect(page.getByText(/exceeds the cash limit/)).toHaveCount(0)
+})
+
+for (const outcome of ['confirmed', 'price changed'] as const) test(`returning to a pending cash order: ${outcome}`, async ({ page }) => {
+  await savedAddress(page)
+  let price = 12.345
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price, list_price: null }] } } }))
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.goto('/checkout')
+  await page.getByText('Discount code', { exact: true }).click()
+  await page.getByPlaceholder('Discount code').fill('TEN')
+  await page.getByRole('button', { name: 'Apply' }).click()
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order 14\.110/ }).click()
+  const request = await pending
+  await expect(page.getByRole('button', { name: /Processing.*14\.110/ })).toBeDisabled()
+  await page.getByRole('link', { name: 'Edit cart' }).click()
+  await page.getByRole('link', { name: 'Checkout' }).click()
+  await expect(page.locator('main [aria-current=step]')).toHaveText('Payment')
+  await expect(page.getByRole('button', { name: /Processing.*14\.110/ })).toBeDisabled()
+  if (outcome === 'price changed') {
+    price = 14
+    await request.fulfill({ status: 400, json: { ok: false, error: 'CHECKOUT_TOTAL_CHANGED' } })
+    await expect(page.getByRole('alert')).toContainText('The total changed')
+    await expect(page.getByRole('button', { name: /17\.000 KWD/ })).toBeEnabled()
+    return
+  }
+  await request.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await expect(page.getByText(/#731/)).toBeVisible()
+})
+
 test('guest orders a product for cash at the limit and sees the confirmed order number', async ({ page }) => {
   await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: 97, list_price: null }] } } }))
   await page.addInitScript(() => { if (location.pathname === '/products/test-oud') localStorage.setItem('cart', '[]') })
@@ -197,6 +310,7 @@ test('guest orders a product for cash at the limit and sees the confirmed order 
 test('renewing consent keeps guest checkout fields', async ({ page }) => {
   await page.goto('/checkout')
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  await page.getByText('Discount code', { exact: true }).click()
   const fields = [page.getByPlaceholder('Email *'), page.locator('input[type=tel]'), page.getByPlaceholder('Discount code')]
   const values = ['guest@example.com', '50000000', 'OUD']
   for (const [i, field] of fields.entries()) await field.fill(values[i])
@@ -287,7 +401,8 @@ for (const [edit, outcome] of [
   await (await completed).finished()
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(page).toHaveURL(/\/cart$/)
-  await expect(page.getByText(edit === 'none' ? 'Your cart is empty' : '26.000 KWD').filter({ visible: true })).toBeVisible()
+  if (edit === 'none') await expect(page.getByText('Your cart is empty')).toBeVisible()
+  else await expect(page.getByRole('status', { name: 'Total' })).toContainText('26.000 KWD')
 })
 
 test('cash confirmation cannot redirect a Cart click before the cart renders', async ({ page }) => {
@@ -797,6 +912,7 @@ test('enlarged Arabic checkout keeps item prices within the viewport', async ({ 
 
 test('editing a coupon removes the old discount and preserves fils precision', async ({ page }) => {
   await page.goto('/checkout')
+  await page.getByText('Discount code', { exact: true }).click()
   const code = page.getByPlaceholder('Discount code')
   await code.fill('TEN')
   await page.getByRole('button', { name: 'Apply' }).click()

@@ -1,3 +1,4 @@
+import { useRef, useEffect } from 'react'
 import { Input } from './Input'
 import { Button } from './Button'
 import { formatAddress } from '../lib/formatAddress'
@@ -31,19 +32,26 @@ export function AddressSelector({
   selectedAddress, guestAddress, onToggleForm, onAddrFormChange, onSaveAddress, onSelectAddress,
 }: AddressSelectorProps) {
   useLingui()
+  const saved = useRef<HTMLInputElement>(null)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    // Saving removes the focused button. Keep the selected radio visible even in a long list.
+    if (wasEditing.current && !showAddrForm && document.activeElement === document.body) saved.current?.focus()
+    wasEditing.current = showAddrForm
+  }, [showAddrForm])
 
   return (
-    <div className="mb-6">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-semibold">{i18n.t('Delivery Address')}</h3>
-        <Button type="button" variant="ghost" onClick={onToggleForm} disabled={loadingAddr || savingAddr}>
+    <section className="order-address" aria-busy={loadingAddr || savingAddr}>
+      <div className="order-heading">
+        <h2>{i18n.t('Delivery Address')}</h2>
+        <Button type="button" id="add-address" variant="ghost" aria-expanded={showAddrForm} onClick={onToggleForm} disabled={loadingAddr || savingAddr}>
           {showAddrForm ? i18n.t('Cancel') : i18n.t('Add Address')}
         </Button>
       </div>
 
       {showAddrForm && (
-        <div className="p-4 mb-3 border border-border rounded-md space-y-3">
-          <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
+        <div className="my-3 space-y-3">
+          <Input type="text" aria-label={i18n.t('Label (e.g. Home)')} placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
 
           <NominatimAreaInput
             area={addrForm.area}
@@ -74,25 +82,25 @@ export function AddressSelector({
             </div>
           </div>
 
-          <Input type="text" placeholder={i18n.t('Building / House No. (optional)')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="on" />
+          <Input type="text" aria-label={i18n.t('Building')} placeholder={i18n.t('Building / House No. (optional)')} value={addrForm.building} onChange={(e) => onAddrFormChange({ ...addrForm, building: e.target.value, latitude: undefined, longitude: undefined })} autoComplete="on" />
 
           <div className="grid grid-cols-2 gap-3">
-            <Input type="text" placeholder={i18n.t('Floor (optional)')} value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
-            <Input type="text" placeholder={i18n.t('Apartment (optional)')} value={addrForm.apartment} onChange={(e) => onAddrFormChange({ ...addrForm, apartment: e.target.value })} autoComplete="off" />
+            <Input type="text" aria-label={i18n.t('Floor')} placeholder={i18n.t('Floor (optional)')} value={addrForm.floor} onChange={(e) => onAddrFormChange({ ...addrForm, floor: e.target.value })} autoComplete="off" />
+            <Input type="text" aria-label={i18n.t('Apartment')} placeholder={i18n.t('Apartment (optional)')} value={addrForm.apartment} onChange={(e) => onAddrFormChange({ ...addrForm, apartment: e.target.value })} autoComplete="off" />
           </div>
 
           <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} />
 
-          {addrError && <p className="text-destructive text-sm">{addrError}</p>}
+          {addrError && <p role="alert" className="text-sm">{addrError}</p>}
           <Button type="button" onClick={onSaveAddress} disabled={savingAddr}>{i18n.t('Save Address')}</Button>
         </div>
       )}
 
       {!loadingAddr && (addresses.length > 0 || guestAddress) ? (
-        <div className="space-y-2">
+        <div className="order-addresses">
           {addresses.map((a) => (
-            <label key={a.id} className="flex items-start gap-3 p-3 border border-border rounded-md cursor-pointer hover:bg-surface transition-colors">
-              <input type="radio" name="address" checked={selectedAddress === a.id} onChange={() => onSelectAddress(a.id)} className="mt-1" />
+            <label key={a.id}>
+              <input type="radio" name="address" ref={selectedAddress === a.id ? saved : undefined} checked={selectedAddress === a.id} onChange={() => onSelectAddress(a.id)} />
               <div className="text-sm">
                 <p className="font-medium">{a.label || i18n.t('Address')}</p>
                 <p className="text-ink-dim">{formatAddress(a, i18n.t('Blk'), i18n.t('Bldg'))}</p>
@@ -100,8 +108,8 @@ export function AddressSelector({
             </label>
           ))}
           {guestAddress && (
-            <label className="flex items-start gap-3 p-3 border border-border rounded-md cursor-pointer hover:bg-surface transition-colors">
-              <input type="radio" name="address" checked={selectedAddress === -1} onChange={() => onSelectAddress(-1)} className="mt-1" />
+            <label>
+              <input type="radio" name="address" ref={saved} checked={selectedAddress === -1} onChange={() => onSelectAddress(-1)} />
               <div className="text-sm">
                 <p className="font-medium">{i18n.t('Address')}</p>
                 <p className="text-ink-dim">{formatAddress(guestAddress, i18n.t('Blk'), i18n.t('Bldg'))}</p>
@@ -110,8 +118,8 @@ export function AddressSelector({
           )}
         </div>
       ) : !loadingAddr ? (
-        <p className="text-sm text-ink-dim">{i18n.t('No saved addresses. Add one using the button above.')}</p>
-      ) : null}
-    </div>
+        <p className="text-sm text-ink-dim min-h-12">{i18n.t('No saved addresses. Add one using the button above.')}</p>
+      ) : <div className="store-skeleton min-h-12" />}
+    </section>
   )
 }

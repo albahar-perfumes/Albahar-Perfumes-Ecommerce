@@ -46,7 +46,7 @@ export function Layout() {
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[var(--color-primary-button)] focus:text-white">
         {i18n.t('Skip to content')}
       </a>
-      {!admin && announcement?.enabled && <div className="bg-surface text-center break-words">
+      {!admin && path !== '/cart' && path !== '/checkout' && announcement?.enabled && <div className="bg-surface text-center break-words">
         {announcement.link ? <a className="block p-3 underline" href={announcement.link}>{announcement[locale]}</a> : <p className="p-3">{announcement[locale]}</p>}
       </div>}
       {!editor && <Header key={key} home={pathname === '/'} departments={departments} menu={menu} onOpen={requestGift} />}

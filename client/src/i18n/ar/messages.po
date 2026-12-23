@@ -790,6 +790,52 @@ msgstr "سلة التسوق"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
+msgid "Quantity limit reached"
+msgstr "بلغت الحد الأقصى للكمية"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+#: src/pages/CheckoutPage.tsx
+msgid "Order summary"
+msgstr "ملخّص الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Original total"
+msgstr "قبل الخصم"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Sale savings"
+msgstr "خصم المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Calculated at checkout"
+msgstr "يُحسب عند إتمام الشراء"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Guest checkout"
+msgstr "الشراء كضيف"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Edit cart"
+msgstr "تعديل السلة"
+
+#. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
+msgid "Checkout progress"
+msgstr "خطوات الشراء"
+
+#. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
+msgid "Back to cart"
+msgstr "العودة إلى السلة"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
 msgid "Your cart is empty"
 msgstr "سلة التسوق فارغة"
 

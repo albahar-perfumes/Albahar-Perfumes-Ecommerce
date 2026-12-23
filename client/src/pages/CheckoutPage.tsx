@@ -9,20 +9,34 @@ import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot } from '../lib/p
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
-import { measurePurchaseBar } from '../lib/purchaseBar'
-import { ProductImage } from '../components/ProductImage'
+import { shopImages } from '../lib/shopImages'
+import { ShopIcon } from '../components/shop/ShopIcon'
+import { ShopPhoto } from '../components/shop/ShopPhoto'
+import { CheckoutProgress, DeliveryEstimate, OrderNavigation } from '../components/shop/CheckoutProgress'
 import { CartPriceNotice, Price } from '../components/Price'
 import { useCartPrices } from '../hooks/useCartPrices'
 import { Input, Textarea } from '../components/Input'
 import { Seo } from '../components/Seo'
-import { Button } from '../components/Button'
-import { OrderSummary } from '../components/OrderSummary'
+import { OrderAction, OrderSummary } from '../components/OrderSummary'
 import { CouponInput } from '../components/CouponInput'
 import { AddressSelector, type AddressForm } from '../components/AddressSelector'
 import type { Address } from '../lib/types'
 import { i18n } from '@lingui/core'
+import '../components/shop/purchase.css'
 
 const emptyAddress: AddressForm = { label: '', street: '', city: 'Kuwait', area: '', block: '', building: '', floor: '', apartment: '' }
+
+// Route changes unmount the form, but the order can still complete. Price refreshes
+// preserve the cart snapshot; a shopper's actual cart edit starts a different one.
+interface Submission {
+  userId?: number
+  snapshot: string
+  phone: string
+  total: number
+  cash: boolean
+  request: ReturnType<typeof initiatePayment>
+}
+const pendingCash = new Map<string, Submission>()
 
 export function CheckoutPage() {
   const { user } = useAuth()
@@ -32,13 +46,18 @@ export function CheckoutPage() {
 function Checkout() {
   useLingui()
   const { locale } = useLocale()
-  const { settings, reload: reloadSettings } = useSettings()
+  const { settings, failed: settingsFailed, cashLimitRejected, refreshCashLimit, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
   const { items, total: subtotal, refreshPrices, clearCart } = useCart()
   const prices = useCartPrices()
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
-  const restoreEstimateFocus = useRef(false)
+  const pendingSummary = useRef<HTMLDivElement>(null)
+  const emailInput = useRef<HTMLInputElement>(null)
+  const phoneInput = useRef<HTMLInputElement>(null)
+  const alert = useRef<HTMLParagraphElement>(null)
+  const snapshot = cartSnapshot(items)
+  const [submission, setSubmission] = useState(() => pendingCash.get(snapshot))
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
@@ -46,7 +65,6 @@ function Checkout() {
   const couponRequest = useRef(0)
   const [checkingCoupon, setCheckingCoupon] = useState(false)
   const [couponError, setCouponError] = useState('')
-  const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
   const [addresses, setAddresses] = useState<Address[]>([])
   const [selectedAddress, setSelectedAddress] = useState<number | null>(null)
@@ -59,15 +77,85 @@ function Checkout() {
   const [guestAddress, setGuestAddress] = useState<AddressForm | null>(null)
   const [guestEmail, setGuestEmail] = useState('')
   const [guestName, setGuestName] = useState('')
-  const [guestEmailError, setGuestEmailError] = useState('')
+  const [guestEmailError, setGuestEmailError] = useState(false)
   const [phone, setPhone] = useState(user?.phone || '')
-  const [phoneError, setPhoneError] = useState('')
+  const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid'>('')
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
   const [quote, setQuote] = useState<({ address: typeof destination } & Awaited<ReturnType<typeof estimateDeliveryFee>>) | null>(null)
   const [quoteError, setQuoteError] = useState<typeof destination>(null)
   const [retry, setRetry] = useState(0)
   const feeFailed = !!destination && quoteError === destination
   const feeLoading = !!destination && quote?.address !== destination && !feeFailed
+
+  useEffect(() => {
+    if (!submission) return
+    const frame = requestAnimationFrame(() => {
+      pendingSummary.current?.focus({ preventScroll: true })
+      pendingSummary.current?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [submission])
+
+  // Both the submitting form and a shopper returning to it observe the same result.
+  const { retryPrices } = prices
+  useEffect(() => {
+    if (!submission) return
+    const path = window.location.pathname
+    let active = true
+    const stillHere = () => active && checkoutRef.current && window.location.pathname === path
+    submission.request.then(result => {
+      if (!stillHere()) return
+      if (submission.userId !== user?.id) return setSubmission(undefined)
+      if (result.payment_method === 'cash_on_delivery') {
+        navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
+      } else if (result.url) {
+        try {
+          sessionStorage.setItem(`checkout:${result.order_id}`, submission.snapshot)
+        } catch { /* A payment can proceed even if the cart cannot be saved. */ }
+        window.location.href = result.url
+      } else {
+        setPayError('GATEWAY')
+        setSubmission(undefined)
+      }
+    }, error => {
+      if (!stillHere()) return
+      setSubmission(undefined)
+      if (submission.userId !== user?.id) return
+      const raw = error instanceof TypeError ? 'NETWORK' : error instanceof Error ? error.message : 'FAILED'
+      if (raw === 'CASH_PHONE') {
+        setPhone(submission.phone)
+        setPhoneError('invalid')
+        return
+      }
+      if (raw === 'CASH_BLOCKED') {
+        setBlockedPhone(submission.phone)
+        setCash(false)
+        setPhone(submission.phone)
+      }
+      const stale = raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
+      if (stale || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
+        setQuote(null)
+        setRetry(n => n + 1)
+        if (raw !== 'CASH_LIMIT') reloadSettings()
+      }
+      if (stale) {
+        setApplied(null)
+        retryPrices()
+      }
+      setPayError(raw)
+    })
+    return () => { active = false }
+  }, [submission, navigate, user?.id, reloadSettings, retryPrices])
+
+  useEffect(() => {
+    if (phoneError === 'invalid') { phoneInput.current?.focus(); return }
+    if (!payError || payError === 'NO_ADDRESS' || payError === 'LOAD') return
+    const frame = requestAnimationFrame(() => {
+      alert.current?.focus({ preventScroll: true })
+      alert.current?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [payError, phoneError])
 
   useEffect(() => {
     if (!user?.id) return
@@ -77,7 +165,7 @@ function Checkout() {
       setAddresses(a)
       setSelectedAddress(a[0]?.id ?? null)
     }).catch(() => {
-      if (!ac.signal.aborted) setPayError(i18n.t('Failed to load data'))
+      if (!ac.signal.aborted) setPayError('LOAD')
     }).finally(() => { if (!ac.signal.aborted) setLoadingAddr(false) })
     return () => ac.abort()
   }, [user?.id])
@@ -106,16 +194,20 @@ function Checkout() {
   const feeIsFallback = !free && quote?.address === destination && quote.is_fallback
   const effectiveFee = free || quote?.address !== destination ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
   const grandTotal = Math.round((Math.max(0, subtotal - discount) + effectiveFee) * 1000) / 1000
-  const limit = settings?.cashOrderLimit
+  const limit = cashLimitRejected ? undefined : settings?.cashOrderLimit
   const cashLimitError = i18n.t('Your total exceeds the cash limit. Please pay online.')
   const cashAddressError = i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
-  const cashReason = !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
-    : blockedPhone && phone.trim() === blockedPhone ? i18n.t('Cash on delivery is unavailable for this number. Please pay online.')
+  const blocked = !!blockedPhone && phone.trim() === blockedPhone
+  const cashReason = cashLimitRejected ? cashLimitError
+    : !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
+    : blocked ? i18n.t('Cash on delivery is unavailable for this number. Please pay online.')
     : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
-  const disabled = prices.pending || paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
-  const submitLabel = paying ? i18n.t('Processing...') : cash ? i18n.t('Place order') : i18n.t('Pay')
+  const hasEstimate = !!settings?.deliveryEstimate?.[locale]
+  const cashRefusal = payError === 'CASH_LIMIT' || payError === 'CASH_BLOCKED'
+  const disabled = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
+  const submitLabel = cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
 
   useEffect(() => {
@@ -150,6 +242,20 @@ function Checkout() {
     return reasons[msg] || i18n.t('This discount code is not valid.')
   }
 
+  function paymentError(msg: string) {
+    if (/insufficient stock|stock conflict/i.test(msg)) return i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities')
+    if (/one of its sizes/i.test(msg)) return i18n.t('A product in your cart is now sold by size — please re-add it from its product page')
+    switch (msg) {
+      case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
+      case 'CASH_ADDRESS': return cashAddressError
+      case 'GATEWAY': return i18n.t('Payment gateway unreachable')
+      case 'LOAD': return i18n.t('Failed to load data')
+      case 'NETWORK': return i18n.t('Network error. Please try again.')
+      case 'FAILED': return i18n.t('Payment failed')
+      default: return msg.startsWith('COUPON_') || msg === 'MIN_ORDER_NOT_MET' || msg === 'CHECKOUT_TOTAL_CHANGED' ? codeError(msg) : msg
+    }
+  }
+
   async function applyCoupon() {
     setCouponError('')
     const request = ++couponRequest.current
@@ -173,7 +279,7 @@ function Checkout() {
 
   async function saveAddress() {
     if (!addrForm.street.trim() || !addrForm.area.trim() || !addrForm.block.trim()) {
-      setAddrError(i18n.t('Area, street and block are required'))
+      setAddrError('REQUIRED')
       return
     }
     setSavingAddr(true)
@@ -191,274 +297,218 @@ function Checkout() {
       setAddrForm(emptyAddress)
       setPayError('')
     } catch (e) {
-      setAddrError(e instanceof Error ? e.message : i18n.t('Save failed'))
+      setAddrError(e instanceof Error ? e.message : 'FAILED')
     } finally {
       setSavingAddr(false)
     }
   }
 
-  async function handlePay() {
+  function handlePay() {
+    if (pendingCash.has(snapshot)) return
     if (!user) {
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
-        setGuestEmailError(i18n.t('Valid email is required'))
+        setGuestEmailError(true)
+        emailInput.current?.focus()
         return
       }
     }
 
     if (!selectedAddress) {
-      setPayError(i18n.t('Please select a delivery address'))
+      setPayError('NO_ADDRESS')
+      document.getElementById('add-address')?.focus()
       return
     }
 
     const trimmedPhone = phone.trim()
     if (!trimmedPhone) {
-      setPhoneError(i18n.t('Phone number is required for delivery'))
+      setPhoneError('missing')
+      phoneInput.current?.focus()
       return
     }
 
-    setPaying(true)
     setPayError('')
-    // The browser can change routes before React detaches the checkout form.
-    const checkoutPath = window.location.pathname
-    const stillHere = () => checkoutRef.current !== null && window.location.pathname === checkoutPath
-    try {
-      const result = await initiatePayment({
-        locale,
-        payment_method: cash ? 'cash_on_delivery' : 'online',
-        items: cartLines(items),
-        coupon_code: couponApplied || undefined,
-        expected_total: grandTotal,
-        expected_prices: items.map(item => ({ price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null })),
-        address_id: user ? (selectedAddress || undefined) : undefined,
-        address: guestAddress ?? undefined,
-        notes: notes || undefined,
-        phone: trimmedPhone || undefined,
-        ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
-      })
+    setPhoneError('')
+    const request = initiatePayment({
+      locale,
+      payment_method: cash ? 'cash_on_delivery' : 'online',
+      items: cartLines(items),
+      coupon_code: couponApplied || undefined,
+      expected_total: grandTotal,
+      expected_prices: items.map(item => ({ price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null })),
+      address_id: user ? (selectedAddress || undefined) : undefined,
+      address: guestAddress ?? undefined,
+      notes: notes || undefined,
+      phone: trimmedPhone,
+      ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
+    })
+    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request }
+    // Finish cart bookkeeping even when the shopper leaves the route.
+    if (cash) pendingCash.set(snapshot, pending)
+    request.then(result => {
+      if (cash) pendingCash.delete(snapshot)
       if (result.payment_method === 'cash_on_delivery') clearCart(items)
-      if (!stillHere()) return
-      if (result.payment_method === 'cash_on_delivery') {
-        navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
-      } else if (result.url) {
-        try {
-          sessionStorage.setItem(`checkout:${result.order_id}`, cartSnapshot(items))
-        } catch { /* A payment can proceed even if the cart cannot be saved. */ }
-        window.location.href = result.url
-      } else {
-        setPayError(i18n.t('Payment gateway unreachable'))
-        setPaying(false)
-      }
-    } catch (e) {
-      if (!stillHere()) return
-      // Server stock/intake messages are technical: show them localized.
-      const raw = e instanceof Error ? e.message : ''
-      if (raw === 'CASH_BLOCKED') {
-        setBlockedPhone(trimmedPhone)
-        setCash(false)
-      } else if (raw === 'CASH_PHONE') {
-        setPhoneError(i18n.t('Enter a valid delivery phone number.'))
-      } else if (raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
-        setQuote(null)
-        setRetry(n => n + 1)
-        reloadSettings()
-        setPayError(raw === 'CASH_LIMIT' ? cashLimitError : cashAddressError)
-      } else if (raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED') {
-        setApplied(null)
-        setQuote(null)
-        setRetry(n => n + 1)
-        setPayError(raw)
-        reloadSettings()
-        try { await refreshPrices() } catch { setPayError(i18n.t('Failed to load products')) }
-      } else if (/insufficient stock|stock conflict/i.test(raw)) {
-        setPayError(i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities'))
-      } else if (/one of its sizes/i.test(raw)) {
-        setPayError(i18n.t('A product in your cart is now sold by size — please re-add it from its product page'))
-      } else {
-        setPayError(e instanceof Error ? e.message : i18n.t('Payment failed'))
-      }
-      setPaying(false)
-    }
+    }, error => {
+      if (cash) pendingCash.delete(snapshot)
+      if (error instanceof Error && error.message === 'CASH_LIMIT') refreshCashLimit()
+    })
+    setSubmission(pending)
   }
 
-  if (items.length === 0) {
+  if (!submission && items.length === 0) {
     return (
-      <div className="text-center py-12">
+      <div className="g1-shop order-page">
         <Seo title={i18n.t('Checkout')} />
-        <p className="text-ink-dim mb-4">{i18n.t('No items to checkout')}</p>
-        <Link to="/products" className="text-primary hover:underline">
+        <OrderNavigation />
+        <h1 className="g1-shop-title mb-4">{i18n.t('No items to checkout')}</h1>
+        <Link to="/products" className="g1-text-link">
           {i18n.t('Browse products')}
         </Link>
       </div>
     )
   }
 
-  const deliveryEstimate = settings?.deliveryEstimate?.[locale]
+  const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !guestEmailError && !phoneError
   return (
-    <div ref={checkoutRef} className="max-w-3xl mx-auto px-4 py-8">
+    <div ref={checkoutRef} className="g1-shop order-page">
       <Seo title={i18n.t('Checkout')} />
-      <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Checkout')}</h1>
-      <CartPriceNotice {...prices} />
+      <OrderNavigation />
+      <div className="order-head">
+        <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
+        <CheckoutProgress current={submission || deliveryReady ? 'payment' : 'delivery'} />
+      </div>
 
-      <div className="space-y-4 mb-6">
-        {items.map((item) => (
-          <div key={cartKey(item.product.id, item.variant?.id)} className="flex flex-wrap items-center gap-4 border-b border-border pb-4">
-            <div className="w-16 h-16 bg-surface rounded shrink-0 overflow-hidden">
-              <ProductImage images={item.product.images} alt={locale === 'ar' ? item.product.name_ar : item.product.name_en} />
-            </div>
-            <div className="min-w-0 flex-[1_1_5rem] [overflow-wrap:anywhere]">
-              <p className="font-semibold">{locale === 'ar' ? item.product.name_ar : item.product.name_en}</p>
-              {item.variant && (
-                <p className="text-xs text-ink-dim">{locale === 'ar' ? item.variant.name_ar : item.variant.name_en}</p>
-              )}
-              <p className="text-sm text-ink-dim">{i18n.t('Qty')}: {item.quantity}</p>
-            </div>
-            <p className="max-w-full font-bold [overflow-wrap:anywhere]"><Price item={item.variant ?? item.product} quantity={item.quantity} /></p>
+      {/* Reserve the form's space so a delayed refusal does not move the footer. */}
+      {submission && <div className="order-summary order-processing">
+        <div className="order-heading">
+          <h2>{submission.cash ? i18n.t('Cash on delivery') : i18n.t('Pay online')}</h2>
+          <Link to="/cart">{i18n.t('Edit cart')}</Link>
+        </div>
+        <div ref={pendingSummary} tabIndex={-1} className="order-action order-pending" role="status">
+          <div><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(submission.total)}</bdi></div>
+          <button type="button" disabled className="g1-buy" aria-label={`${i18n.t('Processing...')} ${formatKWD(submission.total)}`}>{i18n.t('Processing...')}</button>
+        </div>
+      </div>}
+      <div className="order-layout" inert={!!submission} aria-hidden={!!submission}>
+        <div className="order-form">
+          <DeliveryEstimate />
+          <div className="order-heading">
+            <h2>{i18n.t('Contact Information')}</h2>
+            {!user && <span className="text-sm text-ink-muted">{i18n.t('Guest checkout')}</span>}
           </div>
-        ))}
-      </div>
-
-      <div key={deliveryEstimate} role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={deliveryEstimate ? 0 : undefined}
-        ref={node => {
-          if (!node) return
-          if (restoreEstimateFocus.current) node.focus({ preventScroll: true })
-          return () => { restoreEstimateFocus.current = document.activeElement === node }
-        }}
-        className="h-[2lh] overflow-y-auto [overflow-wrap:anywhere] mb-2 text-ink-muted">
-        {deliveryEstimate}
-      </div>
-      <OrderSummary
-        subtotal={subtotal}
-        discount={discount}
-        effectiveFee={effectiveFee}
-        feeIsFallback={feeIsFallback}
-        feeLoading={feeLoading}
-        grandTotal={grandTotal}
-        addressSelected={selectedAddress !== null && !feeFailed}
-      />
-
-      {feeFailed && <p className="text-destructive">{i18n.t('Failed to load data')} <button type="button" className="underline" onClick={() => { setQuoteError(null); setQuote(null); setRetry(n => n + 1) }}>{i18n.t('Retry')}</button></p>}
-      <CouponInput
-        coupon={coupon}
-        onCouponChange={(v) => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
-        onApply={applyCoupon}
-        couponError={couponError ? codeError(couponError) : ''}
-        couponApplied={couponApplied}
-      />
-      {couponApplied && applied?.skipped && <p className="mb-4 text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
-
-      {!user && (
-        <div className="mb-6 p-4 border border-border rounded-md space-y-3">
-          <h3 className="font-semibold">{i18n.t('Contact Information')}</h3>
-          <Input
-            type="email"
-            value={guestEmail}
-            onChange={(e) => { setGuestEmail(e.target.value); setGuestEmailError('') }}
-            placeholder={i18n.t('Email *')}
-            autoComplete="email"
-          />
-          {guestEmailError && <p className="text-destructive text-sm">{guestEmailError}</p>}
-          <Input
-            type="text"
-            value={guestName}
-            onChange={(e) => setGuestName(e.target.value)}
-            placeholder={i18n.t('Name')}
-            autoComplete="name"
-          />
-          <p className="text-xs text-ink-dim">{i18n.t('Continue as guest — no password needed')}</p>
-        </div>
-      )}
-
-      <AddressSelector
-        addresses={addresses}
-        loadingAddr={loadingAddr}
-        showAddrForm={showAddrForm}
-        addrForm={addrForm}
-        addrError={addrError}
-        savingAddr={savingAddr}
-        selectedAddress={selectedAddress}
-        guestAddress={guestAddress}
-        onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
-        onAddrFormChange={setAddrForm}
-        onSaveAddress={saveAddress}
-        onSelectAddress={(id) => {
-          if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }
-        }}
-      />
-
-      <div className="mb-6">
-        <h3 className="font-semibold mb-2">{i18n.t('Contact Phone')}</h3>
-        <Input
-          type="tel"
-          value={phone}
-          onChange={(e) => {
-            setPhone(e.target.value); setPhoneError('')
-            couponRequest.current++; setCheckingCoupon(false)
-            if (applied) {
-              setApplied(null)
-              setCouponError('PHONE_CHANGED')
-            }
-          }}
-          placeholder={i18n.t('+965 ** *** ****')}
-        />
-        {phoneError && <p className="text-destructive text-sm mt-1">{phoneError}</p>}
-      </div>
-
-      <div className="mb-6">
-        <h3 className="font-semibold mb-2">{i18n.t('Notes')}</h3>
-        <Textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder={i18n.t('Any notes for your order?')}
-          rows={3}
-        />
-      </div>
-
-      <fieldset className="mb-6" disabled={paying}>
-        <legend className="font-semibold mb-1">{i18n.t('Payment method')}</legend>
-        <label className="flex gap-3 min-h-11 items-center cursor-pointer">
-          <input type="radio" name="payment" checked={!cash} onChange={() => { setCash(false); setPayError('') }} />
-          {i18n.t('Pay online')}
-        </label>
-        <label className="flex gap-3 min-h-11 items-center flex-wrap has-disabled:text-ink-muted has-enabled:cursor-pointer">
-          <input type="radio" name="payment" checked={cash} disabled={!!cashReason} aria-describedby="cash-info" onChange={() => { setCash(true); setPayError('') }} />
-          {i18n.t('Cash on delivery')}
-        </label>
-        <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
-          {limit != null && <p>{i18n.t('Cash limit')}: <bdi>{formatKWD(limit)}</bdi></p>}
-          {cashReason && <p>{cashReason}</p>}
-        </div>
-      </fieldset>
-      {payError && <p role="alert" className="text-destructive text-sm mb-4">
-        {payError.startsWith('COUPON_') || payError === 'MIN_ORDER_NOT_MET' || payError === 'CHECKOUT_TOTAL_CHANGED' ? codeError(payError) : payError}
-      </p>}
-      <div className="hidden md:block">
-        <Button
-          type="button"
-          className="w-full min-h-[48px]"
-          onClick={handlePay}
-          disabled={disabled}
-        >
-          {submitLabel} {formatKWD(grandTotal)}
-        </Button>
-      </div>
-
-      <div ref={measurePurchaseBar} className={`mobile-purchase md:hidden fixed left-0 right-0 z-40 bg-surface border-t border-border px-4 py-3 ${(paying || loadingAddr) ? 'opacity-60' : ''}`}>
-        <div className="flex items-center gap-3">
-          <div className="flex-1">
-            <span className="text-xs text-ink-dim">{i18n.t('Total')}</span>
-            <p className="text-primary font-bold text-lg leading-tight">{formatKWD(grandTotal)}</p>
+          <div className="order-contact">
+            {!user && <>
+              <div>
+                <label htmlFor="guest-email">{i18n.t('Email *')}</label>
+                <Input ref={emailInput} id="guest-email" type="email" dir="ltr" value={guestEmail} required autoComplete="email"
+                  onChange={e => { setGuestEmail(e.target.value); setGuestEmailError(false) }} aria-describedby={guestEmailError ? 'email-error' : undefined}
+                  placeholder={i18n.t('Email *')} aria-invalid={guestEmailError} />
+                {guestEmailError && <span role="alert" id="email-error">{i18n.t('Valid email is required')}</span>}
+              </div>
+              <label>{i18n.t('Name')}
+                <Input value={guestName} onChange={e => setGuestName(e.target.value)} autoComplete="name" />
+              </label>
+            </>}
+            <div>
+              <label htmlFor="contact-phone">{i18n.t('Contact Phone')} *</label>
+              <Input ref={phoneInput} type="tel" dir="ltr" id="contact-phone" value={phone} required autoComplete="tel" aria-invalid={!!phoneError}
+                aria-describedby={phoneError ? 'phone-error' : undefined}
+                onChange={e => {
+                  setPhone(e.target.value); setPhoneError('')
+                  if (payError === 'CASH_BLOCKED') setPayError('')
+                  couponRequest.current++; setCheckingCoupon(false)
+                  if (applied) {
+                    setApplied(null)
+                    setCouponError('PHONE_CHANGED')
+                  }
+                }} placeholder={i18n.t('+965 ** *** ****')} />
+              {phoneError && <span role="alert" id="phone-error">{phoneError === 'invalid' ? i18n.t('Enter a valid delivery phone number.') : i18n.t('Phone number is required for delivery')}</span>}
+            </div>
           </div>
-          <Button
-            type="button"
-            onClick={handlePay}
-            disabled={disabled}
-            className="min-h-[48px]"
-          >
-            {submitLabel}
-          </Button>
+          <AddressSelector
+            addresses={addresses}
+            loadingAddr={loadingAddr}
+            showAddrForm={showAddrForm}
+            addrForm={addrForm}
+            addrError={addrError === 'REQUIRED' ? i18n.t('Area, street and block are required') : addrError === 'FAILED' ? i18n.t('Save failed') : addrError}
+            savingAddr={savingAddr}
+            selectedAddress={selectedAddress}
+            guestAddress={guestAddress}
+            onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
+            onAddrFormChange={setAddrForm}
+            onSaveAddress={saveAddress}
+            onSelectAddress={id => {
+              if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }
+            }}
+          />
+          {feeFailed && <p role="alert">{i18n.t('Failed to load data')}{' '}
+            <button type="button" className="min-h-11 underline" onClick={() => { setQuoteError(null); setQuote(null); setRetry(n => n + 1) }}>
+              {i18n.t('Retry')}
+            </button>
+          </p>}
+          <details className="order-details">
+            <summary>{i18n.t('Notes')}<ShopIcon name="down" /></summary>
+            <Textarea value={notes} onChange={e => setNotes(e.target.value)} aria-label={i18n.t('Notes')}
+              placeholder={i18n.t('Any notes for your order?')} rows={3} />
+          </details>
+          <fieldset className="order-payment">
+            <legend>{i18n.t('Payment method')}</legend>
+            <label>
+              <input type="radio" name="payment" checked={!cash} onChange={() => { setCash(false); setPayError('') }} />
+              {i18n.t('Pay online')} <ShopIcon name="card" />
+            </label>
+            <label>
+              <input type="radio" name="payment" checked={cash} disabled={!!cashReason} aria-describedby="cash-info" onChange={() => { setCash(true); setPayError('') }} />
+              {i18n.t('Cash on delivery')} <ShopIcon name="cash" />
+            </label>
+            <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
+              <p>
+                {limit != null && <>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></>}
+                {cashLimitRejected && settingsFailed && <button className="min-h-[44px] underline" type="button" onClick={reloadSettings}>{i18n.t('Retry')}</button>}
+              </p>
+              {hasEstimate && cashReason && <p ref={cashRefusal ? alert : undefined} role={cashRefusal ? 'alert' : undefined} tabIndex={-1}>{cashReason}</p>}
+            </div>
+          </fieldset>
+          {payError && !cashRefusal &&
+            <p role="alert" tabIndex={-1} ref={alert} className="text-sm">{paymentError(payError)}</p>}
         </div>
+        <aside className="order-summary" aria-labelledby="summary-title">
+          <div className="order-review">
+            <div className="order-heading">
+              <h2 id="summary-title">{i18n.t('Order summary')}</h2>
+              <Link to="/cart">{i18n.t('Edit cart')}</Link>
+            </div>
+            <ul className="order-lines">
+              {items.map(item => {
+                const { product, variant, quantity } = item
+                const size = variant ? (locale === 'ar' ? variant.name_ar : variant.name_en) : product.volume
+                return <li key={cartKey(product.id, variant?.id)}>
+                  <ShopPhoto src={shopImages(product.images)[0]} size={64} />
+                  <div><h3>{locale === 'ar' ? product.name_ar : product.name_en}</h3>
+                    <span>{size && <><bdi>{size}</bdi> · </>}{i18n.t('Qty')}: {quantity.toLocaleString(locale)}</span>
+                  </div>
+                  <div className="g1-price"><Price item={{ price: itemPrice(item), list_price: (variant ?? product).list_price }} quantity={quantity} /></div>
+                </li>
+              })}
+            </ul>
+          </div>
+          <CartPriceNotice {...prices} />
+          <CouponInput
+            coupon={coupon}
+            onCouponChange={v => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
+            onApply={applyCoupon}
+            couponError={couponError ? codeError(couponError) : ''}
+            couponApplied={couponApplied}
+          />
+          {couponApplied && applied?.skipped && <p className="text-sm text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
+          <OrderSummary subtotal={subtotal} discount={discount} effectiveFee={effectiveFee} feeIsFallback={feeIsFallback}
+            feeLoading={feeLoading} addressSelected={selectedAddress !== null && !feeFailed} />
+          <OrderAction total={grandTotal}>
+            <button type="button" className="g1-buy" disabled={disabled} onClick={handlePay} aria-label={`${submitLabel} ${formatKWD(grandTotal)}`}>
+              {submitLabel}<ShopIcon name="arrow" />
+            </button>
+          </OrderAction>
+        </aside>
       </div>
-      <div className="md:hidden h-16" />
     </div>
   )
 }

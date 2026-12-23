@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useCart } from '../contexts/CartContext'
 import { useLingui } from '@lingui/react'
 
@@ -21,5 +21,9 @@ export function useCartPrices() {
   }, [refreshPrices, retry])
   const notice = failed ? i18n.t('Could not check prices. Review your cart and try again.')
     : changed ? i18n.t('Prices changed. Review the updated amounts before paying.') : ''
-  return { notice, failed, retryPrices: () => setRetry(n => n + 1), pending: failed || checked !== refreshPrices }
+  const retryPrices = useCallback(() => {
+    setChecked(null)
+    setRetry(n => n + 1)
+  }, [])
+  return { notice, failed, retryPrices, pending: failed || checked !== refreshPrices }
 }

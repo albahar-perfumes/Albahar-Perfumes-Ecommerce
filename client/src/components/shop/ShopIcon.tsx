@@ -5,6 +5,10 @@ const paths = {
   bag: 'M5.6 8h12.8l2 11.5A2 2 0 0 1 18.4 22H5.6a2 2 0 0 1-2-2.5L5.6 8ZM8.5 9V5.6a3.5 3.5 0 0 1 7 0V9',
   arrow: 'M3 12h17m-7-7 7 7-7 7', plus: 'M12 4v16M4 12h16', minus: 'M4 12h16',
   remove: 'M3 6h18M9 6V3h6v3M5 6l1.3 14h11.4L19 6M10 10v6m4-6v6',
+  truck: 'M2 17h2M8 17h8M20 17h2v-6l-4-4h-4m0 10V4H2v9m1-2h6m-8-3h7M4 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m12 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  card: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
+  cash: 'M2 5h20v14H2ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M6 12h.1m11.9 0h.1',
+  down: 'm6 9 6 6 6-6',
   check: 'm4 12 5 5L20 6', search: 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
 }
 export function ShopIcon({ name, filled = false }: { name: keyof typeof paths; filled?: boolean }) {
