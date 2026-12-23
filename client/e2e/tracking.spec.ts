@@ -286,6 +286,37 @@ test('the product WhatsApp link follows the selected size and reports contact on
   }
 })
 
+test('Buy Now reports only the direct line after consent, even if delivery arrives first', async ({ page, baseURL }) => {
+  const { accept, requests } = await storefront(page, baseURL, 'en')
+  await page.addInitScript(() => {
+    localStorage.setItem('cart', JSON.stringify([{ product: { id: 2, name_en: 'Musk', price: 10 }, quantity: 3 }]))
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' }))
+  })
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya' }] } }))
+  await page.route('**/api/delivery/estimate', route => route.fulfill({ json: { ok: true, data: { fee: 3, is_fallback: false, kuwait_address: true } } }))
+  const product = { id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: true, available_quantity: 2 }
+  await page.route('**/api/products/oud', route => route.fulfill({ json: { ok: true, data: product } }))
+  const release = Promise.withResolvers<void>()
+  await page.route('**/api/products/1', async route => {
+    await release.promise
+    await route.fulfill({ json: { ok: true, data: product } })
+  })
+  await page.goto('/products/oud')
+  await page.getByRole('button', { name: /Increase quantity/ }).click()
+  await expect(page.getByRole('button', { name: /Increase quantity/ })).toBeDisabled()
+  expect(requests).toEqual([])
+  await accept.click()
+  const delivery = page.waitForResponse('**/api/delivery/estimate')
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await delivery
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  release.resolve()
+  await expect(page.getByRole('button', { name: /Pay 27\.000/ })).toBeVisible()
+  const events = await page.evaluate(() => ((window as Window & { dataLayer?: IArguments[] }).dataLayer ?? [])
+    .filter(args => args[0] === 'event' && ['begin_checkout', 'add_to_cart'].includes(args[1])).map(args => [args[1], args[2]]))
+  expect(events).toEqual([['begin_checkout', { currency: 'KWD', value: 27, items: [{ item_id: '1', item_name: 'Oud', price: 12, quantity: 2 }] }]])
+})
+
 test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL, browserName }) => {
   const { accept, requests } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
@@ -627,6 +658,11 @@ for (const lang of ['ar', 'en']) {
       for (const [path, role, name] of controls) {
         await page.goto(path)
         await expect(page.locator('.mobile-purchase')).toBeVisible()
+        if (path === '/products/test-oud') {
+          const chat = page.getByRole('link', { name: ar ? 'اطلب عبر واتساب' : 'Order on WhatsApp' })
+          await chat.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await chat.click({ trial: true })
+        }
         // The fixture pages are too short for BackToTop, which needs one screen of scroll.
         await page.addStyleTag({ content: 'main { min-height: 300vh }' })
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
@@ -634,7 +670,7 @@ for (const lang of ['ar', 'en']) {
         const targets = [
           page.locator('.mobile-purchase').getByRole(role, { name }).first(),
           path === '/products/test-oud'
-            ? page.getByRole('link', { name: ar ? 'اطلب عبر واتساب' : 'Order on WhatsApp' })
+            ? page.getByRole('link', { name: ar ? /اشتر الآن/ : /Buy Now/ })
             : page.getByRole('link', { name: ar ? 'تحدث عبر واتساب' : 'Chat on WhatsApp' }),
           top,
           ...(choice === 'open' ? [reject] : []),

@@ -11,6 +11,7 @@ import { getPaymentStatus, hasPendingSubmission, subscribeSubmissions } from '..
 import { canTrack, getConsent, savedGrant, subscribeConsent } from '../lib/consent'
 import { events, purchaseReported, resumeTracking } from '../lib/events'
 import { cartSnapshot } from '../lib/pricing'
+import { buyNowUrl } from '../lib/buyNow'
 
 export function PaymentReturn() {
   const [params] = useSearchParams()
@@ -33,6 +34,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const orderId = Number.isSafeInteger(id) && id > 0 ? String(id) : ''
   const invoice = orderId && <div><InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} /></div>
   const tracking = `/orders/${orderId}/tracking`
+  const [direct, setDirect] = useState<string>()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
       : initialStatus === 'cancelled' ? 'cancelled' : 'error'
@@ -51,6 +53,8 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
         const result = await getPaymentStatus(orderId, sig)
         if (cancelled) return
         if (result.status !== 'pending') {
+          const item = result.buy_now
+          if (item) setDirect(buyNowUrl(item.product_id, item.quantity, item.variant_id ?? undefined))
           setStatus(result.status)
           return
         }
@@ -67,7 +71,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   }, [status, orderId, sig])
 
   useEffect(() => {
-    if (status !== 'success' || !orderId) return
+    if (status !== 'success' || !orderId || direct) return
     // Only clear the cart this tab submitted, even when tracking is off.
     const key = `checkout:${orderId}`
     try {
@@ -76,7 +80,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
       sessionStorage.removeItem(key)
       if (submitted === cartSnapshot(items)) clearCart(items)
     } catch { /* Preserve the cart if we cannot verify which one was submitted. */ }
-  }, [status, orderId, items, clearCart])
+  }, [status, orderId, items, clearCart, direct])
 
   const confirmed = ['success', 'cash_on_delivery', 'cash_paid'].includes(status)
   // An active page can report while a review is submitting. Only reloading
@@ -212,9 +216,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
         <p className="text-ink-dim mb-6">
           {i18n.t('Payment was not completed. You can try again.')}
         </p>
-        <Link to="/checkout">
-          <Button type="button">{i18n.t('Back to Checkout')}</Button>
-        </Link>
+        <Link className="g1-buy max-w-sm mx-auto" to={direct ?? '/checkout'}>{i18n.t('Back to Checkout')}</Link>
       </div>
     )
   }
@@ -227,9 +229,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
       <p className="text-ink-dim mb-6">
         {i18n.t('Please try again or contact us. If the amount was deducted from your card, do not worry — contact us with your order details and we will confirm it.')}
       </p>
-      <Link to="/checkout">
-        <Button type="button">{i18n.t('Back to Checkout')}</Button>
-      </Link>
+      <Link className="g1-buy max-w-sm mx-auto" to="/products">{i18n.t('Continue Shopping')}</Link>
     </div>
   )
 }

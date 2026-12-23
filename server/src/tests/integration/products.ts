@@ -56,6 +56,11 @@ describe('products', () => {
     assert.deepStrictEqual(variants.map((v: any) => v.stock), [5, 3])
   })
 
+  it('limits purchases of a product without sizes to its own available quantity', async () => {
+    assert.strictEqual((await getJson('/api/products/test-musk')).available_quantity, 5)
+    assert.strictEqual((await getJson('/api/products/test-oud')).available_quantity, undefined)
+  })
+
   it('counts all approved reviews on product, search, saved and featured reads beyond the latest 20', async () => {
     const user = app.db.prepare(`INSERT INTO users(email, password_hash, name_ar, name_en) VALUES (?, 'test', 'عميل', 'Shopper')`)
     const review = app.db.prepare('INSERT INTO reviews(product_id, user_id, rating, approved) VALUES (1, ?, ?, ?)')

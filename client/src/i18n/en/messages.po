@@ -40,6 +40,51 @@ msgid "Add term"
 msgstr "Add term"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "This selection is unavailable."
+msgstr "This selection is unavailable."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Edit selection"
+msgstr "Edit selection"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The total changed. Review the price and delivery fee before paying."
+msgstr "The total changed. Review the price and delivery fee before paying."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "You can add up to {qty} more to your cart."
+msgstr "You can add up to {qty} more to your cart."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "In stock"
+msgstr "In stock"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Buy Now"
+msgstr "Buy Now"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "This item only"
+msgstr "This item only"
+
+#. js-lingui-explicit-id
+#: src/hooks/useCartPrices.ts
+msgid "Could not check the price. Try again."
+msgstr "Could not check the price. Try again."
+
+#. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
+msgid "Back to product"
+msgstr "Back to product"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminMenu.tsx
 msgid "Menu editor"
@@ -3493,6 +3538,7 @@ msgid "No reviews yet"
 msgstr "No reviews yet"
 
 #. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "Product"
 msgstr "Product"

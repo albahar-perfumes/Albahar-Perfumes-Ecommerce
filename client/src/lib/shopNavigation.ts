@@ -10,10 +10,10 @@ export function rememberShopLink(event: MouseEvent<HTMLAnchorElement>, key: stri
   origins.set(key, control)
 }
 
-export function restoreShopFocus(node: HTMLAnchorElement | null, key: string, control: string) {
+export function restoreShopFocus(node: HTMLAnchorElement | null, key: string, control: string, reveal = false) {
   if (node && origins.get(key) === control) {
     origins.delete(key)
-    node.focus({ preventScroll: true })
+    node.focus({ preventScroll: !reveal })
   }
 }
 

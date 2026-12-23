@@ -669,6 +669,12 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
     },
   },
   { name: '2026-12-23-popular-searches', run: seedSettings },
+  {
+    name: '2026-12-23-buy-now',
+    run(db) {
+      db.exec('ALTER TABLE orders ADD COLUMN buy_now INTEGER NOT NULL DEFAULT 0 CHECK (buy_now IN (0,1))')
+    },
+  },
 ]
 
 export function initializeDb(): void {

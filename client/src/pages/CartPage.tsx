@@ -20,9 +20,9 @@ import '../components/shop/purchase.css'
 export function CartPage() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { items, total, updateQuantity, removeItem } = useCart()
+  const { items, total, updateQuantity, removeItem, refreshPrices } = useCart()
   const { key } = useLocation()
-  const prices = useCartPrices()
+  const prices = useCartPrices(refreshPrices)
   const heading = useRef<HTMLHeadingElement>(null)
   const rows = useRef(new Map<string, HTMLAnchorElement>())
   const savings = items.reduce((sum, item) => {

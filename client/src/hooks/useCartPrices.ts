@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useCart } from '../contexts/CartContext'
 import { useLingui } from '@lingui/react'
 
-export function useCartPrices() {
+export function useCartPrices(refreshPrices: (signal?: AbortSignal) => Promise<boolean>, direct = false) {
   const { i18n } = useLingui()
-  const { refreshPrices } = useCart()
   const [changed, setChanged] = useState(false)
   const [failed, setFailed] = useState(false)
   const [checked, setChecked] = useState<typeof refreshPrices | null>(null)
@@ -19,7 +17,7 @@ export function useCartPrices() {
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [refreshPrices, retry])
-  const notice = failed ? i18n.t('Could not check prices. Review your cart and try again.')
+  const notice = failed ? direct ? i18n.t('Could not check the price. Try again.') : i18n.t('Could not check prices. Review your cart and try again.')
     : changed ? i18n.t('Prices changed. Review the updated amounts before paying.') : ''
   const retryPrices = useCallback(() => {
     setChecked(null)

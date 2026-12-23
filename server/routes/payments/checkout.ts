@@ -34,6 +34,9 @@ router.post('/checkout', async (req, res) => {
     return
   }
   const sanitizedItems = validated.items
+  if (req.body.buy_now !== undefined && (req.body.buy_now !== true || sanitizedItems.length !== 1)) {
+    return void res.status(400).json({ ok: false, error: 'Buy Now requires one item' })
+  }
 
   if (!cash && !UPAY_API_KEY) {
     res.status(500).json({ ok: false, error: 'Payment gateway not configured' })
@@ -92,6 +95,9 @@ router.post('/checkout', async (req, res) => {
       guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && user.locale === 'ar') ? 'ar' : 'en') : undefined,
       expectedPrices: req.body.expected_prices, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee,
       checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })
+    // A payment can return in a different tab. Mark the order inside the same
+    // transaction so a retry can recover the exact selection without a saved cart.
+    if (req.body.buy_now) db.prepare('UPDATE orders SET buy_now=1 WHERE id=?').run(orderId)
     return { orderId, user, customerPhone, addressId }
   })
   let result: ReturnType<typeof submit>

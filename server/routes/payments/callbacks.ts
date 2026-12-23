@@ -61,7 +61,9 @@ router.get('/payment/status', async (req, res) => {
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
-  res.json({ ok: true, data: { status } })
+  const buy_now = getDb().prepare(`SELECT i.product_id, i.variant_id, i.quantity
+    FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=? AND o.buy_now=1`).get(orderId)
+  res.json({ ok: true, data: { status, buy_now } })
 })
 
 router.get('/payment/order-items', (req, res) => {

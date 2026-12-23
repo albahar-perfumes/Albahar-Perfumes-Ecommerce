@@ -7,7 +7,8 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useAuth } from '../contexts/AuthContext'
 import type { Category, Product, Variant } from '../lib/types'
 import { shopImages } from '../lib/shopImages'
-import { productUrl } from '../lib/shopNavigation'
+import { productUrl, rememberShopLink, restoreShopFocus } from '../lib/shopNavigation'
+import { buyNowUrl, positiveInt } from '../lib/buyNow'
 import { recordProductView } from '../lib/recentlyViewed'
 import { oilVolume } from '../lib/oilVolume'
 import { ProductCard } from '../components/ProductCard'
@@ -46,7 +47,7 @@ function ProductDetail({ slug }: { slug: string }) {
   const [data, setData] = useState<{ product: Product; variants: Variant[] }>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [quantity, setQuantity] = useState(1)
+  const quantity = positiveInt(params.get('quantity')) ?? 1
   const [added, setAdded] = useState(false)
   // Keep the loaded department path in place while revalidating the product's category.
   const departments = useOutletContext<Category[] | undefined>()
@@ -114,7 +115,7 @@ function ProductDetail({ slug }: { slug: string }) {
     <PageState error={i18n.t('Failed to load product')} />
     <button type="button" className="g1-text-link" onClick={() => { setFailed(false); setAttempt(n => n + 1) }}>{i18n.t('Retry')}</button>
   </div>
-  if (!product || price == null) return <div className="g1-shop min-h-screen" role="status" aria-label={i18n.t('Loading...')}>
+  if (!product || price == null) return <div className="g1-shop g1-product-loading" role="status" aria-label={i18n.t('Loading...')}>
     <div className="g1-detail" aria-hidden="true">
       <div className="shop-trail" />
       <div className="g1-spread"><div className="g1-gallery"><div className="g1-gallery-main" /></div></div>
@@ -129,14 +130,16 @@ function ProductDetail({ slug }: { slug: string }) {
   const size = selected ? (locale === 'ar' ? selected.name_ar : selected.name_en) : product.volume
   const label = [name, size].filter(Boolean).join(' · ')
   const inCart = items.find(item => item.product.id === product.id && item.variant?.id === selected?.id)?.quantity ?? 0
-  const max = selected ? Math.max(0, selected.stock - inCart) : undefined
-  const soldOut = !product.in_stock || (selected != null && selected.stock <= 0)
-  const unavailable = soldOut || max === 0
-  const action = soldOut ? i18n.t('Out of Stock') : max === 0 ? i18n.t('Added to cart')
+  const stock = selected?.stock ?? product.available_quantity
+  const soldOut = !product.in_stock || (stock != null && stock <= 0)
+  const count = soldOut ? 1 : Math.min(quantity, stock ?? Number.MAX_SAFE_INTEGER)
+  const remaining = stock == null ? undefined : Math.max(0, stock - inCart)
+  const cartFull = remaining != null && count > remaining
+  const action = soldOut ? i18n.t('Out of Stock') : remaining === 0 ? i18n.t('Added to cart')
     : added ? i18n.t('Added!') : i18n.t('Add to Cart')
-  const count = unavailable ? 1 : max == null ? quantity : Math.min(quantity, max)
-  const limitNotice = !soldOut && max === 0 ? i18n.t('All available units are in your cart')
-    : !unavailable && max === count ? i18n.t('Only {qty} left in this size', { qty: max }) : ''
+  const limitNotice = soldOut ? '' : remaining === 0 ? i18n.t('All available units are in your cart')
+    : cartFull ? i18n.t('You can add up to {qty} more to your cart.', { qty: remaining })
+    : stock === count ? i18n.t('Only {qty} left in this size', { qty: stock }) : ''
   const category = categories.find(c => c.id === product.category_id)
   const categoryName = (locale === 'ar' ? category?.name_ar : category?.name_en) || i18n.t('Products')
   const categoryLink = category ? `/products?category_slug=${encodeURIComponent(category.slug)}` : '/products'
@@ -150,13 +153,14 @@ function ProductDetail({ slug }: { slug: string }) {
   const metaTitle = locale === 'ar' ? product.meta_title_ar : product.meta_title_en
   const metaDescription = locale === 'ar' ? product.meta_description_ar : product.meta_description_en
 
-  function selectSize(variant: Variant) {
+  function select(quantity: number, variant = selected) {
     const next = new URLSearchParams(params)
-    next.set('variant', String(variant.id))
+    if (variant) next.set('variant', String(variant.id))
+    if (quantity > 1) next.set('quantity', String(quantity))
+    else next.delete('quantity')
     clearTimeout(addedTimer.current)
     setAdded(false)
     setShareNotice('')
-    setQuantity(Math.max(1, Math.min(quantity, variant.stock)))
     // A second tap must use the new size and quantity even before the next paint.
     setParams(next, { replace: true, preventScrollReset: true, state: location.state, flushSync: true })
   }
@@ -196,20 +200,22 @@ function ProductDetail({ slug }: { slug: string }) {
             {discount > 0 && <span>{i18n.t('Save {percent}%', { percent: discount.toLocaleString(locale) })}</span>}
           </div>
           {variants.length > 0 && <fieldset className="g1-sizes">
-            <legend>{i18n.t('Choose size')}</legend>
+            <legend><span>{i18n.t('Choose size')}</span>
+              <span role="status">{soldOut ? i18n.t('Sold out') : <><ShopIcon name="check" />{i18n.t('In stock')}</>}</span>
+            </legend>
             {variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id}
-              onClick={() => selectSize(v)}>
+              onClick={() => select(Math.min(count, v.stock), v)}>
               <span>{locale === 'ar' ? v.name_ar : v.name_en}</span>
               <span className="sr-only"><Price item={v} /></span>{v.stock <= 0 && <small>{i18n.t('Sold out')}</small>}
             </button>)}
           </fieldset>}
           <div className="mobile-purchase g1-purchase-bar">
             <div className="g1-choice">
-              <div>{i18n.t('Quantity')}<Quantity label={label} value={count} max={unavailable ? 1 : max} onChange={setQuantity} /></div>
+              <div>{i18n.t('Quantity')}<Quantity label={label} value={count} max={soldOut ? 1 : stock} onChange={select} /></div>
               <div role="status">{i18n.t('Subtotal')}<bdi dir="ltr">{formatKWD(price * count)}</bdi></div>
             </div>
             <div ref={measurePurchaseBar} className="g1-purchase-actions">
-              <button type="button" className="g1-buy" disabled={unavailable} aria-label={`${action}: ${label}`}
+              <button type="button" className="g1-buy" disabled={soldOut || cartFull} aria-label={`${action}: ${label}`}
                 onClick={() => {
                   addItem({ ...product, details: undefined }, selected, count)
                   setAdded(true)
@@ -218,13 +224,18 @@ function ProductDetail({ slug }: { slug: string }) {
                 }}>
                 <ShopIcon name={added ? 'check' : 'bag'} /> {action}
               </button>
-              <WhatsAppButton product={{
-                label: soldOut ? i18n.t('Ask about availability') : i18n.t('Order on WhatsApp'),
-                message: productWhatsAppMessage({ label, price, quantity: count, url, soldOut }),
-              }} />
+              {!soldOut && <Link className="g1-text-link" to={buyNowUrl(product.id, count, selected?.id)}
+                onClick={e => rememberShopLink(e, location.key, 'buy-now')}
+                ref={node => restoreShopFocus(node, location.key, 'buy-now', true)}>
+                <span>{i18n.t('Buy Now')}<small>{i18n.t('This item only')}</small></span><ShopIcon name="arrow" />
+              </Link>}
             </div>
             {limitNotice && <p className="g1-limit" role="status">{limitNotice}</p>}
             <span className="sr-only" role="status">{added && i18n.t('Added to cart')}</span>
+            <div className="g1-product-chat"><WhatsAppButton product={{
+              label: soldOut ? i18n.t('Ask about availability') : i18n.t('Order on WhatsApp'),
+              message: productWhatsAppMessage({ label, price, quantity: count, url, soldOut }),
+            }} /></div>
           </div>
           <div className="g1-detail-actions">
             {compare && <Link className="g1-text-link" to={`/?compare=${product.id}#compare`}>{i18n.t('Compare this oil')} <ShopIcon name="arrow" /></Link>}

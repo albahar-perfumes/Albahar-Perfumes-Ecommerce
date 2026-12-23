@@ -454,7 +454,9 @@ test('two sizes have separate cart totals, controls and links back to their sele
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await page.getByRole('link', { name: /Rosewood.*30 ml/ }).click()
   await expect(page).toHaveURL(/rosewood\?variant=12$/)
-  await expect(button(/Increase quantity.*Rosewood.*30 ml/)).toBeDisabled()
+  await button(/Increase quantity.*Rosewood.*30 ml/).click()
+  await expect(button(/Add to Cart.*Rosewood.*30 ml/)).toBeDisabled()
+  await expect(page.getByRole('link', { name: /Buy Now/ })).toBeVisible()
 })
 
 test('a late account response cannot overwrite guest saves after logout', async ({ page }) => {

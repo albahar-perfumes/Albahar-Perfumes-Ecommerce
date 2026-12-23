@@ -17,6 +17,7 @@
 .order-progress svg { width: 18px; }
 .order-layout { display: grid; grid-template-columns: minmax(0, 1.58fr) minmax(340px, 1fr); gap: clamp(32px, 5vw, 80px); align-items: start; }
 .order-layout > *, .order-page :is(input, textarea, fieldset) { min-width: 0; }
+.order-page[aria-busy=true] { min-height: max(100svh, 56rem); }
 .order-layout[inert] { opacity: 0; pointer-events: none; }
 .order-page .order-layout { transition: none; }
 .order-processing { position: absolute; inset-inline: 0; }

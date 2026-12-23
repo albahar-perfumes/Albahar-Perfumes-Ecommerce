@@ -1,11 +1,13 @@
-import { useState, useEffect, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { useSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot } from '../lib/pricing'
+import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot, cartTotal } from '../lib/pricing'
+import { buyNowSelection, buyNowUrl, loadSelection, type Selection } from '../lib/buyNow'
+import { productUrl } from '../lib/shopNavigation'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
@@ -20,7 +22,7 @@ import { Seo } from '../components/Seo'
 import { OrderAction, OrderSummary } from '../components/OrderSummary'
 import { CouponInput } from '../components/CouponInput'
 import { AddressSelector, type AddressForm } from '../components/AddressSelector'
-import type { Address } from '../lib/types'
+import type { Address, CartItem } from '../lib/types'
 import { i18n } from '@lingui/core'
 import '../components/shop/purchase.css'
 
@@ -39,24 +41,49 @@ interface Submission {
 const pendingCash = new Map<string, Submission>()
 
 export function CheckoutPage() {
+  useLingui()
   const { user } = useAuth()
-  return <Checkout key={user?.id ?? 'guest'} />
+  const [params] = useSearchParams()
+  const selection = useMemo(() => buyNowSelection(params), [params])
+  if (!selection && ['buy', 'variant', 'quantity'].some(key => params.has(key))) {
+    return <div className="g1-shop order-page">
+      <h1 className="g1-shop-title">{i18n.t('This selection is unavailable.')}</h1>
+      <Link to="/products" className="g1-text-link">{i18n.t('Browse products')}</Link>
+    </div>
+  }
+  const direct = selection && buyNowUrl(selection.id, selection.quantity, selection.variantId)
+  return <Checkout key={`${user?.id ?? 'guest'}:${direct ?? 'cart'}`} selection={selection} />
 }
 
-function Checkout() {
+function Checkout({ selection }: { selection: Selection | null }) {
   useLingui()
   const { locale } = useLocale()
   const { settings, failed: settingsFailed, cashLimitRejected, refreshCashLimit, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
-  const { items, total: subtotal, refreshPrices, clearCart } = useCart()
-  const prices = useCartPrices()
+  const cart = useCart()
+  const [directItems, setDirectItems] = useState<CartItem[]>([])
+  const refreshSelection = useCallback(async (signal?: AbortSignal) => {
+    if (!selection) return false
+    const item = await loadSelection(selection, signal)
+    if (signal?.aborted) return false
+    setDirectItems(item ? [item] : [])
+    return false
+  }, [selection])
+  const items = selection ? directItems : cart.items
+  const subtotal = selection ? cartTotal(items) : cart.total
+  const refreshPrices = selection ? refreshSelection : cart.refreshPrices
+  const prices = useCartPrices(refreshPrices, !!selection)
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
   const pendingSummary = useRef<HTMLDivElement>(null)
   const emailInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
   const alert = useRef<HTMLParagraphElement>(null)
-  const snapshot = cartSnapshot(items)
+  const direct = selection && buyNowUrl(selection.id, selection.quantity, selection.variantId)
+  const snapshot = direct ?? cartSnapshot(items)
+  const product = selection ? productUrl(items[0]?.product.slug || String(selection.id), selection.variantId)
+    + `${selection.variantId ? '&' : '?'}quantity=${selection.quantity}` : undefined
+  const edit = <Link to={product ?? '/cart'}>{product ? i18n.t('Edit selection') : i18n.t('Edit cart')}</Link>
   const [submission, setSubmission] = useState(() => pendingCash.get(snapshot))
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
@@ -100,9 +127,9 @@ function Checkout() {
   const { retryPrices } = prices
   useEffect(() => {
     if (!submission) return
-    const path = window.location.pathname
+    const path = window.location.pathname + window.location.search
     let active = true
-    const stillHere = () => active && checkoutRef.current && window.location.pathname === path
+    const stillHere = () => active && checkoutRef.current && window.location.pathname + window.location.search === path
     submission.request.then(result => {
       if (!stillHere()) return
       if (submission.userId !== user?.id) return setSubmission(undefined)
@@ -110,7 +137,7 @@ function Checkout() {
         navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
       } else if (result.url) {
         try {
-          sessionStorage.setItem(`checkout:${result.order_id}`, submission.snapshot)
+          if (!selection) sessionStorage.setItem(`checkout:${result.order_id}`, submission.snapshot)
         } catch { /* A payment can proceed even if the cart cannot be saved. */ }
         window.location.href = result.url
       } else {
@@ -145,7 +172,7 @@ function Checkout() {
       setPayError(raw)
     })
     return () => { active = false }
-  }, [submission, navigate, user?.id, reloadSettings, retryPrices])
+  }, [submission, navigate, user?.id, reloadSettings, retryPrices, selection])
 
   useEffect(() => {
     if (phoneError === 'invalid') { phoneInput.current?.focus(); return }
@@ -211,7 +238,7 @@ function Checkout() {
   const pixelFired = useRef(false)
 
   useEffect(() => {
-    if (!pixelFired.current && grandTotal > 0) {
+    if (!pixelFired.current && items.length && grandTotal > 0) {
       pixelFired.current = true
       metaPixel.initiateCheckout(grandTotal)
       ga4.beginCheckout(
@@ -236,13 +263,15 @@ function Checkout() {
       COUPON_PHONE_REQUIRED: i18n.t('Enter your delivery phone number before applying this discount code.'),
       COUPON_SALE_ITEMS: i18n.t('This discount code does not apply to sale items.'),
       MIN_ORDER_NOT_MET: i18n.t('Minimum order not met'),
-      CHECKOUT_TOTAL_CHANGED: i18n.t('The total changed. Review your cart and delivery fee before paying.'),
+      CHECKOUT_TOTAL_CHANGED: selection ? i18n.t('The total changed. Review the price and delivery fee before paying.')
+        : i18n.t('The total changed. Review your cart and delivery fee before paying.'),
       PHONE_CHANGED: i18n.t('Apply the discount code again after changing your phone number.'),
     }
     return reasons[msg] || i18n.t('This discount code is not valid.')
   }
 
   function paymentError(msg: string) {
+    if (selection && /insufficient stock|stock conflict|one of its sizes|does not belong/i.test(msg)) return i18n.t('This selection is unavailable.')
     if (/insufficient stock|stock conflict/i.test(msg)) return i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities')
     if (/one of its sizes/i.test(msg)) return i18n.t('A product in your cart is now sold by size — please re-add it from its product page')
     switch (msg) {
@@ -332,6 +361,7 @@ function Checkout() {
     setPhoneError('')
     const request = initiatePayment({
       locale,
+      buy_now: selection ? true : undefined,
       payment_method: cash ? 'cash_on_delivery' : 'online',
       items: cartLines(items),
       coupon_code: couponApplied || undefined,
@@ -348,7 +378,7 @@ function Checkout() {
     if (cash) pendingCash.set(snapshot, pending)
     request.then(result => {
       if (cash) pendingCash.delete(snapshot)
-      if (result.payment_method === 'cash_on_delivery') clearCart(items)
+      if (!selection && result.payment_method === 'cash_on_delivery') cart.clearCart(items)
     }, error => {
       if (cash) pendingCash.delete(snapshot)
       if (error instanceof Error && error.message === 'CASH_LIMIT') refreshCashLimit()
@@ -357,6 +387,23 @@ function Checkout() {
   }
 
   if (!submission && items.length === 0) {
+    if (selection) return <div className="g1-shop order-page" aria-busy={prices.pending && !prices.failed}>
+      <Seo title={i18n.t('Checkout')} />
+      <OrderNavigation product={product} />
+      <div className="order-head">
+        <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
+        <CheckoutProgress current="delivery" direct />
+      </div>
+      {prices.failed ? <CartPriceNotice {...prices} /> : prices.pending
+        ? <div role="status" aria-label={i18n.t('Loading...')} className="order-layout">
+          <div className="grid gap-6" aria-hidden="true">
+            <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-12" />
+            <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-24" />
+          </div>
+          <div className="order-summary min-h-72" aria-hidden="true" />
+        </div>
+        : <p role="alert">{i18n.t('This selection is unavailable.')}</p>}
+    </div>
     return (
       <div className="g1-shop order-page">
         <Seo title={i18n.t('Checkout')} />
@@ -373,17 +420,17 @@ function Checkout() {
   return (
     <div ref={checkoutRef} className="g1-shop order-page">
       <Seo title={i18n.t('Checkout')} />
-      <OrderNavigation />
+      <OrderNavigation product={product} />
       <div className="order-head">
         <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
-        <CheckoutProgress current={submission || deliveryReady ? 'payment' : 'delivery'} />
+        <CheckoutProgress current={submission || deliveryReady ? 'payment' : 'delivery'} direct={!!selection} />
       </div>
 
       {/* Reserve the form's space so a delayed refusal does not move the footer. */}
       {submission && <div className="order-summary order-processing">
         <div className="order-heading">
           <h2>{submission.cash ? i18n.t('Cash on delivery') : i18n.t('Pay online')}</h2>
-          <Link to="/cart">{i18n.t('Edit cart')}</Link>
+          {edit}
         </div>
         <div ref={pendingSummary} tabIndex={-1} className="order-action order-pending" role="status">
           <div><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(submission.total)}</bdi></div>
@@ -480,7 +527,7 @@ function Checkout() {
           <div className="order-review">
             <div className="order-heading">
               <h2 id="summary-title">{i18n.t('Order summary')}</h2>
-              <Link to="/cart">{i18n.t('Edit cart')}</Link>
+              {edit}
             </div>
             <ul className="order-lines">
               {items.map(item => {
