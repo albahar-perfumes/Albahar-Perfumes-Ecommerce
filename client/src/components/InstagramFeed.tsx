@@ -86,7 +86,7 @@ export function InstagramFeed() {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group relative aspect-square overflow-hidden bg-surface rounded-lg"
-                aria-label={`${i18n.t('View on Instagram')}: ${post.caption?.trim() || (index + 1).toLocaleString(i18n.locale)}`}
+                aria-label={[i18n.t('View on Instagram'), post.caption?.trim(), (index + 1).toLocaleString(i18n.locale)].filter(Boolean).join(': ')}
               >
                 {post.thumbnail_url ? (
                   <img

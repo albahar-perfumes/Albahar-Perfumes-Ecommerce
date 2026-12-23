@@ -238,14 +238,14 @@ function ProductDetail({ slug }: { slug: string }) {
       <div className="g1-payments">
         <div><p>{i18n.t('Accepted Payments')}</p><PaymentBadges /></div>
         <picture><source srcSet="/imgs/trust-badges.webp" type="image/webp" />
-          <img src="/imgs/trust-badges.png" alt={i18n.t('Trust badges')} loading="lazy" width="1611" height="724" /></picture>
+          <img src="/imgs/trust-badges.png" alt={i18n.t('Secure payments, 100% premium quality and 24/7 customer support')} loading="lazy" width="1611" height="724" /></picture>
       </div>
       <section id="reviews" className="g1-reviews">
         <h2>{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div>
             <ReviewForm key={user?.id} productId={product.id} productName={name} />
-            {average > 0 && <div className="g1-rating"><strong>{average.toFixed(1)}</strong><Stars rating={Math.round(average)} size="sm" />
+            {average > 0 && <div className="g1-rating"><strong>{average.toFixed(1)}</strong><div aria-hidden="true"><Stars rating={Math.round(average)} size="sm" /></div>
               {reviewsLabel}</div>}
           </div>
           <ReviewList productId={product.id} />

@@ -51,7 +51,7 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
 
   return (
     <div className="flex min-w-0 max-w-full flex-wrap gap-0.5" dir="ltr" role={onChange ? 'group' : 'img'}
-      aria-label={onChange ? i18n.t('Your Rating') : label(rating)}>
+      aria-label={onChange ? i18n.t('Your Rating') : label(rating)} onKeyDown={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map((star) => {
         const filled = star <= (hover || rating)
         const icon = <svg aria-hidden="true" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" className={`${s} text-star`}>
@@ -64,9 +64,9 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
             type="button"
             disabled={!interactive}
             className="grid min-h-11 min-w-11 place-items-center enabled:cursor-pointer enabled:hover:scale-110 transition-transform"
-            onMouseEnter={() => interactive && setHover(star)}
-            onMouseLeave={() => interactive && setHover(0)}
-            onClick={(e) => { e.stopPropagation(); onChange(star) }}
+            onPointerEnter={event => { if (interactive && event.pointerType === 'mouse') setHover(star) }}
+            onPointerLeave={() => setHover(0)}
+            onClick={(e) => { e.stopPropagation(); setHover(0); onChange(star) }}
             aria-label={label(star)}
             aria-pressed={rating === star}
           >
@@ -169,7 +169,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
       </div>
 
       <div ref={actions} className="scroll-mt-2 scroll-mb-[76px] md:scroll-mb-20">
-        {submission?.state === 'failed' && <p role="alert" className="text-sm text-red-600 mb-3">{i18n.t('Failed to submit review')}</p>}
+        {submission?.state === 'failed' && <p role="alert" className="text-sm text-primary-text font-semibold mb-3">{i18n.t('Failed to submit review')}</p>}
         <Button
           onPointerDown={() => { pointerReady.current = !busy; keyboardScroll.current = false }}
           onClick={event => {

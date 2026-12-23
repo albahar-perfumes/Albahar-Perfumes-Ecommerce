@@ -16,6 +16,7 @@
 }
 .g1-shop { background: var(--g1-paper, #faf6ee); }
 :is(.g1-shop, .g1-piece) :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.g1-shop .shared-button:focus-visible { outline-color: var(--color-ink); }
 :is(.g1-shop, .g1-piece) button:not(:disabled) { cursor: pointer; }
 :is(.g1-shop, .g1-piece) :disabled { cursor: not-allowed; }
 :is(.g1-shop, .g1-piece) del { color: var(--shop-muted); }

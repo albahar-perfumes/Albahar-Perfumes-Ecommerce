@@ -12,12 +12,12 @@ export function ServicesSection() {
           src="/imgs/banner-musk.jpg"
           width="1200"
           height="400"
-          alt={i18n.t('Perfume compliance services banner')}
+          alt=""
           className="w-full h-full object-cover"
           loading="lazy"
         />
       </picture>
-      <div className="relative bg-black/50 flex items-center justify-center py-8">
+      <div className="relative bg-black/60 flex items-center justify-center py-8">
         <div className="text-center text-white px-4">
           <h2 className="text-2xl font-semibold font-display mb-4">
             {i18n.t('Own a perfume brand? Stay globally compliant, effortlessly.')}

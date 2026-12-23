@@ -1955,8 +1955,8 @@ msgstr "Accepted Payments"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Trust badges"
-msgstr "Trust badges"
+msgid "Secure payments, 100% premium quality and 24/7 customer support"
+msgstr "Secure payments, 100% premium quality and 24/7 customer support"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx

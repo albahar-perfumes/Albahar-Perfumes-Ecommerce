@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
 import { i18n } from '@lingui/core'
@@ -37,6 +37,7 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
   const listId = `${inputId}-results`
   const name = label || i18n.t('Area *')
   const open = predictions.length > 0
+  const pressing = useRef(false)
 
   function dismiss() {
     abortRef.current?.abort()
@@ -46,6 +47,32 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
   }
 
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  // Closing the list can leave the textbox or the next field above a short viewport.
+  useLayoutEffect(() => {
+    const active = document.activeElement
+    if (!open && active instanceof HTMLInputElement && active.closest('.order-address')) {
+      active.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open])
+
+  // Keep the in-flow results in place between a pointer press and its click. Otherwise
+  // a button below the list moves away before the browser activates it.
+  useEffect(() => {
+    if (!results) return
+    function start() { pressing.current = true }
+    function finish() {
+      pressing.current = false
+      if (document.activeElement !== input.current) dismiss()
+    }
+    const events = new AbortController()
+    const options = { capture: true, signal: events.signal }
+    document.addEventListener('pointerdown', start, options)
+    document.addEventListener('click', finish, options)
+    document.addEventListener('pointercancel', finish, options)
+    document.addEventListener('keydown', finish, options)
+    return () => { pressing.current = false; events.abort() }
+  }, [results])
 
   async function search() {
     const q = [searchPrefix, area].filter(Boolean).join(' ').trim()
@@ -103,7 +130,7 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
         required
         aria-invalid={invalid}
         aria-describedby={invalid ? 'address-error' : undefined}
-        onBlur={dismiss}
+        onBlur={() => { if (!pressing.current) dismiss() }}
         value={area}
         onChange={(e) => {
           dismiss()

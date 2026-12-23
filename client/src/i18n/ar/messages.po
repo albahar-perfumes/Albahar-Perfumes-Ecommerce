@@ -1955,8 +1955,8 @@ msgstr "طرق الدفع المقبولة"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Trust badges"
-msgstr "شعارات الثقة"
+msgid "Secure payments, 100% premium quality and 24/7 customer support"
+msgstr "دفع آمن، جودة ممتازة بنسبة ١٠٠٪ وخدمة عملاء على مدار الساعة"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx

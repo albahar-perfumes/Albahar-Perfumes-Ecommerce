@@ -45,7 +45,7 @@ class DepartmentLinks extends Component<DepartmentLinksProps, unknown, FooterPos
     return <nav aria-labelledby="footer-shop-title">
       {departments.map(({ to, label }) => <StoreLink to={to} key={to}>{label}</StoreLink>)}
       {/* Reserve the fallback's grid cell while Discovery loads near the viewport. */}
-      {!departments.some(d => d.slug === 'gifts') && <span aria-hidden="true" className="invisible min-h-11">{this.props.gifts}</span>}
+      {!departments.some(d => d.slug === 'gifts') && <span aria-hidden="true" className="invisible min-h-[44px] min-w-[44px]">{this.props.gifts}</span>}
       <StoreLink to="/products">{allProducts}</StoreLink>
     </nav>
   }

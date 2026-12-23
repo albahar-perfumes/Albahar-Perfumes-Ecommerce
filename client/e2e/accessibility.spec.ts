@@ -31,7 +31,7 @@ declare global {
 test.beforeEach(async ({ page, baseURL }) => {
   await page.addInitScript(product => {
     localStorage.setItem('cart', JSON.stringify([{ product, quantity: 2, variant: null }]))
-    localStorage.setItem('cookie-consent:v1', 'rejected')
+    if (!location.search.includes('firstVisit')) localStorage.setItem('cookie-consent:v1', 'rejected')
   }, oud)
   await page.context().route('**/*', route => {
     const url = new URL(route.request().url())
@@ -45,11 +45,11 @@ test.beforeEach(async ({ page, baseURL }) => {
       '/api/categories': [{ id: 1, slug: 'oud-oils', name_en: 'Oud oils', name_ar: 'دهن العود' }],
       '/api/products': url.searchParams.has('sku') ? [oud, musk].filter(p => p.sku === url.searchParams.get('sku')) : [oud, musk],
       '/api/products/featured': [oud, musk],
-      '/api/instagram/posts': ['Oud', 'Musk', null].map((caption, id) => ({ id, caption, permalink: `https://example.invalid/post/${id}`, thumbnail_url: '/g1/peach.webp' })),
+      '/api/instagram/posts': ['Oud', 'Musk', null, 'Oud'].map((caption, id) => ({ id, caption, permalink: `https://example.invalid/post/${id}`, thumbnail_url: '/g1/peach.webp' })),
       '/api/products/oud': oud,
       '/api/reviews': [4, 5].map((rating, id) => ({ id, rating, comment: 'Warm scent', user_name_ar: 'مراجع', user_name_en: 'Reviewer', created_at: '2026-11-02' })),
       '/api/products/cart': { lines: [{ price: 12, list_price: null }] },
-      '/api/places/search': Array.from({ length: 6 }, (_, i) => ({ place_id: String(i), description: `Area ${i}, Kuwait`, address: { suburb: `Area ${i}`, road: String(i) } })),
+      '/api/places/search': Array.from({ length: 5 }, (_, i) => ({ place_id: String(i), description: `Area ${i + 1}, Kuwait`, address: { suburb: `Area ${i + 1}`, road: String(i + 1) } })),
     }
     const data = responses[url.pathname] ?? []
     return route.fulfill({ json: { ok: true, data, total: Array.isArray(data) ? data.length : 0 } })
@@ -57,8 +57,9 @@ test.beforeEach(async ({ page, baseURL }) => {
 })
 
 test('address suggestions follow keyboard focus and never cover the next field', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/checkout?lang=en')
+  await page.setViewportSize({ width: 390, height: 495 })
+  await page.goto('/checkout?lang=en&firstVisit')
+  await expect(page.getByRole('button', { name: 'Reject' })).toBeVisible()
   await page.getByRole('button', { name: 'Add Address' }).press('Enter')
   const area = page.getByRole('combobox', { name: 'Area *' })
   await area.fill('Test')
@@ -72,7 +73,7 @@ test('address suggestions follow keyboard focus and never cover the next field',
   await area.press('Enter')
   const last = page.getByRole('option', { name: /Area 5/ })
   await expect(last).toBeAttached()
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
   await expect(area).toBeFocused()
   await expect(last).toBeInViewport({ ratio: 0.99 })
   await expect(last).toHaveAttribute('aria-selected', 'true')
@@ -80,13 +81,39 @@ test('address suggestions follow keyboard focus and never cover the next field',
   await scan(page)
   await page.keyboard.press('Enter')
   await expect(area).toHaveValue('Area 5')
+  await expect(area).toBeFocused()
+  await expect(area).toBeInViewport({ ratio: 0.99 })
   const street = page.getByRole('combobox', { name: 'Street *' })
   await expect(street).toHaveValue('5')
   await street.press('Enter')
   await expect(street).toHaveAttribute('aria-expanded', 'true')
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
   await street.press('Escape')
   await expect(street).toHaveAttribute('aria-expanded', 'false')
   await expect(street).toBeFocused()
+  await expect(street).toBeInViewport({ ratio: 0.99 })
+})
+
+test('saving a typed address works on the first click while suggestions are open', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/checkout?lang=en')
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await page.getByLabel('Block *').fill('7')
+  await page.getByRole('combobox', { name: 'Street *' }).fill('3')
+  const area = page.getByRole('combobox', { name: 'Area *' })
+  await area.fill('Test')
+  await area.press('Enter')
+  await expect(page.getByRole('option')).toHaveCount(5)
+  const save = page.getByRole('button', { name: 'Save Address' })
+  await save.evaluate(e => e.scrollIntoView({ block: 'center' }))
+  const box = (await save.boundingBox())!
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  // The pressed style scales the button. The original press point must still hit it.
+  expect.soft(await save.evaluate((button, p) => button.contains(document.elementFromPoint(p.x, p.y)), point)).toBe(true)
+  await page.mouse.up()
+  await expect(page.getByRole('radio', { name: /Test/ })).toBeChecked()
 })
 
 for (const lang of ['ar', 'en']) {
@@ -106,7 +133,9 @@ for (const lang of ['ar', 'en']) {
       if (path === '/checkout') await expect(page.getByRole('button', { name: /24\.000/ })).toBeEnabled()
       await scan(page)
       if (path === '/products/oud') {
+        await expect(page.getByRole('img', { name: /5 (out of 5 stars|من 5 نجوم)/ })).toHaveCount(1)
         await expect(page.getByRole('img', { name: /4 (out of 5 stars|من 5 نجوم)/ })).toBeVisible()
+        await expect(page.getByRole('img', { name: /Secure payments.*100%.*24\/7|دفع آمن.*١٠٠٪.*الساعة/ })).toBeVisible()
         await expectTouchTarget(page.getByRole('button', { name: /Share|مشاركة/ }))
         await expectTouchTarget(page.getByRole('link', { name: /2 reviews|تقييمان/ }))
       }
@@ -129,10 +158,36 @@ test('phone shoppers can distinguish posts and reach consent and social links at
   await expectTouchTarget(page.getByRole('link', { name: 'Follow Us on Instagram' }))
   await expectTouchTarget(page.getByRole('link', { name: 'View all on Instagram' }))
   const posts = page.getByRole('link', { name: /View on Instagram/ })
-  await expect(posts).toHaveCount(3)
+  await expect(posts).toHaveCount(4)
   await expect(posts.nth(0)).toHaveAccessibleName(/Oud/)
   await expect(posts.nth(1)).toHaveAccessibleName(/Musk/)
   await expect(posts.nth(2)).toHaveAccessibleName(/3/)
+  await expect(posts.nth(3)).toHaveAccessibleName(/Oud.*4/)
+})
+
+test.describe('signed-in product review', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  for (const theme of ['light', 'dark']) test(`touch and keyboard ratings agree after a failed review in ${theme} mode`, async ({ page }) => {
+    await page.addInitScript(value => {
+      localStorage.setItem('theme', value)
+      localStorage.setItem('user', JSON.stringify({ id: 7, role: 'customer' }))
+      localStorage.setItem('token', JSON.stringify('fixture'))
+    }, theme)
+    await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
+    await page.route('**/api/reviews', route => route.fulfill({ status: 503, json: { ok: false } }))
+    await page.goto('/products/oud?lang=en')
+    const stars = page.getByRole('group', { name: 'Your Rating' }).getByRole('button')
+    await stars.last().tap()
+    await stars.nth(1).press('Space')
+    await expect(stars.nth(1)).toHaveAttribute('aria-pressed', 'true')
+    expect.soft(await stars.evaluateAll(buttons => buttons.map(b => getComputedStyle(b.querySelector('svg')!).fill !== 'none'))).toEqual([true, true, false, false, false])
+    const submit = page.getByRole('button', { name: 'Submit Review' })
+    await submit.press('Enter')
+    await expect(page.getByRole('alert')).toHaveText('Failed to submit review')
+    await expect(submit).toBeFocused()
+    await scan(page)
+  })
 })
 
 test('address errors identify missing inputs and focus the first one on every save', async ({ page }) => {
@@ -150,8 +205,8 @@ test('address errors identify missing inputs and focus the first one on every sa
   await expect(page.getByText('Building', { exact: true })).toBeVisible()
 })
 
-test('a late Discovery Set keeps footer links and focused search in place mid-scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+for (const size of [16, 24]) test(`a late Discovery Set keeps footer links and focused search in place at ${size}px`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/products?sku=PERF-DISCOVERY*', async route => {
@@ -159,6 +214,7 @@ test('a late Discovery Set keeps footer links and focused search in place mid-sc
     await route.fulfill({ json: { ok: true, data: [{ ...musk, sku: 'PERF-DISCOVERY', slug: 'discovery' }], total: 1 } })
   })
   await page.goto('/cart?lang=en')
+  await page.addStyleTag({ content: `html { font-size: ${size}px }` })
   const footer = page.getByRole('contentinfo')
   const search = footer.getByRole('button', { name: 'Find a fragrance' })
   const all = footer.getByRole('link', { name: 'All products' })

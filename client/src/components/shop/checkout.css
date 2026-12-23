@@ -37,7 +37,6 @@
 .order-addresses label + label { border-top: 1px solid var(--color-border); }
 .order-page input[type=radio] { flex: none; width: 18px; height: 18px; margin: 0; cursor: inherit; }
 .order-address input[type=text] { min-height: 48px; border-radius: 0; border-color: var(--color-ink-muted); }
-.order-address .shared-button:focus-visible { outline-color: var(--color-ink); }
 .order-details { border-bottom: 1px solid var(--color-border); }
 .order-details summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 50px; cursor: pointer; font-size: .94rem; font-weight: 600; }
 .order-details summary::-webkit-details-marker { display: none; }
