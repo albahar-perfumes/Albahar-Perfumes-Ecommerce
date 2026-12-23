@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
-import { useSettings } from '../contexts/SettingsContext'
+import { useSettings, type StoreSettings } from '../contexts/SettingsContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
@@ -37,6 +37,8 @@ interface Submission {
   request: ReturnType<typeof initiatePayment>
 }
 const pendingCash = new Map<string, Submission>()
+// A failed refresh retains the same settings object, even across a trip to Cart.
+const rejectedLimits = new WeakSet<StoreSettings>()
 
 export function CheckoutPage() {
   const { user } = useAuth()
@@ -46,12 +48,13 @@ export function CheckoutPage() {
 function Checkout() {
   useLingui()
   const { locale } = useLocale()
-  const { settings, reload: reloadSettings } = useSettings()
+  const { settings, failed: settingsFailed, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
   const { items, total: subtotal, refreshPrices, clearCart } = useCart()
   const prices = useCartPrices()
   const navigate = useNavigate()
   const checkoutRef = useRef<HTMLDivElement>(null)
+  const pendingSummary = useRef<HTMLDivElement>(null)
   const emailInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
   const alert = useRef<HTMLParagraphElement>(null)
@@ -86,6 +89,15 @@ function Checkout() {
   const feeFailed = !!destination && quoteError === destination
   const feeLoading = !!destination && quote?.address !== destination && !feeFailed
 
+  useEffect(() => {
+    if (!submission) return
+    const frame = requestAnimationFrame(() => {
+      pendingSummary.current?.focus({ preventScroll: true })
+      pendingSummary.current?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [submission])
+
   // Both the submitting form and a shopper returning to it observe the same result.
   const { retryPrices } = prices
   useEffect(() => {
@@ -113,6 +125,7 @@ function Checkout() {
       if (submission.userId !== user?.id) return
       const raw = error instanceof TypeError ? 'NETWORK' : error instanceof Error ? error.message : 'FAILED'
       if (raw === 'CASH_PHONE') {
+        setPhone(submission.phone)
         setPhoneError('invalid')
         return
       }
@@ -122,10 +135,12 @@ function Checkout() {
         setPhone(submission.phone)
       }
       const stale = raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
+      // A focus refresh may have replaced the submitted settings before the rejection.
+      if (raw === 'CASH_LIMIT' && settings) rejectedLimits.add(settings)
       if (stale || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
         setRetry(n => n + 1)
-        reloadSettings()
+        if (raw !== 'CASH_LIMIT') reloadSettings()
       }
       if (stale) {
         setApplied(null)
@@ -134,7 +149,7 @@ function Checkout() {
       setPayError(raw)
     })
     return () => { active = false }
-  }, [submission, navigate, user?.id, reloadSettings, retryPrices])
+  }, [submission, navigate, user?.id, settings, reloadSettings, retryPrices])
 
   useEffect(() => {
     if (phoneError === 'invalid') { phoneInput.current?.focus(); return }
@@ -180,11 +195,13 @@ function Checkout() {
   const feeIsFallback = !free && quote?.address === destination && quote.is_fallback
   const effectiveFee = free || quote?.address !== destination ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
   const grandTotal = Math.round((Math.max(0, subtotal - discount) + effectiveFee) * 1000) / 1000
-  const limit = settings?.cashOrderLimit
+  const limitRejected = !!settings && rejectedLimits.has(settings)
+  const limit = limitRejected ? undefined : settings?.cashOrderLimit
   const cashLimitError = i18n.t('Your total exceeds the cash limit. Please pay online.')
   const cashAddressError = i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
   const blocked = !!blockedPhone && phone.trim() === blockedPhone
-  const cashReason = !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
+  const cashReason = limitRejected ? cashLimitError
+    : !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
     : blocked ? i18n.t('Cash on delivery is unavailable for this number. Please pay online.')
     : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
@@ -312,6 +329,7 @@ function Checkout() {
     }
 
     setPayError('')
+    setPhoneError('')
     const request = initiatePayment({
       locale,
       payment_method: cash ? 'cash_on_delivery' : 'online',
@@ -331,7 +349,13 @@ function Checkout() {
     request.then(result => {
       if (cash) pendingCash.delete(snapshot)
       if (result.payment_method === 'cash_on_delivery') clearCart(items)
-    }, () => { if (cash) pendingCash.delete(snapshot) })
+    }, error => {
+      if (cash) pendingCash.delete(snapshot)
+      if (error instanceof Error && error.message === 'CASH_LIMIT' && settings) {
+        rejectedLimits.add(settings)
+        reloadSettings()
+      }
+    })
     setSubmission(pending)
   }
 
@@ -347,9 +371,10 @@ function Checkout() {
         <h2>{submission.cash ? i18n.t('Cash on delivery') : i18n.t('Pay online')}</h2>
         <Link to="/cart">{i18n.t('Edit cart')}</Link>
       </div>
-      <OrderAction total={submission.total}>
+      <div ref={pendingSummary} tabIndex={-1} className="order-action order-pending" role="status">
+        <div><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(submission.total)}</bdi></div>
         <button type="button" disabled className="g1-buy" aria-label={`${i18n.t('Processing...')} ${formatKWD(submission.total)}`}>{i18n.t('Processing...')}</button>
-      </OrderAction>
+      </div>
     </div>
   </div>
 
@@ -450,7 +475,8 @@ function Checkout() {
             </label>
             <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
               <p>{limit != null && <>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></>}</p>
-              {hasEstimate && cashReason && <p ref={blocked ? alert : undefined} tabIndex={-1}>{cashReason}</p>}
+              {hasEstimate && cashReason && <p ref={payError === 'CASH_BLOCKED' ? alert : undefined} tabIndex={-1}>{cashReason}</p>}
+              {limitRejected && settingsFailed && <button className="min-h-11 underline" type="button" onClick={reloadSettings}>{i18n.t('Retry')}</button>}
             </div>
           </fieldset>
           {payError && payError !== 'CASH_BLOCKED' &&
