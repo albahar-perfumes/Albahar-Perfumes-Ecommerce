@@ -27,9 +27,11 @@ interface NominatimAreaInputProps {
 export function NominatimAreaInput({ area, street, block, building, searchPrefix, placeholder, label, invalid, onPlaceSelected, onAreaChange }: NominatimAreaInputProps) {
   useLingui()
   const { locale } = useLocale()
-  const [results, setResults] = useState<PlacePrediction[] | 'failed'>()
+  const [response, setResponse] = useState<PlacePrediction[] | 'failed' | 'loading'>()
+  const [holding, setHolding] = useState(false)
+  const loading = holding || response === 'loading'
+  const results = loading ? undefined : response
   const predictions = Array.isArray(results) ? results : []
-  const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const abortRef = useRef<AbortController | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -41,8 +43,8 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
 
   function dismiss() {
     abortRef.current?.abort()
-    setLoading(false)
-    setResults(undefined)
+    setHolding(false)
+    setResponse(undefined)
     setActiveIndex(-1)
   }
 
@@ -56,25 +58,35 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
     }
   }, [open])
 
-  // A touch can start before the input blurs. Cancel pending results before they
-  // can move the target, but keep an existing list in place until the click.
+  // A touch becomes a click or a scroll. Keep the layout still until we know
+  // which, then show any response if the shopper stayed in this field.
   useLayoutEffect(() => {
     if (!loading && !results) return
+    let frame = 0
     function start(event: PointerEvent) {
-      if (loading && event.target !== input.current) dismiss()
-      else pressing.current = true
+      if (event.button !== 0) return
+      cancelAnimationFrame(frame)
+      pressing.current = true
+      if (loading) setHolding(true)
     }
     function finish() {
+      cancelAnimationFrame(frame)
       pressing.current = false
       if (document.activeElement !== input.current) dismiss()
+      else setHolding(false)
+    }
+    function release() {
+      // Disabled controls may not click. Wait for the browser to finish targeting the tap.
+      if (pressing.current) frame = requestAnimationFrame(finish)
     }
     const events = new AbortController()
     const options = { capture: true, signal: events.signal }
     document.addEventListener('pointerdown', start, options)
-    document.addEventListener('click', finish, options)
+    document.addEventListener('pointerup', release, options)
+    // Let the pressed control handle its click before making Search available again.
+    document.addEventListener('click', finish, { signal: events.signal })
     document.addEventListener('pointercancel', finish, options)
-    document.addEventListener('keydown', finish, options)
-    return () => { pressing.current = false; events.abort() }
+    return () => { cancelAnimationFrame(frame); pressing.current = false; events.abort() }
   }, [loading, results])
 
   async function search() {
@@ -84,15 +96,13 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
     dismiss()
     const controller = new AbortController()
     abortRef.current = controller
-    setLoading(true)
+    setResponse('loading')
     try {
       const res = await fetch(`/api/places/search?input=${encodeURIComponent(q)}&lang=${locale}`, { signal: controller.signal })
       const json = await res.json() as { ok: boolean; data: PlacePrediction[] }
-      if (!controller.signal.aborted) setResults(json.ok ? json.data : 'failed')
+      if (!controller.signal.aborted) setResponse(json.ok ? json.data : 'failed')
     } catch {
-      if (!controller.signal.aborted) setResults('failed')
-    } finally {
-      if (!controller.signal.aborted) setLoading(false)
+      if (!controller.signal.aborted) setResponse('failed')
     }
   }
 
@@ -119,7 +129,8 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
 
   return (
     <div>
-      <label htmlFor={inputId} className="text-sm text-ink-dim mb-1 block">{name}</label>
+      <label htmlFor={inputId} className="text-sm text-ink-dim mb-1 block"
+        onMouseDown={e => { if (document.activeElement === input.current) e.preventDefault() }}>{name}</label>
       <div className="relative">
       <input
         id={inputId}
@@ -157,7 +168,9 @@ export function NominatimAreaInput({ area, street, block, building, searchPrefix
         className="shared-input w-full border border-border ps-[14px] pe-11 py-[10px] bg-bg text-ink"
         autoComplete="off"
       />
-      <button type="button" className="absolute end-0 inset-y-0 w-11 grid place-items-center" onClick={search} disabled={loading || !area.trim()} aria-label={`${i18n.t('Search...')} ${name}`}>
+      <button type="button" className="absolute end-0 inset-y-0 w-11 grid place-items-center"
+        disabled={!area.trim()} aria-disabled={loading || undefined} tabIndex={loading ? -1 : undefined}
+        onMouseDown={e => { if (loading) e.preventDefault() }} onClick={search} aria-label={`${i18n.t('Search...')} ${name}`}>
         {loading ? i18n.t('...') : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>}
       </button>
       </div>

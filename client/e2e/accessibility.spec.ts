@@ -116,10 +116,12 @@ test('saving a typed address works on the first click while suggestions are open
   await expect(page.getByRole('radio', { name: /Test/ })).toBeChecked()
 })
 
-test('a pending area lookup cannot replace the street under a touch', async ({ page }) => {
+for (const gesture of ['tap', 'scroll', 'repeat search']) test(`a delayed address lookup preserves the ${gesture} target`, async ({ page }) => {
+  let requests = 0
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/places/search?*', async route => {
+    requests++
     await held
     await route.fallback()
   })
@@ -132,14 +134,38 @@ test('a pending area lookup cannot replace the street under a touch', async ({ p
   const requested = page.waitForRequest('**/api/places/search?*')
   await area.press('Enter')
   await requested
-  // Touch does not transfer focus until release. Deliver the response in between.
-  await street.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true })
+  const search = page.getByRole('button', { name: /Search.*Area/ })
+  await expect(search).toBeDisabled()
+  if (gesture === 'repeat search') {
+    await area.press('Home')
+    await search.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const box = (await search.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+  } else {
+    // Touch does not transfer focus until release. Deliver the response in between.
+    await street.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true })
+  }
+  const response = page.waitForResponse('**/api/places/search?*')
   release()
-  await expect(page.getByRole('button', { name: /Search.*Area/ })).toBeEnabled()
+  await (await response).finished()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   await expect(area).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('listbox')).toHaveCount(0)
-  await street.click()
-  await expect(street).toBeFocused()
+  if (gesture === 'tap') {
+    await street.click()
+    await expect(street).toBeFocused()
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+  } else {
+    if (gesture === 'scroll') await street.dispatchEvent('pointercancel', { pointerType: 'touch', isPrimary: true })
+    else {
+      await page.mouse.up()
+      await expect(area).toHaveJSProperty('selectionStart', 0)
+    }
+    await expect(area).toBeFocused()
+    await expect(page.getByRole('option')).toHaveCount(5)
+  }
+  expect(requests).toBe(1)
   await expect(street).toHaveValue('Main Road')
   await expect(area).toHaveValue('Town')
 })
