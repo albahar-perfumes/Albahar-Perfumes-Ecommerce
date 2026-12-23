@@ -16,7 +16,7 @@ export type HomeHero = {
   destination: HeroDestination
   ar: HeroCaption
   en: HeroCaption
-  text?: Bilingual
+  text?: Bilingual | null
 }
 
 export const houseHero: HomeHero = {
@@ -43,6 +43,10 @@ export type HomeSection = { hidden: boolean } & (
 
 export const sectionLimit = 20
 export const questionLimit = 20
+// Leave room for the revision and request envelope under the 1 MiB JSON limit.
+export function pageTooLarge(sections: HomeSection[]) {
+  return new TextEncoder().encode(JSON.stringify(sections)).length > 768 * 1024
+}
 export const houseScent = { ar: 'زعفران دافئ ومسك أبيض', en: 'Warm saffron and white musk' }
 
 // The original page paired its campaign with these questions. Keep the returns

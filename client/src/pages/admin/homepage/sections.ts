@@ -1,5 +1,8 @@
+import { createContext } from 'react'
 import { houseHero, type Bilingual, type HomeSection } from '../../../lib/api/homepage'
 import type { Slot } from './CampaignMedia'
+
+export const InvalidField = createContext<string | undefined>(undefined)
 
 export function newSection(type: HomeSection['type']): HomeSection {
   const title = { ar: '', en: '' }

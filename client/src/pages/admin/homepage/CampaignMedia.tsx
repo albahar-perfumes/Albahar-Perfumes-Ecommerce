@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -6,6 +6,7 @@ import { useSettings } from '../../../contexts/SettingsContext'
 import { can } from '../../../lib/types'
 import { houseFilm, houseHero, type HeroCrop, type HomeHero, type HomeSection } from '../../../lib/api/homepage'
 import { Pair } from './CampaignCopy'
+import { InvalidField } from './sections'
 
 export type Slot = 'desk' | 'mobile'
 export type FileKind = 'poster' | 'video'
@@ -43,11 +44,12 @@ function FilePicker({ kind, crop, slot, film, choose, remove, illustration }: {
   const description = video ? crop.video ? i18n.t('Silent video') : i18n.t('No video selected')
     : crop.poster ? `${crop.poster.width} × ${crop.poster.height} px` : !source ? i18n.t('No image selected') : slot === 'mobile' ? '801 × 1068 px' : '4400 × 1000 px'
   const id = `he-${slot}-${kind}`
+  const invalid = useContext(InvalidField)
   return <div className="he-file">
     {!video && source && <img alt="" src={source} width="50" height="50" />}
     <div><strong>{name}</strong><small dir="auto" id={`${id}-name`}>{description}</small></div>
     <button type="button" name={id} ref={button} className="he-outline" aria-label={`${verb} ${name}`}
-      aria-describedby={`${id}-name`} onClick={() => input.current?.click()}>{verb}</button>
+      aria-invalid={invalid === id || undefined} aria-describedby={`${id}-name`} onClick={() => input.current?.click()}>{verb}</button>
     <input ref={input} type="file" name={kind} hidden accept={video ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp'}
       onChange={e => {
         const file = e.target.files?.[0]

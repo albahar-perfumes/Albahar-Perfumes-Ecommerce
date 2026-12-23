@@ -276,6 +276,11 @@ msgstr "معاينة المسودة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "Shorten the homepage or remove sections before saving."
+msgstr "اختصر محتوى الصفحة الرئيسية أو احذف بعض الأقسام قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Complete the marked field."
 msgstr "أكمل الحقل المحدد."
 

@@ -210,6 +210,34 @@ it('rejects incomplete or invalid sections without changing the live page or dra
   assert.equal((await editor()).revision, revision)
 })
 
+it('accepts the bilingual page byte limit and rejects larger edits without changing the draft', async () => {
+  const { revision } = await editor()
+  const before = await live()
+  const item = { question: { en: 'Q'.repeat(240), ar: 'س'.repeat(240) }, answer: { en: 'A'.repeat(1000), ar: 'ج'.repeat(1000) } }
+  const faq = { type: 'faq', hidden: false, content: { title: { ar: 'أسئلة', en: 'FAQ' }, items: Array(20).fill(item) } }
+  const sections = Array(10).fill(faq)
+  const last = structuredClone(faq)
+  last.content.items = []
+  sections.push(last)
+  const remaining = () => 768 * 1024 - Buffer.byteLength(JSON.stringify(sections))
+  while (remaining() > 4000) last.content.items.push(item)
+  while (remaining() > 1050) last.content.items.push({ question: { ar: 'س', en: 'Q' }, answer: { ar: 'ج', en: 'A'.repeat(900) } })
+  const end = { question: { ar: 'س', en: 'Q' }, answer: { ar: 'ج', en: 'A' } }
+  last.content.items.push(end)
+  end.answer.en += 'A'.repeat(remaining())
+  assert.equal(remaining(), 0)
+  await data(request(author.token, '/draft', { revision, sections }))
+  end.answer.en += 'B'
+  for (const action of ['/draft', '/publish']) {
+    assert.equal((await request(author.token, action, { revision: revision + 1, sections })).status, 413)
+    assert.equal((await request(author.token, action, { revision: revision + 1, sections: Array(15).fill(faq) })).status, 413)
+  }
+  end.answer.en = end.answer.en.slice(0, -1)
+  assert.deepEqual((await editor()).draft, sections)
+  assert.deepEqual(await live(), before)
+  await data(request(author.token, '/discard', { revision: revision + 1 }))
+})
+
 function upload(bytes: Buffer, type: string, token = author.token) {
   const form = new FormData()
   form.set('file', new Blob([new Uint8Array(bytes)], { type }), `media.${type.split('/')[1]}`)

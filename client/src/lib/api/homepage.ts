@@ -2,7 +2,7 @@ import type { HeroCrop, HomeSection, HomepageEditor } from '../../../../server/l
 import { fetchApi } from './core'
 
 export type { HeroCrop, HomeHero, HomepageEditor, HeroDestination, HomeSection, Bilingual } from '../../../../server/lib/homepage'
-export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, houseScent } from '../../../../server/lib/homepage'
+export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, houseScent, pageTooLarge } from '../../../../server/lib/homepage'
 
 export function getHomeSections(signal?: AbortSignal) {
   return fetchApi<HomeSection[]>('/homepage', undefined, signal)

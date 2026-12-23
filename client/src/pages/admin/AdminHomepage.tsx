@@ -8,11 +8,11 @@ import { LocaleToggle } from '../../components/LocaleToggle'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import {
-  createHomepagePreview, getHomepageEditor, originalSections, sectionLimit, updateHomepage, uploadHomepageMedia,
+  createHomepagePreview, getHomepageEditor, originalSections, pageTooLarge, sectionLimit, updateHomepage, uploadHomepageMedia,
   type HomeHero, type HomepageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
-import { missingField, newSection } from './homepage/sections'
+import { InvalidField, missingField, newSection } from './homepage/sections'
 import { Icon } from './menu/MenuParts'
 import { CampaignCopy } from './homepage/CampaignCopy'
 import { HeroPreview, StaffPreview } from './homepage/HeroPreview'
@@ -61,6 +61,8 @@ function messages() {
     conflict: i18n.t('Another editor saved changes. Reload to open the latest version.'),
     invalid: i18n.t('Check the captions, media and destination before saving.'),
     failed: i18n.t('Could not confirm the change. Check your connection and reload.'),
+    denied: i18n.t('You do not have access to this page. Ask the owner for permission.'),
+    tooLarge: i18n.t('Shorten the homepage or remove sections before saving.'),
     required: i18n.t('Complete the marked field.'), visible: i18n.t('Add or show at least one section.'),
     imageError: i18n.t('Choose a JPG, PNG or WebP image at least 240 px on each side, up to 32 megapixels.'),
     videoError: i18n.t('Choose an MP4 or WebM video between 1 and 60 seconds, up to 4K.'),
@@ -127,11 +129,8 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   function update(next: HomeSection) { change(sections.with(index, next)) }
   function select(next: number, field?: { name: string; slot?: Slot }) {
     setIndex(next); setDetails(true); setMedia(!!field?.slot); setSlot(field?.slot ?? 'desk')
-    requestAnimationFrame(() => {
-      const el = document.getElementsByName(field?.name ?? `title-${locale}`)[0]
-      el?.focus()
-      if (field) el?.setAttribute('aria-invalid', 'true')
-    })
+    if (!field && status === 'required') setStatus('changed')
+    requestAnimationFrame(() => document.getElementsByName(field?.name ?? `title-${locale}`)[0]?.focus())
   }
   function move(by: number) {
     const to = index + by
@@ -158,7 +157,9 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     })
   }
   function handleError(error: unknown) {
-    if (error instanceof HttpError && error.status === 409) { setStale(true); setStatus('conflict') }
+    if (error instanceof HttpError && [401, 403].includes(error.status)) setStatus('denied')
+    else if (error instanceof HttpError && error.status === 413) setStatus('tooLarge')
+    else if (error instanceof HttpError && error.status === 409) { setStale(true); setStatus('conflict') }
     else setStatus(error instanceof HttpError && error.status === 422 ? 'invalid' : 'failed')
   }
   async function persist(action: Action) {
@@ -181,6 +182,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   }
   function submit(action: 'draft' | 'publish') {
     if (!sections.some(s => !s.hidden)) { setStatus('visible'); return }
+    if (pageTooLarge(sections)) { setStatus('tooLarge'); return }
     for (const [i, section] of sections.entries()) {
       const field = missingField(section)
       if (field) { setStatus('required'); select(i, field); return }
@@ -226,7 +228,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
       }
     } catch (error) {
       const code = error instanceof HttpError ? error.status : 0
-      if (code === 401 || code === 403) fail(error)
+      if (code === 401 || code === 403) handleError(error)
       else setStatus(code === 413 ? 'proxy' : code === 422 ? invalid : 'upload')
     } finally { setBusy(false); focusAfter(active) }
   }
@@ -265,7 +267,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
       </div>
       <HeroPreview sections={live ? page.published ?? defaults : sections} language={locale} screen={screen} select={setScreen}
         live={live} compare={compare} toggle={() => setLive(!live)} />
-      <p role="status">{label[stale ? 'conflict' : dirty && !live ? 'changed' : status]}</p>
+      <p role="status">{label[stale ? 'conflict' : live ? 'published' : dirty ? 'changed' : status]}</p>
     </div>}
     <div className="he-sections" hidden={preview}>
       <div className="he-line he-intro">
@@ -302,7 +304,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
           {page.canRestore && <button type="button" className="he-text" disabled={stale}
             onClick={() => compare ? ask('replace', () => persist('restore')) : persist('restore')}>{i18n.t('Restore previous version')}</button>}
         </section>
-        {current && <section className="he-details" onInput={e => (e.target as HTMLElement).removeAttribute('aria-invalid')}>
+        {current && <section className="he-details">
           <div className="he-line he-head"><h2><Icon name="edit" /> {types[current.type]}</h2>
             <div className="he-order" aria-live="polite"><bdi dir="ltr">{number(index + 1)} / {number(sections.length)}</bdi>
               <button aria-label={i18n.t('Move up')} disabled={index === 0} onClick={() => move(-1)}><Icon name="up" /></button>
@@ -315,10 +317,12 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
             <button aria-pressed={!media} onClick={() => setMedia(false)}>{i18n.t('Text')}</button>
             <button aria-pressed={media} onClick={() => setMedia(true)}>{i18n.t('Images')}</button>
           </div>}
+          <InvalidField.Provider value={status === 'required' ? missingField(current)?.name : undefined}>
           {!media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
             : current.type === 'hero' ? <CampaignMedia hero={current.content} change={content => update({ ...current, content })}
               slot={slot} select={next => { setSlot(next); setScreen(next) }} reset={reset} choose={choose} />
               : <SectionImages section={current} change={update} choose={(file, slot) => choose(file, 'poster', slot)} />}
+          </InvalidField.Provider>
         </section>}
       </fieldset>
     <div className="he-publish">

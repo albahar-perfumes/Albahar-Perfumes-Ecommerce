@@ -1,7 +1,7 @@
-import { Router } from 'express'
+import { Router, type ErrorRequestHandler } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { houseHero, originalSections, questionLimit, sectionLimit, type HomeSection, type HomepageEditor, type HeroTarget, type HeroDestination } from '../lib/homepage.js'
+import { houseHero, originalSections, pageTooLarge, questionLimit, sectionLimit, type HomeSection, type HomepageEditor, type HeroTarget, type HeroDestination } from '../lib/homepage.js'
 import { catalog } from '../lib/pricing.js'
 import { requirePermission } from '../middleware/auth.js'
 import { signHomePreview, validHomePreview } from '../lib/token.js'
@@ -26,7 +26,7 @@ const destination = z.union([
 const hero = z.object({
   kind: z.enum(['still', 'video']), ar: caption, en: caption, destination,
   desk: crop, mobile: crop.extend({ alt: translated(160).optional() }).nullable(), shade: z.number().int().min(66).max(96),
-  text: translated(100).optional(),
+  text: translated(100).nullable().optional(),
 }).strict()
 const image = photo.extend({ alt: translated(160) })
 const illustrated = { title: translated(100), desk: image, mobile: image.nullable() }
@@ -124,14 +124,14 @@ export function homepageWithPoster(html: string) {
   const phone = mobile.poster?.url ?? '/g1/portrait.webp'
   const desktop = desk.poster?.url ?? '/g1/horizon.webp'
   const headings = (['ar', 'en'] as const).map(lang => {
-    const edited = desk.poster || current[lang].title !== houseHero[lang].title
-    return `<h1 class="home-headline" lang="${lang}"${edited ? ' data-edited="true"' : ''}>${text(current[lang].title)}</h1>`
+    const edited = current[lang].title !== houseHero[lang].title
+    return `<h1 class="home-headline" lang="${lang}"${edited || desk.poster ? ' data-edited="true"' : ''}${edited || mobile.poster ? ' data-phone-edited="true"' : ''}>${text(current[lang].title)}</h1>`
   }).join('')
   const preloads = `<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="${phone}">
     <link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="${desktop}">`
   return html.replace('<!--published-poster-->', preloads).replace('<div id="root"></div>', () => `<div id="root">
     <main class="home-page">
-    <section class="home-hero home-opening" data-house="${!desk.poster}"
+    <section class="home-hero home-opening" data-house="${!desk.poster}" data-phone-house="${!mobile.poster}"
       style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100};--home-tint:${(shade - 66) / 100}">
       <div class="home-scene" aria-hidden="true"><picture>
         <source media="(max-width: 660px)" srcset="${phone}">
@@ -139,8 +139,9 @@ export function homepageWithPoster(html: string) {
       </picture></div>
       <div class="home-caption">
         ${headings}
-        <div class="home-action"><a id="opening-link" class="home-primary" href="${target?.path ?? '/products'}">
+        <div class="home-action">${target?.product ? '<div class="home-offer" aria-hidden="true"></div>' : ''}<a id="opening-link" class="home-primary" href="${target?.path ?? '/products'}">
           <span lang="ar">${text(target ? current.ar.cta : 'تصفح المنتجات')}</span><span lang="en">${text(target ? current.en.cta : 'Browse products')}</span>
+          <svg class="home-arrow" width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
         </a></div>
       </div>
     </section>
@@ -174,6 +175,11 @@ homepage.get('/homepage', (_req, res) => {
 })
 
 export const adminHomepage = Router()
+const tooLarge = { ok: false, error: 'Shorten the homepage or remove sections before saving.' }
+export const homepageBodyError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error?.type !== 'entity.too.large') return next(error)
+  res.status(413).json(tooLarge)
+}
 const manage = requirePermission('manage_pages_and_content')
 adminHomepage.post('/homepage/upload', manage, receiveMedia(() => {
   const page = readPage()
@@ -205,6 +211,7 @@ for (const action of ['draft', 'publish', 'discard', 'restore']) {
   adminHomepage.post(`/homepage/${action}`, manage, (req, res) => {
     const parsed = action === 'restore' || action === 'discard' ? withoutSections.safeParse(req.body) : change.safeParse(req.body)
     if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid section' })
+    if (parsed.data.sections && pageTooLarge(parsed.data.sections)) return void res.status(413).json(tooLarge)
     const db = getDb()
     const data = db.transaction(() => {
       const page = readPage()

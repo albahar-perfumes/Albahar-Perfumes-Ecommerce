@@ -1,9 +1,11 @@
+import { useContext } from 'react'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { useAdminFetch } from '../../../hooks/useAdminFetch'
 import { getCategories, getProducts } from '../../../lib/api/products'
 import { houseScent, questionLimit, type Bilingual, type HeroDestination, type HomeSection } from '../../../lib/api/homepage'
 import type { Language } from './CampaignMedia'
+import { InvalidField } from './sections'
 
 function Destination({ value: d, change }: { value: HeroDestination; change: (value: HeroDestination) => void }) {
   const { i18n } = useLingui()
@@ -44,9 +46,11 @@ export function Pair({ name, label, value, limit, change, multiline, optional }:
 }) {
   const { locale } = useLocale()
   const languages: Language[] = locale === 'ar' ? ['ar', 'en'] : ['en', 'ar']
+  const invalid = useContext(InvalidField)
   return <div className="he-pair">{languages.map(lang => {
     const props = {
       name: `${name}-${lang}`, lang, dir: lang === 'ar' ? 'rtl' : 'ltr', maxLength: limit, required: !optional,
+      'aria-invalid': invalid === `${name}-${lang}` || undefined,
       value: value[lang], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => change({ ...value, [lang]: e.target.value }),
     }
     return <label key={lang} className="he-copy">{label} · <bdi lang={lang}>{lang === 'ar' ? 'العربية' : 'English'}</bdi>
@@ -63,11 +67,11 @@ export function CampaignCopy({ section, change }: { section: HomeSection; change
       value={{ ar: h.ar[field], en: h.en[field] }} change={value => change({ ...section, content: { ...h,
         ar: { ...h.ar, [field]: value.ar }, en: { ...h.en, [field]: value.en },
       } })} />
-    const defaultText = h.destination.type === 'house' && !h.desk.poster ? houseScent : { ar: '', en: '' }
+    const defaultText = h.text === undefined && h.destination.type === 'house' && !h.desk.poster ? houseScent : { ar: '', en: '' }
     return <>
       {caption('title', i18n.t('Title'), 40)}
       <Pair name="text" label={i18n.t('Desktop description')} limit={100} multiline optional value={h.text ?? defaultText}
-        change={text => change({ ...section, content: { ...h, text: text.ar || text.en ? text : undefined } })} />
+        change={text => change({ ...section, content: { ...h, text: text.ar || text.en ? text : null } })} />
       {caption('cta', i18n.t('Button text'), 24)}
       <Destination value={h.destination} change={destination => change({ ...section, content: { ...h, destination } })} />
     </>
