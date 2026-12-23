@@ -312,9 +312,9 @@ test('Buy Now reports only the direct line after consent, even if delivery arriv
   await page.evaluate(() => new Promise(requestAnimationFrame))
   release.resolve()
   await expect(page.getByRole('button', { name: /Pay 27\.000/ })).toBeVisible()
-  const events = await page.evaluate(() => ((window as Window & { dataLayer?: IArguments[] }).dataLayer ?? [])
+  const events = () => page.evaluate(() => ((window as Window & { dataLayer?: IArguments[] }).dataLayer ?? [])
     .filter(args => args[0] === 'event' && ['begin_checkout', 'add_to_cart'].includes(args[1])).map(args => [args[1], args[2]]))
-  expect(events).toEqual([['begin_checkout', { currency: 'KWD', value: 27, items: [{ item_id: '1', item_name: 'Oud', price: 12, quantity: 2 }] }]])
+  await expect.poll(events).toEqual([['begin_checkout', { currency: 'KWD', value: 27, items: [{ item_id: '1', item_name: 'Oud', price: 12, quantity: 2 }] }]])
 })
 
 test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL, browserName }) => {
