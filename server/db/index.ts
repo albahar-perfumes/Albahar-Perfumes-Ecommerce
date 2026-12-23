@@ -668,6 +668,7 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       }
     },
   },
+  { name: '2026-12-23-popular-searches', run: seedSettings },
 ]
 
 export function initializeDb(): void {

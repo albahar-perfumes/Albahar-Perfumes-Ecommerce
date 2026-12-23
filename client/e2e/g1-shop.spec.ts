@@ -194,7 +194,7 @@ test('the product page uses approved totals and keeps a pending review private a
   await expect(page.getByText('Pending approval')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Submit Review' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: '32 reviews' })).toBeVisible()
-  await page.getByRole('link', { name: 'Browse Products' }).click()
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'All products' }).click()
   await expect.poll(products).toEqual([])
 })
 

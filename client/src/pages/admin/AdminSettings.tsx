@@ -3,7 +3,8 @@ import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
-import { useSettings, type SettingsPatch } from '../../contexts/SettingsContext'
+import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
+import { ShopIcon } from '../../components/shop/ShopIcon'
 
 export default function AdminSettings() {
   useLingui()
@@ -11,6 +12,7 @@ export default function AdminSettings() {
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
+  const [searches, setSearches] = useState<StoreSettings['popularSearches']>()
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
   if (!settings) return failed ? <Button onClick={reload}>{i18n.t('Retry')}</Button> : (
     <div className="space-y-4" role="status" aria-label={i18n.t('Loading...')}>
@@ -22,7 +24,12 @@ export default function AdminSettings() {
   const sections = {
     delivery: i18n.t('Delivery and returns'), contact: i18n.t('Contact details'),
     social: i18n.t('Social links'), announcement: i18n.t('Announcement bar'),
-    homepage: i18n.t('Homepage video'),
+    homepage: i18n.t('Homepage video'), searches: i18n.t('Popular searches'),
+  }
+  const terms = searches ?? settings.popularSearches ?? []
+  function editTerms(next: typeof terms) {
+    setSearches(next)
+    setResult(null)
   }
   function field(name: string, saved: string | number | null) {
     return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -32,6 +39,7 @@ export default function AdminSettings() {
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     const changes: SettingsPatch = {}
+    if (searches) changes.popularSearches = searches.map(({ ar, en }) => ({ ar: ar.trim(), en: en.trim() }))
     for (const [name, raw] of Object.entries(draft)) {
       const value = raw.trim()
       switch (name) {
@@ -52,7 +60,7 @@ export default function AdminSettings() {
     }
     if (!Object.keys(changes).length || saving) return
     setSaving(true)
-    try { await save(changes); setDraft({}); setResult('saved') }
+    try { await save(changes); setDraft({}); setSearches(undefined); setResult('saved') }
     catch { setResult('error') }
     finally { setSaving(false) }
   }
@@ -61,17 +69,35 @@ export default function AdminSettings() {
     <form onSubmit={submit} onChange={() => setResult(null)} className="max-w-5xl">
       <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
         <h1 className="font-display text-3xl">{i18n.t('Store settings')}</h1>
-        <Button disabled={saving || !Object.keys(draft).length}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
+        <Button disabled={saving || (!searches && !Object.keys(draft).length)}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
       </div>
       <div className="grid lg:grid-cols-[12rem_1fr] gap-6">
         <nav className="flex flex-wrap lg:flex-col gap-1 lg:border-e border-border pe-3">
           {Object.entries(sections).map(([key, label]) => (
             <button type="button" key={key} disabled={saving} aria-pressed={key === section}
               className="min-h-11 px-3 text-start rounded-sm hover:bg-surface aria-pressed:bg-primary-dim/30 aria-pressed:text-primary-text"
-              onClick={() => { if (key !== section) { setSection(key); setDraft({}); setResult(null) } }}>{label}</button>
+              onClick={() => { if (key !== section) { setSection(key); setDraft({}); setSearches(undefined); setResult(null) } }}>{label}</button>
           ))}
         </nav>
         <fieldset key={section} disabled={saving} className="min-w-0 grid sm:grid-cols-2 gap-4 items-end [&_input]:mt-1">
+          {section === 'searches' && <div className="sm:col-span-2 space-y-4">
+            <h2 className="text-xl font-display">{sections.searches}</h2>
+            <p>{i18n.t('Shoppers see these terms in order when they open search. Add up to 12 terms in both languages.')}</p>
+            {terms.map((term, i) => <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+              {(['ar', 'en'] as const).map(lang => <label key={lang} className="min-w-0 col-start-1 sm:col-auto">
+                {lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')} {i + 1}
+                <Input lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} required maxLength={60} pattern=".*[^\s\p{Cf}].*"
+                  value={term[lang]} onChange={e => editTerms(terms.map((row, j) => i === j ? { ...row, [lang]: e.target.value } : row))} />
+              </label>)}
+              <Button type="button" variant="ghost" className="size-11 col-start-2 row-start-1 row-span-2 self-center sm:col-auto sm:row-auto sm:self-end"
+                aria-label={i18n.t('Remove term {number}', { number: i + 1 })} onClick={() => editTerms(terms.filter((_, j) => j !== i))}>
+                <ShopIcon name="remove" />
+              </Button>
+            </div>)}
+            <Button type="button" variant="secondary" disabled={terms.length >= 12} onClick={() => editTerms([...terms, { ar: '', en: '' }])}>
+              {i18n.t('Add term')}
+            </Button>
+          </div>}
           {section === 'homepage' && <div className="sm:col-span-2">
             <label className="flex items-center min-h-11 gap-2">
               <input type="checkbox" role="switch" name="homepageVideoEnabled"

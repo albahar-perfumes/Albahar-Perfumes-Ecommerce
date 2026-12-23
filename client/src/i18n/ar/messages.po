@@ -14,6 +14,32 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
+msgid "Search results"
+msgstr "نتائج البحث"
+
+#. js-lingui-explicit-id
+#: src/components/Header.tsx
+#: src/pages/admin/AdminSettings.tsx
+msgid "Popular searches"
+msgstr "عمليات البحث الشائعة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Shoppers see these terms in order when they open search. Add up to 12 terms in both languages."
+msgstr "تظهر الكلمات بهذا الترتيب عند فتح البحث. أضف حتى ١٢ كلمة باللغتين."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Remove term {number}"
+msgstr "حذف كلمة البحث {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Add term"
+msgstr "إضافة كلمة بحث"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminMenu.tsx
 msgid "Menu editor"
@@ -1023,7 +1049,6 @@ msgstr "اكتشف مجموعتنا من العود الفاخر والبخور 
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-#: src/pages/ProductPage.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Browse Products"
 msgstr "تصفح المنتجات"
@@ -1504,6 +1529,7 @@ msgstr "إرسال رابط التعيين"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
+#: src/components/shop/Breadcrumbs.tsx
 #: src/pages/HomePage.tsx
 msgid "Home"
 msgstr "الرئيسية"
@@ -1882,7 +1908,7 @@ msgid "Link copied!"
 msgstr "تم نسخ الرابط!"
 
 #. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
+#: src/components/shop/Breadcrumbs.tsx
 msgid "Back"
 msgstr "رجوع"
 
@@ -4355,6 +4381,7 @@ msgstr "الخصم"
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
 #: src/components/Header.tsx
+#: src/components/shop/Breadcrumbs.tsx
 #: src/pages/admin/homepage/CampaignCopy.tsx
 msgid "All products"
 msgstr "كل المنتجات"
@@ -5273,7 +5300,7 @@ msgid "Quantity"
 msgstr "الكمية"
 
 #. js-lingui-explicit-id
-#: src/pages/ProductPage.tsx
+#: src/components/shop/Breadcrumbs.tsx
 msgid "Breadcrumb"
 msgstr "مسار التصفح"
 

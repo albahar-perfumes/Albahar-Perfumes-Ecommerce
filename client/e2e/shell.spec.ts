@@ -36,7 +36,7 @@ test('only the homepage starts under the masthead and its menu follows the live 
   expect((await main.boundingBox())?.y).toBe(0)
   await store.menu.click()
   await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
-  await expect(store.drawer.getByRole('link', { name: 'Favourites' })).toHaveAttribute('href', '/products?saved=1')
+  await expect(store.drawer.getByRole('navigation').getByRole('link', { name: 'Favourites' })).toHaveAttribute('href', '/products?saved=1')
   await store.drawer.getByRole('link', { name: 'Test oils' }).click()
   await expect(page).toHaveURL(/\/products\?category_slug=test-oils$/)
   await expect(store.drawer).toBeHidden()
@@ -48,6 +48,7 @@ test('only the homepage starts under the masthead and its menu follows the live 
   await store.menu.click()
   await expect(store.drawer.getByRole('link', { name: 'Test oils' })).toHaveAttribute('aria-current', 'page')
   await page.keyboard.press('Escape')
+  await expect(store.drawer).toBeHidden()
   await expect(store.menu).toBeFocused()
 })
 
@@ -91,8 +92,90 @@ test('a late menu response waits for the next drawer opening before changing a l
   await expect(page.locator('footer a[href="/blog"]')).toHaveText('Our journal')
   await expect(products).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(store.drawer).toBeHidden()
+  await expect(store.menu).toBeFocused()
   await store.menu.click()
   await expect(store.drawer.getByRole('link', { name: 'Our journal' })).toHaveAttribute('href', '/blog')
+})
+
+test('keyboard shoppers can browse every published group and switch to curated searches', async ({ page }) => {
+  const store = new Storefront(page)
+  const oils = { en: 'Oils', ar: 'أدهان', items: [{ en: 'Oud', ar: 'عود', url: '/products?category_slug=test-oils' }] }
+  const gifts = { en: 'Gifts', ar: 'هدايا', items: [{ en: 'Discovery', ar: 'ديسكفري', url: '/products/discovery' }] }
+  const menu = { header: [{ ...oils, items: [] }], mega: [oils, gifts], footer: [gifts] }
+  const popularSearches = [{ ar: 'ورد ومسك', en: 'Rose & musk' }]
+  await page.route('**/api/menu', route => route.fulfill({ json: { ok: true, data: menu } }))
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { popularSearches } } }))
+  await page.goto('/products')
+  await expect(page.getByRole('contentinfo').getByText('Discovery')).toBeVisible()
+  await page.keyboard.press('/')
+  await expect(store.drawer).toBeHidden()
+  await page.keyboard.press('Control+/')
+  await expect(store.query).toBeFocused()
+  await store.query.press('Escape')
+  await expect(store.drawer).toBeHidden()
+  await expect(store.search).toBeFocused()
+  await store.menu.press('Enter')
+  const first = store.drawer.getByRole('link', { name: 'Oud' })
+  const second = store.drawer.getByRole('link', { name: 'Discovery' })
+  await expect(first).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(second).toBeFocused()
+  expect((await second.boundingBox())!.x).toBeGreaterThan((await first.boundingBox())!.x)
+  await page.setViewportSize({ width: 320, height: 568 })
+  expect((await second.boundingBox())!.y).toBeGreaterThan((await first.boundingBox())!.y)
+  await store.drawer.getByRole('button', { name: 'Search', exact: true }).press('Enter')
+  await expect(store.query).toBeFocused()
+  const term = store.drawer.getByRole('link', { name: 'Rose & musk' })
+  await expect(term).toHaveAttribute('href', '/products?q=Rose%20%26%20musk')
+  await store.query.fill('Rose')
+  await expect(term).toHaveCount(0)
+  await store.query.press('Escape')
+  await expect(store.drawer).toBeHidden()
+  await expect(store.menu).toBeFocused()
+  await store.header.getByRole('button', { name: /Switch to Arabic/ }).click()
+  await store.search.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(store.drawer.getByRole('link', { name: 'ورد ومسك' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(url => url.pathname === '/products' && url.searchParams.get('q') === 'ورد ومسك')
+})
+
+test('listing and product breadcrumbs share the category path with structured data and keep filtered Back', async ({ page }) => {
+  const categories = [
+    { id: 3, parent_id: 2, name_en: 'White musk', name_ar: 'المسك الأبيض', slug: 'white-musk' },
+    { id: 1, parent_id: null, name_en: 'Oils', name_ar: 'الأدهان', slug: 'oils' },
+    { id: 2, parent_id: 1, name_en: 'Musk', name_ar: 'المسك', slug: 'musk' },
+  ]
+  const product = { id: 7, category_id: 3, name_en: 'Rose musk', name_ar: 'مسك الورد', slug: 'rose-musk', sku: 'MUSK', price: 10, in_stock: true, images: '[]' }
+  await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: categories } }))
+  await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, data: [product], total: 1 } }))
+  await page.route('**/api/products/rose-musk', route => route.fulfill({ json: { ok: true, data: product } }))
+  const trail = page.getByRole('main').getByRole('navigation', { name: /Breadcrumb|مسار التصفح/ })
+  const urls = ['/', '/products', '/products?category_slug=oils', '/products?category_slug=musk', '/products?category_slug=white-musk', '/products/rose-musk']
+  async function verify(labels: string[]) {
+    await expect(trail.getByRole('link')).toHaveText(labels.slice(0, -1))
+    await expect(trail.locator('[aria-current=page]')).toHaveText(labels.at(-1)!)
+    expect(await trail.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(urls.slice(0, labels.length - 1))
+    await expect.poll(() => page.locator('script[type="application/ld+json"]').evaluateAll(nodes => nodes.map(n => JSON.parse(n.textContent || '{}'))
+      .filter(row => row['@type'] === 'BreadcrumbList').map(row => row.itemListElement)))
+      .toEqual([labels.map((name, i) => ({ '@type': 'ListItem', position: i + 1, name, item: expect.stringMatching(new RegExp(`^https?://[^/]+${urls[i].replace('?', '\\?')}$`)) }))])
+  }
+  const listing = '/products?category=3&sort=price_desc&in_stock=1'
+  await page.goto(listing)
+  const labels = ['Home', 'All products', 'Oils', 'Musk', 'White musk']
+  await verify(labels)
+  const card = page.getByRole('article').first().getByRole('link').first()
+  await card.press('Enter')
+  await verify([...labels, 'Rose musk'])
+  await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).click()
+  await verify(['الرئيسية', 'كل المنتجات', 'الأدهان', 'المسك', 'المسك الأبيض', 'مسك الورد'])
+  await page.getByRole('button', { name: 'رجوع', exact: true }).press('Enter')
+  await expect(page).toHaveURL(listing)
+  await expect(card).toBeFocused()
+  await trail.getByRole('link', { name: 'المسك', exact: true }).click()
+  await expect(page).toHaveURL(urls[3])
+  await verify(['الرئيسية', 'كل المنتجات', 'الأدهان', 'المسك'])
 })
 
 test('a late menu keeps the focused footer link usable until navigation', async ({ page }) => {
@@ -199,6 +282,7 @@ test('signing out also signs out a second open shop tab', async ({ page, context
   await other.menu.click()
   await expect(other.drawer.getByRole('link', { name: 'Shopper' })).toHaveAttribute('href', '/profile')
   await other.page.keyboard.press('Escape')
+  await expect(other.drawer).toBeHidden()
   await page.bringToFront()
   await store.menu.click()
   await store.drawer.getByRole('button', { name: 'Logout' }).click()
@@ -233,6 +317,31 @@ test('the homepage editor owns its navigation but retains the skip link', async 
   await expect(page.locator('#main-content')).toBeVisible()
   await expect(page.locator('header a[href="/cart"]')).toHaveCount(0)
   await expect(page.locator('footer a[href="/terms#privacy"]')).toHaveCount(0)
+})
+
+test('settings staff save only the bilingual search list, including an intentional empty list', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['edit_store_settings'] })))
+  const settings = { deliveryEstimate: { ar: 'اليوم', en: 'Today' }, deliveryFee: 2, popularSearches: [{ ar: 'عود', en: 'Oud' }] }
+  const patches: unknown[] = []
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: settings } }))
+  await page.route('**/api/admin/settings', route => {
+    const changes = route.request().postDataJSON()
+    patches.push(changes)
+    return route.fulfill({ json: { ok: true, data: { ...settings, ...changes } } })
+  })
+  await page.goto('/admin/settings')
+  await page.getByRole('button', { name: 'Popular searches' }).click()
+  await page.getByRole('button', { name: 'Add term' }).click()
+  await page.getByLabel('Arabic 2').fill(' مسك ')
+  await page.getByLabel('English 2').fill('Musk')
+  const save = page.getByRole('button', { name: 'Save section' })
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove term 2' }).click()
+  await page.getByRole('button', { name: 'Remove term 1' }).click()
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  expect(patches).toEqual([{ popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'مسك', en: 'Musk' }] }, { popularSearches: [] }])
 })
 
 test('staff can move a bilingual link and correct its destination before saving the menu', async ({ page }) => {
@@ -383,7 +492,8 @@ for (const language of ['en', 'ar']) {
       await expect(result).toHaveAttribute('aria-selected', 'true')
       await store.query.press('Enter')
     } else {
-      await result.getByRole('link').click()
+      await expect(result).toHaveAttribute('href', '/products/test-rosewood?variant=42')
+      await result.click()
     }
     await expect(page).toHaveURL(/\/products\/test-rosewood\?variant=42$/)
     await expect(store.drawer).toBeHidden()

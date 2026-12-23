@@ -11,6 +11,7 @@ import { PageState } from '../components/PageState'
 import { SearchSuggestionsDropdown } from '../components/SearchSuggestions'
 import { ShopIcon } from '../components/shop/ShopIcon'
 import { RecentlyViewed } from '../components/shop/RecentlyViewed'
+import { Breadcrumbs } from '../components/shop/Breadcrumbs'
 
 const PAGE_SIZE = 12
 type Result = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
@@ -74,6 +75,7 @@ export function ProductsPage() {
   const selected = categories.find(c => categorySlug ? c.slug === categorySlug : String(c.id) === category)
   const filtered = !!(q || category || categorySlug || sort || inStock || minPrice || maxPrice || params.has('sku'))
   const title = saved ? i18n.t('Saved products') : selected ? (locale === 'ar' ? selected.name_ar : selected.name_en) : i18n.t('Products')
+  const currentCrumb = saved || q ? { name: saved ? title : i18n.t('Search results'), to: `/products?${params}` } : undefined
 
   useEffect(() => {
     const ac = new AbortController()
@@ -110,7 +112,8 @@ export function ProductsPage() {
   const emptySaved = saved && !filtered
   return <div className="g1-shop">
     <Seo title={title} description={i18n.t('Shop premium perfumes, oud, incense, and musk oils in Kuwait')} />
-    <div className="g1-collection">
+    <div className="g1-collection" data-category={categorySlug || category || undefined}>
+      <Breadcrumbs categories={categories} category={selected} current={currentCrumb} />
       <div className="g1-collection-head">
         <h1 className="g1-shop-title">{title}</h1>
         <div className="g1-browse">

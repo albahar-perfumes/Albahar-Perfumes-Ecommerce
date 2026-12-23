@@ -5,6 +5,7 @@ const money = z.number().min(0).max(999999).multipleOf(0.001)
 const phone = z.string().trim().regex(/^\+?[1-9]\d{7,14}$/)
 const social = z.string().trim().max(1024).url().regex(/^https:\/\//i)
 const text = z.string().trim().min(1).max(240)
+const term = z.string().trim().min(1).max(60).regex(/[^\s\p{Cf}]/u)
 const policyText = z.string().trim().max(4000)
 const policy = z.object({ ar: policyText, en: policyText }).strict()
 const policyPatch = policy.partial().refine(p => Object.keys(p).length > 0)
@@ -20,6 +21,7 @@ const publicSettings = z.object({
   deliveryFee: money, freeDeliveryThreshold: money.nullable(), cashOrderLimit: money,
   returnDays: z.number().int().min(1).max(3650),
   homepageVideoEnabled: z.boolean(),
+  popularSearches: z.array(z.object({ ar: term, en: term }).strict()).max(12),
   deliveryEstimate: z.object({ ar: text, en: text }).strict(),
   shipping: policy, returns: policy,
   announcement: announcement.refine(a => !a.enabled || (a.ar && a.en)),
@@ -44,6 +46,11 @@ export function seedSettings(db: Db) {
     deliveryEstimate: { ar: 'التوصيل خلال ٢٤ ساعة', en: 'Delivery within 24 hours' },
     shipping: { ar: '', en: '' }, returns: { ar: '', en: '' },
     homepageVideoEnabled: false,
+    popularSearches: [
+      { ar: 'مسك الزعفران', en: 'Saffron Musk' }, { ar: 'دهن العود', en: 'Oud oils' },
+      { ar: 'سيجنتشر', en: 'Signature' }, { ar: 'مجموعة ديسكفري', en: 'Discovery Set' },
+      { ar: 'دهن الورد', en: 'Rose oil' },
+    ],
     announcement: { enabled: false, ar: '', en: '', link: '' },
   }
   const seed = db.prepare('INSERT OR IGNORE INTO store_settings (key, value) VALUES (?, ?)')

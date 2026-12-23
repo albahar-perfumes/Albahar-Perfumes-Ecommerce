@@ -1,0 +1,121 @@
+.shop-drawer .shop-masthead-row { display: none; }
+.shop-drawer-body :is(a, button, input) { font-size: 1rem; min-width: 44px; }
+.shop-drawer .shop-search-field input { min-width: 0; }
+.shop-drawer .shop-menu-link img { flex: none; }
+.shop-drawer .shop-menu-link img[hidden] { display: none; }
+.shop-drawer-body h3 {
+  font: 600 1.5rem/1.35 var(--font-display);
+  margin-bottom: 6px;
+  text-wrap: balance;
+}
+.shop-drawer-body h3:lang(en) { font-size: 1.375rem; letter-spacing: -.025em; }
+.shop-columns { display: grid; gap: 18px 4vw; grid-template-columns: minmax(0, 1fr); }
+.shop-columns > a { margin-block-start: -12px; }
+.shop-columns:not(:empty) + .shop-menu-tools { margin-top: 18px; }
+.shop-menu-tools, .shop-shortcuts, .shop-preferences { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.shop-menu-tools { justify-content: space-between; gap: 12px 32px; }
+.shop-menu-tools + .shop-columns { margin-top: 22px; }
+.shop-menu-tools .shop-menu-link, .shop-menu-tools button {
+  width: auto;
+  min-height: 44px;
+  border-bottom: none;
+  font-size: .9375rem;
+}
+.shop-menu-tools .shop-menu-link :is(img, svg) { display: none; }
+.shop-menu-tools :is(a, button):hover, .shop-terms a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.shop-shortcuts a:first-child { color: var(--color-primary-text); font-weight: 700; }
+.shop-preferences { color: var(--color-ink-muted); }
+.shop-search-start { display: grid; gap: 24px 5vw; margin-top: 24px; }
+.shop-terms { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px; }
+.shop-terms a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 14px;
+  color: var(--color-primary-text);
+  background: var(--color-surface);
+  font-size: .9375rem;
+  font-weight: 550;
+}
+.shop-search-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); column-gap: 14px; }
+.shop-search-links .shop-menu-link { gap: 8px; font-size: .9375rem; }
+.shop-search-links .shop-menu-link img { width: 42px; }
+.shop-search-links .store-icon { display: none; }
+.shop-results a { padding-inline: 5px; }
+@media (max-width: 860px) {
+  .shop-preferences { width: 100%; padding-top: 10px; border-top: 1px solid var(--color-border); justify-content: space-between; column-gap: 12px; }
+  .shop-columns .shop-menu-link { padding-block: 6px; }
+  .shop-columns .shop-menu-link img { width: 50px; height: 46px; }
+}
+@media (min-width: 861px) {
+  .shop-drawer { --drawer-pad: var(--g1-pad); width: 100%; height: fit-content; max-height: 100dvh; scroll-padding-top: 116px; }
+  .shop-drawer .shop-masthead-row {
+    display: grid;
+    padding-inline: var(--g1-pad);
+    background: var(--g1-ink);
+    color: var(--g1-pale);
+  }
+  .shop-drawer .shop-tools [aria-expanded=true] { color: var(--g1-gold); }
+  .shop-drawer .shop-switch, .shop-preferences .shop-language { display: none; }
+  .shop-drawer-heading { border: 0; padding-block: 22px 10px; }
+  .shop-drawer-heading h2 { font-size: clamp(1.875rem, 2.7vw, 3rem); }
+  .shop-drawer-heading h2:lang(ar) { font-size: clamp(2.125rem, 3vw, 3.25rem); }
+  .shop-drawer-body { padding-block: 8px 26px; }
+  .shop-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 28%)), 1fr)); }
+  .shop-columns h3 { border-bottom: 1px solid var(--color-border); padding-bottom: 12px; margin: 0; }
+  .shop-columns h3:lang(ar) { font-size: clamp(1.625rem, 2vw, 2.25rem); }
+  .shop-columns h3:lang(en) { font-size: clamp(1.375rem, 1.65vw, 2rem); }
+  .shop-columns .shop-menu-link { min-height: clamp(74px, 6.2vw, 102px); gap: clamp(10px, 1.3vw, 24px); font-size: clamp(1rem, 1.18vw, 1.25rem); }
+  .shop-columns .shop-menu-link img { width: clamp(52px, 4.2vw, 76px); height: clamp(52px, 4.2vw, 76px); }
+  .shop-search-body { max-width: 1200px; margin: auto; }
+  .shop-search-field input { font-size: 1.25rem; }
+  .shop-search-start:has(section + section) { grid-template-columns: 1fr 1.5fr; }
+  .shop-search-links { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 30px; }
+  .shop-search-links .store-icon { display: block; }
+}
+@media (max-height: 520px) {
+  .shop-drawer-heading { position: static; }
+}
+
+.g1-shop .g1-collection { padding-top: 0; }
+.shop-trail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: clamp(64px, 5.1vw, 82px);
+  font-size: .875rem;
+  line-height: 1.65;
+  color: var(--shop-muted);
+}
+.shop-trail :is(ol, li) { display: flex; align-items: center; gap: 0 14px; min-width: 0; }
+.shop-trail ol { flex-wrap: wrap; flex: 1; }
+.shop-trail li { max-width: 100%; }
+.shop-trail :is(button, a, [aria-current]) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+.shop-trail a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.shop-trail [aria-current] { color: var(--g1-ink); font-weight: 550; }
+.shop-trail button { justify-content: center; margin-inline-start: -10px; }
+.shop-trail .g1-icon { rotate: 180deg; }
+@media (max-width: 767px) {
+  .shop-trail { padding-block: 4px; font-size: .8125rem; min-height: 52px; }
+  .shop-trail ol, .shop-trail button { align-self: start; }
+  .shop-trail :is(ol, li) { column-gap: 6px; }
+  /* Keep the first two rows stable while we wait for the category chain. */
+  .g1-detail .shop-trail, .g1-collection[data-category] .shop-trail { min-height: 96px; }
+  .g1-collection-head .g1-browse { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .g1-collection-head select { justify-self: start; }
+  @container (width < 22rem) {
+    .shop-trail :is(ol, li) { column-gap: 4px; }
+    .g1-collection[data-category] .g1-collection-head h1 { font-size: 1.625rem; }
+    .g1-detail .shop-trail:lang(en) { min-height: 140px; }
+  }
+  @container (width < 16rem) {
+    .g1-collection-head .g1-browse { grid-template-columns: 1fr; justify-items: start; }
+    .g1-detail .shop-trail:lang(en), .g1-detail .shop-trail, .g1-collection[data-category] .shop-trail { min-height: 7.25rem; }
+    .g1-collection[data-category] .g1-collection-head h1 { min-height: 2lh; }
+  }
+}
