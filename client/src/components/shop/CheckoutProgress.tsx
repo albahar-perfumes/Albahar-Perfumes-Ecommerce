@@ -1,9 +1,26 @@
 import { useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useSettings } from '../../contexts/SettingsContext'
 import { ShopIcon } from './ShopIcon'
 import './checkout.css'
+
+// Keep a late announcement in the same row as the back link on both order pages.
+export function OrderNavigation({ cart = false }: { cart?: boolean }) {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const announcement = useSettings().settings?.announcement
+  const label = cart ? i18n.t('Continue Shopping') : i18n.t('Back to cart')
+  return <div className="order-navigation">
+    <Link className="g1-text-link" to={cart ? '/products' : '/cart'} aria-label={label}>
+      <ShopIcon name="arrow" /><span>{label}</span>
+    </Link>
+    {announcement?.enabled && (announcement.link
+      ? <a key={locale} className="order-announcement underline" href={announcement.link}>{announcement[locale]}</a>
+      : <p key={locale} tabIndex={0} className="order-announcement">{announcement[locale]}</p>)}
+  </div>
+}
 
 export function CheckoutProgress({ current }: { current: 'cart' | 'delivery' | 'payment' }) {
   const { i18n } = useLingui()

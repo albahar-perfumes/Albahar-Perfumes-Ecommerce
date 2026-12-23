@@ -14,7 +14,7 @@ import { productUrl, rememberShopLink, restoreShopFocus } from '../lib/shopNavig
 import { Quantity } from '../components/shop/Quantity'
 import { ShopIcon } from '../components/shop/ShopIcon'
 import { ShopPhoto } from '../components/shop/ShopPhoto'
-import { CheckoutProgress, DeliveryEstimate } from '../components/shop/CheckoutProgress'
+import { CheckoutProgress, DeliveryEstimate, OrderNavigation } from '../components/shop/CheckoutProgress'
 import '../components/shop/purchase.css'
 
 export function CartPage() {
@@ -32,6 +32,7 @@ export function CartPage() {
   }, 0) / 1000
   return <div className="g1-shop order-page">
     <Seo title={i18n.t('Cart')} description={i18n.t('Your shopping cart at {brand}', { brand: ALBAHAR_BRAND })} />
+    <OrderNavigation cart />
     <div className="order-head">
       <h1 className="g1-shop-title" ref={heading} tabIndex={-1}>{i18n.t('Your Cart')}</h1>
       {items.length > 0 && <CheckoutProgress current="cart" />}
@@ -76,11 +77,9 @@ export function CartPage() {
             </li>
           })}
         </ul>
-        <Link className="g1-text-link mt-3" to="/products">{i18n.t('Continue Shopping')} <ShopIcon name="arrow" /></Link>
       </div>
       <aside className="order-summary" aria-labelledby="summary-title">
         <h2 id="summary-title">{i18n.t('Order summary')}</h2>
-        <CartPriceNotice {...prices} />
         <div className="order-breakdown">
           {savings > 0 && <>
             <div><span>{i18n.t('Original total')}</span><bdi dir="ltr">{formatKWD(total + savings)}</bdi></div>
@@ -90,6 +89,7 @@ export function CartPage() {
           <div><span>{i18n.t('Delivery')}</span><span>{i18n.t('Calculated at checkout')}</span></div>
         </div>
         <DeliveryEstimate />
+        <CartPriceNotice {...prices} />
         <OrderAction total={total}>
           <Link className="g1-buy" to="/checkout" onClick={event => rememberShopLink(event, key, 'checkout')}
             ref={node => restoreShopFocus(node, key, 'checkout')}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></Link>

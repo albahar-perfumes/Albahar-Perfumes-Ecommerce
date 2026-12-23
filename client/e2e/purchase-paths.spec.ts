@@ -199,18 +199,31 @@ test('editing a discount code that brought the order to the cash limit requires 
   await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
 })
 
-test('returning to checkout with the same cart waits for the pending cash order', async ({ page }) => {
+for (const outcome of ['confirmed', 'price changed'] as const) test(`returning to a pending cash order: ${outcome}`, async ({ page }) => {
   await savedAddress(page)
+  let price = 12.345
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price, list_price: null }] } } }))
   const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
   await page.goto('/checkout')
+  await page.getByText('Discount code', { exact: true }).click()
+  await page.getByPlaceholder('Discount code').fill('TEN')
+  await page.getByRole('button', { name: 'Apply' }).click()
   await page.getByRole('radio', { name: 'Cash on delivery' }).check()
-  await page.getByRole('button', { name: /Place order/ }).click()
+  await page.getByRole('button', { name: /Place order 14\.110/ }).click()
   const request = await pending
+  await expect(page.getByRole('button', { name: /Processing.*14\.110/ })).toBeDisabled()
   await page.getByRole('link', { name: 'Edit cart' }).click()
   await page.getByRole('link', { name: 'Checkout' }).click()
   await expect(page.locator('main [aria-current=step]')).toHaveText('Payment')
-  await expect(page.getByRole('button', { name: /Processing/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Processing.*14\.110/ })).toBeDisabled()
+  if (outcome === 'price changed') {
+    price = 14
+    await request.fulfill({ status: 400, json: { ok: false, error: 'CHECKOUT_TOTAL_CHANGED' } })
+    await expect(page.getByRole('alert')).toContainText('The total changed')
+    await expect(page.getByRole('button', { name: /17\.000 KWD/ })).toBeEnabled()
+    return
+  }
   await request.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
   await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
   await expect(page.getByText(/#731/)).toBeVisible()

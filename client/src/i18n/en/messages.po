@@ -830,6 +830,11 @@ msgid "Checkout progress"
 msgstr "Checkout progress"
 
 #. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
+msgid "Back to cart"
+msgstr "Back to cart"
+
+#. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
 msgid "Your cart is empty"
 msgstr "Your cart is empty"
