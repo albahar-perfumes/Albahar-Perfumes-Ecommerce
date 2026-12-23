@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { useSettings } from '../contexts/SettingsContext'
@@ -128,7 +128,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
     // Some browsers restore the old scroll position after pageshow. Keep the
     // heading visible through restoration, then yield to the shopper's first input.
     const reveal = () => {
-      if (document.activeElement === target) target.scrollIntoView({ block: 'center', behavior: 'instant' })
+      if (document.activeElement !== target) return
+      const { top, bottom } = target.getBoundingClientRect()
+      if (top < 6 || bottom > window.innerHeight - 6) target.scrollIntoView({ block: 'center', behavior: 'instant' })
     }
     const ac = new AbortController()
     const stop = () => ac.abort()
@@ -136,7 +138,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       window.addEventListener(event, stop, { signal: ac.signal, passive: true })
     }
     target.addEventListener('blur', stop, { signal: ac.signal })
-    window.addEventListener('scroll', reveal, { signal: ac.signal, once: true })
+    window.addEventListener('scroll', reveal, { signal: ac.signal })
     reveal()
     return stop
   }, [recover])
@@ -456,7 +458,15 @@ function Checkout({ selection }: { selection: Selection | null }) {
     } finally { setChecking(false) }
   }
 
-  if (!submission && (recover || items.length === 0)) {
+  const emptySelection = !!selection && !submission && !recover && !items.length
+  const loadingSelection = emptySelection && prices.pending && !prices.failed && !stockRefusal.test(payError)
+  useLayoutEffect(() => {
+    // A failed lookup replaces the entire form. The restored total may now be in the footer.
+    if (emptySelection && !loadingSelection && document.activeElement === document.body && window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+  }, [emptySelection, loadingSelection])
+  if (!submission && !loadingSelection && (recover || items.length === 0)) {
     if (selection) return <div ref={checkoutRef} className="g1-shop order-page" data-recovery={recover || undefined} aria-busy={prices.pending && !prices.failed}>
       <Seo title={i18n.t('Checkout')} />
       <OrderNavigation product={product} />
@@ -479,14 +489,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       </section> : stockRefusal.test(payError) ? <>
         <p role="alert" tabIndex={-1} ref={alert}>{i18n.t('This selection is unavailable.')}</p>
         {prices.failed && <CartPriceNotice {...prices} />}
-      </> : prices.failed ? <CartPriceNotice {...prices} /> : prices.pending
-        ? <div role="status" aria-label={i18n.t('Loading...')} className="order-layout">
-          <div className="grid gap-6" aria-hidden="true">
-            <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-12" />
-            <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-24" />
-          </div>
-          <div className="order-summary min-h-72" aria-hidden="true" />
-        </div>
+      </> : prices.failed ? <CartPriceNotice {...prices} />
         : <p role="alert" tabIndex={-1} ref={alert}>{i18n.t('This selection is unavailable.')}</p>}
     </div>
     return (
@@ -522,7 +525,16 @@ function Checkout({ selection }: { selection: Selection | null }) {
           <button type="button" disabled className="g1-buy" aria-label={`${i18n.t('Processing...')} ${formatKWD(submission.total)}`}>{i18n.t('Processing...')}</button>
         </div>
       </div>}
-      <div className="order-layout" inert={!!submission} aria-hidden={!!submission}>
+      {/* A restored scroll position may be near the total. Reserve the actual form
+          (including the guest fields and translated labels) while the size loads. */}
+      {loadingSelection && <div role="status" aria-label={i18n.t('Loading...')} className="order-layout order-processing">
+        <div className="grid gap-6" aria-hidden="true">
+          <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-12" />
+          <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-24" />
+        </div>
+        <div className="order-summary min-h-72" aria-hidden="true" />
+      </div>}
+      <div className="order-layout" inert={!!submission || loadingSelection} aria-hidden={!!submission || loadingSelection}>
         <div className="order-form">
           <DeliveryEstimate />
           <div className="order-heading">
@@ -615,6 +627,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
               {edit}
             </div>
             <ul className="order-lines">
+              {loadingSelection && <li className="order-line-placeholder" />}
               {items.map(item => {
                 const { product, variant, quantity } = item
                 const size = variant ? (locale === 'ar' ? variant.name_ar : variant.name_en) : product.volume

@@ -211,6 +211,7 @@ test('Buy Now leaves a matching cart alone through Back and a pending cash order
 })
 
 test('Buy Now sends no cash order if it cannot save the recovery ID, even after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
   await savedAddress(page)
   await page.addInitScript(() => {
     const save = Storage.prototype.setItem
@@ -227,7 +228,17 @@ test('Buy Now sends no cash order if it cannot save the recovery ID, even after 
   const cart = await buyNowProduct(page)
   await page.getByRole('link', { name: /Buy Now/ }).click()
   for (let i = 0; i < 2; i++) {
-    if (i) await page.reload()
+    if (i) {
+      const held = Promise.withResolvers<void>()
+      await page.route('**/api/products/1/variants', async route => { await held.promise; await route.fallback() })
+      await page.reload()
+      try {
+        await expect(page.getByRole('status', { name: 'Loading...' })).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        await expect(page.getByRole('radio', { name: 'Pay online' })).toHaveCount(0)
+        await expect(page.getByRole('contentinfo')).not.toBeInViewport()
+      } finally { held.resolve() }
+    }
     await page.getByRole('radio', { name: 'Cash on delivery' }).check()
     await page.getByRole('button', { name: /Place order/ }).click()
     await expect(page.getByRole('alert')).toContainText('browser storage')
