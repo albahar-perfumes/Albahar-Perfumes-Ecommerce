@@ -24,6 +24,9 @@
 .order-layout.order-processing + .order-layout[inert] { visibility: hidden; }
 .order-page .order-layout { transition: none; }
 .order-processing { position: absolute; inset-inline: 0; }
+/* Keep the status in view after scroll restoration without adding a row to the form. */
+.order-loading { position: sticky; top: 30svh; z-index: 10; width: fit-content; margin: 0 auto -1lh; background: var(--color-bg); color: var(--color-ink-muted); font-size: .8125rem; line-height: 1.4; pointer-events: none; overflow-anchor: none; }
+.order-loading + .order-processing { padding-top: 2rem; }
 .order-page :is(button, a, input, textarea, summary, [tabindex]) { scroll-margin-block: 16px 88px; }
 .order-page [role=alert] { color: var(--color-primary-text); font-weight: 600; }
 /* Two lines keep delayed settings and language changes from moving the form. */
@@ -101,6 +104,9 @@
   .order-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .order-head { grid-template-columns: minmax(0, 1fr); }
   .order-address { margin-top: 16px; padding-top: 12px; }
+  /* Saved addresses and the delivery fee arrive after the page. Keep their space so the footer stays put. */
+  .order-layout[data-account] .order-address > :is(.order-addresses, p) { min-height: max(112px, 7rem); }
+  .order-layout[data-account] .order-breakdown { min-height: calc(2lh + 9px); }
   .order-summary { padding: 16px; }
   .order-page .g1-cart-items { --cart-thumb: clamp(68px, 22vw, 116px); }
   .order-page .g1-cart-item { min-height: calc(var(--cart-thumb) + 29px); gap: 6px 10px; padding-block: 14px; }
@@ -114,6 +120,10 @@
   .order-lines .order-line-placeholder { min-height: calc(35px + max(50px, 3.25rem) + 3rem); }
   .order-lines .g1-price { grid-column: 2; justify-self: start; }
   .order-lines .g1-price > span { align-items: start; }
+}
+@media (max-width: 660px) {
+  /* A restored checkout can start halfway through the address. Avoid rewrapping its mixed script on font swap. */
+  main:has(.order-form) + .store-footer .shop-visit address:lang(ar) { font-family: sans-serif; }
 }
 @media (width < 48rem) {
   @container (width < 30rem) {
@@ -148,6 +158,7 @@
     .order-payment #cash-info { min-height: calc(6lh + 4px); }
     #cash-info p:first-child { min-height: 2lh; }
     .order-breakdown > div { min-height: 2lh; }
+    .order-layout[data-account] .order-breakdown { min-height: calc(4lh + 9px); }
   }
 }
 .order-page .order-pending { scroll-margin-block: 0 64px; gap: 8px; padding-top: 8px; }

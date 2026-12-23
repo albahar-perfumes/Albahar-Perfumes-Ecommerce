@@ -4,7 +4,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.context().route(url => url.protocol.startsWith('http') && url.origin !== baseURL, route => route.abort())
   await page.context().route('**/imgs/**', route => route.fulfill({ status: 204 }))
   await page.addInitScript(() => {
-    localStorage.setItem('locale', JSON.stringify('en'))
+    if (!localStorage.getItem('locale')) localStorage.setItem('locale', JSON.stringify('en'))
     if (!localStorage.getItem('cart')) localStorage.setItem('cart', JSON.stringify([{ product: { id: 1, name_en: 'Test Oud', name_ar: 'دهن العود الفاخر', price: 12.345, images: '[]' }, quantity: 1 }]))
   })
   await page.context().route(url => url.pathname.startsWith('/api/'), async route => {
@@ -229,15 +229,23 @@ test('Buy Now sends no cash order if it cannot save the recovery ID, even after 
   await page.getByRole('link', { name: /Buy Now/ }).click()
   for (let i = 0; i < 2; i++) {
     if (i) {
+      // Compare document positions: keyboard spacing and the cookie strip affect scroll restoration.
+      const footerTop = () => page.getByRole('contentinfo').evaluate(el => el.getBoundingClientRect().top + scrollY)
+      const initialTop = await footerTop()
+      const alertHeight = await page.getByRole('alert').evaluate(el => el.getBoundingClientRect().height)
       const held = Promise.withResolvers<void>()
       await page.route('**/api/products/1/variants', async route => { await held.promise; await route.fallback() })
       await page.reload()
+      let loadingTop: number
       try {
-        await expect(page.getByRole('status', { name: 'Loading...' })).toBeVisible()
+        await expect(page.getByRole('status').getByText('Loading...', { exact: true })).toBeInViewport({ ratio: 1 })
         await page.evaluate(() => document.fonts.ready)
         await expect(page.getByRole('radio', { name: 'Pay online' })).toHaveCount(0)
-        await expect(page.getByRole('contentinfo')).not.toBeInViewport()
+        loadingTop = await footerTop()
+        expect(Math.abs(loadingTop - (initialTop - alertHeight))).toBeLessThan(32)
       } finally { held.resolve() }
+      await expect(page.getByRole('button', { name: /Pay 33\.000/ })).toBeEnabled()
+      expect(Math.abs(await footerTop() - loadingTop)).toBeLessThan(32)
     }
     await page.getByRole('radio', { name: 'Cash on delivery' }).check()
     await page.getByRole('button', { name: /Place order/ }).click()
@@ -248,6 +256,55 @@ test('Buy Now sends no cash order if it cannot save the recovery ID, even after 
   await page.getByRole('button', { name: /Pay 33\.000/ }).click()
   await expect.poll(() => methods).toEqual(['online'])
   expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
+test('Buy Now keeps the loading status in view when Arabic checkout reloads near the footer', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  await page.getByRole('button', { name: 'Reject', exact: true }).click()
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  const pay = page.getByRole('button', { name: /^دفع 33\.000/ })
+  await expect(pay).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready)
+  const footer = page.getByRole('contentinfo')
+  await footer.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 210))
+  await expect(footer).toBeInViewport()
+
+  const address = Promise.withResolvers<void>()
+  const size = Promise.withResolvers<void>()
+  const fonts = Promise.withResolvers<void>()
+  await page.route('**/*.woff2', async route => { await fonts.promise; await route.fallback() })
+  await page.route('**/api/addresses', async route => { await address.promise; await route.fallback() })
+  await page.route('**/api/products/1/variants', async route => { await size.promise; await route.fallback() })
+  const loading = page.getByRole('status').getByText(/التحميل/)
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(loading).toBeVisible()
+    // Some engines restore scroll only after the web fonts finish loading.
+    if (browserName === 'chromium') await expect(footer).toBeInViewport()
+    fonts.resolve()
+    await page.evaluate(() => document.fonts.ready)
+    const quote = page.waitForResponse('**/api/delivery/estimate')
+    address.resolve()
+    await quote
+    await expect(loading).toBeInViewport({ ratio: 1 })
+  } finally { fonts.resolve(); address.resolve(); size.resolve() }
+  await expect(pay).toBeEnabled()
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+  if (browserName === 'chromium') {
+    // Include changes before the price response, while the saved address loads.
+    const shifts = await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const observer = new PerformanceObserver(() => {})
+      observer.observe({ type: 'layout-shift', buffered: true })
+      const entries = observer.takeRecords() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]
+      observer.disconnect()
+      return entries.reduce((total, e) => total + (e.hadRecentInput ? 0 : e.value), 0)
+    })
+    expect(shifts).toBeLessThan(0.1)
+  }
 })
 
 test('Buy Now checks a cash attempt in a second open tab before allowing either payment method', async ({ page, context }) => {

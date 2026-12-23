@@ -525,16 +525,18 @@ function Checkout({ selection }: { selection: Selection | null }) {
           <button type="button" disabled className="g1-buy" aria-label={`${i18n.t('Processing...')} ${formatKWD(submission.total)}`}>{i18n.t('Processing...')}</button>
         </div>
       </div>}
-      {/* A restored scroll position may be near the total. Reserve the actual form
-          (including the guest fields and translated labels) while the size loads. */}
-      {loadingSelection && <div role="status" aria-label={i18n.t('Loading...')} className="order-layout order-processing">
-        <div className="grid gap-6" aria-hidden="true">
-          <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-12" />
-          <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-24" />
+      {/* Reserve the actual form, including guest fields and translated labels, while the size loads. */}
+      {loadingSelection && <>
+        <div role="status" className="order-loading" aria-label={i18n.t('Loading...')}><span>{i18n.t('Loading...')}</span></div>
+        <div className="order-layout order-processing" aria-hidden="true">
+          <div className="grid gap-6">
+            <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-12" />
+            <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-24" />
+          </div>
+          <div className="order-summary min-h-72" />
         </div>
-        <div className="order-summary min-h-72" aria-hidden="true" />
-      </div>}
-      <div className="order-layout" inert={!!submission || loadingSelection} aria-hidden={!!submission || loadingSelection}>
+      </>}
+      <div className="order-layout" data-account={!!user || undefined} inert={!!submission || loadingSelection} aria-hidden={!!submission || loadingSelection}>
         <div className="order-form">
           <DeliveryEstimate />
           <div className="order-heading">
