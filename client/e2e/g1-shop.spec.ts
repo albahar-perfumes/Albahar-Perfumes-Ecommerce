@@ -552,16 +552,22 @@ test('a late category keeps the gallery in place on a narrow screen', async ({ p
 
 test('a long category path arriving after the products keeps mobile layout shift below 0.1', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Requires layout-shift performance entries')
+  const names = ['المسك الأبيض وخشب الصندل', 'زيوت المسك الفاخرة', 'الأدهان العطرية']
   const categories = ['White musk and sandalwood', 'Traditional musk oils', 'Perfume oils'].map((name_en, i) => ({
-    id: i + 1, parent_id: i === 2 ? null : i + 2, slug: `oil-${i}`, name_en, name_ar: 'المسك',
+    id: i + 1, parent_id: i === 2 ? null : i + 2, slug: `oil-${i}`, name_en, name_ar: names[i],
   }))
   await page.setViewportSize({ width: 320, height: 568 })
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '150%' }))
   let gate = Promise.withResolvers<void>()
   await page.route('**/api/categories', async route => { await gate.promise; await route.fulfill({ json: { ok: true, data: categories } }) })
-  const trail = page.getByRole('navigation', { name: 'Breadcrumb' })
-  for (const step of ['product', 'listing', 'card']) {
+  const trail = page.getByRole('navigation', { name: /Breadcrumb|مسار التصفح/ })
+  for (const step of ['product', 'listing', 'card', 'arabic']) {
     gate = Promise.withResolvers<void>()
+    if (step === 'arabic') {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 8,
+        data: Array.from({ length: 8 }, (_, i) => ({ ...musk, id: i + 1, slug: `musk-${i}` })) } }))
+    }
     if (step === 'card') {
       await page.getByRole('article').first().getByRole('link').first().press('Enter')
       await expect(trail.getByRole('button', { name: 'Back' })).toBeVisible()
@@ -569,15 +575,24 @@ test('a long category path arriving after the products keeps mobile layout shift
     } else {
       await page.goto(step === 'product' ? '/products/rosewood' : '/products?category_slug=oil-0&q=rose&in_stock=1')
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      if (step === 'arabic') {
+        await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).click()
+        // Match a phone's full-width viewport even on hosts with a scrollbar gutter.
+        await page.addStyleTag({ content: 'html { scrollbar-gutter: auto; }' })
+        await expect(page.getByRole('article')).toHaveCount(8)
+      }
     }
     const shifts = await page.evaluateHandle(async () => {
       await document.fonts.ready
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const values: number[] = []
       new PerformanceObserver(list => list.getEntries().forEach(e => { if ('value' in e) values.push(Number(e.value)) })).observe({ type: 'layout-shift' })
       return values
     })
+    const before = await trail.boundingBox()
     gate.resolve()
-    await expect(trail.getByText('White musk and sandalwood', { exact: true })).toBeVisible()
+    await expect(trail.getByText(step === 'arabic' ? names[0] : 'White musk and sandalwood', { exact: true })).toBeVisible()
+    if (step === 'arabic') expect((await trail.boundingBox())?.height).toBe(before?.height)
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     expect(await shifts.evaluate(values => values.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.1)
   }

@@ -173,6 +173,8 @@ html:has(.shop-drawer[open]) { overflow: hidden; }
   max-height: min(320px, 50dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Keep the search field above the list and the floating shop controls below it. */
+  scroll-margin-block: 56px 68px;
 }
 .shop-dropdown .shop-search-status { margin: 12px; }
 .shop-dropdown a { flex-wrap: wrap; gap: 4px 10px; padding: 12px; }

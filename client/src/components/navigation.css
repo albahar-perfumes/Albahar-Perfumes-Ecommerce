@@ -114,6 +114,10 @@
     .shop-trail :is(ol, li) { column-gap: 4px; }
     .g1-collection[data-category] .g1-collection-head h1 { font-size: 1.625rem; }
   }
+  @container (16rem <= width < 17rem) {
+    /* A narrow listing can wrap each of its two breadcrumb rows onto three lines. */
+    .g1-collection[data-category] .shop-trail { min-height: calc(6lh + 8px); }
+  }
   @container (width < 16rem) {
     .g1-collection-head .g1-browse { grid-template-columns: 1fr; justify-items: start; }
     /* At enlarged text sizes the path needs five touch rows, or seven lines of text. */

@@ -67,6 +67,8 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
         const option = next === -1 && inline ? input : list.current?.children[next]
         const scroller = inline ? list.current?.closest('dialog') : popup
         if (!option || !scroller) return
+        // The listing popup can extend below the viewport even when the input is visible.
+        popup?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
         const bounds = scroller.getBoundingClientRect()
         const rect = option.getBoundingClientRect()
         const top = bounds.top + (inline ? parseFloat(getComputedStyle(scroller).scrollPaddingTop) : 0)
