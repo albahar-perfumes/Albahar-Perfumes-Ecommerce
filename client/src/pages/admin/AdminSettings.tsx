@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
@@ -14,7 +14,16 @@ export default function AdminSettings() {
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [searches, setSearches] = useState<StoreSettings['popularSearches']>()
   const addTerm = useRef<HTMLButtonElement>(null)
+  const focusAddTerm = useRef(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
+
+  // Removing term 12 enables Add. Focus it before the next keyboard action.
+  useLayoutEffect(() => {
+    if (!focusAddTerm.current) return
+    focusAddTerm.current = false
+    addTerm.current?.focus()
+  }, [searches])
+
   if (!settings) return failed ? <Button onClick={reload}>{i18n.t('Retry')}</Button> : (
     <div className="space-y-4" role="status" aria-label={i18n.t('Loading...')}>
       <div className="w-48 h-9 rounded-sm bg-surface" />
@@ -93,8 +102,8 @@ export default function AdminSettings() {
               </label>)}
               <Button type="button" variant="ghost" className="size-11 col-start-2 row-start-1 row-span-2 self-center sm:col-auto sm:row-auto sm:self-end"
                 aria-label={i18n.t('Remove term {number}', { number: i + 1 })} onClick={() => {
+                  focusAddTerm.current = i === terms.length - 1
                   editTerms(terms.filter((_, j) => j !== i))
-                  if (i === terms.length - 1) requestAnimationFrame(() => addTerm.current?.focus())
                 }}>
                 <ShopIcon name="remove" />
               </Button>
