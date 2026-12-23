@@ -75,6 +75,9 @@ html:lang(ar) .home-opening [lang=en], html:lang(en) .home-opening [lang=ar] { d
   background: linear-gradient(var(--home-side), rgb(27 5 0 / var(--home-tint)), transparent);
 }
 .home-scent { display: none; }
+@media (min-width: 661px) {
+  .home-hero[data-house=false] .home-scent { display: block; max-width: 48ch; line-height: 1.4; }
+}
 .home-action, .home-primary, .home-offer { display: flex; align-items: center; justify-content: center; }
 .home-offer { gap: 16px; line-height: 1.45; font-size: 17px; font-variant-numeric: tabular-nums; }
 .home-offer > bdi { overflow-wrap: anywhere; }

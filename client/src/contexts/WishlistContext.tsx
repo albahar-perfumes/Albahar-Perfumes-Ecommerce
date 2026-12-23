@@ -14,6 +14,13 @@ interface Wishlist {
 const WishlistContext = createContext<Wishlist | null>(null)
 const empty: number[] = []
 
+// Render G1's product cards in the read-only staff preview without syncing a guest list.
+export function PreviewWishlist({ children }: { children: ReactNode }) {
+  return <WishlistContext.Provider value={{ ids: empty, loading: true, error: false, toggle() {}, retry() {} }}>
+    {children}
+  </WishlistContext.Provider>
+}
+
 async function syncWishlist(token: string, signal: AbortSignal) {
   const headers = { Authorization: `Bearer ${token}` }
   // Another tab can finish a merge before its storage change reaches this tab.

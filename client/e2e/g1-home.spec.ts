@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { houseFilm, houseHero, type HomeHero } from '../../server/lib/homepage'
+import { houseFilm, houseHero, originalSections, type HomeHero } from '../../server/lib/homepage'
 
 const categorySlugs = ['perfumes', 'oud-oils', 'incense', 'musk-oils', 'flower-oils']
 const categories = categorySlugs.map((slug, i) => ({ id: i + 1, slug, name_en: slug, name_ar: slug }))
@@ -23,7 +23,7 @@ async function storefront(page: Page, baseURL: string | undefined, campaign: Hom
     if (!url.pathname.startsWith('/api/')) return route.continue()
     let data: unknown = []
     if (url.pathname === '/api/settings') data = { homepageVideoEnabled: enabled, announcement: { enabled: false }, returnDays: 15 }
-    if (url.pathname === '/api/homepage') data = campaign
+    if (url.pathname === '/api/homepage') data = originalSections(campaign ?? houseHero)
     if (url.pathname === '/api/categories') data = categories
     if (url.pathname === '/api/products/featured') data = products.slice(0, 4)
     if (url.pathname === '/api/products') {
@@ -35,6 +35,26 @@ async function storefront(page: Page, baseURL: string | undefined, campaign: Hom
     return route.fulfill({ json: { ok: true, data, total: Array.isArray(data) ? data.length : 0 } })
   })
 }
+
+test('reordered FAQs keep their own controls, visible keyboard focus and hidden answers above the catalogue', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  const faq = originalSections()[1]
+  await page.route('**/api/homepage', route => route.fulfill({ json: { ok: true, data: [faq, faq, ...originalSections().slice(0, 1)] } }))
+  await page.goto('/?lang=en')
+  const questions = page.getByRole('button', { name: 'Do you deliver within Kuwait?' })
+  await expect(questions).toHaveCount(2)
+  const first = questions.first(), last = questions.last()
+  expect(await first.getAttribute('aria-controls')).not.toBe(await last.getAttribute('aria-controls'))
+  await expect(page.getByRole('region', { name: 'Do you deliver within Kuwait?' })).toHaveCount(0)
+  await first.press('Enter')
+  await expect(page.getByRole('region', { name: 'Do you deliver within Kuwait?' })).toHaveCount(1)
+  await expect(last).toHaveAttribute('aria-expanded', 'false')
+  await expect(first).toBeFocused()
+  await expect(first).toHaveCSS('outline-style', 'solid')
+  await first.press('Space')
+  await expect(page.getByRole('region', { name: 'Do you deliver within Kuwait?' })).toHaveCount(0)
+  expect(await page.locator('.shop-masthead').evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual((await page.getByRole('heading', {name:'FAQ'}).first().boundingBox())!.y)
+})
 
 test('Gifts never opens a different department while the current set loads', async ({ page, baseURL }) => {
   await storefront(page, baseURL)

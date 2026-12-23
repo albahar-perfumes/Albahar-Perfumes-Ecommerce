@@ -30,12 +30,12 @@ async function resolveTarget(type: HeroDestination['type'], id: number, signal: 
   return { path: `/products/${encodeURIComponent(product.slug)}`, product }
 }
 
-function HeroAction({ destination, locale, cta, original, initialTarget }: Pick<HeroProps, 'locale' | 'initialTarget'> & {
-  destination: HeroDestination; cta: string; original: boolean
+export function HeroAction({ destination, locale, cta, original, initialTarget, text, banner }: Pick<HeroProps, 'locale' | 'initialTarget'> & {
+  destination: HeroDestination; cta: string; original?: boolean; text?: string; banner?: boolean
 }) {
   const { i18n } = useLingui()
   const [target, setTarget] = useState(initialTarget)
-  const [restoreFocus] = useState(() => document.activeElement?.id === 'opening-link')
+  const [restoreFocus] = useState(() => initialTarget !== undefined && document.activeElement?.id === 'opening-link')
   const link = useRef<HTMLAnchorElement>(null)
   useLayoutEffect(() => {
     if (restoreFocus) link.current?.focus({ preventScroll: true })
@@ -53,9 +53,9 @@ function HeroAction({ destination, locale, cta, original, initialTarget }: Pick<
 
   const showScent = original && type === 'house' && target !== null
   return <>
-    {showScent && <p className="home-scent">{i18n.t('Warm saffron and white musk')}</p>}
+    {(text || showScent) && <p className="home-scent">{text ?? i18n.t('Warm saffron and white musk')}</p>}
     <div className="home-action" aria-busy={target === undefined}>
-      {target?.product && <HomeOffer product={target.product} locale={locale} />}
+      {!banner && target?.product && <HomeOffer product={target.product} locale={locale} />}
       {target !== undefined && <Link ref={link} to={target?.path ?? '/products'} className="home-primary">
         <span>{target ? cta : i18n.t('Browse products')}</span><HomeArrow />
       </Link>}
@@ -113,13 +113,14 @@ function Campaign({ hero, locale, preview, initialTarget, playbackRef, onPlaybac
       <div className="home-scene">
         <picture>
           <source media="(max-width: 660px)" srcSet={(campaign.mobile ?? campaign.desk).poster?.url ?? '/g1/portrait.webp'} />
-          <img src={campaign.desk.poster?.url ?? '/g1/horizon.webp'} width="4400" height="1000" alt={alt}
+          <img src={campaign.desk.poster?.url ?? '/g1/horizon.webp'} width={campaign.desk.poster?.width ?? 4400}
+            height={campaign.desk.poster?.height ?? 1000} alt={phone ? campaign.mobile?.alt?.[locale] ?? alt : alt}
             fetchPriority="high" loading="eager" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = false }} />
         </picture>
       </div>
       <div className="home-caption">
         <HeroTitle title={title} standard={standard} />
-        <HeroAction key={`${destination.type}:${'id' in destination ? destination.id : ''}`} destination={destination} locale={locale} cta={cta} original={house} initialTarget={initialTarget} />
+        <HeroAction key={`${destination.type}:${'id' in destination ? destination.id : ''}`} destination={destination} locale={locale} cta={cta} text={campaign.text?.[locale]} original={house} initialTarget={initialTarget} />
       </div>
       {canPlay && phone !== undefined && crop.video && <HomeFilm key={`${phone}:${crop.video}:${poster}`}
         source={crop.video} manualOnly={phone || !!preview} stoppedRef={stoppedRef}

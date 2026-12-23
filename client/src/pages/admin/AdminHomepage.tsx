@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useBlocker, useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../../contexts/AuthContext'
@@ -8,64 +8,60 @@ import { LocaleToggle } from '../../components/LocaleToggle'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import {
-  createHomepagePreview, getHomepageEditor, houseHero, updateHomepage, uploadHomepageMedia,
-  type HomeHero, type HomepageEditor,
+  createHomepagePreview, getHomepageEditor, originalSections, sectionLimit, updateHomepage, uploadHomepageMedia,
+  type HomeHero, type HomepageEditor, type HomeSection,
 } from '../../lib/api/homepage'
-import { CampaignMedia, type FileKind, type Language, type Slot } from './homepage/CampaignMedia'
+import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
+import { missingField, newSection } from './homepage/sections'
+import { Icon } from './menu/MenuParts'
 import { CampaignCopy } from './homepage/CampaignCopy'
 import { HeroPreview, StaffPreview } from './homepage/HeroPreview'
 import './homepage/editor.css'
+import './homepage/sections.css'
 
 export default function AdminHomepage() {
-  const { locale } = useLocale()
   const { i18n } = useLingui()
-  const [language, setLanguage] = useState<Language>(locale)
   const token = new URLSearchParams(useLocation().hash.slice(1)).get('preview')
   return <div className="he-page">
     <title>{token ? i18n.t('Draft preview') : i18n.t('Homepage editor')}</title>
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <div className="he-editor">
       <header className="he-bar">
-        <h1><img src="/g1/crest.png" width="30" height="40" alt="" />{token ? i18n.t('Draft preview') : i18n.t('Homepage editor')}</h1>
+        <div className="he-brand"><img src="/g1/crest.png" width="30" height="40" alt="" />{token !== null ? i18n.t('Draft preview') : i18n.t('Al Bahar Perfumes')}</div>
         <a href="/admin" className="he-back" aria-label={i18n.t('Back to admin')}>
           <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
             <path d="M20 12H4m7-7-7 7 7 7" />
           </svg>
           <span>{i18n.t('Back to admin')}</span>
         </a>
-        <LocaleToggle onSwitch={setLanguage} />
-        <a href="/" target="_blank" rel="noopener noreferrer">{i18n.t('Open shop')}</a>
+        <LocaleToggle />
       </header>
-      {token === null && <LoadEditor language={language} setLanguage={setLanguage} />}
+      {token === null && <LoadEditor />}
     </div>
-    {token !== null && <StaffPreview key={token} token={token} language={locale} />}
+    {token !== null && <StaffPreview key={token} token={token} />}
   </div>
 }
 
-type CaptionLanguage = { language: Language; setLanguage: (language: Language) => void }
-
-function LoadEditor(props: CaptionLanguage) {
+function LoadEditor() {
   const { data, error, loading, reload } = useAdminFetch(getHomepageEditor)
   if (loading) return <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
   if (!data || error) return <div className="p-6">
     <p role="alert">{i18n.t('Could not open the homepage editor. Check your access and try again.')}</p>
     <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button>
   </div>
-  return <Editor initial={data} reload={reload} {...props} />
+  return <Editor initial={data} reload={reload} />
 }
 
 function messages() {
   return {
     published: i18n.t('Showing the published homepage.'), loaded: i18n.t('Saved draft reopened. The shop is unchanged.'),
-    changed: i18n.t('Unsaved changes. Only you can see this preview.'), saved: i18n.t('Draft saved.'),
+    changed: i18n.t('Unsaved changes'), saved: i18n.t('Draft saved.'),
     live: i18n.t('Homepage published in both languages.'), restored: i18n.t('Previous version restored as a draft. Publish to update the shop.'),
     discarded: i18n.t('Draft discarded. Showing the published version.'), saving: i18n.t('Saving...'), checking: i18n.t('Checking the file...'),
     conflict: i18n.t('Another editor saved changes. Reload to open the latest version.'),
     invalid: i18n.t('Check the captions, media and destination before saving.'),
     failed: i18n.t('Could not confirm the change. Check your connection and reload.'),
-    required: i18n.t('Complete the title, button and image description in both languages.'),
-    film: i18n.t('Choose a video for the main campaign or switch to Photo.'),
-    newPhoto: i18n.t('Check both captions and the link. Add image descriptions before publishing.'),
+    required: i18n.t('Complete the marked field.'), visible: i18n.t('Add or show at least one section.'),
     imageError: i18n.t('Choose a JPG, PNG or WebP image at least 240 px on each side, up to 32 megapixels.'),
     videoError: i18n.t('Choose an MP4 or WebM video between 1 and 60 seconds, up to 4K.'),
     empty: i18n.t('This file is empty. Choose another file.'),
@@ -78,16 +74,23 @@ function messages() {
 
 type Status = keyof ReturnType<typeof messages>
 type Action = 'draft' | 'publish' | 'restore' | 'discard'
-type Confirmation = { action: 'publish' | 'discard' | 'replace' | 'reload'; accept: () => void }
+type Confirmation = { action: 'publish' | 'discard' | 'replace' | 'reload' | 'remove' | 'overwrite' | 'leave'; accept: () => void }
 
-function Editor({ initial, reload, language, setLanguage }: CaptionLanguage & { initial: HomepageEditor; reload: () => void }) {
+const defaults = originalSections()
+function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => void }) {
   useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
   const [page, setPage] = useState(initial)
-  const [hero, setHero] = useState(initial.draft ?? initial.published ?? houseHero)
+  const [sections, setSections] = useState(initial.draft ?? initial.published ?? defaults)
+  const [index, setIndex] = useState(0)
+  const current = sections[index]
+  const [details, setDetails] = useState(false)
+  const [media, setMedia] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [preview, setPreview] = useState(false)
   const [screen, setScreen] = useState<Slot>(() => window.matchMedia('(max-width:810px)').matches ? 'mobile' : 'desk')
-  const [slot, setSlot] = useState<Slot>(hero.mobile ? screen : 'desk')
+  const [slot, setSlot] = useState<Slot>('desk')
   const [busy, setBusy] = useState(false)
   const [live, setLive] = useState(false)
   const [link, setLink] = useState('')
@@ -99,40 +102,53 @@ function Editor({ initial, reload, language, setLanguage }: CaptionLanguage & { 
   const returnFocus = useRef<Element | null>(null)
   const feedback = useRef<HTMLDivElement>(null)
   const save = useRef<HTMLButtonElement>(null)
-  const dirty = hero !== (page.draft ?? page.published ?? houseHero)
+  const dirty = sections !== (page.draft ?? page.published ?? defaults)
+  const blocker = useBlocker(dirty || busy)
   const compare = dirty || !!page.draft
   const publishedBy = page.publishedBy
-  const otherAuthor = page.updated && page.updated.id !== user?.id ? page.updated : null
+  const otherAuthor = page.draft && page.updated && page.updated.id !== user?.id ? page.updated : null
 
   useEffect(() => {
     function keys(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        if (!dialog.current?.open) save.current?.click()
+        if (!dialog.current?.open && !preview) save.current?.click()
       }
     }
     function leave(event: BeforeUnloadEvent) { event.preventDefault() }
     document.addEventListener('keydown', keys)
     if (dirty) window.addEventListener('beforeunload', leave)
     return () => { document.removeEventListener('keydown', keys); window.removeEventListener('beforeunload', leave) }
-  }, [dirty])
+  }, [dirty, preview])
 
-  function change(next: HomeHero) {
-    setHero(next); setStatus('changed'); setLive(false); setLink('')
+  function change(next: HomeSection[]) {
+    setSections(next); setStatus('changed'); setLive(false); setLink('')
+  }
+  function update(next: HomeSection) { change(sections.with(index, next)) }
+  function select(next: number, field?: { name: string; slot?: Slot }) {
+    setIndex(next); setDetails(true); setMedia(!!field?.slot); setSlot(field?.slot ?? 'desk')
+    requestAnimationFrame(() => {
+      const el = document.getElementsByName(field?.name ?? `title-${locale}`)[0]
+      el?.focus()
+      if (field) el?.setAttribute('aria-invalid', 'true')
+    })
+  }
+  function move(by: number) {
+    const to = index + by
+    const next = [...sections]
+    next.splice(to, 0, ...next.splice(index, 1))
+    setIndex(to); change(next)
+    if (!to || to === sections.length - 1) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.he-order button:enabled')?.focus())
   }
   function ask(action: Confirmation['action'], accept: () => void, target = document.activeElement) {
     returnFocus.current = target
     setConfirmation({ action, accept })
   }
   useEffect(() => {
-    if (confirmation) dialog.current?.showModal()
-  }, [confirmation])
-  function replace(accept: () => void, target = document.activeElement) {
-    if (compare || page.published) ask('replace', accept, target)
-    else accept()
-  }
+    if (confirmation || adding || blocker.state === 'blocked') dialog.current?.showModal()
+  }, [confirmation, adding, blocker.state])
   function reset(next: HomeHero) {
-    replace(() => { change(next); setSlot(next.mobile ? screen : 'desk') })
+    if (current.type === 'hero') ask('replace', () => { update({ ...current, content: next }); setSlot('desk') })
   }
   function focusAfter(target: Element | null) {
     requestAnimationFrame(() => {
@@ -150,10 +166,10 @@ function Editor({ initial, reload, language, setLanguage }: CaptionLanguage & { 
     const selection = active instanceof HTMLInputElement ? [active.selectionStart, active.selectionEnd] : null
     setBusy(true); setStatus('saving')
     try {
-      const result = await updateHomepage(action, page.revision, action === 'draft' || action === 'publish' ? hero : undefined)
-      const next = result.draft ?? result.published ?? houseHero
-      setPage(result); setHero(next); setLive(false); setLink('')
-      if (!next.mobile) setSlot('desk')
+      const result = await updateHomepage(action, page.revision, action === 'draft' || action === 'publish' ? sections : undefined)
+      const next = result.draft ?? result.published ?? defaults
+      setPage(result); setSections(next); setLive(false); setLink('')
+      if (action === 'restore' || action === 'discard') { setIndex(0); setMedia(false); setDetails(false); setSlot('desk') }
       setStatus(({ draft: 'saved', publish: 'live', restore: 'restored', discard: 'discarded' } as const)[action])
     } catch (error) { handleError(error) }
     finally {
@@ -163,21 +179,15 @@ function Editor({ initial, reload, language, setLanguage }: CaptionLanguage & { 
       }
     }
   }
-  function publish() {
-    if (hero.kind === 'video' && !hero.desk.video) {
-      setSlot('desk'); setStatus('film')
-      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.he-file button')?.focus())
-      return
+  function submit(action: 'draft' | 'publish') {
+    if (!sections.some(s => !s.hidden)) { setStatus('visible'); return }
+    for (const [i, section] of sections.entries()) {
+      const field = missingField(section)
+      if (field) { setStatus('required'); select(i, field); return }
     }
-    for (const lang of ['ar', 'en'] as const) {
-      for (const field of ['title', 'cta', 'alt'] as const) {
-        if (hero[lang][field].trim()) continue
-        setLanguage(lang); setStatus('required')
-        requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`.he-copy input[name=${field}]`)?.focus())
-        return
-      }
-    }
-    ask('publish', () => persist('publish'))
+    if (action === 'publish') ask('publish', () => persist('publish'))
+    else if (otherAuthor) ask('overwrite', () => persist('draft'))
+    else void persist('draft')
   }
   async function createLink() {
     setBusy(true)
@@ -187,7 +197,7 @@ function Editor({ initial, reload, language, setLanguage }: CaptionLanguage & { 
     } catch (error) { handleError(error) }
     finally { setBusy(false) }
   }
-  async function choose(file: File, kind: FileKind) {
+  async function choose(file: File, kind: FileKind, position: Slot = slot) {
     const video = kind === 'video'
     const formats = video ? ['video/mp4', 'video/webm'] : ['image/jpeg', 'image/png', 'image/webp']
     const invalid = video ? 'videoError' : 'imageError'
@@ -196,28 +206,28 @@ function Editor({ initial, reload, language, setLanguage }: CaptionLanguage & { 
     if (!formats.includes(file.type)) return setStatus(invalid)
     if (file.size > (video ? 40 : 8) * 1024 * 1024) return setStatus(video ? 'bigVideo' : 'bigPhoto')
     const active = document.activeElement
-    const old = hero[slot] ?? hero.desk
-    const posterOnly = !video && !!old.video && !!old.poster
-    const newCampaign = !posterOnly && (slot === 'desk' || !hero.desk.poster)
-    const prior = status
     setBusy(true); setStatus('checking')
     try {
       const crop = await uploadHomepageMedia(file)
-      if (posterOnly) crop.video = old.video
-      if (newCampaign) {
-        setStatus(prior)
-        replace(() => {
-          change({ ...hero, desk: slot === 'desk' ? crop : { ...crop, video: null },
-            mobile: hero.mobile && (slot === 'mobile' ? crop : { ...crop, video: null }), destination: { type: 'all' },
-            ar: { title: 'تشكيلة البحر', cta: 'تسوّق التشكيلة', alt: '' },
-            en: { title: 'The house collection', cta: 'Shop the collection', alt: '' },
-          })
-          setStatus('newPhoto')
-        }, active)
-      } else change({ ...hero, [slot]: crop })
+      if (!crop.poster || current.type === 'faq') return setStatus('upload')
+      const alt = { ar: '', en: '' }
+      if (current.type === 'hero') {
+        const hero = current.content, old = hero[position]
+        if (!video && old?.poster && old.video) crop.video = old.video
+        if (position === 'mobile') update({ ...current, content: { ...hero, mobile: { ...crop, alt } } })
+        else update({ ...current, content: { ...hero, desk: crop,
+          ar: { ...hero.ar, alt: '' }, en: { ...hero.en, alt: '' },
+          kind: crop.video ? 'video' : 'still', mobile: hero.mobile && { ...hero.mobile, video: crop.video ? hero.mobile.video : null },
+        } })
+      } else {
+        const next = structuredClone(current)
+        next.content[position] = { ...crop.poster, alt }
+        update(next)
+      }
     } catch (error) {
       const code = error instanceof HttpError ? error.status : 0
-      setStatus(code === 413 ? 'proxy' : code === 422 ? invalid : 'upload')
+      if (code === 401 || code === 403) fail(error)
+      else setStatus(code === 413 ? 'proxy' : code === 422 ? invalid : 'upload')
     } finally { setBusy(false); focusAfter(active) }
   }
   const confirmations = {
@@ -225,56 +235,125 @@ function Editor({ initial, reload, language, setLanguage }: CaptionLanguage & { 
     discard: [i18n.t('Discard draft?'), i18n.t('This removes all edits, including the saved draft.'), i18n.t('Discard')],
     replace: [i18n.t('Replace current edits?'), i18n.t('This replaces the captions and media in both languages. The shop stays unchanged until you publish.'), i18n.t('Replace')],
     reload: [i18n.t('Reload the editor?'), i18n.t('Unsaved changes will be lost.'), i18n.t('Reload')],
+    leave: [i18n.t('Leave the editor?'), i18n.t('Unsaved changes will be lost.'), i18n.t('Leave')],
+    remove: [i18n.t('Remove this section?'), i18n.t('This removes both languages from the draft.'), i18n.t('Remove')],
+    overwrite: [i18n.t('Replace the shared draft?'), i18n.t('The published page stays the same.'), i18n.t('Replace')],
   }
-  const [title, explanation, verb] = confirmations[confirmation?.action ?? 'publish']
+  const leaving = blocker.state === 'blocked'
+  const [title, explanation, verb] = confirmations[leaving ? 'leave' : confirmation?.action ?? 'publish']
   const label = messages()
+  const types = { hero: i18n.t('Hero'), banner: i18n.t('Banner'), 'text-image': i18n.t('Text and image'), faq: i18n.t('FAQ') }
+  const warn = otherAuthor && i18n.t('{name} has an unpublished draft. Saving will replace it.', { name: otherAuthor[`name_${locale}`] })
+  const number = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
+  function remove() {
+    const next = sections.filter((_, i) => i !== index)
+    change(next); setIndex(Math.max(0, Math.min(index, next.length - 1))); setMedia(false); setSlot('desk'); setDetails(false)
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.he-list [aria-pressed=true], .he-list:has(.he-empty) button')?.focus())
+  }
+  function review(published: boolean) {
+    setPreview(true); setLive(published)
+    requestAnimationFrame(() => { window.scrollTo(0, 0); document.getElementById('he-review-title')?.focus({ preventScroll: true }) })
+  }
   return <>
-    <div className="he-workspace">
-      <HeroPreview hero={live ? page.published ?? houseHero : hero} language={language} screen={screen} select={setScreen}
+    {preview && <div className="he-preview-page">
+      <div className="he-line">
+        <button type="button" className="he-text" onClick={() => {
+          setPreview(false); requestAnimationFrame(() => document.getElementById('he-preview')?.focus())
+        }}><Icon name="back" />{i18n.t('Back to editor')}</button>
+        {!live && page.draft && !dirty && !link && <button className="he-text" disabled={busy || stale} onClick={createLink}>{i18n.t('Create preview link')}</button>}
+        {!live && link && <a className="he-text" href={link} target="_blank" rel="noopener noreferrer">{i18n.t('Open preview')}</a>}
+      </div>
+      <HeroPreview sections={live ? page.published ?? defaults : sections} language={locale} screen={screen} select={setScreen}
         live={live} compare={compare} toggle={() => setLive(!live)} />
-      <form onSubmit={e => e.preventDefault()}>
-        <fieldset disabled={busy}>
-          {otherAuthor && <p role="alert" className="he-warning">{i18n.t('{name} has an unpublished draft. Saving will replace it.', { name: otherAuthor[`name_${locale}`] })}</p>}
-          <CampaignMedia hero={hero} change={change} slot={slot} select={next => { setSlot(next); setScreen(next); setLive(false) }} reset={reset} choose={choose} />
-          <CampaignCopy hero={hero} change={change} language={language} select={setLanguage} />
-          <section className="he-group">
-            <h2>{i18n.t('Publication')}</h2>
-            {publishedBy && <p>{i18n.t('Published by {name} on {date}', {
+      <p role="status">{label[stale ? 'conflict' : dirty && !live ? 'changed' : status]}</p>
+    </div>}
+    <div className="he-sections" hidden={preview}>
+      <div className="he-line he-intro">
+        <div><h1>{i18n.t('Homepage editor')}</h1>
+          {publishedBy && <p>{i18n.t('Published by {name} on {date}', {
               name: publishedBy[`name_${locale}`], date: new Date(publishedBy.at).toLocaleString(locale),
             })}</p>}
-            <div className="he-links">
-              {page.canRestore && <button type="button" className="he-text" disabled={stale}
-                onClick={() => compare ? ask('replace', () => persist('restore')) : persist('restore')}>{i18n.t('Restore previous version')}</button>}
-              {page.draft && !dirty && <button type="button" className="he-text" disabled={stale} onClick={createLink}>{i18n.t('Create preview link')}</button>}
-              {link && <a className="he-text" href={link} target="_blank" rel="noopener noreferrer">{i18n.t('Open preview')}</a>}
+        </div>
+        <button className="he-action" disabled={busy} onClick={() => review(true)}><Icon name="eye" />{i18n.t('View published')}</button>
+      </div>
+      {warn && <div role="alert" className="he-warning"><Icon name="issue" /><span>{warn}</span>
+        {!dirty && <button className="he-text" disabled={busy} onClick={() => review(false)}>{i18n.t('Review draft')}</button>}
+      </div>}
+      <fieldset className="he-panels" disabled={busy} data-details={details && !!current}>
+        {current && <div className="he-choice he-panels-nav">
+          <button aria-pressed={!details} onClick={() => { setDetails(false); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.he-list [aria-pressed=true]')?.focus()) }}>{i18n.t('Sections')}</button>
+          <button aria-pressed={details} onClick={() => select(index)}><Icon name="edit" />{types[current.type]}</button>
+        </div>}
+        <section className="he-list">
+          <div className="he-line he-head"><h2>{i18n.t('Page sections')} <small>{number(sections.length)}</small></h2>
+            <button className="he-action" disabled={sections.length >= sectionLimit} onClick={() => setAdding(true)}><Icon name="plus" />{i18n.t('Add section')}</button>
+          </div>
+          {!sections.length && <p className="he-empty">{label.visible}</p>}
+          {sections.map((s, i) => {
+            const image = s.type === 'hero' ? (s.content.mobile ?? s.content.desk).poster?.url ?? '/g1/portrait.webp'
+              : s.type === 'faq' ? null : (s.content.mobile ?? s.content.desk)?.url
+            const name = s.type === 'hero' ? s.content[locale].title : s.content.title[locale]
+            return <button className="he-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
+              <small>{number(i + 1)}</small><span className="he-thumb">{image ? <img src={image} alt="" /> : <Icon name={s.type === 'faq' ? 'tree' : 'header'} />}</span>
+              <span><strong>{name || i18n.t('Untitled')}</strong><small>{types[s.type]}{s.hidden && <> · {i18n.t('Hidden')}</>}</small></span>
+              <Icon name={missingField(s) ? 'issue' : 'next'} />
+            </button>
+          })}
+          {page.canRestore && <button type="button" className="he-text" disabled={stale}
+            onClick={() => compare ? ask('replace', () => persist('restore')) : persist('restore')}>{i18n.t('Restore previous version')}</button>}
+        </section>
+        {current && <section className="he-details" onInput={e => (e.target as HTMLElement).removeAttribute('aria-invalid')}>
+          <div className="he-line he-head"><h2><Icon name="edit" /> {types[current.type]}</h2>
+            <div className="he-order" aria-live="polite"><bdi dir="ltr">{number(index + 1)} / {number(sections.length)}</bdi>
+              <button aria-label={i18n.t('Move up')} disabled={index === 0} onClick={() => move(-1)}><Icon name="up" /></button>
+              <button aria-label={i18n.t('Move down')} disabled={index === sections.length - 1} onClick={() => move(1)}><Icon name="down" /></button>
             </div>
-          </section>
-        </fieldset>
-      </form>
-    </div>
+            <button className="he-action" onClick={() => update({ ...current, hidden: !current.hidden })}><Icon name="eye" />{current.hidden ? i18n.t('Show') : i18n.t('Hide')}</button>
+            <button className="he-action he-remove" onClick={() => ask('remove', remove)}><Icon name="remove" />{i18n.t('Remove')}</button>
+          </div>
+          {current.type !== 'faq' && <div className="he-tabs">
+            <button aria-pressed={!media} onClick={() => setMedia(false)}>{i18n.t('Text')}</button>
+            <button aria-pressed={media} onClick={() => setMedia(true)}>{i18n.t('Images')}</button>
+          </div>}
+          {!media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
+            : current.type === 'hero' ? <CampaignMedia hero={current.content} change={content => update({ ...current, content })}
+              slot={slot} select={next => { setSlot(next); setScreen(next) }} reset={reset} choose={choose} />
+              : <SectionImages section={current} change={update} choose={(file, slot) => choose(file, 'poster', slot)} />}
+        </section>}
+      </fieldset>
     <div className="he-publish">
       <div className="he-status">
         <div role="status" tabIndex={-1} ref={feedback} aria-live="polite"><span key={announcement}>{label[stale ? 'conflict' : status]}</span></div>
         {stale && <button type="button" className="he-text" onClick={() => ask('reload', reload)}>{i18n.t('Reload')}</button>}
-        <button type="button" className="he-text he-jump" onClick={() => {
-          setLive(false); window.scrollTo(0, 0); document.getElementById('he-review-title')?.focus({ preventScroll: true })
-        }}>{screen === 'mobile' ? i18n.t('Preview phone') : i18n.t('Preview desktop')}</button>
+        <button type="button" className="he-text" disabled={busy || stale || !compare} onClick={() => ask('discard', () => persist('discard'))}>{i18n.t('Discard')}</button>
       </div>
       <div className="he-buttons">
-        <button type="button" className="he-text" disabled={busy || stale || !compare} onClick={() => ask('discard', () => persist('discard'))}>{i18n.t('Discard')}</button>
-        <button type="button" className="he-outline" ref={save} disabled={busy || stale || !dirty} onClick={() => persist('draft')}>{i18n.t('Save draft')}</button>
-        <button type="button" className="he-primary" disabled={busy || stale || !compare} onClick={publish}>{i18n.t('Publish')}</button>
+        <button type="button" className="he-action" id="he-preview" disabled={busy || !sections.some(s => !s.hidden)} onClick={() => review(!compare)}><Icon name="eye" />{i18n.t('Preview')}</button>
+        <button type="button" className="he-outline" ref={save} disabled={busy || stale || !dirty} onClick={() => submit('draft')}><Icon name="save" />{i18n.t('Save draft')}</button>
+        <button type="button" className="he-primary" disabled={busy || stale || !compare} onClick={() => submit('publish')}>{i18n.t('Publish')}</button>
       </div>
     </div>
-    <dialog ref={dialog} aria-modal={confirmation ? true : undefined} aria-labelledby="he-question" aria-describedby="he-explanation" onClose={() => {
+    </div>
+    <dialog ref={dialog} aria-modal={confirmation || adding || leaving ? true : undefined} aria-labelledby="he-question" aria-describedby={adding ? undefined : 'he-explanation'} onClose={() => {
       if (confirmation?.action === 'replace') focusAfter(returnFocus.current)
-      setConfirmation(undefined)
+      if (blocker.state === 'blocked') blocker.reset()
+      setConfirmation(undefined); setAdding(false)
     }}>
+      {adding && !leaving ? <>
+        <div className="he-line"><h2 id="he-question">{i18n.t('Add section')}</h2><button aria-label={i18n.t('Close')} onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>
+        {(['hero', 'banner', 'text-image', 'faq'] as const).map(type => <button className="he-type" key={type} onClick={() => {
+          dialog.current?.close(); change([...sections, newSection(type)]); select(sections.length)
+        }}>{types[type]}<Icon name="plus" /></button>)}
+      </> : <>
       <h2 id="he-question">{title}</h2><p id="he-explanation">{explanation}</p>
+      {warn && !leaving && <p>{warn}</p>}
       <div className="he-buttons">
         <button type="button" className="he-text" onClick={() => dialog.current?.close()}>{i18n.t('Cancel')}</button>
-        <button type="button" className="he-primary" onClick={() => { dialog.current?.close(); confirmation?.accept() }}>{verb}</button>
+        <button type="button" className="he-primary" disabled={busy} onClick={() => {
+          dialog.current?.close(); if (blocker.state === 'blocked') blocker.proceed(); else confirmation?.accept()
+        }}>{verb}</button>
       </div>
+      </>}
     </dialog>
   </>
 }

@@ -2,37 +2,25 @@ import { useLingui } from '@lingui/react'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { useAdminFetch } from '../../../hooks/useAdminFetch'
 import { getCategories, getProducts } from '../../../lib/api/products'
-import type { HomeHero, HeroDestination } from '../../../lib/api/homepage'
-import { Choice, type Language } from './CampaignMedia'
+import { houseScent, questionLimit, type Bilingual, type HeroDestination, type HomeSection } from '../../../lib/api/homepage'
+import type { Language } from './CampaignMedia'
 
-export function CampaignCopy({ hero, change, language, select }: {
-  hero: HomeHero; change: (hero: HomeHero) => void; language: Language; select: (language: Language) => void
-}) {
+function Destination({ value: d, change }: { value: HeroDestination; change: (value: HeroDestination) => void }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { data, error, reload } = useAdminFetch(signal => Promise.all([
     getCategories(signal), getProducts({ limit: '10000' }, signal),
   ]))
-  const fields = [
-    ['title', i18n.t('Title'), 40], ['cta', i18n.t('Button text'), 24], ['alt', i18n.t('Image description'), 160],
-  ] as const
-  const d = hero.destination
   const selected = 'id' in d ? `${d.type}:${d.id}` : d.type
   function target(value: string) {
     const [type, id] = value.split(':')
     const destination: HeroDestination = type === 'product' || type === 'category'
       ? { type, id: Number(id) } : type === 'house' ? { type } : { type: 'all' }
-    change({ ...hero, destination })
+    change(destination)
   }
   const [categories, products] = data ?? [[], []]
   const missing = 'id' in d && !(d.type === 'category' ? categories : products).some(item => item.id === d.id)
-  return <section className="he-group">
-    <h2>{i18n.t('Caption and link')}</h2>
-    <Choice options={[[ 'ar', 'العربية' ], [ 'en', 'English' ]]} value={language} select={select} />
-    {fields.map(([field, label, limit]) => <label key={field} className="he-copy">{label}
-      <input name={field} lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} required maxLength={limit}
-        value={hero[language][field]} onChange={e => change({ ...hero, [language]: { ...hero[language], [field]: e.target.value } })} />
-    </label>)}
+  return <>
     <label className="he-copy">{i18n.t('Button destination')}
       <select name="destination" value={selected} disabled={!data} onChange={e => target(e.target.value)}>
         {missing && <option disabled value={selected}>{data ? i18n.t('Choose a new destination') : i18n.t('Loading...')}</option>}
@@ -47,6 +35,77 @@ export function CampaignCopy({ hero, change, language, select }: {
       </select>
     </label>
     {error && <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button>}
-    <p>{i18n.t('Product links show the current price and size.')}</p>
-  </section>
+  </>
+}
+
+export function Pair({ name, label, value, limit, change, multiline, optional }: {
+  name: string; label: string; value: Bilingual; limit: number; multiline?: boolean; optional?: boolean
+  change: (value: Bilingual) => void
+}) {
+  const { locale } = useLocale()
+  const languages: Language[] = locale === 'ar' ? ['ar', 'en'] : ['en', 'ar']
+  return <div className="he-pair">{languages.map(lang => {
+    const props = {
+      name: `${name}-${lang}`, lang, dir: lang === 'ar' ? 'rtl' : 'ltr', maxLength: limit, required: !optional,
+      value: value[lang], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => change({ ...value, [lang]: e.target.value }),
+    }
+    return <label key={lang} className="he-copy">{label} · <bdi lang={lang}>{lang === 'ar' ? 'العربية' : 'English'}</bdi>
+      {multiline ? <textarea rows={3} {...props} /> : <input {...props} />}
+    </label>
+  })}</div>
+}
+
+export function CampaignCopy({ section, change }: { section: HomeSection; change: (next: HomeSection) => void }) {
+  const { i18n } = useLingui()
+  if (section.type === 'hero') {
+    const h = section.content
+    const caption = (field: 'title' | 'cta', label: string, limit: number) => <Pair name={field} label={label} limit={limit}
+      value={{ ar: h.ar[field], en: h.en[field] }} change={value => change({ ...section, content: { ...h,
+        ar: { ...h.ar, [field]: value.ar }, en: { ...h.en, [field]: value.en },
+      } })} />
+    const defaultText = h.destination.type === 'house' && !h.desk.poster ? houseScent : { ar: '', en: '' }
+    return <>
+      {caption('title', i18n.t('Title'), 40)}
+      <Pair name="text" label={i18n.t('Desktop description')} limit={100} multiline optional value={h.text ?? defaultText}
+        change={text => change({ ...section, content: { ...h, text: text.ar || text.en ? text : undefined } })} />
+      {caption('cta', i18n.t('Button text'), 24)}
+      <Destination value={h.destination} change={destination => change({ ...section, content: { ...h, destination } })} />
+    </>
+  }
+  const heading = <Pair name="title" label={i18n.t('Title')} limit={100} value={section.content.title}
+    change={title => { const next = structuredClone(section); next.content.title = title; change(next) }} />
+  if (section.type === 'banner') {
+    const b = section.content
+    return <>{heading}
+      <Pair name="cta" label={i18n.t('Button text')} limit={40} value={b.cta} change={cta => change({ ...section, content: { ...b, cta } })} />
+      <Destination value={b.destination} change={destination => change({ ...section, content: { ...b, destination } })} />
+    </>
+  }
+  if (section.type === 'text-image') return <>{heading}
+    <Pair name="text" label={i18n.t('Text')} limit={2000} multiline value={section.content.text}
+      change={text => change({ ...section, content: { ...section.content, text } })} />
+  </>
+  const { items } = section.content
+  const update = (next: typeof items) => change({ ...section, content: { ...section.content, items: next } })
+  return <>{heading}
+    {items.map(({ question, answer }, i) => <div className="he-question" key={i}>
+      <div className="he-line"><strong>{i18n.t('Question')} {i + 1}</strong>
+        <button type="button" className="he-text" disabled={items.length === 1} onClick={() => {
+          update(items.filter((_, j) => i !== j))
+          requestAnimationFrame(() => document.getElementById('add-question')?.focus())
+        }}>{i18n.t('Remove question')}</button>
+      </div>
+      <Pair name={`question-${i}`} label={i18n.t('Question')} value={question} limit={240}
+        change={question => update(items.with(i, { question, answer }))} />
+      {answer === 'returns' ? <div className="he-line">
+        <p>{i18n.t('Uses the store return policy.')}</p>
+        <button type="button" className="he-text" onClick={() => update(items.with(i, { question, answer: { ar: '', en: '' } }))}>{i18n.t('Write an answer')}</button>
+      </div> : <Pair name={`answer-${i}`} label={i18n.t('Answer')} value={answer} limit={1000} multiline
+        change={answer => update(items.with(i, { question, answer }))} />}
+    </div>)}
+    <button type="button" id="add-question" className="he-text" disabled={items.length >= questionLimit} onClick={() => {
+      update([...items, { question: { ar: '', en: '' }, answer: { ar: '', en: '' } }])
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[name^="question-${items.length}-"]`)?.focus())
+    }}>{i18n.t('Add question')}</button>
+  </>
 }

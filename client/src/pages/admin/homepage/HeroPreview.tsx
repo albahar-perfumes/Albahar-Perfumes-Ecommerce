@@ -1,28 +1,29 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLingui } from '@lingui/react'
-import { HomeHeroView } from '../../../components/HomeHeroView'
 import type { PlaybackState } from '../../../components/HomeFilm'
-import { HomeDepartments } from '../../../components/HomeDepartments'
+import { HomeContent } from '../../HomePage'
+import { PreviewWishlist } from '../../../contexts/WishlistContext'
 import { useAdminFetch } from '../../../hooks/useAdminFetch'
-import { readHomepagePreview, type HomeHero } from '../../../lib/api/homepage'
-import { useShopDepartments } from '../../../components/useShopDepartments'
+import { readHomepagePreview, type HomeSection } from '../../../lib/api/homepage'
+import { GiftContext, useShopDepartments } from '../../../components/useShopDepartments'
 import { Choice, type Language, type Slot } from './CampaignMedia'
 
-function PreviewDepartments({ language }: { language: Language }) {
+function PreviewContent(props: React.ComponentProps<typeof HomeContent>) {
   const { gift } = useShopDepartments(true, true)
-  return <HomeDepartments locale={language} giftUrl={gift.giftUrl} />
+  return <PreviewWishlist><GiftContext.Provider value={gift}>
+    <div className="storefront" onClickCapture={e => { if ((e.target as Element).closest('a')) e.preventDefault() }}>
+      <HomeContent {...props} preview />
+    </div>
+  </GiftContext.Provider></PreviewWishlist>
 }
 
-export function StaffPreview({ token, language }: { token: string; language: Language }) {
+export function StaffPreview({ token }: { token: string }) {
   const { i18n } = useLingui()
   const { data, loading } = useAdminFetch(signal => readHomepagePreview(token, signal), [token])
   if (loading) return <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
   if (!data) return <p className="p-6" role="alert">{i18n.t('Preview unavailable. Ask an editor for a new link.')}</p>
-  return <div className="storefront">
-    <HomeHeroView hero={data} locale={language} preview />
-    <PreviewDepartments language={language} />
-  </div>
+  return <PreviewContent sections={data} />
 }
 
 // Keep the frame's actual viewport at the reference device size. Scaling only
@@ -45,7 +46,7 @@ function Device({ phone, language, children }: { phone: boolean; language: Langu
   useLayoutEffect(() => {
     const el = stage.current!
     function fit() {
-      const available = Math.max(250, window.innerHeight - (window.innerWidth <= 810 ? 382 : 360))
+      const available = Math.max(300, window.innerHeight - 280)
       const room = el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) * 2
       setScale(Math.max(0, Math.min(1, room / width, available / height)))
     }
@@ -62,15 +63,15 @@ function Device({ phone, language, children }: { phone: boolean; language: Langu
   const { i18n } = useLingui()
   return <div className="he-stage" ref={stage} data-phone={phone}>
     <div style={{ width: scale * width, height: scale * height }}>
-      <iframe title={i18n.t('Homepage preview')} inert tabIndex={-1} style={{ width, height, transform: `scale(${scale})` }}
+      <iframe title={i18n.t('Homepage preview')} style={{ width, height, transform: `scale(${scale})` }}
         ref={mountFrame} onLoad={e => mountFrame(e.currentTarget)} />
       {doc && createPortal(children, doc.body)}
     </div>
   </div>
 }
 
-export function HeroPreview({ hero, language, screen, select, live, compare, toggle }: {
-  hero: HomeHero; language: Language; screen: Slot; select: (screen: Slot) => void
+export function HeroPreview({ sections, language, screen, select, live, compare, toggle }: {
+  sections: HomeSection[]; language: Language; screen: Slot; select: (screen: Slot) => void
   live: boolean; compare: boolean; toggle: () => void
 }) {
   const { i18n } = useLingui()
@@ -78,22 +79,20 @@ export function HeroPreview({ hero, language, screen, select, live, compare, tog
   const [state, setState] = useState<PlaybackState>('paused')
   const canPause = state === 'starting' || state === 'playing'
   const phone = screen === 'mobile'
-  const film = hero.kind === 'video' && ((phone && hero.mobile) || hero.desk).video
-  const text = hero[language]
+  const visible = sections.filter(s => !s.hidden)
+  const film = visible.some(s => s.type === 'hero' && s.content.kind === 'video' && ((phone && s.content.mobile) || s.content.desk).video)
   return <section className="he-review" aria-labelledby="he-review-title">
     <div className="he-heading">
       <h2 id="he-review-title" tabIndex={-1}>{live || !compare ? i18n.t('Published') : i18n.t('Draft preview')}</h2>
       <Choice options={[[ 'desk', i18n.t('Desktop') ], [ 'mobile', i18n.t('Phone') ]]} value={screen} select={select} />
     </div>
-    <p className="sr-only" lang={language}>{[text.title, text.alt, text.cta].join(' · ')}</p>
-    <Device phone={phone} language={language}>
-      <div className="he-mark"><img src="/g1/crest.png" width="40" height="56" alt="" />
-        {language === 'ar' ? 'البحر للعطور' : 'Al Bahar Perfumes'}</div>
-      <HomeHeroView hero={hero} locale={language} preview playbackRef={setPlayback} onPlaybackChange={setState} />
-      <PreviewDepartments language={language} />
+    <Device key={String(live)} phone={phone} language={language}>
+      <div className="he-mark" data-overlay={visible[0]?.type === 'hero'}><img src="/g1/crest.png" width="40" height="56" alt="" />
+        {i18n.t('Al Bahar Perfumes')}</div>
+      <PreviewContent sections={visible} playbackRef={setPlayback} onPlaybackChange={setState} />
     </Device>
     <div className="he-note">
-      <p><bdi dir="ltr">{phone ? '390 × 844' : '1440 × 900'}</bdi> · {language === 'ar' ? 'العربية' : 'English'} · {film ? i18n.t('Silent video') : i18n.t('Still photo')}</p>
+      <p><bdi dir="ltr">{phone ? '390 × 844' : '1440 × 900'}</bdi> · {i18n.t('Staff only')}</p>
       {film && playback && <button type="button" className="he-text" onClick={() => playback.click()}>
         {state === 'failed' ? i18n.t('Retry') : canPause ? i18n.t('Pause') : i18n.t('Play preview')}
       </button>}
