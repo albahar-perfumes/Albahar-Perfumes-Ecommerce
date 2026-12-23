@@ -18,6 +18,7 @@ interface ProductCardProps {
   heading?: 'h2' | 'h3'
   variantId?: number | null
   size?: string | null
+  focusPrefix?: string
 }
 
 const desktopHover = '(min-width: 861px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse))'
@@ -41,7 +42,7 @@ function CardRating({ product }: { product: Product }) {
   </span>
 }
 
-export const ProductCard = memo(function ProductCard({ product, priority, heading: Heading = 'h3', variantId, size }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({ product, priority, heading: Heading = 'h3', variantId, size, focusPrefix = '' }: ProductCardProps) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { addItem } = useCart()
@@ -58,8 +59,8 @@ export const ProductCard = memo(function ProductCard({ product, priority, headin
   const detail = locale === 'ar' ? product.description_ar : product.description_en
   const link = (control: string) => ({
     to: url, state: { shopBack: true },
-    ref: (node: HTMLAnchorElement | null) => restoreShopFocus(node, key, control),
-    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => rememberShopLink(event, key, control),
+    ref: (node: HTMLAnchorElement | null) => restoreShopFocus(node, key, focusPrefix + control),
+    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => rememberShopLink(event, key, focusPrefix + control),
   })
   return <article className="g1-piece">
     <Link {...link(url)} className="g1-piece-link" onPointerEnter={event => {

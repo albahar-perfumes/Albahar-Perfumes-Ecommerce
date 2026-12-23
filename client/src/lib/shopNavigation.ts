@@ -17,6 +17,10 @@ export function restoreShopFocus(node: HTMLAnchorElement | null, key: string, co
   }
 }
 
+export function cancelShopFocus(key: string, prefix: string) {
+  if (origins.get(key)?.startsWith(prefix)) origins.delete(key)
+}
+
 export function productUrl(slug: string, variantId?: number | null) {
   return `/products/${encodeURIComponent(slug)}${variantId ? `?variant=${variantId}` : ''}`
 }

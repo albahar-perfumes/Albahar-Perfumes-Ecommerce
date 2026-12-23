@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getCategories, getProduct, getProductVariants, getProducts } from '../lib/api'
@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext'
 import type { Category, Product, Variant } from '../lib/types'
 import { shopImages } from '../lib/shopImages'
 import { productUrl } from '../lib/shopNavigation'
+import { recordProductView } from '../lib/recentlyViewed'
 import { oilVolume } from '../lib/oilVolume'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
@@ -70,6 +71,11 @@ function ProductDetail({ slug }: { slug: string }) {
     }).catch(() => { if (!ac.signal.aborted) setFailed(true) })
     return () => { ac.abort(); clearTimeout(addedTimer.current) }
   }, [slug, attempt])
+
+  const viewedId = price != null ? product?.id : undefined
+  useLayoutEffect(() => {
+    if (viewedId) recordProductView(viewedId)
+  }, [viewedId])
 
   useEffect(() => {
     if (!product || price == null) return

@@ -10,6 +10,7 @@ import { Seo } from '../components/Seo'
 import { PageState } from '../components/PageState'
 import { SearchSuggestionsDropdown } from '../components/SearchSuggestions'
 import { ShopIcon } from '../components/shop/ShopIcon'
+import { RecentlyViewed } from '../components/shop/RecentlyViewed'
 
 const PAGE_SIZE = 12
 type Result = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
@@ -167,6 +168,7 @@ export function ProductsPage() {
           }}>{i18n.t('Load More')}</button>
         </div>}
       </PageState>}
+      {saved && <RecentlyViewed savedCount={loading ? undefined : Math.min(list.length, displayCount)} />}
     </div>
   </div>
 }
