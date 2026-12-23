@@ -41,6 +41,16 @@ msgstr "إضافة كلمة بحث"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "The 24-hour recovery window has ended. Contact us if you need help with this order."
+msgstr "انتهت مهلة استرجاع الطلب بعد ٢٤ ساعة. تواصل معنا إذا احتجت إلى مساعدة بشأن هذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Start a new order"
+msgstr "بدء طلب جديد"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "Your cash order is processing in another tab."
 msgstr "طلب الدفع عند الاستلام قيد المعالجة في علامة تبويب أخرى."
 

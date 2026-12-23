@@ -41,6 +41,16 @@ msgstr "Add term"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
+msgid "The 24-hour recovery window has ended. Contact us if you need help with this order."
+msgstr "The 24-hour recovery window has ended. Contact us if you need help with this order."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Start a new order"
+msgstr "Start a new order"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
 msgid "Your cash order is processing in another tab."
 msgstr "Your cash order is processing in another tab."
 

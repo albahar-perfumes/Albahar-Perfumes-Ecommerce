@@ -13,6 +13,28 @@ import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
 import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 
 const router = Router()
+const attemptId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+// Keep the unique attempt after the recovery window, so a stale replay cannot buy again.
+const expired = "unixepoch(o.created_at) <= unixepoch('now', '-1 day')"
+
+// Check a lost response without reserving more stock or quoting today's price.
+// The attempt ID alone never authorizes a guest invoice or order signature.
+router.post('/checkout/cash-attempt', (req, res) => {
+  res.set('Cache-Control', 'private, no-store')
+  const { cash_attempt, guest_email, phone } = req.body ?? {}
+  if (typeof cash_attempt !== 'string' || !attemptId.test(cash_attempt)) {
+    return void res.status(400).json({ ok: false, error: 'Invalid cash attempt' })
+  }
+  const order = getDb().prepare(`SELECT o.id, o.user_id, o.guest_locale, u.email, json_extract(o.shipping_address, '$.phone') AS phone, ${expired} AS expired
+    FROM direct_cash_attempts a JOIN orders o ON o.id=a.order_id JOIN users u ON u.id=o.user_id WHERE a.attempt=?`)
+    .get(cash_attempt) as { id: number; user_id: number; guest_locale: string | null; email: string; phone: string; expired: number } | undefined
+  if (!order) return void res.json({ ok: true, data: null })
+  if (order.expired) return void res.status(410).json({ ok: false, error: 'CASH_ATTEMPT_EXPIRED' })
+  const matches = req.user ? !order.guest_locale && req.user.id === order.user_id
+    : order.guest_locale && order.email === guest_email && order.phone === deliveryPhone(phone)
+  if (!matches) return void res.status(403).json({ ok: false, error: 'CASH_ATTEMPT_CONFLICT' })
+  res.json({ ok: true, data: { order_id: order.id, payment_method: 'cash_on_delivery', sig: signOrderId(order.id) } })
+})
 
 function tag(value: unknown) {
   // Allow any tag that fits the store's 32 KiB request header limit without merging long names.
@@ -38,7 +60,7 @@ router.post('/checkout', async (req, res) => {
     return void res.status(400).json({ ok: false, error: 'Buy Now requires one item' })
   }
   const attempt = cash && req.body.buy_now ? req.body.cash_attempt : null
-  if (cash && req.body.buy_now && (typeof attempt !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(attempt))) {
+  if (cash && req.body.buy_now && (typeof attempt !== 'string' || !attemptId.test(attempt))) {
     return void res.status(400).json({ ok: false, error: 'Invalid cash attempt' })
   }
 
@@ -84,10 +106,11 @@ router.post('/checkout', async (req, res) => {
   // The fee lookup stays outside the write transaction.
   const submit = db.transaction(() => {
     if (attempt) {
-      const prior = db.prepare('SELECT order_id, request_key FROM direct_cash_attempts WHERE attempt=?').get(attempt) as
-        { order_id: number; request_key: string } | undefined
+      const prior = db.prepare(`SELECT a.order_id, a.request_key, ${expired} AS expired FROM direct_cash_attempts a
+        JOIN orders o ON o.id=a.order_id WHERE a.attempt=?`).get(attempt) as
+        { order_id: number; request_key: string; expired: number } | undefined
       if (prior) {
-        if (prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
+        if (prior.expired || prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
         return { orderId: prior.order_id, replay: true } as const
       }
     }

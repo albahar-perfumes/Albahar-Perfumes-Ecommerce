@@ -210,6 +210,33 @@ test('Buy Now leaves a matching cart alone through Back and a pending cash order
   expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
 })
 
+test('Buy Now checks a cash attempt in a second open tab before allowing either payment method', async ({ page, context }) => {
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  const second = await context.newPage()
+  await savedAddress(second)
+  await second.route('**/api/products/1', route => route.fulfill({ json: { ok: true, data: JSON.parse(cart)[0].product } }))
+  await second.route('**/api/products/1/variants', route => route.fulfill({ json: { ok: true, data: [JSON.parse(cart)[0].variant] } }))
+  const pending = Promise.withResolvers<import('@playwright/test').Route>()
+  const receipt = { order_id: 73, payment_method: 'cash_on_delivery', sig: 'fixture' }
+  await page.route('**/api/checkout', route => pending.resolve(route))
+  await second.route('**/api/checkout/cash-attempt', route => route.fulfill({ json: { ok: true, data: receipt } }))
+  await context.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await second.goto(page.url())
+  for (const tab of [page, second]) await tab.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order/ }).click()
+  const request = await pending.promise
+  await expect(second.getByRole('button', { name: /Place order|Pay / })).toHaveCount(0)
+  await request.fulfill({ json: { ok: true, data: receipt } })
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await second.getByRole('button', { name: 'Check payment status' }).click()
+  await expect(second.getByText(/#73/)).toBeVisible()
+  await second.goto('/checkout?buy=1&quantity=2&variant=12')
+  await expect(second.getByRole('button', { name: /Pay 33\.000/ })).toBeEnabled()
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
 test('Buy Now recovers a cash confirmation that arrived while editing the selection', async ({ page }) => {
   await savedAddress(page)
   const cart = await buyNowProduct(page)
@@ -286,18 +313,27 @@ test('guest Buy Now retries the same size after cancellation without writing the
 })
 
 test('Buy Now never substitutes a sold-out size or the saved cart, even after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
   await savedAddress(page)
   const cart = await buyNowProduct(page)
   await page.getByRole('link', { name: /Buy Now/ }).click()
   await expect(page.getByRole('button', { name: /Pay 33\.000/ })).toBeEnabled()
-  await page.route('**/api/products/1/variants', route => route.fulfill({ json: { ok: true, data: [
-    { id: 11, product_id: 1, name_en: '15 ml', price: 10, stock: 2 },
-    { id: 12, product_id: 1, name_en: '30 ml', price: 15, stock: 0 },
-  ] } }))
+  const recheck = Promise.withResolvers<void>()
+  await page.route('**/api/products/1/variants', async route => {
+    await recheck.promise
+    await route.fulfill({ json: { ok: true, data: [
+      { id: 11, product_id: 1, name_en: '15 ml', price: 10, stock: 2 },
+      { id: 12, product_id: 1, name_en: '30 ml', price: 15, stock: 0 },
+    ] } })
+  })
   await page.route('**/api/checkout', route => route.fulfill({ status: 400, json: { ok: false, error: 'Insufficient stock for variant 12' } }))
-  await page.getByRole('button', { name: /Pay 33\.000/ }).click()
-  await expect(page.getByRole('alert')).toHaveText('This selection is unavailable.')
+  await page.getByRole('button', { name: /Pay 33\.000/ }).press('Enter')
+  await expect(page.getByRole('alert')).toBeFocused()
+  recheck.resolve()
   await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveText('This selection is unavailable.')
+  await expect(page.getByRole('alert')).toBeFocused()
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
   await page.reload()
   await expect(page.getByRole('alert')).toHaveText('This selection is unavailable.')
   await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0)

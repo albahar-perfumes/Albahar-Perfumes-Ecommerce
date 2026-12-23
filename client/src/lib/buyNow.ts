@@ -1,5 +1,6 @@
 import type { CartItem } from './types'
 import { getProduct, getProductVariants } from './api/products'
+import { fetchApi, HttpError } from './api/core'
 
 export function positiveInt(value: string | null) {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined
@@ -20,26 +21,61 @@ export function buyNowSelection(params: URLSearchParams) {
 
 export type Selection = NonNullable<ReturnType<typeof buyNowSelection>>
 
-// The ID is shared by matching tabs. Only the originating document keeps the
-// signed confirmation. A retry after a lost response reuses the same ID.
+// An open tab keeps the ID it observed even after another tab sees its receipt.
+// A newly opened checkout can start another purchase after acknowledgement.
 export function cashAttempt(key: string) {
   let id: string | null = null
-  try { id = localStorage.getItem(key) } catch { /* In-memory checkout. */ }
-  return {
-    async submit<T>(send: (id: string) => Promise<T>) {
-      const submit = async () => {
-        try { id ??= localStorage.getItem(key) } catch { /* Storage unavailable. */ }
-        id ??= crypto.randomUUID()
-        try { localStorage.setItem(key, id) } catch { /* Keep the ID for this form. */ }
-        return send(id)
+  function current() {
+    try { id ??= localStorage.getItem(key) } catch { /* Storage unavailable. */ }
+    if (id && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) id = null
+    return id
+  }
+  function acknowledge() {
+    try { if (id && localStorage.getItem(key) === id) localStorage.removeItem(key) } catch { /* Storage unavailable. */ }
+    id = null
+  }
+  function exclusive<T>(run: () => Promise<T>) {
+    if (!navigator.locks) return run()
+    return navigator.locks.request(key, { ifAvailable: true }, lock => {
+      if (!lock) {
+        current()
+        throw new Error('CASH_PENDING')
       }
-      return navigator.locks ? navigator.locks.request(key, { ifAvailable: true }, lock => {
-        if (!lock) throw new Error('CASH_PENDING')
-        return submit()
-      }) : submit()
+      return run()
+    })
+  }
+  return {
+    current, acknowledge,
+    watch(block: () => void) {
+      function changed(e: StorageEvent) {
+        if (e.key !== key || !e.newValue) return
+        id ??= e.newValue
+        block()
+      }
+      window.addEventListener('storage', changed)
+      return () => window.removeEventListener('storage', changed)
     },
-    acknowledge() {
-      try { if (id && localStorage.getItem(key) === id) localStorage.removeItem(key) } catch { /* Storage unavailable. */ }
+    submit<T>(cash: boolean, send: (attempt?: string) => Promise<T>) {
+      return exclusive(async () => {
+        if (current()) throw new Error('CASH_PENDING')
+        if (!cash) return send()
+        id = crypto.randomUUID()
+        try { localStorage.setItem(key, id) } catch { /* Keep the ID for this form. */ }
+        try { return await send(id) } catch (error) {
+          // A definite refusal is safe to retry. A dropped response can hide a confirmed order.
+          if (error instanceof HttpError && error.status === 400) acknowledge()
+          throw error
+        }
+      })
+    },
+    recover(guest_email: string, phone: string) {
+      return exclusive(async () => {
+        const cash_attempt = current()
+        if (!cash_attempt) return null
+        return fetchApi<{ order_id: number; sig: string } | null>('/checkout/cash-attempt', {
+          method: 'POST', body: JSON.stringify({ cash_attempt, guest_email, phone }),
+        })
+      })
     },
   }
 }

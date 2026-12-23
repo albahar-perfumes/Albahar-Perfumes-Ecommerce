@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot, cartTotal } from '../lib/pricing'
 import { buyNowSelection, cashAttempt, loadSelection, type Selection } from '../lib/buyNow'
 import { productUrl } from '../lib/shopNavigation'
-import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee } from '../lib/api'
+import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee, HttpError } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
 import { ga4 } from '../lib/ga4'
 import { shopImages } from '../lib/shopImages'
@@ -34,6 +34,7 @@ interface Submission {
   userId?: number
   snapshot: string
   attempt?: ReturnType<typeof cashAttempt>
+  started: number
   phone: string
   total: number
   cash: boolean
@@ -62,14 +63,23 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const { settings, failed: settingsFailed, cashLimitRejected, refreshCashLimit, reload: reloadSettings } = useSettings()
   const { user } = useAuth()
   const cart = useCart()
+  const snapshot = selection ? `cash:${user?.id ?? 'guest'}:${selection.url}` : cartSnapshot(cart.items)
+  const [attempt] = useState(() => selection ? cashAttempt(snapshot) : undefined)
+  const [submission, setSubmission] = useState(() => {
+    const previous = pendingCash.get(snapshot)
+    if (!previous?.attempt || Date.now() - previous.started < 86400000) return previous
+  })
+  const [recover, setRecover] = useState(() => !!attempt?.current() && !submission)
+  const [checking, setChecking] = useState(false)
+  useEffect(() => attempt?.watch(() => setRecover(true)), [attempt])
   const [directItems, setDirectItems] = useState<CartItem[]>([])
   const refreshSelection = useCallback(async (signal?: AbortSignal) => {
-    if (!selection) return false
+    if (!selection || recover) return false
     const item = await loadSelection(selection, signal)
     if (signal?.aborted) return false
     setDirectItems(item ? [item] : [])
     return false
-  }, [selection])
+  }, [selection, recover])
   const items = selection ? directItems : cart.items
   const subtotal = selection ? cartTotal(items) : cart.total
   const refreshPrices = selection ? refreshSelection : cart.refreshPrices
@@ -80,12 +90,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const emailInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
   const alert = useRef<HTMLParagraphElement>(null)
-  const snapshot = selection ? `cash:${user?.id ?? 'guest'}:${selection.url}` : cartSnapshot(items)
-  const [attempt] = useState(() => selection ? cashAttempt(snapshot) : undefined)
   const product = selection ? productUrl(items[0]?.product.slug || String(selection.id), selection.variantId)
     + `${selection.variantId ? '&' : '?'}quantity=${selection.quantity}` : undefined
   const edit = <Link to={product ?? '/cart'}>{product ? i18n.t('Edit selection') : i18n.t('Edit cart')}</Link>
-  const [submission, setSubmission] = useState(() => pendingCash.get(snapshot))
   const [cash, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
@@ -154,6 +161,11 @@ function Checkout({ selection }: { selection: Selection | null }) {
       setSubmission(undefined)
       if (submission.userId !== user?.id) return
       const raw = error instanceof TypeError ? 'NETWORK' : error instanceof Error ? error.message : 'FAILED'
+      if (submission.attempt?.current() || raw === 'CASH_PENDING') {
+        setRecover(true)
+        setPayError(raw === 'CASH_PENDING' ? raw : 'NETWORK')
+        return
+      }
       if (raw === 'CASH_PHONE') {
         setPhone(submission.phone)
         setPhoneError('invalid')
@@ -171,6 +183,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
         if (raw !== 'CASH_LIMIT') reloadSettings()
       }
       if (stale || (selection && stockRefusal.test(raw))) {
+        if (selection && stockRefusal.test(raw)) setDirectItems([])
         setApplied(null)
         retryPrices()
       }
@@ -283,7 +296,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
       case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
       case 'CASH_ADDRESS': return cashAddressError
       case 'CASH_PENDING': return i18n.t('Your cash order is processing in another tab.')
-      case 'CASH_ATTEMPT_CONFLICT': return i18n.t('Check your previous cash order before ordering again.')
+      case 'CASH_ATTEMPT_CONFLICT': return i18n.t('Could not confirm your order')
+      case 'CASH_ATTEMPT_EXPIRED': return i18n.t('The 24-hour recovery window has ended. Contact us if you need help with this order.')
       case 'GATEWAY': return i18n.t('Payment gateway unreachable')
       case 'LOAD': return i18n.t('Failed to load data')
       case 'NETWORK': return i18n.t('Network error. Please try again.')
@@ -381,12 +395,13 @@ function Checkout({ selection }: { selection: Selection | null }) {
       phone: trimmedPhone,
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
     })
-    const request = cash && attempt ? attempt.submit(send) : send()
-    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
+    const request = attempt ? attempt.submit(cash, send) : send()
+    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt, started: Date.now() }
     // Finish cart bookkeeping even when the shopper leaves the route.
     if (cash) pendingCash.set(snapshot, pending)
     request.then(result => {
-      if (cash && (!selection || result.payment_method !== 'cash_on_delivery')) pendingCash.delete(snapshot)
+      // Guests who left the form must reconfirm their contact details to recover a receipt.
+      if (cash && (!selection || !user || result.payment_method !== 'cash_on_delivery')) pendingCash.delete(snapshot)
       if (!selection && result.payment_method === 'cash_on_delivery') cart.clearCart(items)
     }, error => {
       if (cash) pendingCash.delete(snapshot)
@@ -395,15 +410,55 @@ function Checkout({ selection }: { selection: Selection | null }) {
     setSubmission(pending)
   }
 
-  if (!submission && items.length === 0) {
-    if (selection) return <div className="g1-shop order-page" aria-busy={prices.pending && !prices.failed}>
+  function startOver() {
+    attempt?.acknowledge()
+    pendingCash.delete(snapshot)
+    setPayError('')
+    setRecover(false)
+  }
+
+  async function checkCash() {
+    if (!attempt || checking) return
+    const path = window.location.href
+    setChecking(true)
+    try {
+      const receipt = await attempt.recover(guestEmail.trim(), phone.trim())
+      if (!checkoutRef.current || path !== window.location.href) return
+      if (receipt) {
+        attempt.acknowledge()
+        pendingCash.delete(snapshot)
+        navigate(`/payment/return?status=cash_on_delivery&order_id=${receipt.order_id}`, { replace: true, state: { sig: receipt.sig } })
+      } else startOver()
+    } catch (error) {
+      setPayError(error instanceof HttpError && error.status === 410 ? 'CASH_ATTEMPT_EXPIRED'
+        : error instanceof Error && error.message === 'CASH_PENDING' ? 'CASH_PENDING' : 'CASH_ATTEMPT_CONFLICT')
+    } finally { setChecking(false) }
+  }
+
+  if (!submission && (recover || items.length === 0)) {
+    if (selection) return <div ref={checkoutRef} className="g1-shop order-page" aria-busy={prices.pending && !prices.failed}>
       <Seo title={i18n.t('Checkout')} />
       <OrderNavigation product={product} />
       <div className="order-head">
         <h1 className="g1-shop-title">{i18n.t('Checkout')}</h1>
-        <CheckoutProgress current="delivery" direct />
+        <CheckoutProgress current={recover ? 'payment' : 'delivery'} direct />
       </div>
-      {prices.failed ? <CartPriceNotice {...prices} /> : prices.pending
+      {recover ? <section className="order-summary grid gap-4 max-w-lg">
+        <h2>{i18n.t('Cash on delivery')}</h2>
+        <p>{i18n.t('Check your previous cash order before ordering again.')}</p>
+        {!user && payError !== 'CASH_ATTEMPT_EXPIRED' && <>
+          <label>{i18n.t('Email *')}<Input type="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} /></label>
+          <label>{i18n.t('Contact Phone')}<Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+        </>}
+        {payError && <p role="alert" tabIndex={-1} ref={alert}>{paymentError(payError)}</p>}
+        {payError === 'CASH_ATTEMPT_EXPIRED' ? <button type="button" className="g1-buy" onClick={startOver}>{i18n.t('Start a new order')}</button>
+          : <button type="button" className="g1-buy" disabled={checking || (!user && (!guestEmail.trim() || !phone.trim()))} onClick={checkCash}>
+          {checking ? i18n.t('Checking your order…') : i18n.t('Check payment status')}
+        </button>}
+      </section> : stockRefusal.test(payError) ? <>
+        <p role="alert" tabIndex={-1} ref={alert}>{i18n.t('This selection is unavailable.')}</p>
+        {prices.failed && <CartPriceNotice {...prices} />}
+      </> : prices.failed ? <CartPriceNotice {...prices} /> : prices.pending
         ? <div role="status" aria-label={i18n.t('Loading...')} className="order-layout">
           <div className="grid gap-6" aria-hidden="true">
             <div className="store-skeleton w-1/2" /><div className="store-skeleton min-h-12" />
