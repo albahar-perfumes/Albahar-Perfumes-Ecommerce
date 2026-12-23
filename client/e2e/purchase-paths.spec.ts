@@ -258,18 +258,30 @@ test('Buy Now sends no cash order if it cannot save the recovery ID, even after 
   expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
 })
 
-test('Buy Now keeps the loading status in view when Arabic checkout reloads near the footer', async ({ page, browserName }) => {
-  await page.setViewportSize({ width: 360, height: 640 })
+async function reloadNearFooter(page: Page, browserName: string, language: 'en' | 'ar') {
+  const arabic = language === 'ar'
+  const viewport = arabic ? { width: 360, height: 640 } : { width: 320, height: 568 }
+  await page.setViewportSize(viewport)
+  // A desktop scrollbar changes the line breaks in the phone footer.
+  await page.addInitScript(size => {
+    const root = new MutationObserver(() => {
+      if (!document.documentElement) return
+      document.documentElement.style.scrollbarWidth = 'none'
+      document.documentElement.style.fontSize = size
+      root.disconnect()
+    })
+    root.observe(document, { childList: true })
+  }, arabic ? '100%' : '175%')
   await savedAddress(page)
   const cart = await buyNowProduct(page)
   await page.getByRole('button', { name: 'Reject', exact: true }).click()
   await page.getByRole('link', { name: /Buy Now/ }).click()
-  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
-  const pay = page.getByRole('button', { name: /^دفع 33\.000/ })
+  if (arabic) await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  const pay = page.getByRole('button', { name: arabic ? /^دفع 33\.000/ : /^Pay 33\.000/ })
   await expect(pay).toBeEnabled()
   await page.evaluate(() => document.fonts.ready)
   const footer = page.getByRole('contentinfo')
-  await footer.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 210))
+  await footer.evaluate((el, top) => scrollBy(0, el.getBoundingClientRect().top - top), arabic ? 210 : 110)
   await expect(footer).toBeInViewport()
 
   const address = Promise.withResolvers<void>()
@@ -278,12 +290,16 @@ test('Buy Now keeps the loading status in view when Arabic checkout reloads near
   await page.route('**/*.woff2', async route => { await fonts.promise; await route.fallback() })
   await page.route('**/api/addresses', async route => { await address.promise; await route.fallback() })
   await page.route('**/api/products/1/variants', async route => { await size.promise; await route.fallback() })
-  const loading = page.getByRole('status').getByText(/التحميل/)
+  const loading = page.getByRole('status').getByText(arabic ? /التحميل/ : 'Loading...')
   try {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(loading).toBeVisible()
+    expect(await footer.evaluate(el => el.getBoundingClientRect().width)).toBe(viewport.width)
     // Some engines restore scroll only after the web fonts finish loading.
-    if (browserName === 'chromium') await expect(footer).toBeInViewport()
+    if (browserName === 'chromium') {
+      await expect(footer).toBeInViewport()
+      await expect(loading).toBeInViewport({ ratio: 1 })
+    }
     fonts.resolve()
     await page.evaluate(() => document.fonts.ready)
     const quote = page.waitForResponse('**/api/delivery/estimate')
@@ -305,6 +321,27 @@ test('Buy Now keeps the loading status in view when Arabic checkout reloads near
     })
     expect(shifts).toBeLessThan(0.1)
   }
+  return pay
+}
+
+test('Buy Now keeps the loading status in view when enlarged English checkout reloads near the footer', async ({ page, browserName }) => {
+  await reloadNearFooter(page, browserName, 'en')
+})
+
+test('Buy Now keeps the loading status in view when Arabic checkout reloads near the footer', async ({ page, browserName }) => {
+  const pay = await reloadNearFooter(page, browserName, 'ar')
+
+  // Rotating a short phone used to move Pay between the page and the fixed bar every frame.
+  await page.setViewportSize({ width: 667, height: 375 })
+  const positions = await pay.evaluate(async button => {
+    const tops = new Set<number>()
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame)
+      if (frame >= 4) tops.add(Math.round(button.getBoundingClientRect().top))
+    }
+    return tops.size
+  })
+  expect(positions).toBe(1)
 })
 
 test('Buy Now checks a cash attempt in a second open tab before allowing either payment method', async ({ page, context }) => {
