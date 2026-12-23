@@ -5,7 +5,7 @@ import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
-import { useSettings } from '../contexts/SettingsContext'
+import { useSettings, type StoreSettings } from '../contexts/SettingsContext'
 import { hasAdminNavigation } from '../lib/types'
 import { ga4 } from '../lib/ga4'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -40,6 +40,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [menu, setMenu] = useState<MenuTree>()
+  const [popular, setPopular] = useState<StoreSettings['popularSearches']>([])
   const [query, setQuery] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -48,16 +49,13 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   const count = items.reduce((sum, line) => sum + line.quantity, 0)
   const admin = !!user && hasAdminNavigation(user.role)
   const onAdminPage = pathname.toLowerCase().startsWith('/admin')
-  const popular = settings?.popularSearches ?? []
 
   function open(next: Panel, event: MouseEvent<HTMLButtonElement>) {
     // A collection or footer button can also open this same drawer.
     const active = document.activeElement
     opener.current = !event.isTrusted && active instanceof HTMLButtonElement ? active : event.currentTarget
     onOpen()
-    // A late menu response must not replace a focused link in the open drawer.
-    setMenu(latestMenu)
-    setPanel(next)
+    switchPanel(next)
   }
 
   function dismiss() {
@@ -70,6 +68,9 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   }
 
   function switchPanel(next: Panel) {
+    // Keep destinations stable until the shopper opens the panel again.
+    if (next === 'menu') setMenu(latestMenu)
+    else setPopular(settings?.popularSearches ?? [])
     setQuery('')
     setPanel(next)
   }
@@ -119,13 +120,13 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
             <StoreIcon name="search" /><span>{i18n.t('Search')}</span>
           </button>
         </div>
-        <StoreLink to="/" className="shop-wordmark" aria-current={home ? 'page' : undefined}>
+        <StoreLink to="/" tabIndex={0} className="shop-wordmark" aria-current={home ? 'page' : undefined}>
           <img src="/g1/crest.png" width="176" height="220" alt="" /><span>{i18n.t('Al Bahar Perfumes')}</span>
         </StoreLink>
         <div className="shop-tools shop-tools-end">
           <LocaleToggle />
-          <StoreLink className="shop-favourites" to="/products?saved=1" aria-label={i18n.t('Favourites')}><StoreIcon name="heart" /></StoreLink>
-          <StoreLink className="shop-bag" to="/cart" aria-label={i18n.t('Cart')} aria-describedby={count ? inside ? 'drawer-cart-count' : 'cart-count' : undefined}><StoreIcon name="bag" />
+          <StoreLink className="shop-favourites" tabIndex={0} to="/products?saved=1" aria-label={i18n.t('Favourites')}><StoreIcon name="heart" /></StoreLink>
+          <StoreLink className="shop-bag" tabIndex={0} to="/cart" aria-label={i18n.t('Cart')} aria-describedby={count ? inside ? 'drawer-cart-count' : 'cart-count' : undefined}><StoreIcon name="bag" />
             {count > 0 && <span className="shop-bag-count" id={inside ? 'drawer-cart-count' : 'cart-count'}>{count > 99 ? '99+' : count.toLocaleString(locale)}</span>}
           </StoreLink>
         </div>

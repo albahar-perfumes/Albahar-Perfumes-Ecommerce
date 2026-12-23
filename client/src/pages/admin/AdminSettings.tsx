@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type SubmitEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
@@ -13,6 +13,7 @@ export default function AdminSettings() {
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [searches, setSearches] = useState<StoreSettings['popularSearches']>()
+  const addTerm = useRef<HTMLButtonElement>(null)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
   if (!settings) return failed ? <Button onClick={reload}>{i18n.t('Retry')}</Button> : (
     <div className="space-y-4" role="status" aria-label={i18n.t('Loading...')}>
@@ -90,11 +91,14 @@ export default function AdminSettings() {
                   value={term[lang]} onChange={e => editTerms(terms.map((row, j) => i === j ? { ...row, [lang]: e.target.value } : row))} />
               </label>)}
               <Button type="button" variant="ghost" className="size-11 col-start-2 row-start-1 row-span-2 self-center sm:col-auto sm:row-auto sm:self-end"
-                aria-label={i18n.t('Remove term {number}', { number: i + 1 })} onClick={() => editTerms(terms.filter((_, j) => j !== i))}>
+                aria-label={i18n.t('Remove term {number}', { number: i + 1 })} onClick={() => {
+                  editTerms(terms.filter((_, j) => j !== i))
+                  if (i === terms.length - 1) requestAnimationFrame(() => addTerm.current?.focus())
+                }}>
                 <ShopIcon name="remove" />
               </Button>
             </div>)}
-            <Button type="button" variant="secondary" disabled={terms.length >= 12} onClick={() => editTerms([...terms, { ar: '', en: '' }])}>
+            <Button ref={addTerm} type="button" variant="secondary" disabled={terms.length >= 12} onClick={() => editTerms([...terms, { ar: '', en: '' }])}>
               {i18n.t('Add term')}
             </Button>
           </div>}

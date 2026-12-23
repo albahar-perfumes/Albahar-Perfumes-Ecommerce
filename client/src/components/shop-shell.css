@@ -107,7 +107,7 @@ html:has(.shop-drawer[open]) { overflow: hidden; }
   border: 0;
   color: var(--color-ink);
   background: var(--color-bg);
-  scroll-padding: 90px 0 16px;
+  scroll-padding-block: 12px;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
@@ -118,10 +118,6 @@ html:has(.shop-drawer[open]) { overflow: hidden; }
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--color-bg);
   padding: 14px var(--drawer-pad);
   border-bottom: 1px solid var(--color-border);
 }

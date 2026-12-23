@@ -48,7 +48,7 @@
   .shop-columns .shop-menu-link img { width: 50px; height: 46px; }
 }
 @media (min-width: 861px) {
-  .shop-drawer { --drawer-pad: var(--g1-pad); width: 100%; height: fit-content; max-height: 100dvh; scroll-padding-top: 116px; }
+  .shop-drawer { --drawer-pad: var(--g1-pad); width: 100%; height: fit-content; max-height: 100dvh; }
   .shop-drawer .shop-masthead-row {
     display: grid;
     padding-inline: var(--g1-pad);
@@ -72,9 +72,6 @@
   .shop-search-start:has(section + section) { grid-template-columns: 1fr 1.5fr; }
   .shop-search-links { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 30px; }
   .shop-search-links .store-icon { display: block; }
-}
-@media (max-height: 520px) {
-  .shop-drawer-heading { position: static; }
 }
 
 .g1-shop .g1-collection { padding-top: 0; }
@@ -101,21 +98,24 @@
 .shop-trail button { justify-content: center; margin-inline-start: -10px; }
 .shop-trail .g1-icon { rotate: 180deg; }
 @media (max-width: 767px) {
-  .shop-trail { padding-block: 4px; font-size: .8125rem; min-height: 52px; }
+  .shop-trail { padding-block: 4px; font-size: .8125rem; line-height: 1.4; min-height: 52px; }
   .shop-trail ol, .shop-trail button { align-self: start; }
   .shop-trail :is(ol, li) { column-gap: 6px; }
-  /* Keep the first two rows stable while we wait for the category chain. */
-  .g1-detail .shop-trail, .g1-collection[data-category] .shop-trail { min-height: 96px; }
+  /* Give the trail two rows at normal size. Wrap long ancestors within a row. */
+  .g1-detail .shop-trail, .g1-collection[data-category] .shop-trail { min-height: max(96px, 6rem); }
+  @container (width >= 16rem) {
+    .shop-trail li:not(:last-child) { max-width: calc((100% - 12px) / 3); }
+    .shop-trail li:last-child { flex: 1 0 26%; }
+  }
   .g1-collection-head .g1-browse { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .g1-collection-head select { justify-self: start; }
   @container (width < 22rem) {
     .shop-trail :is(ol, li) { column-gap: 4px; }
     .g1-collection[data-category] .g1-collection-head h1 { font-size: 1.625rem; }
-    .g1-detail .shop-trail:lang(en) { min-height: 140px; }
   }
   @container (width < 16rem) {
     .g1-collection-head .g1-browse { grid-template-columns: 1fr; justify-items: start; }
-    .g1-detail .shop-trail:lang(en), .g1-detail .shop-trail, .g1-collection[data-category] .shop-trail { min-height: 7.25rem; }
+    .g1-detail .shop-trail, .g1-collection[data-category] .shop-trail { min-height: 8.25rem; }
     .g1-collection[data-category] .g1-collection-head h1 { min-height: 2lh; }
   }
 }

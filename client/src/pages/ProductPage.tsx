@@ -90,11 +90,14 @@ function ProductDetail({ slug }: { slug: string }) {
   useEffect(() => {
     // Remove the static copy once the client takes over the product metadata.
     document.querySelector('script[data-prerendered-product]')?.remove()
+  }, [])
+
+  useEffect(() => {
     const ac = new AbortController()
     getCategories(ac.signal).then(rows => { if (!ac.signal.aborted) setCategories(rows) })
       .catch(e => { if (!ac.signal.aborted) console.error('Category fetch failed', e) })
     return () => ac.abort()
-  }, [])
+  }, [attempt])
 
   useEffect(() => {
     if (!product?.category_id) return
