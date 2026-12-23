@@ -149,10 +149,14 @@ test('Enter activates the focused dialog button and never deletes on Cancel', as
   expect(deleted).toBe(1)
 })
 
-test('checkout shows the localized delivery promise before payment and waits for a delivery quote to advance', async ({ page }) => {
-  const quote = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/delivery/estimate', route => resolve(route)))
+async function savedAddress(page: Page) {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
+}
+
+test('checkout shows the localized delivery promise before payment and waits for a delivery quote to advance', async ({ page }) => {
+  const quote = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/delivery/estimate', route => resolve(route)))
+  await savedAddress(page)
   await page.goto('/cart')
   const step = page.locator('main [aria-current=step]')
   await expect(step).toHaveText('Cart')
@@ -173,8 +177,7 @@ test('checkout shows the localized delivery promise before payment and waits for
 })
 
 test('editing a discount code that brought the order to the cash limit requires switching back to online payment', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
-  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
+  await savedAddress(page)
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
     deliveryEstimate: { en: 'Tomorrow', ar: 'غدًا' }, cashOrderLimit: 14.110, deliveryFee: 3,
   } } }))
@@ -194,6 +197,23 @@ test('editing a discount code that brought the order to the cash limit requires 
   await expect(page.getByRole('button', { name: /Place order 15\.345/ })).toBeDisabled()
   await page.getByRole('radio', { name: 'Pay online' }).check()
   await expect(page.getByRole('button', { name: /Pay 15\.345/ })).toBeEnabled()
+})
+
+test('returning to checkout with the same cart waits for the pending cash order', async ({ page }) => {
+  await savedAddress(page)
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.goto('/checkout')
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order/ }).click()
+  const request = await pending
+  await page.getByRole('link', { name: 'Edit cart' }).click()
+  await page.getByRole('link', { name: 'Checkout' }).click()
+  await expect(page.locator('main [aria-current=step]')).toHaveText('Payment')
+  await expect(page.getByRole('button', { name: /Processing/ })).toBeDisabled()
+  await request.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await expect(page.getByText(/#731/)).toBeVisible()
 })
 
 test('guest orders a product for cash at the limit and sees the confirmed order number', async ({ page }) => {
@@ -335,7 +355,8 @@ for (const [edit, outcome] of [
   await (await completed).finished()
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(page).toHaveURL(/\/cart$/)
-  await expect(page.getByText(edit === 'none' ? 'Your cart is empty' : '26.000 KWD').filter({ visible: true })).toBeVisible()
+  if (edit === 'none') await expect(page.getByText('Your cart is empty')).toBeVisible()
+  else await expect(page.getByRole('status', { name: 'Total' })).toContainText('26.000 KWD')
 })
 
 test('cash confirmation cannot redirect a Cart click before the cart renders', async ({ page }) => {

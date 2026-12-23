@@ -447,7 +447,7 @@ test('two sizes have separate cart totals, controls and links back to their sele
   const summary = page.getByRole('complementary', { name: 'Order summary' })
   await expect(summary).toContainText('29.500 KWD')
   await expect(summary).toContainText('-2.000 KWD')
-  await expect(summary.getByText('27.500 KWD', { exact: true }).last()).toBeVisible()
+  await expect(summary.getByRole('status', { name: 'Total' })).toContainText('27.500 KWD')
   await button(/Remove.*Rosewood.*15 ml/).press('Enter')
   await expect(button(/Remove.*Rosewood.*15 ml/)).toHaveCount(0)
   await expect(page.getByText('22.000 KWD', { exact: true }).first()).toBeVisible()

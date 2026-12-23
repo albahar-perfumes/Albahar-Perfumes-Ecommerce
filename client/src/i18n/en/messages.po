@@ -790,8 +790,8 @@ msgstr "Your Cart"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-msgid "In stock"
-msgstr "In stock"
+msgid "Quantity limit reached"
+msgstr "Quantity limit reached"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx

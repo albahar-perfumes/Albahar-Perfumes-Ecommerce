@@ -48,21 +48,18 @@ export function CartPage() {
             const name = locale === 'ar' ? product.name_ar : product.name_en
             const size = variant ? (locale === 'ar' ? variant.name_ar : variant.name_en) : product.volume
             const label = [name, size].filter(Boolean).join(' · ')
-            const stock = variant?.stock
-            const availability = (stock != null ? stock <= 0 : product.in_stock === false) ? i18n.t('Sold out')
-              : stock != null && stock <= Math.max(2, item.quantity) ? i18n.t('Only {qty} left in this size', { qty: stock.toLocaleString(locale) })
-              : stock != null || product.in_stock ? i18n.t('In stock') : null
+            const atLimit = variant?.stock != null && item.quantity >= variant.stock
             const id = cartKey(product.id, variant?.id)
             return <li key={id} className="g1-cart-item">
               <Link to={productUrl(product.slug || String(product.id), variant?.id)} state={{ shopBack: true }}
-                className="g1-cart-product" aria-label={label} aria-describedby={availability ? `stock-${id}` : undefined}
+                className="g1-cart-product" aria-label={label} aria-describedby={atLimit ? `stock-${id}` : undefined}
                 onClick={e => rememberShopLink(e, key, id)} ref={el => {
                   if (el) rows.current.set(id, el); else rows.current.delete(id)
                   restoreShopFocus(el, key, id)
                 }}>
                 <span className="g1-cart-photo"><ShopPhoto src={shopImages(product.images)[0]} size={200} /></span>
                 <span><strong>{name}</strong>{size && <bdi>{size}</bdi>}
-                  {availability && <span id={`stock-${id}`} className="block text-sm text-ink-muted">{availability}</span>}
+                  {atLimit && <span id={`stock-${id}`} className="block text-sm text-ink-muted">{i18n.t('Quantity limit reached')}</span>}
                 </span>
               </Link>
               <div className="g1-price">

@@ -26,6 +26,10 @@ import '../components/shop/purchase.css'
 
 const emptyAddress: AddressForm = { label: '', street: '', city: 'Kuwait', area: '', block: '', building: '', floor: '', apartment: '' }
 
+// Route changes unmount the form, but the order can still complete. Price refreshes
+// preserve the cart snapshot; a shopper's actual cart edit starts a different one.
+const pendingCash = new Map<string, { userId?: number; phone: string; request: ReturnType<typeof initiatePayment> }>()
+
 export function CheckoutPage() {
   const { user } = useAuth()
   return <Checkout key={user?.id ?? 'guest'} />
@@ -42,7 +46,10 @@ function Checkout() {
   const checkoutRef = useRef<HTMLDivElement>(null)
   const emailInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
-  const [cash, setCash] = useState(false)
+  const alert = useRef<HTMLParagraphElement>(null)
+  const snapshot = cartSnapshot(items)
+  const [resuming, setResuming] = useState(() => pendingCash.get(snapshot))
+  const [cash, setCash] = useState(!!resuming && resuming.userId === user?.id)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
   const [applied, setApplied] = useState<{ code: string; discount: number; skipped: boolean; items: typeof items } | null>(null)
@@ -62,15 +69,41 @@ function Checkout() {
   const [guestAddress, setGuestAddress] = useState<AddressForm | null>(null)
   const [guestEmail, setGuestEmail] = useState('')
   const [guestName, setGuestName] = useState('')
-  const [guestEmailError, setGuestEmailError] = useState('')
+  const [guestEmailError, setGuestEmailError] = useState(false)
   const [phone, setPhone] = useState(user?.phone || '')
-  const [phoneError, setPhoneError] = useState('')
+  const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid'>('')
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
   const [quote, setQuote] = useState<({ address: typeof destination } & Awaited<ReturnType<typeof estimateDeliveryFee>>) | null>(null)
   const [quoteError, setQuoteError] = useState<typeof destination>(null)
   const [retry, setRetry] = useState(0)
   const feeFailed = !!destination && quoteError === destination
   const feeLoading = !!destination && quote?.address !== destination && !feeFailed
+
+  useEffect(() => {
+    if (!resuming) return
+    const path = window.location.pathname
+    let active = true
+    resuming.request.then(result => {
+      if (!active) return
+      if (result.payment_method === 'cash_on_delivery' && resuming.userId === user?.id && window.location.pathname === path) {
+        navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
+      } else setResuming(undefined)
+    }, error => {
+      if (!active) return
+      setResuming(undefined)
+      setCash(false)
+      const reason = error instanceof Error && resuming.userId === user?.id ? error.message : ''
+      if (reason === 'CASH_BLOCKED') setBlockedPhone(resuming.phone)
+      setPayError(reason || 'FAILED')
+    })
+    return () => { active = false }
+  }, [resuming, navigate, user?.id])
+
+  useEffect(() => {
+    if (!payError || payError === 'NO_ADDRESS' || payError === 'LOAD') return
+    alert.current?.focus({ preventScroll: true })
+    alert.current?.scrollIntoView({ block: 'center' })
+  }, [payError])
 
   useEffect(() => {
     if (!user?.id) return
@@ -80,7 +113,7 @@ function Checkout() {
       setAddresses(a)
       setSelectedAddress(a[0]?.id ?? null)
     }).catch(() => {
-      if (!ac.signal.aborted) setPayError(i18n.t('Failed to load data'))
+      if (!ac.signal.aborted) setPayError('LOAD')
     }).finally(() => { if (!ac.signal.aborted) setLoadingAddr(false) })
     return () => ac.abort()
   }, [user?.id])
@@ -118,8 +151,9 @@ function Checkout() {
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
   const hasEstimate = !!settings?.deliveryEstimate?.[locale]
-  const disabled = !hasEstimate || prices.pending || paying || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
-  const submitLabel = paying ? i18n.t('Processing...') : cash ? i18n.t('Place order') : i18n.t('Pay')
+  const processing = paying || !!resuming
+  const disabled = !hasEstimate || prices.pending || processing || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
+  const submitLabel = processing ? i18n.t('Processing...') : cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
 
   useEffect(() => {
@@ -154,6 +188,23 @@ function Checkout() {
     return reasons[msg] || i18n.t('This discount code is not valid.')
   }
 
+  function paymentError(msg: string) {
+    if (/insufficient stock|stock conflict/i.test(msg)) return i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities')
+    if (/one of its sizes/i.test(msg)) return i18n.t('A product in your cart is now sold by size — please re-add it from its product page')
+    switch (msg) {
+      case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
+      case 'CASH_ADDRESS': return cashAddressError
+      case 'CASH_LIMIT': return cashLimitError
+      case 'GATEWAY': return i18n.t('Payment gateway unreachable')
+      case 'LOAD': return i18n.t('Failed to load data')
+      case 'PRODUCTS': return i18n.t('Failed to load products')
+      case 'CASH_BLOCKED': return i18n.t('Cash on delivery is unavailable for this number. Please pay online.')
+      case 'CASH_PHONE': return i18n.t('Enter a valid delivery phone number.')
+      case 'FAILED': return i18n.t('Payment failed')
+      default: return msg.startsWith('COUPON_') || msg === 'MIN_ORDER_NOT_MET' || msg === 'CHECKOUT_TOTAL_CHANGED' ? codeError(msg) : msg
+    }
+  }
+
   async function applyCoupon() {
     setCouponError('')
     const request = ++couponRequest.current
@@ -177,7 +228,7 @@ function Checkout() {
 
   async function saveAddress() {
     if (!addrForm.street.trim() || !addrForm.area.trim() || !addrForm.block.trim()) {
-      setAddrError(i18n.t('Area, street and block are required'))
+      setAddrError('REQUIRED')
       return
     }
     setSavingAddr(true)
@@ -195,30 +246,31 @@ function Checkout() {
       setAddrForm(emptyAddress)
       setPayError('')
     } catch (e) {
-      setAddrError(e instanceof Error ? e.message : i18n.t('Save failed'))
+      setAddrError(e instanceof Error ? e.message : 'FAILED')
     } finally {
       setSavingAddr(false)
     }
   }
 
   async function handlePay() {
+    if (pendingCash.has(snapshot)) return
     if (!user) {
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
-        setGuestEmailError(i18n.t('Valid email is required'))
+        setGuestEmailError(true)
         emailInput.current?.focus()
         return
       }
     }
 
     if (!selectedAddress) {
-      setPayError(i18n.t('Please select a delivery address'))
+      setPayError('NO_ADDRESS')
       document.getElementById('add-address')?.focus()
       return
     }
 
     const trimmedPhone = phone.trim()
     if (!trimmedPhone) {
-      setPhoneError(i18n.t('Phone number is required for delivery'))
+      setPhoneError('missing')
       phoneInput.current?.focus()
       return
     }
@@ -229,7 +281,7 @@ function Checkout() {
     const checkoutPath = window.location.pathname
     const stillHere = () => checkoutRef.current !== null && window.location.pathname === checkoutPath
     try {
-      const result = await initiatePayment({
+      const request = initiatePayment({
         locale,
         payment_method: cash ? 'cash_on_delivery' : 'online',
         items: cartLines(items),
@@ -242,6 +294,8 @@ function Checkout() {
         phone: trimmedPhone || undefined,
         ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
       })
+      if (cash) pendingCash.set(snapshot, { userId: user?.id, phone: trimmedPhone, request })
+      const result = await request
       if (result.payment_method === 'cash_on_delivery') clearCart(items)
       if (!stillHere()) return
       if (result.payment_method === 'cash_on_delivery') {
@@ -252,7 +306,7 @@ function Checkout() {
         } catch { /* A payment can proceed even if the cart cannot be saved. */ }
         window.location.href = result.url
       } else {
-        setPayError(i18n.t('Payment gateway unreachable'))
+        setPayError('GATEWAY')
         setPaying(false)
       }
     } catch (e) {
@@ -263,28 +317,26 @@ function Checkout() {
         setBlockedPhone(trimmedPhone)
         setCash(false)
       } else if (raw === 'CASH_PHONE') {
-        setPhoneError(i18n.t('Enter a valid delivery phone number.'))
+        setPhoneError('invalid')
         phoneInput.current?.focus()
       } else if (raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
         setRetry(n => n + 1)
         reloadSettings()
-        setPayError(raw === 'CASH_LIMIT' ? cashLimitError : cashAddressError)
+        setPayError(raw)
       } else if (raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED') {
         setApplied(null)
         setQuote(null)
         setRetry(n => n + 1)
         setPayError(raw)
         reloadSettings()
-        try { await refreshPrices() } catch { setPayError(i18n.t('Failed to load products')) }
-      } else if (/insufficient stock|stock conflict/i.test(raw)) {
-        setPayError(i18n.t('Some items in your cart are no longer available in this quantity — please adjust the sizes or quantities'))
-      } else if (/one of its sizes/i.test(raw)) {
-        setPayError(i18n.t('A product in your cart is now sold by size — please re-add it from its product page'))
+        try { await refreshPrices() } catch { setPayError('PRODUCTS') }
       } else {
-        setPayError(e instanceof Error ? e.message : i18n.t('Payment failed'))
+        setPayError(raw || 'FAILED')
       }
       setPaying(false)
+    } finally {
+      if (cash) pendingCash.delete(snapshot)
     }
   }
 
@@ -318,18 +370,21 @@ function Checkout() {
           </div>
           <div className="order-contact">
             {!user && <>
-              <label>{i18n.t('Email *')}
-                <Input ref={emailInput} type="email" dir="ltr" value={guestEmail} required autoComplete="email"
-                  onChange={e => { setGuestEmail(e.target.value); setGuestEmailError('') }}
-                  placeholder={i18n.t('Email *')} aria-invalid={!!guestEmailError} />
-                {guestEmailError && <span role="alert">{guestEmailError}</span>}
-              </label>
+              <div>
+                <label htmlFor="guest-email">{i18n.t('Email *')}</label>
+                <Input ref={emailInput} id="guest-email" type="email" dir="ltr" value={guestEmail} required autoComplete="email"
+                  onChange={e => { setGuestEmail(e.target.value); setGuestEmailError(false) }} aria-describedby={guestEmailError ? 'email-error' : undefined}
+                  placeholder={i18n.t('Email *')} aria-invalid={guestEmailError} />
+                {guestEmailError && <span role="alert" id="email-error">{i18n.t('Valid email is required')}</span>}
+              </div>
               <label>{i18n.t('Name')}
                 <Input value={guestName} onChange={e => setGuestName(e.target.value)} autoComplete="name" />
               </label>
             </>}
-            <label>{i18n.t('Contact Phone')} *
-              <Input ref={phoneInput} type="tel" dir="ltr" value={phone} required autoComplete="tel" aria-invalid={!!phoneError}
+            <div>
+              <label htmlFor="contact-phone">{i18n.t('Contact Phone')} *</label>
+              <Input ref={phoneInput} type="tel" dir="ltr" id="contact-phone" value={phone} required autoComplete="tel" aria-invalid={!!phoneError}
+                aria-describedby={phoneError ? 'phone-error' : undefined}
                 onChange={e => {
                   setPhone(e.target.value); setPhoneError('')
                   couponRequest.current++; setCheckingCoupon(false)
@@ -338,15 +393,15 @@ function Checkout() {
                     setCouponError('PHONE_CHANGED')
                   }
                 }} placeholder={i18n.t('+965 ** *** ****')} />
-              {phoneError && <span role="alert">{phoneError}</span>}
-            </label>
+              {phoneError && <span role="alert" id="phone-error">{phoneError === 'invalid' ? i18n.t('Enter a valid delivery phone number.') : i18n.t('Phone number is required for delivery')}</span>}
+            </div>
           </div>
           <AddressSelector
             addresses={addresses}
             loadingAddr={loadingAddr}
             showAddrForm={showAddrForm}
             addrForm={addrForm}
-            addrError={addrError}
+            addrError={addrError === 'REQUIRED' ? i18n.t('Area, street and block are required') : addrError === 'FAILED' ? i18n.t('Save failed') : addrError}
             savingAddr={savingAddr}
             selectedAddress={selectedAddress}
             guestAddress={guestAddress}
@@ -367,7 +422,7 @@ function Checkout() {
             <Textarea value={notes} onChange={e => setNotes(e.target.value)} aria-label={i18n.t('Notes')}
               placeholder={i18n.t('Any notes for your order?')} rows={3} />
           </details>
-          <fieldset className="order-payment" disabled={paying}>
+          <fieldset className="order-payment" disabled={processing}>
             <legend>{i18n.t('Payment method')}</legend>
             <label>
               <input type="radio" name="payment" checked={!cash} onChange={() => { setCash(false); setPayError('') }} />
@@ -378,13 +433,11 @@ function Checkout() {
               {i18n.t('Cash on delivery')} <ShopIcon name="cash" />
             </label>
             <div id="cash-info" className="text-sm text-ink-muted" aria-live="polite">
-              {limit != null && <p>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></p>}
-              {cashReason && <p>{cashReason}</p>}
+              <p>{limit != null && <>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></>}</p>
+              {hasEstimate && cashReason && <p>{cashReason}</p>}
             </div>
           </fieldset>
-          {payError && <p role="alert" className="text-sm">
-            {payError.startsWith('COUPON_') || payError === 'MIN_ORDER_NOT_MET' || payError === 'CHECKOUT_TOTAL_CHANGED' ? codeError(payError) : payError}
-          </p>}
+          {payError && <p role="alert" tabIndex={-1} ref={alert} className="text-sm">{paymentError(payError)}</p>}
         </div>
         <aside className="order-summary" aria-labelledby="summary-title">
           <div className="order-review">

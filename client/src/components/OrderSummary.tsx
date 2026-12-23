@@ -39,7 +39,7 @@ export function OrderSummary({ subtotal, discount, effectiveFee, feeIsFallback, 
 export function OrderAction({ total, children }: { total: number; children: ReactNode }) {
   const { i18n } = useLingui()
   return <div ref={measurePurchaseBar} className="order-action mobile-purchase">
-    <div aria-live="polite"><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(total)}</bdi></div>
+    <div role="status" aria-label={i18n.t('Total')}><span>{i18n.t('Total')}</span><bdi dir="ltr">{formatKWD(total)}</bdi></div>
     {children}
   </div>
 }

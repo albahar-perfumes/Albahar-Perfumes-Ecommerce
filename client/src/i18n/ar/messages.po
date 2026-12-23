@@ -790,8 +790,8 @@ msgstr "سلة التسوق"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-msgid "In stock"
-msgstr "متوفر"
+msgid "Quantity limit reached"
+msgstr "بلغت الحد الأقصى للكمية"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
