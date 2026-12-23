@@ -1,16 +1,20 @@
-import { Component } from 'react'
+import { Component, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
+import { useLocale } from '../contexts/LocaleContext'
+import type { MenuGroup } from '../../../server/lib/menu'
 import { CookieConsent } from './CookieConsent'
 import { LocaleToggle } from './LocaleToggle'
 import { SocialIcons } from './SocialIcons'
 import { StoreIcon } from './StoreIcon'
 import { StoreLink } from './StoreLink'
 import type { ShopDepartments } from './useShopDepartments'
+import { useCurrentMenuLink } from './useShopMenu'
 import { WhatsAppButton } from './WhatsAppButton'
 
 interface FooterProps {
   departments: ShopDepartments
+  groups?: MenuGroup[]
   home: boolean
   footerRef: React.RefObject<HTMLElement | null>
 }
@@ -44,18 +48,34 @@ class DepartmentLinks extends Component<DepartmentLinksProps, unknown, FooterPos
   }
 }
 
-export function Footer({ departments, home, footerRef }: FooterProps) {
+export function Footer({ departments, groups: published, home, footerRef }: FooterProps) {
   const { i18n } = useLingui()
+  const { locale } = useLocale()
   const { key } = useLocation()
+  const current = useCurrentMenuLink()
+  // Don't replace the default links during keyboard navigation through the footer.
+  const [focusedKey, setFocusedKey] = useState<string>()
+  if (focusedKey && focusedKey !== key) setFocusedKey(undefined)
+  const groups = focusedKey === key ? undefined : published
+  const [shop, ...support] = groups?.filter(group => group.items.length) ?? []
+  const links = (group: MenuGroup) => group.items.map((item, index) => <StoreLink key={index} to={item.url}
+    aria-current={current(item.url) ? 'page' : undefined}>{item[locale]}</StoreLink>)
   return (
-    <footer ref={footerRef} className={`store-footer relative mt-auto${home ? '' : ' shop-footer-with-floats'}`}>
+    <footer ref={footerRef} className={`store-footer relative mt-auto${home ? '' : ' shop-footer-with-floats'}`}
+      onFocus={() => { if (!published) setFocusedKey(key) }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocusedKey(undefined) }}>
       <div key={key} className="shop-footer-grid">
         <StoreLink to="/" className="shop-stamp">
           <img src="/g1/rider.webp" width="320" height="400" loading="lazy" alt={i18n.t('Al Bahar Perfumes')} />
         </StoreLink>
         <div className="shop-footer-departments">
-          <h2 id="footer-shop-title">{i18n.t('Shop')}</h2>
-          <DepartmentLinks departments={departments} allProducts={i18n.t('All products')} />
+          {groups ? shop && <>
+            <h2 id="footer-shop-title">{shop[locale]}</h2>
+            <nav aria-labelledby="footer-shop-title">{links(shop)}</nav>
+          </> : <>
+            <h2 id="footer-shop-title">{i18n.t('Shop')}</h2>
+            <DepartmentLinks departments={departments} allProducts={i18n.t('All products')} />
+          </>}
         </div>
         <div className="shop-visit">
           <h2>{i18n.t('Visit Al-Mubarakiya')}</h2>
@@ -67,19 +87,26 @@ export function Footer({ departments, home, footerRef }: FooterProps) {
             e.currentTarget.focus({ preventScroll: true })
             document.getElementById('store-search')?.click()
           }}>{i18n.t('Find a fragrance')}</button>
-          <StoreLink to="/products?saved=1">{i18n.t('Favourites')}</StoreLink>
-          <StoreLink to="/#compare">{i18n.t('Compare oils')}</StoreLink>
-          <StoreLink to="/contact">{i18n.t('Contact Us')}</StoreLink>
+          {!groups && <>
+            <StoreLink to="/products?saved=1">{i18n.t('Favourites')}</StoreLink>
+            <StoreLink to="/#compare">{i18n.t('Compare oils')}</StoreLink>
+            <StoreLink to="/contact">{i18n.t('Contact Us')}</StoreLink>
+          </>}
           {home && <WhatsAppButton inline />}
         </div>
       </div>
-      <nav className="shop-support" aria-label={i18n.t('Support')}>
-        <StoreLink to="/services">{i18n.t('Services')}</StoreLink>
-        <StoreLink to="/blog">{i18n.t('Blog')}</StoreLink>
-        <StoreLink to="/nda-request">{i18n.t('NDA Request')}</StoreLink>
-        <StoreLink to="/complaints">{i18n.t('Complaints')}</StoreLink>
-        <StoreLink to="/terms">{i18n.t('Terms & Conditions')}</StoreLink>
-        <StoreLink to="/terms#privacy">{i18n.t('Privacy policy')}</StoreLink>
+      {support.map((group, index) => <nav className="shop-support" aria-label={group[locale]} key={index}>
+        <h2 className="col-span-full self-center font-semibold">{group[locale]}</h2>{links(group)}
+      </nav>)}
+      <nav className="shop-support" aria-label={groups ? i18n.t('Cookie settings') : i18n.t('Support')}>
+        {!groups && <>
+          <StoreLink to="/services">{i18n.t('Services')}</StoreLink>
+          <StoreLink to="/blog">{i18n.t('Blog')}</StoreLink>
+          <StoreLink to="/nda-request">{i18n.t('NDA Request')}</StoreLink>
+          <StoreLink to="/complaints">{i18n.t('Complaints')}</StoreLink>
+          <StoreLink to="/terms">{i18n.t('Terms & Conditions')}</StoreLink>
+          <StoreLink to="/terms#privacy">{i18n.t('Privacy policy')}</StoreLink>
+        </>}
         <CookieConsent />
       </nav>
       <div className="shop-footline">

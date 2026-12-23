@@ -198,6 +198,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api/coupons', def(couponRoutes))
   mountAdminRoutes(app)
   app.use('/api', (await import('../../routes/settings.js')).settings)
+  app.use('/api', (await import('../../routes/menu.js')).menu)
   app.use('/api', (await import('../../routes/homepage.js')).homepage)
   app.use('/api', def(paymentCheckoutRoutes))
   app.use('/api', def(paymentCallbackRoutes))

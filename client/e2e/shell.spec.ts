@@ -51,6 +51,69 @@ test('only the homepage starts under the masthead and its menu follows the live 
   await expect(store.menu).toBeFocused()
 })
 
+test('the drawer and footer share bilingual menu edits without replacing account or search actions', async ({ page }) => {
+  const store = new Storefront(page)
+  const link = { en: 'Our oils', ar: 'أدهاننا', url: '/products?category_slug=test-oils' }
+  const group = { en: 'Explore', ar: 'اكتشف', items: [link] }
+  const menu = {
+    header: [{ ...group, items: [{ en: 'Our journal', ar: 'مجلتنا', url: '/blog' }] }],
+    mega: [group], footer: [group],
+  }
+  await page.route('**/api/menu', route => route.fulfill({ json: { ok: true, data: menu } }))
+  await page.goto('/services')
+  const footer = page.getByRole('contentinfo')
+  await expect(footer.getByRole('link', { name: 'Our oils' })).toHaveAttribute('href', link.url)
+  await expect(footer.getByRole('button', { name: 'Find a fragrance' })).toBeVisible()
+  await store.menu.click()
+  await expect(store.drawer.getByRole('link', { name: 'Login' })).toBeVisible()
+  await expect(store.drawer.getByRole('link', { name: 'Our journal' })).toHaveAttribute('href', '/blog')
+  await store.drawer.getByRole('button', { name: /Switch to Arabic/ }).click()
+  await expect(store.drawer.getByRole('link', { name: 'مجلتنا' })).toBeVisible()
+  await store.drawer.getByRole('link', { name: 'أدهاننا' }).click()
+  await expect(page).toHaveURL(/products\?category_slug=test-oils$/)
+  await expect(footer.getByRole('link', { name: 'أدهاننا' })).toHaveAttribute('href', link.url)
+})
+
+test('a late menu response waits for the next drawer opening before changing a link under the pointer', async ({ page }) => {
+  const store = new Storefront(page)
+  const group = { ar: 'الأقسام', en: 'Departments', items: [{ ar: 'مجلتنا', en: 'Our journal', url: '/blog' }] }
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/menu', async route => {
+    await held
+    await route.fulfill({ json: { ok: true, data: { header: [group], mega: [], footer: [group] } } })
+  })
+  await page.goto('/terms')
+  await store.menu.click()
+  const products = store.drawer.getByRole('link', { name: 'All products' })
+  await products.focus()
+  release()
+  await expect(page.locator('footer a[href="/blog"]')).toHaveText('Our journal')
+  await expect(products).toBeFocused()
+  await page.keyboard.press('Escape')
+  await store.menu.click()
+  await expect(store.drawer.getByRole('link', { name: 'Our journal' })).toHaveAttribute('href', '/blog')
+})
+
+test('a late menu keeps the focused footer link usable until navigation', async ({ page }) => {
+  const group = { ar: 'المتجر', en: 'Collections', items: [{ ar: 'الكل', en: 'Shop all', url: '/products' }] }
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/menu', async route => {
+    await held
+    await route.fulfill({ json: { ok: true, data: { header: [group], mega: [], footer: [group] } } })
+  })
+  await page.goto('/terms')
+  const footer = page.getByRole('contentinfo')
+  await footer.getByRole('link', { name: 'All products' }).focus()
+  const response = page.waitForResponse('**/api/menu')
+  release()
+  await response
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/products$/)
+  await expect(footer.getByRole('link', { name: 'Shop all' })).toBeVisible()
+})
+
 test('a wrapped announcement keeps the menu and hero together on a phone', async ({ page }) => {
   const store = new Storefront(page)
   const en = 'A long store announcement with enough text to wrap to several lines on a narrow phone.'
@@ -170,6 +233,45 @@ test('the homepage editor owns its navigation but retains the skip link', async 
   await expect(page.locator('#main-content')).toBeVisible()
   await expect(page.locator('header a[href="/cart"]')).toHaveCount(0)
   await expect(page.locator('footer a[href="/terms#privacy"]')).toHaveCount(0)
+})
+
+test('staff can move a bilingual link and correct its destination before saving the menu', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] })))
+  const pageLink = { ar: 'الرئيسية', en: 'Home', url: '/' }
+  const group = { ar: 'التسوق', en: 'Shop', items: [pageLink] }
+  const menu = { header: [group], mega: [group, { ar: 'الدعم', en: 'Support', items: [] }], footer: [group] }
+  const edited = { ar: 'اتصل', en: 'Call us', url: '/contact' }
+  let saved: unknown
+  await page.route('**/api/admin/menu', route => {
+    if (route.request().method() === 'PUT') saved = route.request().postDataJSON().menu
+    return route.fulfill({ json: { ok: true, data: { revision: saved ? 1 : 0, menu: saved ?? menu, pages: [pageLink, edited] } } })
+  })
+  await page.goto('/admin/instagram')
+  await page.getByRole('link', { name: 'Menu editor' }).click()
+  await page.getByLabel('English label').fill(edited.en)
+  await page.getByLabel('Arabic label').fill(edited.ar)
+  await page.goBack()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByLabel('English label')).toHaveValue(edited.en)
+  await page.getByRole('button', { name: /Shop/ }).click()
+  const up = page.getByRole('button', { name: 'Move up' })
+  await page.getByRole('button', { name: 'Move down' }).press('Enter')
+  await expect(up).toBeFocused()
+  await up.press('Enter')
+  await page.getByRole('button', { name: /Call us/ }).click()
+  await page.getByLabel('Group', { exact: true }).selectOption({ label: 'Support' })
+  await expect(page.getByRole('button', { name: /Call us/, pressed: true })).toBeVisible()
+  const path = page.getByLabel('Internal destination', { exact: true })
+  await path.fill('/oud')
+  const save = page.getByRole('button', { name: 'Save menu', exact: true })
+  await save.click()
+  await expect(path).toBeFocused()
+  expect(saved).toBeUndefined()
+  await page.getByLabel('Known store pages').selectOption(edited.url)
+  await save.click()
+  await expect(save).toBeDisabled()
+  await expect(page.getByText('Menu saved.', { exact: true })).toBeVisible()
+  expect(saved).toEqual({ ...menu, mega: [{ ...group, items: [] }, { ...menu.mega[1], items: [edited] }] })
 })
 
 test('footer search returns keyboard focus to its trigger and keeps the shopper in place', async ({ page }) => {

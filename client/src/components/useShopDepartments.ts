@@ -3,9 +3,10 @@ import { useLingui } from '@lingui/react'
 import { getCategories, getProducts } from '../lib/api/products'
 import type { Category, Product } from '../lib/types'
 import { productUrl } from '../lib/shopNavigation'
+import { matchMenuPage } from '../../../server/lib/menu'
 import { useLocale } from '../contexts/LocaleContext'
 
-const photos = new Map([
+export const photos = new Map([
   ['perfumes', 'perfume'], ['oud-oils', 'oud'], ['incense', 'bakhoor'],
   ['musk-oils', 'musk'], ['flower-oils', 'rose'], ['gifts', 'gifts'],
 ])
@@ -59,7 +60,7 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
     if (!enabled || !needDiscovery) return
     const controller = new AbortController()
     getProducts({ sku: 'PERF-DISCOVERY', limit: '1' }, controller.signal).then(items => {
-      if (!controller.signal.aborted) setDiscovery(items.find(item => item.sku === 'PERF-DISCOVERY' && item.slug))
+      if (!controller.signal.aborted) setDiscovery(items.find(item => item.sku === 'PERF-DISCOVERY' && item.slug && matchMenuPage(`/products/${item.slug}`)))
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [enabled, needDiscovery, showShelf, revision])
