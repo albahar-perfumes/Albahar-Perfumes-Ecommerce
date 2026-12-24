@@ -362,12 +362,17 @@ test('Buy Now checks a cash attempt in a second open tab before allowing either 
   await page.getByRole('button', { name: /Place order/ }).click()
   const request = await pending.promise
   await expect(second.getByRole('button', { name: /Place order|Pay / })).toHaveCount(0)
+  const checkStatus = second.getByRole('button', { name: 'Check payment status' })
+  await checkStatus.click()
+  await expect(second.getByRole('alert')).toHaveText('Your cash order is processing in another tab.')
   await page.getByRole('link', { name: 'Edit selection' }).click()
   await expect(page.getByRole('link', { name: /Buy Now/ })).toBeVisible()
-  const response = page.waitForResponse('**/api/checkout')
   await request.fulfill({ json: { ok: true, data: receipt } })
-  await (await response).finished()
-  await second.getByRole('button', { name: 'Check payment status' }).click()
+  // The first tab holds the lock until it processes the receipt, even after the response finishes.
+  await expect.poll(() => second.evaluate(async () =>
+    (await navigator.locks.query()).held?.some(lock => lock.name?.startsWith('cash:'))
+  )).toBe(false)
+  await checkStatus.click()
   await expect(second.getByText(/#73/)).toBeVisible()
   await page.unroute('**/api/checkout')
   await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 25 * 3600000 })
