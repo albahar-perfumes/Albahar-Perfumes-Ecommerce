@@ -1,0 +1,151 @@
+import { randomUUID } from 'node:crypto'
+import { Router, type Request, type Response } from 'express'
+import { z } from 'zod'
+import { getDb } from '../db/index.js'
+import { auditDocuments } from '../lib/audit.js'
+import { receivePdf, removePdf, sendPdf } from '../lib/pdfStorage.js'
+import { documentTitleLimit, type AdminDocument, type DocumentLibrary, type DocumentProduct } from '../lib/productDocuments.js'
+import { requirePermission } from '../middleware/auth.js'
+
+type DocumentRow = { id: number; public_id: string; title_ar: string; title_en: string; file_key: string; size: number; published: number }
+
+const title = z.string().trim().max(documentTitleLimit).regex(/[^\s\p{Cf}]/u)
+const ids = z.array(z.number().int().positive()).max(1000).refine(list => new Set(list).size === list.length)
+const creation = z.object({ title_ar: title, title_en: title, product_id: z.coerce.number().int().positive().optional() })
+const change = z.object({ title_ar: title, title_en: title, published: z.boolean(), add: ids, remove: ids }).strict().partial()
+const productOrder = z.object({ from: ids, to: ids }).strict()
+
+function findDocument(id: unknown) {
+  return getDb().prepare('SELECT * FROM product_documents WHERE id = ?').get(Number(id)) as DocumentRow | undefined
+}
+function linkedDocuments(product: number) {
+  return getDb().prepare('SELECT document_id FROM product_document_links WHERE product_id = ? ORDER BY position, document_id')
+    .pluck().all(product) as number[]
+}
+function known(table: 'products' | 'product_documents', list: number[]) {
+  const count = getDb().prepare(`SELECT count(*) FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`).pluck().get(JSON.stringify(list))
+  return count === list.length
+}
+function link(document: number, product: number) {
+  return getDb().prepare(`INSERT OR IGNORE INTO product_document_links (product_id, document_id, position)
+    SELECT ?, ?, coalesce(max(position), -1) + 1 FROM product_document_links WHERE product_id = ?`).run(product, document, product).changes
+}
+function library(): DocumentLibrary {
+  const db = getDb()
+  const documents = db.prepare('SELECT id, public_id, title_ar, title_en, size, published FROM product_documents ORDER BY id DESC')
+    .all() as (Omit<AdminDocument, 'published'> & { published: number })[]
+  const products = db.prepare(`SELECT id, name_ar, name_en, images, (SELECT json_group_array(document_id ORDER BY position, document_id)
+    FROM product_document_links WHERE product_id = products.id) AS documents FROM products ORDER BY name_en`)
+    .all() as (Omit<DocumentProduct, 'documents'> & { documents: string })[]
+  return {
+    documents: documents.map(d => ({ ...d, published: d.published === 1 })),
+    products: products.map(p => ({ ...p, documents: JSON.parse(p.documents) })),
+  }
+}
+function reply(res: Response) {
+  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: library() })
+}
+function asFile(req: Request, row?: DocumentRow) {
+  return row && { key: row.file_key, title: req.query.lang === 'en' ? row.title_en : row.title_ar }
+}
+
+export const documents = Router()
+documents.get('/documents/:id', sendPdf(req => asFile(req,
+  getDb().prepare('SELECT * FROM product_documents WHERE public_id = ? AND published = 1').get(req.params.id) as DocumentRow | undefined)))
+
+export const adminDocuments = Router()
+const manage = requirePermission('manage_documents_and_library')
+
+adminDocuments.get('/documents', manage, (_req, res) => reply(res))
+
+// Lets staff check a document before it is published. One request per view keeps it within the admin rate limit.
+adminDocuments.get('/documents/:id/file', manage, sendPdf(req => asFile(req, findDocument(req.params.id)), { ranges: false }))
+
+adminDocuments.post('/documents', manage, receivePdf((req, pdf) => {
+  const parsed = creation.safeParse(req.body)
+  if (!parsed.success) return { status: 422, error: 'Enter a title in Arabic and English' }
+  const { title_ar, title_en, product_id } = parsed.data
+  if (product_id && !known('products', [product_id])) return { status: 404, error: 'Product not found' }
+  const db = getDb()
+  return db.transaction(() => {
+    const actor = req.user!.id
+    const id = Number(db.prepare(`INSERT INTO product_documents (public_id, title_ar, title_en, file_key, size, created_by)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(randomUUID(), title_ar, title_en, pdf.key, pdf.size, actor).lastInsertRowid)
+    if (product_id) link(id, product_id)
+    auditDocuments(actor, 'product_document', id, 'create', { title_ar, title_en, size: pdf.size, product_id })
+    return { data: { ...library(), id } }
+  }).immediate()
+}))
+
+adminDocuments.put('/documents/:id/file', manage, receivePdf((req, pdf) => {
+  const db = getDb()
+  return db.transaction(() => {
+    const row = findDocument(req.params.id)
+    if (!row) return { status: 404, error: 'Document not found' }
+    db.prepare("UPDATE product_documents SET file_key = ?, size = ?, updated_at = datetime('now') WHERE id = ?").run(pdf.key, pdf.size, row.id)
+    auditDocuments(req.user!.id, 'product_document', row.id, 'replace_file', { from_size: row.size, to_size: pdf.size })
+    return { data: { ...library(), id: row.id }, replaced: row.file_key }
+  }).immediate()
+}))
+
+adminDocuments.patch('/documents/:id', manage, (req, res) => {
+  const parsed = change.safeParse(req.body)
+  if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid document' })
+  const { add = [], remove = [], published, ...titles } = parsed.data
+  const db = getDb()
+  const error = db.transaction(() => {
+    const row = findDocument(req.params.id)
+    if (!row) return { status: 404, message: 'Document not found' }
+    if (!known('products', add)) return { status: 409, message: 'Product not found' }
+    const actor = req.user!.id
+    const next = { ...row, ...titles, published: published === undefined ? row.published : Number(published) }
+    db.prepare(`UPDATE product_documents SET title_ar = @title_ar, title_en = @title_en, published = @published,
+      updated_at = datetime('now') WHERE id = @id`).run(next)
+    if (next.title_ar !== row.title_ar || next.title_en !== row.title_en) {
+      auditDocuments(actor, 'product_document', row.id, 'rename', {
+        from: { ar: row.title_ar, en: row.title_en }, to: { ar: next.title_ar, en: next.title_en },
+      })
+    }
+    if (next.published !== row.published) auditDocuments(actor, 'product_document', row.id, next.published ? 'publish' : 'unpublish')
+    const unlink = db.prepare('DELETE FROM product_document_links WHERE product_id = ? AND document_id = ?')
+    const removed = remove.filter(product => unlink.run(product, row.id).changes)
+    const added = add.filter(product => link(row.id, product))
+    if (added.length || removed.length) auditDocuments(actor, 'product_document', row.id, 'change_products', { added, removed })
+  }).immediate()
+  if (error) return void res.status(error.status).json({ ok: false, error: error.message })
+  reply(res)
+})
+
+adminDocuments.delete('/documents/:id', manage, async (req, res) => {
+  const db = getDb()
+  const removed = db.transaction(() => {
+    const row = findDocument(req.params.id)
+    if (!row) return
+    const products = db.prepare('SELECT product_id FROM product_document_links WHERE document_id = ?').pluck().all(row.id)
+    db.prepare('DELETE FROM product_documents WHERE id = ?').run(row.id)
+    auditDocuments(req.user!.id, 'product_document', row.id, 'delete', { title_ar: row.title_ar, title_en: row.title_en, products })
+    return row
+  }).immediate()
+  if (!removed) return void res.status(404).json({ ok: false, error: 'Document not found' })
+  await removePdf(removed.file_key)
+  reply(res)
+})
+
+// `from` is the list the editor last saw. It stops one editor from undoing another's change.
+adminDocuments.put('/products/:id/documents', manage, (req, res) => {
+  const parsed = productOrder.safeParse(req.body)
+  if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid documents' })
+  const { from, to } = parsed.data
+  const product = Number(req.params.id)
+  const db = getDb()
+  const saved = db.transaction(() => {
+    if (!known('products', [product]) || !known('product_documents', to)) return false
+    if (JSON.stringify(linkedDocuments(product)) !== JSON.stringify(from)) return false
+    db.prepare('DELETE FROM product_document_links WHERE product_id = ?').run(product)
+    for (const id of to) link(id, product)
+    if (JSON.stringify(from) !== JSON.stringify(to)) auditDocuments(req.user!.id, 'product', product, 'change', { from, to })
+    return true
+  }).immediate()
+  if (!saved) return void res.status(409).json({ ok: false, error: 'Documents changed' })
+  reply(res)
+})

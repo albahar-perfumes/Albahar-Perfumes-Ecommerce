@@ -3,6 +3,7 @@ set -euo pipefail
 
 # ── Configuration ──────────────────────────────────────────────
 DB_PATH="/home/deploy/Albahar-Perfumes-Ecommerce/data/store.db"
+DOCUMENTS_DIR="/home/deploy/Albahar-Perfumes-Ecommerce/data/documents"
 BACKUP_DIR="/home/deploy/backups"
 REMOTE="b2:albahar-perfumes-backups"          # rclone remote:bucket
 LOCAL_KEEP_DAYS=7                              # delete local backups older than this
@@ -44,6 +45,16 @@ if command -v rclone &>/dev/null; then
     log "B2 sync completed"
   else
     log "WARNING: rclone sync failed — local backup still safe at $BACKUP_FILE"
+  fi
+  # Copy, never sync: an older database snapshot can still need a PDF that was
+  # replaced or deleted since. Stored PDFs have random names and never change.
+  if [[ -d "$DOCUMENTS_DIR" ]]; then
+    log "Copying product documents to B2..."
+    if rclone copy "$DOCUMENTS_DIR" "$REMOTE/documents" --include "*.pdf" --log-level INFO 2>&1 | tee -a "$LOG_FILE"; then
+      log "B2 documents copy completed"
+    else
+      log "WARNING: rclone copy failed — product documents are not fully backed up"
+    fi
   fi
 else
   log "WARNING: rclone not installed — skipping B2 sync"

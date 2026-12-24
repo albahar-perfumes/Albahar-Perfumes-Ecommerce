@@ -8,7 +8,8 @@ const paths = {
   truck: 'M2 17h2M8 17h8M20 17h2v-6l-4-4h-4m0 10V4H2v9m1-2h6m-8-3h7M4 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m12 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   card: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
   cash: 'M2 5h20v14H2ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M6 12h.1m11.9 0h.1',
-  down: 'm6 9 6 6 6-6',
+  down: 'm6 9 6 6 6-6', close: 'm5 5 14 14M19 5 5 19',
+  open: 'M13 4h7v7M20 4l-9 9M10 5H4v15h15v-6', download: 'M12 3v13m-5-5 5 5 5-5M4 21h16', upload: 'M12 17V4m-5 5 5-5 5 5M4 21h16',
   check: 'm4 12 5 5L20 6', search: 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
 }
 export function ShopIcon({ name, filled = false }: { name: keyof typeof paths; filled?: boolean }) {

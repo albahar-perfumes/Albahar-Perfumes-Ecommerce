@@ -4,7 +4,7 @@
 /* A restored scroll position can be several screens down with large text. */
 .g1-product-loading { min-height: max(100svh, 60rem); }
 .g1-detail { --detail-pad: max(var(--g1-pad), (100% - 1220px) / 2); padding-bottom: 72px; }
-.g1-detail > :is(nav, .g1-spread, .g1-information, .g1-payments, .g1-reviews, .g1-related) { margin-inline: var(--detail-pad); }
+.g1-detail > :is(nav, .g1-spread, .g1-information, .g1-documents, .g1-payments, .g1-reviews, .g1-related) { margin-inline: var(--detail-pad); }
 .g1-spread { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr); align-items: center; gap: 7%; margin-bottom: clamp(44px, 4vw, 76px); }
 .g1-gallery-main { position: relative; width: 100%; aspect-ratio: 1; background: var(--shop-sand); }
 .g1-gallery :is(picture, img) { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -75,6 +75,14 @@
 .g1-information summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 18px; min-height: 62px; padding-block: 12px; font-weight: 560; font-size: 1.0625rem; }
 .g1-information summary::-webkit-details-marker, .g1-information details[open] .g1-icon-plus, .g1-information details:not([open]) .g1-icon-minus { display: none; }
 .g1-information p { color: var(--shop-muted); max-width: 68ch; white-space: pre-line; line-height: 1.85; padding-bottom: 24px; }
+.g1-documents { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 6%; margin-top: 40px; }
+.g1-documents li { display: flex; align-items: center; justify-content: space-between; gap: 12px 40px; padding-block: 18px; }
+.g1-documents li + li { border-top: 1px solid var(--shop-line); }
+.g1-documents li > div:first-child { min-width: 0; max-width: 58ch; }
+.g1-documents strong { font-size: 1.0625rem; font-weight: 600; line-height: 1.65; text-wrap: pretty; }
+.g1-documents small { display: block; margin-top: 2px; color: var(--shop-muted); font-size: .875rem; }
+.g1-document-links { display: flex; flex-wrap: wrap; flex: none; gap: 0 22px; }
+.g1-document-links .g1-text-link { gap: 8px; border: 0; color: var(--g1-wine); font-weight: 600; }
 .g1-payments p { font-size: .875rem; margin-bottom: 12px; }
 .g1-payments picture { display: block; max-width: min(350px, 100%); }
 .g1-reviews { scroll-margin-top: 7rem; }
@@ -151,6 +159,9 @@
   }
   .g1-information:has(section) { grid-template-columns: minmax(0, 1fr); padding-block: 40px 0; gap: 36px; }
   .g1-information summary { min-height: 56px; font-size: 1rem; }
+  .g1-documents { display: block; }
+  .g1-documents h2 { margin-bottom: 4px; }
+  .g1-documents li { display: block; padding-block: 14px 6px; }
 }
 @media (max-width: 367px) {
   .g1-purchase { display: block; }

@@ -6097,3 +6097,344 @@ msgstr "Save {name}"
 #: src/pages/ProductPage.tsx
 #~ msgid "Description"
 #~ msgstr "Description"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "{count, plural, =0 {No products} one {# product} other {# products}}"
+msgstr "{count, plural, =0 {No products} one {# product} other {# products}}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Upload a document"
+msgstr "Upload a document"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Could not load documents."
+msgstr "Could not load documents."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "No documents yet"
+msgstr "No documents yet"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Upload a PDF, then choose the products that show it."
+msgstr "Upload a PDF, then choose the products that show it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "All documents"
+msgstr "All documents"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Delete \"{title}\"? It is shown on {products}. Its link will stop working. You cannot undo this."
+msgstr "Delete \"{title}\"? It is shown on {products}. Its link will stop working. You cannot undo this."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Document deleted."
+msgstr "Document deleted."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Could not copy the link. Select it and copy it."
+msgstr "Could not copy the link. Select it and copy it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Document unpublished. Its link now shows \"not found\"."
+msgstr "Document unpublished. Its link now shows \"not found\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Document published."
+msgstr "Document published."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Unpublish"
+msgstr "Unpublish"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductDocuments.tsx
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Open"
+msgstr "Open"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductDocuments.tsx
+#: src/pages/admin/AdminDocuments.tsx
+msgid "(opens in a new tab)"
+msgstr "(opens in a new tab)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Replace file"
+msgstr "Replace file"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "File replaced. The link has not changed."
+msgstr "File replaced. The link has not changed."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Public link"
+msgstr "Public link"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Copy link"
+msgstr "Copy link"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "The link shows \"not found\" until you publish the document."
+msgstr "The link shows \"not found\" until you publish the document."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Document saved."
+msgstr "Document saved."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Shown on"
+msgstr "Shown on"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Not shown on any product yet."
+msgstr "Not shown on any product yet."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Add a product"
+msgstr "Add a product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Type a product name"
+msgstr "Type a product name"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "No product has this name."
+msgstr "No product has this name."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "Delete document"
+msgstr "Delete document"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Arabic title"
+msgstr "Arabic title"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "English title"
+msgstr "English title"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Not published"
+msgstr "Not published"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Saving the file"
+msgstr "Saving the file"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Uploading the file"
+msgstr "Uploading the file"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Replacing the file"
+msgstr "Replacing the file"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Customers keep opening the current file until the upload finishes. The link stays the same."
+msgstr "Customers keep opening the current file until the upload finishes. The link stays the same."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "This file is not a PDF"
+msgstr "This file is not a PDF"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Save the document as a PDF, then choose the new file. Renaming a file to .pdf is not enough."
+msgstr "Save the document as a PDF, then choose the new file. Renaming a file to .pdf is not enough."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "The file is larger than {limit}"
+msgstr "The file is larger than {limit}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Make the file smaller, then choose it again."
+msgstr "Make the file smaller, then choose it again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "The file was not uploaded"
+msgstr "The file was not uploaded"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+#: src/pages/admin/documents/useDocuments.ts
+msgid "Enter a title in Arabic and English."
+msgstr "Enter a title in Arabic and English."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Could not confirm the upload"
+msgstr "Could not confirm the upload"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Check your connection and the list, then try again."
+msgstr "Check your connection and the list, then try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Document uploaded. Publish it when it is ready."
+msgstr "Document uploaded. Publish it when it is ready."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Choose another PDF"
+msgstr "Choose another PDF"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Choose a PDF"
+msgstr "Choose a PDF"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "PDF up to {limit}. Customers do not see it until you publish it."
+msgstr "PDF up to {limit}. Customers do not see it until you publish it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Upload"
+msgstr "Upload"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductDocuments.tsx
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Product documents"
+msgstr "Product documents"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Order saved."
+msgstr "Order saved."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Document changes are saved right away. They do not wait for the Save button above."
+msgstr "Document changes are saved right away. They do not wait for the Save button above."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Move {name} up"
+msgstr "Move {name} up"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Move {name} down"
+msgstr "Move {name} down"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Not published, so customers do not see it"
+msgstr "Not published, so customers do not see it"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Removed from this product. The document itself is not deleted."
+msgstr "Removed from this product. The document itself is not deleted."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "This product has no documents. Its page shows no documents section."
+msgstr "This product has no documents. Its page shows no documents section."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Add documents"
+msgstr "Add documents"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Documents added."
+msgstr "Documents added."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Add documents to {name}"
+msgstr "Add documents to {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "{count, plural, =0 {Add selected} other {Add # selected}}"
+msgstr "{count, plural, =0 {Add selected} other {Add # selected}}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
+msgid "Upload a new PDF"
+msgstr "Upload a new PDF"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/useDocuments.ts
+msgid "Someone else changed this. The page now shows the latest version. Try again."
+msgstr "Someone else changed this. The page now shows the latest version. Try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/useDocuments.ts
+msgid "Could not confirm the change. Check the list before trying again."
+msgstr "Could not confirm the change. Check the list before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/useDocuments.ts
+msgid "Upload cancelled."
+msgstr "Upload cancelled."
+
+#. js-lingui-explicit-id
+#: src/lib/fileSize.ts
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#. js-lingui-explicit-id
+#: src/lib/fileSize.ts
+msgid "{size} MB"
+msgstr "{size} MB"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ProductDocuments.tsx
+msgid "Download"
+msgstr "Download"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+#: src/pages/admin/AdminLayout.tsx
+msgid "admin.documents"
+msgstr "Product documents"

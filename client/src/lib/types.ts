@@ -1,4 +1,5 @@
 import type { Permission } from '../../../server/lib/permissions'
+import type { ProductDocument } from '../../../server/lib/productDocuments'
 
 export type { Permission }
 
@@ -69,6 +70,8 @@ export interface Product {
   in_stock?: boolean
   /** Product detail only, when there are no separate sizes. */
   available_quantity?: number
+  /** Product detail only. */
+  documents?: ProductDocument[]
 }
 
 export interface Category {

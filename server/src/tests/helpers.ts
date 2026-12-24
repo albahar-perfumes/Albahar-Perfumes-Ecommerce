@@ -205,6 +205,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api', def(paymentWebhookRoutes))
   app.use('/api', deliveryRoutes.default)
   app.use('/', def(sitemapRoutes))
+  app.use('/', (await import('../../routes/documents.js')).documents)
 
   app.use((req, res, next) => {
     if (req.path.startsWith('/api') && !res.headersSent) {

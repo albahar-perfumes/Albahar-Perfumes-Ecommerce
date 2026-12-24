@@ -41,6 +41,7 @@ function AdminContent() {
   const nav: { path: string; label: string; any: Permission[] }[] = [
     { path: '/admin', label: i18n.t('Dashboard'), any: ['view_orders'] },
     { path: '/admin/products', label: i18n.t('Products'), any: ['edit_products_and_stock', 'edit_wholesale_prices'] },
+    { path: '/admin/documents', label: i18n.t({ id: 'admin.documents', message: 'Product documents' }), any: ['manage_documents_and_library'] },
     { path: '/admin/categories', label: i18n.t('Categories'), any: ['edit_products_and_stock'] },
     { path: '/admin/orders', label: i18n.t('Orders'), any: ['view_orders', 'create_manual_orders'] },
     { path: '/admin/order-source-report', label: i18n.t('Order source report'), any: ['view_orders'] },

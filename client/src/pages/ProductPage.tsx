@@ -23,6 +23,7 @@ import { productWhatsAppMessage } from '../lib/productWhatsApp'
 import { ProductGallery } from '../components/shop/ProductGallery'
 import { Breadcrumbs } from '../components/shop/Breadcrumbs'
 import { ProductInformation } from '../components/shop/ProductInformation'
+import { ProductDocuments } from '../components/shop/ProductDocuments'
 import { formatKWD } from '../lib/pricing'
 import { Quantity } from '../components/shop/Quantity'
 import { ShopIcon } from '../components/shop/ShopIcon'
@@ -217,7 +218,7 @@ function ProductDetail({ slug }: { slug: string }) {
             <div ref={measurePurchaseBar} className="g1-purchase-actions">
               <button type="button" className="g1-buy" disabled={soldOut || cartFull} aria-label={`${action}: ${label}`}
                 onClick={() => {
-                  addItem({ ...product, details: undefined }, selected, count)
+                  addItem({ ...product, details: undefined, documents: undefined }, selected, count)
                   setAdded(true)
                   clearTimeout(addedTimer.current)
                   addedTimer.current = setTimeout(() => setAdded(false), 1600)
@@ -246,6 +247,7 @@ function ProductDetail({ slug }: { slug: string }) {
         </div>
       </div>
       <ProductInformation details={product.details} name={name} description={description && description.length > 180 ? description : undefined} />
+      <ProductDocuments documents={product.documents} />
       <div className="g1-payments">
         <div><p>{i18n.t('Accepted Payments')}</p><PaymentBadges /></div>
         <picture><source srcSet="/imgs/trust-badges.webp" type="image/webp" />

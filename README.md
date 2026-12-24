@@ -29,7 +29,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Error Tracking   | Sentry (client + server)                                       |
 | Containerisation | Docker + Docker Compose                                        |
 | Hosting          | Contabo VPS, Ubuntu 24.04, Nginx reverse proxy                 |
-| Backups          | Backblaze B2 via rclone (SQLite snapshots, `scripts/backup-db.sh`) |
+| Backups          | Backblaze B2 via rclone (SQLite snapshots and product PDFs, `scripts/backup-db.sh`) |
 
 ---
 
@@ -74,8 +74,8 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 │   ├── routes/              # API route handlers (incl. payments/, admin/)
 │   ├── src/                 # Entry point (instrument.ts, index.ts) + tests/
 │   └── public/              # Served images
-├── data/                    # SQLite DB + uploaded images (gitignored, bind-mounted in Docker)
-├── scripts/                 # Ops scripts (backup-db.sh: SQLite → Backblaze B2)
+├── data/                    # SQLite DB + uploaded images and PDFs (gitignored, bind-mounted in Docker)
+├── scripts/                 # Ops scripts (backup-db.sh: SQLite and PDFs → Backblaze B2)
 ├── .github/workflows/       # CI (typecheck, tests, client build)
 ├── docker-compose.yml
 ├── Dockerfile
@@ -226,6 +226,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `UPLOAD_DIR`                | Admin image upload directory; default `data/imgs`                                           |
 | `UPLOAD_MAX_FILE_SIZE`      | Max upload size in bytes; default `5242880` (5 MB)                                           |
 | `UPLOAD_MAX_FILE_COUNT`     | Max files per upload request; default `10`                                                  |
+| `DOCUMENTS_DIR`             | Product document directory; default `data/documents`. The backup script reads the default.  |
 
 ---
 
@@ -239,7 +240,9 @@ SQLite database stored at `data/store.db` (gitignored).
 
 **Backups** (production): `scripts/backup-db.sh` takes a consistent snapshot with `sqlite3 .backup` into `/home/deploy/backups`, keeps 7 days locally, then `rclone sync`s the snapshots to the Backblaze B2 bucket `albahar-perfumes-backups` (rclone remote `b2`). It is intended to run from cron every 6 hours; the crontab entry lives on the VPS, not in this repo. If rclone is missing or the sync fails, the local snapshot is kept and a warning is logged to `/home/deploy/backups/backup.log`.
 
-Only `store.db` is backed up. Uploaded images in `data/imgs` are not. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
+The script also copies the PDFs in `data/documents` to `documents/` in the same bucket. It never deletes them there, so every database snapshot can still find its files. To restore them, run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
+
+Uploaded images in `data/imgs` are not backed up. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
 
 Setup, cron and restore steps are in the local, gitignored `VPS-SETUP.md` (Step 13).
 
@@ -437,6 +440,7 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 | POST   | `/api/delivery/confirm-absent` | Admin | Record confirmation of no booking and release the timed-out attempt |
 | POST   | `/api/delivery/webhook`  | None     | Armada webhook                     |
 | POST   | `/api/contact`           | None     | Contact form submission            |
+| GET    | `/documents/:id`         | None     | Open a published product document. Add `?download` to save it |
 | GET    | `/sitemap.xml`           | None     | XML sitemap                        |
 | GET    | `/robots.txt`            | None     | Robots file                        |
 | GET    | `/api/admin/*`           | Admin    | Admin management routes            |
@@ -479,6 +483,12 @@ location = /api/admin/homepage/upload {
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
+
+## Product documents
+
+Staff with `manage_documents_and_library` manage PDFs at `/admin/documents` and in the product editor. A new document stays hidden until staff publish it. Its public link stays the same when the file is replaced.
+
+Each PDF can be up to 15 MiB. The server checks the size and the `%PDF-` signature. Nginx's `client_max_body_size 20M` leaves room for the rest of the request.
 
 ## Localisation
 

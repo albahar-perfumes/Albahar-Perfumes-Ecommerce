@@ -4,7 +4,7 @@ import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter } from '../../lib/search.js'
 import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
-import { auditPricing, logAdminAction } from '../../lib/audit.js'
+import { auditDocuments, auditPricing, logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
 
 const router = Router()
@@ -179,8 +179,10 @@ function deleteWithTargets(actor: number, id: number, variant: boolean) {
   db.transaction(() => {
     const key = variant ? 'variant_id' : 'product_id'
     const sales = db.prepare(`SELECT DISTINCT sale_id FROM sale_targets WHERE ${key}=?`).pluck().all(id)
+    const documents = variant ? [] : db.prepare('SELECT document_id FROM product_document_links WHERE product_id=?').pluck().all(id)
     db.prepare(variant ? 'DELETE FROM product_variants WHERE id=?' : 'DELETE FROM products WHERE id=?').run(id)
     for (const sale of sales) auditPricing(actor, 'sale', Number(sale), 'remove_target', { [key]: id })
+    if (documents.length) auditDocuments(actor, 'product', id, 'change', { from: documents, to: [] })
   })()
 }
 
