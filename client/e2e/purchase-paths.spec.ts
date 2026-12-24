@@ -276,6 +276,8 @@ async function reloadNearFooter(page: Page, browserName: string, language: 'en' 
   const cart = await buyNowProduct(page)
   await page.getByRole('button', { name: 'Reject', exact: true }).click()
   await page.getByRole('link', { name: /Buy Now/ }).click()
+  // Opening checkout replaces the header, which would drop a click on the old language button.
+  await expect(page.getByRole('link', { name: 'Edit selection' })).toBeVisible()
   if (arabic) await page.getByRole('button', { name: 'Switch to Arabic' }).click()
   const pay = page.getByRole('button', { name: arabic ? /^دفع 33\.000/ : /^Pay 33\.000/ })
   await expect(pay).toBeEnabled()
