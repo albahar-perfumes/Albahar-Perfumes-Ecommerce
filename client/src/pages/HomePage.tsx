@@ -12,6 +12,7 @@ import { HomeCollection, HomeDiscovery } from '../components/HomeCollection'
 import { HomeOils } from '../components/HomeOils'
 import { getFeaturedProducts, getProducts } from '../lib/api/products'
 import type { Product } from '../lib/types'
+import { returnedToControl } from '../lib/shopNavigation'
 import { Seo } from '../components/Seo'
 import { ServicesSection } from '../components/ServicesSection'
 import { WhyChooseUs } from '../components/WhyChooseUs'
@@ -41,7 +42,7 @@ async function loadOils(wanted: number[], signal: AbortSignal) {
 
 function Catalogue({ preview }: { preview?: boolean }) {
   const { i18n } = useLingui()
-  const { hash, search } = useLocation()
+  const { hash, search, key } = useLocation()
   const [saved, setSaved] = useLocalStorage<number[]>('home-oils', [])
   // Keep the source list stable as the shopper changes rows and consumes the shortcut.
   const [wanted] = useState(() => {
@@ -74,12 +75,12 @@ function Catalogue({ preview }: { preview?: boolean }) {
   // The router looks up fragment targets before their catalogue rows exist.
   const ready = !!featured && oils.length > 0 && (hash !== '#discovery' || !!gift)
   useLayoutEffect(() => {
-    if (!ready || (hash !== '#compare' && hash !== '#discovery')) return
+    if (!ready || (hash !== '#compare' && hash !== '#discovery') || returnedToControl(key)) return
     const target = document.getElementById(hash.slice(1))
     if (!target) return
     target.focus({ preventScroll: true })
     window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top, behavior: 'instant' })
-  }, [hash, ready])
+  }, [hash, ready, key])
 
   return <>
     <HomeDepartments giftUrl={giftUrl} />

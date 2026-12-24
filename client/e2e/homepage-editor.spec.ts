@@ -273,6 +273,15 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Picks' })).toBeVisible()
   await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Opinions' })).toHaveCount(0)
+  // Changing version and returning to the editor must not reuse that answer either.
+  reviewed = 'failed'
+  await page.getByRole('button', { name: 'Show published' }).click()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to editor' }).click()
+  await page.getByRole('button', { name: 'Opinions' }).click()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.getByText(/approved written review/)).toHaveCount(0)
 
   await page.goto('/?lang=en')
   await expect(page.getByRole('region', { name: 'Picks' }).getByRole('article')).toHaveCount(3)

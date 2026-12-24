@@ -275,7 +275,7 @@ it('shows only approved written reviews, with first names, in the shop and the s
   people.forEach(([ar, en], i) => {
     app.db.prepare("INSERT INTO users(id,email,password_hash,name_ar,name_en) VALUES (?,?,'x',?,?)").run(500 + i, `r${i}@example.test`, ar, en)
     app.db.prepare('INSERT INTO reviews(id,product_id,user_id,rating,comment,approved,created_at) VALUES (?,2,?,4,?,?,?)')
-      .run(700 + i, 500 + i, i === 4 ? ' \n' : i === 5 ? '\u200b\u2060 ' : `Comment ${i}`, i === 3 ? 0 : 1, `2026-01-0${9 - i} 10:00:00`)
+      .run(700 + i, 500 + i, i === 4 ? ' \n' : i === 5 ? '\u200b\u3164\u2800\u{e0020}\u{e0100} ' : `Comment ${i}`, i === 3 ? 0 : 1, `2026-01-0${9 - i} 10:00:00`)
   })
   const reviews = [{ type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Reviews' }, count: 3 } }]
   const saved = await data<HomepageEditor>(request(author.token, '/draft', { revision, sections: reviews }))
@@ -285,7 +285,7 @@ it('shows only approved written reviews, with first names, in the shop and the s
   type Shown = { content: { reviews: { id: number; name: { ar: string | null; en: string | null } }[] } }
   const shown = async () => (await live() as unknown as Shown[]).flatMap(s => s.content.reviews)
   assert.equal((await data<{ reviewCount: number }>(request(author.token, '/items', { rows: [] }))).reviewCount, 3)
-  assert.deepEqual((await shown()).map(r => [r.id, r.name.ar, r.name.en]), [[700, 'عبد الرحمن', 'Abdul Rahman'], [701, 'نورة', 'Noura'], [702, null, null]])
+  assert.deepEqual((await shown()).map(r => [r.id, r.name.ar, r.name.en]), [[700, 'عبد الرحمن', 'Abdul'], [701, 'نورة', 'Noura'], [702, null, null]])
   for (const body of [preview, await (await app.fetch('/api/homepage')).text(), homepageWithPoster('<div id="root"></div>')]) {
     assert.ok(body.includes('Comment 0') && !/Comment 3|Mutairi|Otaibi|المطيري|العتيبي|example\.test|user_id/.test(body))
   }

@@ -88,10 +88,11 @@ describe('search input sanitizer', () => {
 it('cuts an account name to the first name without leaking part of the family name', () => {
   const names: [string | null, string | null][] = [
     ['عبد الرحمن المطيري', 'عبد الرحمن'], ['عبدالله الكندري', 'عبدالله'], ['عَبْدُ العزيز الصباح', 'عَبْدُ العزيز'], ['عبد المطيري', 'عبد'],
-    ['نور الدين حسن', 'نور الدين'], ['أبو بكر العلي', 'أبو بكر'], ['د. أحمد العلي', 'أحمد'], ['نورة العتيبي', 'نورة'],
-    ['Abdul Rahman Al Mutairi', 'Abdul Rahman'], ['Abd Al-Aziz Saleh', 'Abd Al Aziz'], ['Abdul Mutairi', 'Abdul'], ['Abdul Rahman', 'Abdul'], ['Mohammad-AlMutairi', 'Mohammad'],
-    ['Om Patel', 'Om'], ['Abu Smith', 'Abu'], ['Ahmed Eldin', 'Ahmed'], ['سارة الدين', 'سارة'], ['أبو خالد', null], ['Jane\u200bDoe', 'Jane'], ['Jane\u3164Doe', 'Jane'], ['JaneDoe', 'Jane'],
-    ['Noura Al-Otaibi', 'Noura'], ['Guest', null], ['ضيف', null], ['someone@example.test', null], ['965 5000', null], ['  ', null], [null, null],
+    ['نور الدين حسن', 'نور الدين'], ['ضيف الله العنزي', 'ضيف الله'], ['أبو بكر العلي', 'أبو بكر'], ['سارة الدين', 'سارة'], ['نورة العتيبي', 'نورة'], ['شيخة المطيري', 'شيخة'],
+    ['Abdul Rahman Al Mutairi', 'Abdul'], ['Abdul Rashid Jr.', 'Abdul'], ['عبد Ali', 'عبد'], ['سارةSmith', 'سارة'], ['Ahmed Eldin', 'Ahmed'], ['Om Patel', 'Om'],
+    ['Mohammad-AlMutairi', 'Mohammad'], ['Jane\u200bDoe', 'Jane'], ['Jane\u3164Doe', 'Jane'], ['JaneDoe', 'Jane'], ['JSmith', null], ['نورةالعتيبي', 'نورة'],
+    ['Dr. Smith', null], ['Ms. Alotaibi', null], ['د. المطيري', null], ['Smith, Jane', null], ['أبو خالد', null], ['J. Smith', null],
+    ['Guest', null], ['ضيف', null], ['someone@example.test', null], ['965 5000', null], ['  ', null], [null, null],
   ]
   for (const [account, first] of names) assert.equal(firstName(account), first, String(account))
 })

@@ -14,17 +14,22 @@ function Notice({ children }: { children: React.ReactNode }) {
   return <div className="he-warning" role="status"><Icon name="issue" /><div>{children}</div></div>
 }
 
+function LoadError({ message, retry }: { message: string; retry: () => void }) {
+  const { i18n } = useLingui()
+  return <p role="alert">{message} <button type="button" className="he-text" onClick={retry}>{i18n.t('Retry')}</button></p>
+}
+
 function focusLater(...ids: string[]) {
   requestAnimationFrame(() => ids.map(id => document.getElementById(id)).find(node => node?.matches(':enabled'))?.focus())
 }
 
-export function RowFields({ value, change, items }: {
-  value: HomeRow; change: (value: HomeRow) => void; items?: HomepageItems['rows'][number]
+export function RowFields({ value, change, items, retry }: {
+  value: HomeRow; change: (value: HomeRow) => void; items?: HomepageItems['rows'][number]; retry?: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const invalid = useContext(InvalidField)
-  const { data, error, reload } = useCatalogue()
+  const { data, error, refreshFailed, reload } = useCatalogue()
   const { source, ids, category, count } = value
   const [categories, products] = data ?? [[], []]
   const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
@@ -46,7 +51,8 @@ export function RowFields({ value, change, items }: {
     <h3>{i18n.t('Products to show')}</h3>
     <Choice label={i18n.t('Products to show')} options={[['chosen', i18n.t('Chosen products')], ['category', i18n.t('Category')], ['sale', i18n.t('On Sale')]]}
       value={source} select={source => change({ ...value, source })} />
-    {error && source !== 'sale' && <p role="alert">{i18n.t('Failed to load products')} <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button></p>}
+    {(error || refreshFailed) && source !== 'sale' ? <LoadError message={i18n.t('Failed to load products')} retry={reload} />
+      : retry && source !== 'chosen' && <LoadError message={i18n.t('Failed to load data')} retry={retry} />}
     {source === 'chosen' && <>
       {data && ids.length > 0 && !ids.some(id => products.some(p => p.id === id)) && <Notice>{i18n.t('These products were deleted. Choose at least one product.')}</Notice>}
       <ol className="he-items">{ids.map((id, index) => {
@@ -93,8 +99,8 @@ export function RowFields({ value, change, items }: {
   </section>
 }
 
-export function ReviewFields({ value, change, approved }: {
-  value: HomeReviews; change: (value: HomeReviews) => void; approved?: number
+export function ReviewFields({ value, change, approved, retry }: {
+  value: HomeReviews; change: (value: HomeReviews) => void; approved?: number; retry?: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -106,6 +112,7 @@ export function ReviewFields({ value, change, approved }: {
     <div className="he-setting"><span>{i18n.t('Show up to')}</span>
       <Choice label={i18n.t('Show up to')} options={[['3', digits(3)], ['6', digits(6)]]} value={value.count === 6 ? '6' : '3'} select={next => change({ ...value, count: next === '6' ? 6 : 3 })} />
     </div>
+    {retry && <LoadError message={i18n.t('Failed to load data')} retry={retry} />}
     {approved === 0 ? <Notice>{i18n.t('There are no approved written reviews yet. The shop hides this section until you approve one.')} {link}</Notice>
       : approved !== undefined && <div className="he-line">
         <p>{i18n.t('{count, plural, one {# approved written review} other {# approved written reviews}}. The newest appear first, with first names only.', { count: approved })}</p>{link}

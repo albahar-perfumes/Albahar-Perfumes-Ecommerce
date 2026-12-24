@@ -90,12 +90,12 @@ async function loadItems(sections: HomeSection[], signal: AbortSignal) {
   return { ...reviews, rows: new Map(keys.map((key, i) => [key, rows[i]])) }
 }
 
-// Always ask again when the preview opens. An earlier answer can hold a review that has since lost its approval.
-function PreviewItems({ draft, published, ...props }: Omit<ComponentProps<typeof HeroPreview>, 'sections'> & { draft: HomeSection[]; published: HomeSection[] }) {
-  const { data, loading, error, reload } = useAdminFetch(signal => loadItems([...draft, ...published], signal))
+// Always ask again when the preview opens or changes version. An earlier answer can hold a review that has since lost its approval.
+function PreviewItems({ sections, ...props }: Omit<ComponentProps<typeof HeroPreview>, 'sections'> & { sections: HomeSection[] }) {
+  const { data, loading, error, reload } = useAdminFetch(signal => loadItems(sections, signal))
   if (error) return <p role="alert">{i18n.t('Failed to load data')} <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button></p>
   if (loading || !data) return <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
-  return <HeroPreview {...props} sections={fillSections(props.live ? published : draft, row => data.rows.get(rowKey(row)), data.reviews)} />
+  return <HeroPreview {...props} sections={fillSections(sections, row => data.rows.get(rowKey(row)), data.reviews)} />
 }
 
 const defaults: HomeSection[] = originalSections()
@@ -133,7 +133,9 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   // the list would count toward the admin request limit and could block a save.
   const automatic = sections.filter(s => s.type === 'product-row' && s.content.source !== 'chosen')
   const items = useAdminFetch(signal => loadItems(automatic, signal), [JSON.stringify(automatic.map(s => s.type === 'product-row' && rowKey(s.content)))])
-  const rowItems = (row: HomeRow) => items.data?.rows.get(rowKey(row))
+  // Hide earlier counts while a new answer is loading or after it failed.
+  const answer = items.loading || items.error ? null : items.data
+  const rowItems = (row: HomeRow) => answer?.rows.get(rowKey(row))
   const otherAuthor = page.draft && page.updated && page.updated.id !== user?.id ? page.updated : null
 
   useEffect(() => {
@@ -274,7 +276,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     'product-row': i18n.t('Product row'), reviews: i18n.t('Reviews') }
   const rowProducts = (row: HomeRow) => row.source !== 'chosen' ? rowItems(row)?.products
     : catalogue.data && row.ids.flatMap(id => catalogue.data![1].filter(p => p.id === id))
-  const empty = (s: HomeSection) => s.type === 'product-row' ? rowProducts(s.content)?.length === 0 : s.type === 'reviews' && items.data?.reviewCount === 0
+  const empty = (s: HomeSection) => s.type === 'product-row' ? rowProducts(s.content)?.length === 0 : s.type === 'reviews' && answer?.reviewCount === 0
   const warn = otherAuthor && i18n.t('{name} has an unpublished draft. Saving will replace it.', { name: otherAuthor[`name_${locale}`] })
   const number = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
   function remove() {
@@ -290,12 +292,12 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     {preview && <div className="he-preview-page">
       <div className="he-line">
         <button type="button" className="he-text" onClick={() => {
-          setPreview(false); items.refresh(); requestAnimationFrame(() => document.getElementById('he-preview')?.focus())
+          setPreview(false); items.reload(); catalogue.refresh(); requestAnimationFrame(() => document.getElementById('he-preview')?.focus())
         }}><Icon name="back" />{i18n.t('Back to editor')}</button>
         {!live && page.draft && !dirty && !link && <button className="he-text" disabled={busy || stale} onClick={createLink}>{i18n.t('Create preview link')}</button>}
         {!live && link && <a className="he-text" href={link} target="_blank" rel="noopener noreferrer">{i18n.t('Open preview')}</a>}
       </div>
-      <PreviewItems draft={sections} published={page.published ?? defaults} language={locale} screen={screen} select={setScreen}
+      <PreviewItems key={String(live)} sections={live ? page.published ?? defaults : sections} language={locale} screen={screen} select={setScreen}
         live={live} compare={compare} toggle={() => setLive(!live)} />
       <p role="status">{label[stale ? 'conflict' : live ? 'published' : dirty ? 'changed' : status]}</p>
     </div>}
@@ -353,8 +355,8 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
           {current.type === 'product-row' || current.type === 'reviews' ? <>
             <Pair name="title" label={i18n.t('Title')} limit={100} value={current.content.title}
               change={title => { const next = structuredClone(current); next.content.title = title; update(next) }} />
-            {current.type === 'reviews' ? <ReviewFields value={current.content} approved={items.data?.reviewCount} change={content => update({ ...current, content })} />
-              : <RowFields key={index} value={current.content} items={rowItems(current.content)} change={content => update({ ...current, content })} />}
+            {current.type === 'reviews' ? <ReviewFields value={current.content} approved={answer?.reviewCount} retry={items.error ? items.reload : undefined} change={content => update({ ...current, content })} />
+              : <RowFields key={index} value={current.content} items={rowItems(current.content)} retry={items.error ? items.reload : undefined} change={content => update({ ...current, content })} />}
           </> : !media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
             : current.type === 'hero' ? <CampaignMedia hero={current.content} change={content => update({ ...current, content })}
               slot={slot} select={next => { setSlot(next); setScreen(next) }} reset={reset} choose={choose} />
