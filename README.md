@@ -29,7 +29,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Error Tracking   | Sentry (client + server)                                       |
 | Containerisation | Docker + Docker Compose                                        |
 | Hosting          | Contabo VPS, Ubuntu 24.04, Nginx reverse proxy                 |
-| Backups          | `scripts/backup-db.sh` copies SQLite snapshots and product PDFs to Backblaze B2 with rclone |
+| Backups          | Backblaze B2 via rclone (SQLite snapshots, `scripts/backup-db.sh`) |
 
 ---
 
@@ -75,7 +75,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 │   ├── src/                 # Entry point (instrument.ts, index.ts) + tests/
 │   └── public/              # Served images
 ├── data/                    # SQLite database, uploaded images and product PDFs. Git ignores this Docker bind mount.
-├── scripts/                 # backup-db.sh backs up SQLite and product PDFs to Backblaze B2
+├── scripts/                 # Ops scripts (backup-db.sh: SQLite → Backblaze B2)
 ├── .github/workflows/       # CI (typecheck, tests, client build)
 ├── docker-compose.yml
 ├── Dockerfile
@@ -226,7 +226,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `UPLOAD_DIR`                | Admin image upload directory; default `data/imgs`                                           |
 | `UPLOAD_MAX_FILE_SIZE`      | Max upload size in bytes; default `5242880` (5 MB)                                           |
 | `UPLOAD_MAX_FILE_COUNT`     | Max files per upload request; default `10`                                                  |
-| `DOCUMENTS_DIR`             | Directory for product PDFs. The backup script always reads the default path, `data/documents`. |
+| `DOCUMENTS_DIR`             | Directory for product PDFs; default `data/documents`                                        |
 
 ---
 
@@ -240,15 +240,9 @@ SQLite database stored at `data/store.db` (gitignored).
 
 **Backups** (production): `scripts/backup-db.sh` takes a consistent snapshot with `sqlite3 .backup` into `/home/deploy/backups`, keeps 7 days locally, then `rclone sync`s the snapshots to the Backblaze B2 bucket `albahar-perfumes-backups` (rclone remote `b2`). It is intended to run from cron every 6 hours; the crontab entry lives on the VPS, not in this repo. If rclone is missing or the sync fails, the local snapshot is kept and a warning is logged to `/home/deploy/backups/backup.log`.
 
-The script copies the product PDFs listed in each snapshot to `documents/` in the same bucket. It leaves older PDFs in B2 so you can restore earlier snapshots. If a PDF upload fails, the script keeps the files in the local backup folder and retries on the next run. The script still uploads the database snapshot because it contains the orders. The snapshot's name includes `-pending-documents` until the next PDF upload succeeds. If a listed PDF was missing from `data/documents` at backup time, `-missing-documents` stays in the name permanently.
+Only `store.db` is backed up. Uploaded images in `data/imgs` and product PDFs in `data/documents` are not. Do not upload real product PDFs until the script backs them up. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
 
-The script skips uploaded images in `data/imgs`. For database snapshots, `rclone sync` mirrors local deletions. B2 keeps 7 days of snapshots unless a bucket lifecycle rule retains older versions.
-
-To restore the database and product PDFs:
-
-1. Stop the app and restore the database snapshot.
-2. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
-3. Start the app. On each PDF upload, the app removes PDFs from `data/documents` if they are more than a day old and the database does not list them.
+Before you restore an older snapshot, copy `data/documents` somewhere safe. On each PDF upload, the app removes PDFs from that folder if they are more than a day old and the database does not list them.
 
 Setup, cron and restore steps are in the local, gitignored `VPS-SETUP.md` (Step 13).
 

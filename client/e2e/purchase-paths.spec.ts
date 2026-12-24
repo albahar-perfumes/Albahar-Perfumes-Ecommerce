@@ -800,6 +800,7 @@ test('size changes stay with the current product and can be retried after reject
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   const products = ['Oud', 'Musk'].map((name, index) => ({ id: index + 1, name_en: name, sku: name, price: 4, has_variants: true }))
   await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: products, total: 2 } }))
+  await page.route('**/api/admin/documents', route => route.fulfill({ json: { ok: true, data: { documents: [], products: [] } } }))
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
   let started!: () => void
