@@ -1,4 +1,4 @@
-import { pdfLimit, type DocumentChange, type DocumentLibrary } from '../../../../server/lib/productDocuments'
+import { hasPdfEnding, pdfLimit, pdfTailLength, type DocumentChange, type DocumentLibrary } from '../../../../server/lib/productDocuments'
 import { fetchApi, uploadForm } from './core'
 
 export { documentTitleLimit, pdfLimit } from '../../../../server/lib/productDocuments'
@@ -36,5 +36,6 @@ export function uploadDocument(target: number | NewDocument, file: File, onProgr
 /** Reports a file the server would reject, before staff wait for it to upload. */
 export async function pdfProblem(file: File) {
   if (file.size > pdfLimit) return 'size'
-  return await file.slice(0, 5).text() === '%PDF-' ? null : 'type'
+  if (await file.slice(0, 5).text() !== '%PDF-') return 'type'
+  return hasPdfEnding(await file.slice(-pdfTailLength).text()) ? null : 'incomplete'
 }

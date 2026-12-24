@@ -6448,3 +6448,13 @@ msgstr "This list may be out of date. Reload it before editing."
 #: src/pages/admin/documents/useDocuments.ts
 msgid "The list is up to date."
 msgstr "The list is up to date."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "This PDF is incomplete"
+msgstr "This PDF is incomplete"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+msgid "Save or download the PDF again, then choose the new file."
+msgstr "Save or download the PDF again, then choose the new file."

@@ -16,6 +16,15 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
   const [adding, setAdding] = useState(false)
   const moved = useRef<{ id: number; by: 1 | -1 }>(undefined)
   const add = useRef<HTMLButtonElement>(null)
+  // The list changes height, so return to the button once the new list is on screen.
+  const [changes, setChanges] = useState(0)
+  const returnToAdd = () => setChanges(n => n + 1)
+  useEffect(() => {
+    const active = document.activeElement
+    if (!changes || (active !== document.body && active !== add.current)) return
+    add.current?.focus({ preventScroll: true })
+    add.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [changes])
   const heading = i18n.t('Product documents')
   if (!library) return <section>
     <h3 className="font-semibold">{heading}</h3>
@@ -63,14 +72,14 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
         <span className="block text-sm text-ink-muted">{fileSize(i18n, d.size)}{!d.published && <> · {i18n.t('Hidden until published')}</>}</span>
       </span>
       <Button type="button" variant="ghost" className="min-h-11 min-w-11 max-sm:order-1 max-sm:ms-auto" aria-disabled={busy || undefined}
-        onClick={async () => { if (await save(linked.filter(id => id !== d.id), i18n.t('Removed from this product only. You can add the document again.'))) add.current?.focus() }}>
+        onClick={async () => { if (await save(linked.filter(id => id !== d.id), i18n.t('Removed from this product only. You can add the document again.'))) returnToAdd() }}>
         {i18n.t('Remove')} <span className="sr-only">{title(d)}</span>
       </Button>
     </li>)}</ol> : <p>{i18n.t('No documents linked. This section appears on the product page once you add a published document.')}</p>}
     <Button ref={add} type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => { if (!busy) setAdding(true) }}>{i18n.t('Add documents')}</Button>
     <Notice documents={documents} />
     {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked}
-      onAdd={ids => save([...linked, ...ids], i18n.t('Added to this product.'))} onClose={() => { setAdding(false); add.current?.focus() }} />}
+      onAdd={async ids => { await save([...linked, ...ids], i18n.t('Added to this product.')); returnToAdd() }} onClose={() => { setAdding(false); returnToAdd() }} />}
   </section>
 }
 
@@ -84,10 +93,14 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
   const [uploading, setUploading] = useState(!free.length)
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
-  const close = () => dialog.current?.close()
+  // The close event arrives later, when a file check could already have started the upload.
+  function close() {
+    documents.cancelUpload()
+    dialog.current?.close()
+  }
 
-  return <dialog ref={dialog} aria-labelledby="add-documents" onClose={() => { documents.cancelUpload(); documents.clearRejected(); onClose() }}
-    onCancel={e => { if (documents.upload) e.preventDefault() }}
+  return <dialog ref={dialog} aria-labelledby="add-documents" onClose={() => { documents.clearRejected(); onClose() }}
+    onCancel={e => { if (documents.upload) e.preventDefault(); else documents.cancelUpload() }}
     className="m-auto w-[min(36rem,calc(100vw-2rem))] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-lg bg-bg p-5 text-ink backdrop:bg-black/50">
     <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3">
       <h2 id="add-documents" className="min-w-0 flex-1 basis-48 text-lg font-semibold">{i18n.t('Add PDFs to {name}', { name })}</h2>

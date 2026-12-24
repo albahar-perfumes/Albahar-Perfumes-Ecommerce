@@ -1,6 +1,12 @@
 // The admin imports this file too, so keep it free of server dependencies.
 export const pdfLimit = 15 * 1024 * 1024
 export const documentTitleLimit = 200
+export const pdfTailLength = 1024
+
+/** A finished PDF ends with the position of its index. A cut-off file has none, or only the 0 that web-optimised files hold near the start. */
+export function hasPdfEnding(tail: string) {
+  return /startxref\s+0*[1-9]\d*\s+%%EOF/.test(tail)
+}
 
 /** A published document on a product page. `id` is the public link ID. */
 export type ProductDocument = { id: string; title_ar: string; title_en: string; size: number }

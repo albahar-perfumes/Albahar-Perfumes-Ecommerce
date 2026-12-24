@@ -137,7 +137,7 @@ test('documents staff keep their titles after a rejected file, then upload, publ
   await upload.click()
   await expect(page.getByRole('alert')).toContainText('This file is not a PDF')
   await expect(page.getByLabel('English title')).toHaveValue('Care guide')
-  await file.setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') })
+  await file.setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
   await upload.click()
   await expect(page.getByRole('heading', { name: 'Care guide' })).toBeFocused()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()

@@ -1,6 +1,6 @@
 import { after, before, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,7 +26,9 @@ after(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const pdf = (text: string) => Buffer.from(`%PDF-1.7\n${text}`)
+const ending = '\nstartxref\n9\n%%EOF\n'
+const pdf = (text: string) => Buffer.from(`%PDF-1.7\n${text}${ending}`)
+const pdfOfSize = (size: number) => pdf('x'.repeat(size - pdf('').length))
 function admin(path: string, method = 'GET', body?: object, token = staff.token) {
   return app.fetch(`/api/admin${path}`, {
     method, headers: { Authorization: `Bearer ${token}` }, body: body instanceof FormData ? body : body && JSON.stringify(body),
@@ -81,22 +83,29 @@ it('requires the documents permission for every admin action', async () => {
 })
 
 it('stores only real PDFs up to the limit and leaves nothing behind after a rejected or interrupted upload', async () => {
-  // The first upload after a restart also clears what a crash left behind.
-  const leftover = '00000000-0000-4000-8000-000000000000.pdf'
-  for (const name of [leftover, `${leftover}.part`, 'notes.txt']) writeFileSync(join(dir, name), 'x')
-  const before = ['notes.txt']
+  // An upload clears what a crash left behind, but not a recent file that another process may be saving.
+  const old = '00000000-0000-4000-8000-000000000000.pdf', recent = '11111111-0000-4000-8000-000000000000.pdf'
+  for (const name of [old, `${old}.part`, recent, 'notes.txt']) writeFileSync(join(dir, name), 'x')
+  for (const name of [old, `${old}.part`, 'notes.txt']) utimesSync(join(dir, name), 0, 0)
+  const before = [recent, 'notes.txt']
   assert.equal((await admin('/documents', 'POST', form(Buffer.from('PK renamed.pdf')))).status, 415)
-  assert.equal((await admin('/documents', 'POST', form(Buffer.alloc(limit + 1, '%PDF-')))).status, 413)
+  assert.equal((await admin('/documents', 'POST', form(pdfOfSize(limit + 1)))).status, 413)
   assert.equal((await admin('/documents', 'POST', form(pdf('x'), { title_ar: 'دليل', title_en: ' ' }))).status, 422)
   const noBoundary = { Authorization: `Bearer ${staff.token}`, 'Content-Type': 'multipart/form-data' }
   assert.equal((await app.fetch('/api/admin/documents', { method: 'POST', headers: noBoundary, body: 'x' })).status, 422)
+  // A disk error is not the uploader's mistake.
+  renameSync(dir, `${dir}-away`)
+  writeFileSync(dir, '')
+  assert.equal((await admin('/documents', 'POST', form(pdf('x')))).status, 500)
+  rmSync(dir)
+  renameSync(`${dir}-away`, dir)
   assert.deepEqual(files(), before)
 
   const { upload } = await startUpload(staff.token)
   upload.destroy()
   await until(() => files().length === before.length)
 
-  const { id } = await read(admin('/documents', 'POST', form(Buffer.alloc(limit, '%PDF-'))))
+  const { id } = await read(admin('/documents', 'POST', form(pdfOfSize(limit))))
   await read(admin(`/documents/${id}`, 'DELETE'))
   assert.deepEqual(files(), before)
 })
@@ -106,7 +115,7 @@ it('refuses an upload that finishes after the owner revokes access', async () =>
   const { token, userId } = await app.loginAs('staff', ['manage_documents_and_library'])
   const { upload, status } = await startUpload(token)
   app.db.prepare('DELETE FROM staff_permissions WHERE user_id = ?').run(userId)
-  upload.end('\r\n--x--\r\n')
+  upload.end(`${ending}\r\n--x--\r\n`)
   assert.equal(await status, 403)
   assert.deepEqual(files(), before)
 })
@@ -118,7 +127,7 @@ it('serves a file only while its document is published', async () => {
   await read(admin(`/documents/${id}`, 'PATCH', { published: true }))
 
   const open = await app.fetch(link)
-  assert.equal(await open.text(), '%PDF-1.7\npublished')
+  assert.equal(await open.text(), pdf('published').toString())
   assert.equal(open.headers.get('content-type'), 'application/pdf')
   assert.equal(open.headers.get('x-content-type-options'), 'nosniff')
   assert.equal(open.headers.get('cache-control'), 'private, no-cache')
@@ -141,9 +150,11 @@ it('keeps the link when a file is replaced, and keeps the old file when the repl
   const { id, link } = await create('first')
   await read(admin(`/documents/${id}`, 'PATCH', { published: true }))
   const stored = files()
-  const serves = async (text: string) => assert.equal(await (await app.fetch(link)).text(), `%PDF-1.7\n${text}`)
+  const serves = async (text: string) => assert.equal(await (await app.fetch(link)).text(), pdf(text).toString())
 
-  assert.equal((await admin(`/documents/${id}/file`, 'PUT', form(Buffer.from('not a pdf'), {}))).status, 415)
+  for (const bad of [Buffer.from('not a pdf'), pdf('cut off').subarray(0, 20)]) {
+    assert.equal((await admin(`/documents/${id}/file`, 'PUT', form(bad, {}))).status, 415)
+  }
   app.db.exec("CREATE TRIGGER fail_replace BEFORE UPDATE OF file_key ON product_documents BEGIN SELECT RAISE(ABORT, 'disk full'); END")
   assert.equal((await admin(`/documents/${id}/file`, 'PUT', form(pdf('second'), {}))).status, 500)
   app.db.exec('DROP TRIGGER fail_replace')

@@ -63,6 +63,7 @@ export function UploadStatus({ documents: { upload, rejected, cancelUpload }, ta
   const { problem, name } = rejected
   const [heading, advice] = {
     type: [i18n.t('This file is not a PDF'), i18n.t('Save the document as a PDF, then choose that file. Changing the file name alone does not convert it.')],
+    incomplete: [i18n.t('This PDF is incomplete'), i18n.t('Save or download the PDF again, then choose the new file.')],
     size: [i18n.t('The file is larger than {limit}', { limit: fileSize(i18n, pdfLimit) }), i18n.t('Reduce the PDF size, then choose it again.')],
     titles: [i18n.t('The file was not uploaded'), i18n.t('Enter a title in Arabic and English.')],
     failed: [i18n.t('Could not confirm the upload'), i18n.t('Check your connection and the document list before trying again.')],

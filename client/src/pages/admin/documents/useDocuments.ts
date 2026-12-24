@@ -5,7 +5,7 @@ import { HttpError } from '../../../lib/api/core'
 import { getDocuments, pdfProblem, uploadDocument, type DocumentLibrary, type NewDocument } from '../../../lib/api/documents'
 
 export type UploadTarget = number | 'new'
-type UploadProblem = 'type' | 'size' | 'titles' | 'failed'
+type UploadProblem = 'type' | 'incomplete' | 'size' | 'titles' | 'failed'
 
 /** The document list with one change at a time. Every change returns the saved list. */
 export function useDocuments() {

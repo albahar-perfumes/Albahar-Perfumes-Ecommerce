@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, open, readdir, rename, rm } from 'node:fs/promises'
+import { mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import type { Request, RequestHandler } from 'express'
 import multer from 'multer'
-import { pdfLimit } from './productDocuments.js'
+import { hasPdfEnding, pdfLimit, pdfTailLength } from './productDocuments.js'
 
 const documentsDir = resolve(process.env.DOCUMENTS_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'data', 'documents'))
 
@@ -22,6 +22,12 @@ async function syncDirectory() {
   await directory.sync().finally(() => directory.close())
 }
 
+async function readText(path: string, position: number, length: number) {
+  const file = await open(path)
+  const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, position).finally(() => file.close())
+  return buffer.toString('latin1', 0, bytesRead)
+}
+
 async function storePdf(stream: Readable): Promise<StoredPdf> {
   const key = `${randomUUID()}.pdf`
   const partial = join(documentsDir, `${key}.part`)
@@ -29,12 +35,12 @@ async function storePdf(stream: Readable): Promise<StoredPdf> {
     await mkdir(documentsDir, { recursive: true })
     const output = createWriteStream(partial, { flush: true })
     await pipeline(stream, output)
-    const file = await open(partial)
-    const { buffer } = await file.read(Buffer.alloc(5), 0, 5, 0).finally(() => file.close())
-    if (buffer.toString('latin1') !== '%PDF-') throw new NotPdf()
+    const size = output.bytesWritten
+    if (await readText(partial, 0, 5) !== '%PDF-') throw new NotPdf()
+    if (!hasPdfEnding(await readText(partial, Math.max(0, size - pdfTailLength), pdfTailLength))) throw new NotPdf()
     await rename(partial, join(documentsDir, key))
     await syncDirectory()
-    return { key, size: output.bytesWritten }
+    return { key, size }
   } catch (error) {
     await Promise.all([partial, join(documentsDir, key)].map(path => rm(path, { force: true })))
     throw error
@@ -47,14 +53,21 @@ export async function removePdf(key: string) {
     .catch(error => console.error('Could not remove document file', key, error))
 }
 
-// A crash can leave a partial file, or a finished one that no record uses.
-let cleaned: Promise<void> | undefined
+const storedName = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.pdf(\.part)?$/
+const leftoverAge = 24 * 60 * 60 * 1000
+
+// A crash can leave a partial file, or a finished one that no record uses. No upload
+// takes a day, so an older file cannot belong to one that another process is saving.
 async function removeLeftovers(storedKeys: () => string[]) {
   try {
     await mkdir(documentsDir, { recursive: true })
-    const files = (await readdir(documentsDir)).filter(name => /^[0-9a-f-]{36}\.pdf(\.part)?$/.test(name))
+    const files = (await readdir(documentsDir)).filter(name => storedName.test(name))
     const used = new Set(storedKeys())
-    for (const name of files) if (!used.has(name)) await removePdf(name)
+    for (const name of files) {
+      if (used.has(name)) continue
+      const { mtimeMs } = await stat(join(documentsDir, name))
+      if (Date.now() - mtimeMs > leftoverAge) await removePdf(name)
+    }
   } catch (error) {
     console.error('Could not clean the documents folder', error)
   }
@@ -81,11 +94,11 @@ type Saved = { data: unknown; replaced?: string } | { status: number; error: str
 /**
  * Stores one uploaded PDF, then calls `save` to point a record at it.
  * The new file is removed unless `save` succeeds. The replaced file is removed only after it does.
- * `storedKeys` must list every file in use, because the first upload removes all others.
+ * `storedKeys` must list every file in use, because each upload removes others that are over a day old.
  */
 export function receivePdf(storedKeys: () => string[], save: (req: Request, pdf: StoredPdf) => Saved): RequestHandler {
   return async (req, res) => {
-    await (cleaned ??= removeLeftovers(storedKeys))
+    await removeLeftovers(storedKeys)
     const failure = await new Promise<unknown>(done => { multipart(req, res, done) })
     const pdf = await writes.get(req)?.catch(() => undefined)
     if (failure || !pdf) {
@@ -95,7 +108,7 @@ export function receivePdf(storedKeys: () => string[], save: (req: Request, pdf:
         return void res.status(413).json({ ok: false, error: 'File too large' })
       }
       // Only a failed disk operation is the server's fault. Anything else is a broken request.
-      if (failure instanceof Error && 'syscall' in failure && !req.destroyed) throw failure
+      if (failure instanceof Error && 'syscall' in failure) throw failure
       return void res.status(422).json({ ok: false, error: 'Invalid upload' })
     }
     let saved: Saved

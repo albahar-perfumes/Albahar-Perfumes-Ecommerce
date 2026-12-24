@@ -240,7 +240,7 @@ SQLite database stored at `data/store.db` (gitignored).
 
 **Backups** (production): `scripts/backup-db.sh` takes a consistent snapshot with `sqlite3 .backup` into `/home/deploy/backups`, keeps 7 days locally, then `rclone sync`s the snapshots to the Backblaze B2 bucket `albahar-perfumes-backups` (rclone remote `b2`). It is intended to run from cron every 6 hours; the crontab entry lives on the VPS, not in this repo. If rclone is missing or the sync fails, the local snapshot is kept and a warning is logged to `/home/deploy/backups/backup.log`.
 
-The script copies the product PDFs listed in each snapshot to `documents/` in the same bucket. It leaves older PDFs in B2 so you can restore earlier snapshots. If a PDF upload fails, the script keeps the files in the local backup folder and retries on the next run.
+The script copies the product PDFs listed in each snapshot to `documents/` in the same bucket. It leaves older PDFs in B2 so you can restore earlier snapshots. If a PDF upload fails, the script keeps the files in the local backup folder and retries on the next run. It still uploads the database snapshot, so orders stay backed up. If a listed PDF is missing from `data/documents`, the snapshot's name ends in `-missing-documents.db`.
 
 The script skips uploaded images in `data/imgs`. For database snapshots, `rclone sync` mirrors local deletions. B2 keeps 7 days of snapshots unless a bucket lifecycle rule retains older versions.
 
@@ -248,7 +248,7 @@ To restore the database and product PDFs:
 
 1. Stop the app and restore the database snapshot.
 2. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
-3. Start the app. On the first PDF upload, the app removes product PDFs in `data/documents` that the restored database no longer lists.
+3. Start the app. Each PDF upload removes product PDFs from `data/documents` that the database does not list and that are more than a day old.
 
 Setup, cron and restore steps are in the local, gitignored `VPS-SETUP.md` (Step 13).
 
@@ -496,7 +496,7 @@ Staff with `manage_documents_and_library` can upload and publish product documen
 
 Customers can open a document only after staff publish it. When staff replace a published PDF, the same public link opens the current file until the upload finishes. It then opens the new file. If staff unpublish or delete the document, the link opens the shop's 404 page.
 
-Each PDF can be up to 15 MiB. The server checks the file size and the `%PDF-` signature. The Nginx setting `client_max_body_size 20M` leaves room for the rest of the request.
+Each PDF can be up to 15 MiB. The server checks the file size, the `%PDF-` signature and the end of the file, so it rejects a PDF that was cut off. The Nginx setting `client_max_body_size 20M` leaves room for the rest of the request.
 
 ## Localisation
 
