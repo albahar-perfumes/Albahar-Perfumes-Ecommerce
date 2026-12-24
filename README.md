@@ -242,7 +242,7 @@ SQLite database stored at `data/store.db` (gitignored).
 
 Only `store.db` is backed up. Uploaded images in `data/imgs` and product PDFs in `data/documents` are not. Do not upload real product PDFs until the script backs them up. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
 
-Before you restore an older snapshot, copy `data/documents` somewhere safe. On each PDF upload, the app removes PDFs from that folder if they are more than a day old and the database does not list them.
+Before you restore an older snapshot, copy `data/documents` somewhere safe. The restored database won't list PDFs uploaded after the snapshot. On each PDF upload, the app deletes any PDF in that folder that's more than a day old and missing from the database.
 
 Setup, cron and restore steps are in the local, gitignored `VPS-SETUP.md` (Step 13).
 
