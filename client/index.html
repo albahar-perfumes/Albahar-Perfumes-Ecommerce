@@ -42,8 +42,8 @@
             var english = locale === 'en'
             var box = document.createElement('main')
             box.style.cssText = 'max-width: 26rem; margin: 20vh auto; padding: 24px; font: 16px/1.6 system-ui, sans-serif'
-            ;[['h1', english ? 'The admin could not load' : 'تعذّر تحميل لوحة الإدارة'],
-              ['p', english ? 'Check your internet connection, then try again.' : 'تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى.'],
+            ;[['h1', english ? 'Could not open the app' : 'تعذّر فتح لوحة الإدارة'],
+              ['p', english ? 'Check your internet connection, then try again.' : 'تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.'],
               ['button', english ? 'Try again' : 'حاول مرة أخرى']].forEach(function(part) {
               box.appendChild(document.createElement(part[0])).textContent = part[1]
             })

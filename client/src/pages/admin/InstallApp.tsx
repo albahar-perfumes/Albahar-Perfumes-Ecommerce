@@ -17,16 +17,16 @@ export function InstallApp() {
 
   const guides = [
     { show: !android, title: i18n.t('iPhone or iPad'), steps: [
-      i18n.t('Open the admin in Safari.'),
-      i18n.t('Tap Share. If you do not see it, tap the three dots next to the address first.'),
-      i18n.t('Scroll down and tap Add to Home Screen.'),
-      i18n.t('If you see Open as Web App, turn it on. Then tap Add.'),
-      i18n.t('Open Al Bahar from the Home Screen and log in.'),
+      i18n.t('Open this page in Safari.'),
+      i18n.t('If you do not see "Share", tap the page menu next to the address. Then tap "Share".'),
+      i18n.t('Scroll down, then tap "Add to Home Screen".'),
+      i18n.t('Turn on "Open as Web App" if you see it. Then tap "Add".'),
+      i18n.t('On the Home Screen, tap Al Bahar and log in.'),
     ] },
     { show: !apple, title: i18n.t('Android'), steps: [
-      i18n.t('Open the admin in Chrome.'),
-      i18n.t('Tap the three dots, then tap Add to Home screen or Install app.'),
-      i18n.t('Follow the steps on the screen, then open Al Bahar from the home screen.'),
+      i18n.t('Open this page in Chrome.'),
+      i18n.t('Tap the three dots, then choose "Add to Home screen" or "Install app".'),
+      i18n.t('Finish installing the app. On your home screen, tap Al Bahar.'),
     ] },
   ].filter(guide => guide.show)
 
@@ -46,7 +46,7 @@ export function InstallApp() {
     <dialog ref={dialog} aria-labelledby="install-title" onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}
       className="m-auto w-[min(28rem,calc(100%-2rem))] max-h-[90dvh] overflow-y-auto rounded-lg bg-surface-raised text-ink backdrop:bg-black/50">
       <div className="p-6">
-        <h2 ref={title} id="install-title" tabIndex={-1} className="text-xl font-semibold mb-4 outline-none">{i18n.t('Install the admin on your phone')}</h2>
+        <h2 ref={title} id="install-title" tabIndex={-1} className="text-xl font-semibold mb-4 outline-none">{i18n.t('Install the admin app')}</h2>
         {guides.map(({ title, steps }) => <section key={title} className="mb-5">
           <h3 className="font-semibold mb-2">{title}</h3>
           <ol className="list-decimal ps-6 space-y-2">{steps.map(step => <li key={step}>{step}</li>)}</ol>

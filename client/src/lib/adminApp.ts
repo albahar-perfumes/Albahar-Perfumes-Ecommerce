@@ -56,7 +56,7 @@ export async function refreshAdmin() {
   if (document.getElementById('admin-refreshing')) return
   // The editors object to this event while they hold unsaved changes. Ask before blocking the page.
   const unsaved = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
-  if (unsaved && !confirm(i18n.t('Unsaved changes will be lost.'))) return
+  if (unsaved && !confirm(i18n.t('Refresh the page? Unsaved changes will be lost.'))) return
 
   const pending = new AbortController(), { signal } = pending
   let reloading = false
@@ -64,7 +64,7 @@ export async function refreshAdmin() {
   dialog.id = 'admin-refreshing'
   dialog.tabIndex = -1
   dialog.className = 'm-auto rounded-lg bg-surface-raised px-8 py-6 text-ink outline-none backdrop:bg-black/50'
-  dialog.textContent = i18n.t('Refreshing...')
+  dialog.textContent = i18n.t('Refreshing the page...')
   dialog.setAttribute('aria-label', dialog.textContent)
   function cancel() {
     if (signal.aborted) return

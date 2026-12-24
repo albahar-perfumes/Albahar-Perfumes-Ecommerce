@@ -21,7 +21,7 @@ const offlinePage = `<!doctype html>
 <body>
 <main>
   <h1>لا يوجد اتصال بالإنترنت</h1>
-  <p>تحتاج لوحة الإدارة إلى الإنترنت لعرض الطلبات الحالية. تحقق من الاتصال ثم حاول مرة أخرى.</p>
+  <p>ستفتح لوحة الإدارة تلقائيًا عند عودة الاتصال.</p>
   <button type="button">حاول مرة أخرى</button>
 </main>
 <script>
@@ -31,7 +31,7 @@ const offlinePage = `<!doctype html>
       document.documentElement.lang = 'en'
       document.documentElement.dir = 'ltr'
       document.querySelector('h1').textContent = 'No internet connection'
-      document.querySelector('p').textContent = 'The admin needs the internet to show current orders. Check your connection, then try again.'
+      document.querySelector('p').textContent = 'Al Bahar Admin will reopen automatically when you reconnect.'
       document.querySelector('button').textContent = 'Try again'
     }
   } catch { /* Storage is optional. Keep the Arabic page. */ }

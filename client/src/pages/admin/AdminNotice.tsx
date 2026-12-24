@@ -37,8 +37,8 @@ export function AdminNotice() {
     }
   }, [pathname, online])
 
-  const message = !online ? user ? i18n.t('Offline. Data may be old.') : i18n.t('No internet connection')
-    : updated ? i18n.t('New version ready.')
+  const message = !online ? user ? i18n.t('Offline. This page may be out of date.') : i18n.t('No internet connection')
+    : updated ? i18n.t('Update ready.')
       : offlineOn === screen && user ? i18n.t('Back online.') : ''
 
   const bar = useRef<HTMLDivElement>(null)

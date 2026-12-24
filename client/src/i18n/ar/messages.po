@@ -3207,17 +3207,22 @@ msgstr "لوحة التحكم"
 
 #. js-lingui-explicit-id
 #: src/lib/adminApp.ts
-msgid "Refreshing..."
-msgstr "جارٍ التحديث..."
+msgid "Refresh the page? Unsaved changes will be lost."
+msgstr "هل تريد تحديث الصفحة؟ ستفقد التغييرات غير المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/lib/adminApp.ts
+msgid "Refreshing the page..."
+msgstr "جارٍ تحديث الصفحة..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "Offline. Data may be old."
-msgstr "لا يوجد اتصال. قد تكون البيانات قديمة."
+msgid "Offline. This page may be out of date."
+msgstr "لا يوجد اتصال. قد لا تظهر آخر التغييرات."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "New version ready."
+msgid "Update ready."
 msgstr "يتوفر إصدار جديد."
 
 #. js-lingui-explicit-id
@@ -3237,28 +3242,28 @@ msgstr "iPhone أو iPad"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Open the admin in Safari."
-msgstr "افتح لوحة الإدارة في سفاري."
+msgid "Open this page in Safari."
+msgstr "افتح هذه الصفحة في Safari."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Tap Share. If you do not see it, tap the three dots next to the address first."
-msgstr "اضغط على «مشاركة». إذا لم تظهر، فاضغط أولاً على النقاط الثلاث بجانب العنوان."
+msgid "If you do not see \"Share\", tap the page menu next to the address. Then tap \"Share\"."
+msgstr "إذا لم يظهر زر «مشاركة»، فافتح قائمة الصفحة بجانب العنوان. ثم اضغط على «مشاركة»."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Scroll down and tap Add to Home Screen."
-msgstr "مرّر لأسفل واضغط على «إضافة إلى الشاشة الرئيسية»."
+msgid "Scroll down, then tap \"Add to Home Screen\"."
+msgstr "مرّر لأسفل واختر «إضافة إلى الشاشة الرئيسية»."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "If you see Open as Web App, turn it on. Then tap Add."
-msgstr "إذا ظهر خيار «فتح كتطبيق ويب»، فشغّله. ثم اضغط على «إضافة»."
+msgid "Turn on \"Open as Web App\" if you see it. Then tap \"Add\"."
+msgstr "إذا ظهر خيار «فتح كتطبيق ويب»، ففعّله. ثم اضغط على «إضافة»."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Open Al Bahar from the Home Screen and log in."
-msgstr "افتح Al Bahar من الشاشة الرئيسية وسجّل الدخول."
+msgid "On the Home Screen, tap Al Bahar and log in."
+msgstr "من الشاشة الرئيسية، افتح تطبيق Al Bahar ثم سجّل الدخول."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
@@ -3267,18 +3272,18 @@ msgstr "أندرويد"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Open the admin in Chrome."
-msgstr "افتح لوحة الإدارة في Chrome."
+msgid "Open this page in Chrome."
+msgstr "افتح هذه الصفحة في Chrome."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Tap the three dots, then tap Add to Home screen or Install app."
-msgstr "اضغط على النقاط الثلاث، ثم على «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»."
+msgid "Tap the three dots, then choose \"Add to Home screen\" or \"Install app\"."
+msgstr "اضغط على النقاط الثلاث، ثم اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Follow the steps on the screen, then open Al Bahar from the home screen."
-msgstr "اتبع الخطوات على الشاشة، ثم افتح Al Bahar من الشاشة الرئيسية."
+msgid "Finish installing the app. On your home screen, tap Al Bahar."
+msgstr "أكمل التثبيت، ثم افتح Al Bahar من الشاشة الرئيسية."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
@@ -3287,18 +3292,18 @@ msgstr "تثبيت التطبيق"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Install the admin on your phone"
-msgstr "ثبّت لوحة الإدارة على هاتفك"
+msgid "Install the admin app"
+msgstr "تثبيت تطبيق إدارة المتجر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ScreenUnavailable.tsx
-msgid "This screen could not load"
+msgid "Could not load this page"
 msgstr "تعذّر تحميل هذه الصفحة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ScreenUnavailable.tsx
-msgid "Refresh to load the latest version of the admin."
-msgstr "حدّث الصفحة لتحميل أحدث إصدار من لوحة الإدارة."
+msgid "Refresh to load the latest version."
+msgstr "حدّث الصفحة لتحميل أحدث إصدار."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ScreenUnavailable.tsx
@@ -3307,8 +3312,8 @@ msgstr "لا يوجد اتصال بالإنترنت"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ScreenUnavailable.tsx
-msgid "Check your connection, then refresh."
-msgstr "تحقق من الاتصال ثم حدّث الصفحة."
+msgid "Reconnect, then refresh the page."
+msgstr "أعد الاتصال بالإنترنت ثم حدّث الصفحة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx

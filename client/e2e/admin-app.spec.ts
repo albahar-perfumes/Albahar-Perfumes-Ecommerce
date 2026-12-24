@@ -21,7 +21,7 @@ test.describe('on an iPhone', () => {
     for (const icon of manifest.icons) expect((await page.request.get(icon.src)).headers()['content-type']).toBe('image/png')
     const open = page.getByRole('button', { name: 'تثبيت التطبيق' })
     await open.press('Enter')
-    const steps = page.getByRole('dialog', { name: 'ثبّت لوحة الإدارة على هاتفك' })
+    const steps = page.getByRole('dialog', { name: 'تثبيت تطبيق إدارة المتجر' })
     await expect(steps.getByRole('listitem').filter({ hasText: 'إضافة إلى الشاشة الرئيسية' })).toBeVisible()
     await expect(steps.getByRole('heading', { name: 'أندرويد' })).toHaveCount(0)
     await page.keyboard.press('Escape')
@@ -37,7 +37,7 @@ test('an open admin offers the new version after a deploy', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible()
   await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'New version ready.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Update ready.' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible()
 })
 
@@ -59,7 +59,7 @@ test('a screen that fails to load never discards edits made on another screen', 
   await failed
   await expect(fee).toHaveValue('42')
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'This screen could not load' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Could not load this page' })).toBeVisible()
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(opened)
 })
 
@@ -76,7 +76,7 @@ test('Refresh recovers a screen that failed to load', async ({ page }) => {
     document.head.append(link)
   }))
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
-  const failed = page.getByRole('alert').filter({ hasText: 'This screen could not load' })
+  const failed = page.getByRole('alert').filter({ hasText: 'Could not load this page' })
   await expect(failed).toBeVisible()
   await page.unroute(screen)
   const fetched = page.waitForRequest(request => screen(new URL(request.url())) && request.resourceType() === 'fetch')
@@ -103,7 +103,7 @@ test('staff cannot make edits that a pending Refresh would discard', async ({ pa
   const retry = (request: Request) => request.url().endsWith('/held.css') && request.resourceType() === 'fetch'
   const settled = Promise.race([page.waitForEvent('requestfinished', { predicate: retry, timeout: 25000 }), page.waitForEvent('requestfailed', { predicate: retry, timeout: 25000 })])
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Refreshing...' })).toBeFocused()
+  await expect(page.getByRole('dialog', { name: 'Refreshing the page...' })).toBeFocused()
   await page.mouse.click(field.x + 20, field.y + field.height / 2)
   await page.keyboard.type('42')
   await expect(fee).toHaveValue('3')
