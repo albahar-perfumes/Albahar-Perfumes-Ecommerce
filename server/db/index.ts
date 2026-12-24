@@ -680,6 +680,25 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         )`)
     },
   },
+  {
+    name: '2026-12-24-product-documents',
+    run(db) {
+      db.exec(`CREATE TABLE product_documents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE,
+        title_ar TEXT NOT NULL, title_en TEXT NOT NULL,
+        file_key TEXT NOT NULL UNIQUE, size INTEGER NOT NULL,
+        published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
+        created_by INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE TABLE product_document_links (
+        product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+        document_id INTEGER NOT NULL REFERENCES product_documents(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL, PRIMARY KEY (product_id, document_id)
+      );
+      CREATE INDEX products_by_document ON product_document_links(document_id)`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

@@ -31,6 +31,21 @@ test.beforeEach(async ({ page, baseURL }) => {
   })
 })
 
+test('a product lists its documents with links to open and download, and shows no section without any', async ({ page }) => {
+  await page.goto('/products/rosewood')
+  await expect(page.getByRole('heading', { name: 'Customer Reviews' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Product documents' })).toHaveCount(0)
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood,
+    documents: [{ id: 'abc', title_ar: 'دليل', title_en: 'Care guide', size: 1572864 }] } } }))
+  await page.reload()
+  const row = page.getByRole('listitem').filter({ hasText: 'Care guide' })
+  await expect(row).toContainText('PDF · 1.5 MB')
+  const open = row.getByRole('link', { name: 'Open Care guide (opens in a new tab)' })
+  await expect(open).toHaveAttribute('href', '/documents/abc?lang=en')
+  await expect(open).toHaveAttribute('target', '_blank')
+  await expect(row.getByRole('link', { name: 'Download Care guide' })).toHaveAttribute('href', '/documents/abc?lang=en&download')
+})
+
 test('cards show the approved average and count, keep unrated sizes and respect stock', async ({ page }) => {
   await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 3, data: [
     { ...musk, volume: '12ML', list_price: 10, rating_average: 4.75, review_count: 24 },

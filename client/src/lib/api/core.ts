@@ -55,6 +55,29 @@ export async function fetchPdf(path: string) {
   return response.blob()
 }
 
+/** Sends a form and reports upload progress, which fetch cannot do. */
+export function uploadForm<T>(path: string, method: 'POST' | 'PUT', form: FormData, onProgress: (percent: number) => void, signal: AbortSignal) {
+  const headers = authHeaders()
+  return new Promise<T>((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open(method, `${BASE}${path}`)
+    request.withCredentials = true
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value)
+    request.upload.onprogress = e => { if (e.lengthComputable) onProgress(Math.floor(e.loaded / e.total * 100)) }
+    request.onload = () => {
+      expireSession(request.status, headers.Authorization)
+      let body: ApiResponse<T> | undefined
+      try { body = JSON.parse(request.responseText) as ApiResponse<T> } catch { /* A proxy can answer with HTML. */ }
+      if (request.status === 200 && body?.ok) resolve(body.data as T)
+      else reject(new HttpError(request.status, body?.error || 'Upload failed'))
+    }
+    request.onerror = () => reject(new Error('Upload failed'))
+    request.onabort = () => reject(new DOMException('Request was cancelled', 'AbortError'))
+    signal.addEventListener('abort', () => request.abort())
+    request.send(form)
+  })
+}
+
 export async function fetchApi<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
   const body = await request<T>(path, init, signal)
   return body.data as T

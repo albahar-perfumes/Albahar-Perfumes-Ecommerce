@@ -172,12 +172,15 @@ router.get('/:slug', (req, res) => {
   const param = req.params.slug
   const id = Number(param)
   const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param) as
-    { details: string; has_variants: number; stock: number } | undefined
+    { id: number; details: string; has_variants: number; stock: number } | undefined
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  res.json({ ok: true, data: { ...sanitizeProduct(product), details: JSON.parse(product.details),
+  const documents = db.prepare(`SELECT d.public_id AS id, d.title_ar, d.title_en, d.size FROM product_documents d
+    JOIN product_document_links l ON l.document_id = d.id WHERE l.product_id = ? AND d.published = 1
+    ORDER BY l.position, d.id`).all(product.id)
+  res.json({ ok: true, data: { ...sanitizeProduct(product), details: JSON.parse(product.details), documents,
     available_quantity: product.has_variants ? undefined : product.stock } })
 })
 

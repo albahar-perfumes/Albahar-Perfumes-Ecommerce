@@ -27,6 +27,7 @@ server/data/
 # this rule remain tracked; new uploads are not.
 data/imgs/
 data/instagram/
+data/documents/
 
 # Elasticsearch data volume
 esdata/

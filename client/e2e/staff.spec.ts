@@ -115,3 +115,41 @@ test('an owner edits access in Arabic and confirms disabling a staff login', asy
   await expect(page.getByRole('button', { name: 'تفعيل' })).toBeVisible()
   expect(member.disabled).toBe(true)
 })
+
+test('documents staff keep their titles after a rejected file, then upload, publish and delete a document', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_documents_and_library'])
+  const guide = { id: 5, public_id: 'abc', title_ar: 'دليل', title_en: 'Care guide', size: 2048, published: false }
+  let documents: (typeof guide)[] = []
+  await page.route('**/api/admin/documents**', route => {
+    const method = route.request().method()
+    if (method === 'POST') documents = [guide]
+    if (method === 'PATCH') documents = [{ ...guide, ...route.request().postDataJSON() }]
+    if (method === 'DELETE') documents = []
+    return route.fulfill({ json: { ok: true, data: { documents, products: [], id: guide.id } } })
+  })
+  await page.goto('/admin/documents')
+  await page.getByRole('button', { name: 'Upload a document' }).click()
+  await page.getByLabel('Arabic title').fill('دليل')
+  await page.getByLabel('English title').fill('Care guide')
+  const file = page.getByLabel(/^(Choose a PDF|Change PDF)$/)
+  const upload = page.getByRole('button', { name: 'Upload', exact: true })
+  await file.setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('PK renamed') })
+  await upload.click()
+  await expect(page.getByRole('alert')).toContainText('This file is not a PDF')
+  await expect(page.getByLabel('English title')).toHaveValue('Care guide')
+  await file.setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+  await upload.click()
+  await expect(page.getByRole('heading', { name: 'Care guide' })).toBeFocused()
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'All documents' }).click()
+  const row = page.getByRole('button', { name: /^Care guide/ })
+  await expect(row).toBeFocused()
+  await row.click()
+  await expect(page.getByRole('heading', { name: 'Care guide' })).toBeFocused()
+  await page.getByRole('button', { name: 'Delete document' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByRole('heading', { name: 'No documents yet' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Product documents' })).toBeFocused()
+})

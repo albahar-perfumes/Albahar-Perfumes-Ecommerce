@@ -15,6 +15,7 @@ import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import type { Product, ProductDetails, Category, AdminVariant } from '../../lib/types'
 import { ProductFields, PhotoFields } from './ProductFields'
+import { ProductDocumentsEditor } from './documents/ProductDocumentsEditor'
 
 const EMPTY_FORM = { sku: '', name_ar: '', name_en: '', description_ar: '', description_en: '', price: '0', wholesale_price: '', stock: '0', category_id: '', tags: '', concentration: '', volume: '', images: '', featured: false, meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '', details: {} as ProductDetails }
 
@@ -472,6 +473,13 @@ export function AdminProducts() {
                           </fieldset>
                         </td>
                       </tr>
+                      {can(user, 'manage_documents_and_library') && <tr className="border-b border-neutral-subtle">
+                        <td colSpan={columns} className="py-3 px-2">
+                          <div className="sticky start-2 w-[calc(100cqi-1rem)]">
+                            <ProductDocumentsEditor product={p.id} name={locale === 'ar' ? p.name_ar : p.name_en} />
+                          </div>
+                        </td>
+                      </tr>}
                       <tr className="border-b border-neutral-subtle">
                         <td colSpan={columns} className="py-3 px-2">
                           <label className="block text-xs font-medium mb-2">{i18n.t('Extra Fields')}</label>

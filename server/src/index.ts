@@ -21,6 +21,7 @@ import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
 import { menu } from '../routes/menu.js'
+import { documents } from '../routes/documents.js'
 import { homepage, homepageWithPoster } from '../routes/homepage.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
@@ -296,6 +297,7 @@ try {
 app.use(express.static(publicDir))
 
 app.use('/', sitemapRoutes)
+app.use('/', documents)
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true })

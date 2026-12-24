@@ -57,6 +57,10 @@ export default defineConfig({
         changeOrigin: true,
         ws: true,
       },
+      '/documents': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+      },
       '/instagram': {
         target: 'http://localhost:3001',
         changeOrigin: true,
