@@ -7,14 +7,17 @@ import { useLocale } from '../../contexts/LocaleContext'
 import { LocaleToggle } from '../../components/LocaleToggle'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
+import { getCategories, getProducts } from '../../lib/api/products'
+import { shopImages } from '../../lib/shopImages'
 import {
-  createHomepagePreview, getHomepageEditor, originalSections, pageTooLarge, sectionLimit, updateHomepage, uploadHomepageMedia,
-  type HomeHero, type HomepageEditor, type HomeSection,
+  createHomepagePreview, fillSections, getHomepageEditor, getHomepageItems, originalSections, pageTooLarge, sectionLimit, updateHomepage, uploadHomepageMedia,
+  type HomeHero, type HomepageEditor, type HomeRow, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
-import { InvalidField, missingField, newSection } from './homepage/sections'
+import { Catalogue, hasImages, InvalidField, missingField, newSection } from './homepage/sections'
 import { Icon } from './menu/MenuParts'
-import { CampaignCopy } from './homepage/CampaignCopy'
+import { CampaignCopy, Pair } from './homepage/CampaignCopy'
+import { ReviewFields, RowFields } from './homepage/ItemFields'
 import { HeroPreview, StaffPreview } from './homepage/HeroPreview'
 import './homepage/editor.css'
 import './homepage/sections.css'
@@ -78,7 +81,14 @@ type Status = keyof ReturnType<typeof messages>
 type Action = 'draft' | 'publish' | 'restore' | 'discard'
 type Confirmation = { action: 'publish' | 'discard' | 'replace' | 'reload' | 'remove' | 'overwrite' | 'leave'; accept: () => void }
 
-const defaults = originalSections()
+// Leave out the title and the choices this source ignores, so editing them asks for nothing.
+const rowKey = ({ source, ids, category, count }: HomeRow) => JSON.stringify(source === 'chosen'
+  ? { source, ids, category: null, count: 4 } : { source, ids: [], category: source === 'category' ? category : null, count })
+function itemRows(sections: HomeSection[]) {
+  return sections.flatMap(s => s.type === 'product-row' ? [rowKey(s.content)] : [])
+}
+
+const defaults: HomeSection[] = originalSections()
 function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => void }) {
   useLingui()
   const { locale } = useLocale()
@@ -108,6 +118,18 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   const blocker = useBlocker(dirty || busy)
   const compare = dirty || !!page.draft
   const publishedBy = page.publishedBy
+  const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProducts({ limit: '10000' }, signal)]))
+  // Ask the server for chosen products only in the preview. Otherwise every move in
+  // the list would count toward the admin request limit and could block a save.
+  const rowKeys = JSON.stringify([...new Set(preview ? [...itemRows(sections), ...itemRows(page.published ?? defaults)]
+    : itemRows(sections.filter(s => s.type !== 'product-row' || s.content.source !== 'chosen')))])
+  const items = useAdminFetch(async signal => {
+    const keys = JSON.parse(rowKeys) as string[]
+    const { rows, ...reviews } = await getHomepageItems(keys.map(key => JSON.parse(key) as Omit<HomeRow, 'title'>), signal)
+    return { ...reviews, rows: new Map(keys.map((key, i) => [key, rows[i]])) }
+  }, [rowKeys])
+  const rowItems = (row: HomeRow) => items.data?.rows.get(rowKey(row))
+  const shown = live ? page.published ?? defaults : sections
   const otherAuthor = page.draft && page.updated && page.updated.id !== user?.id ? page.updated : null
 
   useEffect(() => {
@@ -211,7 +233,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     setBusy(true); setStatus('checking')
     try {
       const crop = await uploadHomepageMedia(file)
-      if (!crop.poster || current.type === 'faq') return setStatus('upload')
+      if (!crop.poster || !hasImages(current)) return setStatus('upload')
       const alt = { ar: '', en: '' }
       if (current.type === 'hero') {
         const hero = current.content, old = hero[position]
@@ -244,7 +266,11 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   const leaving = blocker.state === 'blocked'
   const [title, explanation, verb] = confirmations[leaving ? 'leave' : confirmation?.action ?? 'publish']
   const label = messages()
-  const types = { hero: i18n.t('Hero'), banner: i18n.t('Banner'), 'text-image': i18n.t('Text and image'), faq: i18n.t('FAQ') }
+  const types = { hero: i18n.t('Hero'), banner: i18n.t('Banner'), 'text-image': i18n.t('Text and image'), faq: i18n.t('FAQ'),
+    'product-row': i18n.t('Product row'), reviews: i18n.t('Reviews') }
+  const rowProducts = (row: HomeRow) => row.source !== 'chosen' ? rowItems(row)?.products
+    : catalogue.data && row.ids.flatMap(id => catalogue.data![1].filter(p => p.id === id))
+  const empty = (s: HomeSection) => s.type === 'product-row' ? rowProducts(s.content)?.length === 0 : s.type === 'reviews' && items.data?.reviewCount === 0
   const warn = otherAuthor && i18n.t('{name} has an unpublished draft. Saving will replace it.', { name: otherAuthor[`name_${locale}`] })
   const number = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
   function remove() {
@@ -253,8 +279,8 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.he-list [aria-pressed=true], .he-list:has(.he-empty) button')?.focus())
   }
   function review(published: boolean) {
-    setPreview(true); setLive(published)
-    requestAnimationFrame(() => { window.scrollTo(0, 0); document.getElementById('he-review-title')?.focus({ preventScroll: true }) })
+    setPreview(true); setLive(published); items.refresh()
+    requestAnimationFrame(() => window.scrollTo(0, 0))
   }
   return <>
     {preview && <div className="he-preview-page">
@@ -265,8 +291,10 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
         {!live && page.draft && !dirty && !link && <button className="he-text" disabled={busy || stale} onClick={createLink}>{i18n.t('Create preview link')}</button>}
         {!live && link && <a className="he-text" href={link} target="_blank" rel="noopener noreferrer">{i18n.t('Open preview')}</a>}
       </div>
-      <HeroPreview sections={live ? page.published ?? defaults : sections} language={locale} screen={screen} select={setScreen}
-        live={live} compare={compare} toggle={() => setLive(!live)} />
+      {items.error ? <p role="alert">{i18n.t('Failed to load data')} <button type="button" className="he-text" onClick={items.reload}>{i18n.t('Retry')}</button></p>
+        : !items.data || !itemRows(shown).every(key => items.data?.rows.has(key)) ? <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
+          : <HeroPreview sections={fillSections(shown, rowItems, items.data.reviews)}
+            language={locale} screen={screen} select={setScreen} live={live} compare={compare} toggle={() => setLive(!live)} />}
       <p role="status">{label[stale ? 'conflict' : live ? 'published' : dirty ? 'changed' : status]}</p>
     </div>}
     <div className="he-sections" hidden={preview}>
@@ -293,11 +321,13 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
           {!sections.length && <p className="he-empty">{label.visible}</p>}
           {sections.map((s, i) => {
             const image = s.type === 'hero' ? (s.content.mobile ?? s.content.desk).poster?.url ?? '/g1/portrait.webp'
-              : s.type === 'faq' ? null : (s.content.mobile ?? s.content.desk)?.url
+              : hasImages(s) ? (s.content.mobile ?? s.content.desk)?.url
+                : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : null
+            const hint = s.hidden ? i18n.t('Hidden') : empty(s) && i18n.t('Not showing now')
             const name = s.type === 'hero' ? s.content[locale].title : s.content.title[locale]
             return <button className="he-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
-              <small>{number(i + 1)}</small><span className="he-thumb">{image ? <img src={image} alt="" /> : <Icon name={s.type === 'faq' ? 'tree' : 'header'} />}</span>
-              <span><strong>{name || i18n.t('Untitled')}</strong><small>{types[s.type]}{s.hidden && <> · {i18n.t('Hidden')}</>}</small></span>
+              <small>{number(i + 1)}</small><span className="he-thumb">{image ? <img src={image} alt="" /> : <Icon name={s.type === 'faq' ? 'tree' : s.type === 'reviews' ? 'star' : 'header'} />}</span>
+              <span><strong>{name || i18n.t('Untitled')}</strong><small>{types[s.type]}{hint && <> · {hint}</>}</small></span>
               <Icon name={missingField(s) ? 'issue' : 'next'} />
             </button>
           })}
@@ -313,16 +343,21 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
             <button className="he-action" onClick={() => update({ ...current, hidden: !current.hidden })}><Icon name="eye" />{current.hidden ? i18n.t('Show') : i18n.t('Hide')}</button>
             <button className="he-action he-remove" onClick={() => ask('remove', remove)}><Icon name="remove" />{i18n.t('Remove')}</button>
           </div>
-          {current.type !== 'faq' && <div className="he-tabs">
+          {hasImages(current) && <div className="he-tabs">
             <button aria-pressed={!media} onClick={() => setMedia(false)}>{i18n.t('Text')}</button>
             <button aria-pressed={media} onClick={() => setMedia(true)}>{i18n.t('Images')}</button>
           </div>}
-          <InvalidField.Provider value={status === 'required' ? missingField(current)?.name : undefined}>
-          {!media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
+          <Catalogue.Provider value={catalogue}><InvalidField.Provider value={status === 'required' ? missingField(current)?.name : undefined}>
+          {current.type === 'product-row' || current.type === 'reviews' ? <>
+            <Pair name="title" label={i18n.t('Title')} limit={100} value={current.content.title}
+              change={title => { const next = structuredClone(current); next.content.title = title; update(next) }} />
+            {current.type === 'reviews' ? <ReviewFields value={current.content} approved={items.data?.reviewCount} change={content => update({ ...current, content })} />
+              : <RowFields key={index} value={current.content} items={rowItems(current.content)} change={content => update({ ...current, content })} />}
+          </> : !media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
             : current.type === 'hero' ? <CampaignMedia hero={current.content} change={content => update({ ...current, content })}
               slot={slot} select={next => { setSlot(next); setScreen(next) }} reset={reset} choose={choose} />
               : <SectionImages section={current} change={update} choose={(file, slot) => choose(file, 'poster', slot)} />}
-          </InvalidField.Provider>
+          </InvalidField.Provider></Catalogue.Provider>
         </section>}
       </fieldset>
     <div className="he-publish">
@@ -345,7 +380,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     }}>
       {adding && !leaving ? <>
         <div className="he-line"><h2 id="he-question">{i18n.t('Add section')}</h2><button aria-label={i18n.t('Close')} onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>
-        {(['hero', 'banner', 'text-image', 'faq'] as const).map(type => <button className="he-type" key={type} onClick={() => {
+        {(['hero', 'banner', 'text-image', 'product-row', 'reviews', 'faq'] as const).map(type => <button className="he-type" key={type} onClick={() => {
           dialog.current?.close(); change([...sections, newSection(type)]); select(sections.length)
         }}>{types[type]}<Icon name="plus" /></button>)}
       </> : <>

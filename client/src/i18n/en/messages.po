@@ -452,6 +452,121 @@ msgstr "Sections"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "Product row"
+msgstr "Product row"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Not showing now"
+msgstr "Not showing now"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Products to show"
+msgstr "Products to show"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Chosen products"
+msgstr "Chosen products"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "On Sale"
+msgstr "On Sale"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "These products were deleted. Choose at least one product."
+msgstr "These products were deleted. Choose at least one product."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Deleted product"
+msgstr "Deleted product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Shoppers do not see it."
+msgstr "Shoppers do not see it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Move {name} up"
+msgstr "Move {name} up"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Move {name} down"
+msgstr "Move {name} down"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Add a product"
+msgstr "Add a product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The row is full"
+msgstr "The row is full"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a product"
+msgstr "Choose a product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a category"
+msgstr "Choose a category"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "This category was deleted. Choose another one."
+msgstr "This category was deleted. Choose another one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "This category has no products. The shop hides this section until you add one."
+msgstr "This category has no products. The shop hides this section until you add one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "{count, plural, one {# product is} other {# products are}} on Sale now. The row updates when a Sale starts or ends."
+msgstr "{count, plural, one {# product is} other {# products are}} on Sale now. The row updates when a Sale starts or ends."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Nothing is on Sale now. The shop hides this section until a Sale starts."
+msgstr "Nothing is on Sale now. The shop hides this section until a Sale starts."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Show up to"
+msgstr "Show up to"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Open Reviews"
+msgstr "Open Reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "There are no approved written reviews yet. The shop hides this section until you approve one."
+msgstr "There are no approved written reviews yet. The shop hides this section until you approve one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "{count, plural, one {# approved written review} other {# approved written reviews}}. The newest appear first, with first names only."
+msgstr "{count, plural, one {# approved written review} other {# approved written reviews}}. The newest appear first, with first names only."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Page sections"
 msgstr "Page sections"
 
@@ -4673,11 +4788,6 @@ msgstr "Discount code applied"
 #: src/components/ReviewForm.tsx
 msgid "{count} out of 5 stars"
 msgstr "{count} out of 5 stars"
-
-#. js-lingui-explicit-id
-#: src/components/CustomerReviews.tsx
-msgid "What Our Customers Say"
-msgstr "What Our Customers Say"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx

@@ -7,7 +7,6 @@ export type HeroTarget = {
   path: string
   product?: { price: number; list_price?: number | null; volume: string | null; has_variants?: boolean }
 }
-export type HomeOpening = { sections: HomeSection[]; target?: HeroTarget | null }
 export type HomeHero = {
   kind: 'still' | 'video'
   desk: HeroCrop
@@ -39,10 +38,52 @@ export type HomeSection = { hidden: boolean } & (
   | { type: 'banner'; content: Illustrated & { cta: Bilingual; destination: HeroDestination } }
   | { type: 'text-image'; content: Illustrated & { text: Bilingual } }
   | { type: 'faq'; content: HomeFAQ }
+  | { type: 'product-row'; content: HomeRow }
+  | { type: 'reviews'; content: HomeReviews }
 )
+/** Sections whose whole content staff write in the editor. */
+export type WrittenSection = Exclude<HomeSection, { type: 'product-row' | 'reviews' }>
+
+// The row keeps every choice, so switching the source and back loses nothing.
+export type HomeRow = { title: Bilingual; source: 'chosen' | 'category' | 'sale'; ids: number[]; category: number | null; count: 4 | 8 }
+export type HomeReviews = { title: Bilingual; count: 3 | 6 }
+export type RowSource = Omit<HomeRow, 'title'>
+/** Products use the public catalogue shape. `path` opens the full category. */
+export type RowItems<P> = { products: P[]; total: number; path?: string }
+export type HomeReview = {
+  id: number; rating: number; comment: string; at: string
+  /** First names only. Null when the account has no usable name. */
+  name: { ar: string | null; en: string | null }
+  product: { name_ar: string; name_en: string; slug: string; images: string | null }
+}
+export type HomeItems<P> = { rows: RowItems<P>[]; reviews: HomeReview[]; reviewCount: number }
+
+/** What shoppers and staff previews receive: sections with their current products and reviews. */
+export type HomeView<P> = WrittenSection | ({ hidden: boolean } & (
+  | { type: 'product-row'; content: { title: Bilingual; products: P[]; path?: string } }
+  | { type: 'reviews'; content: { title: Bilingual; reviews: HomeReview[] } }
+))
+export type HomeOpening<P> = { sections: HomeView<P>[]; target?: HeroTarget | null }
+
+/** Leaves out hidden sections, and rows and reviews with nothing to show. */
+export function fillSections<P>(sections: HomeSection[], row: (source: HomeRow) => RowItems<P> | undefined, reviews: HomeReview[]): HomeView<P>[] {
+  return sections.flatMap((section): HomeView<P>[] => {
+    if (section.hidden) return []
+    if (section.type === 'product-row') {
+      const items = row(section.content)
+      return items?.products.length ? [{ ...section, content: { title: section.content.title, products: items.products, path: items.path } }] : []
+    }
+    if (section.type === 'reviews') {
+      const shown = reviews.slice(0, section.content.count)
+      return shown.length ? [{ ...section, content: { title: section.content.title, reviews: shown } }] : []
+    }
+    return [section]
+  })
+}
 
 export const sectionLimit = 20
 export const questionLimit = 20
+export const rowLimit = 8
 // Leave room for the revision and request envelope under the 1 MiB JSON limit.
 export function pageTooLarge(sections: HomeSection[]) {
   return new TextEncoder().encode(JSON.stringify(sections)).length > 768 * 1024
@@ -51,7 +92,7 @@ export const houseScent = { ar: 'زعفران دافئ ومسك أبيض', en: '
 
 // The original page paired its campaign with these questions. Keep the returns
 // answer tied to the store setting unless an editor chooses a custom answer.
-export function originalSections(content: HomeHero = houseHero): HomeSection[] {
+export function originalSections(content: HomeHero = houseHero): WrittenSection[] {
   return [{ type: 'hero', hidden: false, content }, { type: 'faq', hidden: false, content: {
     title: { ar: 'الأسئلة الشائعة', en: 'FAQ' },
     items: [

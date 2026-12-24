@@ -5,6 +5,7 @@ import { signToken, verifyToken, resetSecretForTesting } from '../../lib/token.j
 import { isValidTransition } from '../../lib/orderState.js'
 import { upayHeaders } from '../../routes/payments/core.js'
 import { sanitizeSearchQuery } from '../../lib/search.js'
+import { firstName } from '../../lib/firstName.js'
 
 const SECRET = 'test-secret-32-bytes-xxxxxxxxxxxxxx'
 
@@ -82,4 +83,14 @@ describe('search input sanitizer', () => {
     }
     for (const word of ['عود', 'مسك', 'زيت']) assert.ok(result.includes(word))
   })
+})
+
+it('cuts an account name to the first name without leaking part of the family name', () => {
+  const names: [string | null, string | null][] = [
+    ['عبد الرحمن المطيري', 'عبد الرحمن'], ['عبدالله الكندري', 'عبدالله'], ['عَبْدُ العزيز الصباح', 'عَبْدُ العزيز'], ['عبد المطيري', 'عبد'],
+    ['نور الدين حسن', 'نور الدين'], ['أبو بكر العلي', 'أبو بكر'], ['د. أحمد العلي', 'أحمد'], ['نورة العتيبي', 'نورة'],
+    ['Abdul Rahman Al Mutairi', 'Abdul Rahman'], ['Abd Al-Aziz Saleh', 'Abd Al Aziz'], ['Abdul Mutairi', 'Abdul'], ['Mohammad-AlMutairi', 'Mohammad'],
+    ['Noura Al-Otaibi', 'Noura'], ['Guest', null], ['ضيف', null], ['someone@example.test', null], ['965 5000', null], ['  ', null], [null, null],
+  ]
+  for (const [account, first] of names) assert.equal(firstName(account), first, String(account))
 })

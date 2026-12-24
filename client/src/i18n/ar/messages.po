@@ -452,6 +452,121 @@ msgstr "الأقسام"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "Product row"
+msgstr "صف منتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Not showing now"
+msgstr "لا يظهر الآن"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Products to show"
+msgstr "المنتجات المعروضة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Chosen products"
+msgstr "منتجات مختارة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "On Sale"
+msgstr "عليها تخفيض"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "These products were deleted. Choose at least one product."
+msgstr "حُذفت هذه المنتجات. اختر منتجاً واحداً على الأقل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Deleted product"
+msgstr "منتج محذوف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Shoppers do not see it."
+msgstr "لا يراه المتسوقون."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Move {name} up"
+msgstr "نقل {name} للأعلى"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Move {name} down"
+msgstr "نقل {name} للأسفل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove {name}"
+msgstr "إزالة {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Add a product"
+msgstr "إضافة منتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The row is full"
+msgstr "الصف ممتلئ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a product"
+msgstr "اختر منتجاً"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a category"
+msgstr "اختر تصنيفاً"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "This category was deleted. Choose another one."
+msgstr "حُذف هذا التصنيف. اختر تصنيفاً آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "This category has no products. The shop hides this section until you add one."
+msgstr "لا توجد منتجات في هذا التصنيف. يخفي المتجر هذا القسم حتى تضيف منتجاً."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "{count, plural, one {# product is} other {# products are}} on Sale now. The row updates when a Sale starts or ends."
+msgstr "{count, plural, one {منتج واحد عليه تخفيض} two {منتجان عليهما تخفيض} few {# منتجات عليها تخفيض} many {# منتجاً عليها تخفيض} other {# منتج عليها تخفيض}} الآن. يتحدث الصف عند بدء التخفيض أو انتهائه."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Nothing is on Sale now. The shop hides this section until a Sale starts."
+msgstr "لا توجد منتجات عليها تخفيض الآن. يخفي المتجر هذا القسم حتى يبدأ تخفيض."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Show up to"
+msgstr "الحد الأقصى للعرض"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Open Reviews"
+msgstr "فتح التقييمات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "There are no approved written reviews yet. The shop hides this section until you approve one."
+msgstr "لا توجد تقييمات مكتوبة ومعتمدة بعد. يخفي المتجر هذا القسم حتى تعتمد تقييماً."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "{count, plural, one {# approved written review} other {# approved written reviews}}. The newest appear first, with first names only."
+msgstr "{count, plural, one {تقييم مكتوب ومعتمد واحد} two {تقييمان مكتوبان ومعتمدان} few {# تقييمات مكتوبة ومعتمدة} many {# تقييماً مكتوباً ومعتمداً} other {# تقييم مكتوب ومعتمد}}. يظهر الأحدث أولاً، بالاسم الأول فقط."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Page sections"
 msgstr "أقسام الصفحة"
 
@@ -4673,11 +4788,6 @@ msgstr "تم تطبيق كود الخصم"
 #: src/components/ReviewForm.tsx
 msgid "{count} out of 5 stars"
 msgstr "{count} من 5 نجوم"
-
-#. js-lingui-explicit-id
-#: src/components/CustomerReviews.tsx
-msgid "What Our Customers Say"
-msgstr "ماذا يقول عملاؤنا"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx

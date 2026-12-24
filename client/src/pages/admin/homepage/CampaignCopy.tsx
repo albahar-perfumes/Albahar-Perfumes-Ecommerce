@@ -1,18 +1,14 @@
 import { useContext } from 'react'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../../contexts/LocaleContext'
-import { useAdminFetch } from '../../../hooks/useAdminFetch'
-import { getCategories, getProducts } from '../../../lib/api/products'
-import { houseScent, questionLimit, type Bilingual, type HeroDestination, type HomeSection } from '../../../lib/api/homepage'
+import { houseScent, questionLimit, type Bilingual, type HeroDestination, type WrittenSection } from '../../../lib/api/homepage'
 import type { Language } from './CampaignMedia'
-import { InvalidField } from './sections'
+import { InvalidField, useCatalogue } from './sections'
 
 function Destination({ value: d, change }: { value: HeroDestination; change: (value: HeroDestination) => void }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { data, error, reload } = useAdminFetch(signal => Promise.all([
-    getCategories(signal), getProducts({ limit: '10000' }, signal),
-  ]))
+  const { data, error, reload } = useCatalogue()
   const selected = 'id' in d ? `${d.type}:${d.id}` : d.type
   function target(value: string) {
     const [type, id] = value.split(':')
@@ -59,7 +55,7 @@ export function Pair({ name, label, value, limit, change, multiline, optional }:
   })}</div>
 }
 
-export function CampaignCopy({ section, change }: { section: HomeSection; change: (next: HomeSection) => void }) {
+export function CampaignCopy({ section, change }: { section: WrittenSection; change: (next: WrittenSection) => void }) {
   const { i18n } = useLingui()
   if (section.type === 'hero') {
     const h = section.content

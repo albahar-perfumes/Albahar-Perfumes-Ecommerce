@@ -449,6 +449,8 @@ For branch returns and manual refunds, send `If-Match` with the latest order his
 
 Staff with `manage_pages_and_content` can open `/admin/homepage`. The homepage has one shared draft. Check its author before replacing it. Review the title, button, image description and destination in Arabic and English on both screen sizes. Only staff with editing permission can open a preview link. It expires after 15 minutes or the next save. Signing in through a preview keeps guest favourites on the device, including in other open shop tabs. A regular shop sign-in merges them into the shopper's account.
 
+A product row shows chosen products, one category or everything on Sale. A reviews section shows the newest approved reviews that have a comment, with the customer's first name only. Both read the catalogue on every visit, so a deleted product, an ended Sale or a review that loses its approval disappears without another publication. The shop hides either section while it has nothing to show. Reviews and FAQ at the end of the list close the page. All other sections appear above the house collection.
+
 Publish updates both languages together. Discard removes the draft and leaves the published campaign in place. To reverse a publication, restore the previous version as a draft, check its preview and publish again. If the linked product or category has been deleted, choose a new destination before publishing. Keep the original media files. The database holds the uploaded media alongside the campaign, so include it in capacity estimates and backups.
 
 ### Video delivery

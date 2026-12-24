@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { getHomeSections, originalSections, type HomeSection } from '../lib/api/homepage'
+import { getHomeSections, originalSections, type HomeProduct, type HomeViewSection } from '../lib/api/homepage'
 import type { HomeOpening } from '../../../server/lib/homepage'
 import { HomeSectionView } from '../components/HomeSections'
 import { HomeDepartments } from '../components/HomeDepartments'
@@ -16,7 +16,6 @@ import { Seo } from '../components/Seo'
 import { ServicesSection } from '../components/ServicesSection'
 import { WhyChooseUs } from '../components/WhyChooseUs'
 import { InstagramFeed } from '../components/InstagramFeed'
-import { CustomerReviews } from '../components/CustomerReviews'
 import './home.css'
 
 function selectFeatured(featured: Product[]) {
@@ -100,25 +99,24 @@ function Catalogue({ preview }: { preview?: boolean }) {
 }
 
 export function HomeContent({ sections, target, preview, filmControls }: {
-  sections: HomeSection[]; target?: HomeOpening['target']; preview?: boolean
+  sections: HomeViewSection[]; target?: HomeOpening<HomeProduct>['target']; preview?: boolean
   filmControls?: (index: number) => Pick<React.ComponentProps<typeof HomeSectionView>, 'playbackRef' | 'onPlaybackChange'>
 }) {
   const { locale } = useLocale()
-  // Keep the fixed G1 catalogue and services ahead of the closing FAQs. Staff
-  // can move an FAQ above the campaign without changing the order of their sections.
-  const split = sections.findLastIndex(s => s.type !== 'faq') + 1
-  const render = (section: HomeSection, index: number) => <HomeSectionView key={index} section={section}
+  // Keep the fixed G1 catalogue and services ahead of the closing FAQs and reviews.
+  // Staff can move either above the campaign without changing the order of their sections.
+  const split = sections.findLastIndex(s => s.type !== 'faq' && s.type !== 'reviews') + 1
+  const render = (section: HomeViewSection, index: number) => <HomeSectionView key={index} section={section} focusPrefix={`home-${section.type}-${index}:`}
     locale={locale} preview={preview} initialTarget={index === 0 ? target : undefined} {...filmControls?.(index)} />
-  return <div className="home-page" data-opening={sections[0]?.type}>
+  return <div className="home-page" data-opening={sections[0]?.type ?? 'catalogue'}>
     {sections.slice(0, split).map(render)}
     <Catalogue preview={preview} />
     <div className="home-more" inert={preview}>
       <ServicesSection />
       <WhyChooseUs />
       <InstagramFeed />
-      <CustomerReviews />
     </div>
-    {sections.slice(split).map(render)}
+    {sections.slice(split).map((section, index) => render(section, split + index))}
   </div>
 }
 
@@ -127,14 +125,14 @@ export function HomePage() {
   // React replaces this element on the first render. Later visits fetch the current publication.
   const [opening] = useState(() => {
     const snapshot = document.getElementById('published-home')?.textContent
-    return snapshot ? JSON.parse(snapshot) as HomeOpening : undefined
+    return snapshot ? JSON.parse(snapshot) as HomeOpening<HomeProduct> : undefined
   })
-  const [sections, setSections] = useState<HomeSection[] | undefined>(opening?.sections)
+  const [sections, setSections] = useState<HomeViewSection[] | undefined>(opening?.sections)
   useEffect(() => {
     if (sections !== undefined) return
     const ac = new AbortController()
     getHomeSections(ac.signal).catch(() => null).then(data => {
-      if (!ac.signal.aborted) setSections(data?.length ? data : originalSections())
+      if (!ac.signal.aborted) setSections(data ?? originalSections())
     })
     return () => ac.abort()
   }, [sections])

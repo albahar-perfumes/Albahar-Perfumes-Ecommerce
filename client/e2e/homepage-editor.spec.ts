@@ -215,3 +215,56 @@ test('editors can preview a saved draft privately and publish both languages tog
     await shop.close()
   }
 })
+
+test('staff choose row products by keyboard, and reviews at the end of the list close the shop page', async ({ page, baseURL }) => {
+  const title = { ar: 'مختارات', en: 'Picks' }
+  const products = ['Rose', 'Amber'].map((name, i) => ({ id: i + 1, sku: name, slug: name.toLowerCase(), name_en: name, name_ar: name,
+    description_en: '', description_ar: '', price: 10 + i, list_price: i ? 15 : null, images: '[]', volume: '3ml', in_stock: true, has_variants: false }))
+  const review = { id: 1, rating: 4, comment: 'رائحة هادئة', at: '2026-12-01T10:00:00Z', name: { ar: null, en: null }, product: products[0] }
+  const row = { type: 'product-row', hidden: false, content: { title, source: 'chosen', ids: [1, 99, 2], category: null, count: 4 } } satisfies HomeSection
+  const reviews = { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, count: 3 } } satisfies HomeSection
+  const [hero, faq] = originalSections()
+  let saved: HomeSection[] = []
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
+    localStorage.setItem('token', JSON.stringify('fixture-staff'))
+    localStorage.setItem('cookie-consent:v1', 'rejected')
+  })
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    let data: unknown = []
+    if (url.pathname === '/api/products' && url.searchParams.get('limit') === '10000') data = products
+    if (url.pathname === '/api/admin/homepage') data = { revision: 1, draft: null, published: [hero, row, reviews, faq] }
+    if (url.pathname === '/api/admin/homepage/items') {
+      const { rows } = route.request().postDataJSON() as { rows: unknown[] }
+      data = { rows: rows.map(() => ({ products, total: 2 })), reviews: [review], reviewCount: 1 }
+    }
+    if (url.pathname === '/api/admin/homepage/draft') {
+      saved = (route.request().postDataJSON() as { sections: HomeSection[] }).sections
+      data = { revision: 2, draft: saved, published: null }
+    }
+    if (url.pathname === '/api/homepage') data = [hero, { ...row, content: { title, products } }, { ...reviews, content: { title: reviews.content.title, reviews: [review] } }, faq]
+    return route.fulfill({ json: { ok: true, data, total: Array.isArray(data) ? data.length : 0 } })
+  })
+  await page.goto('/admin/homepage?lang=en')
+  await page.getByRole('button', { name: 'Picks' }).click()
+  await expect(page.getByText('Shoppers do not see it.')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove Deleted product' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Remove Amber' })).toBeFocused()
+  await page.getByRole('button', { name: 'Move Amber up' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Move Amber down' })).toBeFocused()
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  expect(saved[1]).toEqual({ ...row, content: { ...row.content, ids: [2, 1] } })
+
+  await page.goto('/?lang=en')
+  await expect(page.getByRole('region', { name: 'Picks' }).getByRole('article')).toHaveCount(2)
+  const opinions = page.getByRole('region', { name: 'Opinions' })
+  await expect(opinions.getByText('Customer', { exact: true })).toBeVisible()
+  await expect(opinions.getByRole('link', { name: 'Rose' })).toHaveAttribute('href', '/products/rose')
+  const headings = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents()
+  expect(headings[0]).toBe('Picks')
+  expect(headings.slice(-2)).toEqual(['Opinions', 'FAQ'])
+})

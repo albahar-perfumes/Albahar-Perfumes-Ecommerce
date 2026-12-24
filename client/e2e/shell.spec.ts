@@ -22,9 +22,10 @@ test.beforeEach(async ({ page, baseURL }) => {
     if (!url.pathname.startsWith('/api/')) return route.continue()
     const fixtures: Record<string, unknown> = {
       '/api/settings': { announcement: { enabled: false } },
+      '/api/homepage': null,
       '/api/categories': [{ id: 17, slug: 'test-oils', name_en: 'Test oils', name_ar: 'زيوت الاختبار' }],
     }
-    return route.fulfill({ json: { ok: true, data: fixtures[url.pathname] ?? [], total: 0 } })
+    return route.fulfill({ json: { ok: true, data: url.pathname in fixtures ? fixtures[url.pathname] : [], total: 0 } })
   })
 })
 

@@ -1,7 +1,8 @@
 import { Router, type ErrorRequestHandler } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { houseHero, originalSections, pageTooLarge, questionLimit, sectionLimit, type HomeSection, type HomepageEditor, type HeroTarget, type HeroDestination } from '../lib/homepage.js'
+import { fillSections, houseHero, originalSections, pageTooLarge, questionLimit, rowLimit, sectionLimit, type HomeSection, type HomepageEditor, type HeroTarget, type HeroDestination } from '../lib/homepage.js'
+import { reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
 import { catalog } from '../lib/pricing.js'
 import { requirePermission } from '../middleware/auth.js'
 import { signHomePreview, validHomePreview } from '../lib/token.js'
@@ -35,12 +36,21 @@ const faq = z.object({
     question: translated(240), answer: z.union([translated(1000), z.literal('returns')]),
   }).strict()).min(1).max(questionLimit),
 }).strict()
+const rowSource = z.object({
+  source: z.enum(['chosen', 'category', 'sale']), category: z.number().int().positive().nullable(),
+  ids: z.array(z.number().int().positive()).max(rowLimit).refine(ids => new Set(ids).size === ids.length),
+  count: z.union([z.literal(4), z.literal(8)]),
+}).strict()
 const hidden = z.boolean()
 const sections = z.array(z.discriminatedUnion('type', [
   z.object({ type: z.literal('hero'), hidden, content: hero }).strict(),
   z.object({ type: z.literal('banner'), hidden, content: z.object({ ...illustrated, destination, cta: translated(40) }).strict() }).strict(),
   z.object({ type: z.literal('text-image'), hidden, content: z.object({ ...illustrated, text: translated(2000) }).strict() }).strict(),
   z.object({ type: z.literal('faq'), hidden, content: faq }).strict(),
+  z.object({ type: z.literal('product-row'), hidden, content: rowSource.extend({ title: translated(100) }) }).strict(),
+  z.object({ type: z.literal('reviews'), hidden, content: z.object({
+    title: translated(100), count: z.union([z.literal(3), z.literal(6)]),
+  }).strict() }).strict(),
 ])).min(1).max(sectionLimit)
 const revision = z.number().int().nonnegative()
 const change = z.object({ revision, sections }).strict()
@@ -82,6 +92,10 @@ function fillPhoneAlt(hero: typeof houseHero) {
   if (hero.mobile && !hero.mobile.alt) hero.mobile.alt = { ar: hero.ar.alt, en: hero.en.alt }
 }
 function complete(section: HomeSection) {
+  if (section.type === 'product-row') {
+    const { source, ids, category } = section.content
+    return source === 'chosen' ? ids.length > 0 : source === 'sale' || category !== null
+  }
   if (section.type !== 'hero') return true
   const h = section.content
   if (h.mobile?.poster && !h.mobile.alt) return false
@@ -96,7 +110,13 @@ function publishedSections(page: Page) {
   return null
 }
 function visible(list: HomeSection[]) { return list.filter(section => !section.hidden) }
-function storefront() { return visible(publishedSections(readPage()) ?? originalSections()) }
+function published() { return visible(publishedSections(readPage()) ?? originalSections()) }
+// Read products, prices and reviews on every request. A sale can end, and a
+// review can lose its approval, long after the page was published.
+function filled(list: HomeSection[]) {
+  return fillSections(list, rowItems, list.some(s => s.type === 'reviews' && !s.hidden) ? reviewItems() : [])
+}
+function storefront() { return filled(published()) }
 
 function shoppingTarget(destination: HeroDestination): HeroTarget | null {
   if (destination.type === 'all') return { path: '/products' }
@@ -177,7 +197,7 @@ function editor(page: Page): HomepageEditor {
 }
 
 export const homepage = Router()
-homepage.get('/homepage/media/:filename', serveMedia(storefront))
+homepage.get('/homepage/media/:filename', serveMedia(published))
 homepage.get('/homepage', (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront() })
 })
@@ -212,7 +232,14 @@ adminHomepage.post('/homepage/preview/read', manage, (req, res) => {
   if (!draft || typeof req.body?.token !== 'string' || req.body.token.length > 128 || !validHomePreview(req.body.token, page.revision)) {
     return void res.status(410).json({ ok: false, error: 'Preview expired' })
   }
-  res.json({ ok: true, data: visible(draft) })
+  res.json({ ok: true, data: filled(draft) })
+})
+adminHomepage.post('/homepage/items', manage, (req, res) => {
+  const parsed = z.object({ rows: z.array(rowSource).max(sectionLimit * 2) }).strict().safeParse(req.body)
+  if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid section' })
+  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: {
+    rows: parsed.data.rows.map(rowItems), reviews: reviewItems(), reviewCount: reviewCount(),
+  } })
 })
 
 for (const action of ['draft', 'publish', 'discard', 'restore']) {

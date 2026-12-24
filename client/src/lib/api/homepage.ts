@@ -1,11 +1,17 @@
-import type { HeroCrop, HomeSection, HomepageEditor } from '../../../../server/lib/homepage'
+import type { HeroCrop, HomeItems, HomeSection, HomeView, HomepageEditor, RowSource } from '../../../../server/lib/homepage'
 import { fetchApi } from './core'
+import type { Product } from '../types'
 
-export type { HeroCrop, HomeHero, HomepageEditor, HeroDestination, HomeSection, Bilingual } from '../../../../server/lib/homepage'
-export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, houseScent, pageTooLarge } from '../../../../server/lib/homepage'
+export type { HeroCrop, HomeHero, HomepageEditor, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
+export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections } from '../../../../server/lib/homepage'
+
+// A Sale row names the size its price belongs to.
+export type HomeProduct = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
+export type HomeViewSection = HomeView<HomeProduct>
+export type HomepageItems = HomeItems<HomeProduct>
 
 export function getHomeSections(signal?: AbortSignal) {
-  return fetchApi<HomeSection[]>('/homepage', undefined, signal)
+  return fetchApi<HomeViewSection[]>('/homepage', undefined, signal)
 }
 
 export function getHomepageEditor(signal: AbortSignal) {
@@ -21,7 +27,11 @@ export function createHomepagePreview(revision: number) {
 }
 
 export function readHomepagePreview(token: string, signal: AbortSignal) {
-  return fetchApi<HomeSection[]>('/admin/homepage/preview/read', { method: 'POST', body: JSON.stringify({ token }) }, signal)
+  return fetchApi<HomeViewSection[]>('/admin/homepage/preview/read', { method: 'POST', body: JSON.stringify({ token }) }, signal)
+}
+
+export function getHomepageItems(rows: RowSource[], signal: AbortSignal) {
+  return fetchApi<HomepageItems>('/admin/homepage/items', { method: 'POST', body: JSON.stringify({ rows }) }, signal)
 }
 
 export function uploadHomepageMedia(file: File) {
