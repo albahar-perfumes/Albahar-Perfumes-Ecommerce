@@ -276,6 +276,182 @@ msgstr "معاينة المسودة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "Shorten the homepage or remove sections before saving."
+msgstr "اختصر محتوى الصفحة الرئيسية أو احذف بعض الأقسام قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Complete the marked field."
+msgstr "أكمل الحقل المحدد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Add or show at least one section."
+msgstr "أضف قسمًا واحدًا على الأقل أو أظهر قسمًا مخفيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Leave the editor?"
+msgstr "مغادرة المحرر؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Leave"
+msgstr "مغادرة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Remove this section?"
+msgstr "حذف هذا القسم؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "This removes both languages from the draft."
+msgstr "سيُحذف القسم باللغتين من المسودة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Replace the shared draft?"
+msgstr "استبدال المسودة المشتركة؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "The published page stays the same."
+msgstr "لن تتغير الصفحة المنشورة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Hero"
+msgstr "الواجهة الرئيسية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Banner"
+msgstr "شريط ترويجي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Text and image"
+msgstr "نص وصورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Back to editor"
+msgstr "العودة إلى المحرر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "View published"
+msgstr "عرض المنشور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Review draft"
+msgstr "مراجعة المسودة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Sections"
+msgstr "الأقسام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Page sections"
+msgstr "أقسام الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Add section"
+msgstr "إضافة قسم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Hidden"
+msgstr "مخفي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Show"
+msgstr "إظهار"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Hide"
+msgstr "إخفاء"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Text"
+msgstr "النصوص"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Preview"
+msgstr "معاينة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Desktop description"
+msgstr "وصف نسخة الكمبيوتر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Question"
+msgstr "السؤال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Remove question"
+msgstr "حذف السؤال"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Uses the store return policy."
+msgstr "تعرض الإجابة سياسة الإرجاع الخاصة بالمتجر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Write an answer"
+msgstr "كتابة إجابة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignCopy.tsx
+msgid "Answer"
+msgstr "الإجابة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Phone image"
+msgstr "صورة الهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Desktop image"
+msgstr "صورة الكمبيوتر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "No image selected"
+msgstr "لم تُحدّد صورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "Uses the desktop image until you choose a phone image."
+msgstr "تظهر صورة الكمبيوتر إلى أن تختار صورة للهاتف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/CampaignMedia.tsx
+msgid "The original phone image is 801 × 1068 px."
+msgstr "أبعاد صورة الهاتف الأصلية ٨٠١ × ١٠٦٨ بكسل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Staff only"
+msgstr "للموظفين فقط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 #: src/pages/admin/AdminLayout.tsx
 msgid "Homepage editor"
 msgstr "واجهة المتجر"

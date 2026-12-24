@@ -3,9 +3,9 @@ import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { getHomeHero, type HomeHero } from '../lib/api/homepage'
+import { getHomeSections, originalSections, type HomeSection } from '../lib/api/homepage'
 import type { HomeOpening } from '../../../server/lib/homepage'
-import { HomeHeroView } from '../components/HomeHeroView'
+import { HomeSectionView } from '../components/HomeSections'
 import { HomeDepartments } from '../components/HomeDepartments'
 import { GiftContext } from '../components/useShopDepartments'
 import { HomeCollection, HomeDiscovery } from '../components/HomeCollection'
@@ -17,7 +17,6 @@ import { ServicesSection } from '../components/ServicesSection'
 import { WhyChooseUs } from '../components/WhyChooseUs'
 import { InstagramFeed } from '../components/InstagramFeed'
 import { CustomerReviews } from '../components/CustomerReviews'
-import { FAQ } from '../components/FAQ'
 import './home.css'
 
 function selectFeatured(featured: Product[]) {
@@ -41,7 +40,7 @@ async function loadOils(wanted: number[], signal: AbortSignal) {
   }))
 }
 
-function Catalogue() {
+function Catalogue({ preview }: { preview?: boolean }) {
   const { i18n } = useLingui()
   const { hash, search } = useLocation()
   const [saved, setSaved] = useLocalStorage<number[]>('home-oils', [])
@@ -85,48 +84,66 @@ function Catalogue() {
 
   return <>
     <HomeDepartments giftUrl={giftUrl} />
-    {(failed || giftFailed) && <div className="home-retry" role="status">
-      <p>{i18n.t('Failed to load products')}</p>
-      <button type="button" className="home-line" onClick={() => {
-        if (giftFailed) retryGift()
-        if (failed) { setFailed(false); setRevision(n => n + 1) }
-      }}>{i18n.t('Retry')}</button>
-    </div>}
-    <HomeCollection products={featured ?? (failed ? [] : undefined)} />
-    <HomeOils groups={oils} saved={saved} setSaved={setSaved} />
-    {gift && <HomeDiscovery gift={gift} perfumes={perfumes} />}
+    <div inert={preview}>
+      {(failed || giftFailed) && <div className="home-retry" role="status">
+        <p>{i18n.t('Failed to load products')}</p>
+        <button type="button" className="home-line" onClick={() => {
+          if (giftFailed) retryGift()
+          if (failed) { setFailed(false); setRevision(n => n + 1) }
+        }}>{i18n.t('Retry')}</button>
+      </div>}
+      <HomeCollection products={featured ?? (failed ? [] : undefined)} />
+      <HomeOils groups={oils} saved={saved} setSaved={setSaved} />
+      {gift && <HomeDiscovery gift={gift} perfumes={perfumes} />}
+    </div>
   </>
+}
+
+export function HomeContent({ sections, target, preview, filmControls }: {
+  sections: HomeSection[]; target?: HomeOpening['target']; preview?: boolean
+  filmControls?: (index: number) => Pick<React.ComponentProps<typeof HomeSectionView>, 'playbackRef' | 'onPlaybackChange'>
+}) {
+  const { locale } = useLocale()
+  // Keep the fixed G1 catalogue and services ahead of the closing FAQs. Staff
+  // can move an FAQ above the campaign without changing the order of their sections.
+  const split = sections.findLastIndex(s => s.type !== 'faq') + 1
+  const render = (section: HomeSection, index: number) => <HomeSectionView key={index} section={section}
+    locale={locale} preview={preview} initialTarget={index === 0 ? target : undefined} {...filmControls?.(index)} />
+  return <div className="home-page" data-opening={sections[0]?.type}>
+    {sections.slice(0, split).map(render)}
+    <Catalogue preview={preview} />
+    <div className="home-more" inert={preview}>
+      <ServicesSection />
+      <WhyChooseUs />
+      <InstagramFeed />
+      <CustomerReviews />
+    </div>
+    {sections.slice(split).map(render)}
+  </div>
 }
 
 export function HomePage() {
   const { i18n } = useLingui()
-  const { locale } = useLocale()
   // React replaces this element on the first render. Later visits fetch the current publication.
   const [opening] = useState(() => {
     const snapshot = document.getElementById('published-home')?.textContent
     return snapshot ? JSON.parse(snapshot) as HomeOpening : undefined
   })
-  const [hero, setHero] = useState<HomeHero | null | undefined>(opening?.hero)
+  const [sections, setSections] = useState<HomeSection[] | undefined>(opening?.sections)
   useEffect(() => {
-    if (hero !== undefined) return
+    if (sections !== undefined) return
     const ac = new AbortController()
-    getHomeHero(ac.signal).catch(() => null).then(data => {
-      if (!ac.signal.aborted) setHero(data?.desk ? data : null)
+    getHomeSections(ac.signal).catch(() => null).then(data => {
+      if (!ac.signal.aborted) setSections(data?.length ? data : originalSections())
     })
     return () => ac.abort()
-  }, [hero])
+  }, [sections])
 
-  return <div className="home-page">
+  const hero = sections?.[0]?.type === 'hero' ? sections[0].content : null
+  return <>
     <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
       image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}${hero?.desk.poster?.url ?? '/g1/horizon.webp'}`} />
-    {hero === undefined ? <div className="home-hero" aria-busy="true" /> : <HomeHeroView hero={hero} locale={locale} initialTarget={opening?.target} />}
-    <Catalogue />
-    <div className="home-more">
-      <ServicesSection />
-      <WhyChooseUs />
-      <InstagramFeed />
-      <CustomerReviews />
-      <FAQ />
-    </div>
-  </div>
+    {sections ? <HomeContent sections={sections} target={opening?.target} /> :
+      <div className="min-h-[100dvh]"><div className="home-hero" aria-busy="true" /></div>}
+  </>
 }

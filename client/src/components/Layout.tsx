@@ -18,7 +18,7 @@ import { i18n } from '@lingui/core'
 export function Layout() {
   useLingui()
   const { locale } = useLocale()
-  const { pathname, state, key } = useLocation()
+  const { pathname, state, key, hash } = useLocation()
   const productPage = useMatch('/products/:slug')
   const retry = state?.retry
   const waitingForReview = useSyncExternalStore(subscribeSubmissions, hasPendingSubmission) && !!retry
@@ -43,7 +43,13 @@ export function Layout() {
       <Helmet>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Helmet>
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[var(--color-primary-button)] focus:text-white">
+      <a href="#main-content" onClick={event => {
+        if (path !== '/admin/homepage' || !new URLSearchParams(hash.slice(1)).has('preview')) return
+        event.preventDefault()
+        const main = document.getElementById('main-content')
+        main?.focus({ preventScroll: true })
+        main?.scrollIntoView({ behavior: 'instant' })
+      }} className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[var(--color-primary-button)] focus:text-white">
         {i18n.t('Skip to content')}
       </a>
       {!admin && path !== '/cart' && path !== '/checkout' && announcement?.enabled && <div className="bg-surface text-center break-words">

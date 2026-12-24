@@ -1,19 +1,19 @@
-import type { HeroCrop, HomeHero, HomepageEditor } from '../../../../server/lib/homepage'
+import type { HeroCrop, HomeSection, HomepageEditor } from '../../../../server/lib/homepage'
 import { fetchApi } from './core'
 
-export type { HeroCrop, HomeHero, HomepageEditor, HeroDestination } from '../../../../server/lib/homepage'
-export { houseHero, houseFilm } from '../../../../server/lib/homepage'
+export type { HeroCrop, HomeHero, HomepageEditor, HeroDestination, HomeSection, Bilingual } from '../../../../server/lib/homepage'
+export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, houseScent, pageTooLarge } from '../../../../server/lib/homepage'
 
-export function getHomeHero(signal?: AbortSignal) {
-  return fetchApi<HomeHero | null>('/homepage', undefined, signal)
+export function getHomeSections(signal?: AbortSignal) {
+  return fetchApi<HomeSection[]>('/homepage', undefined, signal)
 }
 
 export function getHomepageEditor(signal: AbortSignal) {
   return fetchApi<HomepageEditor>('/admin/homepage', undefined, signal)
 }
 
-export function updateHomepage(action: 'draft' | 'publish' | 'restore' | 'discard', revision: number, hero?: HomeHero) {
-  return fetchApi<HomepageEditor>(`/admin/homepage/${action}`, { method: 'POST', body: JSON.stringify({ revision, hero }) })
+export function updateHomepage(action: 'draft' | 'publish' | 'restore' | 'discard', revision: number, sections?: HomeSection[]) {
+  return fetchApi<HomepageEditor>(`/admin/homepage/${action}`, { method: 'POST', body: JSON.stringify({ revision, sections }) })
 }
 
 export function createHomepagePreview(revision: number) {
@@ -21,7 +21,7 @@ export function createHomepagePreview(revision: number) {
 }
 
 export function readHomepagePreview(token: string, signal: AbortSignal) {
-  return fetchApi<HomeHero>('/admin/homepage/preview/read', { method: 'POST', body: JSON.stringify({ token }) }, signal)
+  return fetchApi<HomeSection[]>('/admin/homepage/preview/read', { method: 'POST', body: JSON.stringify({ token }) }, signal)
 }
 
 export function uploadHomepageMedia(file: File) {

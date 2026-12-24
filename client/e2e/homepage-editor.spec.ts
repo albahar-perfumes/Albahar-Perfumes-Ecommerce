@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { houseFilm, type HomeHero, type HomepageEditor } from '../../server/lib/homepage'
+import { houseFilm, originalSections, type HomeSection, type HomepageEditor } from '../../server/lib/homepage'
 
 class Homepage {
   constructor(private page: Page) {}
 
   async setTitle(language: string, text: string) {
-    await this.page.getByRole('button', { name: language, exact: true }).click()
-    await this.page.getByLabel('Title', { exact: true }).fill(text)
+    await this.page.getByLabel(`Title · ${language}`, { exact: true }).fill(text)
   }
 
   async publish() {
@@ -51,6 +50,10 @@ test('a signed-out preview keeps its private destination and the guest list thro
   await page.getByLabel('Password', { exact: true }).fill('synthetic-test')
   await page.getByRole('button', { name: 'Login', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText('Preview unavailable. Ask an editor for a new link.')
+  await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page).toHaveURL(/#preview=private-link$/)
+  await expect(page.getByRole('alert')).toHaveText('Preview unavailable. Ask an editor for a new link.')
   await shop.bringToFront()
   await shop.getByRole('button', { name: 'Menu', exact: true }).click()
   await expect(shop.getByRole('link', { name: 'Admin', exact: true })).toBeVisible()
@@ -61,6 +64,7 @@ test('a signed-out preview keeps its private destination and the guest list thro
 })
 
 test('a failed film keeps the editor retry focused and reports the error outside the preview frame', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
     localStorage.setItem('token', JSON.stringify('fixture-staff'))
@@ -72,13 +76,24 @@ test('a failed film keeps the editor retry focused and reports the error outside
     if (url.origin !== baseURL) return route.abort()
     if (url.pathname === crop.video) return route.fulfill({ status: 404 })
     if (!url.pathname.startsWith('/api/')) return route.continue()
-    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft } : []
+    const [hero] = originalSections(draft)
+    const data = url.pathname === '/api/admin/homepage' ? { revision: 1, draft: [hero, hero, hero, hero] } : []
     return route.fulfill({ json: { ok: true, data, total: 0 } })
   })
   await page.goto('/admin/homepage?lang=en')
-  await page.getByRole('button', { name: 'Play preview' }).press('Enter')
-  await expect(page.getByRole('status').filter({ hasText: 'Video unavailable' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  const controls = page.getByRole('button', { name: /Play preview/ })
+  await expect(controls).toHaveCount(4)
+  const last = controls.last()
+  const { width, height } = (await last.boundingBox())!
+  expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+  await last.press('Enter')
+  await expect(page.frameLocator('iframe').locator('.home-hero').last()).toBeInViewport()
+  const retry = page.getByRole('button', { name: /Retry.*4\. Saffron Musk/ })
+  await expect(retry).toBeFocused()
+  await expect(retry).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('status').filter({ hasText: 'Video unavailable' })).toBeInViewport({ ratio: 1 })
+  await expect(controls).toHaveCount(3)
 })
 
 test('editors can preview a saved draft privately and publish both languages together', async ({ browser, page, context, baseURL }) => {
@@ -105,14 +120,14 @@ test('editors can preview a saved draft privately and publish both languages tog
       return respond(state.draft)
     }
     if (path === '/api/admin/homepage/draft' || path === '/api/admin/homepage/publish') {
-      const { revision, hero } = request.postDataJSON() as { revision: number; hero: HomeHero }
+      const { revision, sections } = request.postDataJSON() as { revision: number; sections: HomeSection[] }
       expect(revision).toBe(state.revision)
       state.revision++
       if (path.endsWith('/draft')) {
-        state.draft = hero
+        state.draft = sections
         state.updated = stamp
       } else {
-        state.published = hero
+        state.published = sections
         state.publishedBy = stamp
         state.draft = null
         state.updated = null
@@ -131,16 +146,27 @@ test('editors can preview a saved draft privately and publish both languages tog
   }, staff)
   await page.goto('/admin/homepage?lang=en')
   const editor = new Homepage(page)
-  await expect(page.frameLocator('iframe').locator('.home-departments a').last()).toHaveAttribute('href', '/products?category_slug=gifts')
   await expect(page.getByRole('button', { name: 'Switch to Arabic' })).toHaveAccessibleName(/العربية/)
   await editor.setTitle('English', 'Oud oils')
   await editor.setTitle('العربية', 'دهن العود')
+  await page.getByRole('button', { name: 'Add section' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'FAQ', exact: true }).click()
+  await editor.setTitle('English', 'About oud')
+  await editor.setTitle('العربية', 'عن العود')
+  for (const [language, question, answer] of [['English', 'Where?', 'Kuwait'], ['العربية', 'أين؟', 'الكويت']]) {
+    await page.getByLabel(`Question · ${language}`, { exact: true }).fill(question)
+    await page.getByLabel(`Answer · ${language}`, { exact: true }).fill(answer)
+  }
+  await page.getByRole('button', { name: 'Move up' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Move up' })).toBeFocused()
+  await page.getByRole('button', { name: 'Oud oils' }).click()
   await page.getByRole('button', { name: 'Switch to Arabic' }).click()
-  const description = page.getByLabel('وصف الصورة', { exact: true })
+  await page.getByRole('button', { name: 'صور', exact: true }).click()
+  const description = page.getByLabel('وصف الصورة · العربية', { exact: true })
   await description.fill('')
-  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('button', { name: 'النصوص', exact: true }).click()
   await page.getByRole('button', { name: 'نشر', exact: true }).click()
-  await expect(page.getByText('أكمل العنوان ونص الزر ووصف الصورة باللغتين.')).toBeVisible()
+  await expect(page.getByText('أكمل الحقل المحدد.')).toBeVisible()
   await expect(description).toBeFocused()
   await expect(description).toHaveAttribute('lang', 'ar')
   await description.fill('زجاجة دهن عود')
@@ -148,16 +174,24 @@ test('editors can preview a saved draft privately and publish both languages tog
   await page.getByRole('button', { name: 'Save draft' }).click()
   await expect(page.getByText('Draft saved.')).toBeVisible()
   await page.reload()
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Oud oils')
+  await expect(page.getByLabel('Title · English', { exact: true })).toHaveValue('Oud oils')
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(page.frameLocator('iframe').locator('.home-departments a').last()).toHaveAttribute('href', '/products?category_slug=gifts')
   await page.getByRole('button', { name: 'Create preview link' }).click()
   const opened = context.waitForEvent('page')
   await page.getByRole('link', { name: 'Open preview' }).click()
   const preview = await opened
   await expect(preview.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible({ timeout: 20000 })
+  await preview.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  await expect(preview.getByRole('main')).toBeFocused()
+  await expect(preview).toHaveURL(/#preview=/)
+  await preview.getByRole('button', { name: 'Where?' }).click()
+  await expect(preview.getByRole('region', { name: 'Where?' })).toHaveText('Kuwait')
   await expect(preview.getByRole('link', { name: 'Gifts' })).toHaveAttribute('href', '/products?category_slug=gifts')
   expect(unexpected).toEqual([])
   expect(await preview.evaluate(() => localStorage.getItem('wishlist'))).toBe('[17]')
   await preview.close()
+  await page.getByRole('button', { name: 'Back to editor' }).click()
 
   const shop = await browser.newPage({ baseURL })
   await shop.route('**/*', route => {
@@ -175,6 +209,7 @@ test('editors can preview a saved draft privately and publish both languages tog
     await expect(shop.getByRole('heading', { name: 'Oud oils', level: 1 })).toBeVisible()
     await shop.getByRole('banner').getByRole('button', { name: 'Switch to Arabic' }).click()
     await expect(shop.getByRole('heading', { name: 'دهن العود', level: 1 })).toBeVisible()
+    await expect(shop.getByRole('button', { name: 'أين؟' })).toBeVisible()
     expect(unexpected).toEqual([])
   } finally {
     await shop.close()

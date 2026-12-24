@@ -1,7 +1,7 @@
-import { Router } from 'express'
+import { Router, type ErrorRequestHandler } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { houseHero, type HomeHero, type HomepageEditor, type HeroTarget } from '../lib/homepage.js'
+import { houseHero, originalSections, pageTooLarge, questionLimit, sectionLimit, type HomeSection, type HomepageEditor, type HeroTarget, type HeroDestination } from '../lib/homepage.js'
 import { catalog } from '../lib/pricing.js'
 import { requirePermission } from '../middleware/auth.js'
 import { signHomePreview, validHomePreview } from '../lib/token.js'
@@ -14,6 +14,10 @@ const photo = z.object({
   width: z.number().int().positive(), height: z.number().int().positive(),
 }).strict()
 const video = z.string().regex(/^\/(?:g1\/saffron(?:-phone)?|api\/homepage\/media\/[a-f0-9-]{36})\.mp4$/)
+function translated(limit: number) {
+  const value = z.string().max(limit).regex(/[^\s\p{Cf}]/u)
+  return z.object({ ar: value, en: value }).strict()
+}
 const crop = z.object({ poster: photo.nullable(), video: video.nullable(), x: percent, y: percent }).strict()
 const destination = z.union([
   z.object({ type: z.literal('house') }).strict(), z.object({ type: z.literal('all') }).strict(),
@@ -21,13 +25,28 @@ const destination = z.union([
 ])
 const hero = z.object({
   kind: z.enum(['still', 'video']), ar: caption, en: caption, destination,
-  desk: crop, mobile: crop.nullable(), shade: z.number().int().min(66).max(96),
+  desk: crop, mobile: crop.extend({ alt: translated(160).optional() }).nullable(), shade: z.number().int().min(66).max(96),
+  text: translated(100).nullable().optional(),
 }).strict()
+const image = photo.extend({ alt: translated(160) })
+const illustrated = { title: translated(100), desk: image, mobile: image.nullable() }
+const faq = z.object({
+  title: translated(100), items: z.array(z.object({
+    question: translated(240), answer: z.union([translated(1000), z.literal('returns')]),
+  }).strict()).min(1).max(questionLimit),
+}).strict()
+const hidden = z.boolean()
+const sections = z.array(z.discriminatedUnion('type', [
+  z.object({ type: z.literal('hero'), hidden, content: hero }).strict(),
+  z.object({ type: z.literal('banner'), hidden, content: z.object({ ...illustrated, destination, cta: translated(40) }).strict() }).strict(),
+  z.object({ type: z.literal('text-image'), hidden, content: z.object({ ...illustrated, text: translated(2000) }).strict() }).strict(),
+  z.object({ type: z.literal('faq'), hidden, content: faq }).strict(),
+])).min(1).max(sectionLimit)
 const revision = z.number().int().nonnegative()
-const change = z.object({ revision, hero }).strict()
+const change = z.object({ revision, sections }).strict()
 const command = z.object({ revision }).strict()
-const sections = z.tuple([z.object({ type: z.literal('hero'), content: hero })])
-const serialize = (content: HomeHero) => JSON.stringify([{ type: 'hero', content }])
+const withoutSections = command.transform(({ revision }) => ({ revision, sections: null }))
+const legacy = z.tuple([z.object({ type: z.literal('hero'), content: hero }).strict()])
 
 type Page = {
   revision: number
@@ -38,24 +57,48 @@ type Page = {
 function readPage() {
   return getDb().prepare("SELECT * FROM pages WHERE slug = 'home'").get() as Page
 }
-function readHero(json: string | null): HomeHero | null {
+function readSections(json: string | null): HomeSection[] | null {
   if (!json) return null
-  try { return sections.safeParse(JSON.parse(json)).data?.[0].content ?? null }
+  try {
+    const value: unknown = JSON.parse(json)
+    const parsed = sections.safeParse(value)
+    if (parsed.success) {
+      for (const section of parsed.data) {
+        if (section.type === 'hero') fillPhoneAlt(section.content)
+      }
+      return parsed.data
+    }
+    const old = legacy.safeParse(value)
+    if (!old.success) return null
+    const campaign = old.data[0].content
+    fillPhoneAlt(campaign)
+    return originalSections(campaign)
+  }
   catch { return null }
 }
-function complete(h: HomeHero) {
-  if (h.kind === 'video' ? !h.desk.video : h.desk.video || h.mobile?.video) return false
-  return (!h.mobile || !!h.mobile.poster === !!h.desk.poster) && [h.ar, h.en].every(c => Object.values(c).every(s => s.trim()))
+// Earlier campaigns had one description for both files. Preserve that text on
+// the independent phone crop before an editor changes the desktop image.
+function fillPhoneAlt(hero: typeof houseHero) {
+  if (hero.mobile && !hero.mobile.alt) hero.mobile.alt = { ar: hero.ar.alt, en: hero.en.alt }
 }
-function publishedHero(page: Page) {
+function complete(section: HomeSection) {
+  if (section.type !== 'hero') return true
+  const h = section.content
+  if (h.mobile?.poster && !h.mobile.alt) return false
+  if (h.kind === 'video' ? !h.desk.video : h.desk.video || h.mobile?.video) return false
+  return [h.ar, h.en].every(c => Object.values(c).every(s => /[^\s\p{Cf}]/u.test(s)))
+}
+function publishedSections(page: Page) {
   for (const encoded of [page.published, page.previous]) {
-    const h = readHero(encoded)
-    if (h && complete(h) && validMedia(h)) return h
+    const list = readSections(encoded)
+    if (list?.every(s => complete(s) && validMedia(s))) return list
   }
   return null
 }
+function visible(list: HomeSection[]) { return list.filter(section => !section.hidden) }
+function storefront() { return visible(publishedSections(readPage()) ?? originalSections()) }
 
-function shoppingTarget({ destination }: HomeHero): HeroTarget | null {
+function shoppingTarget(destination: HeroDestination): HeroTarget | null {
   if (destination.type === 'all') return { path: '/products' }
   if (destination.type === 'category') {
     const slug = getDb().prepare('SELECT slug FROM categories WHERE id=?').pluck().get(destination.id)
@@ -77,42 +120,45 @@ function text(value: string) {
 
 // Resolve these on each home request. Prerendered HTML can outlive a publication.
 export function homepageWithPoster(html: string) {
-  const current = publishedHero(readPage()) ?? houseHero
-  const target = shoppingTarget(current)
+  const sections = storefront()
+  const current = sections[0]?.type === 'hero' ? sections[0].content : null
+  const target = current ? shoppingTarget(current.destination) : undefined
+  const snapshot = JSON.stringify({ sections, target }).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
+  const script = `<script id="published-home" type="application/json">${snapshot}</script>`
+  if (!current) return html.replace('<div id="root"></div>', () => `<div id="root">${script}</div>`)
   // Uploaded paths have already passed the local WebP URL schema above.
   const { desk, shade } = current
   const mobile = current.mobile ?? desk
   const phone = mobile.poster?.url ?? '/g1/portrait.webp'
   const desktop = desk.poster?.url ?? '/g1/horizon.webp'
   const headings = (['ar', 'en'] as const).map(lang => {
-    const edited = desk.poster || current[lang].title !== houseHero[lang].title
-    return `<h1 class="home-headline" lang="${lang}"${edited ? ' data-edited="true"' : ''}>${text(current[lang].title)}</h1>`
+    const edited = current[lang].title !== houseHero[lang].title
+    return `<h1 class="home-headline" lang="${lang}"${edited || desk.poster ? ' data-edited="true"' : ''}${edited || mobile.poster ? ' data-phone-edited="true"' : ''}>${text(current[lang].title)}</h1>`
   }).join('')
-  // Keep staff copy out of HTML markup, including closing tags and replacement patterns.
-  const snapshot = JSON.stringify({ hero: current, target }).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
   const preloads = `<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="${phone}">
     <link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="${desktop}">`
   return html.replace('<!--published-poster-->', preloads).replace('<div id="root"></div>', () => `<div id="root">
     <main class="home-page">
-    <section class="home-hero home-opening" data-house="${!desk.poster}"
+    <section class="home-hero home-opening" data-house="${!desk.poster}" data-phone-house="${!mobile.poster}"
       style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100};--home-tint:${(shade - 66) / 100}">
       <div class="home-scene" aria-hidden="true"><picture>
         <source media="(max-width: 660px)" srcset="${phone}">
-        <img src="${desktop}" alt="" width="4400" height="1000" fetchpriority="high">
+        <img src="${desktop}" alt="" width="${desk.poster?.width ?? 4400}" height="${desk.poster?.height ?? 1000}" fetchpriority="high">
       </picture></div>
       <div class="home-caption">
         ${headings}
-        <div class="home-action"><a id="opening-link" class="home-primary" href="${target?.path ?? '/products'}">
+        <div class="home-action">${target?.product ? '<div class="home-offer" aria-hidden="true"></div>' : ''}<a id="opening-link" class="home-primary" href="${target?.path ?? '/products'}">
           <span lang="ar">${text(target ? current.ar.cta : 'تصفح المنتجات')}</span><span lang="en">${text(target ? current.en.cta : 'Browse products')}</span>
+          <svg class="home-arrow" width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
         </a></div>
       </div>
     </section>
     </main>
-    <script id="published-home" type="application/json">${snapshot}</script>
+    ${script}
   </div>`)
 }
 
-function validDestination({ destination: d }: HomeHero) {
+function validDestination(d: HeroDestination) {
   if (d.type === 'product') return !!getDb().prepare('SELECT 1 FROM products WHERE id=?').get(d.id)
   if (d.type === 'category') return !!getDb().prepare('SELECT 1 FROM categories WHERE id=?').get(d.id)
   return true
@@ -124,23 +170,28 @@ function stamp(id: number | null, at: string | null) {
 }
 function editor(page: Page): HomepageEditor {
   return {
-    revision: page.revision, draft: readHero(page.draft), published: publishedHero(page),
+    revision: page.revision, draft: readSections(page.draft), published: publishedSections(page),
     updated: stamp(page.updated_by, page.updated_at), publishedBy: stamp(page.published_by, page.published_at),
-    canRestore: !!readHero(page.previous),
+    canRestore: !!readSections(page.previous),
   }
 }
 
 export const homepage = Router()
-homepage.get('/homepage/media/:filename', serveMedia(() => publishedHero(readPage())))
+homepage.get('/homepage/media/:filename', serveMedia(storefront))
 homepage.get('/homepage', (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ ok: true, data: publishedHero(readPage()) })
+  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront() })
 })
 
 export const adminHomepage = Router()
+const tooLarge = { ok: false, error: 'Shorten the homepage or remove sections before saving.' }
+export const homepageBodyError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error?.type !== 'entity.too.large') return next(error)
+  res.status(413).json(tooLarge)
+}
 const manage = requirePermission('manage_pages_and_content')
 adminHomepage.post('/homepage/upload', manage, receiveMedia(() => {
   const page = readPage()
-  return [page.draft, page.published, page.previous].flatMap(s => mediaUrls(readHero(s)))
+  return [page.draft, page.published, page.previous].flatMap(s => mediaUrls(readSections(s) ?? []))
 }))
 adminHomepage.get('/homepage', manage, (_req, res) => {
   res.set('Cache-Control', 'private, no-store').json({ ok: true, data: editor(readPage()) })
@@ -149,25 +200,26 @@ adminHomepage.post('/homepage/preview', manage, (req, res) => {
   const parsed = command.safeParse(req.body)
   const page = readPage()
   res.set('Cache-Control', 'private, no-store')
-  if (!parsed.success || parsed.data.revision !== page.revision || !readHero(page.draft)) {
+  if (!parsed.success || parsed.data.revision !== page.revision || !readSections(page.draft)) {
     return void res.status(409).json({ ok: false, error: 'Save this draft before previewing it' })
   }
   res.json({ ok: true, data: { token: signHomePreview(page.revision) } })
 })
 adminHomepage.post('/homepage/preview/read', manage, (req, res) => {
   const page = readPage()
-  const draft = readHero(page.draft)
+  const draft = readSections(page.draft)
   res.set('Cache-Control', 'private, no-store')
   if (!draft || typeof req.body?.token !== 'string' || req.body.token.length > 128 || !validHomePreview(req.body.token, page.revision)) {
     return void res.status(410).json({ ok: false, error: 'Preview expired' })
   }
-  res.json({ ok: true, data: draft })
+  res.json({ ok: true, data: visible(draft) })
 })
 
 for (const action of ['draft', 'publish', 'discard', 'restore']) {
   adminHomepage.post(`/homepage/${action}`, manage, (req, res) => {
-    const parsed = action === 'restore' || action === 'discard' ? command.safeParse(req.body) : change.safeParse(req.body)
-    if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid hero' })
+    const parsed = action === 'restore' || action === 'discard' ? withoutSections.safeParse(req.body) : change.safeParse(req.body)
+    if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid section' })
+    if (parsed.data.sections && pageTooLarge(parsed.data.sections)) return void res.status(413).json(tooLarge)
     const db = getDb()
     const data = db.transaction(() => {
       const page = readPage()
@@ -178,23 +230,24 @@ for (const action of ['draft', 'publish', 'discard', 'restore']) {
         db.prepare(`UPDATE pages SET draft=NULL, updated_by=NULL, updated_at=NULL, revision=revision+1 WHERE slug='home'`).run()
         return editor(readPage())
       }
-      const next = 'hero' in parsed.data ? hero.parse(parsed.data.hero) : readHero(page.previous)
+      const next = parsed.data.sections ?? readSections(page.previous)
       if (!next) return null
-      if (!validMedia(next) || (action !== 'restore' && !validDestination(next)) || (action === 'publish' && !complete(next))) return 'invalid'
-      const content = serialize(next)
+      if (!visible(next).length || !next.every(s => validMedia(s) && complete(s) &&
+        (action === 'restore' || !('destination' in s.content) || validDestination(s.content.destination)))) return 'invalid'
+      const content = JSON.stringify(next)
       if (action !== 'publish') {
         db.prepare(`UPDATE pages SET draft=?, updated_by=?, updated_at=?, revision=revision+1 WHERE slug='home'`)
           .run(content, staff, now)
       } else {
-        const previous = publishedHero(page) ?? houseHero
+        const previous = publishedSections(page) ?? originalSections()
         db.prepare(`UPDATE pages SET published=?, published_by=?, published_at=?, previous=?, revision=revision+1,
-          draft=NULL, updated_by=NULL, updated_at=NULL WHERE slug='home'`).run(content, staff, now, serialize(previous))
+          draft=NULL, updated_by=NULL, updated_at=NULL WHERE slug='home'`).run(content, staff, now, JSON.stringify(previous))
         db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
           VALUES (?, 'publish_homepage', 'page', 1, ?)`).run(staff, JSON.stringify({ revision: page.revision + 1 }))
       }
       return editor(readPage())
     }).immediate()
-    if (data === 'invalid') return void res.status(422).json({ ok: false, error: 'Invalid hero' })
+    if (data === 'invalid') return void res.status(422).json({ ok: false, error: 'Invalid section' })
     if (!data) return void res.status(409).json({ ok: false, error: 'Homepage has changed' })
     res.set('Cache-Control', 'private, no-store').json({ ok: true, data })
   })

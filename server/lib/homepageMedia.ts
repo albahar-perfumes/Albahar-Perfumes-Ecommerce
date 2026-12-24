@@ -8,7 +8,7 @@ import type { RequestHandler } from 'express'
 import multer from 'multer'
 import sharp from 'sharp'
 import { getDb } from '../db/index.js'
-import { houseFilm, type HeroCrop, type HomeHero } from './homepage.js'
+import { houseFilm, type HeroCrop, type HomeSection } from './homepage.js'
 
 const prefix = '/api/homepage/media/'
 const imageFormats = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -17,20 +17,28 @@ const megabyte = 1024 * 1024
 const multipart = multer({ limits: { files: 1, fields: 0, fileSize: 40 * megabyte + 1 } }).single('file')
 const execute = promisify(execFile)
 
-export function mediaUrls(hero: HomeHero | null) {
-  return [hero?.desk, hero?.mobile].flatMap(crop => [crop?.poster?.url, crop?.video])
-    .filter((url): url is string => !!url && url.startsWith(prefix))
+export function mediaUrls(sections: HomeSection[]) {
+  return sections.flatMap(section => {
+    if (section.type === 'faq') return []
+    return [section.content.desk, section.content.mobile].flatMap(crop => {
+      if (!crop) return []
+      return 'poster' in crop ? [crop.poster?.url, crop.video] : [crop.url]
+    })
+  }).filter((url): url is string => !!url && url.startsWith(prefix))
 }
 
-export function validMedia(hero: HomeHero) {
+export function validMedia(section: HomeSection) {
+  if (section.type === 'faq') return true
   const db = getDb()
   for (const slot of ['desk', 'mobile'] as const) {
-    const crop = hero[slot]
-    if (crop?.poster) {
-      const { url, width, height } = crop.poster
+    const crop = section.content[slot]
+    if (!crop) continue
+    const poster = 'poster' in crop ? crop.poster : crop
+    if (poster) {
+      const { url, width, height } = poster
       if (!db.prepare('SELECT 1 FROM homepage_media WHERE url=? AND width=? AND height=?').get(url, width, height)) return false
     }
-    if (crop?.video) {
+    if ('video' in crop && crop.video) {
       if (crop.video === houseFilm[slot]?.video) {
         if (crop.poster) return false
       } else if (!crop.poster || !db.prepare('SELECT 1 FROM homepage_media WHERE url=?').get(crop.video)) return false
@@ -121,7 +129,7 @@ export function receiveMedia(protectedUrls: () => string[]): RequestHandler {
   }
 }
 
-export function serveMedia(published: () => HomeHero | null): RequestHandler {
+export function serveMedia(published: () => HomeSection[]): RequestHandler {
   return (req, res) => {
     const url = `${prefix}${req.params.filename}`
     res.set('Cache-Control', 'private, no-store').set('X-Content-Type-Options', 'nosniff')
