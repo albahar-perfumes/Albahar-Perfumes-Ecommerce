@@ -30,6 +30,18 @@ function link(document: number, product: number) {
   return getDb().prepare(`INSERT OR IGNORE INTO product_document_links (product_id, document_id, position)
     SELECT ?, ?, coalesce(max(position), -1) + 1 FROM product_document_links WHERE product_id = ?`).run(product, document, product).changes
 }
+// In WAL mode the default setting can lose the last commits in a power cut. A lost
+// replacement would point at the file it had just removed, so sync before returning.
+function durably<T>(write: () => T) {
+  const db = getDb()
+  const previous = db.pragma('synchronous', { simple: true })
+  db.pragma('synchronous = FULL')
+  try {
+    return db.transaction(write).immediate()
+  } finally {
+    db.pragma(`synchronous = ${previous}`)
+  }
+}
 function library(): DocumentLibrary {
   const db = getDb()
   const documents = db.prepare('SELECT id, public_id, title_ar, title_en, size, published FROM product_documents ORDER BY id DESC')
@@ -67,25 +79,25 @@ adminDocuments.post('/documents', manage, receivePdf((req, pdf) => {
   const { title_ar, title_en, product_id } = parsed.data
   if (product_id && !known('products', [product_id])) return { status: 404, error: 'Product not found' }
   const db = getDb()
-  return db.transaction(() => {
+  return durably(() => {
     const actor = req.user!.id
     const id = Number(db.prepare(`INSERT INTO product_documents (public_id, title_ar, title_en, file_key, size, created_by)
       VALUES (?, ?, ?, ?, ?, ?)`).run(randomUUID(), title_ar, title_en, pdf.key, pdf.size, actor).lastInsertRowid)
     if (product_id) link(id, product_id)
     auditDocuments(actor, 'product_document', id, 'create', { title_ar, title_en, size: pdf.size, product_id })
     return { data: { ...library(), id } }
-  }).immediate()
+  })
 }))
 
 adminDocuments.put('/documents/:id/file', manage, receivePdf((req, pdf) => {
   const db = getDb()
-  return db.transaction(() => {
+  return durably(() => {
     const row = findDocument(req.params.id)
     if (!row) return { status: 404, error: 'Document not found' }
     db.prepare("UPDATE product_documents SET file_key = ?, size = ?, updated_at = datetime('now') WHERE id = ?").run(pdf.key, pdf.size, row.id)
     auditDocuments(req.user!.id, 'product_document', row.id, 'replace_file', { from_size: row.size, to_size: pdf.size })
     return { data: { ...library(), id: row.id }, replaced: row.file_key }
-  }).immediate()
+  })
 }))
 
 adminDocuments.patch('/documents/:id', manage, (req, res) => {
@@ -93,7 +105,7 @@ adminDocuments.patch('/documents/:id', manage, (req, res) => {
   if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid document' })
   const { add = [], remove = [], published, ...titles } = parsed.data
   const db = getDb()
-  const error = db.transaction(() => {
+  const error = durably(() => {
     const row = findDocument(req.params.id)
     if (!row) return { status: 404, message: 'Document not found' }
     if (!known('products', add)) return { status: 409, message: 'Product not found' }
@@ -111,21 +123,21 @@ adminDocuments.patch('/documents/:id', manage, (req, res) => {
     const removed = remove.filter(product => unlink.run(product, row.id).changes)
     const added = add.filter(product => link(row.id, product))
     if (added.length || removed.length) auditDocuments(actor, 'product_document', row.id, 'change_products', { added, removed })
-  }).immediate()
+  })
   if (error) return void res.status(error.status).json({ ok: false, error: error.message })
   reply(res)
 })
 
 adminDocuments.delete('/documents/:id', manage, async (req, res) => {
   const db = getDb()
-  const removed = db.transaction(() => {
+  const removed = durably(() => {
     const row = findDocument(req.params.id)
     if (!row) return
     const products = db.prepare('SELECT product_id FROM product_document_links WHERE document_id = ?').pluck().all(row.id)
     db.prepare('DELETE FROM product_documents WHERE id = ?').run(row.id)
     auditDocuments(req.user!.id, 'product_document', row.id, 'delete', { title_ar: row.title_ar, title_en: row.title_en, products })
     return row
-  }).immediate()
+  })
   if (!removed) return void res.status(404).json({ ok: false, error: 'Document not found' })
   await removePdf(removed.file_key)
   reply(res)
@@ -138,14 +150,14 @@ adminDocuments.put('/products/:id/documents', manage, (req, res) => {
   const { from, to } = parsed.data
   const product = Number(req.params.id)
   const db = getDb()
-  const saved = db.transaction(() => {
+  const saved = durably(() => {
     if (!known('products', [product]) || !known('product_documents', to)) return false
     if (JSON.stringify(linkedDocuments(product)) !== JSON.stringify(from)) return false
     db.prepare('DELETE FROM product_document_links WHERE product_id = ?').run(product)
     for (const id of to) link(id, product)
     if (JSON.stringify(from) !== JSON.stringify(to)) auditDocuments(req.user!.id, 'product', product, 'change', { from, to })
     return true
-  }).immediate()
+  })
   if (!saved) return void res.status(409).json({ ok: false, error: 'Documents changed' })
   reply(res)
 })

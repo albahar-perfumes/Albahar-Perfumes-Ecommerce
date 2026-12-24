@@ -75,7 +75,7 @@
 .g1-information summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 18px; min-height: 62px; padding-block: 12px; font-weight: 560; font-size: 1.0625rem; }
 .g1-information summary::-webkit-details-marker, .g1-information details[open] .g1-icon-plus, .g1-information details:not([open]) .g1-icon-minus { display: none; }
 .g1-information p { color: var(--shop-muted); max-width: 68ch; white-space: pre-line; line-height: 1.85; padding-bottom: 24px; }
-.g1-documents { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 2.4fr); gap: 6%; margin-top: 40px; }
+.g1-documents { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.4fr); gap: 6%; margin-top: 40px; }
 .g1-documents h2 { overflow-wrap: break-word; }
 .g1-documents li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 40px; padding-block: 18px; }
 .g1-documents li + li { border-top: 1px solid var(--shop-line); }

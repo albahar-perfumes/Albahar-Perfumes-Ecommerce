@@ -15,6 +15,13 @@ export type StoredPdf = { key: string; size: number }
 
 class NotPdf extends Error {}
 
+// Makes the new file name survive a power cut. Windows cannot sync a directory.
+async function syncDirectory() {
+  if (process.platform === 'win32') return
+  const directory = await open(documentsDir)
+  await directory.sync().finally(() => directory.close())
+}
+
 async function storePdf(stream: Readable): Promise<StoredPdf> {
   const key = `${randomUUID()}.pdf`
   const partial = join(documentsDir, `${key}.part`)
@@ -26,9 +33,10 @@ async function storePdf(stream: Readable): Promise<StoredPdf> {
     const { buffer } = await file.read(Buffer.alloc(5), 0, 5, 0).finally(() => file.close())
     if (buffer.toString('latin1') !== '%PDF-') throw new NotPdf()
     await rename(partial, join(documentsDir, key))
+    await syncDirectory()
     return { key, size: output.bytesWritten }
   } catch (error) {
-    await rm(partial, { force: true })
+    await Promise.all([partial, join(documentsDir, key)].map(path => rm(path, { force: true })))
     throw error
   }
 }

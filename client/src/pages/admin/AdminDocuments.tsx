@@ -106,7 +106,9 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
   const { library, busy, run, send, say, upload } = documents
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
-  const { add = [], remove = [] } = draft
+  const { remove = [] } = draft
+  // Someone else can delete a product after it was added here.
+  const add = draft.add?.filter(id => library?.products.some(p => p.id === id)) ?? []
   const titles = { title_ar: draft.title_ar ?? d.title_ar, title_en: draft.title_en ?? d.title_en }
   const chosen = library?.products.filter(p => add.includes(p.id) || (linked.includes(p) && !remove.includes(p.id))) ?? []
   const term = query.trim().toLowerCase()
@@ -160,7 +162,7 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
     <form className="space-y-5" onSubmit={async e => {
       e.preventDefault()
       if (!dirty) return say({ text: i18n.t('No unsaved changes') })
-      if (await run(() => changeDocument(d.id, draft), i18n.t('Document saved.'))) setDraft({})
+      if (await run(() => changeDocument(d.id, { ...draft, add }), i18n.t('Document saved.'))) setDraft({})
     }}>
       <TitleFields value={titles} onChange={next => setDraft({ ...draft, ...next })} />
       <div>
