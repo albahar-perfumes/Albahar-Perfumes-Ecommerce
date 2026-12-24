@@ -57,10 +57,10 @@
 .home-reviews blockquote {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden;
   font: 500 clamp(20px, 1.6vw, 28px)/1.65 var(--g1-display, var(--font-display));
-  text-align: left; text-wrap: pretty;
+  /* Short reviews line up with the page's column. Long ones read from their own side, which also keeps the ellipsis visible. */
+  align-self: start; max-width: 100%;
+  text-align: start; text-wrap: pretty;
 }
-/* A review keeps its own reading direction but lines up with the page's column. */
-.home-reviews:dir(rtl) blockquote { text-align: right; }
 .home-review-by { display: grid; gap: 8px; margin-top: auto; font-size: 15px; }
 .home-review-by bdi { font-weight: 650; }
 .home-review-by time { margin-inline-start: 6px; color: var(--color-ink-muted); font-size: 14px; }
