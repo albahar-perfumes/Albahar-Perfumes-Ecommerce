@@ -553,7 +553,7 @@ Keep provider tests separate from local staging. Use a disposable database and a
 * For Armada, use a separate Test mode account, branch and callback URL. Verify `test_mode: true` and compare the simulated delivery code and status with the signed lookup. Confirm the order advances once per change. The offline checks in `server/src/tests/delivery-webhook.test.ts` cover conflicting reports, unavailable reads, repeated IDs and low balances.
 * Use a test Resend key and inbox for password reset. Use a separate Kapso sender and test recipient for order and delivery notifications. Verify receipt and check that a repeated callback sends no duplicate.
 * For recovery, create a SQLite `.backup` of a synthetic database. Use `rclone copyto` with a dedicated test bucket and unique object name. Download to a new file, compare checksums, run `PRAGMA integrity_check` and compare order and stock counts. The scheduled backup script targets production.
-* On a physical iPhone, open the HTTPS test site in Safari. Check both languages, saved theme, keyboard and address entry, product navigation, payment return and Back. Record the iOS version and result separately from WebKit CI.
+* On a physical iPhone, open the HTTPS test site in Safari. Check both languages, saved theme, keyboard and address entry, product navigation, payment return and Back. Then follow **Install app** in the admin. Check the home screen icon, login, logout and the offline page. Record the iOS version and result separately from WebKit CI.
 
 ---
 

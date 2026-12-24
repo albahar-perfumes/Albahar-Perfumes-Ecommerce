@@ -173,6 +173,11 @@ const adminLimiter = rateLimit({
   legacyHeaders: false,
 })
 app.use('/api/admin/', adminLimiter)
+// Shared branch phones must not keep staff or customer data on disk after logout.
+app.use(['/api/admin', '/api/auth'], (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store')
+  next()
+})
 
 try {
   initializeDb()
@@ -326,6 +331,10 @@ if (isProduction) {
 
   // Missing campaign media must not return the HTML application shell.
   app.use('/g1', express.static(join(clientDist, 'g1')), (_req, res) => res.sendStatus(404))
+
+  // The catch-all route below would answer these with the HTML application shell.
+  app.use('/admin-app', express.static(join(clientDist, 'admin-app'), { redirect: false }), (_req, res) => res.sendStatus(404))
+  app.get('/admin-sw.js', express.static(clientDist), (_req, res) => res.sendStatus(404))
 
   const manifestPath = join(prerenderDir, 'manifest.json')
   const prerenderRoutes: Set<string> = new Set()

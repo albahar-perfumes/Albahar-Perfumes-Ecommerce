@@ -28,6 +28,15 @@
           font.href = '/g1/fonts/' + (locale === 'ar' ? 'aref-ruqaa-arabic-700-normal.woff2' : 'playfair-display-latin-wght-normal.woff2')
           document.head.appendChild(font)
         }
+        // Only the admin can be installed, so the shop never links these files.
+        if (/^\/admin(\/|$)/i.test(location.pathname)) {
+          [['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'apple-touch-icon.png']].forEach(function(file) {
+            var link = document.createElement('link')
+            link.rel = file[0]
+            link.href = '/admin-app/' + file[1]
+            document.head.appendChild(link)
+          })
+        }
         if (history.scrollRestoration) history.scrollRestoration = 'manual'
       })()
     </script>

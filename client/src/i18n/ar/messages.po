@@ -3206,6 +3206,86 @@ msgid "Dashboard"
 msgstr "لوحة التحكم"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "You are offline. The information on this page may be out of date."
+msgstr "لا يوجد اتصال بالإنترنت. قد تكون المعلومات في هذه الصفحة قديمة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "A new version of the admin is ready."
+msgstr "يتوفر إصدار جديد من لوحة الإدارة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "You are back online. Refresh to see current information."
+msgstr "عاد الاتصال بالإنترنت. حدّث الصفحة لعرض المعلومات الحالية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "Refresh"
+msgstr "تحديث"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "iPhone or iPad"
+msgstr "iPhone أو iPad"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Open the admin in Safari."
+msgstr "افتح لوحة الإدارة في سفاري."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Tap Share. If you do not see it, tap the three dots next to the address first."
+msgstr "اضغط على «مشاركة». إذا لم تظهر، فاضغط أولاً على النقاط الثلاث بجانب العنوان."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Scroll down and tap Add to Home Screen."
+msgstr "مرّر لأسفل واضغط على «إضافة إلى الشاشة الرئيسية»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "If you see Open as Web App, turn it on. Then tap Add."
+msgstr "إذا ظهر خيار «فتح كتطبيق ويب»، فشغّله. ثم اضغط على «إضافة»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Open Al Bahar from the Home Screen and log in."
+msgstr "افتح Al Bahar من الشاشة الرئيسية وسجّل الدخول."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Android"
+msgstr "أندرويد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Open the admin in Chrome."
+msgstr "افتح لوحة الإدارة في Chrome."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Tap the three dots, then tap Add to Home screen or Install app."
+msgstr "اضغط على النقاط الثلاث، ثم على «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Follow the steps on the screen, then open Al Bahar from the home screen."
+msgstr "اتبع الخطوات على الشاشة، ثم افتح Al Bahar من الشاشة الرئيسية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Install app"
+msgstr "تثبيت التطبيق"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Install the admin on your phone"
+msgstr "ثبّت لوحة الإدارة على هاتفك"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "Order source report"

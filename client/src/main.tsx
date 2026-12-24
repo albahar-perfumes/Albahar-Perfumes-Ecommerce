@@ -12,6 +12,7 @@ import { captureOrderSource } from './lib/orderSource'
 import { initializeTracking } from './lib/trackers'
 import { restoreShoppingActions } from './lib/events'
 import { adminDocument, router } from './lib/routes'
+import { startAdminApp } from './lib/adminApp'
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
 if (SENTRY_DSN && !adminDocument) {
@@ -48,7 +49,8 @@ if (SENTRY_DSN && !adminDocument) {
   })
 }
 
-if (!adminDocument) captureOrderSource()
+if (adminDocument) startAdminApp()
+else captureOrderSource()
 i18n.load('ar', arMessages)
 i18n.load('en', enMessages)
 // The initial HTML already resolved the saved preference and page language.
