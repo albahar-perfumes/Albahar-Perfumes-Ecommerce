@@ -1236,6 +1236,40 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pixelCart') || '{}'))).toMatchObject({ value: 37.035, contents: [{ quantity: 3 }] })
 })
 
+test('enlarged English cart keeps its sale rows still as fonts load and its summary heading on screen', async ({ page }) => {
+  const oud = { id: 1, name_en: 'Test Oud', price: 7.5, images: '[]' }
+  const size = { id: 12, product_id: 1, name_en: '30 ml', price: 7.5, list_price: 10, stock: 2 }
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [size] } } }))
+  await page.addInitScript(cart => {
+    localStorage.setItem('cart', cart)
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.scrollbarWidth = 'none'
+      document.documentElement.style.fontSize = '190%'
+    })
+  }, JSON.stringify([{ product: oud, variant: size, quantity: 2 }]))
+  const fonts = Promise.withResolvers<void>()
+  await page.route('**/*.woff2', async route => { await fonts.promise; await route.fallback() })
+  await page.setViewportSize({ width: 412, height: 844 })
+  const heights = async () => {
+    const parts = [page.getByText('Quantity limit reached'), ...['Original total', 'Sale savings'].map(name => page.getByText(name, { exact: true }).locator('..'))]
+    return Promise.all(parts.map(part => part.evaluate(el => Math.round(el.getBoundingClientRect().height))))
+  }
+  try {
+    await page.goto('/cart', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByText('Sale savings', { exact: true })).toBeVisible()
+    const before = await heights()
+    fonts.resolve()
+    await page.evaluate(() => document.fonts.ready)
+    const after = await heights()
+    after.forEach((height, i) => expect(Math.abs(height - before[i])).toBeLessThan(6))
+  } finally { fonts.resolve() }
+
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.evaluate(() => { document.documentElement.style.fontSize = '300%' })
+  await expect(page.getByRole('heading', { name: 'Order summary' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 test('enlarged Arabic checkout keeps item prices within the viewport', async ({ page }) => {
   await page.goto('/checkout')
   await page.getByRole('button', { name: 'Switch to Arabic' }).click()

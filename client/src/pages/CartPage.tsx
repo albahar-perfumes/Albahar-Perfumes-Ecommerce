@@ -60,7 +60,7 @@ export function CartPage() {
                 }}>
                 <span className="g1-cart-photo"><ShopPhoto src={shopImages(product.images)[0]} size={200} /></span>
                 <span><strong>{name}</strong>{size && <bdi>{size}</bdi>}
-                  {atLimit && <span id={`stock-${id}`} className="block text-sm text-ink-muted">{i18n.t('Quantity limit reached')}</span>}
+                  {atLimit && <span id={`stock-${id}`} className="order-limit block text-sm text-ink-muted">{i18n.t('Quantity limit reached')}</span>}
                 </span>
               </Link>
               <div className="g1-price">
