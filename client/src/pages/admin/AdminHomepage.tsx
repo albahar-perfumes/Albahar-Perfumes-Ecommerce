@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useBlocker, useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
@@ -84,8 +84,18 @@ type Confirmation = { action: 'publish' | 'discard' | 'replace' | 'reload' | 're
 // Leave out the title and the choices this source ignores, so editing them asks for nothing.
 const rowKey = ({ source, ids, category, count }: HomeRow) => JSON.stringify(source === 'chosen'
   ? { source, ids, category: null, count: 4 } : { source, ids: [], category: source === 'category' ? category : null, count })
-function itemRows(sections: HomeSection[]) {
-  return sections.flatMap(s => s.type === 'product-row' ? [rowKey(s.content)] : [])
+async function loadItems(sections: HomeSection[], signal: AbortSignal) {
+  const keys = [...new Set(sections.flatMap(s => s.type === 'product-row' ? [rowKey(s.content)] : []))]
+  const { rows, ...reviews } = await getHomepageItems(keys.map(key => JSON.parse(key) as Omit<HomeRow, 'title'>), signal)
+  return { ...reviews, rows: new Map(keys.map((key, i) => [key, rows[i]])) }
+}
+
+// Always ask again when the preview opens. An earlier answer can hold a review that has since lost its approval.
+function PreviewItems({ draft, published, ...props }: Omit<ComponentProps<typeof HeroPreview>, 'sections'> & { draft: HomeSection[]; published: HomeSection[] }) {
+  const { data, loading, error, reload } = useAdminFetch(signal => loadItems([...draft, ...published], signal))
+  if (error) return <p role="alert">{i18n.t('Failed to load data')} <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button></p>
+  if (loading || !data) return <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
+  return <HeroPreview {...props} sections={fillSections(props.live ? published : draft, row => data.rows.get(rowKey(row)), data.reviews)} />
 }
 
 const defaults: HomeSection[] = originalSections()
@@ -119,17 +129,11 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   const compare = dirty || !!page.draft
   const publishedBy = page.publishedBy
   const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProducts({ limit: '10000' }, signal)]))
-  // Ask the server for chosen products only in the preview. Otherwise every move in
+  // Chosen products come from the catalogue above. Asking the server on every move in
   // the list would count toward the admin request limit and could block a save.
-  const rowKeys = JSON.stringify([...new Set(preview ? [...itemRows(sections), ...itemRows(page.published ?? defaults)]
-    : itemRows(sections.filter(s => s.type !== 'product-row' || s.content.source !== 'chosen')))])
-  const items = useAdminFetch(async signal => {
-    const keys = JSON.parse(rowKeys) as string[]
-    const { rows, ...reviews } = await getHomepageItems(keys.map(key => JSON.parse(key) as Omit<HomeRow, 'title'>), signal)
-    return { ...reviews, rows: new Map(keys.map((key, i) => [key, rows[i]])) }
-  }, [rowKeys])
+  const automatic = sections.filter(s => s.type === 'product-row' && s.content.source !== 'chosen')
+  const items = useAdminFetch(signal => loadItems(automatic, signal), [JSON.stringify(automatic.map(s => s.type === 'product-row' && rowKey(s.content)))])
   const rowItems = (row: HomeRow) => items.data?.rows.get(rowKey(row))
-  const shown = live ? page.published ?? defaults : sections
   const otherAuthor = page.draft && page.updated && page.updated.id !== user?.id ? page.updated : null
 
   useEffect(() => {
@@ -279,22 +283,20 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.he-list [aria-pressed=true], .he-list:has(.he-empty) button')?.focus())
   }
   function review(published: boolean) {
-    setPreview(true); setLive(published); items.refresh()
+    setPreview(true); setLive(published)
     requestAnimationFrame(() => window.scrollTo(0, 0))
   }
   return <>
     {preview && <div className="he-preview-page">
       <div className="he-line">
         <button type="button" className="he-text" onClick={() => {
-          setPreview(false); requestAnimationFrame(() => document.getElementById('he-preview')?.focus())
+          setPreview(false); items.refresh(); requestAnimationFrame(() => document.getElementById('he-preview')?.focus())
         }}><Icon name="back" />{i18n.t('Back to editor')}</button>
         {!live && page.draft && !dirty && !link && <button className="he-text" disabled={busy || stale} onClick={createLink}>{i18n.t('Create preview link')}</button>}
         {!live && link && <a className="he-text" href={link} target="_blank" rel="noopener noreferrer">{i18n.t('Open preview')}</a>}
       </div>
-      {items.error ? <p role="alert">{i18n.t('Failed to load data')} <button type="button" className="he-text" onClick={items.reload}>{i18n.t('Retry')}</button></p>
-        : !items.data || !itemRows(shown).every(key => items.data?.rows.has(key)) ? <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
-          : <HeroPreview sections={fillSections(shown, rowItems, items.data.reviews)}
-            language={locale} screen={screen} select={setScreen} live={live} compare={compare} toggle={() => setLive(!live)} />}
+      <PreviewItems draft={sections} published={page.published ?? defaults} language={locale} screen={screen} select={setScreen}
+        live={live} compare={compare} toggle={() => setLive(!live)} />
       <p role="status">{label[stale ? 'conflict' : live ? 'published' : dirty ? 'changed' : status]}</p>
     </div>}
     <div className="he-sections" hidden={preview}>

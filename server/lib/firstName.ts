@@ -2,7 +2,8 @@
 // name, leave it out: "Abdul" is a safe answer and "Abdul Mutairi" is not.
 const titles = new Set(['dr', 'mr', 'mrs', 'ms', 'miss', 'eng', 'prof', 'د', 'م', 'ا', 'دكتور', 'دكتوره', 'مهندس', 'مهندسه'])
 const servant = new Set(['عبد', 'abd', 'abdul', 'abdel', 'abdal', 'abdur', 'abdu'])
-const parent = new Set(['ابو', 'ابا', 'ابي', 'بو', 'ام', 'abu', 'abo', 'bu', 'umm', 'um', 'om'])
+const kunya = new Set(['ابو', 'ابا', 'ابي', 'بو', 'ام'])
+const faith = new Set(['نور', 'صلاح', 'علاء', 'شمس', 'بهاء', 'عماد', 'جمال', 'سيف', 'زين', 'حسام', 'كمال', 'عز', 'تاج', 'محيي', 'محي'].map(fold))
 const article = /^(?:al|el|ar|ur|ul|as|ad|ed|er|es|az)$/
 const divine = new Set(`الله الرحمن الرحيم الملك القدوس السلام المؤمن المهيمن العزيز الجبار الخالق البارئ المصور الغفار القهار الوهاب
   الرزاق الفتاح العليم القابض الباسط الرافع المعز السميع البصير الحكيم العدل اللطيف الخبير الحليم العظيم الغفور الشكور العلي الكبير
@@ -27,18 +28,22 @@ function attribute(word: string) {
 
 /** The first name in an account name, or null when it holds no usable name. */
 export function firstName(account: string | null): string | null {
-  const name = (account ?? '').normalize('NFC').replace(/\p{Cf}/gu, '').trim()
-  // Checkout stores these for a guest who gave no name. An address is not a name either.
-  if (/^(?:guest|ضيف)$/iu.test(name) || name.includes('@')) return null
-  // Hyphens separate words too, because some accounts join both names with one.
-  const words = name.split(/[^\p{L}\p{M}\u0640'’]+/u).filter(word => /\p{L}/u.test(word))
+  // An address is not a name.
+  if (!account || account.includes('@')) return null
+  // Hyphens, invisible characters and a capital inside a word can also join two names.
+  const words = account.normalize('NFC').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .split(/[^\p{L}\p{M}\u0640'’]+|\p{DI}+/u).filter(word => /\p{L}/u.test(word))
   if (words.length > 1 && titles.has(fold(words[0]))) words.shift()
-  if (!words.length) return null
-  const [first, second = '', third = ''] = words.map(fold)
+  const [first = '', second = '', third = ''] = words.map(fold)
+  // Checkout stores these for a guest who gave no name.
+  if (!first || (words.length === 1 && (first === 'guest' || first === 'ضيف'))) return null
   const take = (count: number) => words.slice(0, count).join(' ')
-  if (servant.has(first)) return take(attribute(second) ? 2 : article.test(second) && attribute(third) ? 3 : 1)
-  if (parent.has(first)) return take(article.test(second) ? 3 : 2)
-  if (/^(?:الله|الدين|الهدي|(?:al|el|ed)d(?:in|een|ine))$/.test(second)) return take(2)
-  if (article.test(second) && /^d(?:in|een|ine)$/.test(third)) return take(3)
-  return take(1)
+  if (servant.has(first)) {
+    const count = attribute(second) ? 2 : article.test(second) && attribute(third) ? 3 : 1
+    // In Latin letters "Abdul Rahman" can also be a first and a family name.
+    return take(first === 'عبد' || words.length > count ? count : 1)
+  }
+  // "Father of" and "mother of" are not names on their own.
+  if (kunya.has(first)) return (first === 'ابو' && second === 'بكر') || (first === 'ام' && second === 'كلثوم') ? take(2) : null
+  return take(second === 'الله' || (second === 'الدين' && faith.has(first)) || (second === 'الهدي' && first === 'نور') ? 2 : 1)
 }

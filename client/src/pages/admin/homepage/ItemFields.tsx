@@ -14,8 +14,8 @@ function Notice({ children }: { children: React.ReactNode }) {
   return <div className="he-warning" role="status"><Icon name="issue" /><div>{children}</div></div>
 }
 
-function focusLater(selector: string) {
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())
+function focusLater(...ids: string[]) {
+  requestAnimationFrame(() => ids.map(id => document.getElementById(id)).find(node => node?.matches(':enabled'))?.focus())
 }
 
 export function RowFields({ value, change, items }: {
@@ -34,13 +34,13 @@ export function RowFields({ value, change, items }: {
     next.splice(from + by, 0, ...next.splice(from, 1))
     change({ ...value, ids: next })
     // At either end the pressed button is disabled, so focus its neighbour.
-    const id = ids[from]
-    focusLater(`#row-${by < 0 ? 'up' : 'down'}-${id}:enabled, #row-${by < 0 ? 'down' : 'up'}-${id}`)
+    const buttons = [`row-up-${ids[from]}`, `row-down-${ids[from]}`]
+    focusLater(...by < 0 ? buttons : buttons.reverse())
   }
   function remove(index: number) {
     const next = ids.filter((_, i) => i !== index)
     change({ ...value, ids: next })
-    focusLater(next.length ? `#row-remove-${next[Math.min(index, next.length - 1)]}` : '[name=add-product]')
+    focusLater(next.length ? `row-remove-${next[Math.min(index, next.length - 1)]}` : 'add-product')
   }
   return <section className="he-group">
     <h3>{i18n.t('Products to show')}</h3>
@@ -65,10 +65,10 @@ export function RowFields({ value, change, items }: {
         </li>
       })}</ol>
       <label className="he-copy">{i18n.t('Add a product')} <small><bdi dir="ltr">{digits(ids.length)} / {digits(rowLimit)}</bdi></small>
-        <select name="add-product" value="" disabled={!data || full} aria-invalid={invalid === 'add-product' || undefined}
+        <select name="add-product" id="add-product" value="" disabled={!data || full} aria-invalid={invalid === 'add-product' || undefined}
           onChange={e => {
             change({ ...value, ids: [...ids, Number(e.target.value)] })
-            if (ids.length + 1 >= rowLimit) focusLater(`#row-remove-${e.target.value}`)
+            if (ids.length + 1 >= rowLimit) focusLater(`row-remove-${e.target.value}`)
           }}>
           <option value="" disabled>{full ? i18n.t('The row is full') : i18n.t('Choose a product')}</option>
           {products.filter(p => !ids.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p[`name_${locale}`]}</option>)}

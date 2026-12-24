@@ -38,11 +38,12 @@ export function rowItems({ source, ids, category, count }: RowSource): RowItems<
   }
 }
 
-// A rating without words has nothing to quote.
-const quotable = "r.approved=1 AND trim(r.comment, ' ' || char(9,10,13,160))<>''"
+// A rating without visible words has nothing to quote.
+const invisible = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code)).filter(c => /[\s\p{Cf}\p{DI}]/u.test(c)).join('')
+const quotable = "r.approved=1 AND trim(r.comment, ?)<>''"
 
 export function reviewCount() {
-  return getDb().prepare(`SELECT count(*) FROM reviews r WHERE ${quotable}`).pluck().get() as number
+  return getDb().prepare(`SELECT count(*) FROM reviews r WHERE ${quotable}`).pluck().get(invisible) as number
 }
 
 /** The newest approved reviews. Full account names stay on the server. */
@@ -50,7 +51,7 @@ export function reviewItems(): HomeReview[] {
   const rows = getDb().prepare(`SELECT r.id, r.rating, r.comment, strftime('%Y-%m-%dT%H:%M:%SZ', r.created_at) AS at,
       u.name_ar AS account_ar, u.name_en AS account_en, p.name_ar, p.name_en, p.slug, p.images
     FROM reviews r JOIN users u ON u.id=r.user_id JOIN products p ON p.id=r.product_id
-    WHERE ${quotable} ORDER BY r.created_at DESC, r.id DESC LIMIT 6`).all() as
+    WHERE ${quotable} ORDER BY r.created_at DESC, r.id DESC LIMIT 6`).all(invisible) as
     (Pick<HomeReview, 'id' | 'rating' | 'comment' | 'at'> & HomeReview['product'] & { account_ar: string; account_en: string })[]
   return rows.map(({ id, rating, comment, at, account_ar, account_en, ...product }) => {
     const ar = firstName(account_ar), en = firstName(account_en)
