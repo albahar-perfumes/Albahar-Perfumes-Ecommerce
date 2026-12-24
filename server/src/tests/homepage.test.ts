@@ -284,9 +284,9 @@ it('shows only approved written reviews, with a first name and last initial, in 
   await data(request(author.token, '/publish', { revision: saved.revision, sections: reviews }))
   type Shown = { content: { reviews: { id: number; name: { ar: string | null; en: string | null } }[] } }
   const shown = async () => (await live() as unknown as Shown[]).flatMap(s => s.content.reviews)
-  assert.equal((await data<{ reviewCount: number }>(request(author.token, '/items', { rows: [] }))).reviewCount, 3)
   assert.deepEqual((await shown()).map(r => [r.id, r.name.ar, r.name.en]), [[700, 'عبد الرحمن م.', 'Abdul M.'], [701, 'Noura O.', 'Noura O.'], [702, null, null]])
   const items = await (await request(author.token, '/items', { rows: [] })).text()
+  assert.equal((JSON.parse(items) as { data: { reviewCount: number } }).data.reviewCount, 3)
   for (const body of [preview, items, await (await app.fetch('/api/homepage')).text(), homepageWithPoster('<div id="root"></div>')]) {
     assert.ok(body.includes('Comment 0') && !/Comment 3|Mutairi|Otaibi|smith|المطيري|العتيبي|example\.test|user_id/i.test(body))
   }

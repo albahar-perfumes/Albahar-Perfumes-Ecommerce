@@ -135,9 +135,17 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   const rows = JSON.stringify(automatic.map(s => s.type === 'product-row' && rowKey(s.content)))
   // A new object for every change, so going back to an earlier choice does not bring back its old answer.
   const request = useMemo(() => ({ rows }), [rows])
-  const items = useAdminFetch(async signal => ({ request, ...await loadItems(automatic, signal) }), [request])
-  // Hide earlier counts while a new answer is loading or after it failed.
+  const [failed, setFailed] = useState<typeof request>()
+  const items = useAdminFetch(async signal => {
+    try { return { request, ...await loadItems(automatic, signal) } }
+    catch (error) {
+      if (!signal.aborted) setFailed(request)
+      throw error
+    }
+  }, [request])
+  // Counts and errors belong to one request. Hide them while a new one is loading.
   const answer = items.loading || items.error || items.data?.request !== request ? null : items.data
+  const retryItems = items.error && failed === request ? items.reload : undefined
   const rowItems = (row: HomeRow) => answer?.rows.get(rowKey(row))
   const otherAuthor = page.draft && page.updated && page.updated.id !== user?.id ? page.updated : null
 
@@ -358,8 +366,8 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
           {current.type === 'product-row' || current.type === 'reviews' ? <>
             <Pair name="title" label={i18n.t('Title')} limit={100} value={current.content.title}
               change={title => { const next = structuredClone(current); next.content.title = title; update(next) }} />
-            {current.type === 'reviews' ? <ReviewFields value={current.content} approved={answer?.reviewCount} retry={items.error ? items.reload : undefined} change={content => update({ ...current, content })} />
-              : <RowFields key={index} value={current.content} items={rowItems(current.content)} retry={items.error ? items.reload : undefined} change={content => update({ ...current, content })} />}
+            {current.type === 'reviews' ? <ReviewFields value={current.content} approved={answer?.reviewCount} retry={retryItems} change={content => update({ ...current, content })} />
+              : <RowFields key={index} value={current.content} items={rowItems(current.content)} retry={retryItems} change={content => update({ ...current, content })} />}
           </> : !media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
             : current.type === 'hero' ? <CampaignMedia hero={current.content} change={content => update({ ...current, content })}
               slot={slot} select={next => { setSlot(next); setScreen(next) }} reset={reset} choose={choose} />

@@ -295,10 +295,16 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await page.getByRole('button', { name: 'Picks' }).click()
   await page.getByRole('button', { name: 'On Sale' }).click()
   await expect(page.getByText('3 products are on Sale.')).toBeVisible()
+  const limit = (name: string) => page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name })
+  reviewed = 'failed'
+  await limit('8').click()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  reviewed = 'approved'
   let open!: () => void
   gate = new Promise(resolve => { open = resolve })
-  // Going back to the first limit must not bring back its earlier answer.
-  for (const limit of ['8', '4']) await page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name: limit }).click()
+  // Going back to the first limit must not bring back its earlier answer, or keep the error of the other one.
+  await limit('4').click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'Opinions' }).click()
   await expect(page.getByRole('group', { name: 'Show up to' })).toBeVisible()
   await expect(page.getByText(/approved reviews? with text/)).toHaveCount(0)
