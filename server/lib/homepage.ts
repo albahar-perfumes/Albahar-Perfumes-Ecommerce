@@ -58,24 +58,25 @@ export type HomeReview = {
 }
 export type HomeItems<P> = { rows: RowItems<P>[]; reviews: HomeReview[]; reviewCount: number }
 
-/** What shoppers and staff previews receive: sections with their current products and reviews. */
+/** What shoppers and staff previews receive: sections with their current products and reviews.
+ * `place` is the position before empty sections are left out, so it stays the same when an earlier one empties. */
 export type HomeView<P> = WrittenSection | ({ hidden: boolean } & (
-  | { type: 'product-row'; content: { title: Bilingual; products: P[]; path?: string } }
-  | { type: 'reviews'; content: { title: Bilingual; reviews: HomeReview[] } }
+  | { type: 'product-row'; content: { title: Bilingual; place: number; products: P[]; path?: string } }
+  | { type: 'reviews'; content: { title: Bilingual; place: number; reviews: HomeReview[] } }
 ))
 export type HomeOpening<P> = { sections: HomeView<P>[]; target?: HeroTarget | null }
 
 /** Leaves out hidden sections, and rows and reviews with nothing to show. */
 export function fillSections<P>(sections: HomeSection[], row: (source: HomeRow) => RowItems<P> | undefined, reviews: HomeReview[]): HomeView<P>[] {
-  return sections.flatMap((section): HomeView<P>[] => {
+  return sections.flatMap((section, place): HomeView<P>[] => {
     if (section.hidden) return []
     if (section.type === 'product-row') {
       const items = row(section.content)
-      return items?.products.length ? [{ ...section, content: { title: section.content.title, products: items.products, path: items.path } }] : []
+      return items?.products.length ? [{ ...section, content: { title: section.content.title, place, products: items.products, path: items.path } }] : []
     }
     if (section.type === 'reviews') {
       const shown = reviews.slice(0, section.content.count)
-      return shown.length ? [{ ...section, content: { title: section.content.title, reviews: shown } }] : []
+      return shown.length ? [{ ...section, content: { title: section.content.title, place, reviews: shown } }] : []
     }
     return [section]
   })

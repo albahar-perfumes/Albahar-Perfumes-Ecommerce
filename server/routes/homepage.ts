@@ -235,7 +235,7 @@ adminHomepage.post('/homepage/preview/read', manage, (req, res) => {
   res.json({ ok: true, data: filled(draft) })
 })
 adminHomepage.post('/homepage/items', manage, (req, res) => {
-  const parsed = z.object({ rows: z.array(rowSource).max(sectionLimit * 2) }).strict().safeParse(req.body)
+  const parsed = z.object({ rows: z.array(rowSource).max(sectionLimit) }).strict().safeParse(req.body)
   if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid section' })
   res.set('Cache-Control', 'private, no-store').json({ ok: true, data: {
     rows: parsed.data.rows.map(rowItems), reviews: reviewItems(), reviewCount: reviewCount(),

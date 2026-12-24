@@ -226,12 +226,14 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   const [hero, faq] = originalSections()
   let saved: HomeSection[] = []
   let reviewed: 'approved' | 'failed' | 'revoked' = 'approved'
+  let rowEmpty = false
+  let release: (() => void) | undefined
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
     localStorage.setItem('token', JSON.stringify('fixture-staff'))
     localStorage.setItem('cookie-consent:v1', 'rejected')
   })
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin !== baseURL) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
@@ -240,14 +242,17 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
     if (url.pathname === '/api/admin/homepage') data = { revision: 1, draft: null, published: [hero, row, reviews, faq] }
     if (url.pathname === '/api/admin/homepage/items') {
       if (reviewed === 'failed') return route.fulfill({ status: 503, json: { ok: false } })
-      const { rows } = route.request().postDataJSON() as { rows: unknown[] }
+      const { rows } = route.request().postDataJSON() as { rows: { count: number }[] }
+      if (rows[0]?.count === 8) await new Promise<void>(resolve => { release = resolve })
       data = { rows: rows.map(() => ({ products, total: 3 })), reviews: reviewed === 'approved' ? [review] : [], reviewCount: 1 }
     }
+    if (url.pathname === '/api/admin/homepage/discard') data = { revision: 3, draft: null, published: [hero, row, reviews, faq] }
     if (url.pathname === '/api/admin/homepage/draft') {
       saved = (route.request().postDataJSON() as { sections: HomeSection[] }).sections
       data = { revision: 2, draft: saved, published: null }
     }
-    if (url.pathname === '/api/homepage') data = [hero, { ...row, content: { title, products } }, { ...reviews, content: { title: reviews.content.title, reviews: [review] } }, faq]
+    if (url.pathname === '/api/homepage') data = [hero, ...rowEmpty ? [] : [{ ...row, content: { title, place: 1, products } }],
+      { ...reviews, content: { title: reviews.content.title, place: 2, reviews: [review] } }, faq]
     return route.fulfill({ json: { ok: true, data, total: Array.isArray(data) ? data.length : 0 } })
   })
   await page.goto('/admin/homepage?lang=en')
@@ -283,6 +288,23 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await expect(page.getByRole('alert')).toContainText('Failed to load data')
   await expect(page.getByText(/approved written review/)).toHaveCount(0)
 
+  // While a changed row is loading, the earlier review count is out of date too.
+  reviewed = 'approved'
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText(/1 approved written review/)).toBeVisible()
+  await page.getByRole('button', { name: 'Picks' }).click()
+  await page.getByRole('button', { name: 'On Sale' }).click()
+  await page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name: '8' }).click()
+  await expect.poll(() => !!release).toBe(true)
+  await page.getByRole('button', { name: 'Opinions' }).click()
+  await expect(page.getByRole('group', { name: 'Show up to' })).toBeVisible()
+  await expect(page.getByText(/approved written review/)).toHaveCount(0)
+  release!()
+  await expect(page.getByText(/1 approved written review/)).toBeVisible()
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click()
+  await expect(page.getByText('Draft discarded.')).toBeVisible()
+
   await page.goto('/?lang=en')
   await expect(page.getByRole('region', { name: 'Picks' }).getByRole('article')).toHaveCount(3)
   const opinions = page.getByRole('region', { name: 'Opinions' })
@@ -293,7 +315,9 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   expect(headings.slice(-2)).toEqual(['Opinions', 'FAQ'])
   await opinions.getByRole('link', { name: 'Rose' }).press('Enter')
   await expect(page).toHaveURL(/products\/rose/)
+  rowEmpty = true
   await page.goBack()
   await expect(opinions.getByRole('link', { name: 'Rose' })).toBeFocused()
   await expect(opinions.getByRole('link', { name: 'Rose' })).toBeInViewport()
+  await expect(page.getByRole('region', { name: 'Picks' })).toHaveCount(0)
 })

@@ -22,11 +22,13 @@ function fold(text: string) {
 
 /** The first name in an account name, or null when it holds no usable name. */
 export function firstName(account: string | null): string | null {
-  // An address is not a name, and a comma can put the family name first.
-  if (!account || /[@,،]/.test(account)) return null
+  // Compatibility forms include full-width commas and joined Arabic letters.
+  const name = (account ?? '').normalize('NFKC')
+  // Accept only what a plain name needs. A comma of any kind can put the family name first, and an address is not a name.
+  if (/[^\p{Lu}\p{Ll}\p{Lo}\p{M}\p{DI}\p{Pd}\s\u0640.'’]/u.test(name)) return null
   // Hyphens, invisible characters, an inner capital or a change of script can also join two names.
   // So can a missing space after ة or ى, which only end a word.
-  const words = account.normalize('NFC').replace(/(\p{Ll}\p{M}*)(?=['’]?\p{Lu})|(\p{Lu})(?=\p{Lu}\p{Ll})|([ةى]\p{M}*)(?=\p{L})/gu, '$& ')
+  const words = name.replace(/(\p{Ll}\p{M}*)(?=['’]*\p{Lu})|(\p{Lu})(?=\p{Lu}\p{Ll})|([ةى]\p{M}*)(?=\p{L})/gu, '$& ')
     .split(/[^\p{L}\p{M}\u0640'’]+|\p{DI}+|(?<=\p{sc=Arabic}\p{M}*)(?=\p{sc=Latin})|(?<=\p{sc=Latin}\p{M}*)(?=\p{sc=Arabic})/u)
     .filter(word => /\p{L}/u.test(word))
   const [first = '', second = ''] = words.map(fold)

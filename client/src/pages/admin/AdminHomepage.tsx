@@ -132,9 +132,10 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   // Chosen products come from the catalogue above. Asking the server on every move in
   // the list would count toward the admin request limit and could block a save.
   const automatic = sections.filter(s => s.type === 'product-row' && s.content.source !== 'chosen')
-  const items = useAdminFetch(signal => loadItems(automatic, signal), [JSON.stringify(automatic.map(s => s.type === 'product-row' && rowKey(s.content)))])
+  const request = JSON.stringify(automatic.map(s => s.type === 'product-row' && rowKey(s.content)))
+  const items = useAdminFetch(async signal => ({ request, ...await loadItems(automatic, signal) }), [request])
   // Hide earlier counts while a new answer is loading or after it failed.
-  const answer = items.loading || items.error ? null : items.data
+  const answer = items.loading || items.error || items.data?.request !== request ? null : items.data
   const rowItems = (row: HomeRow) => answer?.rows.get(rowKey(row))
   const otherAuthor = page.draft && page.updated && page.updated.id !== user?.id ? page.updated : null
 

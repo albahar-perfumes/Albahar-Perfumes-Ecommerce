@@ -53,12 +53,11 @@ function ReturnLink({ control, ...props }: ComponentProps<typeof Link> & { contr
 
 type Content<T extends HomeViewSection['type']> = Extract<HomeViewSection, { type: T }>['content']
 
-function ProductRow({ content, locale, preview, focusPrefix }: {
-  content: Content<'product-row'>; locale: 'ar' | 'en'; preview?: boolean; focusPrefix: string
-}) {
+function ProductRow({ content, locale, preview }: { content: Content<'product-row'>; locale: 'ar' | 'en'; preview?: boolean }) {
   const { i18n } = useLingui()
   const id = useId()
-  const { products, path, title } = content
+  const { products, path, title, place } = content
+  const focusPrefix = `home-row-${place}:`
   return <section className="home-collection home-row" data-few={products.length < 3 ? products.length : undefined} aria-labelledby={id} inert={preview}>
     <div className="home-heading">
       <h2 id={id}>{title[locale]}</h2>
@@ -85,25 +84,23 @@ function Review({ review, locale, focusPrefix }: { review: HomeReview; locale: '
   </li>
 }
 
-function Reviews({ content, locale, preview, focusPrefix }: {
-  content: Content<'reviews'>; locale: 'ar' | 'en'; preview?: boolean; focusPrefix: string
-}) {
+function Reviews({ content, locale, preview }: { content: Content<'reviews'>; locale: 'ar' | 'en'; preview?: boolean }) {
   const id = useId()
   return <section className="home-reviews" aria-labelledby={id} inert={preview}>
     <div className="home-heading"><h2 id={id}>{content.title[locale]}</h2></div>
-    <ul data-count={content.reviews.length}>{content.reviews.map(review => <Review key={review.id} review={review} locale={locale} focusPrefix={focusPrefix} />)}</ul>
+    <ul data-count={content.reviews.length}>{content.reviews.map(review => <Review key={review.id} review={review} locale={locale} focusPrefix={`home-reviews-${content.place}:`} />)}</ul>
   </section>
 }
 
-type Props = Omit<ComponentProps<typeof HomeHeroView>, 'hero'> & { section: HomeViewSection; focusPrefix: string }
+type Props = Omit<ComponentProps<typeof HomeHeroView>, 'hero'> & { section: HomeViewSection }
 
-export function HomeSectionView({ section, focusPrefix, ...props }: Props) {
+export function HomeSectionView({ section, ...props }: Props) {
   const { locale } = props
   if (section.hidden) return null
   if (section.type === 'hero') return <HomeHeroView hero={section.content} {...props} />
   if (section.type === 'faq') return <FAQ content={section.content} locale={locale} />
-  if (section.type === 'product-row') return <ProductRow content={section.content} locale={locale} preview={props.preview} focusPrefix={focusPrefix} />
-  if (section.type === 'reviews') return <Reviews content={section.content} locale={locale} preview={props.preview} focusPrefix={focusPrefix} />
+  if (section.type === 'product-row') return <ProductRow content={section.content} locale={locale} preview={props.preview} />
+  if (section.type === 'reviews') return <Reviews content={section.content} locale={locale} preview={props.preview} />
   const { content } = section
   return <section className={`home-feature home-${section.type}`} aria-label={content.title[locale]}>
     <Illustration content={content} locale={locale} />

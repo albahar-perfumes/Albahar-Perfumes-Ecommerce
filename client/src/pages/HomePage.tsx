@@ -107,7 +107,7 @@ export function HomeContent({ sections, target, preview, filmControls }: {
   // Keep the fixed G1 catalogue and services ahead of the closing FAQs and reviews.
   // Staff can move either above the campaign without changing the order of their sections.
   const split = sections.findLastIndex(s => s.type !== 'faq' && s.type !== 'reviews') + 1
-  const render = (section: HomeViewSection, index: number) => <HomeSectionView key={index} section={section} focusPrefix={`home-${section.type}-${index}:`}
+  const render = (section: HomeViewSection, index: number) => <HomeSectionView key={index} section={section}
     locale={locale} preview={preview} initialTarget={index === 0 ? target : undefined} {...filmControls?.(index)} />
   return <div className="home-page" data-opening={sections[0]?.type ?? 'catalogue'}>
     {sections.slice(0, split).map(render)}
