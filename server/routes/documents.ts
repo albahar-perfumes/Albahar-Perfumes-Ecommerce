@@ -5,7 +5,7 @@ import { getDb } from '../db/index.js'
 import { auditDocuments } from '../lib/audit.js'
 import { receivePdf, removePdf, sendPdf } from '../lib/pdfStorage.js'
 import { documentTitleLimit, type AdminDocument, type DocumentLibrary, type DocumentProduct } from '../lib/productDocuments.js'
-import { requirePermission } from '../middleware/auth.js'
+import { currentPermissions, requirePermission } from '../middleware/auth.js'
 
 type DocumentRow = { id: number; public_id: string; title_ar: string; title_en: string; file_key: string; size: number; published: number }
 
@@ -17,6 +17,9 @@ const productOrder = z.object({ from: ids, to: ids }).strict()
 
 function findDocument(id: unknown) {
   return getDb().prepare('SELECT * FROM product_documents WHERE id = ?').get(Number(id)) as DocumentRow | undefined
+}
+function storedKeys() {
+  return getDb().prepare('SELECT file_key FROM product_documents').pluck().all() as string[]
 }
 function linkedDocuments(product: number) {
   return getDb().prepare('SELECT document_id FROM product_document_links WHERE product_id = ? ORDER BY position, document_id')
@@ -39,7 +42,8 @@ function durably<T>(write: () => T) {
   try {
     return db.transaction(write).immediate()
   } finally {
-    db.pragma(`synchronous = ${previous}`)
+    // The write may already be saved here, so a failure must not look like a failed write.
+    try { db.pragma(`synchronous = ${previous}`) } catch (error) { console.error('Could not restore the sync setting', error) }
   }
 }
 function library(): DocumentLibrary {
@@ -66,20 +70,30 @@ documents.get('/documents/:id', sendPdf(req => asFile(req,
   getDb().prepare('SELECT * FROM product_documents WHERE public_id = ? AND published = 1').get(req.params.id) as DocumentRow | undefined)))
 
 export const adminDocuments = Router()
-const manage = requirePermission('manage_documents_and_library')
+const permission = 'manage_documents_and_library'
+const manage = requirePermission(permission)
+
+// The owner can revoke access while a file is still uploading.
+function refused(req: Request) {
+  const permissions = currentPermissions(req.user!)
+  if (!permissions) return { status: 401, error: 'Unauthorized' }
+  return permissions.includes(permission) ? null : { status: 403, error: 'Forbidden' }
+}
 
 adminDocuments.get('/documents', manage, (_req, res) => reply(res))
 
 // Lets staff check a document before it is published. One request per view keeps it within the admin rate limit.
 adminDocuments.get('/documents/:id/file', manage, sendPdf(req => asFile(req, findDocument(req.params.id)), { ranges: false }))
 
-adminDocuments.post('/documents', manage, receivePdf((req, pdf) => {
+adminDocuments.post('/documents', manage, receivePdf(storedKeys, (req, pdf) => {
   const parsed = creation.safeParse(req.body)
   if (!parsed.success) return { status: 422, error: 'Enter a title in Arabic and English' }
   const { title_ar, title_en, product_id } = parsed.data
   if (product_id && !known('products', [product_id])) return { status: 404, error: 'Product not found' }
   const db = getDb()
   return durably(() => {
+    const denied = refused(req)
+    if (denied) return denied
     const actor = req.user!.id
     const id = Number(db.prepare(`INSERT INTO product_documents (public_id, title_ar, title_en, file_key, size, created_by)
       VALUES (?, ?, ?, ?, ?, ?)`).run(randomUUID(), title_ar, title_en, pdf.key, pdf.size, actor).lastInsertRowid)
@@ -89,9 +103,11 @@ adminDocuments.post('/documents', manage, receivePdf((req, pdf) => {
   })
 }))
 
-adminDocuments.put('/documents/:id/file', manage, receivePdf((req, pdf) => {
+adminDocuments.put('/documents/:id/file', manage, receivePdf(storedKeys, (req, pdf) => {
   const db = getDb()
   return durably(() => {
+    const denied = refused(req)
+    if (denied) return denied
     const row = findDocument(req.params.id)
     if (!row) return { status: 404, error: 'Document not found' }
     db.prepare("UPDATE product_documents SET file_key = ?, size = ?, updated_at = datetime('now') WHERE id = ?").run(pdf.key, pdf.size, row.id)

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, open, rename, rm } from 'node:fs/promises'
+import { mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -47,6 +47,19 @@ export async function removePdf(key: string) {
     .catch(error => console.error('Could not remove document file', key, error))
 }
 
+// A crash can leave a partial file, or a finished one that no record uses.
+let cleaned: Promise<void> | undefined
+async function removeLeftovers(storedKeys: () => string[]) {
+  try {
+    await mkdir(documentsDir, { recursive: true })
+    const files = (await readdir(documentsDir)).filter(name => /^[0-9a-f-]{36}\.pdf(\.part)?$/.test(name))
+    const used = new Set(storedKeys())
+    for (const name of files) if (!used.has(name)) await removePdf(name)
+  } catch (error) {
+    console.error('Could not clean the documents folder', error)
+  }
+}
+
 // Multer can report an aborted request while its file is still being written.
 // Keep the write here so the request can wait for it and clean up.
 const writes = new WeakMap<Request, Promise<StoredPdf>>()
@@ -68,9 +81,11 @@ type Saved = { data: unknown; replaced?: string } | { status: number; error: str
 /**
  * Stores one uploaded PDF, then calls `save` to point a record at it.
  * The new file is removed unless `save` succeeds. The replaced file is removed only after it does.
+ * `storedKeys` must list every file in use, because the first upload removes all others.
  */
-export function receivePdf(save: (req: Request, pdf: StoredPdf) => Saved): RequestHandler {
+export function receivePdf(storedKeys: () => string[], save: (req: Request, pdf: StoredPdf) => Saved): RequestHandler {
   return async (req, res) => {
+    await (cleaned ??= removeLeftovers(storedKeys))
     const failure = await new Promise<unknown>(done => { multipart(req, res, done) })
     const pdf = await writes.get(req)?.catch(() => undefined)
     if (failure || !pdf) {
@@ -79,7 +94,8 @@ export function receivePdf(save: (req: Request, pdf: StoredPdf) => Saved): Reque
       if (failure instanceof multer.MulterError && failure.code === 'LIMIT_FILE_SIZE') {
         return void res.status(413).json({ ok: false, error: 'File too large' })
       }
-      if (failure && !(failure instanceof multer.MulterError) && !req.destroyed) throw failure
+      // Only a failed disk operation is the server's fault. Anything else is a broken request.
+      if (failure instanceof Error && 'syscall' in failure && !req.destroyed) throw failure
       return void res.status(422).json({ ok: false, error: 'Invalid upload' })
     }
     let saved: Saved

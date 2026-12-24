@@ -17,6 +17,13 @@ export function permissionsFor(user: Pick<AuthUser, 'id' | 'role'>): readonly Pe
   return PERMISSIONS.filter(permission => grants.includes(permission))
 }
 
+/** Reads the account again, for requests that wait on an upload after their first check. Null means the session ended. */
+export function currentPermissions({ id, session_version }: AuthUser) {
+  const user = getDb().prepare('SELECT id, role FROM users WHERE id = ? AND session_version = ? AND disabled = 0').get(id, session_version) as
+    Pick<AuthUser, 'id' | 'role'> | undefined
+  return user ? permissionsFor(user) : null
+}
+
 declare global {
   
   namespace Express {

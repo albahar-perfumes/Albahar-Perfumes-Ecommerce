@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../../components/Button'
 import { Textarea } from '../../../components/Input'
@@ -9,12 +9,12 @@ import type { Documents, UploadTarget } from './useDocuments'
 
 type Titles = Pick<AdminDocument, 'title_ar' | 'title_en'>
 
-export function TitleFields({ value, onChange }: { value: Titles; onChange: (next: Partial<Titles>) => void }) {
+export function TitleFields({ value, readOnly, onChange }: { value: Titles; readOnly: boolean; onChange: (next: Partial<Titles>) => void }) {
   const { i18n } = useLingui()
   return <div className="grid sm:grid-cols-2 gap-4 text-sm">
     {(['ar', 'en'] as const).map(lang => <label key={lang} className="font-medium">
       {lang === 'ar' ? i18n.t('Arabic title') : i18n.t('English title')}
-      <Textarea lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className="mt-1 text-base font-normal resize-y" rows={3} required
+      <Textarea lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className="mt-1 text-base font-normal resize-y" rows={3} required readOnly={readOnly}
         maxLength={documentTitleLimit} value={value[`title_${lang}`]}
         onChange={e => onChange({ [`title_${lang}`]: e.target.value.replace(/\n/g, ' ') })} />
     </label>)}
@@ -52,7 +52,7 @@ export function UploadStatus({ documents: { upload, rejected, cancelUpload }, ta
       <div className="flex min-h-11 items-center gap-4">
         <strong className="me-auto font-semibold" role="status">{label}</strong>
         <bdi className="tabular-nums">{percent}%</bdi>
-        {percent < 100 && <Button type="button" variant="ghost" className="min-h-11" onClick={cancelUpload}>{i18n.t('Cancel')}</Button>}
+        {percent < 100 && <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={cancelUpload}>{i18n.t('Cancel')}</Button>}
       </div>
       <progress className="block h-2 w-full accent-primary-button" max={100} value={percent} aria-label={label} />
       {live && <p className="mt-2 text-sm text-ink-muted">{i18n.t('Customers keep opening the current file until the upload finishes. The link stays the same.')}</p>}
@@ -86,7 +86,7 @@ export function UploadForm({ documents, product, onDone, onCancel }: {
     const id = await send({ ...titles, product_id: product }, file, i18n.t('Document uploaded. Publish it when it is ready.'))
     if (id) onDone(id)
   }}>
-    <TitleFields value={titles} onChange={next => setTitles({ ...titles, ...next })} />
+    <TitleFields value={titles} readOnly={busy} onChange={next => setTitles({ ...titles, ...next })} />
     <UploadStatus documents={documents} target="new" />
     {upload?.target !== 'new' && <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -97,15 +97,18 @@ export function UploadForm({ documents, product, onDone, onCancel }: {
       <p className="text-sm text-ink-muted">{i18n.t('PDF up to {limit}. Customers do not see it until you publish it.', { limit: fileSize(i18n, pdfLimit) })}</p>
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <Button type="submit" aria-disabled={busy}>{i18n.t('Upload')}</Button>
-        <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={onCancel}>{i18n.t('Cancel')}</Button>
+        <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={() => { documents.cancelUpload(); onCancel() }}>{i18n.t('Cancel')}</Button>
       </div>
     </>}
   </form>
 }
 
-export function Notice({ notice }: Pick<Documents, 'notice'>) {
-  return <p role={notice?.failed ? 'alert' : 'status'}
+export function Notice({ documents: { notice, busy, refresh } }: { documents: Documents }) {
+  const { i18n } = useLingui()
+  const box = useRef<HTMLDivElement>(null)
+  return <div ref={box} tabIndex={-1} role={notice?.failed ? 'alert' : 'status'}
     className={notice ? `sticky bottom-3 z-10 mt-6 w-fit rounded-md border px-4 py-3 ${notice.failed ? 'border-destructive bg-error-subtle text-destructive' : 'border-border bg-surface-raised'}` : 'sr-only'}>
     {notice?.text}
-  </p>
+    {notice?.stale && <Button type="button" variant="ghost" className="ms-3 min-h-11 min-w-11 underline" aria-disabled={busy || undefined} onClick={async () => { await refresh(); box.current?.focus() }}>{i18n.t('Retry')}</Button>}
+  </div>
 }

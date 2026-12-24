@@ -6438,3 +6438,13 @@ msgstr "تنزيل"
 #: src/pages/admin/AdminLayout.tsx
 msgid "admin.documents"
 msgstr "مستندات المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/useDocuments.ts
+msgid "This list may be out of date. Load it again before you make more changes."
+msgstr "قد لا تكون هذه القائمة محدّثة. أعد تحميلها قبل إجراء تغييرات أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/useDocuments.ts
+msgid "The list is up to date."
+msgstr "القائمة محدّثة."

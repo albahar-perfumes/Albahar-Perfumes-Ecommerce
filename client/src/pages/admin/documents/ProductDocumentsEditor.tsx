@@ -12,7 +12,7 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const documents = useDocuments()
-  const { library, error, reload, busy, run, notice } = documents
+  const { library, error, reload, busy, run } = documents
   const [adding, setAdding] = useState(false)
   const moved = useRef<{ id: number; by: 1 | -1 }>(undefined)
   const add = useRef<HTMLButtonElement>(null)
@@ -68,7 +68,7 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
       </Button>
     </li>)}</ol> : <p>{i18n.t('This product has no documents. Its page shows no documents section.')}</p>}
     <Button ref={add} type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => { if (!busy) setAdding(true) }}>{i18n.t('Add documents')}</Button>
-    <Notice notice={notice} />
+    <Notice documents={documents} />
     {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked}
       onAdd={ids => save([...linked, ...ids], i18n.t('Documents added.'))} onClose={() => { setAdding(false); add.current?.focus() }} />}
   </section>
@@ -90,22 +90,22 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
     onCancel={e => { if (documents.upload) e.preventDefault() }}
     className="m-auto w-[min(36rem,calc(100vw-2rem))] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-lg bg-bg p-5 text-ink backdrop:bg-black/50">
     <div className="mb-3 flex items-start justify-between gap-3">
-      <h2 id="add-documents" className="text-lg font-semibold">{i18n.t('Add documents to {name}', { name })}</h2>
+      <h2 id="add-documents" className="min-w-0 flex-1 text-lg font-semibold">{i18n.t('Add documents to {name}', { name })}</h2>
       {!documents.upload && <Button type="button" variant="ghost" className="min-h-11 min-w-11 shrink-0" onClick={close}>{i18n.t('Close')}</Button>}
     </div>
     {uploading ? <UploadForm documents={documents} product={product} onDone={close}
       onCancel={() => { documents.clearRejected(); if (free.length) setUploading(false); else close() }} />
       : <form onSubmit={e => { e.preventDefault(); onAdd(picked); close() }}>
         <ul className="border-t border-border">{free.map(d => <li key={d.id} className="border-b border-border">
-          <label className="flex min-h-14 cursor-pointer items-center gap-4 py-3">
+          <label className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-4 py-3">
             <input type="checkbox" className="size-5 shrink-0 accent-primary-button" checked={picked.includes(d.id)}
               onChange={e => setPicked(e.target.checked ? [...picked, d.id] : picked.filter(id => id !== d.id))} />
-            <span className="min-w-0 flex-1"><strong className="font-medium">{d[`title_${locale}`]}</strong>
+            <span className="min-w-0 flex-1 basis-32"><strong className="font-medium">{d[`title_${locale}`]}</strong>
               <span className="block text-sm text-ink-muted">{fileSize(i18n, d.size)}</span></span>
             {!d.published && <PublishState published={false} />}
           </label>
         </li>)}</ul>
-        <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-wrap gap-3 bg-bg px-5 py-4">
+        <div className="mt-4 flex flex-wrap gap-3">
           <Button type="submit" disabled={!picked.length} className="disabled:opacity-50">{i18n.t('{count, plural, =0 {Add selected} other {Add # selected}}', { count: picked.length })}</Button>
           <Button type="button" variant="outline" onClick={() => setUploading(true)}>{i18n.t('Upload a new PDF')}</Button>
         </div>

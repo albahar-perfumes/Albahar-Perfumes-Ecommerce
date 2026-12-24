@@ -20,7 +20,7 @@ export default function AdminDocuments() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const documents = useDocuments()
-  const { library, loading, error, busy, run, notice, say } = documents
+  const { library, loading, error, busy, run } = documents
   const [open, setOpen] = useState<number | 'new' | null>(null)
   // Phones show either the list or one document. Wider screens show both.
   const [listing, setListing] = useState(true)
@@ -86,12 +86,11 @@ export default function AdminDocuments() {
         </section>
       </div>}
     </PageState>
-    <Notice notice={notice} />
+    <Notice documents={documents} />
     {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
       message={i18n.t('Delete "{title}"? It is shown on {products}. Its link will stop working. You cannot undo this.', { title: title(deleting), products: products(linked(deleting.id).length) })}
       onConfirm={async () => {
         setDeleting(undefined)
-        say(undefined)
         if (await run(() => deleteDocument(deleting.id), i18n.t('Document deleted.'))) show(null, 'heading')
       }} />}
   </div>
@@ -104,6 +103,8 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { library, busy, run, send, say, upload } = documents
+  // A save clears the draft, so edits made while it runs would be lost.
+  const locked = busy && !upload
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
   const { remove = [] } = draft
@@ -119,6 +120,7 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
   const photo = (p: DocumentProduct) => <span className="size-11 shrink-0 bg-surface [&_:is(picture,img)]:size-full [&_img]:object-cover"><ShopPhoto src={shopImages(p.images)[0]} size={44} /></span>
 
   function toggle(p: DocumentProduct, include: boolean) {
+    if (locked) return
     const without = (list: number[]) => list.filter(id => id !== p.id)
     const saved = linked.includes(p)
     setDraft({ ...draft, add: include && !saved ? [...add, p.id] : without(add), remove: !include && saved ? [...remove, p.id] : without(remove) })
@@ -164,12 +166,12 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
       if (!dirty) return say({ text: i18n.t('No unsaved changes') })
       if (await run(() => changeDocument(d.id, { ...draft, add }), i18n.t('Document saved.'))) setDraft({})
     }}>
-      <TitleFields value={titles} onChange={next => setDraft({ ...draft, ...next })} />
+      <TitleFields value={titles} readOnly={locked} onChange={next => setDraft({ ...draft, ...next })} />
       <div>
         <h3 className="mb-2 font-semibold">{i18n.t('Shown on')}</h3>
         {chosen.length ? <ul className="flex flex-wrap gap-2">{chosen.map(p => <li key={p.id} className="flex max-w-full items-center gap-3 rounded-sm border border-border">
           {photo(p)}<span className="min-w-0 py-1">{name(p)}</span>
-          <Button type="button" variant="ghost" className="grid size-11 shrink-0 place-items-center" aria-label={i18n.t('Remove {name}', { name: name(p) })} onClick={() => toggle(p, false)}><ShopIcon name="close" /></Button>
+          <Button type="button" variant="ghost" className="grid size-11 shrink-0 place-items-center" aria-disabled={locked || undefined} aria-label={i18n.t('Remove {name}', { name: name(p) })} onClick={() => toggle(p, false)}><ShopIcon name="close" /></Button>
         </li>)}</ul> : <p className="text-ink-muted">{i18n.t('Not shown on any product yet.')}</p>}
       </div>
       <div>
@@ -178,7 +180,7 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
             onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
         </label>
         {matches.length > 0 && <ul className="mt-2 rounded-sm border border-border">{matches.map(p => <li key={p.id} className="border-border not-first:border-t">
-          <button type="button" className="flex min-h-14 w-full cursor-pointer items-center gap-3 p-1 text-start hover:bg-surface-raised" onClick={() => toggle(p, true)}>
+          <button type="button" aria-disabled={locked || undefined} className="flex min-h-14 w-full cursor-pointer items-center gap-3 p-1 text-start hover:bg-surface-raised" onClick={() => toggle(p, true)}>
             {photo(p)}<span className="min-w-0 flex-1">{name(p)}</span><span className="pe-3"><ShopIcon name="plus" /></span>
           </button>
         </li>)}</ul>}

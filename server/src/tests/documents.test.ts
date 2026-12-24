@@ -1,6 +1,6 @@
-import { after, before, it } from 'node:test'
+import { after, before, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -49,6 +49,25 @@ async function create(text: string, fields: Record<string, string> = {}) {
   return { id, link: `/documents/${public_id}` }
 }
 const files = () => readdirSync(dir).sort()
+async function until(done: () => boolean) {
+  for (let i = 0; i < 100 && !done(); i++) await wait(20)
+  assert.ok(done())
+}
+/** Sends the start of an upload and waits until the server is writing it. */
+async function startUpload(token: string) {
+  const count = files().length
+  const upload = request({ port: app.port, path: '/api/admin/documents', method: 'POST', headers: {
+    Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data; boundary=x',
+  } })
+  const status = new Promise<number | undefined>(resolve => {
+    upload.on('response', res => { res.resume(); resolve(res.statusCode) })
+    upload.on('error', () => resolve(undefined))
+  })
+  const field = (name: string) => `--x\r\nContent-Disposition: form-data; name="${name}"\r\n\r\nGuide\r\n`
+  upload.write(`${field('title_ar')}${field('title_en')}--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF-1.7 partial`)
+  await until(() => files().length === count + 1)
+  return { upload, status }
+}
 const audit = (id: number, type = 'product_document') => app.db.prepare(
   'SELECT action FROM admin_audit WHERE target_type = ? AND target_id = ? AND admin_id = ? ORDER BY id').pluck().all(type, id, staff.userId)
 
@@ -62,25 +81,33 @@ it('requires the documents permission for every admin action', async () => {
 })
 
 it('stores only real PDFs up to the limit and leaves nothing behind after a rejected or interrupted upload', async () => {
-  const before = files()
+  // The first upload after a restart also clears what a crash left behind.
+  const leftover = '00000000-0000-4000-8000-000000000000.pdf'
+  for (const name of [leftover, `${leftover}.part`, 'notes.txt']) writeFileSync(join(dir, name), 'x')
+  const before = ['notes.txt']
   assert.equal((await admin('/documents', 'POST', form(Buffer.from('PK renamed.pdf')))).status, 415)
   assert.equal((await admin('/documents', 'POST', form(Buffer.alloc(limit + 1, '%PDF-')))).status, 413)
   assert.equal((await admin('/documents', 'POST', form(pdf('x'), { title_ar: 'دليل', title_en: ' ' }))).status, 422)
+  const noBoundary = { Authorization: `Bearer ${staff.token}`, 'Content-Type': 'multipart/form-data' }
+  assert.equal((await app.fetch('/api/admin/documents', { method: 'POST', headers: noBoundary, body: 'x' })).status, 422)
   assert.deepEqual(files(), before)
 
-  const interrupted = request({ port: app.port, path: '/api/admin/documents', method: 'POST', headers: {
-    Authorization: `Bearer ${staff.token}`, 'Content-Type': 'multipart/form-data; boundary=x', 'Content-Length': 1_000_000,
-  } })
-  interrupted.on('error', () => {})
-  interrupted.write('--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF-1.7 partial')
-  for (let i = 0; i < 100 && files().length === before.length; i++) await wait(20)
-  assert.equal(files().length, before.length + 1)
-  interrupted.destroy()
-  for (let i = 0; i < 100 && files().length > before.length; i++) await wait(20)
-  assert.deepEqual(files(), before)
+  const { upload } = await startUpload(staff.token)
+  upload.destroy()
+  await until(() => files().length === before.length)
 
   const { id } = await read(admin('/documents', 'POST', form(Buffer.alloc(limit, '%PDF-'))))
   await read(admin(`/documents/${id}`, 'DELETE'))
+  assert.deepEqual(files(), before)
+})
+
+it('refuses an upload that finishes after the owner revokes access', async () => {
+  const before = files()
+  const { token, userId } = await app.loginAs('staff', ['manage_documents_and_library'])
+  const { upload, status } = await startUpload(token)
+  app.db.prepare('DELETE FROM staff_permissions WHERE user_id = ?').run(userId)
+  upload.end('\r\n--x--\r\n')
+  assert.equal(await status, 403)
   assert.deepEqual(files(), before)
 })
 
@@ -123,7 +150,16 @@ it('keeps the link when a file is replaced, and keeps the old file when the repl
   assert.deepEqual(files(), stored)
   await serves('first')
 
+  // A failure after the record is saved must not remove the file it now uses.
+  const pragma = app.db.pragma.bind(app.db)
+  let restoring = false
+  const fail = mock.method(app.db, 'pragma', (source: string, options?: { simple?: boolean }) => {
+    if (restoring) throw new Error('disk error')
+    restoring = source === 'synchronous = FULL'
+    return pragma(source, options)
+  })
   await read(admin(`/documents/${id}/file`, 'PUT', form(pdf('second'), {})))
+  fail.mock.restore()
   await serves('second')
   assert.equal(files().length, stored.length)
   assert.notDeepEqual(files(), stored)

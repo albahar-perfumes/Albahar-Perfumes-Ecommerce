@@ -13,7 +13,7 @@ export function useDocuments() {
   const { data, loading, error, reload } = useAdminFetch(getDocuments)
   const [saved, setSaved] = useState<DocumentLibrary>()
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<{ text: string; failed?: boolean }>()
+  const [notice, setNotice] = useState<{ text: string; failed?: boolean; stale?: boolean }>()
   const [upload, setUpload] = useState<{ target: UploadTarget; percent: number }>()
   const [rejected, setRejected] = useState<{ target: UploadTarget; problem: UploadProblem; name: string }>()
   const uploading = useRef<AbortController>(undefined)
@@ -21,7 +21,20 @@ export function useDocuments() {
 
   // A lost response does not mean the change failed, so show what the server has.
   async function readBack() {
-    await getDocuments().then(setSaved).catch(() => {})
+    try {
+      setSaved(await getDocuments())
+      return true
+    } catch { return false }
+  }
+  function warnStale() {
+    setNotice({ failed: true, stale: true, text: i18n.t('This list may be out of date. Load it again before you make more changes.') })
+  }
+  async function refresh() {
+    if (busy) return
+    setBusy(true)
+    if (await readBack()) setNotice({ text: i18n.t('The list is up to date.') })
+    else warnStale()
+    setBusy(false)
   }
 
   async function run(write: () => Promise<DocumentLibrary>, done: string) {
@@ -34,8 +47,9 @@ export function useDocuments() {
       return true
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 0
-      await readBack()
-      setNotice({ failed: true, text: status === 403 ? i18n.t('You cannot make this change. Ask the owner.')
+      const fresh = await readBack()
+      if (!fresh && status !== 403) warnStale()
+      else setNotice({ failed: true, text: status === 403 ? i18n.t('You cannot make this change. Ask the owner.')
         : status === 422 ? i18n.t('Enter a title in Arabic and English.')
         : status === 404 || status === 409 ? i18n.t('Someone else changed this. The page now shows the latest version. Try again.')
         : i18n.t('Could not confirm the change. Check the list before trying again.') })
@@ -54,6 +68,7 @@ export function useDocuments() {
     setRejected(undefined)
     try {
       const problem = await pdfProblem(file)
+      controller.signal.throwIfAborted()
       if (problem) return void setRejected({ target: slot, problem, name: file.name })
       setUpload({ target: slot, percent: 0 })
       const { id, ...library } = await uploadDocument(target, file, percent => setUpload({ target: slot, percent }), controller.signal)
@@ -62,9 +77,9 @@ export function useDocuments() {
       return id
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 0
-      await readBack()
-      if (controller.signal.aborted) setNotice({ text: i18n.t('Upload cancelled.') })
-      else setRejected({ target: slot, name: file.name, problem: status === 413 ? 'size' : status === 415 ? 'type' : status === 422 ? 'titles' : 'failed' })
+      if (!await readBack()) warnStale()
+      else if (controller.signal.aborted) setNotice({ text: i18n.t('Upload cancelled.') })
+      if (!controller.signal.aborted) setRejected({ target: slot, name: file.name, problem: status === 413 ? 'size' : status === 415 ? 'type' : status === 422 ? 'titles' : 'failed' })
     } finally {
       setUpload(undefined)
       setBusy(false)
@@ -72,7 +87,7 @@ export function useDocuments() {
   }
 
   return {
-    library: saved ?? data, loading, error, reload, busy, notice, upload, rejected, run, send,
+    library: saved ?? data, loading, error, reload, busy, notice, upload, rejected, run, send, refresh,
     say: setNotice, cancelUpload: () => uploading.current?.abort(), clearRejected: () => setRejected(undefined),
   }
 }

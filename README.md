@@ -240,7 +240,7 @@ SQLite database stored at `data/store.db` (gitignored).
 
 **Backups** (production): `scripts/backup-db.sh` takes a consistent snapshot with `sqlite3 .backup` into `/home/deploy/backups`, keeps 7 days locally, then `rclone sync`s the snapshots to the Backblaze B2 bucket `albahar-perfumes-backups` (rclone remote `b2`). It is intended to run from cron every 6 hours; the crontab entry lives on the VPS, not in this repo. If rclone is missing or the sync fails, the local snapshot is kept and a warning is logged to `/home/deploy/backups/backup.log`.
 
-The script also copies the PDFs in `data/documents` to `documents/` in the same bucket. It never deletes them there, so every database snapshot can still find its files. To restore them, run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
+The script also copies the PDFs each snapshot lists to `documents/` in the same bucket. It never deletes them there, so every snapshot can still find its files. If an upload fails, the script keeps the PDFs in the backup folder and tries again on the next run. To restore, stop the app, restore the database, run `rclone copy b2:albahar-perfumes-backups/documents data/documents` and start the app. The first PDF upload after a start removes files in `data/documents` that the database does not list.
 
 Uploaded images in `data/imgs` are not backed up. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
 
