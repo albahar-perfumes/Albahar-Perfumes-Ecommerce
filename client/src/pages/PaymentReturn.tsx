@@ -11,6 +11,10 @@ import { getPaymentStatus, hasPendingSubmission, subscribeSubmissions } from '..
 import { canTrack, getConsent, savedGrant, subscribeConsent } from '../lib/consent'
 import { events, purchaseReported, resumeTracking } from '../lib/events'
 import { cartSnapshot } from '../lib/pricing'
+import { buyNowUrl } from '../lib/buyNow'
+
+// Keep the footer below the viewport while a verified result replaces its pending state.
+const resultLayout = 'max-w-lg mx-auto px-4 py-16 text-center min-h-[calc(100svh-var(--g1-header-height))]'
 
 export function PaymentReturn() {
   const [params] = useSearchParams()
@@ -33,9 +37,10 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const orderId = Number.isSafeInteger(id) && id > 0 ? String(id) : ''
   const invoice = orderId && <div><InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} /></div>
   const tracking = `/orders/${orderId}/tracking`
+  const [direct, setDirect] = useState<string>()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
-      : initialStatus === 'cancelled' ? 'cancelled' : 'error'
+      : 'error'
   )
 
   useEffect(() => {
@@ -51,6 +56,8 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
         const result = await getPaymentStatus(orderId, sig)
         if (cancelled) return
         if (result.status !== 'pending') {
+          const item = result.buy_now
+          if (item) setDirect(buyNowUrl(item.product_id, item.quantity, item.variant_id ?? undefined))
           setStatus(result.status)
           return
         }
@@ -67,7 +74,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   }, [status, orderId, sig])
 
   useEffect(() => {
-    if (status !== 'success' || !orderId) return
+    if (status !== 'success' || !orderId || direct) return
     // Only clear the cart this tab submitted, even when tracking is off.
     const key = `checkout:${orderId}`
     try {
@@ -76,7 +83,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
       sessionStorage.removeItem(key)
       if (submitted === cartSnapshot(items)) clearCart(items)
     } catch { /* Preserve the cart if we cannot verify which one was submitted. */ }
-  }, [status, orderId, items, clearCart])
+  }, [status, orderId, items, clearCart, direct])
 
   const confirmed = ['success', 'cash_on_delivery', 'cash_paid'].includes(status)
   // An active page can report while a review is submitting. Only reloading
@@ -116,17 +123,19 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
     const title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
       : status === 'pending' ? i18n.t('Checking your order…') : i18n.t('Could not confirm your order')
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className={resultLayout}>
         <Seo title={title} />
         <h1 className="text-2xl font-semibold font-display mb-2" aria-live="polite">
           {status === 'pending' ? <><span className="sr-only">{title}</span><span aria-hidden="true" className="block mx-auto w-48 h-8 bg-surface-raised rounded-sm" /></> : title}
         </h1>
         <p className="mb-2">{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
-        {status === 'cash_on_delivery' && <p className="text-ink-muted">{i18n.t('Pay the driver in cash when your order arrives.')}</p>}
-        {status === 'cash_paid' && <p>{i18n.t('Payment')}: {i18n.t('Paid')}</p>}
-        {(status === 'cash_on_delivery' || status === 'cash_paid') && invoice}
-        {status === 'unconfirmed' && <Button onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button>}
-        {status !== 'pending' && trackOrder}
+        <div className="min-h-36">
+          {status === 'cash_on_delivery' && <p className="text-ink-muted">{i18n.t('Pay the driver in cash when your order arrives.')}</p>}
+          {status === 'cash_paid' && <p>{i18n.t('Payment')}: {i18n.t('Paid')}</p>}
+          {(status === 'cash_on_delivery' || status === 'cash_paid') && invoice}
+          {status === 'unconfirmed' && <Button onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button>}
+          {status !== 'pending' && trackOrder}
+        </div>
         <div className="mt-4"><Link to="/products" className="inline-flex min-h-11 items-center text-primary-text underline">{i18n.t('Continue Shopping')}</Link></div>
       </div>
     )
@@ -134,7 +143,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'refunded' || status === 'refund_pending') {
     const heading = status === 'refunded' ? i18n.t('Refunded') : i18n.t('Refund pending')
-    return <div className="max-w-lg mx-auto px-4 py-16 text-center">
+    return <div className={resultLayout}>
       <Seo title={heading} />
       <h1 className="text-2xl font-display mb-2">{heading}</h1>
       <p>{i18n.t('Order ID')}: <bdi>#{orderId}</bdi></p>
@@ -146,7 +155,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'success') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className={resultLayout}>
         <Seo title={i18n.t('Payment Successful')} />
         <div className="text-6xl mb-4 text-success">✓</div>
         <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Payment Successful!')}</h1>
@@ -181,7 +190,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'pending' || status === 'unconfirmed' || status === 'review') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className={resultLayout}>
         <Seo title={i18n.t('Confirming Your Payment')} />
         <h1 className="text-2xl font-semibold font-display mb-2">{status === 'review' ? i18n.t('Payment received for a closed order') : status === 'unconfirmed' ? i18n.t('Payment not yet confirmed') : i18n.t('Confirming your payment…')}</h1>
         <p className="text-ink-dim mb-1">
@@ -204,7 +213,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
 
   if (status === 'cancelled') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+      <div className={resultLayout}>
         <Seo title={i18n.t('Payment Cancelled')} />
         <div className="text-6xl mb-4 text-accent">✕</div>
         <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Payment Cancelled')}</h1>
@@ -212,24 +221,20 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
         <p className="text-ink-dim mb-6">
           {i18n.t('Payment was not completed. You can try again.')}
         </p>
-        <Link to="/checkout">
-          <Button type="button">{i18n.t('Back to Checkout')}</Button>
-        </Link>
+        <Link className="g1-buy max-w-sm mx-auto" to={direct ?? '/checkout'}>{i18n.t('Back to Checkout')}</Link>
       </div>
     )
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-16 text-center">
+    <div className={resultLayout}>
       <Seo title={i18n.t('Payment Error')} />
         <div className="text-6xl mb-4 text-destructive">!</div>
       <h1 className="text-2xl font-semibold font-display mb-2">{i18n.t('Something went wrong')}</h1>
       <p className="text-ink-dim mb-6">
         {i18n.t('Please try again or contact us. If the amount was deducted from your card, do not worry — contact us with your order details and we will confirm it.')}
       </p>
-      <Link to="/checkout">
-        <Button type="button">{i18n.t('Back to Checkout')}</Button>
-      </Link>
+      <Link className="g1-buy max-w-sm mx-auto" to="/products">{i18n.t('Continue Shopping')}</Link>
     </div>
   )
 }

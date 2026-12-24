@@ -4,7 +4,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.context().route(url => url.protocol.startsWith('http') && url.origin !== baseURL, route => route.abort())
   await page.context().route('**/imgs/**', route => route.fulfill({ status: 204 }))
   await page.addInitScript(() => {
-    localStorage.setItem('locale', JSON.stringify('en'))
+    if (!localStorage.getItem('locale')) localStorage.setItem('locale', JSON.stringify('en'))
     if (!localStorage.getItem('cart')) localStorage.setItem('cart', JSON.stringify([{ product: { id: 1, name_en: 'Test Oud', name_ar: 'دهن العود الفاخر', price: 12.345, images: '[]' }, quantity: 1 }]))
   })
   await page.context().route(url => url.pathname.startsWith('/api/'), async route => {
@@ -153,6 +153,342 @@ async function savedAddress(page: Page) {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
 }
+
+async function buyNowProduct(page: Page) {
+  const product = { id: 1, sku: 'TEST', slug: 'test-oud', name_en: 'Test Oud', name_ar: 'عود', images: '[]', price: 10, has_variants: true, in_stock: true }
+  const sizes = [{ id: 11, product_id: 1, name_en: '15 ml', price: 10, stock: 1 },
+    { id: 12, product_id: 1, name_en: '30 ml', price: 15, list_price: 20, stock: 2 }]
+  const cart = JSON.stringify([{ product, variant: sizes[1], quantity: 2 },
+    { product: { id: 2, name_en: 'Musk', price: 4, images: '[]' }, quantity: 1 }])
+  await page.addInitScript(value => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('cart', value)
+      sessionStorage.setItem('seeded', 'yes')
+    }
+  }, cart)
+  await page.route(/\/api\/products\/(1|test-oud)(\/variants)?$/, route => route.fulfill({ json: {
+    ok: true, data: route.request().url().endsWith('/variants') ? sizes : product,
+  } }))
+  await page.goto('/products/test-oud')
+  await page.getByRole('button', { name: /30 ml.*15\.000/ }).click()
+  await page.getByRole('button', { name: /Increase quantity/ }).click()
+  await expect(page.getByRole('button', { name: /Increase quantity/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Added to cart/ })).toBeDisabled()
+  await expect(page.getByText('30.000 KWD', { exact: true })).toBeVisible()
+  return cart
+}
+
+test('Buy Now leaves a matching cart alone through Back and a pending cash order', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  await page.addStyleTag({ content: 'html { font-size: 150% !important }' })
+  const buy = page.getByRole('link', { name: /Buy Now/ })
+  await buy.press('Enter')
+  await expect(page.getByRole('link', { name: 'Edit selection' })).toBeVisible()
+  await page.goBack()
+  await expect(buy).toBeFocused()
+  await expect(buy).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+  await buy.press('Enter')
+  const summary = page.getByRole('complementary', { name: 'Order summary' })
+  await expect(summary.getByRole('listitem')).toHaveCount(1)
+  await expect(summary.getByRole('listitem')).toContainText('30 ml · Qty: 2')
+  await expect(summary.locator('del')).toHaveText('40.000 KWD')
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order 33\.000/ }).click()
+  const request = await pending
+  expect(request.request().postDataJSON()).toMatchObject({ buy_now: true, items: [{ product_id: 1, variant_id: 12, quantity: 2 }],
+    expected_prices: [{ price: 15, list_price: 20 }], expected_total: 33 })
+  await page.getByRole('link', { name: 'Edit selection' }).click()
+  await buy.click()
+  await expect(page.getByRole('button', { name: /Processing.*33\.000/ })).toBeDisabled()
+  await request.fulfill({ json: { ok: true, data: { order_id: 731, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
+test('Buy Now sends no cash order if it cannot save the recovery ID, even after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await savedAddress(page)
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key.startsWith('cash:')) throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  })
+  const methods: string[] = []
+  await page.route('**/api/checkout', route => {
+    methods.push(route.request().postDataJSON().payment_method)
+    return route.fulfill({ json: { ok: true, data: { order_id: 42, url: null } } })
+  })
+  const cart = await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  for (let i = 0; i < 2; i++) {
+    if (i) {
+      // Compare document positions: keyboard spacing and the cookie strip affect scroll restoration.
+      const footerTop = () => page.getByRole('contentinfo').evaluate(el => el.getBoundingClientRect().top + scrollY)
+      const initialTop = await footerTop()
+      const alertHeight = await page.getByRole('alert').evaluate(el => el.getBoundingClientRect().height)
+      const held = Promise.withResolvers<void>()
+      await page.route('**/api/products/1/variants', async route => { await held.promise; await route.fallback() })
+      await page.reload()
+      let loadingTop: number
+      try {
+        await expect(page.getByRole('status').getByText('Loading...', { exact: true })).toBeInViewport({ ratio: 1 })
+        await page.evaluate(() => document.fonts.ready)
+        await expect(page.getByRole('radio', { name: 'Pay online' })).toHaveCount(0)
+        loadingTop = await footerTop()
+        expect(Math.abs(loadingTop - (initialTop - alertHeight))).toBeLessThan(32)
+      } finally { held.resolve() }
+      await expect(page.getByRole('button', { name: /Pay 33\.000/ })).toBeEnabled()
+      expect(Math.abs(await footerTop() - loadingTop)).toBeLessThan(32)
+    }
+    await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+    await page.getByRole('button', { name: /Place order/ }).click()
+    await expect(page.getByRole('alert')).toContainText('browser storage')
+    expect(methods).toEqual([])
+    await expect(page.getByRole('radio', { name: 'Pay online' })).toBeChecked()
+  }
+  await page.getByRole('button', { name: /Pay 33\.000/ }).click()
+  await expect.poll(() => methods).toEqual(['online'])
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
+async function reloadNearFooter(page: Page, browserName: string, language: 'en' | 'ar') {
+  const arabic = language === 'ar'
+  const viewport = arabic ? { width: 360, height: 640 } : { width: 320, height: 568 }
+  await page.setViewportSize(viewport)
+  // A desktop scrollbar changes the line breaks in the phone footer.
+  await page.addInitScript(size => {
+    const root = new MutationObserver(() => {
+      if (!document.documentElement) return
+      document.documentElement.style.scrollbarWidth = 'none'
+      document.documentElement.style.fontSize = size
+      root.disconnect()
+    })
+    root.observe(document, { childList: true })
+  }, arabic ? '100%' : '175%')
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  await page.getByRole('button', { name: 'Reject', exact: true }).click()
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  if (arabic) await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  const pay = page.getByRole('button', { name: arabic ? /^دفع 33\.000/ : /^Pay 33\.000/ })
+  await expect(pay).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready)
+  const footer = page.getByRole('contentinfo')
+  await footer.evaluate((el, top) => scrollBy(0, el.getBoundingClientRect().top - top), arabic ? 210 : 110)
+  await expect(footer).toBeInViewport()
+
+  const address = Promise.withResolvers<void>()
+  const size = Promise.withResolvers<void>()
+  const fonts = Promise.withResolvers<void>()
+  await page.route('**/*.woff2', async route => { await fonts.promise; await route.fallback() })
+  await page.route('**/api/addresses', async route => { await address.promise; await route.fallback() })
+  await page.route('**/api/products/1/variants', async route => { await size.promise; await route.fallback() })
+  const loading = page.getByRole('status').getByText(arabic ? /التحميل/ : 'Loading...')
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(loading).toBeVisible()
+    expect(await footer.evaluate(el => el.getBoundingClientRect().width)).toBe(viewport.width)
+    // Some engines restore scroll only after the web fonts finish loading.
+    if (browserName === 'chromium') {
+      await expect(footer).toBeInViewport()
+      await expect(loading).toBeInViewport({ ratio: 1 })
+    }
+    fonts.resolve()
+    await page.evaluate(() => document.fonts.ready)
+    const quote = page.waitForResponse('**/api/delivery/estimate')
+    address.resolve()
+    await quote
+    await expect(loading).toBeInViewport({ ratio: 1 })
+  } finally { fonts.resolve(); address.resolve(); size.resolve() }
+  await expect(pay).toBeEnabled()
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+  if (browserName === 'chromium') {
+    // Include changes before the price response, while the saved address loads.
+    const shifts = await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const observer = new PerformanceObserver(() => {})
+      observer.observe({ type: 'layout-shift', buffered: true })
+      const entries = observer.takeRecords() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]
+      observer.disconnect()
+      return entries.reduce((total, e) => total + (e.hadRecentInput ? 0 : e.value), 0)
+    })
+    expect(shifts).toBeLessThan(0.1)
+  }
+  return pay
+}
+
+test('Buy Now keeps the loading status in view when enlarged English checkout reloads near the footer', async ({ page, browserName }) => {
+  await reloadNearFooter(page, browserName, 'en')
+})
+
+test('Buy Now keeps the loading status in view when Arabic checkout reloads near the footer', async ({ page, browserName }) => {
+  const pay = await reloadNearFooter(page, browserName, 'ar')
+
+  // Rotating a short phone used to move Pay between the page and the fixed bar every frame.
+  await page.setViewportSize({ width: 667, height: 375 })
+  const positions = await pay.evaluate(async button => {
+    const tops = new Set<number>()
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame)
+      if (frame >= 4) tops.add(Math.round(button.getBoundingClientRect().top))
+    }
+    return tops.size
+  })
+  expect(positions).toBe(1)
+})
+
+test('Buy Now checks a cash attempt in a second open tab before allowing either payment method', async ({ page, context }) => {
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  const second = await context.newPage()
+  await savedAddress(second)
+  await second.route('**/api/products/1', route => route.fulfill({ json: { ok: true, data: JSON.parse(cart)[0].product } }))
+  await second.route('**/api/products/1/variants', route => route.fulfill({ json: { ok: true, data: [JSON.parse(cart)[0].variant] } }))
+  const pending = Promise.withResolvers<import('@playwright/test').Route>()
+  const receipt = { order_id: 73, payment_method: 'cash_on_delivery', sig: 'fixture' }
+  await page.route('**/api/checkout', route => pending.resolve(route))
+  await second.route('**/api/checkout/cash-attempt', route => route.fulfill({ json: { ok: true, data: receipt } }))
+  await context.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await second.goto(page.url())
+  for (const tab of [page, second]) await tab.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order/ }).click()
+  const request = await pending.promise
+  await expect(second.getByRole('button', { name: /Place order|Pay / })).toHaveCount(0)
+  const checkStatus = second.getByRole('button', { name: 'Check payment status' })
+  await checkStatus.click()
+  await expect(second.getByRole('alert')).toHaveText('Your cash order is processing in another tab.')
+  await page.getByRole('link', { name: 'Edit selection' }).click()
+  await expect(page.getByRole('link', { name: /Buy Now/ })).toBeVisible()
+  await request.fulfill({ json: { ok: true, data: receipt } })
+  // The first tab holds the lock until it processes the receipt, even after the response finishes.
+  await expect.poll(() => second.evaluate(async () =>
+    (await navigator.locks.query()).held?.some(lock => lock.name?.startsWith('cash:'))
+  )).toBe(false)
+  await checkStatus.click()
+  await expect(second.getByText(/#73/)).toBeVisible()
+  await page.unroute('**/api/checkout')
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 25 * 3600000 })
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  const later = page.waitForRequest('**/api/checkout', { timeout: 5000 })
+  await page.getByRole('button', { name: /Place order/ }).click()
+  expect((await later).postDataJSON().cash_attempt).not.toBe(request.request().postDataJSON().cash_attempt)
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
+test('Buy Now recovers a cash confirmation that arrived while editing the selection', async ({ page }) => {
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  const buy = page.getByRole('link', { name: /Buy Now/ })
+  const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
+  await buy.click()
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await page.getByRole('button', { name: /Place order/ }).click()
+  const request = await pending
+  await page.getByRole('link', { name: 'Edit selection' }).click()
+  await expect(buy).toBeVisible()
+  const done = page.waitForResponse('**/api/checkout')
+  await page.route('**/api/checkout/cash-attempt', route => route.fulfill({ json: { ok: true, data: { order_id: 73, sig: 'fixture' } } }))
+  await request.fulfill({ json: { ok: true, data: { order_id: 73, payment_method: 'cash_on_delivery', sig: 'fixture' } } })
+  await (await done).finished()
+  await expect(page).toHaveURL(/\/products\//)
+  await buy.click()
+  await page.getByRole('button', { name: 'Check payment status' }).click()
+  await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible()
+  await expect(page.getByText(/#73/)).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
+
+test('guest Buy Now retries the same size after cancellation without writing the cart', async ({ page, baseURL }) => {
+  test.slow() // Includes two payment returns and their signature-free document reloads.
+  const cart = await buyNowProduct(page)
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key === 'cart') sessionStorage.setItem('cart-written', 'yes')
+      save.call(this, key, value)
+    }
+  })
+  await page.route('**/api/checkout', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ buy_now: true, items: [{ product_id: 1, variant_id: 12, quantity: 2 }], expected_total: 33 })
+    return route.fulfill({ json: { ok: true, data: { order_id: 42, url: `${baseURL}/gateway` } } })
+  })
+  await page.route('**/gateway', route => route.fulfill({ contentType: 'text/html', body: 'Fake gateway' }))
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await expect(page.getByRole('link', { name: 'Edit selection' })).toBeVisible()
+  const url = page.url()
+  await page.reload()
+  await expect(page.getByRole('listitem').filter({ hasText: '30 ml' })).toContainText('Qty: 2')
+  await page.getByPlaceholder('Email *').fill('guest@example.test')
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await page.getByPlaceholder(/Search area/).fill('Salmiya')
+  await page.getByPlaceholder('Block number').fill('1')
+  await page.getByPlaceholder('Street name').fill('3')
+  await page.getByRole('button', { name: 'Save Address' }).click()
+  await page.locator('input[type=tel]').fill('50000000')
+  await page.getByRole('button', { name: /Pay 33\.000/ }).click()
+  await expect(page).toHaveURL(/\/gateway$/)
+  // A payment provider can return in another tab without the original session storage.
+  expect(await page.evaluate(() => sessionStorage.getItem('checkout:42'))).toBeNull()
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: {
+    status: 'cancelled', buy_now: { product_id: 1, variant_id: 12, quantity: 2 },
+  } } }))
+  await page.goto('/payment/return?status=cancelled&order_id=42&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Payment Cancelled' })).toBeVisible()
+  const copied = await page.context().newPage()
+  await copied.goto(page.url())
+  await expect(copied.getByRole('main').getByRole('link', { name: 'Continue Shopping' })).toHaveAttribute('href', '/products')
+  await expect(copied.getByRole('link', { name: 'Back to Checkout' })).toHaveCount(0)
+  await copied.close()
+  await page.getByRole('link', { name: 'Back to Checkout' }).click()
+  await expect(page).toHaveURL(url)
+  await expect(page.getByRole('button', { name: /Pay 30\.000/ })).toBeVisible()
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: {
+    status: 'success', buy_now: { product_id: 1, variant_id: 12, quantity: 2 },
+  } } }))
+  await page.goto('/payment/return?status=success&order_id=42&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+  expect(await page.evaluate(() => sessionStorage.getItem('cart-written'))).toBeNull()
+})
+
+test('Buy Now never substitutes a sold-out size or the saved cart, even after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await savedAddress(page)
+  const cart = await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await expect(page.getByRole('button', { name: /Pay 33\.000/ })).toBeEnabled()
+  const recheck = Promise.withResolvers<void>()
+  await page.route('**/api/products/1/variants', async route => {
+    await recheck.promise
+    await route.fulfill({ json: { ok: true, data: [
+      { id: 11, product_id: 1, name_en: '15 ml', price: 10, stock: 2 },
+      { id: 12, product_id: 1, name_en: '30 ml', price: 15, stock: 0 },
+    ] } })
+  })
+  await page.route('**/api/checkout', route => route.fulfill({ status: 400, json: { ok: false, error: 'Insufficient stock for variant 12' } }))
+  await page.getByRole('button', { name: /Pay 33\.000/ }).press('Enter')
+  await expect(page.getByRole('alert')).toBeFocused()
+  recheck.resolve()
+  await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveText('This selection is unavailable.')
+  await expect(page.getByRole('alert')).toBeFocused()
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
+  await page.reload()
+  await expect(page.getByRole('alert')).toHaveText('This selection is unavailable.')
+  await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Back to product' })).toHaveAttribute('href', /variant=12/)
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+})
 
 test('checkout shows the localized delivery promise before payment and waits for a delivery quote to advance', async ({ page }) => {
   const quote = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/delivery/estimate', route => resolve(route)))

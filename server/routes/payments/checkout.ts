@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { getDb } from '../../db/index.js'
 import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { orderItemsFor } from '../../lib/orders.js'
@@ -13,6 +13,32 @@ import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
 import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 
 const router = Router()
+const attemptId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+// Keep the unique attempt after the recovery window, so a stale replay cannot buy again.
+const expired = "unixepoch(o.created_at) <= unixepoch('now', '-1 day')"
+
+// Check a lost response without reserving more stock or quoting today's price.
+// The attempt ID alone never authorizes a guest invoice or order signature.
+router.post('/checkout/cash-attempt', (req, res) => {
+  res.set('Cache-Control', 'private, no-store')
+  const { cash_attempt, guest_email, phone } = req.body ?? {}
+  if (typeof cash_attempt !== 'string' || !attemptId.test(cash_attempt)) {
+    return void res.status(400).json({ ok: false, error: 'Invalid cash attempt' })
+  }
+  // Claim the same unique ID as the order transaction. A null order_id retires
+  // an interrupted attempt before a late delivery quote can commit its order.
+  const db = getDb()
+  db.prepare('INSERT INTO direct_cash_attempts (attempt) VALUES (?) ON CONFLICT(attempt) DO NOTHING').run(cash_attempt)
+  const order = db.prepare(`SELECT o.id, o.user_id, o.guest_locale, u.email, json_extract(o.shipping_address, '$.phone') AS phone, ${expired} AS expired
+    FROM direct_cash_attempts a JOIN orders o ON o.id=a.order_id JOIN users u ON u.id=o.user_id WHERE a.attempt=?`)
+    .get(cash_attempt) as { id: number; user_id: number; guest_locale: string | null; email: string; phone: string; expired: number } | undefined
+  if (!order) return void res.json({ ok: true, data: null })
+  if (order.expired) return void res.status(410).json({ ok: false, error: 'CASH_ATTEMPT_EXPIRED' })
+  const matches = req.user ? !order.guest_locale && req.user.id === order.user_id
+    : order.guest_locale && order.email === guest_email && order.phone === deliveryPhone(phone)
+  if (!matches) return void res.status(403).json({ ok: false, error: 'CASH_ATTEMPT_CONFLICT' })
+  res.json({ ok: true, data: { order_id: order.id, payment_method: 'cash_on_delivery', sig: signOrderId(order.id) } })
+})
 
 function tag(value: unknown) {
   // Allow any tag that fits the store's 32 KiB request header limit without merging long names.
@@ -34,6 +60,13 @@ router.post('/checkout', async (req, res) => {
     return
   }
   const sanitizedItems = validated.items
+  if (req.body.buy_now !== undefined && (req.body.buy_now !== true || sanitizedItems.length !== 1)) {
+    return void res.status(400).json({ ok: false, error: 'Buy Now requires one item' })
+  }
+  const attempt = cash && req.body.buy_now ? req.body.cash_attempt : null
+  if (cash && req.body.buy_now && (typeof attempt !== 'string' || !attemptId.test(attempt))) {
+    return void res.status(400).json({ ok: false, error: 'Invalid cash attempt' })
+  }
 
   if (!cash && !UPAY_API_KEY) {
     res.status(500).json({ ok: false, error: 'Payment gateway not configured' })
@@ -62,6 +95,12 @@ router.post('/checkout', async (req, res) => {
     ? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(address_id,req.user!.id) as typeof address
     : address && { ...address, city: address.city || 'Kuwait' }
   if (!fullAddr) return void res.status(400).json({ ok: false, error: 'Invalid delivery address' })
+  // Never return a guest's signed confirmation for a different request, even
+  // if a caller reuses the same attempt ID. Don't store a second copy of the address.
+  const requestKey = attempt && createHmac('sha256', process.env.TOKEN_SECRET || '').update(JSON.stringify([
+    req.user?.id, guest_email, guest_name, req.body.phone, address_id, fullAddr, sanitizedItems,
+    req.body.expected_prices, req.body.expected_total, coupon_code, notes,
+  ])).digest('hex')
   const actualDeliveryFee = await estimateFee({ address: {
     area: fullAddr.area, block: fullAddr.block, street: fullAddr.street, building: fullAddr.building,
     latitude: fullAddr.latitude, longitude: fullAddr.longitude,
@@ -70,6 +109,15 @@ router.post('/checkout', async (req, res) => {
   // Do not leave a guest account or address behind when stock, prices or a code change.
   // The fee lookup stays outside the write transaction.
   const submit = db.transaction(() => {
+    if (attempt) {
+      const prior = db.prepare(`SELECT a.order_id, a.request_key, ${expired} AS expired FROM direct_cash_attempts a
+        LEFT JOIN orders o ON o.id=a.order_id WHERE a.attempt=?`).get(attempt) as
+        { order_id: number | null; request_key: string | null; expired: number } | undefined
+      if (prior) {
+        if (!prior.order_id || prior.expired || prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
+        return { orderId: prior.order_id, replay: true } as const
+      }
+    }
     if (isGuest) {
       db.prepare(`INSERT INTO users(email,name_en,name_ar,password_hash,role,locale)
         VALUES (?,?,?,'','customer','en') ON CONFLICT(email) DO NOTHING`)
@@ -92,22 +140,27 @@ router.post('/checkout', async (req, res) => {
       guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && user.locale === 'ar') ? 'ar' : 'en') : undefined,
       expectedPrices: req.body.expected_prices, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee,
       checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })
-    return { orderId, user, customerPhone, addressId }
+    // A payment can return in a different tab. Mark the order inside the same
+    // transaction so a retry can recover the exact selection without a saved cart.
+    if (req.body.buy_now) db.prepare('UPDATE orders SET buy_now=1 WHERE id=?').run(orderId)
+    if (attempt) db.prepare('INSERT INTO direct_cash_attempts (attempt, request_key, order_id) VALUES (?, ?, ?)').run(attempt, requestKey, orderId)
+    return { orderId, user, customerPhone, addressId, replay: false } as const
   })
   let result: ReturnType<typeof submit>
   try {
     result = submit.immediate()
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Order creation failed'
-    return void res.status(400).json({ ok: false, error: msg })
+    return void res.status(msg === 'CASH_ATTEMPT_CONFLICT' ? 409 : 400).json({ ok: false, error: msg })
   }
-  const { orderId, user, customerPhone } = result
+  const { orderId } = result
 
-  if (cash) {
-    notifyConfirmedOrder(orderId)
+  if (cash || result.replay) {
+    if (!result.replay) notifyConfirmedOrder(orderId)
     return void res.json({ ok: true, data: { order_id: orderId, payment_method: method, sig: signOrderId(orderId) } })
   }
 
+  const { user, customerPhone } = result
   const paymentReference = randomUUID().replaceAll('-', '')
   db.prepare("UPDATE orders SET upi_status = 'pending', upi_reference = ? WHERE id = ?").run(paymentReference, orderId)
 

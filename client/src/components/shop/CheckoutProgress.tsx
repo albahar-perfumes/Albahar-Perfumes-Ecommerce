@@ -7,13 +7,13 @@ import { ShopIcon } from './ShopIcon'
 import './checkout.css'
 
 // Keep a late announcement in the same row as the back link on both order pages.
-export function OrderNavigation({ cart = false }: { cart?: boolean }) {
+export function OrderNavigation({ cart = false, product }: { cart?: boolean; product?: string }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const announcement = useSettings().settings?.announcement
-  const label = cart ? i18n.t('Continue Shopping') : i18n.t('Back to cart')
+  const label = product ? i18n.t('Back to product') : cart ? i18n.t('Continue Shopping') : i18n.t('Back to cart')
   return <div className="order-navigation">
-    <Link className="g1-text-link" to={cart ? '/products' : '/cart'} aria-label={label}>
+    <Link className="g1-text-link" to={product ?? (cart ? '/products' : '/cart')} aria-label={label}>
       <ShopIcon name="arrow" /><span>{label}</span>
     </Link>
     {announcement?.enabled && (announcement.link
@@ -22,9 +22,9 @@ export function OrderNavigation({ cart = false }: { cart?: boolean }) {
   </div>
 }
 
-export function CheckoutProgress({ current }: { current: 'cart' | 'delivery' | 'payment' }) {
+export function CheckoutProgress({ current, direct }: { current: 'cart' | 'delivery' | 'payment'; direct?: boolean }) {
   const { i18n } = useLingui()
-  const steps = { cart: i18n.t('Cart'), delivery: i18n.t('Delivery'), payment: i18n.t('Payment') }
+  const steps = { cart: direct ? i18n.t('Product') : i18n.t('Cart'), delivery: i18n.t('Delivery'), payment: i18n.t('Payment') }
   const index = Object.keys(steps).indexOf(current)
   return <ol className="order-progress" aria-label={i18n.t('Checkout progress')}>
     {Object.entries(steps).map(([id, label], i) => <li key={id} aria-current={id === current ? 'step' : undefined}>

@@ -171,12 +171,14 @@ router.get('/:slug', (req, res) => {
   const db = getDb()
   const param = req.params.slug
   const id = Number(param)
-  const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param) as { details: string } | undefined
+  const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param) as
+    { details: string; has_variants: number; stock: number } | undefined
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  res.json({ ok: true, data: { ...sanitizeProduct(product), details: JSON.parse(product.details) } })
+  res.json({ ok: true, data: { ...sanitizeProduct(product), details: JSON.parse(product.details),
+    available_quantity: product.has_variants ? undefined : product.stock } })
 })
 
 // Public variants expose the size's stock so the storefront can grey out

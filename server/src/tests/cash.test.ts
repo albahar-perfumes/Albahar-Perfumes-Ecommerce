@@ -140,3 +140,78 @@ it('quotes and books a Kuwait map location even when the district spelling is mi
     assert.partialDeepStrictEqual(app.armada.bookings.at(-1), { destination_format: 'location_format', destination: { ...location, first_line: `${area}, 1, 3, 42` } })
   }
 })
+
+it('confirms a direct cash attempt once across concurrent retries and rejects reuse for another order', async () => {
+  app.db.exec('UPDATE product_variants SET price=4 WHERE id=1')
+  const item = { product_id: 1, variant_id: 1, quantity: 2 }
+  const fields = { buy_now: true, cash_attempt: '8326741d-1506-485b-a3d2-cb647710077f', items: [item], expected_total: 11 }
+  const alerts = app.armada.alerts.length
+  const [first, retry] = await Promise.all([checkout(fields), checkout(fields)])
+  assert.equal(first.status, 200)
+  const confirmed = await first.json()
+  assert.deepEqual(await retry.json(), confirmed)
+  assert.equal(app.armada.alerts.length, alerts + 1)
+  const sizes = await app.fetch('/api/products/1/variants')
+  assert.partialDeepStrictEqual(await sizes.json(), { data: [{ id: 1, stock: 3 }] })
+  for (const different of [{ guest_email: 'other@example.test' }, { items: [{ ...item, quantity: 1 }] }, { phone: '50000001' }]) {
+    assert.equal((await checkout({ ...fields, ...different })).status, 409)
+  }
+  assert.equal((await checkout(fields, customer)).status, 409)
+  assert.equal((await checkout({ ...fields, cash_attempt: '0998b68a-258f-4bb4-a53e-e35f97e725a1' })).status, 200)
+  const recover = (extra: object = {}, headers = {}) => app.fetch('/api/checkout/cash-attempt', {
+    method: 'POST', headers, body: JSON.stringify({ cash_attempt: fields.cash_attempt, guest_email: 'guest@test.com', phone: '50000002', ...extra }),
+  })
+  app.db.exec('UPDATE product_variants SET price=8, stock=0 WHERE id=1')
+  assert.equal((await recover({ phone: '50000001' })).status, 403)
+  assert.equal((await recover({ guest_email: 'other@example.test' })).status, 403)
+  assert.equal((await recover({}, customer)).status, 403)
+  assert.deepEqual(await (await recover()).json(), confirmed)
+  assert.equal(app.armada.alerts.length, alerts + 2)
+  app.db.exec("UPDATE orders SET created_at=datetime('now','-1 day') WHERE buy_now=1")
+  assert.equal((await recover()).status, 410)
+  assert.equal((await checkout(fields)).status, 409, 'expiry must not reopen a previous order or accept a duplicate')
+})
+
+it('only the purchasing account can recover a signed-in cash order', async () => {
+  app.db.exec('UPDATE products SET stock=3 WHERE id=2')
+  const cash_attempt = '4b84d4a3-7fb4-4bb5-ad46-3500fa9166dd'
+  const result = await checkout({ buy_now: true, cash_attempt, address_id: 1 }, customer)
+  assert.equal(result.status, 200)
+  const lookup = (headers = {}) => app.fetch('/api/checkout/cash-attempt', { method: 'POST', headers,
+    body: JSON.stringify({ cash_attempt, phone: '50000002', guest_email: 'customer@test.com' }) })
+  assert.equal((await lookup()).status, 403)
+  assert.equal((await lookup(owner)).status, 403)
+  assert.deepEqual(await (await lookup(customer)).json(), await result.json())
+})
+
+it('a negative cash lookup prevents a late checkout from committing after the delivery quote', async () => {
+  const cash_attempt = '8b64e511-143f-45a5-b811-ddcab03a0d57'
+  const body = { buy_now: true, cash_attempt, address_id: 1 }
+  const original = globalThis.fetch
+  const branch = process.env.ARMADA_DEFAULT_BRANCH
+  process.env.ARMADA_DEFAULT_BRANCH = 'fahad'
+  let started!: () => void, release!: () => void
+  const quoting = new Promise<void>(resolve => { started = resolve })
+  const held = new Promise<void>(resolve => { release = resolve })
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).endsWith('/v2/deliveries/estimate')) return original(input, init)
+    started()
+    await held
+    return Response.json({ delivery_fee: 2.75 })
+  }
+  const alerts = app.armada.alerts.length
+  try {
+    const late = checkout(body, customer)
+    await Promise.race([quoting, late.then(() => assert.fail('checkout skipped the delivery quote'))])
+    const result = await app.fetch('/api/checkout/cash-attempt', { method: 'POST', headers: customer, body: JSON.stringify({ cash_attempt }) })
+    assert.deepEqual(await result.json(), { ok: true, data: null })
+    release()
+    assert.equal((await late).status, 409)
+    assert.equal(app.armada.alerts.length, alerts)
+  } finally {
+    release()
+    globalThis.fetch = original
+    if (branch === undefined) delete process.env.ARMADA_DEFAULT_BRANCH
+    else process.env.ARMADA_DEFAULT_BRANCH = branch
+  }
+})

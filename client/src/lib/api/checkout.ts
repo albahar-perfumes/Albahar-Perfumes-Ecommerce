@@ -40,6 +40,8 @@ export function validateCoupon(code: string, items: CartItem[], phone: string) {
 }
 
 export function initiatePayment(data: {
+  buy_now?: true
+  cash_attempt?: string
   locale?: 'ar' | 'en'
   payment_method?: Order['payment_method']
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>
@@ -59,7 +61,10 @@ export function initiatePayment(data: {
 
 export function getPaymentStatus(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
-  return fetchApi<{ status: 'success' | 'pending' | 'cancelled' | 'review' | 'cash_on_delivery' | 'cash_paid' | 'refunded' | 'refund_pending' }>(`/payment/status?${params}`)
+  return fetchApi<{
+    status: 'success' | 'pending' | 'cancelled' | 'review' | 'cash_on_delivery' | 'cash_paid' | 'refunded' | 'refund_pending'
+    buy_now?: { product_id: number; variant_id: number | null; quantity: number }
+  }>(`/payment/status?${params}`)
 }
 
 export function createReview(data: { product_id: number; rating: number; comment?: string }) {

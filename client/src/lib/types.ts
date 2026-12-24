@@ -67,6 +67,8 @@ export interface Product {
   meta_description_en: string | null
   wholesale_price?: number | null
   in_stock?: boolean
+  /** Product detail only, when there are no separate sizes. */
+  available_quantity?: number
 }
 
 export interface Category {

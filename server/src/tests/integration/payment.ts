@@ -336,4 +336,27 @@ describe('payment', () => {
     })
     assert.strictEqual(res.status, 403)
   })
+
+  it('charges only the Buy Now size and quantity and leaves saved cart rows untouched', async () => {
+    app.db.exec(`INSERT INTO cart(session_id, product_id, variant_id, quantity) VALUES ('1',1,2,1), ('1',2,NULL,2)`)
+    const saved = () => app.db.prepare('SELECT * FROM cart ORDER BY id').all()
+    const before = saved()
+    const item = { product_id: 1, variant_id: 2, quantity: 2 }
+    const extra = await checkout({ buy_now: true, items: [item, { product_id: 2, quantity: 1 }], address_id: 1 })
+    assert.strictEqual(extra.res.status, 400)
+
+    const { res, json } = await checkout({ buy_now: true, items: [item], address_id: 1,
+      expected_prices: [{ price: 3000, list_price: null }], expected_total: 6003 })
+    assert.strictEqual(res.status, 200)
+    const id = json.data.order_id
+    const query = `order_id=${id}&sig=${signOrderId(id)}`
+    const status = await app.fetch(`/api/payment/status?${query}`)
+    assert.deepStrictEqual(await status.json(), { ok: true, data: { status: 'pending', buy_now: item } })
+    await paymentReturn(`${query}&track_id=track_123`)
+    const receipt = await app.fetch(`/api/payment/order-items?${query}`)
+    const { data } = await receipt.json() as { data: { total: number; items: { product_id: number; variant_name_en: string; quantity: number }[] } }
+    assert.strictEqual(data.total, 6003)
+    assert.deepStrictEqual(data.items.map(i => [i.product_id, i.variant_name_en, i.quantity]), [[1, 'Large', 2]])
+    assert.deepStrictEqual(saved(), before)
+  })
 })

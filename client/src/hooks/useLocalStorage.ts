@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
-export function useLocalStorage<T>(key: string, initialValue: T | (() => T), sync?: boolean) {
+export function useLocalStorage<T>(key: string, initialValue: T | (() => T), sync?: boolean, { writeInitial = true } = {}) {
   const [value, setValue] = useState<T>(() => {
     try {
       const jsonValue = localStorage.getItem(key)
@@ -9,9 +9,13 @@ export function useLocalStorage<T>(key: string, initialValue: T | (() => T), syn
     return typeof initialValue === 'function' ? (initialValue as () => T)() : initialValue
   })
 
+  // Reading a saved value on mount (including a payment return) isn't an edit.
+  const previous = useRef(value)
   useEffect(() => {
+    if (!writeInitial && Object.is(previous.current, value)) return
+    previous.current = value
     try { localStorage.setItem(key, JSON.stringify(value)) } catch { console.warn('useLocalStorage: write failed (quota exceeded or private mode)') }
-  }, [key, value])
+  }, [key, value, writeInitial])
 
   useEffect(() => {
     if (!sync) return

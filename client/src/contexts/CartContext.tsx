@@ -27,7 +27,7 @@ function replacementCart(snapshot: string) {
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useLocalStorage<CartItem[]>('cart', [])
+  const [items, setItems] = useLocalStorage<CartItem[]>('cart', [], false, { writeInitial: false })
 
   // Save the revision with the items in one storage write. A price refresh
   // keeps the revision, but removing and re-adding the same product changes it.

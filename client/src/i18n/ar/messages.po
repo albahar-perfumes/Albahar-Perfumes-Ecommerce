@@ -40,6 +40,76 @@ msgid "Add term"
 msgstr "إضافة كلمة بحث"
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "No order was placed. Free up browser storage for cash on delivery or pay online."
+msgstr "لم يُسجَّل طلبك. وفّر مساحة في المتصفح للدفع عند الاستلام أو ادفع إلكترونيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The 24-hour recovery window has ended. Contact us if you need help with this order."
+msgstr "انتهت مهلة استرجاع الطلب بعد ٢٤ ساعة. تواصل معنا إذا احتجت إلى مساعدة بشأن هذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Start a new order"
+msgstr "بدء طلب جديد"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Your cash order is processing in another tab."
+msgstr "طلب الدفع عند الاستلام قيد المعالجة في علامة تبويب أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Check your previous cash order before ordering again."
+msgstr "تحقق من طلب الدفع عند الاستلام السابق قبل تقديم طلب آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "This selection is unavailable."
+msgstr "هذا الاختيار غير متوفر."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Edit selection"
+msgstr "تعديل الاختيار"
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The total changed. Review the price and delivery fee before paying."
+msgstr "تغيّر المجموع. راجع السعر ورسوم التوصيل قبل الدفع."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "You can add up to {qty} more to your cart."
+msgstr "يمكنك إضافة {qty} كحد أقصى إلى سلتك."
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "In stock"
+msgstr "متوفر"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "Buy Now"
+msgstr "اشتر الآن"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductPage.tsx
+msgid "This item only"
+msgstr "لهذا المنتج فقط"
+
+#. js-lingui-explicit-id
+#: src/hooks/useCartPrices.ts
+msgid "Could not check the price. Try again."
+msgstr "تعذر التحقق من السعر. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
+msgid "Back to product"
+msgstr "العودة إلى المنتج"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminMenu.tsx
 msgid "Menu editor"
@@ -3493,6 +3563,7 @@ msgid "No reviews yet"
 msgstr "لا توجد تقييمات بعد"
 
 #. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "Product"
 msgstr "المنتج"
