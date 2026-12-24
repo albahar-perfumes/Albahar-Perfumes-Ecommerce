@@ -220,14 +220,14 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   const title = { ar: 'مختارات', en: 'Picks' }
   const products = ['Rose', 'Amber', 'Musk'].map((name, i) => ({ id: i + 1, sku: name, slug: name.toLowerCase(), name_en: name, name_ar: name,
     description_en: '', description_ar: '', price: 10 + i, list_price: i ? 15 : null, images: '[]', volume: '3ml', in_stock: true, has_variants: false }))
-  const review = { id: 1, rating: 4, comment: 'رائحة هادئة', at: '2026-12-01T10:00:00Z', product: products[0] }
+  const review = { id: 1, rating: 4, comment: 'رائحة هادئة', at: '2026-12-01T10:00:00Z', name: { ar: null, en: null }, product: products[0] }
   const row = { type: 'product-row', hidden: false, content: { title, source: 'chosen', ids: [1, 99, 2, 3], category: null, count: 4 } } satisfies HomeSection
   const reviews = { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, count: 3 } } satisfies HomeSection
   const [hero, faq] = originalSections()
   let saved: HomeSection[] = []
   let reviewed: 'approved' | 'failed' | 'revoked' = 'approved'
   let rowEmpty = false
-  let release: (() => void) | undefined
+  let gate = Promise.resolve()
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
     localStorage.setItem('token', JSON.stringify('fixture-staff'))
@@ -242,8 +242,8 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
     if (url.pathname === '/api/admin/homepage') data = { revision: 1, draft: null, published: [hero, row, reviews, faq] }
     if (url.pathname === '/api/admin/homepage/items') {
       if (reviewed === 'failed') return route.fulfill({ status: 503, json: { ok: false } })
-      const { rows } = route.request().postDataJSON() as { rows: { count: number }[] }
-      if (rows[0]?.count === 8) await new Promise<void>(resolve => { release = resolve })
+      const { rows } = route.request().postDataJSON() as { rows: unknown[] }
+      await gate
       data = { rows: rows.map(() => ({ products, total: 3 })), reviews: reviewed === 'approved' ? [review] : [], reviewCount: 1 }
     }
     if (url.pathname === '/api/admin/homepage/discard') data = { revision: 3, draft: null, published: [hero, row, reviews, faq] }
@@ -294,12 +294,15 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await expect(page.getByText(/1 approved review with text/)).toBeVisible()
   await page.getByRole('button', { name: 'Picks' }).click()
   await page.getByRole('button', { name: 'On Sale' }).click()
-  await page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name: '8' }).click()
-  await expect.poll(() => !!release).toBe(true)
+  await expect(page.getByText('3 products are on Sale.')).toBeVisible()
+  let open!: () => void
+  gate = new Promise(resolve => { open = resolve })
+  // Going back to the first limit must not bring back its earlier answer.
+  for (const limit of ['8', '4']) await page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name: limit }).click()
   await page.getByRole('button', { name: 'Opinions' }).click()
   await expect(page.getByRole('group', { name: 'Show up to' })).toBeVisible()
   await expect(page.getByText(/approved reviews? with text/)).toHaveCount(0)
-  release!()
+  open()
   await expect(page.getByText(/1 approved review with text/)).toBeVisible()
   await page.getByRole('button', { name: 'Discard' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click()

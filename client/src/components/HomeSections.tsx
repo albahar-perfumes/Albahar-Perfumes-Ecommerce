@@ -76,7 +76,7 @@ function Review({ review, locale, focusPrefix }: { review: HomeReview; locale: '
     <Stars rating={review.rating} size="sm" />
     <blockquote dir="auto">{review.comment}</blockquote>
     <div className="home-review-by">
-      <p><strong>{i18n.t('Customer')}</strong> <time dateTime={review.at}>{date}</time></p>
+      <p><strong><bdi>{review.name[locale] ?? i18n.t('Customer')}</bdi></strong> <time dateTime={review.at}>{date}</time></p>
       <ReturnLink control={focusPrefix + review.id} to={productUrl(product.slug)} state={{ shopBack: true }}>
         <ShopPhoto src={shopImages(product.images)[0]} size={56} /><span>{product[`name_${locale}`]}</span>
       </ReturnLink>

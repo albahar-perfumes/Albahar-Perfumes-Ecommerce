@@ -1,5 +1,6 @@
 import { getDb } from '../db/index.js'
 import { publicProducts, sanitizeProduct } from '../routes/products.js'
+import { reviewerName } from './reviewerName.js'
 import type { HomeReview, RowItems, RowSource } from './homepage.js'
 
 // Show the size that is on sale, preferring one a shopper can buy. A sale may
@@ -45,18 +46,19 @@ export function reviewCount() {
   return comments.filter(hasWords).length
 }
 
-type ReviewRow = Omit<HomeReview, 'product'> & HomeReview['product']
+type ReviewRow = Omit<HomeReview, 'name' | 'product'> & HomeReview['product'] & { account_ar: string; account_en: string }
 
-/** The newest approved reviews. Never read the account here: no part of a customer's name may reach the homepage. */
+/** The newest approved reviews. Full account names stay on the server. */
 export function reviewItems(): HomeReview[] {
   const rows = getDb().prepare(`SELECT r.id, r.rating, r.comment, strftime('%Y-%m-%dT%H:%M:%SZ', r.created_at) AS at,
-      p.name_ar, p.name_en, p.slug, p.images
-    FROM reviews r JOIN products p ON p.id=r.product_id
+      u.name_ar AS account_ar, u.name_en AS account_en, p.name_ar, p.name_en, p.slug, p.images
+    FROM reviews r JOIN users u ON u.id=r.user_id JOIN products p ON p.id=r.product_id
     WHERE r.approved=1 AND r.comment IS NOT NULL ORDER BY r.created_at DESC, r.id DESC`).iterate() as IterableIterator<ReviewRow>
   const reviews: HomeReview[] = []
-  for (const { id, rating, comment, at, ...product } of rows) {
+  for (const { id, rating, comment, at, account_ar, account_en, ...product } of rows) {
     if (!hasWords(comment)) continue
-    reviews.push({ id, rating, comment, at, product })
+    const ar = reviewerName(account_ar), en = reviewerName(account_en)
+    reviews.push({ id, rating, comment, at, name: { ar: ar ?? en, en: en ?? ar }, product })
     if (reviews.length === 6) break
   }
   return reviews

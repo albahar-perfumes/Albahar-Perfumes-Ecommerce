@@ -269,9 +269,9 @@ it('fills product rows with current products at the prices the shop and cart cha
   }
 })
 
-it('shows only approved written reviews, without any part of the account name, in the shop and the staff preview', async () => {
+it('shows only approved written reviews, with a first name and last initial, in the shop and the staff preview', async () => {
   const { revision } = await editor()
-  const people = [['عبد الرحمن المطيري', 'Abdul Rahman Al Mutairi'], ['نورةالعتيبي', 'NouraAlOtaibi'], ['جابر', 'Smith'], ['سري', 'Hidden Person'], ['صامت', 'Silent Person'], ['خفي', 'Blank Person']]
+  const people = [['عبد الرحمن المطيري', 'Abdul Rahman Al Mutairi'], ['نورةالعتيبي', 'Noura Al Otaibi'], ['جابرالمطيري', 'janesmith'], ['سري', 'Hidden Person'], ['صامت', 'Silent Person'], ['خفي', 'Blank Person']]
   people.forEach(([ar, en], i) => {
     app.db.prepare("INSERT INTO users(id,email,password_hash,name_ar,name_en) VALUES (?,?,'x',?,?)").run(500 + i, `r${i}@example.test`, ar, en)
     app.db.prepare('INSERT INTO reviews(id,product_id,user_id,rating,comment,approved,created_at) VALUES (?,2,?,4,?,?,?)')
@@ -282,15 +282,13 @@ it('shows only approved written reviews, without any part of the account name, i
   const { token } = await data<{ token: string }>(request(author.token, '/preview', { revision: saved.revision }))
   const preview = await (await request(publisher.token, '/preview/read', { token })).text()
   await data(request(author.token, '/publish', { revision: saved.revision, sections: reviews }))
-  type Shown = { content: { reviews: { id: number }[] } }
+  type Shown = { content: { reviews: { id: number; name: { ar: string | null; en: string | null } }[] } }
   const shown = async () => (await live() as unknown as Shown[]).flatMap(s => s.content.reviews)
   assert.equal((await data<{ reviewCount: number }>(request(author.token, '/items', { rows: [] }))).reviewCount, 3)
-  assert.deepEqual((await shown()).map(r => r.id), [700, 701, 702])
-  const names = people.flat().flatMap(name => name.split(' ')).filter(part => part.length > 2)
+  assert.deepEqual((await shown()).map(r => [r.id, r.name.ar, r.name.en]), [[700, 'عبد الرحمن م.', 'Abdul M.'], [701, 'Noura O.', 'Noura O.'], [702, null, null]])
   const items = await (await request(author.token, '/items', { rows: [] })).text()
   for (const body of [preview, items, await (await app.fetch('/api/homepage')).text(), homepageWithPoster('<div id="root"></div>')]) {
-    assert.ok(body.includes('Comment 0') && !/Comment 3|example\.test|user_id/.test(body))
-    assert.deepEqual(names.filter(part => body.includes(part)), [])
+    assert.ok(body.includes('Comment 0') && !/Comment 3|Mutairi|Otaibi|smith|المطيري|العتيبي|example\.test|user_id/i.test(body))
   }
   app.db.exec('UPDATE reviews SET approved=0 WHERE id=700; DELETE FROM reviews WHERE id=701')
   assert.deepEqual((await shown()).map(r => r.id), [702])

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { useBlocker, useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
@@ -132,7 +132,9 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   // Chosen products come from the catalogue above. Asking the server on every move in
   // the list would count toward the admin request limit and could block a save.
   const automatic = sections.filter(s => s.type === 'product-row' && s.content.source !== 'chosen')
-  const request = JSON.stringify(automatic.map(s => s.type === 'product-row' && rowKey(s.content)))
+  const rows = JSON.stringify(automatic.map(s => s.type === 'product-row' && rowKey(s.content)))
+  // A new object for every change, so going back to an earlier choice does not bring back its old answer.
+  const request = useMemo(() => ({ rows }), [rows])
   const items = useAdminFetch(async signal => ({ request, ...await loadItems(automatic, signal) }), [request])
   // Hide earlier counts while a new answer is loading or after it failed.
   const answer = items.loading || items.error || items.data?.request !== request ? null : items.data

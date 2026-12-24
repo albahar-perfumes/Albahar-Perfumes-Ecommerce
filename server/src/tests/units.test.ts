@@ -5,6 +5,7 @@ import { signToken, verifyToken, resetSecretForTesting } from '../../lib/token.j
 import { isValidTransition } from '../../lib/orderState.js'
 import { upayHeaders } from '../../routes/payments/core.js'
 import { sanitizeSearchQuery } from '../../lib/search.js'
+import { reviewerName } from '../../lib/reviewerName.js'
 
 const SECRET = 'test-secret-32-bytes-xxxxxxxxxxxxxx'
 
@@ -82,4 +83,16 @@ describe('search input sanitizer', () => {
     }
     for (const word of ['عود', 'مسك', 'زيت']) assert.ok(result.includes(word))
   })
+})
+
+it('shortens a clear account name to the first name and last initial', () => {
+  for (const [account, shown] of [
+    ['Faisal Al Mutairi', 'Faisal M.'], ['Faisal Al-Mutairi', 'Faisal M.'], ['Faisal AlMutairi', 'Faisal M.'], ['Faisal Almutairi', 'Faisal A.'],
+    ['FAISAL ALMUTAIRI', 'Faisal A.'], ['faisal al-mutairi', 'Faisal M.'], ["Jane O'Brien", 'Jane O.'], ['Zoë Marie Smith', 'Zoë S.'],
+    ['فيصل المطيري', 'فيصل م.'], ['نورة بنت سعد العتيبي', 'نورة ع.'], ['عبد الرحمن المطيري', 'عبد الرحمن م.'], ['عبدالله الكندري', 'عبدالله ك.'], ['نورالدين حسن', 'نورالدين ح.'], ['عبد الرحمن', null],
+    ['Smith', null], ['janesmith', null], ['جابرالمطيري', null], ['JaneSmith Doe', null], ['Jane-Ann Smith', null], ['  ', null], ['Jane -', null],
+    ['Dr. Smith', null], ['Dr Smith', null], ['د المطيري', null], ['أبو خالد المطيري', null], ['أم خالد', null], ['Al Mutairi', null],
+    ['Smith, Jane', null], ['Smith\uff0c Jane', null], ['Smith\u060c Jane', null], ['Smith \u01c0 Jane', null], ['Jane Smith2', null], ['سارة ۴', null],
+    ['Jane Smith\u200bDoe', null], ['Jane\u034fSmith Doe', null], ['Jane\u00a0Smith', null], ['سارة Smith', null],
+  ] as const) assert.equal(reviewerName(account), shown, account)
 })
