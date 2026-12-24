@@ -507,6 +507,7 @@ msgstr "Remove from row: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
+#: src/pages/admin/AdminDocuments.tsx
 msgid "Add a product"
 msgstr "Add a product"
 
@@ -6215,11 +6216,6 @@ msgstr "Remove {name}"
 #: src/pages/admin/AdminDocuments.tsx
 msgid "No products linked."
 msgstr "No products linked."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDocuments.tsx
-msgid "Add a product"
-msgstr "Add a product"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx

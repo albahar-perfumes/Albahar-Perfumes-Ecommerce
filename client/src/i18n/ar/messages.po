@@ -507,6 +507,7 @@ msgstr "إزالة من الصف: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
+#: src/pages/admin/AdminDocuments.tsx
 msgid "Add a product"
 msgstr "إضافة منتج"
 
@@ -6215,11 +6216,6 @@ msgstr "إزالة {name}"
 #: src/pages/admin/AdminDocuments.tsx
 msgid "No products linked."
 msgstr "لا توجد منتجات مرتبطة بهذا المستند."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDocuments.tsx
-msgid "Add a product"
-msgstr "إضافة منتج"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
