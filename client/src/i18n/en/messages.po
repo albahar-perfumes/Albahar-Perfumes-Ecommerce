@@ -3286,6 +3286,26 @@ msgid "Install the admin on your phone"
 msgstr "Install the admin on your phone"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "This screen could not load"
+msgstr "This screen could not load"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "Refresh to load the latest version of the admin."
+msgstr "Refresh to load the latest version of the admin."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "No internet connection"
+msgstr "No internet connection"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "Check your connection, then refresh."
+msgstr "Check your connection, then refresh."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "Order source report"

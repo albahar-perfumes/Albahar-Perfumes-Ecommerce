@@ -36,6 +36,22 @@
             link.href = '/admin-app/' + file[1]
             document.head.appendChild(link)
           })
+          // The connection can drop after this page arrives but before the app does.
+          addEventListener('error', function(event) {
+            if (event.target.tagName !== 'SCRIPT') return
+            var english = locale === 'en'
+            var box = document.createElement('main')
+            box.style.cssText = 'max-width: 26rem; margin: 20vh auto; padding: 24px; font: 16px/1.6 system-ui, sans-serif'
+            ;[['h1', english ? 'The admin could not load' : 'تعذّر تحميل لوحة الإدارة'],
+              ['p', english ? 'Check your internet connection, then try again.' : 'تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى.'],
+              ['button', english ? 'Try again' : 'حاول مرة أخرى']].forEach(function(part) {
+              box.appendChild(document.createElement(part[0])).textContent = part[1]
+            })
+            box.firstChild.style.cssText = 'font-size: 24px; font-weight: 600'
+            box.lastChild.style.cssText = 'min-height: 48px; margin-top: 24px; padding: 12px 32px; border: 0; border-radius: 10px; background: #7a4e2d; color: #fff; font: inherit; cursor: pointer'
+            box.lastChild.addEventListener('click', function() { location.reload() })
+            document.body.appendChild(box)
+          }, true)
         }
         if (history.scrollRestoration) history.scrollRestoration = 'manual'
       })()

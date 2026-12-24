@@ -47,7 +47,8 @@ const offlinePage = `<!doctype html>
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', event => {
-  if (event.request.mode !== 'navigate') return
+  // The scope is a prefix, so it also matches shop addresses such as /administer.
+  if (event.request.mode !== 'navigate' || !/^\/admin(\/|$)/.test(new URL(event.request.url).pathname)) return
   event.respondWith(fetch(event.request).catch(() =>
     new Response(offlinePage, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })))
 })

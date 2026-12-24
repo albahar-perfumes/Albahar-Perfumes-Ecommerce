@@ -1,30 +1,26 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
-import { hasNewVersion } from '../../lib/adminApp'
-
-function subscribeConnection(notify: () => void) {
-  window.addEventListener('online', notify)
-  window.addEventListener('offline', notify)
-  return () => {
-    window.removeEventListener('online', notify)
-    window.removeEventListener('offline', notify)
-  }
-}
+import { useAuth } from '../../contexts/AuthContext'
+import { hasNewVersion, useOnline } from '../../lib/adminApp'
 
 /** Warns when the screen may be out of date. Staff choose when to refresh, so unsaved edits stay. */
 export function AdminNotice() {
   const { i18n } = useLingui()
   const { pathname } = useLocation()
-  const online = useSyncExternalStore(subscribeConnection, () => navigator.onLine)
+  const { user } = useAuth()
+  const online = useOnline()
   const [updated, setUpdated] = useState(false)
   // Opening another screen loads current data, so only this one needs the reminder.
-  const [reconnectedOn, setReconnectedOn] = useState<string>()
+  const [reconnected, setReconnected] = useState(false)
 
   useEffect(() => {
-    const reconnect = () => setReconnectedOn(pathname)
+    const reconnect = () => setReconnected(true)
     window.addEventListener('online', reconnect)
-    return () => window.removeEventListener('online', reconnect)
+    return () => {
+      window.removeEventListener('online', reconnect)
+      setReconnected(false)
+    }
   }, [pathname])
 
   useEffect(() => {
@@ -38,9 +34,9 @@ export function AdminNotice() {
     return () => document.removeEventListener('visibilitychange', check)
   }, [pathname])
 
-  const message = !online ? i18n.t('You are offline. The information on this page may be out of date.')
+  const message = !online ? user ? i18n.t('You are offline. The information on this page may be out of date.') : i18n.t('No internet connection')
     : updated ? i18n.t('A new version of the admin is ready.')
-      : reconnectedOn === pathname ? i18n.t('You are back online. Refresh to see current information.') : ''
+      : reconnected && user ? i18n.t('You are back online. Refresh to see current information.') : ''
 
   return (
     <div className={message ? 'sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>

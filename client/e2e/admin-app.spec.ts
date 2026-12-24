@@ -41,6 +41,28 @@ test('an open admin offers the new version after a deploy', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible()
 })
 
+test('a screen that fails to load never discards edits made on another screen', async ({ page }) => {
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, deliveryEstimate: { ar: 'اليوم', en: 'Today' } } } }))
+  let fail!: () => void
+  const held = new Promise<void>(resolve => { fail = resolve })
+  await page.route('**/AdminReviews.tsx*', async route => { await held; await route.fulfill({ status: 404 }) })
+  await page.goto('/admin/settings?lang=en')
+  const fee = page.getByLabel('Fallback delivery fee (KD)')
+  await expect(fee).toHaveValue('3')
+  await page.getByRole('link', { name: 'Reviews', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/reviews$/)
+  await page.getByRole('link', { name: 'Store settings', exact: true }).click()
+  await fee.fill('42')
+  const failed = page.waitForEvent('console', message => message.text().includes('Admin screen failed to load'))
+  fail()
+  await failed
+  await page.getByRole('button', { name: 'Install app' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(fee).toHaveValue('42')
+  await page.getByRole('link', { name: 'Reviews', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'This screen could not load' })).toBeVisible()
+})
+
 test('staff without a connection see the offline page and nothing is cached', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright supports service workers in Chromium only.')
   await page.goto('/admin/orders?lang=en')

@@ -28,6 +28,19 @@ export function useInstallPrompt() {
   })
 }
 
+function subscribeConnection(notify: () => void) {
+  window.addEventListener('online', notify)
+  window.addEventListener('offline', notify)
+  return () => {
+    window.removeEventListener('online', notify)
+    window.removeEventListener('offline', notify)
+  }
+}
+
+export function useOnline() {
+  return useSyncExternalStore(subscribeConnection, () => navigator.onLine)
+}
+
 /** True when the admin was opened from its home screen icon. */
 export function isInstalledApp() {
   return matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true)
@@ -38,17 +51,6 @@ export function startAdminApp() {
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault()
     setInstallPrompt(event as InstallPromptEvent)
-  })
-
-  // A deploy removes the previous screens' files. Load the new version, or the offline page.
-  window.addEventListener('vite:preloadError', () => {
-    if (!navigator.onLine && !navigator.serviceWorker?.controller) return
-    try {
-      const key = 'admin-reloaded-at'
-      if (Date.now() - Number(sessionStorage.getItem(key)) < 10_000) return
-      sessionStorage.setItem(key, String(Date.now()))
-    } catch { return }
-    location.reload()
   })
 
   if (import.meta.env.PROD) {

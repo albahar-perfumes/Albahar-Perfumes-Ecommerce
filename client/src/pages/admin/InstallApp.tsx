@@ -12,6 +12,7 @@ export function InstallApp() {
   const { i18n } = useLingui()
   const install = useInstallPrompt()
   const dialog = useRef<HTMLDialogElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
   if (isInstalledApp()) return null
 
   const guides = [
@@ -29,15 +30,23 @@ export function InstallApp() {
     ] },
   ].filter(guide => guide.show)
 
+  function open() {
+    if (android && install) { install(); return }
+    dialog.current?.showModal()
+    // Close takes focus by default and would scroll enlarged text to the last step.
+    title.current?.focus()
+    dialog.current?.scrollTo(0, 0)
+  }
+
   return <>
-    <button type="button" onClick={() => { if (android && install) install(); else dialog.current?.showModal() }}
+    <button type="button" onClick={open}
       className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm text-start cursor-pointer hover:bg-surface">
       {i18n.t('Install app')}
     </button>
     <dialog ref={dialog} aria-labelledby="install-title" onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}
       className="m-auto w-[min(28rem,calc(100%-2rem))] max-h-[90dvh] overflow-y-auto rounded-lg bg-surface-raised text-ink backdrop:bg-black/50">
       <div className="p-6">
-        <h2 id="install-title" className="text-xl font-semibold mb-4">{i18n.t('Install the admin on your phone')}</h2>
+        <h2 ref={title} id="install-title" tabIndex={-1} className="text-xl font-semibold mb-4 outline-none">{i18n.t('Install the admin on your phone')}</h2>
         {guides.map(({ title, steps }) => <section key={title} className="mb-5">
           <h3 className="font-semibold mb-2">{title}</h3>
           <ol className="list-decimal ps-6 space-y-2">{steps.map(step => <li key={step}>{step}</li>)}</ol>

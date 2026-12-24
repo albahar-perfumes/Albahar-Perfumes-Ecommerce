@@ -20,6 +20,10 @@ function RefreshLegacyProfile() {
 }
 
 export function AdminLayout() {
+  return <><AdminNotice /><AdminContent /></>
+}
+
+function AdminContent() {
   const { user, requestedLogout } = useAuth()
   const { i18n } = useLingui()
   const { pathname, hash } = useLocation()
@@ -55,16 +59,15 @@ export function AdminLayout() {
   ]
   const visible = nav.filter(item => item.any.some(permission => can(user, permission)))
   if (path === '/admin' && visible.length && visible[0].path !== path) return <Navigate to={visible[0].path} replace />
-  if (path === '/admin/menu') return <><AdminNotice /><Outlet key={user.id} /></>
-  if (path === '/admin/homepage') return can(user, 'manage_pages_and_content') ? <><AdminNotice /><Outlet key={user.id} /></> : (
+  if (path === '/admin/menu') return <Outlet key={user.id} />
+  if (path === '/admin/homepage') return can(user, 'manage_pages_and_content') ? <Outlet key={user.id} /> : (
     <div className="p-6">
       <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
       <a className="inline-flex items-center min-h-11 underline" href="/admin">{i18n.t('Back to admin')}</a>
     </div>
   )
 
-  return <>
-    <AdminNotice />
+  return (
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)]">
       <aside className="flex flex-wrap md:block w-full md:w-56 shrink-0 p-4 md:space-y-1 md:border-e border-border">
         {visible.map(item => (
@@ -81,7 +84,7 @@ export function AdminLayout() {
         )}
       </main>
     </div>
-  </>
+  )
 }
 
 export default AdminLayout

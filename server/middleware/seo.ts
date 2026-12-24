@@ -5,6 +5,7 @@ import type { Request, Response, NextFunction } from 'express'
 // - 301 www.albaharperfumes.com → apex domain
 // - 301 trailing-slash duplicates → canonical no-slash path
 // - 301 legacy /product/ and /product-category/ paths → current routes
+// - 301 /Admin and other mixed-case spellings → /admin, where the staff app is installed
 // - 404 for junk endpoints (.php, .oembed, .json, /wp-*) that used to
 //   soft-404 through the SPA fallback with a 200 status
 const CANONICAL_HOST = new URL(process.env.SERVER_URL || 'https://albaharperfumes.com').hostname
@@ -14,6 +15,7 @@ const SKIP_PREFIXES = ['/api/', '/assets/', '/imgs/', '/instagram/', '/sitemap']
 function legacyPathRedirect(normalized: string): string | null {
   if (normalized.startsWith('/product/')) return `/products/${normalized.slice('/product/'.length)}`
   if (normalized.startsWith('/product-category/')) return '/products'
+  if (/^\/admin(\/|$)/i.test(normalized) && !normalized.startsWith('/admin')) return `/admin${normalized.slice('/admin'.length)}`
   return null
 }
 
