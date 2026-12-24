@@ -3206,19 +3206,24 @@ msgid "Dashboard"
 msgstr "لوحة التحكم"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminNotice.tsx
-msgid "You are offline. This page may be out of date."
-msgstr "لا يوجد اتصال بالإنترنت. قد تكون هذه الصفحة قديمة."
+#: src/lib/adminApp.ts
+msgid "Refreshing..."
+msgstr "جارٍ التحديث..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "A new version of the admin is ready."
-msgstr "يتوفر إصدار جديد من لوحة الإدارة."
+msgid "Offline. Data may be old."
+msgstr "لا يوجد اتصال. قد تكون البيانات قديمة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "You are back online. Refresh this page."
-msgstr "عاد الاتصال بالإنترنت. حدّث هذه الصفحة."
+msgid "New version ready."
+msgstr "يتوفر إصدار جديد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "Back online."
+msgstr "عاد الاتصال."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx

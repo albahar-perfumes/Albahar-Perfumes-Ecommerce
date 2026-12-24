@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Request } from '@playwright/test'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Sam' })))
@@ -37,7 +37,7 @@ test('an open admin offers the new version after a deploy', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible()
   await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'A new version of the admin is ready.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'New version ready.' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible()
 })
 
@@ -64,6 +64,7 @@ test('a screen that fails to load never discards edits made on another screen', 
 })
 
 test('Refresh recovers a screen that failed to load', async ({ page }) => {
+  test.slow() // The reload fetches the unbundled client again.
   await page.goto('/admin/orders?lang=en')
   await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeVisible()
   const screen = (url: URL) => url.pathname.endsWith('/AdminReviews.tsx')
@@ -81,7 +82,41 @@ test('Refresh recovers a screen that failed to load', async ({ page }) => {
   const fetched = page.waitForRequest(request => screen(new URL(request.url())) && request.resourceType() === 'fetch')
   await failed.getByRole('button', { name: 'Refresh' }).click()
   await fetched
-  await expect(page.getByText('No reviews yet')).toBeVisible()
+  await expect(page.getByText('No reviews yet')).toBeVisible({ timeout: 20000 })
+})
+
+test('staff cannot make edits that a pending Refresh would discard', async ({ page }) => {
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, deliveryEstimate: { ar: 'اليوم', en: 'Today' } } } }))
+  await page.goto('/admin/orders?lang=en')
+  await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
+  await page.getByRole('link', { name: 'Store settings', exact: true }).click()
+  const fee = page.getByLabel('Fallback delivery fee (KD)')
+  await expect(fee).toHaveValue('3')
+  const opened = await page.evaluate(() => performance.timeOrigin)
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/held.css', async route => { await held; await route.fulfill({ contentType: 'text/css', body: '' }) })
+  await page.evaluate(() => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', media: 'print', href: '/held.css' })))
+
+  const field = (await fee.boundingBox())!
+  // The request can also end at the app's own five-second limit.
+  const retry = (request: Request) => request.url().endsWith('/held.css') && request.resourceType() === 'fetch'
+  const settled = Promise.race([page.waitForEvent('requestfinished', { predicate: retry, timeout: 25000 }), page.waitForEvent('requestfailed', { predicate: retry, timeout: 25000 })])
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Refreshing...' })).toBeFocused()
+  await page.mouse.click(field.x + 20, field.y + field.height / 2)
+  await page.keyboard.type('42')
+  await expect(fee).toHaveValue('3')
+
+  await page.evaluate(() => history.back())
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Store settings', exact: true }).click()
+  await fee.fill('42')
+  release()
+  await settled
+  await page.getByRole('link', { name: 'Orders', exact: true }).focus()
+  await expect(fee).toHaveValue('42')
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(opened)
 })
 
 test('staff see an offline message when the phone still reports a connection', async ({ page }) => {
@@ -92,9 +127,9 @@ test('staff see an offline message when the phone still reports a connection', a
   const dead = (url: URL) => url.pathname === '/admin' || url.pathname.startsWith('/api/')
   await page.route(dead, route => route.abort())
   await refresh.click()
-  await expect(page.getByRole('status').filter({ hasText: 'You are offline.' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('status').filter({ hasText: 'Offline.' })).toBeInViewport({ ratio: 1 })
   await page.unroute(dead)
-  await expect(page.getByRole('status').filter({ hasText: 'You are back online.' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('status').filter({ hasText: 'Back online.' })).toBeVisible({ timeout: 15000 })
 })
 
 test('staff without a connection see the offline page and nothing is cached', async ({ page, context, browserName }) => {
@@ -108,7 +143,7 @@ test('staff without a connection see the offline page and nothing is cached', as
     await controlled
   })
   await context.setOffline(true)
-  await expect(page.getByRole('status').filter({ hasText: 'You are offline.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Offline.' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'No internet connection' })).toBeVisible()
   await context.setOffline(false)

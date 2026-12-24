@@ -3206,19 +3206,24 @@ msgid "Dashboard"
 msgstr "Dashboard"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminNotice.tsx
-msgid "You are offline. This page may be out of date."
-msgstr "You are offline. This page may be out of date."
+#: src/lib/adminApp.ts
+msgid "Refreshing..."
+msgstr "Refreshing..."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "A new version of the admin is ready."
-msgstr "A new version of the admin is ready."
+msgid "Offline. Data may be old."
+msgstr "Offline. Data may be old."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "You are back online. Refresh this page."
-msgstr "You are back online. Refresh this page."
+msgid "New version ready."
+msgstr "New version ready."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "Back online."
+msgstr "Back online."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx

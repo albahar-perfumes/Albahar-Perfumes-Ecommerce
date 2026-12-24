@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { i18n } from '@lingui/core'
 
 // Chromium only, so it is missing from the DOM types.
 interface InstallPromptEvent extends Event {
@@ -47,12 +48,42 @@ export function useOnline() {
 }
 
 /**
- * Reloads the admin. Call it only when staff choose Refresh, because a reload discards unsaved edits.
- * Safari reuses a screen file that failed to load unless the file is fetched again first.
+ * Reloads the admin when staff choose Refresh. Safari reuses a screen file that failed to load unless
+ * the file is fetched again first. A modal dialog blocks the page during that wait, so staff cannot make
+ * an edit that the reload would discard. Closing the dialog or going Back cancels the reload.
  */
 export async function refreshAdmin() {
+  if (document.getElementById('admin-refreshing')) return
+  // The editors object to this event while they hold unsaved changes. Ask before blocking the page.
+  const unsaved = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  if (unsaved && !confirm(i18n.t('Unsaved changes will be lost.'))) return
+
+  const pending = new AbortController(), { signal } = pending
+  let reloading = false
+  const dialog = document.createElement('dialog')
+  dialog.id = 'admin-refreshing'
+  dialog.tabIndex = -1
+  dialog.className = 'm-auto rounded-lg bg-surface-raised px-8 py-6 text-ink outline-none backdrop:bg-black/50'
+  dialog.textContent = i18n.t('Refreshing...')
+  dialog.setAttribute('aria-label', dialog.textContent)
+  function cancel() {
+    if (signal.aborted) return
+    pending.abort()
+    if (reloading) window.stop()
+    dialog.close()
+    dialog.remove()
+  }
+  dialog.addEventListener('close', cancel)
+  window.addEventListener('popstate', cancel, { signal })
+  // Editor shortcuts such as Ctrl+S listen on the document, outside the dialog.
+  window.addEventListener('keydown', event => event.stopImmediatePropagation(), { capture: true, signal })
+  document.body.append(dialog)
+  dialog.showModal()
+
   const files = document.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload][as=script], link[rel=stylesheet]')
   await Promise.allSettled(Array.from(files, ({ href }) => fetch(href, { cache: 'no-cache', signal: AbortSignal.timeout(5000) })))
+  if (signal.aborted) return
+  reloading = true
   location.reload()
 }
 
@@ -66,6 +97,12 @@ export function startAdminApp() {
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault()
     setInstallPrompt(event as InstallPromptEvent)
+  })
+
+  // refreshAdmin already asked about unsaved changes. Chromium runs these listeners in the order they were
+  // added, so this one must come before the editors' own.
+  window.addEventListener('beforeunload', event => {
+    if (document.getElementById('admin-refreshing')) event.stopImmediatePropagation()
   })
 
   if (import.meta.env.PROD) {
