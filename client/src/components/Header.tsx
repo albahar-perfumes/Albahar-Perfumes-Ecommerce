@@ -5,6 +5,7 @@ import { useLingui } from '@lingui/react'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
+import { useSettings, type StoreSettings } from '../contexts/SettingsContext'
 import { hasAdminNavigation } from '../lib/types'
 import { ga4 } from '../lib/ga4'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -16,6 +17,7 @@ import { ThemeToggle } from './ThemeToggle'
 import type { ShopDepartments } from './useShopDepartments'
 import { useCurrentMenuLink } from './useShopMenu'
 import type { MenuLink, MenuTree } from '../../../server/lib/menu'
+import './navigation.css'
 
 type Panel = 'menu' | 'search'
 
@@ -29,6 +31,7 @@ interface HeaderProps {
 export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderProps) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
+  const { settings } = useSettings()
   const { user, logout } = useAuth()
   const { items } = useCart()
   const { pathname, search } = useLocation()
@@ -37,6 +40,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [menu, setMenu] = useState<MenuTree>()
+  const [popular, setPopular] = useState<StoreSettings['popularSearches']>([])
   const [query, setQuery] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -51,9 +55,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
     const active = document.activeElement
     opener.current = !event.isTrusted && active instanceof HTMLButtonElement ? active : event.currentTarget
     onOpen()
-    // A late menu response must not replace a focused link in the open drawer.
-    setMenu(latestMenu)
-    setPanel(next)
+    switchPanel(next)
   }
 
   function dismiss() {
@@ -65,18 +67,28 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
     setQuery('')
   }
 
+  function switchPanel(next: Panel) {
+    // Keep destinations stable until the shopper opens the panel again.
+    if (next === 'menu') setMenu(latestMenu)
+    else setPopular(settings?.popularSearches ?? [])
+    setQuery('')
+    setPanel(next)
+  }
+
   useEffect(() => {
     if (!panel) return
     const element = dialog.current
     element?.showModal()
-    if (panel === 'search') input.current?.focus({ preventScroll: true })
+    if (element) element.scrollTop = 0
+    const first = panel === 'search' ? input.current : element?.querySelector<HTMLElement>('nav a, nav button')
+    first?.focus()
     // Navigation replaces this header. Only an explicit dismissal should restore its opener.
     return () => element?.close()
   }, [panel])
 
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || document.activeElement !== document.body) return
+      if (e.key !== '/' || !(e.ctrlKey || e.metaKey) || e.altKey || document.activeElement !== document.body) return
       e.preventDefault()
       searchButton.current?.click()
     }
@@ -85,8 +97,8 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   }, [])
 
   const menuLink = (to: string, label: string, current = false, photo?: string, key = to) => (
-    <StoreLink key={key} className="shop-menu-link" to={to} aria-current={current ? 'page' : undefined}>
-      {photo && <img src={`/g1/nav-${photo}.webp`} width="56" height="48" loading="lazy" alt="" />}
+    <StoreLink key={key} className="shop-menu-link" to={to} tabIndex={0} aria-current={current ? 'page' : undefined}>
+      {photo && <img src={`/g1/nav-${photo}.webp`} width="56" height="48" loading="lazy" alt="" onError={e => { e.currentTarget.hidden = true }} />}
       <span>{label}</span><StoreIcon name="arrow" />
     </StoreLink>
   )
@@ -95,56 +107,72 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
     return menuLink(item.url, item[locale], current(item.url), department?.photo, `${index}:${item.url}`)
   }
 
-  return <>
-    <header className={`shop-masthead${home ? ' shop-masthead-home' : ''}`}>
+  // The real header stays mounted for focus return. The modal owns its desktop controls.
+  const masthead = (inside: boolean) => (
       <div className="shop-masthead-row">
         <div className="shop-tools">
-          <button type="button" id="store-menu" aria-label={i18n.t('Menu')} aria-haspopup="dialog" aria-expanded={panel === 'menu'} aria-controls="store-drawer" onClick={e => open('menu', e)}>
+          <button type="button" id={inside ? undefined : 'store-menu'} aria-label={i18n.t('Menu')} aria-haspopup="dialog" aria-expanded={panel === 'menu'} aria-controls="store-drawer"
+            onClick={e => !inside ? open('menu', e) : panel === 'menu' ? dismiss() : switchPanel('menu')}>
             <StoreIcon name="menu" /><span>{i18n.t('Menu')}</span>
           </button>
-          <button type="button" id="store-search" ref={searchButton} aria-label={i18n.t('Search products...')} aria-haspopup="dialog" aria-expanded={panel === 'search'} aria-controls="store-drawer" onClick={e => open('search', e)}>
+          <button type="button" id={inside ? undefined : 'store-search'} ref={inside ? undefined : searchButton} aria-label={i18n.t('Search products...')} aria-keyshortcuts={inside ? undefined : 'Control+/ Meta+/'} aria-haspopup="dialog" aria-expanded={panel === 'search'} aria-controls="store-drawer"
+            onClick={e => !inside ? open('search', e) : panel === 'search' ? dismiss() : switchPanel('search')}>
             <StoreIcon name="search" /><span>{i18n.t('Search')}</span>
           </button>
         </div>
-        <StoreLink to="/" className="shop-wordmark" aria-current={home ? 'page' : undefined}>
+        <StoreLink to="/" tabIndex={0} className="shop-wordmark" aria-current={home ? 'page' : undefined}>
           <img src="/g1/crest.png" width="176" height="220" alt="" /><span>{i18n.t('Al Bahar Perfumes')}</span>
         </StoreLink>
         <div className="shop-tools shop-tools-end">
           <LocaleToggle />
-          <StoreLink className="shop-favourites" to="/products?saved=1" aria-label={i18n.t('Favourites')}><StoreIcon name="heart" /></StoreLink>
-          <StoreLink className="shop-bag" to="/cart" aria-label={i18n.t('Cart')} aria-describedby={count ? 'cart-count' : undefined}><StoreIcon name="bag" />
-            {count > 0 && <span className="shop-bag-count" id="cart-count">{count > 99 ? '99+' : count.toLocaleString(locale)}</span>}
+          <StoreLink className="shop-favourites" tabIndex={0} to="/products?saved=1" aria-label={i18n.t('Favourites')}><StoreIcon name="heart" /></StoreLink>
+          <StoreLink className="shop-bag" tabIndex={0} to="/cart" aria-label={i18n.t('Cart')} aria-describedby={count ? inside ? 'drawer-cart-count' : 'cart-count' : undefined}><StoreIcon name="bag" />
+            {count > 0 && <span className="shop-bag-count" id={inside ? 'drawer-cart-count' : 'cart-count'}>{count > 99 ? '99+' : count.toLocaleString(locale)}</span>}
           </StoreLink>
         </div>
       </div>
+  )
+  return <>
+    <header className={`shop-masthead${home ? ' shop-masthead-home' : ''}`}>
+      {masthead(false)}
       <dialog ref={dialog} id="store-drawer" className="shop-drawer" aria-labelledby="store-drawer-title" onCancel={e => { e.preventDefault(); dismiss() }}
         onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
         {panel && <div className="shop-drawer-content">
+          {masthead(true)}
           <div className="shop-drawer-heading">
             <h2 id="store-drawer-title">{panel === 'menu' ? menu?.header[0][locale] ?? i18n.t('Departments') : i18n.t('Search')}</h2>
+            <button className="shop-switch" type="button" aria-label={panel === 'menu' ? i18n.t('Search') : i18n.t('Menu')}
+              onClick={() => switchPanel(panel === 'menu' ? 'search' : 'menu')}><StoreIcon name={panel === 'menu' ? 'search' : 'menu'} /></button>
             <button type="button" aria-label={i18n.t('Close')} onClick={dismiss}><StoreIcon name="close" /></button>
           </div>
           {panel === 'menu' ? <nav className="shop-drawer-body" aria-labelledby="store-drawer-title">
-            {menu ? menu.header[0].items.map(savedLink) : <>
-              {menuLink('/products', i18n.t('All products'), pathname === '/products' && !search)}
-              {menuLink('/#compare', i18n.t('Compare oils'))}
-              {menuLink('/products?saved=1', i18n.t('Favourites'), current('/products?saved=1'))}
-              {menuLink('/', i18n.t('Home'), home)}
-              {menuLink('/services', i18n.t('Services'), pathname === '/services')}
-              {menuLink('/contact', i18n.t('Contact Us'), pathname === '/contact')}
-            </>}
-            {admin && menuLink('/admin', i18n.t('Admin'), pathname.startsWith('/admin'))}
-            {user ? <>
-              {menuLink('/profile', (locale === 'ar' ? user.name_ar : user.name_en) || i18n.t('My Profile'), pathname === '/profile')}
-              <button type="button" className="shop-menu-link" onClick={() => { dismiss(); setConfirmLogout(true) }}>{i18n.t('Logout')}</button>
-            </> : menuLink('/login', i18n.t('Login'), pathname === '/login')}
-            <div className="shop-preferences"><LocaleToggle /><ThemeToggle /></div>
-            {/* Append live rows so a late response never changes the target under a finger. */}
-            {menu ? menu.mega.map((group, i) => group.items.length > 0 && <section key={i} className="mt-6">
-              <h3 className="font-semibold">{group[locale]}</h3>
+            {menu && <div className="shop-columns">{menu.mega.map((group, i) => group.items.length > 0 && <section key={i}>
+              <h3>{group[locale]}</h3>
               {group.items.map(savedLink)}
-            </section>) : departments.map(({ to, label, photo }) => menuLink(to, label, current(to), photo))}
-          </nav> : <div className="shop-drawer-body">
+            </section>)}</div>}
+            <div className="shop-menu-tools">
+              <div className="shop-shortcuts">
+                {menu ? menu.header[0].items.map(savedLink) : <>
+                  {menuLink('/products', i18n.t('All products'), pathname === '/products' && !search)}
+                  {menuLink('/#compare', i18n.t('Compare oils'))}
+                  {menuLink('/products?saved=1', i18n.t('Favourites'), current('/products?saved=1'))}
+                  {menuLink('/', i18n.t('Home'), home)}
+                  {menuLink('/services', i18n.t('Services'), pathname === '/services')}
+                  {menuLink('/contact', i18n.t('Contact Us'), pathname === '/contact')}
+                </>}
+              </div>
+              <div className="shop-preferences">
+                {admin && menuLink('/admin', i18n.t('Admin'), pathname.startsWith('/admin'))}
+                {user ? <>
+                  {menuLink('/profile', (locale === 'ar' ? user.name_ar : user.name_en) || i18n.t('My Profile'), pathname === '/profile')}
+                  <button type="button" className="shop-menu-link" onClick={() => { dismiss(); setConfirmLogout(true) }}>{i18n.t('Logout')}</button>
+                </> : menuLink('/login', i18n.t('Login'), pathname === '/login')}
+                <LocaleToggle /><ThemeToggle />
+              </div>
+            </div>
+            {/* Append live rows so a late response never changes the target under a finger. */}
+            {!menu && <div className="shop-columns">{departments.map(({ to, label, photo }) => menuLink(to, label, current(to), photo))}</div>}
+          </nav> : <div className="shop-drawer-body shop-search-body">
             <form role="search" onSubmit={e => {
               e.preventDefault()
               const term = query.trim()
@@ -162,8 +190,18 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
               </div>
               <SearchSuggestionsDropdown query={query} locale={locale} onSelect={dismiss} anchorRef={input} inline />
             </form>
-            {!query.trim() && <><p className="shop-search-status">{i18n.t('Search in Arabic or English')}</p>
-              {departments.map(({ to, label, photo }) => menuLink(to, label, false, photo))}</>}
+            {!query.trim() && <div className="shop-search-start">
+              {popular.length > 0 && <section>
+                <h3>{i18n.t('Popular searches')}</h3>
+                <div className="shop-terms">{popular.map((term, index) => <StoreLink key={index} tabIndex={0} to={`/products?q=${encodeURIComponent(term[locale])}`}>
+                  <bdi>{term[locale]}</bdi>
+                </StoreLink>)}</div>
+              </section>}
+              {departments.length > 0 && <section>
+                <h3>{i18n.t('Departments')}</h3>
+                <div className="shop-search-links">{departments.map(({ to, label, photo }) => menuLink(to, label, false, photo))}</div>
+              </section>}
+            </div>}
           </div>}
         </div>}
       </dialog>

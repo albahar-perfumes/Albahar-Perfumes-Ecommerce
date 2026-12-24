@@ -15,6 +15,7 @@ export interface StoreSettings {
   cashOrderLimit: number
   returnDays: number
   homepageVideoEnabled: boolean
+  popularSearches: Localized[]
   deliveryEstimate: Localized
   shipping: Localized
   returns: Localized

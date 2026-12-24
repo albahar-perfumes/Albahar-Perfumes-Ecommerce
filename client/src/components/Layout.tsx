@@ -26,7 +26,7 @@ export function Layout() {
   const admin = path === '/admin' || path.startsWith('/admin/')
   const editor = path === '/admin/homepage' || path === '/admin/menu'
   const menu = useShopMenu(!editor)
-  const { departments, footer, requestGift, gift } = useShopDepartments(!editor, pathname === '/')
+  const { categories, departments, footer, requestGift, gift } = useShopDepartments(!editor, pathname === '/')
   const announcement = useSettings().settings?.announcement
   // A new route can start a fresh document before the shopper edits it.
   // PaymentReturn waits for confirmation and any open review instead.
@@ -57,7 +57,7 @@ export function Layout() {
       </div>}
       {!editor && <Header key={key} home={pathname === '/'} departments={departments} menu={menu} onOpen={requestGift} />}
       <main id="main-content" tabIndex={-1} className="flex-1 bg-bg">
-        <GiftContext.Provider value={gift}><Outlet /></GiftContext.Provider>
+        <GiftContext.Provider value={gift}><Outlet context={categories} /></GiftContext.Provider>
         <ScrollRestoration />
       </main>
       {!editor && <Footer footerRef={footer} departments={departments} groups={menu?.footer} home={pathname === '/'} />}

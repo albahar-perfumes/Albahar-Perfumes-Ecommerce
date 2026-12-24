@@ -944,12 +944,11 @@ test('desktop suggestions show keyboard selection in forced colors and support m
   await header.getByRole('button', { name: 'Search products...' }).click()
   const search = header.getByRole('combobox', { name: 'Search products...' })
   await search.fill('Oud')
-  const option = page.getByRole('option', { name: /Test Oud/ })
-  await expect(option).toBeVisible()
+  const link = page.getByRole('option', { name: /Test Oud/ })
+  await expect(link).toBeVisible()
   await search.press('ArrowDown')
-  await expect(option).toHaveAttribute('aria-selected', 'true')
-  await expect.soft(option).toHaveCSS('outline-style', 'solid', { timeout: 1000 })
-  const link = option.getByRole('link')
+  await expect(link).toHaveAttribute('aria-selected', 'true')
+  await expect.soft(link).toHaveCSS('outline-style', 'solid', { timeout: 1000 })
   await expect(link).toHaveAttribute('href', '/products/test-oud')
   if (browserName === 'chromium') {
     const popup = page.context().waitForEvent('page')
@@ -1021,8 +1020,7 @@ test('back navigation restores the catalogue query and modified clicks leave the
   await expect(page).toHaveURL(/q=Oud/)
   await expect(search).toHaveValue('Oud')
   await search.fill('Ou')
-  const result = page.getByRole('option', { name: /Test Oud/ })
-  const link = result.getByRole('link')
+  const link = page.getByRole('option', { name: /Test Oud/ })
   await expect(link).toHaveAttribute('href', '/products/test-oud')
   if (browserName === 'firefox') {
     await link.evaluate(el => document.addEventListener('click', event => {

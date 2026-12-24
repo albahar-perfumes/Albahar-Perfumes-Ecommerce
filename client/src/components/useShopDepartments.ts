@@ -77,7 +77,7 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   }
   const giftUrl = departments.find(item => item.slug === 'gifts')?.to
   const retry = () => { setFailed(false); setRevision(n => n + 1) }
-  return { departments, footer, requestGift: () => setRequested(true), gift: { giftUrl, discovery, failed, retry } }
+  return { categories, departments, footer, requestGift: () => setRequested(true), gift: { giftUrl, discovery, failed, retry } }
 }
 
 export type ShopDepartments = ReturnType<typeof useShopDepartments>['departments']

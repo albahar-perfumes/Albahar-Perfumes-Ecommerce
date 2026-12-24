@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getCategories, getProduct, getProductVariants, getProducts } from '../lib/api'
 import { useCart } from '../contexts/CartContext'
@@ -20,6 +20,7 @@ import { Price } from '../components/Price'
 import { WhatsAppButton } from '../components/WhatsAppButton'
 import { productWhatsAppMessage } from '../lib/productWhatsApp'
 import { ProductGallery } from '../components/shop/ProductGallery'
+import { Breadcrumbs } from '../components/shop/Breadcrumbs'
 import { ProductInformation } from '../components/shop/ProductInformation'
 import { formatKWD } from '../lib/pricing'
 import { Quantity } from '../components/shop/Quantity'
@@ -47,7 +48,9 @@ function ProductDetail({ slug }: { slug: string }) {
   const [attempt, setAttempt] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
-  const [category, setCategory] = useState<Category>()
+  // Keep the loaded department path in place while revalidating the product's category.
+  const departments = useOutletContext<Category[] | undefined>()
+  const [categories = departments ?? [], setCategories] = useState<Category[]>()
   const [related, setRelated] = useState<Product[]>([])
   const [shareNotice, setShareNotice] = useState('')
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -92,10 +95,15 @@ function ProductDetail({ slug }: { slug: string }) {
   }, [])
 
   useEffect(() => {
+    const ac = new AbortController()
+    getCategories(ac.signal).then(rows => { if (!ac.signal.aborted) setCategories(rows) })
+      .catch(e => { if (!ac.signal.aborted) console.error('Category fetch failed', e) })
+    return () => ac.abort()
+  }, [attempt])
+
+  useEffect(() => {
     if (!product?.category_id) return
     const ac = new AbortController()
-    getCategories(ac.signal).then(rows => setCategory(rows.find(c => c.id === product.category_id)))
-      .catch(e => { if (!ac.signal.aborted) console.error('Category fetch failed', e) })
     getProducts({ category: String(product.category_id), limit: '5' }, ac.signal)
       .then(rows => setRelated(rows.filter(p => p.id !== product.id).slice(0, 4)))
       .catch(e => { if (!ac.signal.aborted) console.error('Related products fetch failed', e) })
@@ -108,7 +116,7 @@ function ProductDetail({ slug }: { slug: string }) {
   </div>
   if (!product || price == null) return <div className="g1-shop min-h-screen" role="status" aria-label={i18n.t('Loading...')}>
     <div className="g1-detail" aria-hidden="true">
-      <div className="g1-detail-head" />
+      <div className="shop-trail" />
       <div className="g1-spread"><div className="g1-gallery"><div className="g1-gallery-main" /></div></div>
     </div>
   </div>
@@ -129,6 +137,7 @@ function ProductDetail({ slug }: { slug: string }) {
   const count = unavailable ? 1 : max == null ? quantity : Math.min(quantity, max)
   const limitNotice = !soldOut && max === 0 ? i18n.t('All available units are in your cart')
     : !unavailable && max === count ? i18n.t('Only {qty} left in this size', { qty: max }) : ''
+  const category = categories.find(c => c.id === product.category_id)
   const categoryName = (locale === 'ar' ? category?.name_ar : category?.name_en) || i18n.t('Products')
   const categoryLink = category ? `/products?category_slug=${encodeURIComponent(category.slug)}` : '/products'
   const compare = category && ['oud-oils', 'flower-oils', 'musk-oils'].includes(category.slug) &&
@@ -168,12 +177,8 @@ function ProductDetail({ slug }: { slug: string }) {
           aggregateRating: average > 0 ? { '@type': 'AggregateRating', ratingValue: average, reviewCount } : undefined,
           brand: { '@type': 'Brand', name: 'Al Bahar Perfumes' }, offers: { '@type': 'Offer', price: price.toFixed(3), priceCurrency: 'KWD',
             availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${siteUrl}${offerUrl}` } }} />
-      <nav className="g1-detail-head" aria-label={i18n.t('Breadcrumb')}>
-        {location.state?.shopBack ? <button type="button" aria-label={i18n.t('Back')} onClick={() => navigate(-1)}><ShopIcon name="arrow" /></button>
-          : <Link to="/products">{i18n.t('Browse Products')}</Link>}
-        {(category || location.state?.shopBack) && <><span aria-hidden="true">/</span><Link to={categoryLink}>{categoryName}</Link></>}
-        <span aria-hidden="true">/</span><span aria-current="page">{name}</span>
-      </nav>
+      <Breadcrumbs categories={categories} category={category} current={{ name, to: productUrl(product.slug || slug) }}
+        onBack={location.state?.shopBack ? () => navigate(-1) : undefined} />
       <div className="g1-spread">
         <ProductGallery product={product} name={name} />
         <div className="g1-purchase">

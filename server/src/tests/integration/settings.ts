@@ -27,7 +27,27 @@ describe('store settings', () => {
     assert.equal(settings.deliveryFee, 1.25)
     assert.equal(settings.whatsapp, changes.whatsapp)
     assert.equal(settings.homepageVideoEnabled, true)
-    assert.deepEqual(Object.keys(settings).sort(), ['announcement', 'cashOrderLimit', 'deliveryEstimate', 'deliveryFee', 'email', 'facebook', 'freeDeliveryThreshold', 'homepageVideoEnabled', 'instagram', 'phone', 'returnDays', 'returns', 'shipping', 'snapchat', 'tiktok', 'whatsapp'])
+    assert.deepEqual(Object.keys(settings).sort(), ['announcement', 'cashOrderLimit', 'deliveryEstimate', 'deliveryFee', 'email', 'facebook', 'freeDeliveryThreshold', 'homepageVideoEnabled', 'instagram', 'phone', 'popularSearches', 'returnDays', 'returns', 'shipping', 'snapchat', 'tiktok', 'whatsapp'])
+  })
+
+  it('publishes an ordered list of bilingual searches and lets settings editors clear it', async () => {
+    const edit = (token: string, popularSearches: unknown) => app.fetch('/api/admin/settings', {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ popularSearches }),
+    })
+    const read = async () => (await (await app.fetch('/api/settings')).json() as { data: { popularSearches: object[] } }).data.popularSearches
+    const editor = await app.loginAs('staff', ['edit_store_settings'])
+    const author = await app.loginAs('staff', ['manage_pages_and_content'])
+    const terms = [{ ar: 'ورد', en: 'Rose' }, { ar: 'عود', en: 'Oud' }]
+    assert.ok((await read()).length)
+    assert.equal((await edit(author.token, terms)).status, 403)
+    assert.equal((await edit(editor.token, terms)).status, 200)
+    for (const bad of [[{ ar: 'عود' }], [{ ar: '\u200f', en: 'Oud' }], [{ ...terms[0], url: '/blog' }],
+      [{ ...terms[0], en: 'A'.repeat(61) }], Array(13).fill(terms[0])]) {
+      assert.equal((await edit(editor.token, bad)).status, 400)
+    }
+    assert.deepEqual(await read(), terms)
+    assert.equal((await edit(editor.token, [])).status, 200)
+    assert.deepEqual(await read(), [])
   })
 
   it('publishes only the policy translations staff set and lets them clear one language', async () => {

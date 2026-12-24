@@ -5,7 +5,6 @@ import type { Product } from '../lib/types'
 import { Price } from './Price'
 import { StoreLink } from './StoreLink'
 import { Badge } from './Badge'
-import { Card } from './Card'
 import { Skeleton } from './Skeleton'
 
 type Suggestion = Pick<Product, 'id' | 'name_ar' | 'name_en' | 'slug' | 'price' | 'list_price' | 'in_stock' | 'volume'> & {
@@ -33,7 +32,7 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
   const [suggestions, setSuggestions] = useState<Suggestion[]>()
   const [failed, setFailed] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
-  const list = useRef<HTMLUListElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const listId = inline ? 'drawer-suggestions' : 'catalogue-suggestions'
 
   useEffect(() => {
@@ -48,6 +47,7 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
   useLayoutEffect(() => {
     const input = anchorRef.current
     if (!input) return
+    const popup = inline ? null : list.current
     const length = suggestions?.length ?? 0
     if (length) {
       input.setAttribute('aria-controls', listId)
@@ -58,13 +58,17 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
     }
     function handleKey(e: KeyboardEvent) {
       if (e.isComposing) return
-      if (length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const inList = e.currentTarget === popup
+      if (length && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (inList && (e.key === 'Home' || e.key === 'End')))) {
         e.preventDefault()
-        const next = e.key === 'ArrowDown' ? Math.min(activeIndex + 1, length - 1) : Math.max(activeIndex - 1, -1)
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? length - 1
+          : e.key === 'ArrowDown' ? Math.min(activeIndex + 1, length - 1) : Math.max(activeIndex - 1, inList ? 0 : -1)
         setActiveIndex(next)
-        const option = list.current?.children[next]
-        const scroller = inline ? list.current?.closest('dialog') : list.current?.parentElement
+        const option = next === -1 && inline ? input : list.current?.children[next]
+        const scroller = inline ? list.current?.closest('dialog') : popup
         if (!option || !scroller) return
+        // The listing popup can extend below the viewport even when the input is visible.
+        popup?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
         const bounds = scroller.getBoundingClientRect()
         const rect = option.getBoundingClientRect()
         const top = bounds.top + (inline ? parseFloat(getComputedStyle(scroller).scrollPaddingTop) : 0)
@@ -72,14 +76,17 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
         else if (rect.top < top) scroller.scrollTop -= top - rect.top
       } else if (e.key === 'Enter' && activeIndex >= 0) {
         e.preventDefault()
-        list.current?.children[activeIndex]?.querySelector('a')?.click()
+        list.current?.querySelector<HTMLAnchorElement>('[aria-selected=true]')?.click()
       } else if (e.key === 'Escape') {
         e.preventDefault()
+        if (inList) anchorRef.current?.focus()
         onSelect()
       }
     }
     input.addEventListener('keydown', handleKey)
+    popup?.addEventListener('keydown', handleKey)
     return () => {
+      popup?.removeEventListener('keydown', handleKey)
       input.removeEventListener('keydown', handleKey)
       input.removeAttribute('aria-controls')
       input.setAttribute('aria-expanded', 'false')
@@ -97,13 +104,20 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
     {!failed && !suggestions && inline && <div className="flex items-center gap-4 py-4" aria-hidden="true">
       <Skeleton className="size-14" /><div className="space-y-2"><Skeleton className="w-32" /><Skeleton className="w-16" /></div>
     </div>}
-    {!!suggestions?.length && <ul ref={list} id={listId} role="listbox" aria-label={i18n.t('Products')}>
+    {!!suggestions?.length && <div ref={list} id={listId} role="listbox" aria-label={i18n.t('Products')}
+      tabIndex={inline ? undefined : 0} aria-activedescendant={!inline && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
+      onFocus={event => {
+        if (!inline && activeIndex < 0) {
+          event.currentTarget.scrollTop = 0
+          setActiveIndex(0)
+        }
+      }}>
       {suggestions.map((item, index) => {
         const href = `/products/${item.slug}` + (item.variant_id == null ? '' : `?variant=${item.variant_id}`)
         const name = locale === 'ar' ? item.name_ar : item.name_en
         const size = item.variant_id == null ? item.volume : locale === 'ar' ? item.variant_name_ar : item.variant_name_en
-        return <li key={href} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}>
-          <Card><StoreLink to={href} tabIndex={-1}
+        return <StoreLink key={href} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}
+            className="store-card" to={href} tabIndex={-1}
             onMouseDown={e => { if (e.button === 0 || e.button === 1) e.preventDefault() }}
             onClick={e => { if (!inline && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect() }}>
             {item.image && <picture>
@@ -117,9 +131,8 @@ function Suggestions({ query, locale, onSelect, anchorRef, inline }: SearchSugge
               {item.in_stock === false && <Badge>{i18n.t('Sold Out')}</Badge>}
             </div>
             <div className="shop-result-price"><Price item={item} /></div>
-          </StoreLink></Card>
-        </li>
+          </StoreLink>
       })}
-    </ul>}
+    </div>}
   </div>
 }

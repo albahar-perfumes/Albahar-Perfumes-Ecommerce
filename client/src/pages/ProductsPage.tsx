@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getProducts, getCategories } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
@@ -11,6 +11,7 @@ import { PageState } from '../components/PageState'
 import { SearchSuggestionsDropdown } from '../components/SearchSuggestions'
 import { ShopIcon } from '../components/shop/ShopIcon'
 import { RecentlyViewed } from '../components/shop/RecentlyViewed'
+import { Breadcrumbs } from '../components/shop/Breadcrumbs'
 
 const PAGE_SIZE = 12
 type Result = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
@@ -56,7 +57,8 @@ export function ProductsPage() {
   const apiQuery = productsQuery(params, displayCount)
   const cacheKey = ids ? `saved=${ids.join(',')}&${apiQuery}` : apiQuery
   const [result, setResult] = useState<{ key: string; list: Result[]; failed?: boolean }>()
-  const [categories, setCategories] = useState<Category[]>([])
+  const departments = useOutletContext<Category[] | undefined>()
+  const [categories = departments ?? [], setCategories] = useState<Category[]>()
   const [categoryError, setCategoryError] = useState(false)
   const q = params.get('q') || ''
   const [draft, setDraft] = useState({ committed: q, value: q })
@@ -74,6 +76,7 @@ export function ProductsPage() {
   const selected = categories.find(c => categorySlug ? c.slug === categorySlug : String(c.id) === category)
   const filtered = !!(q || category || categorySlug || sort || inStock || minPrice || maxPrice || params.has('sku'))
   const title = saved ? i18n.t('Saved products') : selected ? (locale === 'ar' ? selected.name_ar : selected.name_en) : i18n.t('Products')
+  const currentCrumb = saved || q ? { name: saved ? title : i18n.t('Search results'), to: `/products?${params}` } : undefined
 
   useEffect(() => {
     const ac = new AbortController()
@@ -110,7 +113,8 @@ export function ProductsPage() {
   const emptySaved = saved && !filtered
   return <div className="g1-shop">
     <Seo title={title} description={i18n.t('Shop premium perfumes, oud, incense, and musk oils in Kuwait')} />
-    <div className="g1-collection">
+    <div className="g1-collection" data-category={categorySlug || category || undefined}>
+      <Breadcrumbs categories={categories} category={selected} current={currentCrumb} />
       <div className="g1-collection-head">
         <h1 className="g1-shop-title">{title}</h1>
         <div className="g1-browse">
@@ -124,13 +128,17 @@ export function ProductsPage() {
       </div>
       {categoryError && <p role="alert">{i18n.t('Failed to load categories')}</p>}
       <div className="g1-browse g1-tools">
-        <form role="search" onSubmit={event => { event.preventDefault(); setFocused(false); updateFilter('q', draft.value.trim()) }}>
+        <form role="search" onSubmit={event => { event.preventDefault(); setFocused(false); updateFilter('q', draft.value.trim()) }}
+          onBlur={event => {
+            if (event.currentTarget.contains(event.relatedTarget)) return
+            if (event.relatedTarget) setFocused(false)
+            else blurTimer.current = setTimeout(() => setFocused(false), 200)
+          }}>
           <button type="submit" aria-label={i18n.t('Search products...')}><ShopIcon name="search" /></button>
           <input ref={searchRef} id="products-search" role="combobox" aria-autocomplete="list" aria-expanded={false} dir="auto" type="text" autoComplete="off" maxLength={120}
             value={draft.value} placeholder={i18n.t('Name, note or size')} aria-label={i18n.t('Search...')}
             onChange={e => { setDraft({ committed: q, value: e.target.value }); setFocused(true) }}
-            onFocus={() => { clearTimeout(blurTimer.current); setFocused(true) }}
-            onBlur={() => { blurTimer.current = setTimeout(() => setFocused(false), 200) }} />
+            onFocus={() => { clearTimeout(blurTimer.current); setFocused(true) }} />
           {focused && <SearchSuggestionsDropdown query={draft.value} locale={locale} onSelect={() => setFocused(false)} anchorRef={searchRef} />}
         </form>
         <button type="button" className="g1-text-link" onClick={() => setFilters(!filters)} aria-expanded={filters} aria-controls="shop-filters">
