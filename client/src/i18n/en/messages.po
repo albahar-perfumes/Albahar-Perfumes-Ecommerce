@@ -3207,8 +3207,8 @@ msgstr "Dashboard"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "You are offline. The information on this page may be out of date."
-msgstr "You are offline. The information on this page may be out of date."
+msgid "You are offline. This page may be out of date."
+msgstr "You are offline. This page may be out of date."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
@@ -3217,8 +3217,8 @@ msgstr "A new version of the admin is ready."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "You are back online. Refresh to see current information."
-msgstr "You are back online. Refresh to see current information."
+msgid "You are back online. Refresh this page."
+msgstr "You are back online. Refresh this page."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx

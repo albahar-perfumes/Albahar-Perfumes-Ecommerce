@@ -46,6 +46,16 @@ export function useOnline() {
   return useSyncExternalStore(subscribeConnection, () => navigator.onLine && reachable)
 }
 
+/**
+ * Reloads the admin. Call it only when staff choose Refresh, because a reload discards unsaved edits.
+ * Safari reuses a screen file that failed to load unless the file is fetched again first.
+ */
+export async function refreshAdmin() {
+  const files = document.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload][as=script], link[rel=stylesheet]')
+  await Promise.allSettled(Array.from(files, ({ href }) => fetch(href, { cache: 'no-cache', signal: AbortSignal.timeout(5000) })))
+  location.reload()
+}
+
 /** True when the admin was opened from its home screen icon. */
 export function isInstalledApp() {
   return matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true)

@@ -263,7 +263,7 @@ export function AdminOrders() {
       </div>}
       <p role="status" className="text-sm mb-3">{settlementMessage}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
-        <form className="sticky top-16 z-10 bg-surface p-3 flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
+        <form className="sticky top-[max(4rem,var(--admin-notice-height,0px))] z-10 bg-surface p-3 flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
           event.preventDefault()
           void settle(String(new FormData(event.currentTarget).get('date')))
         }}>

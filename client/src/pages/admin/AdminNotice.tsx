@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../../contexts/AuthContext'
-import { checkServer, useOnline } from '../../lib/adminApp'
+import { checkServer, refreshAdmin, useOnline } from '../../lib/adminApp'
 
 /** Warns when the screen may be out of date. Staff choose when to refresh, so unsaved edits stay. */
 export function AdminNotice() {
@@ -37,14 +37,36 @@ export function AdminNotice() {
     }
   }, [pathname, online])
 
-  const message = !online ? user ? i18n.t('You are offline. The information on this page may be out of date.') : i18n.t('No internet connection')
+  const message = !online ? user ? i18n.t('You are offline. This page may be out of date.') : i18n.t('No internet connection')
     : updated ? i18n.t('A new version of the admin is ready.')
-      : offlineOn === screen && user ? i18n.t('You are back online. Refresh to see current information.') : ''
+      : offlineOn === screen && user ? i18n.t('You are back online. Refresh this page.') : ''
+
+  const bar = useRef<HTMLDivElement>(null)
+  const shown = !!message
+  useLayoutEffect(() => {
+    const element = bar.current
+    if (!shown || !element) return
+    // Text size and language change the height. The stylesheet uses it to scroll focused fields clear of the notice.
+    const style = document.documentElement.style
+    const observer = new ResizeObserver(() => {
+      style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
+      // The browser scrolls only when focus moves, so also clear the field already in use.
+      const field = document.activeElement
+      if (!field?.matches(':focus-visible') || field.contains(element) || element.contains(field) || field.closest('dialog, [role=dialog]')) return
+      const notice = element.getBoundingClientRect(), { top, bottom } = field.getBoundingClientRect()
+      if (top < notice.bottom && bottom > notice.top) window.scrollBy({ top: top - notice.bottom - 16, behavior: 'instant' })
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      style.removeProperty('--admin-notice-height')
+    }
+  }, [shown])
 
   return (
-    <div data-admin-notice={message ? '' : undefined} className={message ? '[@media(min-height:40rem)]:sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>
+    <div ref={bar} className={message ? 'sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>
       <p role="status" className={message ? 'py-2' : undefined}>{message}</p>
-      {message && online && <button type="button" onClick={() => location.reload()} className="min-h-11 min-w-11 font-semibold text-primary-text underline cursor-pointer">
+      {message && online && <button type="button" onClick={() => void refreshAdmin()} className="min-h-11 min-w-11 font-semibold text-primary-text underline cursor-pointer">
         {i18n.t('Refresh')}
       </button>}
     </div>

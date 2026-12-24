@@ -63,14 +63,36 @@ test('a screen that fails to load never discards edits made on another screen', 
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(opened)
 })
 
+test('Refresh recovers a screen that failed to load', async ({ page }) => {
+  await page.goto('/admin/orders?lang=en')
+  await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeVisible()
+  const screen = (url: URL) => url.pathname.endsWith('/AdminReviews.tsx')
+  await page.route(screen, route => route.fulfill({ status: 503 }))
+  // The built client preloads each screen like this. Safari then reuses the failure after a plain reload.
+  await page.evaluate(() => new Promise(resolve => {
+    const link = Object.assign(document.createElement('link'), { rel: 'modulepreload', as: 'script', crossOrigin: '', href: '/src/pages/admin/AdminReviews.tsx' })
+    link.onload = link.onerror = resolve
+    document.head.append(link)
+  }))
+  await page.getByRole('link', { name: 'Reviews', exact: true }).click()
+  const failed = page.getByRole('alert').filter({ hasText: 'This screen could not load' })
+  await expect(failed).toBeVisible()
+  await page.unroute(screen)
+  const fetched = page.waitForRequest(request => screen(new URL(request.url())) && request.resourceType() === 'fetch')
+  await failed.getByRole('button', { name: 'Refresh' }).click()
+  await fetched
+  await expect(page.getByText('No reviews yet')).toBeVisible()
+})
+
 test('staff see an offline message when the phone still reports a connection', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 })
   await page.goto('/admin/orders?lang=en')
   const refresh = page.getByRole('button', { name: 'Refresh orders' })
   await expect(refresh).toBeVisible()
   const dead = (url: URL) => url.pathname === '/admin' || url.pathname.startsWith('/api/')
   await page.route(dead, route => route.abort())
   await refresh.click()
-  await expect(page.getByRole('status').filter({ hasText: 'You are offline.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'You are offline.' })).toBeInViewport({ ratio: 1 })
   await page.unroute(dead)
   await expect(page.getByRole('status').filter({ hasText: 'You are back online.' })).toBeVisible({ timeout: 15000 })
 })

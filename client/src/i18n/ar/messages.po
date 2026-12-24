@@ -3207,8 +3207,8 @@ msgstr "لوحة التحكم"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "You are offline. The information on this page may be out of date."
-msgstr "لا يوجد اتصال بالإنترنت. قد تكون المعلومات في هذه الصفحة قديمة."
+msgid "You are offline. This page may be out of date."
+msgstr "لا يوجد اتصال بالإنترنت. قد تكون هذه الصفحة قديمة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
@@ -3217,8 +3217,8 @@ msgstr "يتوفر إصدار جديد من لوحة الإدارة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
-msgid "You are back online. Refresh to see current information."
-msgstr "عاد الاتصال بالإنترنت. حدّث الصفحة لعرض المعلومات الحالية."
+msgid "You are back online. Refresh this page."
+msgstr "عاد الاتصال بالإنترنت. حدّث هذه الصفحة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminNotice.tsx
