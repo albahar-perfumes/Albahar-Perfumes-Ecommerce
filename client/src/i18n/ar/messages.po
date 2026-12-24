@@ -6452,9 +6452,9 @@ msgstr "القائمة محدّثة."
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
 msgid "This PDF is incomplete"
-msgstr "ملف PDF هذا غير مكتمل"
+msgstr "ملف PDF غير مكتمل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
 msgid "Save or download the PDF again, then choose the new file."
-msgstr "احفظ ملف PDF أو نزّله من جديد، ثم اختر الملف الجديد."
+msgstr "أعد حفظ الملف أو تنزيله، ثم اختر النسخة الجديدة."
