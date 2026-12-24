@@ -1250,23 +1250,27 @@ test('enlarged English cart keeps its sale rows still as fonts load and its summ
   const fonts = Promise.withResolvers<void>()
   await page.route('**/*.woff2', async route => { await fonts.promise; await route.fallback() })
   await page.setViewportSize({ width: 412, height: 844 })
-  const heights = async () => {
-    const parts = [page.getByText('Quantity limit reached'), ...['Original total', 'Sale savings'].map(name => page.getByText(name, { exact: true }).locator('..'))]
-    return Promise.all(parts.map(part => part.evaluate(el => Math.round(el.getBoundingClientRect().height))))
-  }
+  const layout = () => Promise.all([
+    page.getByText('Quantity limit reached').evaluate(el => el.getBoundingClientRect().height),
+    // How far each amount sits below its label.
+    ...['Original total', 'Sale savings'].map(name => page.getByText(name, { exact: true })
+      .evaluate(label => label.nextElementSibling!.getBoundingClientRect().top - label.getBoundingClientRect().top)),
+  ])
   try {
     await page.goto('/cart', { waitUntil: 'domcontentloaded' })
     await expect(page.getByText('Sale savings', { exact: true })).toBeVisible()
-    const before = await heights()
+    const before = await layout()
     fonts.resolve()
     await page.evaluate(() => document.fonts.ready)
-    const after = await heights()
-    after.forEach((height, i) => expect(Math.abs(height - before[i])).toBeLessThan(6))
+    const after = await layout()
+    after.forEach((value, i) => expect(Math.abs(value - before[i])).toBeLessThan(6))
   } finally { fonts.resolve() }
 
   await page.setViewportSize({ width: 320, height: 844 })
   await page.evaluate(() => { document.documentElement.style.fontSize = '300%' })
-  await expect(page.getByRole('heading', { name: 'Order summary' })).toBeVisible()
+  const right = (el: Element) => el.getBoundingClientRect().right
+  const panel = await page.getByRole('complementary', { name: 'Order summary' }).evaluate(right)
+  expect(await page.getByRole('heading', { name: 'Order summary' }).evaluate(right)).toBeLessThanOrEqual(panel)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
