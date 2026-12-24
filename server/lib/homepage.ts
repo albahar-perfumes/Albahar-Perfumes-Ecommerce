@@ -52,8 +52,6 @@ export type RowSource = Omit<HomeRow, 'title'>
 export type RowItems<P> = { products: P[]; total: number; path?: string }
 export type HomeReview = {
   id: number; rating: number; comment: string; at: string
-  /** First names only. Null when the account has no usable name. */
-  name: { ar: string | null; en: string | null }
   product: { name_ar: string; name_en: string; slug: string; images: string | null }
 }
 export type HomeItems<P> = { rows: RowItems<P>[]; reviews: HomeReview[]; reviewCount: number }

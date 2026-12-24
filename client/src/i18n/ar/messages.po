@@ -562,8 +562,8 @@ msgstr "لا يظهر القسم إلا بعد اعتماد تقييم مكتو�
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first, with first names only."
-msgstr "{count, plural, one {تقييم واحد مكتوب ومعتمد} two {تقييمان مكتوبان ومعتمدان} few {# تقييمات مكتوبة ومعتمدة} many {# تقييمًا مكتوبًا ومعتمدًا} other {# تقييم مكتوب ومعتمد}}. تظهر أحدث التقييمات أولًا، مع الاسم الأول لكل عميل فقط."
+msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
+msgstr "{count, plural, one {تقييم واحد مكتوب ومعتمد} two {تقييمان مكتوبان ومعتمدان} few {# تقييمات مكتوبة ومعتمدة} many {# تقييمًا مكتوبًا ومعتمدًا} other {# تقييم مكتوب ومعتمد}}. تظهر أحدث التقييمات أولًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx

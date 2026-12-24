@@ -115,7 +115,7 @@ export function ReviewFields({ value, change, approved, retry }: {
     {retry && <LoadError message={i18n.t('Failed to load data')} retry={retry} />}
     {approved === 0 ? <Notice>{i18n.t('This section stays hidden until a written review is approved. One letter or number is enough.')} {link}</Notice>
       : approved !== undefined && <div className="he-line">
-        <p>{i18n.t('{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first, with first names only.', { count: approved })}</p>{link}
+        <p>{i18n.t('{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first.', { count: approved })}</p>{link}
       </div>}
   </section>
 }

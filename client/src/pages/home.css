@@ -62,7 +62,7 @@
   text-align: start; text-wrap: pretty;
 }
 .home-review-by { display: grid; gap: 8px; margin-top: auto; font-size: 15px; }
-.home-review-by bdi { font-weight: 650; }
+.home-review-by strong { font-weight: 650; }
 .home-review-by time { margin-inline-start: 6px; color: var(--color-ink-muted); font-size: 14px; }
 .home-review-by a { display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--color-primary-text); font-weight: 600; line-height: 1.5; }
 .home-reviews li > [role=img] { align-self: start; }

@@ -220,7 +220,7 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   const title = { ar: 'مختارات', en: 'Picks' }
   const products = ['Rose', 'Amber', 'Musk'].map((name, i) => ({ id: i + 1, sku: name, slug: name.toLowerCase(), name_en: name, name_ar: name,
     description_en: '', description_ar: '', price: 10 + i, list_price: i ? 15 : null, images: '[]', volume: '3ml', in_stock: true, has_variants: false }))
-  const review = { id: 1, rating: 4, comment: 'رائحة هادئة', at: '2026-12-01T10:00:00Z', name: { ar: null, en: null }, product: products[0] }
+  const review = { id: 1, rating: 4, comment: 'رائحة هادئة', at: '2026-12-01T10:00:00Z', product: products[0] }
   const row = { type: 'product-row', hidden: false, content: { title, source: 'chosen', ids: [1, 99, 2, 3], category: null, count: 4 } } satisfies HomeSection
   const reviews = { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, count: 3 } } satisfies HomeSection
   const [hero, faq] = originalSections()

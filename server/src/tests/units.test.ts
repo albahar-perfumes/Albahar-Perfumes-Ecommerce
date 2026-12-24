@@ -5,7 +5,6 @@ import { signToken, verifyToken, resetSecretForTesting } from '../../lib/token.j
 import { isValidTransition } from '../../lib/orderState.js'
 import { upayHeaders } from '../../routes/payments/core.js'
 import { sanitizeSearchQuery } from '../../lib/search.js'
-import { firstName } from '../../lib/firstName.js'
 
 const SECRET = 'test-secret-32-bytes-xxxxxxxxxxxxxx'
 
@@ -83,16 +82,4 @@ describe('search input sanitizer', () => {
     }
     for (const word of ['عود', 'مسك', 'زيت']) assert.ok(result.includes(word))
   })
-})
-
-it('cuts an account name to the first name without leaking part of the family name', () => {
-  const names: [string | null, string | null][] = [
-    ['عبد الرحمن المطيري', 'عبد الرحمن'], ['عبدالله الكندري', 'عبدالله'], ['عَبْدُ العزيز الصباح', 'عَبْدُ العزيز'], ['عبد المطيري', 'عبد'],
-    ['نور الدين حسن', 'نور الدين'], ['ضيف الله العنزي', 'ضيف الله'], ['أبو بكر العلي', 'أبو بكر'], ['سارة الدين', 'سارة'], ['نورة العتيبي', 'نورة'], ['شيخة المطيري', 'شيخة'],
-    ['Abdul Rahman Al Mutairi', 'Abdul'], ['Abdul Rashid Jr.', 'Abdul'], ['عبد Ali', 'عبد'], ['سارةSmith', 'سارة'], ['Ahmed Eldin', 'Ahmed'], ['Om Patel', 'Om'],
-    ['Mohammad-AlMutairi', 'Mohammad'], ['Jane\u200bDoe', 'Jane'], ['Jane\u3164Doe', 'Jane'], ['JaneDoe', 'Jane'], ['JSmith', null], ['نورةالعتيبي', 'نورة'],
-    ['Dr. Smith', null], ['Ms. Alotaibi', null], ['د. المطيري', null], ['Smith, Jane', null], ['Smith\uff0c Jane', null], ['Smith\ufe50 Jane', null], ['Smith\u3001Jane', null], ['Smith; Jane', null], ['Jane\u02bcDoe', null], ["Jane''Doe", 'Jane'], ['أبو خالد', null], ['J. Smith', null],
-    ['Guest', null], ['ضيف', null], ['someone@example.test', null], ['965 5000', null], ['  ', null], [null, null],
-  ]
-  for (const [account, first] of names) assert.equal(firstName(account), first, String(account))
 })
