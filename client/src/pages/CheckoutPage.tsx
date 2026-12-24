@@ -278,8 +278,10 @@ function Checkout() {
   }
 
   async function saveAddress() {
-    if (!addrForm.street.trim() || !addrForm.area.trim() || !addrForm.block.trim()) {
+    const missing = (['area', 'block', 'street'] as const).find(field => !addrForm[field].trim())
+    if (missing) {
       setAddrError('REQUIRED')
+      document.getElementById(`checkout-${missing}`)?.focus()
       return
     }
     setSavingAddr(true)
@@ -434,7 +436,10 @@ function Checkout() {
             selectedAddress={selectedAddress}
             guestAddress={guestAddress}
             onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
-            onAddrFormChange={setAddrForm}
+            onAddrFormChange={form => {
+              setAddrForm(form)
+              if (addrError !== 'REQUIRED' || (form.area.trim() && form.block.trim() && form.street.trim())) setAddrError('')
+            }}
             onSaveAddress={saveAddress}
             onSelectAddress={id => {
               if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }

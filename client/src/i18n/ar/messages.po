@@ -1955,8 +1955,8 @@ msgstr "طرق الدفع المقبولة"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Trust badges"
-msgstr "شعارات الثقة"
+msgid "Secure payments, 100% premium quality and 24/7 customer support"
+msgstr "دفع آمن، جودة ممتازة بنسبة ١٠٠٪ وخدمة عملاء على مدار الساعة"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
@@ -5093,6 +5093,11 @@ msgstr "شارك تجربتك (اختياري)..."
 #: src/components/ReviewPopup.tsx
 msgid "Skip"
 msgstr "تخطي"
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "Address results: {count}"
+msgstr "نتائج البحث عن العنوان: {count}"
 
 #. js-lingui-explicit-id
 #: src/components/SearchSuggestions.tsx

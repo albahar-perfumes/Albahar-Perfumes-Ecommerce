@@ -17,6 +17,7 @@
 }
 .home-wood:dir(rtl) { --wood-fade: 270deg; }
 .home-oil-copy { align-self: start; margin-top: 2vw; }
+.home-oil-copy .home-line:focus-visible { outline-color: var(--home-pale); box-shadow: 0 0 0 6px var(--home-deep); }
 .home-page .home-oil-copy h2 { font-family: var(--g1-arabic, var(--font-display)); font-weight: 700; }
 .home-page .home-oil-copy h2:lang(en) { font-family: var(--home-type); }
 .home-oil-copy p { max-width: 38ch; margin: 16px 0 20px; font-size: 17px; line-height: 1.8; color: var(--home-light); text-wrap: pretty; }

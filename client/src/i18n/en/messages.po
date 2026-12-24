@@ -1955,8 +1955,8 @@ msgstr "Accepted Payments"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
-msgid "Trust badges"
-msgstr "Trust badges"
+msgid "Secure payments, 100% premium quality and 24/7 customer support"
+msgstr "Secure payments, 100% premium quality and 24/7 customer support"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
@@ -5093,6 +5093,11 @@ msgstr "Share your experience (optional)..."
 #: src/components/ReviewPopup.tsx
 msgid "Skip"
 msgstr "Skip"
+
+#. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+msgid "Address results: {count}"
+msgstr "Address results: {count}"
 
 #. js-lingui-explicit-id
 #: src/components/SearchSuggestions.tsx
