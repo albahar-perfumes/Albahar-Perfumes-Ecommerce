@@ -1,4 +1,4 @@
-import { expect, test, type Request } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Sam' })))
@@ -68,55 +68,54 @@ test('Refresh recovers a screen that failed to load', async ({ page }) => {
   await page.goto('/admin/orders?lang=en')
   await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeVisible()
   const screen = (url: URL) => url.pathname.endsWith('/AdminReviews.tsx')
-  await page.route(screen, route => route.fulfill({ status: 503 }))
+  // Only the screen itself fails. The app fetches its files again in the background.
+  await page.route(screen, route => route.request().resourceType() === 'fetch' ? route.continue() : route.fulfill({ status: 503 }))
   // The built client preloads each screen like this. Safari then reuses the failure after a plain reload.
   await page.evaluate(() => new Promise(resolve => {
     const link = Object.assign(document.createElement('link'), { rel: 'modulepreload', as: 'script', crossOrigin: '', href: '/src/pages/admin/AdminReviews.tsx' })
     link.onload = link.onerror = resolve
     document.head.append(link)
   }))
+  const fetched = page.waitForRequest(request => screen(new URL(request.url())) && request.resourceType() === 'fetch')
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
   const failed = page.getByRole('alert').filter({ hasText: 'Could not load this page' })
   await expect(failed).toBeVisible()
+  await (await fetched).response()
   await page.unroute(screen)
-  const fetched = page.waitForRequest(request => screen(new URL(request.url())) && request.resourceType() === 'fetch')
   await failed.getByRole('button', { name: 'Refresh' }).click()
-  await fetched
   await expect(page.getByText('No reviews yet')).toBeVisible({ timeout: 20000 })
 })
 
-test('staff cannot make edits that a pending Refresh would discard', async ({ page }) => {
+test('a pending Refresh blocks the page until the new one arrives', async ({ page }) => {
+  test.slow() // The reload fetches the unbundled client again.
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, deliveryEstimate: { ar: 'اليوم', en: 'Today' } } } }))
   await page.goto('/admin/orders?lang=en')
   await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
   await page.getByRole('link', { name: 'Store settings', exact: true }).click()
   const fee = page.getByLabel('Fallback delivery fee (KD)')
   await expect(fee).toHaveValue('3')
-  const opened = await page.evaluate(() => performance.timeOrigin)
+  const field = (await fee.boundingBox())!
+
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/held.css', async route => { await held; await route.fulfill({ contentType: 'text/css', body: '' }) })
-  await page.evaluate(() => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', media: 'print', href: '/held.css' })))
-
-  const field = (await fee.boundingBox())!
-  // The request can also end at the app's own five-second limit.
-  const retry = (request: Request) => request.url().endsWith('/held.css') && request.resourceType() === 'fetch'
-  const settled = Promise.race([page.waitForEvent('requestfinished', { predicate: retry, timeout: 25000 }), page.waitForEvent('requestfailed', { predicate: retry, timeout: 25000 })])
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Refreshing the page...' })).toBeFocused()
+  await page.route('**/admin/settings', async route => { await held; await route.continue() })
+  // Playwright cannot query a page while its reload is pending, so the page records what happened.
+  await page.evaluate(() => {
+    const log = (name: string) => sessionStorage.setItem(name, 'yes')
+    document.addEventListener('input', () => log('edited'))
+    window.addEventListener('pagehide', () => { if (document.querySelector('dialog#admin-refreshing[open]')) log('blocked to the end') })
+  })
+  const reload = page.waitForRequest(request => request.isNavigationRequest())
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click({ noWaitAfter: true })
+  await reload
+  for (let press = 0; press < 2; press++) await page.keyboard.press('Escape')
   await page.mouse.click(field.x + 20, field.y + field.height / 2)
   await page.keyboard.type('42')
-  await expect(fee).toHaveValue('3')
-
-  await page.evaluate(() => history.back())
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByRole('link', { name: 'Store settings', exact: true }).click()
-  await fee.fill('42')
+  const loaded = page.waitForEvent('load')
   release()
-  await settled
-  await page.getByRole('link', { name: 'Orders', exact: true }).focus()
-  await expect(fee).toHaveValue('42')
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(opened)
+  await loaded
+  await expect(fee).toHaveValue('3', { timeout: 20000 })
+  expect(await page.evaluate(() => ['edited', 'blocked to the end'].map(name => sessionStorage.getItem(name)))).toEqual([null, 'yes'])
 })
 
 test('staff see an offline message when the phone still reports a connection', async ({ page }) => {

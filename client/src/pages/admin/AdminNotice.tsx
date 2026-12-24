@@ -66,7 +66,7 @@ export function AdminNotice() {
   return (
     <div ref={bar} className={message ? 'sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>
       <p role="status" className={message ? 'py-2' : undefined}>{message}</p>
-      {message && online && <button type="button" onClick={() => void refreshAdmin()} className="min-h-11 min-w-11 font-semibold text-primary-text underline cursor-pointer">
+      {message && online && <button type="button" onClick={refreshAdmin} className="min-h-11 min-w-11 font-semibold text-primary-text underline cursor-pointer">
         {i18n.t('Refresh')}
       </button>}
     </div>

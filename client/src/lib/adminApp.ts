@@ -48,42 +48,43 @@ export function useOnline() {
 }
 
 /**
- * Reloads the admin when staff choose Refresh. Safari reuses a screen file that failed to load unless
- * the file is fetched again first. A modal dialog blocks the page during that wait, so staff cannot make
- * an edit that the reload would discard. Closing the dialog or going Back cancels the reload.
+ * Safari reuses a screen file that failed to load, even after a reload, unless the file is fetched again.
+ * Runs in the background, so Refresh never has to wait for it.
  */
-export async function refreshAdmin() {
+export function refetchScreenFiles() {
+  const files = document.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload][as=script], link[rel=stylesheet]')
+  files.forEach(({ href }) => { fetch(href, { cache: 'no-cache' }).catch(() => { /* Still offline. */ }) })
+}
+
+/**
+ * Reloads the admin when staff choose Refresh. A modal dialog blocks the page until the new one arrives, so
+ * staff cannot make an edit that the reload would discard. There is no way to cancel: browsers drop requests
+ * that are still saving when a reload starts or stops, so on the old page staff could send the same order twice.
+ */
+export function refreshAdmin() {
   if (document.getElementById('admin-refreshing')) return
   // The editors object to this event while they hold unsaved changes. Ask before blocking the page.
   const unsaved = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
   if (unsaved && !confirm(i18n.t('Refresh the page? Unsaved changes will be lost.'))) return
 
-  const pending = new AbortController(), { signal } = pending
-  let reloading = false
   const dialog = document.createElement('dialog')
   dialog.id = 'admin-refreshing'
   dialog.tabIndex = -1
   dialog.className = 'm-auto rounded-lg bg-surface-raised px-8 py-6 text-ink outline-none backdrop:bg-black/50'
   dialog.textContent = i18n.t('Refreshing the page...')
   dialog.setAttribute('aria-label', dialog.textContent)
-  function cancel() {
-    if (signal.aborted) return
-    pending.abort()
-    if (reloading) window.stop()
-    dialog.close()
-    dialog.remove()
-  }
-  dialog.addEventListener('close', cancel)
-  window.addEventListener('popstate', cancel, { signal })
-  // Editor shortcuts such as Ctrl+S listen on the document, outside the dialog.
-  window.addEventListener('keydown', event => event.stopImmediatePropagation(), { capture: true, signal })
+  dialog.addEventListener('close', () => dialog.showModal())
+  window.addEventListener('keydown', event => {
+    // Editor shortcuts such as Ctrl+S listen on the document, outside the dialog.
+    event.stopImmediatePropagation()
+    // Escape would also stop the reload.
+    if (event.key === 'Escape') event.preventDefault()
+  }, { capture: true })
+  // Back can replace the pending reload. Reload the screen it leads to, or this one if staff return to it.
+  window.addEventListener('popstate', () => location.reload())
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
   document.body.append(dialog)
   dialog.showModal()
-
-  const files = document.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload][as=script], link[rel=stylesheet]')
-  await Promise.allSettled(Array.from(files, ({ href }) => fetch(href, { cache: 'no-cache', signal: AbortSignal.timeout(5000) })))
-  if (signal.aborted) return
-  reloading = true
   location.reload()
 }
 
