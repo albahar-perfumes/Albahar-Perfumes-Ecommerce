@@ -48,7 +48,8 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
   function keepFocus(button: HTMLButtonElement | null, id: number, by: 1 | -1, last: boolean) {
     if (!button || !last || moved.current?.id !== id || moved.current.by === by) return
     moved.current = undefined
-    button.focus()
+    const active = document.activeElement
+    if (active === document.body || button.parentElement?.contains(active)) button.focus()
   }
 
   return <section className="space-y-3">

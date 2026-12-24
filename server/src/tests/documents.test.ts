@@ -152,7 +152,7 @@ it('keeps the link when a file is replaced, and keeps the old file when the repl
   const stored = files()
   const serves = async (text: string) => assert.equal(await (await app.fetch(link)).text(), pdf(text).toString())
 
-  for (const bad of [Buffer.from('not a pdf'), pdf('cut off').subarray(0, 20)]) {
+  for (const bad of [Buffer.from('not a pdf'), pdf('cut off').subarray(0, 20), Buffer.concat([pdf('edited'), Buffer.from('1 0 obj')])]) {
     assert.equal((await admin(`/documents/${id}/file`, 'PUT', form(bad, {}))).status, 415)
   }
   app.db.exec("CREATE TRIGGER fail_replace BEFORE UPDATE OF file_key ON product_documents BEGIN SELECT RAISE(ABORT, 'disk full'); END")
