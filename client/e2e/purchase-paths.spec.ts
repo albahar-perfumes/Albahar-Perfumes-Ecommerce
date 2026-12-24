@@ -276,6 +276,8 @@ async function reloadNearFooter(page: Page, browserName: string, language: 'en' 
   const cart = await buyNowProduct(page)
   await page.getByRole('button', { name: 'Reject', exact: true }).click()
   await page.getByRole('link', { name: /Buy Now/ }).click()
+  // Opening checkout replaces the header, which would drop a click on the old language button.
+  await expect(page.getByRole('link', { name: 'Edit selection' })).toBeVisible()
   if (arabic) await page.getByRole('button', { name: 'Switch to Arabic' }).click()
   const pay = page.getByRole('button', { name: arabic ? /^دفع 33\.000/ : /^Pay 33\.000/ })
   await expect(pay).toBeEnabled()
@@ -1234,6 +1236,44 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   await page.getByRole('button', { name: 'Increase quantity' }).click({ clickCount: 2 })
   await page.getByRole('button', { name: 'Add to Cart' }).click()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pixelCart') || '{}'))).toMatchObject({ value: 37.035, contents: [{ quantity: 3 }] })
+})
+
+test('enlarged English cart keeps its sale rows still as fonts load and its summary heading on screen', async ({ page }) => {
+  const oud = { id: 1, name_en: 'Test Oud', price: 7.5, images: '[]' }
+  const size = { id: 12, product_id: 1, name_en: '30 ml', price: 7.5, list_price: 10, stock: 2 }
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [size] } } }))
+  await page.addInitScript(cart => {
+    localStorage.setItem('cart', cart)
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.scrollbarWidth = 'none'
+      document.documentElement.style.fontSize = '190%'
+    })
+  }, JSON.stringify([{ product: oud, variant: size, quantity: 2 }]))
+  const fonts = Promise.withResolvers<void>()
+  await page.route('**/*.woff2', async route => { await fonts.promise; await route.fallback() })
+  await page.setViewportSize({ width: 412, height: 844 })
+  const layout = () => Promise.all([
+    page.getByText('Quantity limit reached').evaluate(el => el.getBoundingClientRect().height),
+    // How far each amount sits below its label.
+    ...['Original total', 'Sale savings'].map(name => page.getByText(name, { exact: true })
+      .evaluate(label => label.nextElementSibling!.getBoundingClientRect().top - label.getBoundingClientRect().top)),
+  ])
+  try {
+    await page.goto('/cart', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByText('Sale savings', { exact: true })).toBeVisible()
+    const before = await layout()
+    fonts.resolve()
+    await page.evaluate(() => document.fonts.ready)
+    const after = await layout()
+    after.forEach((value, i) => expect(Math.abs(value - before[i])).toBeLessThan(6))
+  } finally { fonts.resolve() }
+
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.evaluate(() => { document.documentElement.style.fontSize = '300%' })
+  const right = (el: Element) => el.getBoundingClientRect().right
+  const panel = await page.getByRole('complementary', { name: 'Order summary' }).evaluate(right)
+  expect(await page.getByRole('heading', { name: 'Order summary' }).evaluate(right)).toBeLessThanOrEqual(panel)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
 test('enlarged Arabic checkout keeps item prices within the viewport', async ({ page }) => {
