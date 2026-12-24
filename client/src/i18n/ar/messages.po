@@ -457,8 +457,8 @@ msgstr "صف منتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "Not showing now"
-msgstr "لا يظهر الآن"
+msgid "Hidden while empty"
+msgstr "القسم فارغ ولا يظهر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -467,18 +467,18 @@ msgstr "المنتجات المعروضة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Chosen products"
-msgstr "منتجات مختارة"
+msgid "Handpicked"
+msgstr "اختيار يدوي"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
 msgid "On Sale"
-msgstr "عليها تخفيض"
+msgstr "التخفيضات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "These products were deleted. Choose at least one product."
-msgstr "حُذفت هذه المنتجات. اختر منتجاً واحداً على الأقل."
+msgid "All products in this row were deleted. Add at least one product to show the row."
+msgstr "حُذفت كل منتجات الصف. أضف منتجًا واحدًا على الأقل ليظهر الصف."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -487,23 +487,23 @@ msgstr "منتج محذوف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Shoppers do not see it."
-msgstr "لا يراه المتسوقون."
+msgid "Hidden from shoppers"
+msgstr "لا يظهر في المتجر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Move {name} up"
-msgstr "نقل {name} للأعلى"
+msgid "Move up: {name}"
+msgstr "نقل للأعلى: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Move {name} down"
-msgstr "نقل {name} للأسفل"
+msgid "Move down: {name}"
+msgstr "نقل للأسفل: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Remove {name}"
-msgstr "إزالة {name}"
+msgid "Remove from row: {name}"
+msgstr "إزالة من الصف: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -512,58 +512,58 @@ msgstr "إضافة منتج"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "The row is full"
-msgstr "الصف ممتلئ"
+msgid "Remove a product to add another"
+msgstr "أزل منتجًا لتضيف آخر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
 msgid "Choose a product"
-msgstr "اختر منتجاً"
+msgstr "اختر منتجًا"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
 msgid "Choose a category"
-msgstr "اختر تصنيفاً"
+msgstr "اختر تصنيفًا"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
 msgid "This category was deleted. Choose another one."
-msgstr "حُذف هذا التصنيف. اختر تصنيفاً آخر."
+msgstr "حُذف هذا التصنيف. اختر تصنيفًا آخر."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "This category has no products. The shop hides this section until you add one."
-msgstr "لا توجد منتجات في هذا التصنيف. يخفي المتجر هذا القسم حتى تضيف منتجاً."
+msgid "This category is empty. The row stays hidden until you add a product."
+msgstr "هذا التصنيف فارغ. يبقى الصف مخفيًا حتى تضيف منتجًا إلى التصنيف."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# product is} other {# products are}} on Sale now. The row updates when a Sale starts or ends."
-msgstr "{count, plural, one {منتج واحد عليه تخفيض} two {منتجان عليهما تخفيض} few {# منتجات عليها تخفيض} many {# منتجاً عليها تخفيض} other {# منتج عليها تخفيض}} الآن. يتحدث الصف عند بدء التخفيض أو انتهائه."
+msgid "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgstr "تشمل التخفيضات حاليًا {count, plural, one {منتجًا واحدًا} two {منتجين} few {# منتجات} many {# منتجًا} other {# منتج}}. يُحدَّث الصف تلقائيًا عند بدء التخفيض أو انتهائه."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Nothing is on Sale now. The shop hides this section until a Sale starts."
-msgstr "لا توجد منتجات عليها تخفيض الآن. يخفي المتجر هذا القسم حتى يبدأ تخفيض."
+msgid "No products are on Sale. The row stays hidden until a Sale starts."
+msgstr "لا توجد منتجات مخفّضة حاليًا. يبقى الصف مخفيًا حتى يبدأ التخفيض التالي."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
 msgid "Show up to"
-msgstr "الحد الأقصى للعرض"
+msgstr "العدد الأقصى"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Open Reviews"
-msgstr "فتح التقييمات"
+msgid "All reviews"
+msgstr "كل التقييمات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "There are no approved written reviews yet. The shop hides this section until you approve one."
-msgstr "لا توجد تقييمات مكتوبة ومعتمدة بعد. يخفي المتجر هذا القسم حتى تعتمد تقييماً."
+msgid "This section stays hidden until a written review is approved. One letter or number is enough."
+msgstr "لا يظهر القسم إلا بعد اعتماد تقييم مكتوب. يكفي حرف أو رقم واحد في التعليق."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# approved written review} other {# approved written reviews}}. The newest appear first, with first names only."
-msgstr "{count, plural, one {تقييم مكتوب ومعتمد واحد} two {تقييمان مكتوبان ومعتمدان} few {# تقييمات مكتوبة ومعتمدة} many {# تقييماً مكتوباً ومعتمداً} other {# تقييم مكتوب ومعتمد}}. يظهر الأحدث أولاً، بالاسم الأول فقط."
+msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first, with first names only."
+msgstr "{count, plural, one {تقييم واحد مكتوب ومعتمد} two {تقييمان مكتوبان ومعتمدان} few {# تقييمات مكتوبة ومعتمدة} many {# تقييمًا مكتوبًا ومعتمدًا} other {# تقييم مكتوب ومعتمد}}. تظهر أحدث التقييمات أولًا، مع الاسم الأول لكل عميل فقط."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx

@@ -328,7 +328,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
             const image = s.type === 'hero' ? (s.content.mobile ?? s.content.desk).poster?.url ?? '/g1/portrait.webp'
               : hasImages(s) ? (s.content.mobile ?? s.content.desk)?.url
                 : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : null
-            const hint = s.hidden ? i18n.t('Hidden') : empty(s) && i18n.t('Not showing now')
+            const hint = s.hidden ? i18n.t('Hidden') : empty(s) && i18n.t('Hidden while empty')
             const name = s.type === 'hero' ? s.content[locale].title : s.content.title[locale]
             return <button className="he-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
               <small>{number(i + 1)}</small><span className="he-thumb">{image ? <img src={image} alt="" /> : <Icon name={s.type === 'faq' ? 'tree' : s.type === 'reviews' ? 'star' : 'header'} />}</span>

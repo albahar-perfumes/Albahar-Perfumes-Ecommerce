@@ -457,8 +457,8 @@ msgstr "Product row"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "Not showing now"
-msgstr "Not showing now"
+msgid "Hidden while empty"
+msgstr "Hidden while empty"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -467,8 +467,8 @@ msgstr "Products to show"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Chosen products"
-msgstr "Chosen products"
+msgid "Handpicked"
+msgstr "Handpicked"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -477,8 +477,8 @@ msgstr "On Sale"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "These products were deleted. Choose at least one product."
-msgstr "These products were deleted. Choose at least one product."
+msgid "All products in this row were deleted. Add at least one product to show the row."
+msgstr "All products in this row were deleted. Add at least one product to show the row."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -487,23 +487,23 @@ msgstr "Deleted product"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Shoppers do not see it."
-msgstr "Shoppers do not see it."
+msgid "Hidden from shoppers"
+msgstr "Hidden from shoppers"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Move {name} up"
-msgstr "Move {name} up"
+msgid "Move up: {name}"
+msgstr "Move up: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Move {name} down"
-msgstr "Move {name} down"
+msgid "Move down: {name}"
+msgstr "Move down: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Remove {name}"
-msgstr "Remove {name}"
+msgid "Remove from row: {name}"
+msgstr "Remove from row: {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -512,8 +512,8 @@ msgstr "Add a product"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "The row is full"
-msgstr "The row is full"
+msgid "Remove a product to add another"
+msgstr "Remove a product to add another"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -532,18 +532,18 @@ msgstr "This category was deleted. Choose another one."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "This category has no products. The shop hides this section until you add one."
-msgstr "This category has no products. The shop hides this section until you add one."
+msgid "This category is empty. The row stays hidden until you add a product."
+msgstr "This category is empty. The row stays hidden until you add a product."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# product is} other {# products are}} on Sale now. The row updates when a Sale starts or ends."
-msgstr "{count, plural, one {# product is} other {# products are}} on Sale now. The row updates when a Sale starts or ends."
+msgid "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgstr "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Nothing is on Sale now. The shop hides this section until a Sale starts."
-msgstr "Nothing is on Sale now. The shop hides this section until a Sale starts."
+msgid "No products are on Sale. The row stays hidden until a Sale starts."
+msgstr "No products are on Sale. The row stays hidden until a Sale starts."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -552,18 +552,18 @@ msgstr "Show up to"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Open Reviews"
-msgstr "Open Reviews"
+msgid "All reviews"
+msgstr "All reviews"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "There are no approved written reviews yet. The shop hides this section until you approve one."
-msgstr "There are no approved written reviews yet. The shop hides this section until you approve one."
+msgid "This section stays hidden until a written review is approved. One letter or number is enough."
+msgstr "This section stays hidden until a written review is approved. One letter or number is enough."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# approved written review} other {# approved written reviews}}. The newest appear first, with first names only."
-msgstr "{count, plural, one {# approved written review} other {# approved written reviews}}. The newest appear first, with first names only."
+msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first, with first names only."
+msgstr "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first, with first names only."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
