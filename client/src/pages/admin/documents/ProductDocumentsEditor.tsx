@@ -33,7 +33,7 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
     const to = linked.filter(other => other !== id)
     to.splice(linked.indexOf(id) + by, 0, id)
     moved.current = { id, by }
-    void save(to, i18n.t('Order saved.'))
+    void save(to, i18n.t('Document order saved.'))
   }
   // The pressed button is disabled at the end of the list, so continue from the other one.
   function keepFocus(button: HTMLButtonElement | null, id: number, by: 1 | -1, last: boolean) {
@@ -44,7 +44,7 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
 
   return <section className="space-y-3">
     <h3 className="font-semibold">{heading}</h3>
-    <p className="text-sm text-ink-muted">{i18n.t('Document changes are saved right away. They do not wait for the Save button above.')}</p>
+    <p className="text-sm text-ink-muted">{i18n.t('Document changes are saved immediately, even if you do not save the product.')}</p>
     {rows.length ? <ol className="border-t border-border">{rows.map((d, i) => <li key={d.id} className="flex flex-wrap items-center gap-x-3 border-b border-border py-2">
       <span className="flex max-sm:order-1">
         <Button type="button" variant="ghost" className="grid size-11 place-items-center disabled:opacity-40" disabled={i === 0} aria-disabled={busy || undefined}
@@ -60,17 +60,17 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
       </span>
       <span className="min-w-0 flex-1 max-sm:basis-full">
         <strong className="font-medium">{title(d)}</strong>
-        <span className="block text-sm text-ink-muted">{fileSize(i18n, d.size)}{!d.published && <> · {i18n.t('Not published, so customers do not see it')}</>}</span>
+        <span className="block text-sm text-ink-muted">{fileSize(i18n, d.size)}{!d.published && <> · {i18n.t('Hidden until published')}</>}</span>
       </span>
       <Button type="button" variant="ghost" className="min-h-11 min-w-11 max-sm:order-1 max-sm:ms-auto" aria-disabled={busy || undefined}
-        onClick={async () => { if (await save(linked.filter(id => id !== d.id), i18n.t('Removed from this product. The document itself is not deleted.'))) add.current?.focus() }}>
+        onClick={async () => { if (await save(linked.filter(id => id !== d.id), i18n.t('Removed from this product only. You can add the document again.'))) add.current?.focus() }}>
         {i18n.t('Remove')} <span className="sr-only">{title(d)}</span>
       </Button>
-    </li>)}</ol> : <p>{i18n.t('This product has no documents. Its page shows no documents section.')}</p>}
+    </li>)}</ol> : <p>{i18n.t('No documents linked. This section appears on the product page once you add a published document.')}</p>}
     <Button ref={add} type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => { if (!busy) setAdding(true) }}>{i18n.t('Add documents')}</Button>
     <Notice documents={documents} />
     {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked}
-      onAdd={ids => save([...linked, ...ids], i18n.t('Documents added.'))} onClose={() => { setAdding(false); add.current?.focus() }} />}
+      onAdd={ids => save([...linked, ...ids], i18n.t('Added to this product.'))} onClose={() => { setAdding(false); add.current?.focus() }} />}
   </section>
 }
 
@@ -89,8 +89,8 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
   return <dialog ref={dialog} aria-labelledby="add-documents" onClose={() => { documents.cancelUpload(); documents.clearRejected(); onClose() }}
     onCancel={e => { if (documents.upload) e.preventDefault() }}
     className="m-auto w-[min(36rem,calc(100vw-2rem))] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-lg bg-bg p-5 text-ink backdrop:bg-black/50">
-    <div className="mb-3 flex items-start justify-between gap-3">
-      <h2 id="add-documents" className="min-w-0 flex-1 text-lg font-semibold">{i18n.t('Add documents to {name}', { name })}</h2>
+    <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3">
+      <h2 id="add-documents" className="min-w-0 flex-1 basis-48 text-lg font-semibold">{i18n.t('Add PDFs to {name}', { name })}</h2>
       {!documents.upload && <Button type="button" variant="ghost" className="min-h-11 min-w-11 shrink-0" onClick={close}>{i18n.t('Close')}</Button>}
     </div>
     {uploading ? <UploadForm documents={documents} product={product} onDone={close}
@@ -106,8 +106,8 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
           </label>
         </li>)}</ul>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button type="submit" disabled={!picked.length} className="disabled:opacity-50">{i18n.t('{count, plural, =0 {Add selected} other {Add # selected}}', { count: picked.length })}</Button>
-          <Button type="button" variant="outline" onClick={() => setUploading(true)}>{i18n.t('Upload a new PDF')}</Button>
+          <Button type="submit" disabled={!picked.length} className="disabled:opacity-50">{i18n.t('{count, plural, =0 {Add PDFs} one {Add # PDF} other {Add # PDFs}}', { count: picked.length })}</Button>
+          <Button type="button" variant="outline" onClick={() => setUploading(true)}>{i18n.t('Upload PDF')}</Button>
         </div>
       </form>}
   </dialog>

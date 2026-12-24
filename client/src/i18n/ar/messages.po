@@ -6101,7 +6101,7 @@ msgstr "احفظ {name} في المفضلة"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
 msgid "{count, plural, =0 {No products} one {# product} other {# products}}"
-msgstr "{count, plural, =0 {بلا منتجات} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}}"
+msgstr "{count, plural, =0 {لا توجد منتجات} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6121,8 +6121,8 @@ msgstr "لا توجد مستندات بعد"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Upload a PDF, then choose the products that show it."
-msgstr "ارفع ملف PDF، ثم اختر المنتجات التي يظهر في صفحاتها."
+msgid "Upload a PDF and choose the products. Publish the document to show it on their pages."
+msgstr "ارفع ملف PDF واختر المنتجات، ثم انشر المستند ليظهر في صفحاتها."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6131,8 +6131,8 @@ msgstr "كل المستندات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Delete \"{title}\"? It is shown on {products}. Its link will stop working. You cannot undo this."
-msgstr "حذف «{title}»؟ المنتجات المرتبطة: {products}. سيتوقف رابطه عن العمل، ولا يمكن التراجع عن الحذف."
+msgid "Delete \"{title}\"? {products} linked. The link will show \"Page Not Found\". You cannot undo this here."
+msgstr "حذف «{title}»؟ المنتجات المرتبطة: {products}. من يفتح الرابط سيرى «الصفحة غير موجودة». لا يمكنك التراجع عن الحذف هنا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6141,13 +6141,13 @@ msgstr "حُذف المستند."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Could not copy the link. Select it and copy it."
-msgstr "تعذر نسخ الرابط. حدّده ثم انسخه."
+msgid "Could not copy the link. Select the link and copy it manually."
+msgstr "تعذّر نسخ الرابط. حدّده وانسخه يدويًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Document unpublished. Its link now shows \"not found\"."
-msgstr "أُلغي نشر المستند. يعرض رابطه الآن «غير موجود»."
+msgid "Document unpublished. The link now shows \"Page Not Found\"."
+msgstr "أُلغي نشر المستند. من يفتح الرابط الآن سيرى «الصفحة غير موجودة»."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6169,7 +6169,7 @@ msgstr "فتح"
 #: src/components/shop/ProductDocuments.tsx
 #: src/pages/admin/AdminDocuments.tsx
 msgid "(opens in a new tab)"
-msgstr "(يفتح في تبويب جديد)"
+msgstr "(يفتح في علامة تبويب جديدة)"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6193,8 +6193,8 @@ msgstr "نسخ الرابط"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "The link shows \"not found\" until you publish the document."
-msgstr "يعرض الرابط «غير موجود» حتى تنشر المستند."
+msgid "The link shows \"Page Not Found\" until you publish the document."
+msgstr "قبل نشر المستند، تظهر رسالة «الصفحة غير موجودة» عند فتح الرابط."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6203,8 +6203,8 @@ msgstr "حُفظ المستند."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Shown on"
-msgstr "يظهر في صفحات"
+msgid "Linked products"
+msgstr "المنتجات المرتبطة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6213,8 +6213,8 @@ msgstr "إزالة {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Not shown on any product yet."
-msgstr "لا يظهر في أي منتج بعد."
+msgid "No products linked."
+msgstr "لا توجد منتجات مرتبطة بهذا المستند."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6223,13 +6223,13 @@ msgstr "إضافة منتج"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Type a product name"
-msgstr "اكتب اسم المنتج"
+msgid "Product name"
+msgstr "اسم المنتج"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "No product has this name."
-msgstr "لا يوجد منتج بهذا الاسم."
+msgid "No matching products to add."
+msgstr "لا توجد منتجات مطابقة يمكن إضافتها."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6253,32 +6253,32 @@ msgstr "غير منشور"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Saving the file"
-msgstr "جارٍ حفظ الملف"
+msgid "Saving"
+msgstr "جارٍ الحفظ"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Uploading the file"
-msgstr "جارٍ رفع الملف"
+msgid "Uploading"
+msgstr "جارٍ الرفع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Replacing the file"
-msgstr "جارٍ استبدال الملف"
+msgid "Replacing"
+msgstr "جارٍ الاستبدال"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Customers keep opening the current file until the upload finishes. The link stays the same."
+msgid "Customers can still open the current file until the upload finishes. The link stays the same."
 msgstr "يبقى الملف الحالي متاحًا للعملاء حتى يكتمل الرفع. الرابط لا يتغيّر."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
 msgid "This file is not a PDF"
-msgstr "هذا الملف ليس PDF"
+msgstr "هذا الملف ليس بصيغة PDF"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Save the document as a PDF, then choose the new file. Renaming a file to .pdf is not enough."
+msgid "Save the document as a PDF, then choose that file. Changing the file name alone does not convert it."
 msgstr "احفظ المستند بصيغة PDF ثم اختر الملف الجديد. تغيير اسم الملف وحده لا يكفي."
 
 #. js-lingui-explicit-id
@@ -6288,8 +6288,8 @@ msgstr "الملف أكبر من {limit}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Make the file smaller, then choose it again."
-msgstr "صغّر حجم الملف ثم اختره مرة أخرى."
+msgid "Reduce the PDF size, then choose it again."
+msgstr "قلّل حجم الملف ثم اختره من جديد."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6309,18 +6309,18 @@ msgstr "تعذر تأكيد الرفع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Check your connection and the list, then try again."
-msgstr "تحقق من الاتصال ومن القائمة، ثم حاول مرة أخرى."
+msgid "Check your connection and the document list before trying again."
+msgstr "تحقّق من اتصالك وراجع قائمة المستندات قبل إعادة المحاولة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Document uploaded. Publish it when it is ready."
-msgstr "رُفع المستند. انشره عندما يصبح جاهزًا."
+msgid "Document uploaded. Publish it in Product documents."
+msgstr "رُفع المستند. يمكنك نشره من «مستندات المنتجات»."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Choose another PDF"
-msgstr "اختيار ملف PDF آخر"
+msgid "Change PDF"
+msgstr "تغيير الملف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6329,8 +6329,8 @@ msgstr "اختيار ملف PDF"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "PDF up to {limit}. Customers do not see it until you publish it."
-msgstr "ملف PDF حتى {limit}. لا يراه العملاء حتى تنشره."
+msgid "PDF only, up to {limit}. Hidden from customers until published."
+msgstr "ملفات PDF فقط، بحد أقصى {limit} للملف. لن يظهر للعملاء قبل نشره."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6345,13 +6345,13 @@ msgstr "مستندات المنتج"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Order saved."
-msgstr "حُفظ الترتيب."
+msgid "Document order saved."
+msgstr "حُفظ ترتيب المستندات."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Document changes are saved right away. They do not wait for the Save button above."
-msgstr "تُحفظ تغييرات المستندات فورًا، ولا تنتظر زر الحفظ أعلاه."
+msgid "Document changes are saved immediately, even if you do not save the product."
+msgstr "تُحفظ تغييرات المستندات فورًا، حتى لو لم تحفظ تعديلات المنتج."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
@@ -6365,18 +6365,18 @@ msgstr "نقل {name} للأسفل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Not published, so customers do not see it"
-msgstr "غير منشور، ولا يراه العملاء"
+msgid "Hidden until published"
+msgstr "مخفي حتى النشر"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Removed from this product. The document itself is not deleted."
-msgstr "أُزيل من هذا المنتج. المستند نفسه لم يُحذف."
+msgid "Removed from this product only. You can add the document again."
+msgstr "أُزيل المستند من هذا المنتج فقط. يمكنك إضافته من جديد."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "This product has no documents. Its page shows no documents section."
-msgstr "لا توجد مستندات لهذا المنتج. لا يظهر قسم المستندات في صفحته."
+msgid "No documents linked. This section appears on the product page once you add a published document."
+msgstr "لا توجد مستندات مرتبطة بهذا المنتج. يظهر القسم في صفحة المنتج عند إضافة مستند منشور."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
@@ -6385,28 +6385,28 @@ msgstr "إضافة مستندات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Documents added."
-msgstr "أُضيفت المستندات."
+msgid "Added to this product."
+msgstr "تمت الإضافة إلى هذا المنتج."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Add documents to {name}"
+msgid "Add PDFs to {name}"
 msgstr "إضافة مستندات إلى {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "{count, plural, =0 {Add selected} other {Add # selected}}"
-msgstr "{count, plural, =0 {إضافة المحدد} other {إضافة المحدد (#)}}"
+msgid "{count, plural, =0 {Add PDFs} one {Add # PDF} other {Add # PDFs}}"
+msgstr "{count, plural, =0 {إضافة مستندات} one {إضافة مستند واحد} two {إضافة مستندين} few {إضافة # مستندات} many {إضافة # مستندًا} other {إضافة # مستند}}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Upload a new PDF"
-msgstr "رفع ملف PDF جديد"
+msgid "Upload PDF"
+msgstr "رفع ملف PDF"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
-msgid "Someone else changed this. The page now shows the latest version. Try again."
-msgstr "غيّر شخص آخر هذه البيانات. تعرض الصفحة الآن آخر نسخة. حاول مرة أخرى."
+msgid "The list changed. Check the updated list and try again."
+msgstr "تغيّرت القائمة. راجع النسخة المحدّثة ثم حاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
@@ -6441,8 +6441,8 @@ msgstr "مستندات المنتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
-msgid "This list may be out of date. Load it again before you make more changes."
-msgstr "قد لا تكون هذه القائمة محدّثة. أعد تحميلها قبل إجراء تغييرات أخرى."
+msgid "This list may be out of date. Reload it before editing."
+msgstr "قد تكون القائمة قديمة. أعد تحميلها قبل التعديل."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts

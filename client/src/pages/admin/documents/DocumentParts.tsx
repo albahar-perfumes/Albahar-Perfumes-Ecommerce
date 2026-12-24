@@ -6,6 +6,7 @@ import { ShopIcon } from '../../../components/shop/ShopIcon'
 import { documentTitleLimit, pdfLimit, type AdminDocument } from '../../../lib/api/documents'
 import { fileSize } from '../../../lib/fileSize'
 import type { Documents, UploadTarget } from './useDocuments'
+import './documents.css'
 
 type Titles = Pick<AdminDocument, 'title_ar' | 'title_en'>
 
@@ -47,24 +48,24 @@ export function UploadStatus({ documents: { upload, rejected, cancelUpload }, ta
   const { i18n } = useLingui()
   if (upload?.target === target) {
     const { percent } = upload
-    const label = percent === 100 ? i18n.t('Saving the file') : target === 'new' ? i18n.t('Uploading the file') : i18n.t('Replacing the file')
+    const label = percent === 100 ? i18n.t('Saving') : target === 'new' ? i18n.t('Uploading') : i18n.t('Replacing')
     return <div className="rounded-md bg-surface-raised px-4 py-3">
-      <div className="flex min-h-11 items-center gap-4">
+      <div className="flex min-h-11 flex-wrap items-center gap-x-4">
         <strong className="me-auto font-semibold" role="status">{label}</strong>
         <bdi className="tabular-nums">{percent}%</bdi>
         {percent < 100 && <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={cancelUpload}>{i18n.t('Cancel')}</Button>}
       </div>
       <progress className="block h-2 w-full accent-primary-button" max={100} value={percent} aria-label={label} />
-      {live && <p className="mt-2 text-sm text-ink-muted">{i18n.t('Customers keep opening the current file until the upload finishes. The link stays the same.')}</p>}
+      {live && <p className="mt-2 text-sm text-ink-muted">{i18n.t('Customers can still open the current file until the upload finishes. The link stays the same.')}</p>}
     </div>
   }
   if (rejected?.target !== target) return null
   const { problem, name } = rejected
   const [heading, advice] = {
-    type: [i18n.t('This file is not a PDF'), i18n.t('Save the document as a PDF, then choose the new file. Renaming a file to .pdf is not enough.')],
-    size: [i18n.t('The file is larger than {limit}', { limit: fileSize(i18n, pdfLimit) }), i18n.t('Make the file smaller, then choose it again.')],
+    type: [i18n.t('This file is not a PDF'), i18n.t('Save the document as a PDF, then choose that file. Changing the file name alone does not convert it.')],
+    size: [i18n.t('The file is larger than {limit}', { limit: fileSize(i18n, pdfLimit) }), i18n.t('Reduce the PDF size, then choose it again.')],
     titles: [i18n.t('The file was not uploaded'), i18n.t('Enter a title in Arabic and English.')],
-    failed: [i18n.t('Could not confirm the upload'), i18n.t('Check your connection and the list, then try again.')],
+    failed: [i18n.t('Could not confirm the upload'), i18n.t('Check your connection and the document list before trying again.')],
   }[problem]
   return <div role="alert" className="rounded-md bg-error-subtle px-4 py-3 text-destructive">
     <strong className="font-semibold">{heading}</strong>
@@ -83,18 +84,18 @@ export function UploadForm({ documents, product, onDone, onCancel }: {
   return <form className="space-y-4" onSubmit={async e => {
     e.preventDefault()
     if (!file) return
-    const id = await send({ ...titles, product_id: product }, file, i18n.t('Document uploaded. Publish it when it is ready.'))
+    const id = await send({ ...titles, product_id: product }, file, i18n.t('Document uploaded. Publish it in Product documents.'))
     if (id) onDone(id)
   }}>
     <TitleFields value={titles} readOnly={busy} onChange={next => setTitles({ ...titles, ...next })} />
     <UploadStatus documents={documents} target="new" />
     {upload?.target !== 'new' && <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <PdfPicker label={file ? i18n.t('Choose another PDF') : i18n.t('Choose a PDF')} busy={busy} required={!file}
+        <PdfPicker label={file ? i18n.t('Change PDF') : i18n.t('Choose a PDF')} busy={busy} required={!file}
           onPick={next => { documents.clearRejected(); setFile(next) }} />
         {file && <span className="text-sm"><bdi>{file.name}</bdi> · {fileSize(i18n, file.size)}</span>}
       </div>
-      <p className="text-sm text-ink-muted">{i18n.t('PDF up to {limit}. Customers do not see it until you publish it.', { limit: fileSize(i18n, pdfLimit) })}</p>
+      <p className="text-sm text-ink-muted">{i18n.t('PDF only, up to {limit}. Hidden from customers until published.', { limit: fileSize(i18n, pdfLimit) })}</p>
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <Button type="submit" aria-disabled={busy}>{i18n.t('Upload')}</Button>
         <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={() => { documents.cancelUpload(); onCancel() }}>{i18n.t('Cancel')}</Button>
@@ -107,7 +108,7 @@ export function Notice({ documents: { notice, busy, refresh } }: { documents: Do
   const { i18n } = useLingui()
   const box = useRef<HTMLDivElement>(null)
   return <div ref={box} tabIndex={-1} role={notice?.failed ? 'alert' : 'status'}
-    className={notice ? `sticky bottom-3 z-10 mt-6 w-fit rounded-md border px-4 py-3 ${notice.failed ? 'border-destructive bg-error-subtle text-destructive' : 'border-border bg-surface-raised'}` : 'sr-only'}>
+    className={notice ? `document-notice ms-auto mt-6 w-fit max-w-[calc(100%-60px)] rounded-md border px-3 py-2 ${notice.failed ? 'border-destructive bg-error-subtle text-destructive' : 'border-border bg-surface-raised'}` : 'sr-only'}>
     {notice?.text}
     {notice?.stale && <Button type="button" variant="ghost" className="ms-3 min-h-11 min-w-11 underline" aria-disabled={busy || undefined} onClick={async () => { await refresh(); box.current?.focus() }}>{i18n.t('Retry')}</Button>}
   </div>

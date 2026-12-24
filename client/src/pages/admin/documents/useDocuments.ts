@@ -27,7 +27,7 @@ export function useDocuments() {
     } catch { return false }
   }
   function warnStale() {
-    setNotice({ failed: true, stale: true, text: i18n.t('This list may be out of date. Load it again before you make more changes.') })
+    setNotice({ failed: true, stale: true, text: i18n.t('This list may be out of date. Reload it before editing.') })
   }
   async function refresh() {
     if (busy) return
@@ -51,7 +51,7 @@ export function useDocuments() {
       if (!fresh && status !== 403) warnStale()
       else setNotice({ failed: true, text: status === 403 ? i18n.t('You cannot make this change. Ask the owner.')
         : status === 422 ? i18n.t('Enter a title in Arabic and English.')
-        : status === 404 || status === 409 ? i18n.t('Someone else changed this. The page now shows the latest version. Try again.')
+        : status === 404 || status === 409 ? i18n.t('The list changed. Check the updated list and try again.')
         : i18n.t('Could not confirm the change. Check the list before trying again.') })
       return false
     } finally { setBusy(false) }

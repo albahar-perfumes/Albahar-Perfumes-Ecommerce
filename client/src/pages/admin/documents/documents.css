@@ -1,0 +1,12 @@
+/* The notice floats above the cookie prompt, which has its own gap on wider screens. */
+.document-notice {
+  --notice-gap: 12px;
+  position: sticky;
+  bottom: calc(var(--fixed-bottom) + var(--notice-gap));
+  z-index: 10;
+  max-height: 30dvh;
+  overflow-y: auto;
+}
+@media (width >= 48rem) { .document-notice { --notice-gap: calc(1.5rem + 12px); } }
+/* Keep keyboard focus above the notice. */
+:root:has(.document-notice[role]) { scroll-padding-bottom: calc(var(--fixed-bottom) + 30dvh + 48px); }

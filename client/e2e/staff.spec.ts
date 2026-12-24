@@ -131,7 +131,7 @@ test('documents staff keep their titles after a rejected file, then upload, publ
   await page.getByRole('button', { name: 'Upload a document' }).click()
   await page.getByLabel('Arabic title').fill('دليل')
   await page.getByLabel('English title').fill('Care guide')
-  const file = page.getByLabel(/Choose (a|another) PDF/)
+  const file = page.getByLabel(/^(Choose a PDF|Change PDF)$/)
   const upload = page.getByRole('button', { name: 'Upload', exact: true })
   await file.setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('PK renamed') })
   await upload.click()

@@ -29,7 +29,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Error Tracking   | Sentry (client + server)                                       |
 | Containerisation | Docker + Docker Compose                                        |
 | Hosting          | Contabo VPS, Ubuntu 24.04, Nginx reverse proxy                 |
-| Backups          | Backblaze B2 via rclone (SQLite snapshots and product PDFs, `scripts/backup-db.sh`) |
+| Backups          | `scripts/backup-db.sh` copies SQLite snapshots and product PDFs to Backblaze B2 with rclone |
 
 ---
 
@@ -74,8 +74,8 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 │   ├── routes/              # API route handlers (incl. payments/, admin/)
 │   ├── src/                 # Entry point (instrument.ts, index.ts) + tests/
 │   └── public/              # Served images
-├── data/                    # SQLite DB + uploaded images and PDFs (gitignored, bind-mounted in Docker)
-├── scripts/                 # Ops scripts (backup-db.sh: SQLite and PDFs → Backblaze B2)
+├── data/                    # SQLite database, uploaded images and product PDFs. Git ignores this Docker bind mount.
+├── scripts/                 # backup-db.sh backs up SQLite and product PDFs to Backblaze B2
 ├── .github/workflows/       # CI (typecheck, tests, client build)
 ├── docker-compose.yml
 ├── Dockerfile
@@ -226,7 +226,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `UPLOAD_DIR`                | Admin image upload directory; default `data/imgs`                                           |
 | `UPLOAD_MAX_FILE_SIZE`      | Max upload size in bytes; default `5242880` (5 MB)                                           |
 | `UPLOAD_MAX_FILE_COUNT`     | Max files per upload request; default `10`                                                  |
-| `DOCUMENTS_DIR`             | Product document directory; default `data/documents`. The backup script reads the default.  |
+| `DOCUMENTS_DIR`             | Directory for product PDFs. The backup script always reads the default path, `data/documents`. |
 
 ---
 
@@ -240,9 +240,15 @@ SQLite database stored at `data/store.db` (gitignored).
 
 **Backups** (production): `scripts/backup-db.sh` takes a consistent snapshot with `sqlite3 .backup` into `/home/deploy/backups`, keeps 7 days locally, then `rclone sync`s the snapshots to the Backblaze B2 bucket `albahar-perfumes-backups` (rclone remote `b2`). It is intended to run from cron every 6 hours; the crontab entry lives on the VPS, not in this repo. If rclone is missing or the sync fails, the local snapshot is kept and a warning is logged to `/home/deploy/backups/backup.log`.
 
-The script also copies the PDFs each snapshot lists to `documents/` in the same bucket. It never deletes them there, so every snapshot can still find its files. If an upload fails, the script keeps the PDFs in the backup folder and tries again on the next run. To restore, stop the app, restore the database, run `rclone copy b2:albahar-perfumes-backups/documents data/documents` and start the app. The first PDF upload after a start removes files in `data/documents` that the database does not list.
+The script copies the product PDFs listed in each snapshot to `documents/` in the same bucket. It leaves older PDFs in B2 so you can restore earlier snapshots. If a PDF upload fails, the script keeps the files in the local backup folder and retries on the next run.
 
-Uploaded images in `data/imgs` are not backed up. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
+The script skips uploaded images in `data/imgs`. For database snapshots, `rclone sync` mirrors local deletions. B2 keeps 7 days of snapshots unless a bucket lifecycle rule retains older versions.
+
+To restore the database and product PDFs:
+
+1. Stop the app and restore the database snapshot.
+2. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
+3. Start the app. On the first PDF upload, the app removes product PDFs in `data/documents` that the restored database no longer lists.
 
 Setup, cron and restore steps are in the local, gitignored `VPS-SETUP.md` (Step 13).
 
@@ -440,7 +446,7 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 | POST   | `/api/delivery/confirm-absent` | Admin | Record confirmation of no booking and release the timed-out attempt |
 | POST   | `/api/delivery/webhook`  | None     | Armada webhook                     |
 | POST   | `/api/contact`           | None     | Contact form submission            |
-| GET    | `/documents/:id`         | None     | Open a published product document. Add `?download` to save it |
+| GET    | `/documents/:id`         | None     | Open a published product document. Add `?download` to download the PDF. |
 | GET    | `/sitemap.xml`           | None     | XML sitemap                        |
 | GET    | `/robots.txt`            | None     | Robots file                        |
 | GET    | `/api/admin/*`           | Admin    | Admin management routes            |
@@ -486,9 +492,11 @@ location = /api/admin/homepage/upload {
 
 ## Product documents
 
-Staff with `manage_documents_and_library` manage PDFs at `/admin/documents` and in the product editor. A new document stays hidden until staff publish it. Its public link stays the same when the file is replaced.
+Staff with `manage_documents_and_library` can upload and publish product documents at `/admin/documents`. In the product editor, they can upload a PDF or choose existing documents. Changes to the document list save immediately, even if staff leave without saving the product.
 
-Each PDF can be up to 15 MiB. The server checks the size and the `%PDF-` signature. Nginx's `client_max_body_size 20M` leaves room for the rest of the request.
+Customers can open a document only after staff publish it. When staff replace a published PDF, the same public link opens the current file until the upload finishes. It then opens the new file. If staff unpublish or delete the document, the link opens the shop's 404 page.
+
+Each PDF can be up to 15 MiB. The server checks the file size and the `%PDF-` signature. The Nginx setting `client_max_body_size 20M` leaves room for the rest of the request.
 
 ## Localisation
 

@@ -6121,8 +6121,8 @@ msgstr "No documents yet"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Upload a PDF, then choose the products that show it."
-msgstr "Upload a PDF, then choose the products that show it."
+msgid "Upload a PDF and choose the products. Publish the document to show it on their pages."
+msgstr "Upload a PDF and choose the products. Publish the document to show it on their pages."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6131,8 +6131,8 @@ msgstr "All documents"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Delete \"{title}\"? It is shown on {products}. Its link will stop working. You cannot undo this."
-msgstr "Delete \"{title}\"? It is shown on {products}. Its link will stop working. You cannot undo this."
+msgid "Delete \"{title}\"? {products} linked. The link will show \"Page Not Found\". You cannot undo this here."
+msgstr "Delete \"{title}\"? {products} linked. The link will show \"Page Not Found\". You cannot undo this here."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6141,13 +6141,13 @@ msgstr "Document deleted."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Could not copy the link. Select it and copy it."
-msgstr "Could not copy the link. Select it and copy it."
+msgid "Could not copy the link. Select the link and copy it manually."
+msgstr "Could not copy the link. Select the link and copy it manually."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Document unpublished. Its link now shows \"not found\"."
-msgstr "Document unpublished. Its link now shows \"not found\"."
+msgid "Document unpublished. The link now shows \"Page Not Found\"."
+msgstr "Document unpublished. The link now shows \"Page Not Found\"."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6193,8 +6193,8 @@ msgstr "Copy link"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "The link shows \"not found\" until you publish the document."
-msgstr "The link shows \"not found\" until you publish the document."
+msgid "The link shows \"Page Not Found\" until you publish the document."
+msgstr "The link shows \"Page Not Found\" until you publish the document."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6203,8 +6203,8 @@ msgstr "Document saved."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Shown on"
-msgstr "Shown on"
+msgid "Linked products"
+msgstr "Linked products"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6213,8 +6213,8 @@ msgstr "Remove {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Not shown on any product yet."
-msgstr "Not shown on any product yet."
+msgid "No products linked."
+msgstr "No products linked."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6223,13 +6223,13 @@ msgstr "Add a product"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "Type a product name"
-msgstr "Type a product name"
+msgid "Product name"
+msgstr "Product name"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
-msgid "No product has this name."
-msgstr "No product has this name."
+msgid "No matching products to add."
+msgstr "No matching products to add."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
@@ -6253,23 +6253,23 @@ msgstr "Not published"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Saving the file"
-msgstr "Saving the file"
+msgid "Saving"
+msgstr "Saving"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Uploading the file"
-msgstr "Uploading the file"
+msgid "Uploading"
+msgstr "Uploading"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Replacing the file"
-msgstr "Replacing the file"
+msgid "Replacing"
+msgstr "Replacing"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Customers keep opening the current file until the upload finishes. The link stays the same."
-msgstr "Customers keep opening the current file until the upload finishes. The link stays the same."
+msgid "Customers can still open the current file until the upload finishes. The link stays the same."
+msgstr "Customers can still open the current file until the upload finishes. The link stays the same."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6278,8 +6278,8 @@ msgstr "This file is not a PDF"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Save the document as a PDF, then choose the new file. Renaming a file to .pdf is not enough."
-msgstr "Save the document as a PDF, then choose the new file. Renaming a file to .pdf is not enough."
+msgid "Save the document as a PDF, then choose that file. Changing the file name alone does not convert it."
+msgstr "Save the document as a PDF, then choose that file. Changing the file name alone does not convert it."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6288,8 +6288,8 @@ msgstr "The file is larger than {limit}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Make the file smaller, then choose it again."
-msgstr "Make the file smaller, then choose it again."
+msgid "Reduce the PDF size, then choose it again."
+msgstr "Reduce the PDF size, then choose it again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6309,18 +6309,18 @@ msgstr "Could not confirm the upload"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Check your connection and the list, then try again."
-msgstr "Check your connection and the list, then try again."
+msgid "Check your connection and the document list before trying again."
+msgstr "Check your connection and the document list before trying again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Document uploaded. Publish it when it is ready."
-msgstr "Document uploaded. Publish it when it is ready."
+msgid "Document uploaded. Publish it in Product documents."
+msgstr "Document uploaded. Publish it in Product documents."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "Choose another PDF"
-msgstr "Choose another PDF"
+msgid "Change PDF"
+msgstr "Change PDF"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6329,8 +6329,8 @@ msgstr "Choose a PDF"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
-msgid "PDF up to {limit}. Customers do not see it until you publish it."
-msgstr "PDF up to {limit}. Customers do not see it until you publish it."
+msgid "PDF only, up to {limit}. Hidden from customers until published."
+msgstr "PDF only, up to {limit}. Hidden from customers until published."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
@@ -6345,13 +6345,13 @@ msgstr "Product documents"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Order saved."
-msgstr "Order saved."
+msgid "Document order saved."
+msgstr "Document order saved."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Document changes are saved right away. They do not wait for the Save button above."
-msgstr "Document changes are saved right away. They do not wait for the Save button above."
+msgid "Document changes are saved immediately, even if you do not save the product."
+msgstr "Document changes are saved immediately, even if you do not save the product."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
@@ -6365,18 +6365,18 @@ msgstr "Move {name} down"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Not published, so customers do not see it"
-msgstr "Not published, so customers do not see it"
+msgid "Hidden until published"
+msgstr "Hidden until published"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Removed from this product. The document itself is not deleted."
-msgstr "Removed from this product. The document itself is not deleted."
+msgid "Removed from this product only. You can add the document again."
+msgstr "Removed from this product only. You can add the document again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "This product has no documents. Its page shows no documents section."
-msgstr "This product has no documents. Its page shows no documents section."
+msgid "No documents linked. This section appears on the product page once you add a published document."
+msgstr "No documents linked. This section appears on the product page once you add a published document."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
@@ -6385,28 +6385,28 @@ msgstr "Add documents"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Documents added."
-msgstr "Documents added."
+msgid "Added to this product."
+msgstr "Added to this product."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Add documents to {name}"
-msgstr "Add documents to {name}"
+msgid "Add PDFs to {name}"
+msgstr "Add PDFs to {name}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "{count, plural, =0 {Add selected} other {Add # selected}}"
-msgstr "{count, plural, =0 {Add selected} other {Add # selected}}"
+msgid "{count, plural, =0 {Add PDFs} one {Add # PDF} other {Add # PDFs}}"
+msgstr "{count, plural, =0 {Add PDFs} one {Add # PDF} other {Add # PDFs}}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/ProductDocumentsEditor.tsx
-msgid "Upload a new PDF"
-msgstr "Upload a new PDF"
+msgid "Upload PDF"
+msgstr "Upload PDF"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
-msgid "Someone else changed this. The page now shows the latest version. Try again."
-msgstr "Someone else changed this. The page now shows the latest version. Try again."
+msgid "The list changed. Check the updated list and try again."
+msgstr "The list changed. Check the updated list and try again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
@@ -6441,8 +6441,8 @@ msgstr "Product documents"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
-msgid "This list may be out of date. Load it again before you make more changes."
-msgstr "This list may be out of date. Load it again before you make more changes."
+msgid "This list may be out of date. Reload it before editing."
+msgstr "This list may be out of date. Reload it before editing."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts

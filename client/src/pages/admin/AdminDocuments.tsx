@@ -64,12 +64,12 @@ export default function AdminDocuments() {
     <PageState loading={loading} error={!library && error ? i18n.t('Could not load documents.') : null}>
       {!list.length && open !== 'new' ? <div className="border-t border-border py-12 text-center">
         <h2 className="text-lg font-semibold">{i18n.t('No documents yet')}</h2>
-        <p>{i18n.t('Upload a PDF, then choose the products that show it.')}</p>
+        <p>{i18n.t('Upload a PDF and choose the products. Publish the document to show it on their pages.')}</p>
       </div> : <div className="grid items-start gap-9 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {list.length > 0 && <ul className={`border-t border-border ${detailOpen ? 'max-md:hidden' : ''}`}>{list.map(d => <li key={d.id} className="border-b border-border">
           <button type="button" ref={d === shown ? row : undefined} aria-pressed={d === shown} onClick={() => openRow(d.id)}
-            className="flex min-h-16 w-full cursor-pointer items-center justify-between gap-4 py-3 text-start hover:bg-surface-raised md:px-3 md:aria-pressed:bg-surface-raised md:aria-pressed:font-semibold">
-            <span className="min-w-0">{title(d)}<span className="block text-sm font-normal text-ink-muted">{products(linked(d.id).length)} · {fileSize(i18n, d.size)}</span></span>
+            className="flex min-h-16 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 py-3 text-start hover:bg-surface-raised md:px-3 md:aria-pressed:bg-surface-raised md:aria-pressed:font-semibold">
+            <span className="min-w-0 flex-1 basis-40">{title(d)}<span className="block text-sm font-normal text-ink-muted">{products(linked(d.id).length)} · {fileSize(i18n, d.size)}</span></span>
             {!d.published && <PublishState published={false} />}
           </button>
         </li>)}</ul>}
@@ -88,7 +88,7 @@ export default function AdminDocuments() {
     </PageState>
     <Notice documents={documents} />
     {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
-      message={i18n.t('Delete "{title}"? It is shown on {products}. Its link will stop working. You cannot undo this.', { title: title(deleting), products: products(linked(deleting.id).length) })}
+      message={i18n.t('Delete "{title}"? {products} linked. The link will show "Page Not Found". You cannot undo this here.', { title: title(deleting), products: products(linked(deleting.id).length) })}
       onConfirm={async () => {
         setDeleting(undefined)
         if (await run(() => deleteDocument(deleting.id), i18n.t('Document deleted.'))) show(null, 'heading')
@@ -131,17 +131,17 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
     try {
       await navigator.clipboard.writeText(link)
       say({ text: i18n.t('Link copied!') })
-    } catch { say({ failed: true, text: i18n.t('Could not copy the link. Select it and copy it.') }) }
+    } catch { say({ failed: true, text: i18n.t('Could not copy the link. Select the link and copy it manually.') }) }
   }
 
   return <>
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
       <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 basis-60 text-lg font-semibold">{title}</h2>
-      <div className="flex items-center gap-4 max-sm:w-full max-sm:justify-between">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between">
         <PublishState published={d.published} />
-        <Button variant="outline" className="!px-5 !py-2 min-h-11" aria-disabled={busy || undefined}
+        <Button variant="outline" className="!px-5 !py-2 min-h-11 shrink-0" aria-disabled={busy || undefined}
           onClick={() => run(() => changeDocument(d.id, { published: !d.published }), d.published
-            ? i18n.t('Document unpublished. Its link now shows "not found".') : i18n.t('Document published.'))}>
+            ? i18n.t('Document unpublished. The link now shows "Page Not Found".') : i18n.t('Document published.'))}>
           {d.published ? i18n.t('Unpublish') : i18n.t('Publish')}
         </Button>
       </div>
@@ -159,7 +159,7 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
       <span className="font-semibold">{i18n.t('Public link')}</span>
       <bdi dir="ltr" className="min-w-0 break-all select-all">{link}</bdi>
       <Button variant="ghost" className="min-h-11 min-w-11" onClick={copy}>{i18n.t('Copy link')}</Button>
-      {!d.published && <p className="w-full text-ink-muted">{i18n.t('The link shows "not found" until you publish the document.')}</p>}
+      {!d.published && <p className="w-full text-ink-muted">{i18n.t('The link shows "Page Not Found" until you publish the document.')}</p>}
     </div>
     <form className="space-y-5" onSubmit={async e => {
       e.preventDefault()
@@ -168,15 +168,15 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
     }}>
       <TitleFields value={titles} readOnly={locked} onChange={next => setDraft({ ...draft, ...next })} />
       <div>
-        <h3 className="mb-2 font-semibold">{i18n.t('Shown on')}</h3>
+        <h3 className="mb-2 font-semibold">{i18n.t('Linked products')}</h3>
         {chosen.length ? <ul className="flex flex-wrap gap-2">{chosen.map(p => <li key={p.id} className="flex max-w-full items-center gap-3 rounded-sm border border-border">
           {photo(p)}<span className="min-w-0 py-1">{name(p)}</span>
           <Button type="button" variant="ghost" className="grid size-11 shrink-0 place-items-center" aria-disabled={locked || undefined} aria-label={i18n.t('Remove {name}', { name: name(p) })} onClick={() => toggle(p, false)}><ShopIcon name="close" /></Button>
-        </li>)}</ul> : <p className="text-ink-muted">{i18n.t('Not shown on any product yet.')}</p>}
+        </li>)}</ul> : <p className="text-ink-muted">{i18n.t('No products linked.')}</p>}
       </div>
       <div>
         <label className="text-sm font-medium">{i18n.t('Add a product')}
-          <Input ref={search} type="search" className="mt-1 text-base font-normal" value={query} placeholder={i18n.t('Type a product name')} autoComplete="off"
+          <Input ref={search} type="search" className="mt-1 text-base font-normal" value={query} placeholder={i18n.t('Product name')} autoComplete="off"
             onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
         </label>
         {matches.length > 0 && <ul className="mt-2 rounded-sm border border-border">{matches.map(p => <li key={p.id} className="border-border not-first:border-t">
@@ -184,7 +184,7 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
             {photo(p)}<span className="min-w-0 flex-1">{name(p)}</span><span className="pe-3"><ShopIcon name="plus" /></span>
           </button>
         </li>)}</ul>}
-        <p role="status" className="mt-2 text-sm text-ink-muted empty:hidden">{term && !matches.length ? i18n.t('No product has this name.') : ''}</p>
+        <p role="status" className="mt-2 text-sm text-ink-muted empty:hidden">{term && !matches.length ? i18n.t('No matching products to add.') : ''}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
         <Button type="submit" aria-disabled={busy || undefined}>{i18n.t('Save')}</Button>
