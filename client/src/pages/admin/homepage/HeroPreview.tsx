@@ -5,7 +5,7 @@ import type { PlaybackState } from '../../../components/HomeFilm'
 import { HomeContent } from '../../HomePage'
 import { PreviewWishlist } from '../../../contexts/WishlistContext'
 import { useAdminFetch } from '../../../hooks/useAdminFetch'
-import { readHomepagePreview, type HomeSection } from '../../../lib/api/homepage'
+import { readHomepagePreview, type HomeViewSection } from '../../../lib/api/homepage'
 import { GiftContext, useShopDepartments } from '../../../components/useShopDepartments'
 import { Choice, type Language, type Slot } from './CampaignMedia'
 
@@ -71,18 +71,19 @@ function Device({ phone, language, children }: { phone: boolean; language: Langu
 }
 
 export function HeroPreview({ sections, language, screen, select, live, compare, toggle }: {
-  sections: HomeSection[]; language: Language; screen: Slot; select: (screen: Slot) => void
+  sections: HomeViewSection[]; language: Language; screen: Slot; select: (screen: Slot) => void
   live: boolean; compare: boolean; toggle: () => void
 }) {
   const { i18n } = useLingui()
   const phone = screen === 'mobile'
-  const visible = sections.filter(s => !s.hidden)
+  // The products and reviews can arrive after staff open the preview.
+  useLayoutEffect(() => document.getElementById('he-review-title')?.focus({ preventScroll: true }), [])
   return <section className="he-review" aria-labelledby="he-review-title">
     <div className="he-heading">
       <h2 id="he-review-title" tabIndex={-1}>{live || !compare ? i18n.t('Published') : i18n.t('Draft preview')}</h2>
       <Choice options={[[ 'desk', i18n.t('Desktop') ], [ 'mobile', i18n.t('Phone') ]]} value={screen} select={select} />
     </div>
-    <PreviewFrame key={`${live}:${screen}`} visible={visible} language={language} phone={phone} compare={compare} live={live} toggle={toggle} />
+    <PreviewFrame key={`${live}:${screen}`} visible={sections} language={language} phone={phone} compare={compare} live={live} toggle={toggle} />
   </section>
 }
 
@@ -112,7 +113,7 @@ function FilmAction({ playback, state, label }: { playback: HTMLButtonElement; s
 }
 
 function PreviewFrame({ visible, language, phone, compare, live, toggle }: {
-  visible: HomeSection[]; language: Language; phone: boolean; compare: boolean; live: boolean; toggle: () => void
+  visible: HomeViewSection[]; language: Language; phone: boolean; compare: boolean; live: boolean; toggle: () => void
 }) {
   const { i18n } = useLingui()
   const [buttons, setButtons] = useState<Record<number, HTMLButtonElement>>({})

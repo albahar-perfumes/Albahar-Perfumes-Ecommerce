@@ -6,7 +6,7 @@ import { catalog, quoteItems } from '../lib/pricing.js'
 import { validateOrderItems } from '../lib/createOrder.js'
 
 const router = Router()
-function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
+export function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
   // For a single size the catalogue price belongs to that size, not the parent volume.
   return `SELECT products.*, ${stock} > 0 AS has_stock,
     totals.rating_average, COALESCE(totals.review_count, 0) AS review_count,
@@ -17,7 +17,7 @@ function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
     LEFT JOIN review_totals totals ON totals.product_id = products.id`
 }
 
-function sanitizeProduct(p: Record<string, unknown>) {
+export function sanitizeProduct(p: Record<string, unknown>) {
   const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, details: _details, details_version: _version,
     has_stock, has_variants, single_variant, current_price, ...rest } = p
   return { ...rest, price: current_price, in_stock: has_stock === 1, has_variants: has_variants === 1,

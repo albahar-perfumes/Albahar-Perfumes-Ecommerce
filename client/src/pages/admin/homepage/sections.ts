@@ -1,8 +1,19 @@
-import { createContext } from 'react'
+import { createContext, useContext } from 'react'
+import type { useAdminFetch } from '../../../hooks/useAdminFetch'
+import type { Category, Product } from '../../../lib/types'
 import { houseHero, type Bilingual, type HomeSection } from '../../../lib/api/homepage'
 import type { Slot } from './CampaignMedia'
 
 export const InvalidField = createContext<string | undefined>(undefined)
+
+// The editor loads the catalogue once and shares it with every section's fields.
+export const Catalogue = createContext<ReturnType<typeof useAdminFetch<[Category[], Product[]]>> | null>(null)
+export function useCatalogue() { return useContext(Catalogue)! }
+
+export type IllustratedSection = Extract<HomeSection, { type: 'hero' | 'banner' | 'text-image' }>
+export function hasImages(section: HomeSection): section is IllustratedSection {
+  return section.type === 'hero' || section.type === 'banner' || section.type === 'text-image'
+}
 
 export function newSection(type: HomeSection['type']): HomeSection {
   const title = { ar: '', en: '' }
@@ -12,6 +23,8 @@ export function newSection(type: HomeSection['type']): HomeSection {
     case 'faq': return { type, hidden: false, content: { title, items: [{ question: title, answer: title }] } }
     case 'banner': return { type, hidden: false, content: { ...base, cta: title, destination: { type: 'all' } } }
     case 'text-image': return { type, hidden: false, content: { ...base, text: title } }
+    case 'product-row': return { type, hidden: false, content: { title, source: 'chosen', ids: [], category: null, count: 4 } }
+    case 'reviews': return { type, hidden: false, content: { title, count: 3 } }
   }
 }
 
@@ -28,6 +41,12 @@ export function missingField(section: HomeSection): { name: string; slot?: Slot 
   }
   const title = missing('title', section.content.title)
   if (title) return title
+  if (section.type === 'reviews') return
+  if (section.type === 'product-row') {
+    const { source, ids, category } = section.content
+    if (source === 'chosen' && !ids.length) return { name: 'add-product' }
+    return source === 'category' && category === null ? { name: 'category' } : undefined
+  }
   if (section.type === 'faq') {
     for (const [i, { question, answer }] of section.content.items.entries()) {
       const field = missing(`question-${i}`, question) || (answer !== 'returns' && missing(`answer-${i}`, answer))

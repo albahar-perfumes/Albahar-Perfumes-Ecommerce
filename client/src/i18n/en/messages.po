@@ -452,6 +452,121 @@ msgstr "Sections"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "Product row"
+msgstr "Product row"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Hidden while empty"
+msgstr "Hidden while empty"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Products to show"
+msgstr "Products to show"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Handpicked"
+msgstr "Handpicked"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "On Sale"
+msgstr "On Sale"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "All products in this row were deleted. Add at least one product to show the row."
+msgstr "All products in this row were deleted. Add at least one product to show the row."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Deleted product"
+msgstr "Deleted product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Hidden from shoppers"
+msgstr "Hidden from shoppers"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Move up: {name}"
+msgstr "Move up: {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Move down: {name}"
+msgstr "Move down: {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove from row: {name}"
+msgstr "Remove from row: {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Add a product"
+msgstr "Add a product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove a product to add another"
+msgstr "Remove a product to add another"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a product"
+msgstr "Choose a product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a category"
+msgstr "Choose a category"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "This category was deleted. Choose another one."
+msgstr "This category was deleted. Choose another one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "This category is empty. The row stays hidden until you add a product."
+msgstr "This category is empty. The row stays hidden until you add a product."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgstr "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "No products are on Sale. The row stays hidden until a Sale starts."
+msgstr "No products are on Sale. The row stays hidden until a Sale starts."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Show up to"
+msgstr "Show up to"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "All reviews"
+msgstr "All reviews"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "This section stays hidden until a written review is approved. One letter or number is enough."
+msgstr "This section stays hidden until a written review is approved. One letter or number is enough."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
+msgstr "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Page sections"
 msgstr "Page sections"
 
@@ -4673,11 +4788,6 @@ msgstr "Discount code applied"
 #: src/components/ReviewForm.tsx
 msgid "{count} out of 5 stars"
 msgstr "{count} out of 5 stars"
-
-#. js-lingui-explicit-id
-#: src/components/CustomerReviews.tsx
-msgid "What Our Customers Say"
-msgstr "What Our Customers Say"
 
 #. js-lingui-explicit-id
 #: src/components/ErrorBoundary.tsx

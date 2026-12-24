@@ -10,6 +10,7 @@ const paths = {
   up: 'm6 15 6-6 6 6', down: 'm6 9 6 6 6-6', next: 'm9 5 7 7-7 7', close: 'm5 5 14 14M19 5 5 19',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   save: 'M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6', check: 'm4 12 5 5L20 6', issue: 'm12 3 10 17H2zM12 9v4m0 2v1',
+  star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z',
   lock: 'M5 10h14v10H5zm3 0V7a4 4 0 0 1 8 0v3', back: 'M20 12H4m7-7-7 7 7 7',
   header: 'M3 4h18v16H3zM3 9h18', mega: 'M3 4h18v5H3zM5 12v7h5v-7m4 0v7h5v-7', footer: 'M3 4h18v16H3zM3 15h18',
 }

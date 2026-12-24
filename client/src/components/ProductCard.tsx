@@ -19,6 +19,8 @@ interface ProductCardProps {
   variantId?: number | null
   size?: string | null
   focusPrefix?: string
+  /** Scroll to the link that regains focus, on pages that load after the scroll position is restored. */
+  reveal?: boolean
 }
 
 const desktopHover = '(min-width: 861px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse))'
@@ -42,7 +44,7 @@ function CardRating({ product }: { product: Product }) {
   </span>
 }
 
-export const ProductCard = memo(function ProductCard({ product, priority, heading: Heading = 'h3', variantId, size, focusPrefix = '' }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({ product, priority, heading: Heading = 'h3', variantId, size, focusPrefix = '', reveal }: ProductCardProps) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { addItem } = useCart()
@@ -59,7 +61,7 @@ export const ProductCard = memo(function ProductCard({ product, priority, headin
   const detail = locale === 'ar' ? product.description_ar : product.description_en
   const link = (control: string) => ({
     to: url, state: { shopBack: true },
-    ref: (node: HTMLAnchorElement | null) => restoreShopFocus(node, key, focusPrefix + control),
+    ref: (node: HTMLAnchorElement | null) => restoreShopFocus(node, key, focusPrefix + control, reveal),
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => rememberShopLink(event, key, focusPrefix + control),
   })
   return <article className="g1-piece">

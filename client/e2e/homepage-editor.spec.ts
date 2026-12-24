@@ -215,3 +215,119 @@ test('editors can preview a saved draft privately and publish both languages tog
     await shop.close()
   }
 })
+
+test('staff choose row products by keyboard, and reviews at the end of the list close the shop page', async ({ page, baseURL }) => {
+  const title = { ar: 'مختارات', en: 'Picks' }
+  const products = ['Rose', 'Amber', 'Musk'].map((name, i) => ({ id: i + 1, sku: name, slug: name.toLowerCase(), name_en: name, name_ar: name,
+    description_en: '', description_ar: '', price: 10 + i, list_price: i ? 15 : null, images: '[]', volume: '3ml', in_stock: true, has_variants: false }))
+  const review = { id: 1, rating: 4, comment: 'رائحة هادئة', at: '2026-12-01T10:00:00Z', name: { ar: null, en: null }, product: products[0] }
+  const row = { type: 'product-row', hidden: false, content: { title, source: 'chosen', ids: [1, 99, 2, 3], category: null, count: 4 } } satisfies HomeSection
+  const reviews = { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, count: 3 } } satisfies HomeSection
+  const [hero, faq] = originalSections()
+  let saved: HomeSection[] = []
+  let reviewed: 'approved' | 'failed' | 'revoked' = 'approved'
+  let rowEmpty = false
+  let gate = Promise.resolve()
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
+    localStorage.setItem('token', JSON.stringify('fixture-staff'))
+    localStorage.setItem('cookie-consent:v1', 'rejected')
+  })
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    let data: unknown = []
+    if (url.pathname === '/api/products' && url.searchParams.get('limit') === '10000') data = products
+    if (url.pathname === '/api/admin/homepage') data = { revision: 1, draft: null, published: [hero, row, reviews, faq] }
+    if (url.pathname === '/api/admin/homepage/items') {
+      if (reviewed === 'failed') return route.fulfill({ status: 503, json: { ok: false } })
+      const { rows } = route.request().postDataJSON() as { rows: unknown[] }
+      await gate
+      data = { rows: rows.map(() => ({ products, total: 3 })), reviews: reviewed === 'approved' ? [review] : [], reviewCount: 1 }
+    }
+    if (url.pathname === '/api/admin/homepage/discard') data = { revision: 3, draft: null, published: [hero, row, reviews, faq] }
+    if (url.pathname === '/api/admin/homepage/draft') {
+      saved = (route.request().postDataJSON() as { sections: HomeSection[] }).sections
+      data = { revision: 2, draft: saved, published: null }
+    }
+    if (url.pathname === '/api/homepage') data = [hero, ...rowEmpty ? [] : [{ ...row, content: { title, place: 1, products } }],
+      { ...reviews, content: { title: reviews.content.title, place: 2, reviews: [review] } }, faq]
+    return route.fulfill({ json: { ok: true, data, total: Array.isArray(data) ? data.length : 0 } })
+  })
+  await page.goto('/admin/homepage?lang=en')
+  await page.getByRole('button', { name: 'Picks' }).click()
+  await expect(page.getByText('Hidden from shoppers')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove from row: Deleted product' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Remove from row: Amber' })).toBeFocused()
+  const down = page.getByRole('button', { name: 'Move down: Rose' })
+  await down.press('Enter')
+  await expect(down).toBeFocused()
+  await down.press('Enter')
+  await expect(page.getByRole('button', { name: 'Move up: Rose' })).toBeFocused()
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  expect(saved[1]).toEqual({ ...row, content: { ...row.content, ids: [2, 3, 1] } })
+
+  // The editor already holds this review. The preview must not show it once a new request fails or leaves it out.
+  reviewed = 'failed'
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.locator('iframe')).toHaveCount(0)
+  reviewed = 'revoked'
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Picks' })).toBeVisible()
+  await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Opinions' })).toHaveCount(0)
+  // Changing version and returning to the editor must not reuse that answer either.
+  reviewed = 'failed'
+  await page.getByRole('button', { name: 'Show published' }).click()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to editor' }).click()
+  await page.getByRole('button', { name: 'Opinions' }).click()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.getByText(/approved reviews? with text/)).toHaveCount(0)
+
+  // While a changed row is loading, the earlier review count is out of date too.
+  reviewed = 'approved'
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText(/1 approved review with text/)).toBeVisible()
+  await page.getByRole('button', { name: 'Picks' }).click()
+  await page.getByRole('button', { name: 'On Sale' }).click()
+  await expect(page.getByText('3 products are on Sale.')).toBeVisible()
+  const limit = (name: string) => page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name })
+  reviewed = 'failed'
+  await limit('8').click()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  reviewed = 'approved'
+  let open!: () => void
+  gate = new Promise(resolve => { open = resolve })
+  // Going back to the first limit must not bring back its earlier answer, or keep the error of the other one.
+  await limit('4').click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Opinions' }).click()
+  await expect(page.getByRole('group', { name: 'Show up to' })).toBeVisible()
+  await expect(page.getByText(/approved reviews? with text/)).toHaveCount(0)
+  open()
+  await expect(page.getByText(/1 approved review with text/)).toBeVisible()
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click()
+  await expect(page.getByText('Draft discarded.')).toBeVisible()
+
+  await page.goto('/?lang=en')
+  await expect(page.getByRole('region', { name: 'Picks' }).getByRole('article')).toHaveCount(3)
+  const opinions = page.getByRole('region', { name: 'Opinions' })
+  await expect(opinions.getByText('Customer', { exact: true })).toBeVisible()
+  await expect(opinions.getByRole('link', { name: 'Rose' })).toHaveAttribute('href', '/products/rose')
+  const headings = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents()
+  expect(headings[0]).toBe('Picks')
+  expect(headings.slice(-2)).toEqual(['Opinions', 'FAQ'])
+  await opinions.getByRole('link', { name: 'Rose' }).press('Enter')
+  await expect(page).toHaveURL(/products\/rose/)
+  await expect(opinions).toHaveCount(0)
+  rowEmpty = true
+  await page.goBack()
+  await expect(opinions.getByRole('link', { name: 'Rose' })).toBeFocused()
+  await expect(opinions.getByRole('link', { name: 'Rose' })).toBeInViewport()
+  await expect(page.getByRole('region', { name: 'Picks' })).toHaveCount(0)
+})

@@ -17,9 +17,13 @@ const megabyte = 1024 * 1024
 const multipart = multer({ limits: { files: 1, fields: 0, fileSize: 40 * megabyte + 1 } }).single('file')
 const execute = promisify(execFile)
 
+function hasMedia(section: HomeSection) {
+  return section.type === 'hero' || section.type === 'banner' || section.type === 'text-image'
+}
+
 export function mediaUrls(sections: HomeSection[]) {
   return sections.flatMap(section => {
-    if (section.type === 'faq') return []
+    if (!hasMedia(section)) return []
     return [section.content.desk, section.content.mobile].flatMap(crop => {
       if (!crop) return []
       return 'poster' in crop ? [crop.poster?.url, crop.video] : [crop.url]
@@ -28,7 +32,7 @@ export function mediaUrls(sections: HomeSection[]) {
 }
 
 export function validMedia(section: HomeSection) {
-  if (section.type === 'faq') return true
+  if (!hasMedia(section)) return true
   const db = getDb()
   for (const slot of ['desk', 'mobile'] as const) {
     const crop = section.content[slot]
