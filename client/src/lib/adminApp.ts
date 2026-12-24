@@ -28,17 +28,22 @@ export function useInstallPrompt() {
   })
 }
 
+// A phone can stay on Wi-Fi that has no internet, so navigator.onLine alone is not enough.
+let reachable = true
+
 function subscribeConnection(notify: () => void) {
+  const stop = subscribe(notify)
   window.addEventListener('online', notify)
   window.addEventListener('offline', notify)
   return () => {
+    stop()
     window.removeEventListener('online', notify)
     window.removeEventListener('offline', notify)
   }
 }
 
 export function useOnline() {
-  return useSyncExternalStore(subscribeConnection, () => navigator.onLine)
+  return useSyncExternalStore(subscribeConnection, () => navigator.onLine && reachable)
 }
 
 /** True when the admin was opened from its home screen icon. */
@@ -59,11 +64,20 @@ export function startAdminApp() {
   }
 }
 
-/** Compares the running entry file with the one the server sends now. */
-export async function hasNewVersion() {
+/** Asks the server for the admin page. Records whether it answered and returns true if a deploy replaced this version. */
+export async function checkServer() {
   const entry = /<script type="module"[^>]* src="([^"]+)"/
   const running = document.querySelector('script[type="module"][src]')?.getAttribute('src')
-  const response = await fetch('/admin', { cache: 'no-store' })
-  const latest = response.ok && entry.exec(await response.text())?.[1]
+  let latest: string | undefined
+  let answered = true
+  try {
+    // Requests on a dead connection can hang instead of failing.
+    const response = await fetch('/admin', { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
+    if (response.ok) latest = entry.exec(await response.text())?.[1]
+  } catch { answered = false }
+  if (answered !== reachable) {
+    reachable = answered
+    listeners.forEach(notify => notify())
+  }
   return !!latest && !!running && latest !== running
 }

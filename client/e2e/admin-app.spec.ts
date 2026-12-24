@@ -49,6 +49,7 @@ test('a screen that fails to load never discards edits made on another screen', 
   await page.goto('/admin/settings?lang=en')
   const fee = page.getByLabel('Fallback delivery fee (KD)')
   await expect(fee).toHaveValue('3')
+  const opened = await page.evaluate(() => performance.timeOrigin)
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/reviews$/)
   await page.getByRole('link', { name: 'Store settings', exact: true }).click()
@@ -56,11 +57,22 @@ test('a screen that fails to load never discards edits made on another screen', 
   const failed = page.waitForEvent('console', message => message.text().includes('Admin screen failed to load'))
   fail()
   await failed
-  await page.getByRole('button', { name: 'Install app' }).click()
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(fee).toHaveValue('42')
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'This screen could not load' })).toBeVisible()
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(opened)
+})
+
+test('staff see an offline message when the phone still reports a connection', async ({ page }) => {
+  await page.goto('/admin/orders?lang=en')
+  const refresh = page.getByRole('button', { name: 'Refresh orders' })
+  await expect(refresh).toBeVisible()
+  const dead = (url: URL) => url.pathname === '/admin' || url.pathname.startsWith('/api/')
+  await page.route(dead, route => route.abort())
+  await refresh.click()
+  await expect(page.getByRole('status').filter({ hasText: 'You are offline.' })).toBeVisible()
+  await page.unroute(dead)
+  await expect(page.getByRole('status').filter({ hasText: 'You are back online.' })).toBeVisible({ timeout: 15000 })
 })
 
 test('staff without a connection see the offline page and nothing is cached', async ({ page, context, browserName }) => {

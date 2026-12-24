@@ -49,7 +49,12 @@
             })
             box.firstChild.style.cssText = 'font-size: 24px; font-weight: 600'
             box.lastChild.style.cssText = 'min-height: 48px; margin-top: 24px; padding: 12px 32px; border: 0; border-radius: 10px; background: #7a4e2d; color: #fff; font: inherit; cursor: pointer'
-            box.lastChild.addEventListener('click', function() { location.reload() })
+            box.lastChild.addEventListener('click', function() {
+              function reload() { location.reload() }
+              // Safari reuses a failed file on reload unless it is fetched again first.
+              var files = document.querySelectorAll('script[src], link[rel=modulepreload]')
+              Promise.all(Array.from(files, function(file) { return fetch(file.src || file.href, { cache: 'reload' }) })).then(reload, reload)
+            })
             document.body.appendChild(box)
           }, true)
         }

@@ -276,6 +276,11 @@ html {
 /* Keep keyboard targets above the floating controls and the desktop consent strip's bottom gap. */
 html:has(.storefront .store-float, .cookie-strip) { scroll-padding-bottom: calc(var(--fixed-bottom) + 80px); }
 
+/* Keep keyboard targets below the admin connection notice while it sticks to the top. */
+@media (min-height: 40rem) {
+  html:has([data-admin-notice]) { scroll-padding-top: 10rem; }
+}
+
 /* Extra scroll reach for the last link without changing the footer's layout. */
 .store-footer::after {
   content: '';
