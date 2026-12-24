@@ -113,6 +113,8 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err
       if (signal?.aborted) throw new DOMException('Request was cancelled', 'AbortError')
+      // fetch rejects with a TypeError when it gets no response at all.
+      if (err instanceof TypeError) window.dispatchEvent(new Event('request-unanswered'))
       if (err instanceof HttpError && err.status >= 400 && err.status < 500) throw err
       if (attempt < delays.length) {
         console.warn(`fetchApi: ${path.split('?')[0]} failed (attempt ${attempt + 1}/${delays.length + 1}), retrying in ${delays[attempt]}ms...`)

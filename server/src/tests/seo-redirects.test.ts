@@ -34,6 +34,8 @@ describe('seoRedirects middleware', () => {
     ['/product/lemon?lang=en', undefined, 301, '/products/lemon?lang=en'],
     ['/products/test-oud/', undefined, 301, '/products/test-oud'],
     ['/product-category/incense/', undefined, 301, '/products'],
+    ['/Admin/orders/?page=2', undefined, 301, '/admin/orders?page=2'],
+    ['/administer', undefined, 200, undefined],
     ['/products/test-oud', 'www.albaharperfumes.com', 301, 'https://albaharperfumes.com/products/test-oud'],
     ['/', undefined, 200, undefined],
     ['/api/health/', undefined, 200, undefined],

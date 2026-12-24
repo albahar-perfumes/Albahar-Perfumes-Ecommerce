@@ -269,6 +269,8 @@ html {
   color-scheme: light;
   --fixed-bottom: calc(var(--consent-height, 0px) + var(--purchase-height, 0px));
   scroll-padding-bottom: var(--fixed-bottom);
+  /* AdminNotice measures itself while it sticks to the top. */
+  scroll-padding-top: calc(var(--admin-notice-height, -16px) + 16px);
   /* Reserve the scrollbar gutter so late content doesn't reflow the page by 1-15px. */
   scrollbar-gutter: stable;
 }

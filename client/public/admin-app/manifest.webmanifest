@@ -1,0 +1,15 @@
+{
+  "id": "/admin",
+  "name": "Al Bahar Admin",
+  "short_name": "Al Bahar",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#faf6ee",
+  "theme_color": "#2c100c",
+  "icons": [
+    { "src": "/admin-app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/admin-app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/admin-app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

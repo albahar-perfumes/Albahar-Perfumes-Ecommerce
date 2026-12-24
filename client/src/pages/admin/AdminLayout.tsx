@@ -7,6 +7,9 @@ import { fetchApi } from '../../lib/api/core'
 import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { LoginPage } from '../LoginPage'
+import { isInstalledApp } from '../../lib/adminApp'
+import { AdminNotice } from './AdminNotice'
+import { InstallApp } from './InstallApp'
 
 function RefreshLegacyProfile() {
   const { updateUser } = useAuth()
@@ -17,16 +20,22 @@ function RefreshLegacyProfile() {
 }
 
 export function AdminLayout() {
+  return <><AdminNotice /><AdminContent /></>
+}
+
+function AdminContent() {
   const { user, requestedLogout } = useAuth()
   const { i18n } = useLingui()
   const { pathname, hash } = useLocation()
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const preview = path === '/admin/homepage' && new URLSearchParams(hash.slice(1)).has('preview')
+  // The shop's login page is outside the installed app, so staff sign in here.
+  const installed = isInstalledApp()
 
-  if (!user && preview && !requestedLogout) return <LoginPage staffPreview />
+  if (!user && (installed || (preview && !requestedLogout))) return <LoginPage staffPreview />
   if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
   if (requestedLogout) return null
-  if (preview && !hasAdminNavigation(user.role)) return <p className="p-6" role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
+  if ((preview || installed) && !hasAdminNavigation(user.role)) return <p className="p-6" role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
   if (user.role !== 'staff' && user.role !== 'owner') return <RefreshLegacyProfile />
   const nav: { path: string; label: string; any: Permission[] }[] = [
@@ -67,6 +76,7 @@ export function AdminLayout() {
             {item.label}
           </Link>
         ))}
+        <InstallApp />
       </aside>
       <main className="min-w-0 flex-1 p-4 sm:p-6 [overflow-wrap:anywhere]">
         {visible.some(item => item.path === path) ? <Outlet key={user.id} /> : (

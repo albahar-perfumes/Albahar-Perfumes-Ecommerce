@@ -3206,6 +3206,116 @@ msgid "Dashboard"
 msgstr "Dashboard"
 
 #. js-lingui-explicit-id
+#: src/lib/adminApp.ts
+msgid "Refresh the page? Unsaved changes will be lost."
+msgstr "Refresh the page? Unsaved changes will be lost."
+
+#. js-lingui-explicit-id
+#: src/lib/adminApp.ts
+msgid "Refreshing the page..."
+msgstr "Refreshing the page..."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "Offline. This page may be out of date."
+msgstr "Offline. This page may be out of date."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "Update ready."
+msgstr "Update ready."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "Back online."
+msgstr "Back online."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminNotice.tsx
+msgid "Refresh"
+msgstr "Refresh"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "iPhone or iPad"
+msgstr "iPhone or iPad"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Open this page in Safari."
+msgstr "Open this page in Safari."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "If you do not see \"Share\", tap the page menu next to the address. Then tap \"Share\"."
+msgstr "If you do not see \"Share\", tap the page menu next to the address. Then tap \"Share\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Scroll down, then tap \"Add to Home Screen\"."
+msgstr "Scroll down, then tap \"Add to Home Screen\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Turn on \"Open as Web App\" if you see it. Then tap \"Add\"."
+msgstr "Turn on \"Open as Web App\" if you see it. Then tap \"Add\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "On the Home Screen, tap Al Bahar and log in."
+msgstr "On the Home Screen, tap Al Bahar and log in."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Android"
+msgstr "Android"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Open this page in Chrome."
+msgstr "Open this page in Chrome."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Tap the three dots, then choose \"Add to Home screen\" or \"Install app\"."
+msgstr "Tap the three dots, then choose \"Add to Home screen\" or \"Install app\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Finish installing the app. On your home screen, tap Al Bahar."
+msgstr "Finish installing the app. On your home screen, tap Al Bahar."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Install app"
+msgstr "Install app"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/InstallApp.tsx
+msgid "Install the admin app"
+msgstr "Install the admin app"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "Could not load this page"
+msgstr "Could not load this page"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "Refresh to load the latest version."
+msgstr "Refresh to load the latest version."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "No internet connection"
+msgstr "No internet connection"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ScreenUnavailable.tsx
+msgid "Reconnect, then refresh the page."
+msgstr "Reconnect, then refresh the page."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "Order source report"

@@ -49,7 +49,7 @@
 .me-add { margin-inline-start: 46px; }
 .me-tile { flex: none; display: grid; place-items: center; width: 42px; height: 40px; color: var(--he-muted); }
 .me-tile img { height: 100%; width: 100%; object-fit: contain; mix-blend-mode: multiply; min-height: 0; }
-.me-details { position: sticky; top: 16px; max-height: calc(100dvh - 120px); overflow: auto; padding: 6px; margin: -6px; }
+.me-details { position: sticky; top: calc(16px + var(--admin-notice-height, 0px)); max-height: calc(100dvh - 120px - var(--admin-notice-height, 0px)); overflow: auto; padding: 6px; margin: -6px; }
 .me-name { gap: 14px; padding: 12px 0; }
 .me-name .me-tile { width: 54px; height: 48px; }
 .me-labels, .me-position, .me-route { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

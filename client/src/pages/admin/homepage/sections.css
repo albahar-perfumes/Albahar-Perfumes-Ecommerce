@@ -25,7 +25,7 @@
 .he-head h2 { margin-inline-end: auto; }
 .he-editor .he-head h2 { font-size: 21px; }
 .he-panels svg, .he-warning svg { flex: none; }
-.he-details { position: sticky; top: 12px; }
+.he-details { position: sticky; top: calc(12px + var(--admin-notice-height, 0px)); }
 .he-editor .he-row { display: flex; width: 100%; text-align: start; justify-content: start; padding: 14px 12px; gap: 16px; border-bottom: 1px solid var(--he-line); color: var(--he-ink); font-size: 16px; }
 .he-row small { display: block; }
 .he-row > svg { margin-inline-start: auto; width: 16px; }

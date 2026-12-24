@@ -2,6 +2,8 @@ import { vi } from 'vitest'
 
 const store = new Map<string, string>()
 
+vi.stubGlobal('window', new EventTarget())
+
 vi.stubGlobal('localStorage', {
   getItem: vi.fn((key: string) => store.get(key) ?? null),
   setItem: vi.fn((key: string, value: string) => { store.set(key, value) }),
