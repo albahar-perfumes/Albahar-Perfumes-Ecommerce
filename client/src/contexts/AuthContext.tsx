@@ -133,6 +133,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changePassword = useCallback(async (current: string, password: string) => {
     if (!user) return
     const session = await startSession(async signal => ({ user, ...await changePasswordApi(current, password, signal) }))
+    // A slow answer can arrive after the old session expired here and the login form replaced the page.
+    setUser(session.user)
     setToken(session.token)
   }, [user])
 
