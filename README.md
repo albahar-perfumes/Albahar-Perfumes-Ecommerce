@@ -246,26 +246,28 @@ The script uses the rclone remote `b2` for the Backblaze B2 bucket `albahar-perf
 
 1. Saves a consistent snapshot of `store.db` in `/home/deploy/backups` with `sqlite3 .backup`.
 2. Saves each product PDF the snapshot lists to `/home/deploy/backups/documents`. It uses hard links when possible.
-3. Copies the PDFs to `documents/` in B2 and checks that they match the local files.
-4. Copies the snapshots to B2 even if a PDF upload fails. It never overwrites a file in B2.
-5. Deletes local snapshots older than 7 days, and their copies in B2 if they are identical.
+3. Copies the PDFs to `documents/` in B2 and checks each copy against the local PDF.
+4. Copies the snapshots to B2 even if a PDF upload fails. The script never overwrites files in B2.
+5. Deletes local snapshots older than 7 days. It deletes a copy in B2 only if it matches the local snapshot.
 
-If rclone is missing or an upload fails, the local files stay in place for the next run.
+If rclone is missing or an upload fails, the next run tries again. The script still deletes local snapshots older than 7 days, so fix a failing upload within that time.
 
 **If a snapshot name ends in `-missing-pdfs.db`, B2 may be missing a PDF.** The snapshot still contains all orders as of the backup. Check `/home/deploy/backups/backup.log` for warnings. If a PDF check fails, the warning names the first PDF the script could not verify for that snapshot.
 
 The next run retries the upload and checks the PDFs again. Once they all match, the script removes `-missing-pdfs` unless the rename fails.
 
-The script leaves other snapshots in B2 alone, such as those from a server you replaced. Delete them yourself when you no longer need them. If the script cannot delete an old snapshot from B2, the log has a warning. A bucket lifecycle rule can keep deleted snapshots for longer.
+Snapshots that exist only in B2 stay there, including those from a server you replaced. Delete them when you no longer need them. The script logs a warning if it cannot delete an old snapshot from B2. A bucket lifecycle rule can keep deleted snapshots as hidden versions.
 
-The script uses `/home/deploy/backups/documents` only if it created the folder. If something else has that name, it backs up the database without the PDFs and logs a warning. The script never deletes PDFs from either backup `documents` folder. Both keep PDFs that staff replace or delete. **Keep each PDF in both folders as long as any snapshot lists it.** Backups exclude uploaded images in `data/imgs`.
+The script uses `/home/deploy/backups/documents` only if it created the folder. It can replace an empty folder at that path. If it cannot create or use the folder, it logs a warning and backs up the database without the PDFs.
+
+The script never deletes PDFs from either backup `documents` folder, even when staff replace or delete them in the app. **Keep each PDF in both folders as long as any snapshot lists it.** Backups exclude uploaded images in `data/imgs`.
 
 **Before staff upload real product PDFs**, upload one test PDF in the admin. Run this version of the script on the VPS and confirm that the test PDF is in the bucket.
 
 ### Restore
 
-1. Choose a snapshot without `-missing-pdfs` if possible. Download it with `rclone copy` and run `PRAGMA integrity_check`. Continue only if the result is `ok`.
-2. Stop the app. Save a copy of `data/store.db`, its `-wal` and `-shm` files and `data/documents` in a safe place. On the next PDF upload, the app deletes product PDFs more than a day old if the restored database does not list them.
+1. Choose a snapshot without `-missing-pdfs` if possible. Download it with `rclone copy`. Run `PRAGMA integrity_check` on the downloaded snapshot. **Continue only if the result is `ok`.**
+2. Stop the app. Copy `data/store.db`, its `-wal` and `-shm` files and `data/documents` to a safe place. **On the next PDF upload, the app deletes any product PDF more than a day old that the restored database does not list.**
 3. Delete the `-wal` and `-shm` files. Replace `data/store.db` with the snapshot.
 4. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
 5. Start the app. Check an order and open a product PDF.
