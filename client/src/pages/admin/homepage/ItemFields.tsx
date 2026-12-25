@@ -52,12 +52,13 @@ export function RowFields({ value, change, items, retry }: {
     <Choice label={i18n.t('Products to show')} options={[['chosen', i18n.t('Handpicked')], ['category', i18n.t('Category')], ['sale', i18n.t('On Sale')]]}
       value={source} select={source => change({ ...value, source })} />
     {(error || refreshFailed) && source !== 'sale' ? <LoadError message={i18n.t('Failed to load products')} retry={reload} />
-      : retry && source !== 'chosen' && <LoadError message={i18n.t('Failed to load data')} retry={retry} />}
+      : retry && source !== 'chosen' && <LoadError retry={retry} message={source === 'sale'
+        ? i18n.t('Could not load the number of products on Sale.') : i18n.t('Could not load the number of products in this category.')} />}
     {source === 'chosen' && <>
       {data && ids.length > 0 && !ids.some(id => products.some(p => p.id === id)) && <Notice>{i18n.t('All products in this row were deleted. Add at least one product to show the row.')}</Notice>}
       <ol className="he-items">{ids.map((id, index) => {
         const product = products.find(p => p.id === id)
-        const name = product?.[`name_${locale}`] ?? (data ? i18n.t('Deleted product') : error ? `${i18n.t('Product')} ${id}` : i18n.t('Loading...'))
+        const name = product?.[`name_${locale}`] ?? (data ? i18n.t('Deleted product at position {position}', { position: digits(index + 1) }) : error ? `${i18n.t('Product')} ${id}` : i18n.t('Loading...'))
         const image = product && shopImages(product.images)[0]
         return <li key={id}>
           <span className="he-thumb">{image ? <img src={image} alt="" loading="lazy" /> : <Icon name={data && !product ? 'issue' : 'header'} />}</span>
@@ -91,11 +92,12 @@ export function RowFields({ value, change, items, retry }: {
     {source === 'category' && category !== null && data && (!categories.some(c => c.id === category)
       ? <Notice>{i18n.t('This category was deleted. Choose another one.')}</Notice>
       : items?.total === 0 && <Notice>{i18n.t('This category is empty. The row stays hidden until you add a product.')}</Notice>)}
-    {source === 'sale' && items && (items.total ? <p>{i18n.t('{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends.', { count: items.total })}</p>
+    {source === 'sale' && items && (items.total ? <p>{i18n.t('{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends.', { count: items.total, number: digits(items.total) })}</p>
       : <Notice>{i18n.t('No products are on Sale. The row stays hidden until a Sale starts.')}</Notice>)}
     {source !== 'chosen' && <div className="he-setting"><span>{i18n.t('Show up to')}</span>
       <Choice label={i18n.t('Show up to')} options={[['4', digits(4)], ['8', digits(8)]]} value={count === 8 ? '8' : '4'} select={next => change({ ...value, count: next === '8' ? 8 : 4 })} />
     </div>}
+    {source !== 'chosen' && <p>{i18n.t('The newest products appear first.')}</p>}
   </section>
 }
 
@@ -112,10 +114,10 @@ export function ReviewFields({ value, change, approved, retry }: {
     <div className="he-setting"><span>{i18n.t('Show up to')}</span>
       <Choice label={i18n.t('Show up to')} options={[['3', digits(3)], ['6', digits(6)]]} value={value.count === 6 ? '6' : '3'} select={next => change({ ...value, count: next === '6' ? 6 : 3 })} />
     </div>
-    {retry && <LoadError message={i18n.t('Failed to load data')} retry={retry} />}
+    {retry && <LoadError message={i18n.t('Could not load the number of approved reviews.')} retry={retry} />}
     {approved === 0 ? <Notice>{i18n.t('This section stays hidden until a written review is approved. One letter or number is enough.')} {link}</Notice>
       : approved !== undefined && <div className="he-line">
-        <p>{i18n.t('{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first.', { count: approved })}</p>{link}
+        <p>{i18n.t('{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first.', { count: approved, number: digits(approved) })}</p>{link}
       </div>}
   </section>
 }
