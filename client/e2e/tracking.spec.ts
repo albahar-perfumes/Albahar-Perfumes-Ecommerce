@@ -449,7 +449,10 @@ for (const destination of ['stay', 'Track order', 'View Orders']) test(`renewing
   test.slow()
   await storefront(page, baseURL, 'en')
   const signedIn = destination === 'View Orders'
-  if (signedIn) await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer' })))
+  if (signedIn) await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
   await page.route('**/api/orders/731/tracking?sig=fixture', route => route.fulfill({ json: { ok: true, data: { id: 731, status: 'placed', steps: [] } } }))
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
   await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {

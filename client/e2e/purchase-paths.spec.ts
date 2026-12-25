@@ -1565,7 +1565,10 @@ test('a cancelled order cannot clear the cart on a stale success return', async 
 })
 
 test('orders remain accessible after loading page two and cancelling the address form', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' })))
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
   await page.route('**/api/orders?*', async route => {
     const next = new URL(route.request().url()).searchParams.get('page') === '2'
     const data = Array.from({ length: next ? 1 : 10 }, (_, i) => ({ id: next ? 11 : i + 1, status: 'confirmed', total: 10, items: [] }))

@@ -32,10 +32,14 @@ export function getTokenFromStorage(): string | null {
   }
 }
 
-/** Whether a login token names this user. The server rejects a token that cannot be read, so it counts as a match. */
+/**
+ * Whether a login token names this user. The server rejects a token that cannot be read, so it counts as a match.
+ * Without a token the request uses the login cookie, which can belong to someone else.
+ */
 export function tokenMatches(token: string | null, userId: number) {
+  if (!token) return false
   try {
-    const { id } = JSON.parse(atob(token!.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))
+    const { id } = JSON.parse(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))
     return id === undefined || id === userId
   } catch { return true }
 }

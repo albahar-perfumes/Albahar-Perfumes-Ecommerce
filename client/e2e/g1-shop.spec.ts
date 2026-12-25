@@ -703,6 +703,20 @@ test('My Profile opened halfway through another login does not mix the two shopp
   expect(writes).toEqual([])
 })
 
+test('My Profile does not open on saved details without a token, when the cookie can belong to someone else', async ({ page, context }) => {
+  // Requests without a token get Huda's account, as the server would answer her cookie.
+  const writes = await serveTokens(page)
+  await page.goto('/')
+  await context.addCookies([{ name: 'token', value: tokenFor(8), url: page.url(), httpOnly: true }])
+  await page.evaluate(user => localStorage.setItem('user', user), JSON.stringify(shopper(7, 'Noura')))
+  const reads: string[] = []
+  page.on('request', request => { if (/^\/api\/(orders|addresses)/.test(new URL(request.url()).pathname)) reads.push(request.url()) })
+  await page.goto('/profile')
+  await expect(page).toHaveURL(/\/login/)
+  expect(reads).toEqual([])
+  expect(writes).toEqual([])
+})
+
 test('My Profile drops a draft when another login finishes while the page reads the saved one', async ({ page }) => {
   const writes = await serveTokens(page)
   await page.goto('/')
