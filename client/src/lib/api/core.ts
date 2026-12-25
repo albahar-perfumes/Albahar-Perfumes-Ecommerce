@@ -45,14 +45,34 @@ function expireSession(status: number, authorization?: string) {
   }
 }
 
+const unanswered = () => window.dispatchEvent(new Event('request-unanswered'))
+
+/**
+ * Ask the admin to check the connection if a network request fails or takes more than two seconds.
+ * Check separately so we never cancel or repeat a request that may be saving changes.
+ */
+async function send<T>(path: string, init: RequestInit, read: (response: Response) => Promise<T>) {
+  const slow = setTimeout(unanswered, 2000)
+  try {
+    const response = await fetch(`${BASE}${path}`, { ...init, credentials: 'include' })
+    const body = await read(response)
+    // The browser does not cache admin or authentication responses, so each one confirms the server is reachable.
+    if (/^\/(admin|auth)\//.test(path)) window.dispatchEvent(new Event('request-answered'))
+    return { response, body }
+  } catch (error) {
+    if (!init.signal?.aborted) unanswered()
+    throw error
+  } finally { clearTimeout(slow) }
+}
+
 export async function fetchPdf(path: string) {
   const headers = authHeaders()
-  const response = await fetch(`${BASE}${path}`, { headers, credentials: 'include' })
+  const { response, body } = await send(path, { headers }, response => response.blob())
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
     expireSession(response.status, headers.Authorization)
     throw new HttpError(response.status, 'Invoice unavailable')
   }
-  return response.blob()
+  return body
 }
 
 /** Sends a form and reports upload progress, which fetch cannot do. */
@@ -71,7 +91,12 @@ export function uploadForm<T>(path: string, method: 'POST' | 'PUT', form: FormDa
       if (request.status === 200 && body?.ok) resolve(body.data as T)
       else reject(new HttpError(request.status, body?.error || 'Upload failed'))
     }
-    request.onerror = () => reject(new Error('Upload failed'))
+    request.onerror = () => {
+      unanswered()
+      reject(new Error('Upload failed'))
+    }
+    const slow = setTimeout(unanswered, 2000)
+    request.onloadend = () => clearTimeout(slow)
     request.onabort = () => reject(new DOMException('Request was cancelled', 'AbortError'))
     signal.addEventListener('abort', () => request.abort())
     request.send(form)
@@ -108,13 +133,8 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
           Object.assign(mergedHeaders, init.headers)
         }
       }
-      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
-      let text: string
-      try {
-        text = await res.text()
-      } catch {
-        throw new Error('Failed to read server response')
-      }
+      const { response: res, body: text } = await send(path, { ...mergedInit, headers: mergedHeaders },
+        response => response.text().catch(() => { throw new Error('Failed to read server response') }))
       if (!res.ok) {
         expireSession(res.status, mergedHeaders.Authorization)
         try {
@@ -136,8 +156,6 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err
       if (signal?.aborted) throw new DOMException('Request was cancelled', 'AbortError')
-      // fetch rejects with a TypeError when it gets no response at all.
-      if (err instanceof TypeError) window.dispatchEvent(new Event('request-unanswered'))
       if (err instanceof HttpError && err.status >= 400 && err.status < 500) throw err
       if (attempt < delays.length) {
         console.warn(`fetchApi: ${path.split('?')[0]} failed (attempt ${attempt + 1}/${delays.length + 1}), retrying in ${delays[attempt]}ms...`)

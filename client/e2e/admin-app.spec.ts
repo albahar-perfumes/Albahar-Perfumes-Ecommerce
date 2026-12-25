@@ -131,6 +131,97 @@ test('staff see an offline message when the phone still reports a connection', a
   await expect(page.getByRole('status').filter({ hasText: 'Back online.' })).toBeVisible({ timeout: 15000 })
 })
 
+test('staff see "Offline" when an invoice download fails or "Mark Paid" stalls, and the app sends "Mark Paid" only once', async ({ page }) => {
+  test.slow() // The connection check can take up to eight seconds.
+  const order = { id: 21, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01 22:00:00', payment_method: 'online', payment_status: 'pending' }
+  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.goto('/admin/orders?lang=en')
+  await expect(page.getByRole('button', { name: 'Download invoice' })).toBeVisible()
+  await page.waitForLoadState('networkidle') // The page checks the connection when it opens.
+  const offline = page.getByRole('status').filter({ hasText: 'Offline.' }), back = page.getByRole('status').filter({ hasText: 'Back online.' })
+  const server = (url: URL) => url.pathname === '/admin'
+  await page.route(server, route => route.abort())
+  await page.route('**/api/admin/orders/21/invoice?*', route => route.abort())
+  await page.getByRole('button', { name: 'Download invoice' }).click()
+  await expect(offline).toBeVisible()
+  await page.unroute(server)
+  await expect(back).toBeVisible({ timeout: 15000 })
+
+  let saves = 0
+  await page.route(server, () => { /* Leave the connection check unanswered. */ })
+  await page.route('**/api/admin/orders/21/pay', () => { saves++ })
+  await page.getByRole('button', { name: 'Mark Paid' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(offline).toBeVisible({ timeout: 15000 })
+  expect(saves).toBe(1)
+})
+
+test('staff see neither "Offline" nor "Back online" when they log in after reconnecting', async ({ page }) => {
+  // The installed app has its own login page.
+  await page.addInitScript(() => {
+    localStorage.setItem('user', 'null')
+    Object.defineProperty(navigator, 'standalone', { value: true })
+  })
+  await page.goto('/admin/orders?lang=en')
+  await page.route('**/api/auth/login', route => route.abort())
+  const server = (url: URL) => url.pathname === '/admin'
+  await page.route(server, route => route.abort())
+  const form = page.getByRole('main')
+  await form.getByLabel('Email').fill('sam@test.com')
+  await form.getByLabel('Password', { exact: true }).fill('password123')
+  const login = form.getByRole('button', { name: 'Login', exact: true })
+  await login.click()
+  await expect(page.getByRole('status').filter({ hasText: 'No internet connection' })).toBeVisible()
+  await page.evaluate(() => {
+    const seen: string[] = Object.assign(window, { seen: [] }).seen
+    new MutationObserver(() => {
+      const text = [...document.querySelectorAll('[role=status]')].map(el => el.textContent).join()
+      if (/Offline\.|Back online\./.test(text)) seen.push(text)
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  await page.unroute(server)
+  await page.route('**/api/auth/login', route => route.fulfill({ json: { ok: true, data: { user: { id: 1, role: 'owner', name_en: 'Sam' }, token: 'fresh' } } }))
+  const checked = page.waitForResponse(response => server(new URL(response.url())))
+  await login.click()
+  await expect(login).toBeHidden()
+  await checked
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([])
+})
+
+test('staff can retry a refresh after 15 seconds while the old page stays blocked', async ({ page }) => {
+  test.slow() // The reload fetches the unbundled client again.
+  await page.setViewportSize({ width: 320, height: 590 })
+  await page.goto('/admin/orders?lang=en')
+  await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeVisible()
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+  await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  const stuck = (url: URL) => url.pathname === '/admin/orders'
+  await page.route(stuck, route => route.fulfill({ status: 204 }))
+  await page.clock.install()
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click({ noWaitAfter: true })
+  const box = page.locator('dialog#admin-refreshing')
+  await expect(box).toHaveAccessibleName('Refreshing the page...')
+  const retry = box.getByRole('button', { name: 'Refresh Page' })
+  await expect(retry).toBeHidden()
+  const overflow = () => box.evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const { paddingLeft } = getComputedStyle(el)
+    return Math.round(el.getBoundingClientRect().left + parseFloat(paddingLeft) - range.getBoundingClientRect().left)
+  })
+  expect(await overflow()).toBeLessThanOrEqual(0)
+  await page.clock.runFor(15000)
+  await expect(retry).toBeFocused()
+  expect(await overflow()).toBeLessThanOrEqual(0)
+  await page.keyboard.press('Escape')
+  await expect(box).toBeVisible()
+  await page.unroute(stuck)
+  await page.keyboard.press('Enter')
+  await expect(box).toHaveCount(0, { timeout: 20000 })
+  await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeVisible({ timeout: 20000 })
+})
+
 test('staff without a connection see the offline page and nothing is cached', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright supports service workers in Chromium only.')
   await page.goto('/admin/orders?lang=en')

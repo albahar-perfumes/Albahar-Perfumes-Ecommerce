@@ -6454,3 +6454,8 @@ msgstr "This PDF is incomplete"
 #: src/pages/admin/documents/DocumentParts.tsx
 msgid "Save or download the PDF again, then choose the new file."
 msgstr "Save or download the PDF again, then choose the new file."
+
+#. js-lingui-explicit-id
+#: src/lib/adminApp.ts
+msgid "The page hasn't refreshed."
+msgstr "The page hasn't refreshed."

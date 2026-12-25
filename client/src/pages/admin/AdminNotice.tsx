@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../../contexts/AuthContext'
-import { checkServer, refreshAdmin, useOnline } from '../../lib/adminApp'
+import { checkServer, refreshAdmin, serverAnswered, useOnline } from '../../lib/adminApp'
 
 /** Warns when the screen may be out of date. Staff choose when to refresh, so unsaved edits stay. */
 export function AdminNotice() {
@@ -29,11 +29,13 @@ export function AdminNotice() {
     document.addEventListener('visibilitychange', check)
     window.addEventListener('online', check)
     window.addEventListener('request-unanswered', check)
+    window.addEventListener('request-answered', serverAnswered)
     return () => {
       clearInterval(retry)
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('online', check)
       window.removeEventListener('request-unanswered', check)
+      window.removeEventListener('request-answered', serverAnswered)
     }
   }, [pathname, online])
 

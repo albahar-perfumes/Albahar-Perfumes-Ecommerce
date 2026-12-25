@@ -31,6 +31,22 @@ export function useInstallPrompt() {
 
 // A phone can stay on Wi-Fi that has no internet, so navigator.onLine alone is not enough.
 let reachable = true
+// Checks can finish out of order. Ignore an older check if a newer one has already finished.
+let started = 0
+let settled = 0
+
+function setReachable(check: number, answered: boolean) {
+  if (check < settled) return
+  settled = check
+  if (answered === reachable) return
+  reachable = answered
+  listeners.forEach(notify => notify())
+}
+
+/** An admin or authentication response confirms the server is reachable. Ignore any checks still in progress. */
+export function serverAnswered() {
+  setReachable(++started, true)
+}
 
 function subscribeConnection(notify: () => void) {
   const stop = subscribe(notify)
@@ -56,10 +72,14 @@ export function refetchScreenFiles() {
   files.forEach(({ href }) => { fetch(href, { cache: 'no-cache' }).catch(() => { /* Still offline. */ }) })
 }
 
+// The old page stays open if staff stop the reload or the server sends a download.
+const RELOAD_WAIT = 15_000
+
 /**
  * Reloads the admin when staff choose Refresh. A modal dialog blocks the page until the new one arrives, so
  * staff cannot make an edit that the reload would discard. There is no way to cancel: browsers drop requests
  * that are still saving when a reload starts or stops, so on the old page staff could send the same order twice.
+ * After 15 seconds, staff can retry the refresh. The old page stays blocked.
  */
 export function refreshAdmin() {
   if (document.getElementById('admin-refreshing')) return
@@ -70,9 +90,15 @@ export function refreshAdmin() {
   const dialog = document.createElement('dialog')
   dialog.id = 'admin-refreshing'
   dialog.tabIndex = -1
-  dialog.className = 'm-auto rounded-lg bg-surface-raised px-8 py-6 text-ink outline-none backdrop:bg-black/50'
-  dialog.textContent = i18n.t('Refreshing the page...')
-  dialog.setAttribute('aria-label', dialog.textContent)
+  dialog.className = 'm-auto rounded-lg bg-surface-raised px-[min(2rem,6vw)] py-6 text-center text-ink outline-none backdrop:bg-black/50'
+  const message = document.createElement('p')
+  message.setAttribute('role', 'status')
+  const retry = document.createElement('button')
+  retry.type = 'button'
+  retry.className = 'mt-4 min-h-11 min-w-11 rounded-md bg-primary-button px-[min(2rem,6vw)] py-2 text-white cursor-pointer'
+  retry.textContent = i18n.t('Refresh Page')
+  retry.addEventListener('click', reload)
+  dialog.append(message, retry)
   dialog.addEventListener('close', () => dialog.showModal())
   window.addEventListener('keydown', event => {
     // Editor shortcuts such as Ctrl+S listen on the document, outside the dialog.
@@ -84,8 +110,22 @@ export function refreshAdmin() {
   window.addEventListener('popstate', () => location.reload())
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
   document.body.append(dialog)
-  dialog.showModal()
-  location.reload()
+
+  function reload() {
+    message.textContent = i18n.t('Refreshing the page...')
+    dialog.setAttribute('aria-label', message.textContent)
+    retry.hidden = true
+    if (!dialog.open) dialog.showModal()
+    dialog.focus()
+    setTimeout(() => {
+      message.textContent = i18n.t("The page hasn't refreshed.")
+      dialog.setAttribute('aria-label', message.textContent)
+      retry.hidden = false
+      retry.focus()
+    }, RELOAD_WAIT)
+    location.reload()
+  }
+  reload()
 }
 
 /** True when the admin was opened from its home screen icon. */
@@ -116,16 +156,14 @@ export function startAdminApp() {
 export async function checkServer() {
   const entry = /<script type="module"[^>]* src="([^"]+)"/
   const running = document.querySelector('script[type="module"][src]')?.getAttribute('src')
+  const check = ++started
   let latest: string | undefined
   let answered = true
   try {
     // Requests on a dead connection can hang instead of failing.
-    const response = await fetch('/admin', { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
+    const response = await fetch('/admin', { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
     if (response.ok) latest = entry.exec(await response.text())?.[1]
   } catch { answered = false }
-  if (answered !== reachable) {
-    reachable = answered
-    listeners.forEach(notify => notify())
-  }
+  setReachable(check, answered)
   return !!latest && !!running && latest !== running
 }
