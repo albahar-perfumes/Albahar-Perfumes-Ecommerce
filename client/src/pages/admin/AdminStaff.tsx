@@ -145,7 +145,7 @@ export default function AdminStaff() {
           <label className="block">{i18n.t('New Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>
           <label className="block">{i18n.t('Repeat the new password')}<Input name="repeated" dir="ltr" type="password" autoComplete="new-password" required maxLength={128} /></label>
           {passwordMessage && <p role="alert" className="text-destructive">{passwordMessage}</p>}
-          <div className="flex flex-wrap gap-x-5 gap-y-2 [&_button]:min-h-11 [&_button]:shrink-0">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 [&_button]:min-h-11">
             <Button type="submit" disabled={saving}>{i18n.t('Change password')}</Button>
             <Button type="button" variant="ghost" onClick={() => show(null)}>{i18n.t('Cancel')}</Button>
           </div>
