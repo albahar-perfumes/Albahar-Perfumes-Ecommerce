@@ -47,6 +47,11 @@ function expireSession(status: number, authorization?: string) {
 
 const unanswered = () => window.dispatchEvent(new Event('request-unanswered'))
 
+// The browser does not cache admin or authentication responses, so each one confirms the server is reachable.
+function answered(path: string) {
+  if (/^\/(admin|auth)\//.test(path)) window.dispatchEvent(new Event('request-answered'))
+}
+
 /**
  * Ask the admin to check the connection if a network request fails or takes more than two seconds.
  * Check separately so we never cancel or repeat a request that may be saving changes.
@@ -56,22 +61,24 @@ async function send<T>(path: string, init: RequestInit, read: (response: Respons
   try {
     const response = await fetch(`${BASE}${path}`, { ...init, credentials: 'include' })
     const body = await read(response)
-    // The browser does not cache admin or authentication responses, so each one confirms the server is reachable.
-    if (/^\/(admin|auth)\//.test(path)) window.dispatchEvent(new Event('request-answered'))
+    answered(path)
     return { response, body }
   } catch (error) {
-    if (!init.signal?.aborted) unanswered()
+    if (error instanceof HttpError) answered(path)
+    else if (!init.signal?.aborted) unanswered()
     throw error
   } finally { clearTimeout(slow) }
 }
 
 export async function fetchPdf(path: string) {
   const headers = authHeaders()
-  const { response, body } = await send(path, { headers }, response => response.blob())
-  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
-    expireSession(response.status, headers.Authorization)
-    throw new HttpError(response.status, 'Invoice unavailable')
-  }
+  const { body } = await send(path, { headers }, response => {
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
+      expireSession(response.status, headers.Authorization)
+      throw new HttpError(response.status, 'Invoice unavailable')
+    }
+    return response.blob()
+  })
   return body
 }
 
@@ -85,6 +92,7 @@ export function uploadForm<T>(path: string, method: 'POST' | 'PUT', form: FormDa
     for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value)
     request.upload.onprogress = e => { if (e.lengthComputable) onProgress(Math.floor(e.loaded / e.total * 100)) }
     request.onload = () => {
+      answered(path)
       expireSession(request.status, headers.Authorization)
       let body: ApiResponse<T> | undefined
       try { body = JSON.parse(request.responseText) as ApiResponse<T> } catch { /* A proxy can answer with HTML. */ }

@@ -172,20 +172,24 @@ test('staff see neither "Offline" nor "Back online" when they log in after recon
   const login = form.getByRole('button', { name: 'Login', exact: true })
   await login.click()
   await expect(page.getByRole('status').filter({ hasText: 'No internet connection' })).toBeVisible()
-  await page.evaluate(() => {
-    const seen: string[] = Object.assign(window, { seen: [] }).seen
+  // A message can disappear again before an assertion looks for it.
+  const messages = page.evaluate(() => new Promise<string[]>(resolve => {
+    const seen: string[] = []
     new MutationObserver(() => {
       const text = [...document.querySelectorAll('[role=status]')].map(el => el.textContent).join()
       if (/Offline\.|Back online\./.test(text)) seen.push(text)
     }).observe(document.body, { subtree: true, childList: true, characterData: true })
-  })
+    window.addEventListener('connection-checked', () => resolve(seen))
+  }))
   await page.unroute(server)
   await page.route('**/api/auth/login', route => route.fulfill({ json: { ok: true, data: { user: { id: 1, role: 'owner', name_en: 'Sam' }, token: 'fresh' } } }))
   const checked = page.waitForResponse(response => server(new URL(response.url())))
   await login.click()
   await expect(login).toBeHidden()
   await checked
-  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([])
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+  await page.evaluate(() => window.dispatchEvent(new Event('connection-checked')))
+  expect(await messages).toEqual([])
 })
 
 test('staff can retry a refresh after 15 seconds while the old page stays blocked', async ({ page }) => {
