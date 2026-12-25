@@ -4378,8 +4378,8 @@ msgstr "Current password"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Repeat the new password"
-msgstr "Repeat the new password"
+msgid "Confirm new password"
+msgstr "Confirm new password"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
@@ -4388,38 +4388,38 @@ msgstr "Change password"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Password changed. Other devices are logged out."
-msgstr "Password changed. Other devices are logged out."
+msgid "Password changed. You are now signed out on all other devices."
+msgstr "Password changed. You are now signed out on all other devices."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe."
-msgstr "This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe."
+msgid "Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you."
+msgstr "Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Choose a password that is different from the current one."
-msgstr "Choose a password that is different from the current one."
+msgid "Choose a password different from your current one."
+msgstr "Choose a password different from your current one."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "The current password is wrong."
-msgstr "The current password is wrong."
+msgid "Your current password is incorrect."
+msgstr "Your current password is incorrect."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Too many attempts. Wait 15 minutes and try again."
-msgstr "Too many attempts. Wait 15 minutes and try again."
+msgid "Too many attempts. Try again in 15 minutes."
+msgstr "Too many attempts. Try again in 15 minutes."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Could not change the password. Check the details and try again."
-msgstr "Could not change the password. Check the details and try again."
+msgid "Could not change your password. Check the passwords you entered and try again."
+msgstr "Could not change your password. Check the passwords you entered and try again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "The password may have changed. If you are logged out, try the new password first."
-msgstr "The password may have changed. If you are logged out, try the new password first."
+msgid "We could not confirm whether your password changed. If you need to sign in again, try your new password first."
+msgstr "We could not confirm whether your password changed. If you need to sign in again, try your new password first."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx

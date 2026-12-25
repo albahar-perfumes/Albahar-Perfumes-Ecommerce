@@ -4378,8 +4378,8 @@ msgstr "كلمة المرور الحالية"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Repeat the new password"
-msgstr "أعد كتابة كلمة المرور الجديدة"
+msgid "Confirm new password"
+msgstr "تأكيد كلمة المرور الجديدة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
@@ -4388,38 +4388,38 @@ msgstr "تغيير كلمة المرور"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Password changed. Other devices are logged out."
-msgstr "تم تغيير كلمة المرور وتسجيل الخروج من الأجهزة الأخرى."
+msgid "Password changed. You are now signed out on all other devices."
+msgstr "تغيّرت كلمة المرور وانتهت جلساتك على جميع الأجهزة الأخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe."
-msgstr "سيتم تسجيل خروجك من كل الأجهزة الأخرى. لا يمكن إعادة تعيين كلمة المرور بالبريد الإلكتروني، لذلك احفظها في مكان آمن."
+msgid "Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you."
+msgstr "عند تغيير كلمة المرور، تنتهي جلساتك على جميع الأجهزة الأخرى وتبقى جلستك هنا مفتوحة. احفظ كلمة المرور الجديدة في مكان آمن. لا يمكنك إعادة تعيينها عبر البريد الإلكتروني، ولا يمكن للموظفين إعادة تعيينها لك."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Choose a password that is different from the current one."
+msgid "Choose a password different from your current one."
 msgstr "اختر كلمة مرور مختلفة عن الحالية."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "The current password is wrong."
+msgid "Your current password is incorrect."
 msgstr "كلمة المرور الحالية غير صحيحة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Too many attempts. Wait 15 minutes and try again."
-msgstr "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى."
+msgid "Too many attempts. Try again in 15 minutes."
+msgstr "بلغت الحد الأقصى للمحاولات. حاول مرة أخرى بعد 15 دقيقة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Could not change the password. Check the details and try again."
-msgstr "تعذّر تغيير كلمة المرور. تحقق من البيانات وحاول مرة أخرى."
+msgid "Could not change your password. Check the passwords you entered and try again."
+msgstr "تعذّر تغيير كلمة المرور. راجع كلمات المرور التي أدخلتها وحاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "The password may have changed. If you are logged out, try the new password first."
-msgstr "ربما تغيّرت كلمة المرور. إذا تم تسجيل خروجك، جرّب كلمة المرور الجديدة أولًا."
+msgid "We could not confirm whether your password changed. If you need to sign in again, try your new password first."
+msgstr "تعذّر التأكد من تغيير كلمة المرور. إذا طُلب منك تسجيل الدخول مجددًا، جرّب كلمة المرور الجديدة أولًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx

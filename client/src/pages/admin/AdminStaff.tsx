@@ -103,7 +103,7 @@ export default function AdminStaff() {
     const form = new FormData(event.currentTarget)
     const [current, password, repeated] = ['current', 'password', 'repeated'].map(name => String(form.get(name)))
     if (password !== repeated) return setPasswordMessage(i18n.t('Passwords do not match'))
-    if (password === current) return setPasswordMessage(i18n.t('Choose a password that is different from the current one.'))
+    if (password === current) return setPasswordMessage(i18n.t('Choose a password different from your current one.'))
     setSaving(true)
     setPasswordMessage('')
     try {
@@ -112,10 +112,10 @@ export default function AdminStaff() {
       setPasswordChanged(true)
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 0
-      setPasswordMessage(status === 400 ? i18n.t('The current password is wrong.')
-        : status === 429 ? i18n.t('Too many attempts. Wait 15 minutes and try again.')
-        : status >= 400 && status < 500 ? i18n.t('Could not change the password. Check the details and try again.')
-        : i18n.t('The password may have changed. If you are logged out, try the new password first.'))
+      setPasswordMessage(status === 400 ? i18n.t('Your current password is incorrect.')
+        : status === 429 ? i18n.t('Too many attempts. Try again in 15 minutes.')
+        : status >= 400 && status < 500 ? i18n.t('Could not change your password. Check the passwords you entered and try again.')
+        : i18n.t('We could not confirm whether your password changed. If you need to sign in again, try your new password first.'))
     } finally { setSaving(false) }
   }
 
@@ -134,16 +134,16 @@ export default function AdminStaff() {
           <Button disabled={saving} onClick={() => show('new')}>{add}</Button>
         </div>}
       </div>
-      <p role="status" className={passwordChanged ? 'mb-4' : ''}>{passwordChanged && i18n.t('Password changed. Other devices are logged out.')}</p>
+      <p role="status" className={passwordChanged ? 'mb-4' : ''}>{passwordChanged && i18n.t('Password changed. You are now signed out on all other devices.')}</p>
       {!!failure && <p role="alert" className="text-destructive mb-4">{message}</p>}
       {editor === 'password' ? <form onSubmit={savePassword} className="max-w-sm">
         {/* Password managers need the account name to update the right entry. */}
         <input type="email" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
         <fieldset disabled={saving} className="min-w-0 space-y-4 [&_input]:mt-1">
-          <p className="text-sm text-ink-muted">{i18n.t('This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe.')}</p>
+          <p className="text-sm text-ink-muted">{i18n.t('Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you.')}</p>
           <label className="block">{i18n.t('Current password')}<Input name="current" dir="ltr" type="password" autoComplete="current-password" required maxLength={128} /></label>
           <label className="block">{i18n.t('New Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>
-          <label className="block">{i18n.t('Repeat the new password')}<Input name="repeated" dir="ltr" type="password" autoComplete="new-password" required maxLength={128} /></label>
+          <label className="block">{i18n.t('Confirm new password')}<Input name="repeated" dir="ltr" type="password" autoComplete="new-password" required maxLength={128} /></label>
           {passwordMessage && <p role="alert" className="text-destructive">{passwordMessage}</p>}
           <div className="flex flex-wrap gap-x-5 gap-y-2 [&_button]:min-h-11">
             <Button type="submit" disabled={saving}>{i18n.t('Change password')}</Button>
