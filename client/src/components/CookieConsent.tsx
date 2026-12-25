@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { chooseConsent, getConsent, subscribeConsent, type Choice } from '../lib/consent'
@@ -39,8 +40,9 @@ export function CookieConsent() {
 
   return <>
     <button ref={settings} type="button" className="min-h-11 hover:text-primary-text" onClick={() => setEditing(true)}>{i18n.t('Cookie settings')}</button>
-    {open && <section ref={bar} tabIndex={-1} aria-label={i18n.t('Cookie settings')}
-      className="cookie-strip fixed inset-x-0 bottom-0 z-40 mx-auto flex flex-col max-h-[42dvh] text-sm rtl:text-[1.0625rem] leading-normal shadow-lg md:bottom-6 md:w-fit md:max-w-[min(48rem,calc(100%-256px))] md:rounded-md">
+    {/* Outside the footer, whose layout must not decide where a fixed element goes. */}
+    {open && createPortal(<div className="cookie-dock fixed inset-x-0 bottom-0 z-40 pointer-events-none md:bottom-6"><section ref={bar} tabIndex={-1} aria-label={i18n.t('Cookie settings')}
+      className="cookie-strip pointer-events-auto mx-auto flex flex-col max-h-[42dvh] text-sm rtl:text-[1.0625rem] leading-normal shadow-lg md:w-fit md:max-w-[min(48rem,calc(100%-256px))] md:rounded-md">
       <p className="px-4 pt-3 overflow-y-auto text-center text-balance md:text-start md:px-6 md:max-w-[33rem]">
         {i18n.t('May we use optional cookies for analytics and advertising?')}{' '}
         <Link className="inline-flex items-center min-h-11 underline underline-offset-4 hover:text-white" to="/terms#privacy">{i18n.t('Privacy policy')}</Link>
@@ -49,6 +51,6 @@ export function CookieConsent() {
         <button className="min-h-12 font-semibold hover:bg-white/10" type="button" onClick={() => choose('accepted')}>{i18n.t('Accept')}</button>
         <button className="min-h-12 font-semibold hover:bg-white/10 border-s border-white/30" type="button" onClick={() => choose('rejected')}>{i18n.t('Reject')}</button>
       </div>
-    </section>}
+    </section></div>, document.body)}
   </>
 }

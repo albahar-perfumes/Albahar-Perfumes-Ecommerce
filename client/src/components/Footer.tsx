@@ -66,7 +66,7 @@ export function Footer({ departments, groups: published, home, footerRef }: Foot
   return (
     <footer ref={footerRef} className={`store-footer relative mt-auto${home ? '' : ' shop-footer-with-floats'}`}
       onFocus={() => { if (!published) setFocusedKey(key) }}
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocusedKey(undefined) }}>
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !e.relatedTarget?.closest('.cookie-strip')) setFocusedKey(undefined) }}>
       <div key={key} className="shop-footer-grid">
         <StoreLink to="/" className="shop-stamp">
           <img src="/g1/rider.webp" width="320" height="400" loading="lazy" alt={i18n.t('Al Bahar Perfumes')} />

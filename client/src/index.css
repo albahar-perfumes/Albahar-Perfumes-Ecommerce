@@ -291,17 +291,22 @@ html:has(.storefront .store-float, .cookie-strip) { scroll-padding-bottom: calc(
 }
 
 .cookie-strip {
+  font-family: var(--g1-body);
+  font-weight: 500;
+  font-size-adjust: none;
   background: var(--g1-ink);
   color: var(--g1-pale);
   border-top: 1px solid var(--g1-hairline);
   overflow-wrap: anywhere;
 }
 .cookie-strip a { color: var(--g1-light); }
+.cookie-strip:focus-visible { outline: 2px solid var(--g1-gold); outline-offset: 2px; }
 .cookie-strip :focus-visible { outline: 2px solid white; outline-offset: -3px; }
 
-/* Compare against the actual text size, including a shopper's enlarged font. */
-.store-footer { container-type: inline-size; }
-@container (width >= calc(30rem + 256px)) {
+/* Compare against the actual text size, including a shopper's enlarged font. The strip goes sideways once the
+   page inside its 5vw margins has room for it. */
+.cookie-dock { container-type: inline-size; }
+@container (width >= calc(30rem + 256px + 10vw)) {
   .cookie-strip { flex-direction: row; }
   .cookie-strip > div { width: 14rem; border-top: none; border-inline-start: 1px solid #ffffff4d; }
 }
