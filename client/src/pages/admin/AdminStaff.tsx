@@ -8,7 +8,6 @@ import { Seo } from '../../components/Seo'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLingui } from '@lingui/react'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
-import { useFailedSaveFocus } from '../../hooks/useInlineEditor'
 import { HttpError } from '../../lib/api/core'
 import { createStaff, getStaff, updateStaff, type StaffChanges, type StaffMember } from '../../lib/api/staff'
 import { can, type Permission } from '../../lib/types'
@@ -51,7 +50,8 @@ export default function AdminStaff() {
   }
   const [passwordFailure, setPasswordFailure] = useState<keyof typeof passwordFailures | null>(null)
   const [passwordChanged, setPasswordChanged] = useState(false)
-  const currentPassword = useFailedSaveFocus(!!passwordFailure && !saving)
+  const passwordForm = useRef<HTMLFormElement>(null)
+  const passwordResult = useRef<HTMLParagraphElement>(null)
   const title = i18n.t('Staff')
   const add = i18n.t('Add staff member')
   const edit = i18n.t('Edit')
@@ -61,9 +61,9 @@ export default function AdminStaff() {
   const readOnlyAccess = person && !canManageAccess(person)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  // On a phone the admin links fill the first screen, so scroll to the heading and the message under it.
-  function reveal() {
-    heading.current?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  // On a phone the admin links fill the first screen.
+  function reveal(element: HTMLElement | null = heading.current) {
+    element?.scrollIntoView({ block: 'center', behavior: 'instant' })
   }
 
   function show(next: typeof editor, changed = false) {
@@ -73,8 +73,9 @@ export default function AdminStaff() {
       setPasswordChanged(changed)
       setEditor(next)
     })
-    heading.current?.focus({ preventScroll: true })
-    reveal()
+    const target = changed ? passwordResult.current : heading.current
+    target?.focus({ preventScroll: true })
+    reveal(target)
   }
 
   async function submit(write: () => Promise<unknown>) {
@@ -116,14 +117,26 @@ export default function AdminStaff() {
     await submit(() => updateStaff(person.id, changes))
   }
 
+  const failedField = passwordFailure === 'mismatch' ? 'repeated' : passwordFailure === 'same' || passwordFailure === 'long' ? 'password' : 'current'
+  const passwordError = (field: typeof failedField) => passwordFailure && field === failedField &&
+    <p role="alert" className="mt-2 text-destructive">{passwordFailures[passwordFailure]}</p>
+
+  function failPassword(next: keyof typeof passwordFailures) {
+    // The fields must be enabled again before one can take the focus.
+    flushSync(() => { setSaving(false); setPasswordFailure(next) })
+    const alert = passwordForm.current?.querySelector<HTMLElement>('[role=alert]')
+    alert?.parentElement?.querySelector('input')?.focus({ preventScroll: true })
+    if (alert) reveal(alert)
+  }
+
   async function savePassword(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
     const form = new FormData(event.currentTarget)
     const [current, password, repeated] = ['current', 'password', 'repeated'].map(name => String(form.get(name)))
-    if (password !== repeated) return setPasswordFailure('mismatch')
-    if (password === current) return setPasswordFailure('same')
-    if (new TextEncoder().encode(password).length > 72) return setPasswordFailure('long')
+    if (password !== repeated) return failPassword('mismatch')
+    if (password === current) return failPassword('same')
+    if (new TextEncoder().encode(password).length > 72) return failPassword('long')
     setSaving(true)
     setPasswordFailure(null)
     try {
@@ -131,7 +144,7 @@ export default function AdminStaff() {
       show(null, true)
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 0
-      setPasswordFailure(status === 400 ? 'wrong' : status === 429 ? 'locked' : status >= 400 && status < 500 ? 'refused' : 'unknown')
+      failPassword(status === 400 ? 'wrong' : status === 429 ? 'locked' : status >= 400 && status < 500 ? 'refused' : 'unknown')
     } finally { setSaving(false) }
   }
 
@@ -150,17 +163,16 @@ export default function AdminStaff() {
           <Button disabled={saving} onClick={() => show('new')}>{add}</Button>
         </div>}
       </div>
-      <p role="status" className={passwordChanged ? 'mb-4' : ''}>{passwordChanged && i18n.t('Password changed. You are now signed out on all other devices.')}</p>
+      <p ref={passwordResult} role="status" tabIndex={-1} className={passwordChanged ? 'mb-4' : ''}>{passwordChanged && i18n.t('Password changed. You are now signed out on all other devices.')}</p>
       {!!failure && <p role="alert" className="text-destructive mb-4">{message}</p>}
-      {editor === 'password' ? <form onSubmit={savePassword} className="max-w-sm">
+      {editor === 'password' ? <form ref={passwordForm} onSubmit={savePassword} className="max-w-sm">
         {/* Password managers need the account name to update the right entry. */}
         <input type="email" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
         <fieldset disabled={saving} className="min-w-0 space-y-4 [&_input]:mt-1">
           <p className="text-sm text-ink-muted">{i18n.t('Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you.')}</p>
-          <label className="block">{i18n.t('Current password')}<Input ref={currentPassword} name="current" dir="ltr" type="password" autoComplete="current-password" required maxLength={128} /></label>
-          <label className="block">{i18n.t('New Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>
-          <label className="block">{i18n.t('Confirm new password')}<Input name="repeated" dir="ltr" type="password" autoComplete="new-password" required maxLength={128} /></label>
-          {passwordFailure && <p role="alert" className="text-destructive">{passwordFailures[passwordFailure]}</p>}
+          <div><label>{i18n.t('Current password')}<Input name="current" dir="ltr" type="password" autoComplete="current-password" required maxLength={128} /></label>{passwordError('current')}</div>
+          <div><label>{i18n.t('New Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>{passwordError('password')}</div>
+          <div><label>{i18n.t('Confirm new password')}<Input name="repeated" dir="ltr" type="password" autoComplete="new-password" required maxLength={128} /></label>{passwordError('repeated')}</div>
           <div className="flex flex-wrap gap-x-5 gap-y-2 [&_button]:min-h-11">
             <Button type="submit" disabled={saving}>{i18n.t('Change password')}</Button>
             <Button type="button" variant="ghost" onClick={() => show(null)}>{i18n.t('Cancel')}</Button>

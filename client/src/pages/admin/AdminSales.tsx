@@ -42,8 +42,14 @@ export default function AdminSales() {
   const conflicts = data?.sales.filter(s => s.active && start && end && s.starts_at < utcTime(end)! && (!s.ends_at || s.ends_at > utcTime(start)!) &&
     data.targets.some(t => t.sale_id === s.id && selected.some(p => p.product_id === t.product_id && (!fixed || !t.variant_id || p.variant_id === t.variant_id)))) ?? []
   const saleName = (name: string) => name === 'Migrated sale' ? i18n.t('Migrated sale') : name
-  // Each product in a migrated sale keeps its own discount.
-  const varies = (sale: Sale) => new Set(data?.targets.filter(t => t.sale_id === sale.id).map(t => t.migrated_value)).size > 1
+  function discount({ id, type, value }: Sale) {
+    if (type === 'percentage') return `${value}%`
+    // Each product in a migrated sale keeps its own discount. Compare fils, because the saved amounts are not exact.
+    const migrated = new Set(data?.targets.flatMap(t => t.sale_id === id && t.migrated_value !== null ? Math.round(t.migrated_value * 1000) : []))
+    if (migrated.size > 1) return i18n.t('Varies by product')
+    const [only = value * 1000] = migrated
+    return formatKWD(only / 1000)
+  }
   const warning = (names: string[]) => names.length > 0 && <p role="status" className="text-primary-text bg-surface-raised p-3 rounded-sm">
     {i18n.t('Overlapping sales: {sales}. The lowest price wins.', { sales: names.map(saleName).join(', ') })}</p>
 
@@ -104,7 +110,7 @@ export default function AdminSales() {
     <PricingState loading={loading} error={error} empty={!data?.sales.length}>
       {data?.sales.map(s => <div key={s.id} className="py-4 border-b border-border space-y-2">
         <div className="flex flex-wrap items-center gap-4">
-          <bdi className="font-semibold">{saleName(s.name)}</bdi><bdi>{varies(s) ? i18n.t('Varies by product') : s.type === 'fixed' ? formatKWD(s.value) : `${s.value}%`}</bdi>
+          <bdi className="font-semibold">{saleName(s.name)}</bdi><bdi>{discount(s)}</bdi>
           <span className="ltr:ml-auto rtl:mr-auto">{statuses[s.status]}</span>
           {s.status !== 'ended' && <Button variant="ghost" className="min-h-11" disabled={saving || open} onClick={() => save({ active: !s.active },s.id)}>{s.active ? i18n.t('Pause') : i18n.t('Resume')}</Button>}
         </div>
