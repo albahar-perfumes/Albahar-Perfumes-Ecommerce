@@ -142,6 +142,15 @@ it('serves the published action and current public offer before the client loads
   app.db.prepare('UPDATE product_variants SET stock = 5 WHERE id=1').run()
 })
 
+it('writes the size and price of the hero product as the app does', async () => {
+  app.db.prepare("UPDATE products SET volume = '1000ml' WHERE id = 2").run()
+  const { revision } = await editor()
+  await data(request(author.token, '/publish', change(revision, { ...campaign, destination: { type: 'product', id: 2 } })))
+  const render = (lang: 'ar' | 'en') => homepageWithPoster('<div id="root"></div>', lang)
+  assert.ok(render('en').includes('<bdi>1,000 ml</bdi> <bdi>1500.000 KWD</bdi>'))
+  assert.ok(render('ar').includes('<bdi>١٬٠٠٠ مل</bdi> <bdi>١٬٥٠٠٫٠٠٠ د.ك</bdi>'))
+})
+
 it('expires a staff preview after fifteen minutes or the next save', async () => {
   const { revision } = await editor()
   const saved = await data<HomepageEditor>(request(author.token, '/draft', change(revision, campaign)))

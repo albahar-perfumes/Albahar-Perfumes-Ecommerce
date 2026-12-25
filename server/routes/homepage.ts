@@ -164,10 +164,10 @@ function heroCopy({ text: words, desk, destination }: HomeHero, target: HeroTarg
   const scent = words === undefined && !desk.poster && destination.type === 'house' && target ? translate(lang, 'Warm saffron and white musk') : words?.[lang]
   const { product } = target ?? {}
   if (!product) return paragraphs(scent)
-  const number = (value: number, digits = 0) => value.toLocaleString(lang === 'ar' ? 'ar-KW-u-nu-arab' : 'en', { minimumFractionDigits: digits, useGrouping: lang === 'ar' })
-  const money = (value: number) => `<bdi>${number(value, 3)} ${translate(lang, 'KWD')}</bdi>`
+  const numbers = lang === 'ar' ? 'ar-KW-u-nu-arab' : 'en'
+  const money = (value: number) => `<bdi>${value.toLocaleString(numbers, { minimumFractionDigits: 3, useGrouping: lang === 'ar' })} ${translate(lang, 'KWD')}</bdi>`
   const volume = product.volume === 'set' ? '' : product.volume ?? ''
-  const amount = volume.match(/^((?:\d+\s*[×x]\s*)?\d+(?:\.\d+)?)\s*ml$/i)?.[1].split(/\s*[×x]\s*/i).map(value => number(Number(value))).join(' × ')
+  const amount = volume.match(/^((?:\d+\s*[×x]\s*)?\d+(?:\.\d+)?)\s*ml$/i)?.[1].split(/\s*[×x]\s*/i).map(value => Number(value).toLocaleString(numbers)).join(' × ')
   const size = amount ? `${amount} ${translate(lang, 'ml')}` : volume
   return `${paragraphs(scent)}<p>${size && `<bdi>${text(size)}</bdi> `}${product.list_price != null && product.list_price > product.price ? `<del>${money(product.list_price)}</del> ` : ''}${money(product.price)}</p>`
 }
