@@ -16,8 +16,10 @@ import { OrderActions } from './OrderActions'
 export interface OrderResult {
   text: string
   failed?: boolean
-  // Whether the result still agrees with the order as last read, or with its absence from the list.
-  holds: (order?: AdminOrder) => boolean
+  // Whether a newer read of the order still supports this result.
+  agrees: (order: AdminOrder) => boolean
+  // Set by the first read after the result.
+  read?: boolean
 }
 
 interface OrderCardProps {
@@ -27,7 +29,7 @@ interface OrderCardProps {
   actions: {
     refresh: () => void
     reload: (message?: string) => void
-    done: (message: string) => void
+    done: (message: string, payment: AdminOrder['payment_status']) => void
     onRefreshCourier: () => void
     onAdvance: (id: number, status: string) => void
     onCancel: (id: number) => void
@@ -66,10 +68,11 @@ export function OrderCard({
   const next = nextOrderStatus(status)
   const canCheck = pack && !closed && ['confirmed', 'packed', 'dispatched'].includes(status)
   const resultText = useRef<HTMLParagraphElement>(null)
+  const message = result?.text
   useEffect(() => {
     // A delivered order loses its check button, and keyboard focus with it.
-    if (result && !canCheck && document.activeElement === document.body) resultText.current?.focus()
-  }, [result, canCheck])
+    if (message && !canCheck && document.activeElement === document.body) resultText.current?.focus()
+  }, [message, canCheck])
   const address = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address
   return (
     <article className="border-t border-border py-6 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">

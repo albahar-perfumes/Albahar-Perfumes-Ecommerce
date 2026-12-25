@@ -16,7 +16,7 @@ type Props = {
   pack: boolean
   payments: boolean
   reload: (message?: string) => void
-  done: (message: string) => void
+  done: (message: string, payment: AdminOrder['payment_status']) => void
   branchName: (key: string) => string
 }
 const select = 'block w-full min-h-12 mt-1 p-2 rounded-sm border border-border bg-surface-raised'
@@ -67,13 +67,15 @@ export function OrderActions({ order, locale, pack, payments, reload, done, bran
       await write
       if (request.action === 'cash-payment') {
         done(request.payment_status === 'paid' ? i18n.t('Payment status for order {id} is now Paid.', { id: order.id })
-          : i18n.t('Payment status for order {id} is now Pending.', { id: order.id }))
+          : i18n.t('Payment status for order {id} is now Pending.', { id: order.id }), request.payment_status)
         setBusy(false)
-        // The order stays on screen, so close the form and keep keyboard focus beside it.
+        // The order stays on screen, so close the form. Keep keyboard focus beside it unless staff moved on.
         if (correction.current) {
+          const focused = document.activeElement
+          const here = focused === document.body || correction.current.contains(focused)
           correction.current.open = false
           correction.current.querySelector('form')?.reset()
-          correction.current.querySelector('summary')?.focus()
+          if (here) correction.current.querySelector('summary')?.focus()
         }
       } else reload()
     } catch (e) {

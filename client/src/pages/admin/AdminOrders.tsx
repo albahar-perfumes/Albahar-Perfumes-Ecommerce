@@ -51,18 +51,34 @@ export function AdminOrders() {
   const canView = can(user, 'view_orders')
   const canCreate = can(user, 'create_manual_orders')
   const [filters, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
+  const [results, setResults] = useState<Record<number, OrderResult | undefined>>({})
+  const setResult = (id: number, result?: OrderResult) => setResults(previous => ({ ...previous, [id]: result }))
+  // Each read drops the results it contradicts. A filter can remove the order that just changed, so
+  // the first read after a success also keeps the result of an order that is no longer listed.
+  function checkResults(list: AdminOrder[]) {
+    setResults(previous => Object.fromEntries(Object.entries(previous).flatMap(([id, result]) => {
+      const now = list.find(o => o.id === Number(id))
+      const keep = result && (now ? result.agrees(now) : !result.read && !result.failed)
+      return keep ? [[id, { ...result, read: true }]] : []
+    })))
+  }
   const { data: orders, loading, error, reload: load, refresh, refreshFailed, pagination } = useAdminPage(
-    (page, signal) => canView ? getAdminOrders(page, signal, filters) : Promise.resolve({ data: [], total: 0 }),
+    async (page, signal) => {
+      if (!canView) return { data: [], total: 0 }
+      const response = await getAdminOrders(page, signal, filters)
+      // An empty later page is followed by a read of the last page that has orders.
+      if (!signal.aborted && (page === 1 || response.data.length)) checkResults(response.data)
+      return response
+    },
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
   const [selected, setSelected] = useState<number[]>([])
   const [settling, setSettling] = useState(false)
   const [notice, setNotice] = useState('')
-  const [results, setResults] = useState<Record<number, OrderResult | undefined>>({})
-  const setResult = (id: number, result?: OrderResult) => setResults(previous => ({ ...previous, [id]: result }))
-  // A filter can remove the order that just changed, and its own result with it.
+  const latestOrders = useRef(orders)
+  useEffect(() => { latestOrders.current = orders }, [orders])
   const removedResults = Object.entries(results).flatMap(([id, result]) =>
-    result?.holds() && !orders.some(o => o.id === Number(id)) ? [result.text] : []).join(' ')
+    result?.read && !orders.some(o => o.id === Number(id)) ? [result.text] : []).join(' ')
   const removedResult = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (removedResults && document.activeElement === document.body) removedResult.current?.focus()
@@ -320,21 +336,23 @@ export function AdminOrders() {
 
   async function refreshCourier(order: AdminOrder) {
     const { id } = order
-    const shows = (status?: string) => (now: AdminOrder) => now === order ||
-      (now.booking_reference === order.booking_reference && now.delivery_status === status)
+    const shows = (...statuses: (string | undefined)[]) => (now: AdminOrder) =>
+      now.booking_reference === order.booking_reference && statuses.includes(now.delivery_status)
     startCourier(id)
     setResult(id)
     setDispatchError(p => ({ ...p, [id]: '' }))
     try {
       const { changed, delivery_status } = await refreshDelivery(id)
-      setResult(id, { holds: now => !now || shows(delivery_status)(now),
+      // The list can move on while Armada answers. Then this answer is the older of the two.
+      const now = latestOrders.current.find(o => o.id === id)
+      if (now && shows(order.delivery_status, delivery_status)(now)) setResult(id, { agrees: shows(delivery_status),
         text: changed ? i18n.t('Order {id}: Armada now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
           : i18n.t('Order {id}: Armada shows no change in delivery status.', { id }) })
     } catch (e) {
       setResult(id, e instanceof HttpError && e.message === 'ARMADA_UNCONFIRMED'
-        ? { failed: true, holds: now => !!now && shows(order.delivery_status)(now),
+        ? { failed: true, agrees: shows(order.delivery_status),
           text: i18n.t('Could not confirm the delivery status with Armada. Nothing changed on this order. Try again.') }
-        : { failed: true, holds: () => true, text: i18n.t('Refresh the order and check its history before trying again.') })
+        : { failed: true, agrees: () => true, text: i18n.t('Refresh the order and check its history before trying again.') })
     }
     endCourier(id)
     refresh()
@@ -521,9 +539,9 @@ export function AdminOrders() {
                 setDispatchError(previous => ({ ...previous, [order.id]: message }))
                 load()
               },
-              done: text => {
+              done: (text, payment) => {
                 setDispatchError(previous => ({ ...previous, [order.id]: '' }))
-                setResult(order.id, { text, holds: now => !now || now === order || now.payment_status !== order.payment_status })
+                setResult(order.id, { text, agrees: now => now.payment_status === payment })
                 refresh()
               },
               onRefreshCourier: () => refreshCourier(order),
@@ -542,7 +560,7 @@ export function AdminOrders() {
             courierBusy={dispatching.includes(order.id)}
             cancellingOrderId={cancellingOrderId}
             dispatchError={dispatchError}
-            result={results[order.id]?.holds(order) ? results[order.id] : undefined}
+            result={results[order.id]}
           />
         ))}
 
