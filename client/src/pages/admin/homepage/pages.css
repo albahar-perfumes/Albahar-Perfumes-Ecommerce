@@ -13,7 +13,7 @@
 .cp-state::before { content: ''; flex: none; width: 9px; height: 9px; border: 2px solid var(--he-muted); border-radius: 50%; }
 .cp-state[data-live=true] { color: #24583a; }
 .cp-state[data-live=true]::before { border-color: currentColor; background: currentColor; }
-.cp-record { min-width: 0; }
+.cp-record, .cp-record fieldset { min-width: 0; }
 .he-editor .cp-back { display: none; gap: 8px; margin-bottom: 8px; }
 .he-editor .cp-title { font: 600 29px/1.3 var(--g1-display); }
 .he-editor .cp-title:dir(rtl) { font: 600 33px/1.3 var(--g1-naskh); }

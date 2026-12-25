@@ -13,10 +13,13 @@ import './homepage/editor.css'
 import './homepage/sections.css'
 import './homepage/pages.css'
 
-/** A message about the page that was open when its action started. */
-type Notice = { view: string; about?: string; text: string; failed?: boolean; stale?: boolean }
-/** Unsaved search text, the saved text it started from, and any text sent to the server without a clear answer. */
-type Draft = { search: PageSearch; base: PageSearch; sent?: PageSearch }
+/** A message about the page that was open when its action started. It is translated when shown, so it follows the language. */
+type Notice = { view: string; about?: Pick<PageSummary, 'kind' | 'search'>; text: () => string; failed?: boolean; stale?: boolean }
+/**
+ * Unsaved search text and the saved text it started from. `sent` is a save the server has not confirmed yet.
+ * `base` is null if someone else may have changed the page while that save was unclear.
+ */
+type Draft = { search: PageSearch; base: PageSearch | null; sent?: { search: PageSearch; revision: number } }
 const emptySearch: PageSearch = { title: { ar: '', en: '' }, description: { ar: '', en: '' } }
 const slugFormat = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const same = (a: PageSearch, b: PageSearch) => JSON.stringify(a) === JSON.stringify(b)
@@ -26,10 +29,19 @@ const savedSearch = (page: PageSummary) => page.search ?? emptySearch
 /** Compares unsaved text with what the server has now. */
 function draftState(page: PageSummary, draft?: Draft) {
   const saved = savedSearch(page)
-  if (!draft || (!draft.sent && same(draft.search, draft.base))) return { search: saved, dirty: false, conflict: false }
+  if (!draft) return { search: saved, dirty: false, conflict: false }
   const { search, base, sent } = draft
+  // Until the server answers, even a return to the earlier text is an edit.
+  if (sent) return { search, dirty: true, conflict: false }
+  if (base && same(search, base)) return { search: saved, dirty: false, conflict: false }
   const dirty = !same(search, saved)
-  return { search, dirty, conflict: dirty && !same(saved, base) && !(sent && same(saved, sent)) }
+  return { search, dirty, conflict: dirty && !(base && same(saved, base)) }
+}
+/** Works out from the server's current page what happened to an unconfirmed save. */
+function settle(page: PageSummary, { search, base, sent }: Draft): Draft {
+  if (!sent) return { search, base }
+  if (same(savedSearch(page), sent.search)) return { search, base: sent.search }
+  return { search, base: page.revision === sent.revision ? base : null }
 }
 function focusField(name: string) { document.getElementsByName(name)[0]?.focus() }
 
@@ -41,43 +53,51 @@ function usePages() {
   // Holds the view that started the running change.
   const [busy, setBusy] = useState<string>()
   const [notice, say] = useState<Notice>()
+  // Keep unsaved text when staff look at another page.
+  const [drafts, setDrafts] = useState(new Map<string, Draft>())
+
+  function receive(list: PageSummary[]) {
+    setSaved(list)
+    setDrafts(drafts => new Map([...drafts].map(([slug, draft]) => {
+      const page = list.find(p => p.slug === slug)
+      return [slug, page ? settle(page, draft) : draft]
+    })))
+  }
 
   // A lost response does not mean the change failed, so show what the server has.
   async function readBack() {
-    try { setSaved(await getPages()); return true }
+    try { receive(await getPages()); return true }
     catch { return false }
   }
-  function warnStale(view: string) { say({ view, failed: true, stale: true, text: i18n.t('This list may be out of date. Reload it before editing.') }) }
+  function warnStale(view: string) { say({ view, failed: true, stale: true, text: () => i18n.t('This list may be out of date. Reload it before editing.') }) }
 
-  async function run({ view, about }: Pick<Notice, 'view' | 'about'>, write: () => Promise<PageSummary>, invalid: string, done?: string) {
+  async function run({ view, about }: Pick<Notice, 'view' | 'about'>, write: () => Promise<PageSummary>, invalid: () => string, done?: () => string) {
     if (busy !== undefined) return
     setBusy(view); say(undefined)
     try {
       const page = await write()
-      setSaved(current => {
-        const list = current ?? data ?? []
-        // The server lists the homepage first, then the newest pages.
-        return list.some(p => p.slug === page.slug) ? list.map(p => p.slug === page.slug ? page : p) : [...list.slice(0, 1), page, ...list.slice(1)]
-      })
+      const list = saved ?? data ?? []
+      // The server lists the homepage first, then the newest pages.
+      receive(list.some(p => p.slug === page.slug) ? list.map(p => p.slug === page.slug ? page : p) : [...list.slice(0, 1), page, ...list.slice(1)])
       if (done) say({ view, about, text: done })
       return page
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 0
-      if (status === 401 || status === 403) say({ view, about, failed: true, text: i18n.t('You do not have access to this page. Ask the owner for permission.') })
+      if (status === 401 || status === 403) say({ view, about, failed: true, text: () => i18n.t('You do not have access to this page. Ask the owner for permission.') })
       else if (!await readBack()) warnStale(view)
-      else say({ view, about, failed: true, text: status === 422 ? invalid
-        : status === 409 ? i18n.t('The page list has changed. Review it before trying again.')
+      else say({ view, about, failed: true, text: status === 422 ? invalid : () => status === 409
+        ? i18n.t('The page list has changed. Review it before trying again.')
         : i18n.t('Could not confirm the change. Check the list before trying again.') })
     } finally { setBusy(undefined) }
   }
   async function refresh(view: string) {
     if (busy !== undefined) return
     setBusy(view)
-    if (await readBack()) say({ view, text: i18n.t('The list is up to date.') })
+    if (await readBack()) say({ view, text: () => i18n.t('The list is up to date.') })
     else warnStale(view)
     setBusy(undefined)
   }
-  return { pages: saved ?? data, loading, error, reload, busy, notice, say, run, refresh }
+  return { pages: saved ?? data, loading, error, reload, busy, notice, say, run, refresh, drafts, setDrafts }
 }
 
 export default function AdminPages() {
@@ -85,9 +105,7 @@ export default function AdminPages() {
   const { locale } = useLocale()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const { pages, loading, error, reload, busy, notice, say, run, refresh } = usePages()
-  // Keep unsaved text when staff look at another page.
-  const [drafts, setDrafts] = useState(new Map<string, Draft>())
+  const { pages, loading, error, reload, busy, notice, say, run, refresh, drafts, setDrafts } = usePages()
   const [created, setCreated] = useState({ slug: '', search: emptySearch })
   const heading = useRef<HTMLHeadingElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -97,7 +115,7 @@ export default function AdminPages() {
   // Phones show either the list or one page. Wider screens show both.
   const open = creating || !!selected
   const shown = selected ?? pages?.[0]
-  const name = (page: PageSummary) => page.kind === 'home' ? i18n.t('Homepage') : page.search?.title[locale]
+  const name = (page: Pick<PageSummary, 'kind' | 'search'>) => page.kind === 'home' ? i18n.t('Homepage') : page.search?.title[locale]
   const dirty = !!pages?.some(page => draftState(page, drafts.get(page.slug)).dirty) || !!created.slug || !same(created.search, emptySearch)
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname)
 
@@ -144,22 +162,24 @@ export default function AdminPages() {
     })
   }
   async function saveSearch(page: PageSummary) {
-    const { search, dirty, conflict } = draftState(page, drafts.get(page.slug))
-    if (conflict) return
-    if (!dirty) return say({ view, text: i18n.t('No unsaved changes') })
-    change(page.slug, draft => draft && { ...draft, sent: search })
-    const saved = await run({ view, about: name(page) }, () => savePageSearch(page, search), i18n.t('Check the search title in both languages and any descriptions you entered.'), i18n.t('Search text saved.'))
-    // Keep anything typed while the save was running, even a return to the earlier text.
-    if (saved) change(page.slug, draft => draft && { search: draft.search, base: search })
+    const draft = drafts.get(page.slug), { search, dirty, conflict } = draftState(page, draft)
+    if (busy !== undefined || conflict) return
+    if (!dirty) return say({ view, text: () => i18n.t('No unsaved changes') })
+    change(page.slug, current => current && { ...current, sent: { search, revision: page.revision } })
+    await run({ view, about: page }, () => savePageSearch(page, search).catch((error: unknown) => {
+      // The server refused this save, so only an earlier one can still be unclear.
+      if (error instanceof HttpError && error.status < 500) change(page.slug, current => current && { ...current, sent: draft?.sent })
+      throw error
+    }), () => i18n.t('Check the search title in both languages and any descriptions you entered.'), () => i18n.t('Search text saved.'))
   }
   async function create() {
-    const { slug, search } = created
-    const page = await run({ view: 'create', about: search.title[locale] }, () => createPage(slug, search), i18n.t('Check the page link and both search titles.'))
+    const { slug, search } = created, about = { kind: 'campaign', search } as const
+    const page = await run({ view: 'create', about }, () => createPage(slug, search), () => i18n.t('Check the page link and both search titles.'))
     // The fields were disabled, so the one in use lost its focus.
     if (!page) return void requestAnimationFrame(() => { if (document.activeElement === document.body) focusField('slug') })
     setCreated({ slug: '', search: emptySearch })
     const here = current.current === 'create'
-    say({ view: `page-${slug}`, about: here ? undefined : search.title[locale], text: i18n.t('Page created. Select Edit sections to add content before publishing.') })
+    say({ view: `page-${slug}`, about, text: () => i18n.t('Page created. Select Edit sections to add content before publishing.') })
     if (here) void navigate(`?page=${slug}`, { replace: true })
   }
 
@@ -191,19 +211,19 @@ export default function AdminPages() {
               {creating ? <CreateForm heading={heading} value={created} change={setCreated} pages={pages} busy={busy !== undefined} sending={busy === 'create'}
                 submit={create} cancel={() => { setCreated({ slug: '', search: emptySearch }); void navigate('/admin/pages') }} />
                 : <PageRecord key={shown.slug} heading={heading} page={shown} title={name(shown)} busy={busy !== undefined}
-                  {...draftState(shown, drafts.get(shown.slug))} say={next => say({ ...next, view })}
+                  {...draftState(shown, drafts.get(shown.slug))} say={next => say({ ...next, view, about: shown })}
                   edit={search => change(shown.slug, draft => ({ ...draft, search, base: draft && draftState(shown, draft).dirty ? draft.base : savedSearch(shown) }))}
                   save={() => saveSearch(shown)} reset={() => change(shown.slug, () => undefined)}
-                  publish={() => run({ view, about: name(shown) }, async () => {
+                  publish={() => run({ view, about: shown }, async () => {
                     const { revision, draft } = await getPageEditor(shown.slug)
                     if (revision !== shown.revision || !draft) throw new HttpError(409, 'Page has changed')
                     return updatePage('publish', revision, draft, shown.slug)
-                  }, i18n.t('Could not publish this page. Select Edit sections and check each section.'), i18n.t('Page published in both languages.'))}
-                  unpublish={() => run({ view, about: name(shown) }, () => unpublishPage(shown), i18n.t('This page is already unpublished.'), i18n.t('Page unpublished. The link now shows "Page Not Found".'))} />}
+                  }, () => i18n.t('Could not publish this page. Select Edit sections and check each section.'), () => i18n.t('Page published in both languages.'))}
+                  unpublish={() => run({ view, about: shown }, () => unpublishPage(shown), () => i18n.t('This page is already unpublished.'), () => i18n.t('Page unpublished. The link now shows "Page Not Found".'))} />}
             </section>
           </div>
           <div className="cp-notice" data-failed={message?.failed} role={message?.failed ? 'alert' : 'status'}>
-            {message && <span>{message.about && message.view !== view && <><bdi>{message.about}</bdi>: </>}{message.text}</span>}
+            {message && <span>{message.about && message.view !== view && <><bdi>{name(message.about)}</bdi>: </>}{message.text()}</span>}
             {message?.stale && <button type="button" className="he-text" aria-disabled={busy !== undefined || undefined} onClick={() => refresh(view)}>{i18n.t('Retry')}</button>}
           </div>
         </div>}
@@ -266,7 +286,7 @@ function CreateForm({ heading, value: { slug, search }, change, pages, busy, sen
 
 function PageRecord({ heading, page, title, search, dirty, conflict, busy, edit, save, reset, publish, unpublish, say }: {
   heading: React.RefObject<HTMLHeadingElement | null>; page: PageSummary; title?: string; search: PageSearch; dirty: boolean; conflict: boolean; busy: boolean
-  edit: (search: PageSearch) => void; save: () => void; reset: () => void; publish: () => void; unpublish: () => Promise<unknown>; say: (notice: Omit<Notice, 'view'>) => void
+  edit: (search: PageSearch) => void; save: () => void; reset: () => void; publish: () => void; unpublish: () => Promise<unknown>; say: (notice: Pick<Notice, 'text' | 'failed'>) => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -285,8 +305,8 @@ function PageRecord({ heading, page, title, search, dirty, conflict, busy, edit,
   async function copy() {
     try {
       await navigator.clipboard.writeText(window.location.origin + publicPath(page))
-      say({ text: i18n.t('Link copied!') })
-    } catch { say({ failed: true, text: i18n.t('Could not copy the link. Select the link and copy it manually.') }) }
+      say({ text: () => i18n.t('Link copied!') })
+    } catch { say({ failed: true, text: () => i18n.t('Could not copy the link. Select the link and copy it manually.') }) }
   }
   return <>
     <div className="cp-line"><h2 id="cp-title" className="cp-title" ref={heading} tabIndex={-1}>{title}</h2><PageState live={live} /></div>

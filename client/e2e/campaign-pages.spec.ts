@@ -17,7 +17,7 @@ async function signIn(page: Page, permissions: Permission[]) {
 
 /** Keeps the pages in memory and applies each change as the server does. */
 async function pagesApi(page: Page, baseURL: string | undefined, pages: PageEditor[]) {
-  const failures = new Map<string, number>(), held = new Map<string, Promise<void>>()
+  const failures = new Map<string, number>(), held = new Map<string, Promise<void>>(), lost = new Set<string>()
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url())
     if (url.origin !== baseURL) return route.abort()
@@ -46,10 +46,13 @@ async function pagesApi(page: Page, baseURL: string | undefined, pages: PageEdit
     if (action === 'unpublish') Object.assign(next, { published: null, draft: current.published, updated: stamp, live: false, publishedBy: null })
     pages[index] = next
     await held.get(action)
+    if (lost.delete(action)) return respond(undefined, 502)
     return respond(next)
   })
   return {
     failNext: (action: string, status: number) => failures.set(action, status),
+    /** Applies the next change of this kind, but fails its answer. */
+    loseNext: (action: string) => lost.add(action),
     /** Applies the next changes at once, but answers only after the returned function runs. */
     hold(action: string) {
       let release!: () => void
@@ -165,11 +168,27 @@ test('search text started from an older version cannot replace what someone else
   const release = api.hold('search')
   await save.click()
   await english.fill('')
+  await page.getByRole('link', { name: 'Edit sections' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   release()
+  await expect(page.getByText('Search text saved.')).toBeVisible()
   await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible()
   await expect(english).toHaveValue('')
   await save.click()
   await expect(page.getByText('No unsaved changes')).toBeVisible()
+  expect(pages[1].search?.description).toEqual(theirs)
+
+  // This save reaches the server, but its answer is lost. Then someone else puts the earlier text back.
+  api.loseNext('search')
+  await english.fill('Lost answer')
+  await save.click()
+  await expect(page.getByText('Could not confirm the change.')).toBeVisible()
+  await expect(page.getByText('No unsaved changes')).toBeVisible()
+  pages[1] = { ...pages[1], revision: 20, search: { ...pages[1].search!, description: theirs } }
+  await english.fill('Lost answer, continued')
+  await save.click()
+  await expect(page.getByText('Another editor saved changes.')).toBeVisible()
+  await save.press('Enter')
   expect(pages[1].search?.description).toEqual(theirs)
 })
 
@@ -189,6 +208,9 @@ test('a late answer names its own page and does not move staff or change what th
   release()
   await expect(page.getByText('Alpha: Page unpublished.')).toBeVisible()
   await expect(title).toBeFocused()
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.getByText('حملة: أُلغي نشر الصفحة.')).toBeVisible()
+  await page.getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
 
   await page.getByRole('link', { name: 'Create campaign page' }).click()
   const link = page.getByLabel('Page link')
