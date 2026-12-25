@@ -2,7 +2,7 @@ import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { campaignPages, homepageWithPoster } from '../../routes/homepage.js'
-import { originalSections, type CampaignSnapshot, type HeroCrop, type HomeSection, type PageEditor, type PageSummary } from '../../lib/homepage.js'
+import { houseFilm, originalSections, type CampaignSnapshot, type HeroCrop, type HomeSection, type PageEditor, type PageSummary } from '../../lib/homepage.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
 
 const shell = '<html lang="ar" dir="rtl"><head><title>Store</title><meta name="description" content="Store text" /></head><body><div id="root"></div></body></html>'
@@ -59,7 +59,7 @@ it('answers a campaign link with 200 only while the page is published', async ()
   page = await data(request('/pages/ramadan-2027/unpublish', { revision: page.revision }))
   assert.deepEqual(page.draft, edited)
 
-  for (const path of ['/p/unknown', '/p/home', '/p', '/p/ramadan-2027/more']) assert.equal((await open(path)).status, 404, path)
+  for (const path of ['/p/unknown', '/p/home', '/p', '/p/ramadan-2027/more', '/p/%']) assert.equal((await open(path)).status, 404, path)
   const actions = app.db.prepare("SELECT action FROM admin_audit WHERE target_type='page' AND json_extract(details,'$.slug')='ramadan-2027' ORDER BY id").pluck().all()
   assert.deepEqual(actions, ['create_page', 'publish_page', 'unpublish_page', 'publish_page', 'unpublish_page'])
 })
@@ -88,9 +88,15 @@ it('accepts only a new, well-formed link and complete search titles', async () =
   for (const title of [{ ar: ' ', en: 'Eid' }, { ar: 'عيد', en: 'E'.repeat(61) }]) {
     assert.equal((await request('/pages', { slug: 'new', search: { ...search, title } })).status, 422)
   }
-  for (const path of ['/pages/unknown', '/pages/unknown/publish', '/pages/unknown/unpublish', '/pages/unknown/search']) {
-    const body = path.endsWith('publish') ? { revision: 0, ...!path.includes('unpublish') && { sections } } : path.endsWith('search') ? { revision: 0, search } : undefined
-    assert.equal((await request(path, body)).status, 404, path)
+  const missing: [string, object?][] = [[''], ['/publish', { revision: 0, sections }], ['/unpublish', { revision: 0 }], ['/search', { revision: 0, search }]]
+  for (const [path, body] of missing) assert.equal((await request(`/pages/unknown${path}`, body)).status, 404, path)
+})
+
+it('keeps video on the homepage', async () => {
+  const { revision } = await create('film')
+  const film = originalSections(houseFilm)
+  for (const list of [film, [{ ...film[0], hidden: true }, film[1]]]) {
+    for (const action of ['draft', 'publish']) assert.equal((await request(`/pages/film/${action}`, { revision, sections: list })).status, 422)
   }
 })
 
@@ -98,16 +104,17 @@ it('puts the search title and description of each language in the first response
   const { revision } = await publish(await create('search-text'))
   const arabic = await open('/p/search-text'), english = await open('/p/search-text?lang=en')
   assert.match(arabic.html, /<html lang="ar" dir="rtl">/)
-  assert.match(arabic.html, /<title>عروض رمضان<\/title><meta name="description" content="عود وبخور" \/>/)
+  assert.match(arabic.html, /<title data-served>عروض رمضان<\/title>[^]*name="description" content="عود وبخور"/)
   assert.match(english.html, /<html lang="en" dir="ltr">/)
-  // A blank description falls back to the store's own.
-  assert.ok(english.html.includes('<title>Ramadan "oud" &amp; &lt;more&gt;</title>'.replaceAll('"', '&quot;')) && english.html.includes('content="Store text"'))
-  assert.match(english.html, /<link rel="canonical" href="https:\/\/shop\.test\/p\/search-text" \/>/)
+  assert.ok(english.html.includes('>Ramadan &quot;oud&quot; &amp; &lt;more&gt;</title>'))
+  // The shell's description is in one language, so a blank description must not bring it back.
+  assert.ok(!/<meta[^>]*description"/.test(english.html))
+  assert.match(english.html, /rel="canonical" href="https:\/\/shop\.test\/p\/search-text"/)
   assert.deepEqual(arabic.snapshot.page?.search, search)
 
   const next = { title: { ar: 'العيد', en: 'Eid' }, description: { ar: 'هدايا', en: 'Gifts' } }
   await data(request('/pages/search-text/search', { revision, search: next }))
-  assert.match((await open('/p/search-text?lang=en')).html, /<title>Eid<\/title><meta name="description" content="Gifts" \/>/)
+  assert.match((await open('/p/search-text?lang=en')).html, /<title data-served>Eid<\/title>[^]*name="description" content="Gifts"/)
   assert.equal((await request('/pages/search-text/search', { revision, search })).status, 409)
 })
 

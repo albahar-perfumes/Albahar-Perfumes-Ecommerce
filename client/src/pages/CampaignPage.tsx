@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import type { CampaignSnapshot } from '../../../server/lib/homepage'
@@ -36,6 +36,9 @@ function Campaign({ slug }: { slug: string }) {
     return () => ac.abort()
   }, [slug, page, failed])
 
+  // The first response carries this page's search tags. Seo has added its own by now, and they follow the language and the route.
+  useLayoutEffect(() => document.querySelectorAll('[data-served]').forEach(tag => tag.remove()), [])
+
   if (page === null) return <NotFoundPage />
   if (!page) return <div className="min-h-[100dvh]" aria-busy={!failed}>
     {failed && <p role="alert" className="px-4 py-24 text-center">{i18n.t('Failed to load data')}{' '}
@@ -44,12 +47,16 @@ function Campaign({ slug }: { slug: string }) {
   const { sections, target, search } = page
   const title = search.title[locale]
   const site = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
+  const url = `${site}/p/${slug}`
   return <>
     <Seo title={title} exact description={search.description[locale].trim() || undefined} image={site + pageImage(sections)} />
+    <link rel="alternate" hrefLang="en" href={`${url}?lang=en`} />
+    <link rel="alternate" hrefLang="ar" href={`${url}?lang=ar`} />
+    <link rel="alternate" hrefLang="x-default" href={url} />
     {sections.length ? <div className="home-page">
       {!sections.some(section => section.type === 'hero') && <h1 className="sr-only">{title}</h1>}
       {sections.map((section, index) => <HomeSectionView key={index} section={section} locale={locale} initialTarget={index === 0 ? target : undefined} />)}
-    </div> : <div className="mx-auto max-w-md px-4 py-24 text-center">
+    </div> : <div className="mx-auto max-w-md px-4 py-24 text-center wrap-anywhere">
       {/* A row can empty after publication, for example when a Sale ends. */}
       <h1 className="mb-6 font-display text-2xl font-semibold">{title}</h1>
       <Link to="/products" className="inline-flex min-h-11 items-center underline underline-offset-4">{i18n.t('Browse products')}</Link>

@@ -159,6 +159,8 @@ function text(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
+function attribute(value: string) { return text(value).replaceAll('"', '&quot;') }
+
 function embed(id: string, data: object) {
   const json = JSON.stringify(data).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
   return `<script id="${id}" type="application/json">${json}</script>`
@@ -173,7 +175,7 @@ function posters({ desk, mobile }: HomeHero) {
 type Lang = 'ar' | 'en'
 // Fills the title and description tags already in the HTML. A blank description keeps the store's own.
 function withSearch(html: string, { title, description }: PageSearch, lang: Lang) {
-  const fill = (words: string) => (_: string, tag: string) => tag + text(words).replaceAll('"', '&quot;')
+  const fill = (words: string) => (_: string, tag: string) => tag + attribute(words)
   return html.replace(/(<title>|<meta property="og:title" content=")[^"<]*/g, fill(title[lang]))
     .replace(/(<meta (?:name="|property="og:)description" content=")([^"]*)/g, (match, tag: string) => description[lang].trim() ? fill(description[lang])(match, tag) : match)
 }
@@ -227,8 +229,9 @@ function campaign(slug: string) {
 
 /** Answers every link under /p with a campaign page, or with a real 404 that the client shows as "Page Not Found". */
 export function campaignPages(shell: () => string, site: string) {
-  return Router().get('/{*path}', (req, res) => {
-    const slug = req.params.path?.join('/') ?? ''
+  // A pattern without parameters, because Express answers a malformed one such as /p/% with an error.
+  return Router().get(/.*/, (req, res) => {
+    const slug = req.path.slice(1)
     const lang = req.query.lang === 'en' ? 'en' : 'ar'
     const page = campaign(slug)
     const html = shell().replace('<div id="root"></div>', () => `<div id="root">${embed('published-page', { slug, page })}</div>`)
@@ -237,18 +240,17 @@ export function campaignPages(shell: () => string, site: string) {
     if (!page) return void res.status(404).send(html)
     const url = `${site}/p/${slug}`
     const [first] = page.sections
-    const tags = `<meta property="og:title" content="" />
-    ${page.search.description[lang].trim() && '<meta property="og:description" content="" />'}
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="${url}" />
-    <meta property="og:image" content="${site}${pageImage(page.sections)}" />
-    <link rel="canonical" href="${url}" />
-    <link rel="alternate" hreflang="en" href="${url}?lang=en" />
-    <link rel="alternate" hreflang="ar" href="${url}?lang=ar" />
-    <link rel="alternate" hreflang="x-default" href="${url}" />
-    ${first?.type === 'hero' ? posters(first.content).preloads : ''}
-  </head>`
-    res.send(withSearch(html.replace('</head>', () => tags), page.search, lang))
+    const title = attribute(page.search.title[lang]), description = attribute(page.search.description[lang].trim())
+    // The client removes the data-served tags once it has added its own.
+    const tags = [
+      `<title data-served>${title}</title>`, `<meta data-served property="og:title" content="${title}" />`,
+      ...description ? [`<meta data-served name="description" content="${description}" />`, `<meta data-served property="og:description" content="${description}" />`] : [],
+      '<meta data-served property="og:type" content="website" />', `<meta data-served property="og:url" content="${url}" />`,
+      `<meta data-served property="og:image" content="${site}${pageImage(page.sections)}" />`, `<link data-served rel="canonical" href="${url}" />`,
+      ...[['en', '?lang=en'], ['ar', '?lang=ar'], ['x-default', '']].map(([language, query]) => `<link data-served rel="alternate" hreflang="${language}" href="${url}${query}" />`),
+      ...first?.type === 'hero' ? [posters(first.content).preloads] : [],
+    ]
+    res.send(html.replace(/<title>[^<]*<\/title>|<meta name="description"[^>]*>/g, '').replace('</head>', () => `${tags.join('\n    ')}\n  </head>`))
   })
 }
 
@@ -262,16 +264,17 @@ function stamp(id: number | null, at: string | null) {
   const names = getDb().prepare('SELECT name_ar, name_en FROM users WHERE id=?').get(id) as { name_ar: string; name_en: string }
   return { ...names, id, at }
 }
-function summary(page: Page): PageSummary {
+function summary(page: Page, published = publishedSections(page)): PageSummary {
   return {
-    slug: page.slug, kind: page.kind, live: !!liveSections(page), revision: page.revision, search: readSearch(page),
+    slug: page.slug, kind: page.kind, live: page.kind === 'home' || !!published, revision: page.revision, search: readSearch(page),
     updated: stamp(page.updated_by, page.updated_at), publishedBy: stamp(page.published_by, page.published_at),
   }
 }
 function editor(page: Page): PageEditor {
-  return { ...summary(page), draft: readSections(page.draft), published: publishedSections(page), canRestore: !!readSections(page.previous) }
+  const published = publishedSections(page)
+  return { ...summary(page, published), draft: readSections(page.draft), published, canRestore: !!readSections(page.previous) }
 }
-function audit(staff: number, action: string, { slug, revision }: Page) {
+function audit(staff: number, action: string, slug: string, revision: number) {
   // target_id is a number, so the link goes in the details.
   getDb().prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
     VALUES (?, ?, 'page', (SELECT rowid FROM pages WHERE slug=?), ?)`).run(staff, action, slug, JSON.stringify({ slug, revision }))
@@ -302,7 +305,7 @@ adminHomepage.post('/homepage/upload', manage, receiveMedia(() =>
   readPages().flatMap(page => [page.draft, page.published, page.previous]).flatMap(s => mediaUrls(readSections(s) ?? []))))
 
 adminHomepage.get('/pages', manage, (_req, res) => {
-  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: readPages().map(summary) })
+  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: readPages().map(page => summary(page)) })
 })
 adminHomepage.post('/pages', manage, (req, res) => {
   const parsed = z.object({ slug: slugs, search }).strict().safeParse(req.body)
@@ -312,9 +315,8 @@ adminHomepage.post('/pages', manage, (req, res) => {
     const { changes } = getDb().prepare("INSERT INTO pages (slug, kind, search) VALUES (?, 'campaign', ?) ON CONFLICT DO NOTHING")
       .run(slug, JSON.stringify(parsed.data.search))
     if (!changes) return null
-    const page = readPage(slug)!
-    audit(req.user!.id, 'create_page', page)
-    return editor(page)
+    audit(req.user!.id, 'create_page', slug, 0)
+    return editor(readPage(slug)!)
   }).immediate()
   if (!created) return void res.status(409).json({ ok: false, error: 'Another page uses this link' })
   res.status(201).set('Cache-Control', 'private, no-store').json({ ok: true, data: created })
@@ -388,6 +390,8 @@ for (const action of ['draft', 'publish', 'discard', 'restore']) {
       if (!next) return 'changed'
       if (!visible(next).length || !next.every(s => validMedia(s) && complete(s) &&
         (action === 'restore' || !('destination' in s.content) || validDestination(s.content.destination)))) return 'invalid'
+      // Only the homepage can show video.
+      if (page.kind === 'campaign' && next.some(s => s.type === 'hero' && s.content.kind === 'video')) return 'invalid'
       const content = JSON.stringify(next)
       if (action !== 'publish') {
         db.prepare('UPDATE pages SET draft=?, updated_by=?, updated_at=?, revision=revision+1 WHERE slug=?').run(content, staff, now, slug)
@@ -396,7 +400,7 @@ for (const action of ['draft', 'publish', 'discard', 'restore']) {
       const replaced = publishedSections(page) ?? (page.kind === 'home' ? originalSections() : null)
       db.prepare(`UPDATE pages SET published=?, published_by=?, published_at=?, previous=?, revision=revision+1,
         draft=NULL, updated_by=NULL, updated_at=NULL WHERE slug=?`).run(content, staff, now, replaced ? JSON.stringify(replaced) : page.previous, slug)
-      audit(staff, page.kind === 'home' ? 'publish_homepage' : 'publish_page', readPage(slug)!)
+      audit(staff, page.kind === 'home' ? 'publish_homepage' : 'publish_page', slug, page.revision + 1)
     })
   })
 }
@@ -405,9 +409,9 @@ for (const action of ['draft', 'publish', 'discard', 'restore']) {
 adminHomepage.post(at('/search'), manage, (req, res) => {
   const parsed = z.object({ revision, search }).strict().safeParse(req.body)
   if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid search title or description' })
-  change(req, res, parsed.data.revision, ({ slug }, staff) => {
+  change(req, res, parsed.data.revision, ({ slug, revision }, staff) => {
     getDb().prepare('UPDATE pages SET search=?, revision=revision+1 WHERE slug=?').run(JSON.stringify(parsed.data.search), slug)
-    audit(staff, 'update_page_search', readPage(slug)!)
+    audit(staff, 'update_page_search', slug, revision + 1)
   })
 })
 
@@ -416,12 +420,12 @@ adminHomepage.post('/pages/:slug/unpublish', manage, (req, res) => {
   const parsed = command.safeParse(req.body)
   if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid page' })
   change(req, res, parsed.data.revision, (page, staff) => {
-    const { slug, kind, published, draft } = page
+    const { slug, kind, published, draft, revision } = page
     if (kind !== 'campaign' || !published) return 'invalid'
     // Keep the sections as the draft, so staff can publish the page again. An unfinished draft stays as it is.
     getDb().prepare(`UPDATE pages SET published=NULL, published_by=NULL, published_at=NULL, previous=published, draft=coalesce(draft, published),
       updated_by=coalesce(updated_by, ?), updated_at=coalesce(updated_at, ?), revision=revision+1 WHERE slug=?`)
       .run(draft ? null : staff, draft ? null : new Date().toISOString(), slug)
-    audit(staff, 'unpublish_page', readPage(slug)!)
+    audit(staff, 'unpublish_page', slug, revision + 1)
   })
 })

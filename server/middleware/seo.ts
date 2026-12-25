@@ -44,7 +44,8 @@ export function seoRedirects(req: Request, res: Response, next: NextFunction): v
     return
   }
 
-  if (isJunkPath(path)) {
+  // Campaign links always answer with the shop's own 404 page.
+  if (isJunkPath(path) && !/^\/p\//i.test(path)) {
     res.status(404).json({ ok: false, error: 'Not found' })
     return
   }

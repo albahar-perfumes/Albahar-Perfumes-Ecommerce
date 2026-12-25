@@ -388,6 +388,13 @@ test('a campaign link shows its own sections and search text, and an ended campa
   await storefront(page, baseURL)
   const search = { title: { ar: 'عروض رمضان', en: 'Ramadan offers' }, description: { ar: 'عود وبخور', en: 'Oud and bakhoor' } }
   let live = true
+  // The server puts search tags in the first response. They must not outlive the page.
+  await page.route('**/p/ramadan-2027?lang=en', async route => {
+    const response = await route.fetch()
+    const html = (await response.text()).replace('<meta name="description"', '<meta data-served name="description"')
+      .replace('</head>', '<link data-served rel="canonical" href="https://shop.test/old" /></head>')
+    return route.fulfill({ response, body: html })
+  })
   await page.route('**/api/pages/ramadan-2027', route => live
     ? route.fulfill({ json: { ok: true, data: { sections: originalSections().slice(1), search } } })
     : route.fulfill({ status: 404, json: { ok: false, error: 'Page not found' } }))
@@ -401,6 +408,8 @@ test('a campaign link shows its own sections and search text, and an ended campa
   await expect(main.getByRole('heading', { name: 'The house collection' })).toHaveCount(0)
   await page.getByRole('banner').getByRole('button', { name: 'Switch to Arabic' }).click()
   await expect(page).toHaveTitle('عروض رمضان')
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'عود وبخور')
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/p\/ramadan-2027$/)
 
   live = false
   await page.goto('/p/ramadan-2027?lang=en')
