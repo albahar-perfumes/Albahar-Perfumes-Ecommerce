@@ -14,8 +14,8 @@ export function getTracking(id: number, sig: string, signal: AbortSignal) {
   return fetchApi<Tracking>(`/orders/${id}/tracking${query}`, undefined, signal)
 }
 
-export function getMyOrders(signal?: AbortSignal, page = 1, limit = 10) {
-  return fetchPage<Order>(`/orders?page=${page}&limit=${limit}`, signal)
+export function getMyOrders(signal?: AbortSignal, page = 1, limit = 10, headers?: HeadersInit) {
+  return fetchPage<Order>(`/orders?page=${page}&limit=${limit}`, signal, headers)
 }
 
 export function createOrder(data: { items: Array<{ product_id: number; variant_id?: number; quantity: number }>; coupon_code?: string; notes?: string; address_id?: number }, signal?: AbortSignal) {
@@ -26,8 +26,8 @@ export function cancelMyOrder(id: number, headers?: HeadersInit) {
   return fetchApi<null>(`/orders/${id}/cancel`, { method: 'PATCH', headers })
 }
 
-export function getMyAddresses(signal?: AbortSignal) {
-  return fetchApi<Address[]>('/addresses', undefined, signal)
+export function getMyAddresses(signal?: AbortSignal, headers?: HeadersInit) {
+  return fetchApi<Address[]>('/addresses', { headers }, signal)
 }
 
 export function createAddress(data: { label?: string; street: string; city: string; area?: string; block?: string; building?: string; is_default?: boolean; latitude?: number; longitude?: number }, headers?: HeadersInit) {

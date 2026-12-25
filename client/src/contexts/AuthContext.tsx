@@ -40,7 +40,10 @@ function saveSession({ user, token }: { user: SessionUser; token: string }) {
   try {
     localStorage.setItem('user', JSON.stringify(user))
     localStorage.setItem('token', JSON.stringify(token))
-  } catch { /* Storage is optional. */ }
+  } catch {
+    // Storage can be full or blocked. This user must not stay saved next to the previous user's token.
+    forgetSession()
+  }
 }
 
 function forgetSession() {
@@ -170,14 +173,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A different token belongs to someone who logged in after that logout.
       if (e.key === LATEST_KEY && getTokenFromStorage() === knownToken) return clearSession()
       readSession()
-      if (e.key === 'token' && !knownToken) setUser(null)
+      if (e.key === 'token' && !knownToken) {
+        setUser(null)
+        setToken(null)
+      }
     }
     function readSession() {
-      knownToken = getTokenFromStorage()
+      const saved = savedUser()
+      const savedToken = getTokenFromStorage()
+      if (savedToken === knownToken) {
+        // A login saves its user before its token. Until the token arrives, only accept changes to the same user.
+        setUser(previous => saved && saved.id === previous?.id ? saved : previous)
+        return
+      }
+      knownToken = savedToken
       // Someone logged in from another tab after this one logged out.
       if (knownToken) setRequestedLogout(false)
       setToken(knownToken)
-      setUser(savedUser())
+      setUser(knownToken ? saved : null)
     }
     // The Back button can restore a page that missed a login or logout in another tab.
     function handlePageShow(e: PageTransitionEvent) {

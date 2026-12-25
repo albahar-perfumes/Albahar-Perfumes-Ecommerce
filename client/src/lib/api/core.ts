@@ -124,8 +124,8 @@ export async function fetchApi<T>(path: string, init?: RequestInit, signal?: Abo
   return body.data as T
 }
 
-export async function fetchPage<T>(path: string, signal?: AbortSignal) {
-  const body = await request<T[]>(path, undefined, signal)
+export async function fetchPage<T>(path: string, signal?: AbortSignal, headers?: HeadersInit) {
+  const body = await request<T[]>(path, { headers }, signal)
   if (!Array.isArray(body.data) || typeof body.total !== 'number') throw new Error('Invalid page response')
   return { data: body.data, total: body.total, page: body.page, limit: body.limit }
 }

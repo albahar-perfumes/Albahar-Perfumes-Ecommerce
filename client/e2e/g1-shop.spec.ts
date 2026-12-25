@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 
 const rosewood = { id: 1, sku: 'WOOD', slug: 'rosewood', name_en: 'Rosewood', name_ar: 'خشب الورد', price: 5.5, has_variants: true, in_stock: true, category_id: 1, images: '[]' }
 const musk = { ...rosewood, id: 2, sku: 'MUSK', slug: 'musk', name_en: 'Musk', name_ar: 'مسك', price: 8, has_variants: false }
@@ -496,8 +496,9 @@ test('a late account response cannot overwrite guest saves after logout', async 
   await expect(page.getByRole('heading', { name: 'Rosewood' })).toHaveCount(0)
 })
 
+const shopper = (id: number, name: string) => ({ id, role: 'customer', name_en: name, name_ar: name, email: `${id}@example.test`, phone: '' })
+
 for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile starts again when another shopper logs in from a second tab, even if ${answer} later`, async ({ page, context }) => {
-  const shopper = (id: number, name: string) => ({ id, role: 'customer', name_en: name, name_ar: name, email: `${id}@example.test`, phone: '' })
   const address = (id: number, label: string) => ({ id, user_id: id, label, street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 1 })
   const [first, second] = [shopper(7, 'Noura'), shopper(8, 'Huda')]
   const signIn = (tab: Page, user: typeof first) => tab.evaluate(user => {
@@ -551,7 +552,6 @@ for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile s
 })
 
 test('My Profile saves nothing once another shopper has logged in, even before the page shows it', async ({ page }) => {
-  const shopper = (id: number, name: string) => ({ id, role: 'customer', name_en: name, name_ar: name, email: `${id}@example.test`, phone: '' })
   // A page gets no storage event for its own changes, so this is the moment before the second tab's login arrives.
   const logIn = (user: ReturnType<typeof shopper>) => page.evaluate(user => {
     localStorage.setItem('user', JSON.stringify(user))
@@ -577,6 +577,102 @@ test('My Profile saves nothing once another shopper has logged in, even before t
   await expect(main.getByText('Huda', { exact: true })).toBeVisible()
   await expect(main.getByRole('textbox')).toHaveCount(0)
   expect(writes).toEqual([])
+})
+
+// The answers belong to whoever the request's own login names, as on the server.
+async function serveAccounts(context: BrowserContext) {
+  const saved: string[] = []
+  await context.route(/\/api\/(auth\/(me|login)|addresses)/, route => {
+    const request = route.request(), token = request.headers().authorization
+    const user = token?.startsWith('Bearer shopper-7') ? shopper(7, 'Noura') : shopper(8, 'Huda')
+    if (request.url().endsWith('/login')) return route.fulfill({ json: { ok: true, data: { user: shopper(8, 'Huda'), token: 'shopper-8' } } })
+    if (request.method() === 'GET') return route.fulfill({ json: { ok: true, data: [{ id: 1, label: `${user.name_en} home`, street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 1 }] } })
+    saved.push(`${token} ${request.postDataJSON().name_en}`)
+    return route.fulfill({ json: { ok: true, data: { ...user, ...request.postDataJSON() } } })
+  })
+  return saved
+}
+
+async function openProfile(page: Page) {
+  await page.goto('/')
+  await page.evaluate(user => {
+    localStorage.setItem('user', JSON.stringify(user))
+    localStorage.setItem('token', JSON.stringify('shopper-7'))
+  }, shopper(7, 'Noura'))
+  await page.goto('/profile')
+  await expect(page.getByRole('main').getByText('Noura home')).toBeVisible()
+}
+
+for (const storage of ['full', 'blocked']) test(`a login that ${storage} storage cannot save keeps each shopper's profile apart`, async ({ page, context }) => {
+  const saved = await serveAccounts(context)
+  await openProfile(page)
+  const other = await context.newPage()
+  await other.addInitScript(storage => {
+    if (storage === 'blocked') return Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token') throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  }, storage)
+  await other.goto('/login?redirect=/profile&lang=en')
+  const main = other.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await other.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByPlaceholder('Name (English)').fill('Huda saved')
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByText('Huda saved', { exact: true })).toHaveCount(1)
+  expect(saved).toEqual(['Bearer shopper-8 Huda saved'])
+  // Full storage loses the first login too. Blocked storage never reaches the first tab.
+  if (storage === 'full') await expect(page).toHaveURL(/\/login/)
+  else await expect(page.getByRole('main').getByText('Noura home')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Huda')).toHaveCount(0)
+})
+
+test('My Profile ignores a new user until their token arrives', async ({ page, context }) => {
+  await serveAccounts(context)
+  await openProfile(page)
+  const main = page.getByRole('main')
+  const save = (key: string, value: unknown) => page.evaluate(([key, newValue]) => {
+    localStorage.setItem(key, newValue)
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+  }, [key, JSON.stringify(value)])
+  await save('user', { ...shopper(7, 'Noura'), name_en: 'Noura renamed' })
+  await expect(main.getByText('Noura renamed', { exact: true })).toBeVisible()
+  await save('user', shopper(8, 'Huda'))
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(main.getByText('Noura renamed', { exact: true })).toBeVisible()
+  await save('token', 'shopper-8')
+  await expect(main.getByText('Huda', { exact: true })).toBeVisible()
+  await expect(main.getByText('Huda home')).toBeVisible()
+})
+
+test('My Profile keeps a draft when the same shopper logs in again, and closes when Back finds the login gone', async ({ page, context }) => {
+  const saved = await serveAccounts(context)
+  await openProfile(page)
+  const name = page.getByRole('main').getByPlaceholder('Name (English)')
+  await page.getByRole('main').getByRole('button', { name: 'Edit' }).first().click()
+  await name.fill('Noura draft')
+  const reread = page.waitForRequest(request => request.headers().authorization === 'Bearer shopper-7-again')
+  await page.evaluate(() => {
+    localStorage.setItem('token', JSON.stringify('shopper-7-again'))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'token' }))
+  })
+  await reread
+  await expect(name).toHaveValue('Noura draft')
+  await page.getByRole('main').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(name).toHaveCount(0)
+  expect(saved).toEqual(['Bearer shopper-7-again Noura draft'])
+  await page.evaluate(() => {
+    // Another tab's logout removes the token before the user.
+    localStorage.removeItem('token')
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+  })
+  await expect(page).toHaveURL(/\/login/)
 })
 
 test('an unavailable size remains unavailable through a direct link and changing the photo keeps focus', async ({ page }) => {
