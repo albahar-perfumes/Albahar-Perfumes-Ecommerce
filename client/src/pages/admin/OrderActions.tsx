@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { i18n } from '@lingui/core'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -16,6 +16,7 @@ type Props = {
   pack: boolean
   payments: boolean
   reload: (message?: string) => void
+  done: (message: string) => void
   branchName: (key: string) => string
 }
 const select = 'block w-full min-h-12 mt-1 p-2 rounded-sm border border-border bg-surface-raised'
@@ -23,7 +24,7 @@ const select = 'block w-full min-h-12 mt-1 p-2 rounded-sm border border-border b
 // Navigation can unmount an order while its request is still in flight.
 const pendingWrites = new Map<number, Promise<unknown>>()
 
-export function OrderActions({ order, locale, pack, payments, reload, branchName }: Props) {
+export function OrderActions({ order, locale, pack, payments, reload, done, branchName }: Props) {
   const [previousWrite] = useState(() => pendingWrites.get(order.id))
   const [busy, setBusy] = useState(!!previousWrite)
   useEffect(() => {
@@ -50,6 +51,12 @@ export function OrderActions({ order, locale, pack, payments, reload, branchName
   const items = remaining.map(i => ({ item_id: i.id, quantity: Number(quantities[i.id]) })).filter(i => i.quantity > 0)
   const full = remaining.every(i => Number(quantities[i.id]) === i.left)
 
+  const correction = useRef<HTMLDetailsElement>(null)
+  const collected = order.payment_status === 'paid'
+  const correctionRefusal = order.payment_status === 'refunded' || history.some(h => ['refund', 'refund_pending', 'refund_confirmed'].includes(h.new_value))
+    ? i18n.t('You cannot change the payment status because a refund has already been recorded for this order.')
+    : order.settlement_status === 'received' ? i18n.t('You cannot change the payment status because the store has received the settlement for this order.') : ''
+
   async function submit(request: Action) {
     if (busy || pendingWrites.has(order.id)) return
     setBusy(true)
@@ -58,7 +65,17 @@ export function OrderActions({ order, locale, pack, payments, reload, branchName
       const write = submitOrderAction(order, request)
       pendingWrites.set(order.id, write)
       await write
-      reload()
+      if (request.action === 'cash-payment') {
+        done(request.payment_status === 'paid' ? i18n.t('Payment status for order {id} is now Paid.', { id: order.id })
+          : i18n.t('Payment status for order {id} is now Pending.', { id: order.id }))
+        setBusy(false)
+        // The order stays on screen, so close the form and keep keyboard focus beside it.
+        if (correction.current) {
+          correction.current.open = false
+          correction.current.querySelector('form')?.reset()
+          correction.current.querySelector('summary')?.focus()
+        }
+      } else reload()
     } catch (e) {
       // A lost response can still leave a pending request that needs a status check.
       if (request.action === 'gateway') {
@@ -67,6 +84,8 @@ export function OrderActions({ order, locale, pack, payments, reload, branchName
       }
       const code = e instanceof Error ? e.message : ''
       setError(code === 'RETURN_WINDOW' ? i18n.t('This order has no verified delivery within the return window.')
+        : code === 'REFUND_RECORDED' ? i18n.t('You cannot change the payment status because a refund has already been recorded for this order.')
+        : code === 'SETTLEMENT_RECEIVED' ? i18n.t('You cannot change the payment status because the store has received the settlement for this order.')
         : code === 'INVALID_RETURN' ? i18n.t('Check the remaining quantities before recording this return.')
         : code === 'REFUND_UNCONFIRMED' ? i18n.t('Refund unconfirmed. Check uPayments before trying again.')
         : i18n.t('Refresh the order and check its history before trying again.'))
@@ -86,6 +105,22 @@ export function OrderActions({ order, locale, pack, payments, reload, branchName
       {payments && <Button variant="ghost" disabled={busy} onClick={() => setConfirm({ request: { action: 'clear-cash-block' },
         message: i18n.t('Restore cash on delivery for {phone}?', { phone: order.user_phone }) })}>{i18n.t('Restore cash on delivery')}</Button>}
     </div>}
+    {payments && order.payment_method === 'cash_on_delivery' && ['delivered', 'returned'].includes(order.status) && <details ref={correction}>
+      <summary>{order.payment_status !== 'pending' ? i18n.t('Cash not collected') : i18n.t('Cash collected')}</summary>
+      {correctionRefusal ? <p className="pb-3">{correctionRefusal}</p> : <form className="grid gap-3 pb-3" onSubmit={e => {
+        e.preventDefault()
+        const note = String(new FormData(e.currentTarget).get('note')).trim()
+        if (!note) return setError(i18n.t('Enter a reason for the change.'))
+        void submit({ action: 'cash-payment', payment_status: collected ? 'pending' : 'paid', note })
+      }}>
+        <p>{collected
+          ? i18n.t('If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change.', { amount: formatKWD(order.total) })
+          : i18n.t('If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change.', { amount: formatKWD(order.total) })}</p>
+        <label>{i18n.t('Reason for change')}<Input name="note" required maxLength={500} dir="auto" /></label>
+        <p className="text-ink-muted">{i18n.t('Your name and reason will appear in the order history.')}</p>
+        <Button className="justify-self-start" disabled={busy}>{collected ? i18n.t('Set to Pending') : i18n.t('Set to Paid')}</Button>
+      </form>}
+    </details>}
     {payments && order.status === 'delivered' && remaining.length > 0 && <details>
       <summary>{i18n.t('Record return')}</summary>
       <form className="grid gap-2 pb-3" onSubmit={e => {

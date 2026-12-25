@@ -22,6 +22,10 @@ export function checkDelivery(orderId: number, code: string) {
   return fetchApi<null>('/delivery/check', { method: 'POST', body: JSON.stringify({ order_id: orderId, code }) })
 }
 
+export function refreshDelivery(orderId: number) {
+  return fetchApi<{ changed: boolean; delivery_status: string }>('/delivery/refresh', { method: 'POST', body: JSON.stringify({ order_id: orderId }) })
+}
+
 export function confirmBookingAbsent(orderId: number, reference: string, note: string) {
   return fetchApi<null>('/delivery/confirm-absent', { method: 'POST', body: JSON.stringify({ order_id: orderId, reference, note }) })
 }

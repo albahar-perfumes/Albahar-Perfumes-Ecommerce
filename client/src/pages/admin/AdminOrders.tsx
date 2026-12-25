@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
+import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, refreshDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { can } from '../../lib/types'
-import { receiveSettlements, type OrderFilters } from '../../lib/api/admin'
+import { getDraftAddresses, receiveSettlements, type DraftAddress, type OrderFilters } from '../../lib/api/admin'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
-import { statusLabel } from '../../lib/orderLabels'
+import { deliveryLabel, statusLabel } from '../../lib/orderLabels'
+import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD, lineFils } from '../../lib/pricing'
 import { Price } from '../../components/Price'
 import { Seo } from '../../components/Seo'
@@ -65,6 +66,7 @@ export function AdminOrders() {
   function changePage(page: number) {
     setSelected([])
     setNotice('')
+    setOrderNotice(undefined)
     pagination.setPage(page)
   }
 
@@ -102,6 +104,11 @@ export function AdminOrders() {
   for (const variant of variants) (variantOptions[variant.product_id] ??= []).push(variant)
   const [draftUser, setDraftUser] = useState('')
   const [wholesale, setWholesale] = useState(false)
+  const [cash, setCash] = useState(false)
+  // Undefined while loading, null when the addresses could not be loaded.
+  const [addresses, setAddresses] = useState<DraftAddress[] | null>()
+  const [draftAddress, setDraftAddress] = useState<number>()
+  const addressRequest = useRef(0)
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
   const units = draftItems.map(item => {
@@ -119,6 +126,7 @@ export function AdminOrders() {
   const [branches, setBranches] = useState<Record<number, string>>({})
   const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null)
   const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
+  const [orderNotice, setOrderNotice] = useState<{ id: number; text: string }>()
   const [advanceError, setAdvanceError] = useState('')
 
   function advanceStatus(orderId: number, current: string) {
@@ -139,9 +147,34 @@ export function AdminOrders() {
     setOptions(undefined)
     setDraftUser('')
     setWholesale(false)
+    setCash(false)
     setShowDraft(true)
     setDraftError('')
     getDraftOptions().then(setOptions).catch(() => setDraftError(i18n.t('Failed to load data')))
+  }
+
+  function loadAddresses(userId: number) {
+    const request = ++addressRequest.current
+    setAddresses(undefined)
+    setDraftAddress(undefined)
+    if (!userId) return
+    getDraftAddresses(userId).then(list => {
+      if (request !== addressRequest.current) return
+      setAddresses(list)
+      setDraftAddress(list[0]?.id)
+    }).catch(() => { if (request === addressRequest.current) setAddresses(null) })
+  }
+
+  // Null for any other refusal.
+  function draftRefusal(code: string) {
+    switch (code) {
+      case 'CASH_ADDRESS': return i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
+      case 'CASH_BLOCKED': return i18n.t("Cash on delivery is blocked for this customer's number. Choose online payment.")
+      case 'CASH_LIMIT': return i18n.t('The total is outside the limit for cash on delivery. Choose online payment.')
+      case 'CASH_PHONE': return i18n.t('Cash on delivery needs a valid phone number on the customer account.')
+      case 'INVALID_ADDRESS': return i18n.t('This address is no longer saved. Choose another address.')
+      default: return null
+    }
   }
 
   function addDraftItem() {
@@ -159,6 +192,7 @@ export function AdminOrders() {
   function handleDraftSubmit() {
     if (draftInFlight.current) return
     if (!draftUser) { setDraftError(i18n.t('Select a customer')); return }
+    if (!addresses) { setDraftError(i18n.t('Load the saved addresses before you create the order.')); return }
     const items = draftItems.map((i) => ({
       product_id: Number(i.product_id),
       variant_id: i.variant_id ? Number(i.variant_id) : undefined,
@@ -177,6 +211,7 @@ export function AdminOrders() {
       attempt,
       user_id: Number(draftUser),
       price_type: wholesale ? 'wholesale' : 'retail', expected_subtotal: subtotal,
+      payment_method: cash ? 'cash_on_delivery' : 'online', address_id: draftAddress,
       expected_prices: units.filter(unit => unit !== null),
       items,
       notes: draftNotes || undefined,
@@ -197,7 +232,11 @@ export function AdminOrders() {
       const earlier = retrying && status === 400 ? ` ${i18n.t('The order may still be saved with the original details. To check, use those details and tap Create Order.')}` : ''
       if (refused && !retrying && open.current) endManualOrderAttempt()
       const saved = e instanceof HttpError && e.message === 'ORDER_ALREADY_CREATED' ? (e.data as { id?: number } | undefined)?.id : undefined
-      if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
+      const refusal = e instanceof Error ? draftRefusal(e.message) : null
+      if (refusal) {
+        setDraftError(refusal + earlier)
+        if (e.message === 'INVALID_ADDRESS') loadAddresses(Number(draftUser))
+      } else if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
         setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.') + earlier)
         try { setOptions(await getDraftOptions()) } catch { setDraftError(i18n.t('Failed to load data')) }
       } else if (saved) {
@@ -262,6 +301,21 @@ export function AdminOrders() {
     })
   }
 
+  async function refreshCourier(id: number) {
+    setDispatching(id)
+    setOrderNotice(undefined)
+    setDispatchError(p => ({ ...p, [id]: '' }))
+    try {
+      const { changed, delivery_status } = await refreshDelivery(id)
+      setOrderNotice({ id, text: changed ? i18n.t('Order {id}: Armada now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
+        : i18n.t('Order {id}: Armada shows no change in delivery status.', { id }) })
+    } catch (e) {
+      setDispatchError(p => ({ ...p, [id]: e instanceof HttpError && e.message === 'ARMADA_UNCONFIRMED'
+        ? i18n.t('Could not confirm the delivery status with Armada. Nothing changed on this order. Try again.')
+        : i18n.t('Refresh the order and check its history before trying again.') }))
+    } finally { setDispatching(null); refresh() }
+  }
+
   async function resolveBooking(orderId: number, request: Promise<null>) {
     setDispatching(orderId)
     try {
@@ -318,7 +372,8 @@ export function AdminOrders() {
           </select>
         </label>
       </div>}
-      <p role="status" className="text-sm mb-3">{notice}</p>
+      {/* A filter can remove the order that just changed, and its own notice with it. */}
+      <p role="status" className="text-sm mb-3">{notice || (orderNotice && !orders.some(o => o.id === orderNotice.id) ? orderNotice.text : '')}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
         <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [html:has(.cookie-strip)_&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
           // With large text, the space kept above the cookie prompt leaves too little room below the notice, so these
@@ -346,10 +401,31 @@ export function AdminOrders() {
           <select aria-label={i18n.t('Select a customer')} value={draftUser} onChange={e => {
             setDraftUser(e.target.value)
             setWholesale(!!users.find(u => u.id === Number(e.target.value))?.is_wholesale)
+            loadAddresses(Number(e.target.value))
           }} className="px-3 py-2 min-h-11 rounded-lg border border-border bg-surface-raised text-sm w-full">
             <option value="">{i18n.t('Select a customer')}</option>
             {users.map((u) => <option key={u.id} value={u.id}>{locale === 'ar' ? u.name_ar : u.name_en} ({u.email})</option>)}
           </select>
+          {draftUser && <fieldset className="min-w-0 wrap-anywhere">
+            <legend>{i18n.t('Delivery Address')}</legend>
+            {addresses === null ? <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm text-destructive">
+              {i18n.t('Could not load the saved addresses.')}
+              <Button variant="ghost" className="min-h-11 underline" onClick={() => loadAddresses(Number(draftUser))}>{i18n.t('Retry')}</Button>
+            </div> : !addresses ? <p role="status" className="text-sm py-3">{i18n.t('Loading...')}</p>
+            : !addresses.length ? <p className="text-sm py-3">{i18n.t('This customer has no saved address.')}</p>
+            : addresses.map(address => <label key={address.id} className="flex items-center min-h-11 py-1 gap-2">
+              <input type="radio" name="draftAddress" checked={draftAddress === address.id} onChange={() => setDraftAddress(address.id)} />
+              <span className="min-w-0 text-sm">
+                <span className="font-semibold">{address.label || i18n.t('Address')}</span>{!!address.is_default && <span className="text-ink-muted"> {i18n.t('Default')}</span>}
+                <span className="block text-ink-muted">{formatAddress(address, i18n.t('Blk'), i18n.t('Bldg'))}</span>
+              </span>
+            </label>)}
+          </fieldset>}
+          <fieldset className="flex flex-wrap gap-x-5 min-w-0" disabled={!draftUser}>
+            <legend>{i18n.t('Payment method')}</legend>
+            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="draftPayment" checked={!cash} onChange={() => setCash(false)} />{i18n.t('Online')}</label>
+            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="draftPayment" checked={cash} onChange={() => setCash(true)} />{i18n.t('Cash on delivery')}</label>
+          </fieldset>
           <fieldset className="flex flex-wrap gap-x-5 min-w-0" disabled={!draftUser}>
             <legend>{i18n.t('Price type')}</legend>
             <label className="flex items-center min-h-11 gap-2"><input type="radio" name="priceType" checked={!wholesale} onChange={() => setWholesale(false)} />{i18n.t('Retail')}</label>
@@ -384,7 +460,7 @@ export function AdminOrders() {
                 {units[idx] && <p>{i18n.t('Unit price')}: <Price item={units[idx]} /></p>}
               </div>
             ))}
-            <Button onClick={addDraftItem} variant="ghost">+ {i18n.t('Add item')}</Button>
+            <Button onClick={addDraftItem} variant="ghost" className="min-h-11">+ {i18n.t('Add item')}</Button>
           </div>
           <Input type="text" aria-label={i18n.t('Notes (optional)')} value={draftNotes} onChange={(e) => setDraftNotes(e.target.value)} placeholder={i18n.t('Notes (optional)')} />
           <p className="font-semibold">{i18n.t('Subtotal')}: <bdi>{formatKWD(subtotal)}</bdi></p>
@@ -420,6 +496,12 @@ export function AdminOrders() {
                 setDispatchError(previous => ({ ...previous, [order.id]: message }))
                 load()
               },
+              done: text => {
+                setDispatchError(previous => ({ ...previous, [order.id]: '' }))
+                setOrderNotice({ id: order.id, text })
+                refresh()
+              },
+              onRefreshCourier: refreshCourier,
               onAdvance: advanceStatus,
               onCancel: setConfirmCancelId,
               onMarkPaid: handleMarkPaid,
@@ -435,6 +517,7 @@ export function AdminOrders() {
             dispatchLoading={dispatching}
             cancellingOrderId={cancellingOrderId}
             dispatchError={dispatchError}
+            notice={orderNotice?.id === order.id ? orderNotice.text : ''}
           />
         ))}
 

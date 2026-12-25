@@ -6722,3 +6722,128 @@ msgstr "The order may still be saved with the original details. To check, use th
 #: src/lib/adminApp.ts
 msgid "The page hasn't refreshed."
 msgstr "The page hasn't refreshed."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Cash not collected"
+msgstr "Cash not collected"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Cash collected"
+msgstr "Cash collected"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
+msgstr "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
+msgstr "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Reason for change"
+msgstr "Reason for change"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Enter a reason for the change."
+msgstr "Enter a reason for the change."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Your name and reason will appear in the order history."
+msgstr "Your name and reason will appear in the order history."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Set to Pending"
+msgstr "Set to Pending"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Set to Paid"
+msgstr "Set to Paid"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Payment status for order {id} is now Paid."
+msgstr "Payment status for order {id} is now Paid."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Payment status for order {id} is now Pending."
+msgstr "Payment status for order {id} is now Pending."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "You cannot change the payment status because a refund has already been recorded for this order."
+msgstr "You cannot change the payment status because a refund has already been recorded for this order."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "You cannot change the payment status because the store has received the settlement for this order."
+msgstr "You cannot change the payment status because the store has received the settlement for this order."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Check with Armada"
+msgstr "Check with Armada"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Check with Armada for the latest delivery status on this booking."
+msgstr "Check with Armada for the latest delivery status on this booking."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {id}: Armada now shows \"{status}\"."
+msgstr "Order {id}: Armada now shows \"{status}\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {id}: Armada shows no change in delivery status."
+msgstr "Order {id}: Armada shows no change in delivery status."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
+msgstr "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cash on delivery is blocked for this customer's number. Choose online payment."
+msgstr "Cash on delivery is blocked for this customer's number. Choose online payment."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The total is outside the limit for cash on delivery. Choose online payment."
+msgstr "The total is outside the limit for cash on delivery. Choose online payment."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cash on delivery needs a valid phone number on the customer account."
+msgstr "Cash on delivery needs a valid phone number on the customer account."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "This address is no longer saved. Choose another address."
+msgstr "This address is no longer saved. Choose another address."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Load the saved addresses before you create the order."
+msgstr "Load the saved addresses before you create the order."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Could not load the saved addresses."
+msgstr "Could not load the saved addresses."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "This customer has no saved address."
+msgstr "This customer has no saved address."

@@ -1048,7 +1048,13 @@ test.describe('product editor', () => {
   })
 })
 
+const manualAddresses = [
+  { id: 7, label: 'Home', street: 'Sample Street', city: 'Kuwait', area: 'Salmiya', block: '1', is_default: 1 },
+  { id: 8, label: 'Work', street: 'Work Street', city: 'Kuwait', area: 'Sharq', block: '2', is_default: 0 },
+]
+
 test('a double-click submits one manual order with the selected size', async ({ page }) => {
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
   const lists: string[] = []
   page.on('request', request => { if (new URL(request.url()).pathname === '/api/admin/orders') lists.push(request.url()) })
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['create_manual_orders'] })))
@@ -1072,17 +1078,21 @@ test('a double-click submits one manual order with the selected size', async ({ 
   await product.selectOption('3')
   expect(await product.evaluate(el => el.clientWidth)).toBeGreaterThan(100)
   await page.getByRole('combobox', { name: 'Size 1' }).selectOption('5')
+  await expect(page.getByRole('radio', { name: /Home Default/ })).toBeChecked()
+  await page.getByRole('radio', { name: /Work/ }).check()
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
   const save = page.getByRole('button', { name: 'Create Order' })
   try {
     await save.dblclick()
     await expect(save).toBeDisabled()
   } finally { release() }
   await expect(save).toBeHidden()
-  expect(orders).toEqual([{ attempt: expect.any(String), user_id: 2, price_type: 'retail', expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
+  expect(orders).toEqual([{ attempt: expect.any(String), user_id: 2, price_type: 'retail', payment_method: 'cash_on_delivery', address_id: 8, expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
   expect(lists).toEqual([])
 })
 
 test('manual order retries reuse the same attempt ID even after a page reload', async ({ page }) => {
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['create_manual_orders'] })))
   await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
     users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', price: 10 }], variants: [],
@@ -1125,6 +1135,7 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
 })
 
 test('a late answer to an earlier manual order form does not end the attempt a newer form is using', async ({ page }) => {
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
     users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', price: 10 }], variants: [],
@@ -1178,6 +1189,59 @@ test('a settings refresh keeps edits by both staff members', async ({ page }) =>
   await page.getByRole('button', { name: 'Save section' }).click()
   await expect(page.getByText('Settings saved')).toBeVisible()
   expect(settings).toMatchObject({ deliveryFee: 8.765, returnDays: 21 })
+})
+
+test('staff check a courier status and correct a cash payment without leaving the order', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const event = { id: 5, field: 'payment', actor: 'armada', old_value: 'pending', new_value: 'paid', created_at: '2026-01-01 10:00:00', items: [] }
+  const order = { id: 1, items: [], status: 'packed', payment_status: 'pending', payment_method: 'cash_on_delivery', settlement_status: 'pending',
+    history: [] as object[], total: 12, created_at: '2026-01-01', delivery_id: 'D1', delivery_status: 'accepted' }
+  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  let checks = 0
+  await page.route('**/api/delivery/refresh', route => {
+    if (++checks === 1) return route.fulfill({ status: 502, json: { ok: false, error: 'ARMADA_UNCONFIRMED' } })
+    Object.assign(order, { status: 'delivered', payment_status: 'paid', delivery_status: 'completed', history: [event] })
+    return route.fulfill({ json: { ok: true, data: { changed: true, delivery_status: 'completed' } } })
+  })
+  await page.route('**/api/admin/orders/1/cash-payment', route => {
+    expect(route.request().headers()['if-match']).toBe('"5"')
+    const { payment_status, note } = route.request().postDataJSON()
+    Object.assign(order, { payment_status, history: [{ ...event, id: 6, actor: 'staff', name_en: 'Huda', old_value: 'paid', new_value: payment_status, note }, event] })
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/orders')
+  const card = page.getByRole('article')
+  const check = card.getByRole('button', { name: 'Check with Armada' })
+  await check.click()
+  await expect(card.getByRole('alert')).toHaveText(/Nothing changed on this order/)
+  await check.click()
+  await expect(card.getByRole('status')).toHaveText('Order 1: Armada now shows "Delivered".')
+  await expect(check).toBeHidden()
+  await card.getByText('Cash not collected').click()
+  await card.getByLabel('Reason for change').fill('migration')
+  await card.getByRole('button', { name: 'Set to Pending' }).click()
+  await expect(card.getByRole('status')).toHaveText('Payment status for order 1 is now Pending.')
+  await expect(card.getByRole('listitem').filter({ hasText: 'Huda' })).toContainText(/Paid → Pending.*migration$/)
+  await expect(card.getByText('Cash collected', { exact: true })).toBeFocused()
+  await expect(card.getByLabel('Reason for change')).toBeHidden()
+  Object.assign(order, { settlement_status: 'received' })
+  await page.getByRole('button', { name: 'Refresh orders' }).click()
+  await card.getByText('Cash collected', { exact: true }).click()
+  await expect(card.getByText(/store has received the settlement/)).toBeVisible()
+  await expect(card.getByLabel('Reason for change')).toHaveCount(0)
+
+  // The order leaves a filtered list once its status changes, but staff still see the result.
+  Object.assign(order, { status: 'packed', payment_status: 'pending', settlement_status: 'pending', delivery_status: 'accepted', history: [] })
+  await page.unroute('**/api/admin/orders?*')
+  await page.route('**/api/admin/orders?*', route => {
+    const data = new URL(route.request().url()).searchParams.get('status') === 'packed' && order.status !== 'packed' ? [] : [order]
+    return route.fulfill({ json: { ok: true, data, total: data.length } })
+  })
+  await page.getByRole('button', { name: 'Packed', exact: true }).click()
+  await check.click()
+  await expect(card).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Order 1: Armada now shows "Delivered".' })).toBeVisible()
 })
 
 test('staff see the courier refusal and retry cancellation on the same order', async ({ page }) => {

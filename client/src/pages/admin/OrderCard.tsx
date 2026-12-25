@@ -20,6 +20,8 @@ interface OrderCardProps {
   actions: {
     refresh: () => void
     reload: (message?: string) => void
+    done: (message: string) => void
+    onRefreshCourier: (id: number) => void
     onAdvance: (id: number, status: string) => void
     onCancel: (id: number) => void
     onMarkPaid: (id: number) => void
@@ -35,11 +37,12 @@ interface OrderCardProps {
   dispatchLoading: number | null
   cancellingOrderId: number | null
   dispatchError: Record<number, string>
+  notice: string
 }
 
 export function OrderCard({
   order, selection, locale, actions, statusLabel, nextOrderStatus, branchDisplayName, branch, setBranch,
-  dispatchLoading, cancellingOrderId, dispatchError,
+  dispatchLoading, cancellingOrderId, dispatchError, notice,
 }: OrderCardProps) {
   const { user } = useAuth()
   const { i18n } = useLingui()
@@ -131,8 +134,13 @@ export function OrderCard({
             {order.delivery_branch && <span>{branchDisplayName(order.delivery_branch)}</span>}
             {order.delivery_fee != null && <span>{i18n.t('Fee')}: {formatKWD(order.delivery_fee)}</span>}
             {order.delivery_tracking_url && <a href={order.delivery_tracking_url} target="_blank" rel="noreferrer" className="underline text-primary-text">{i18n.t('Tracking')}</a>}
+            {pack && !closed && ['confirmed', 'packed', 'dispatched'].includes(status) && <div className="basis-full space-y-2">
+              <p className="text-ink-muted">{i18n.t('Check with Armada for the latest delivery status on this booking.')}</p>
+              <Button variant="secondary" disabled={busy} onClick={() => actions.onRefreshCourier(id)}>{i18n.t('Check with Armada')}</Button>
+            </div>}
           </div>
         )}
+        <p role="status" className="text-sm empty:sr-only">{notice}</p>
         {dispatchError[id] && <p role="alert" className="text-sm text-destructive">{dispatchError[id]}</p>}
         <div className="flex flex-wrap gap-4 text-sm empty:hidden [&_button]:min-h-11">
           {pack && next && closed && (status !== 'placed' || !order.upi_status) && (
@@ -150,7 +158,7 @@ export function OrderCard({
           )}
         </div>
         <OrderActions order={order} locale={locale} pack={!!pack} payments={!!can('record_payments_and_refunds')}
-          reload={actions.reload} branchName={branchDisplayName} />
+          reload={actions.reload} done={actions.done} branchName={branchDisplayName} />
       </section>
       <OrderHistory order={order} locale={locale} branchName={branchDisplayName} />
     </article>
