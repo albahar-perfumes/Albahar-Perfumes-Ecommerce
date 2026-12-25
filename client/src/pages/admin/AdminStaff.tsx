@@ -43,7 +43,7 @@ export default function AdminStaff() {
   const passwordFailures = {
     mismatch: i18n.t('Passwords do not match'),
     same: i18n.t('Choose a password different from your current one.'),
-    long: i18n.t('This password is too long. Use up to 72 English letters or 36 Arabic letters.'),
+    long: i18n.t('Shorten your password. The limit is 72 English letters or 36 Arabic letters. Arabic letters count as two each. English letters, digits 0 to 9 and common symbols count as one each.'),
     wrong: i18n.t('Your current password is incorrect.'),
     locked: i18n.t('Too many attempts. Try again in 15 minutes.'),
     refused: i18n.t('Could not change your password. Check the passwords you entered and try again.'),

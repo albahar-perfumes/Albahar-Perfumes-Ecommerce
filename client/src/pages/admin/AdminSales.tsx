@@ -104,7 +104,7 @@ export default function AdminSales() {
     <PricingState loading={loading} error={error} empty={!data?.sales.length}>
       {data?.sales.map(s => <div key={s.id} className="py-4 border-b border-border space-y-2">
         <div className="flex flex-wrap items-center gap-4">
-          <bdi className="font-semibold">{saleName(s.name)}</bdi><bdi>{varies(s) ? i18n.t('Discount varies by product') : s.type === 'fixed' ? formatKWD(s.value) : `${s.value}%`}</bdi>
+          <bdi className="font-semibold">{saleName(s.name)}</bdi><bdi>{varies(s) ? i18n.t('Varies by product') : s.type === 'fixed' ? formatKWD(s.value) : `${s.value}%`}</bdi>
           <span className="ltr:ml-auto rtl:mr-auto">{statuses[s.status]}</span>
           {s.status !== 'ended' && <Button variant="ghost" className="min-h-11" disabled={saving || open} onClick={() => save({ active: !s.active },s.id)}>{s.active ? i18n.t('Pause') : i18n.t('Resume')}</Button>}
         </div>

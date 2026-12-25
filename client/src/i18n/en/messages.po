@@ -4071,8 +4071,8 @@ msgstr "Paused"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
-msgid "Discount varies by product"
-msgstr "Discount varies by product"
+msgid "Varies by product"
+msgstr "Varies by product"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
@@ -4408,8 +4408,8 @@ msgstr "Choose a password different from your current one."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "This password is too long. Use up to 72 English letters or 36 Arabic letters."
-msgstr "This password is too long. Use up to 72 English letters or 36 Arabic letters."
+msgid "Shorten your password. The limit is 72 English letters or 36 Arabic letters. Arabic letters count as two each. English letters, digits 0 to 9 and common symbols count as one each."
+msgstr "Shorten your password. The limit is 72 English letters or 36 Arabic letters. Arabic letters count as two each. English letters, digits 0 to 9 and common symbols count as one each."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
