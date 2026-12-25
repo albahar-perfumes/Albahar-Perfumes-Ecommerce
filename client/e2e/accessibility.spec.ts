@@ -47,7 +47,7 @@ test.beforeEach(async ({ page, baseURL }) => {
       '/api/products/featured': [oud, musk],
       '/api/instagram/posts': ['Oud', 'Musk', null, 'Oud'].map((caption, id) => ({ id, caption, permalink: `https://example.invalid/post/${id}`, thumbnail_url: '/g1/peach.webp' })),
       '/api/products/oud': oud,
-      '/api/reviews': [4, 5].map((rating, id) => ({ id, rating, comment: 'Warm scent', user_name_ar: 'مراجع', user_name_en: 'Reviewer', created_at: '2026-11-02' })),
+      '/api/reviews': [4, 5].map((rating, id) => ({ id, rating, comment: 'Warm scent', name: { ar: null, en: null }, created_at: '2026-11-02' })),
       '/api/products/cart': { lines: [{ price: 12, list_price: null }] },
       '/api/places/search': Array.from({ length: 5 }, (_, i) => ({ place_id: String(i), description: `Area ${i + 1}, Kuwait`, address: { suburb: `Area ${i + 1}`, road: String(i + 1) } })),
     }

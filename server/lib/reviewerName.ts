@@ -20,8 +20,8 @@ export function reviewerName(account: string): string | null {
   const first = words.slice(0, size).map(word => name === name.toUpperCase() ? word.toLowerCase() : word)
   // These words are shown in full, so a hyphen or an inner capital could reveal a joined family name.
   if (!first.every(word => /^\p{L}\p{M}*(?:[\p{Ll}\p{Lo}]\p{M}*)+$/u.test(word))) return null
-  const family = words[words.length - 1].normalize('NFC').replace(/[\u064b-\u0655\u0670]/gu, '')
-    .replace(/^(?:al-|ال-?(?=\p{L}{2}))/iu, '').replace(/^[Aa]l(?=\p{Lu}\p{Ll})/u, '').match(/\p{L}/gu)
+  const family = words[words.length - 1].replace(/[\u064b-\u0655\u0670]/gu, '')
+    .replace(/^(?:al-|ال-?)/iu, '').replace(/^[Aa]l(?=\p{Lu})/u, '').match(/\p{L}/gu)
   // With one letter, the initial would be the whole family name.
   if (!family || family.length < 2) return null
   return `${first.join(' ').replace(/^\p{L}/u, letter => letter.toUpperCase())} ${family[0].toUpperCase()}.`

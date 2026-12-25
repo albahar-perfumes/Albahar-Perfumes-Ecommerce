@@ -26,7 +26,7 @@ const fixtures = {
   [productPath]: product,
   [`${productPath}/variants`]: [],
   '/products/cart': { lines: [{ price: product.price, list_price: null }] },
-  '/reviews': [{ id: 1, rating: 5, user_name_ar: 'زائر', user_name_en: 'Guest', created_at: '2026-01-01' }],
+  '/reviews': [{ id: 1, rating: 5, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: '2026-01-01' }],
   '/instagram/posts': [{ id: 1, permalink: '#', thumbnail_url: '/imgs/product-fruity-musk.webp' }],
 }
 

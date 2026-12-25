@@ -152,12 +152,11 @@ export interface Address {
 export interface Review {
   id: number
   product_id: number
-  user_id: number
   rating: number
   comment: string | null
   created_at: string
-  user_name_ar: string
-  user_name_en: string
+  /** First name and last initial. Null when the account name is not clear enough to shorten. */
+  name: { ar: string | null; en: string | null }
 }
 
 export type Partner = { id: number; name: string; phone: string; notes: string; active: number }
@@ -240,7 +239,7 @@ export interface AdminUser {
   order_count: number
 }
 
-export interface AdminReview extends Review {
+export interface AdminReview extends Omit<Review, 'name'> {
   approved: 0 | 1
   product_name_ar: string
   product_name_en: string
