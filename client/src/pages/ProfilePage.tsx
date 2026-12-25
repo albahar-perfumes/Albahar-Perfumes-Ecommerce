@@ -19,7 +19,14 @@ import { EmptyState } from '../components/EmptyState'
 
 import { customerStatusLabel } from '../lib/orderLabels'
 
+// Another tab can log in as someone else. Starting again keeps one shopper's open forms and late answers out of the
+// next shopper's account.
 export function ProfilePage() {
+  const { user } = useAuth()
+  return <Profile key={user?.id} />
+}
+
+function Profile() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user, logout, updateUser } = useAuth()

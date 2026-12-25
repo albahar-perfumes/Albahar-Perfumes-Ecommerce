@@ -496,6 +496,57 @@ test('a late account response cannot overwrite guest saves after logout', async 
   await expect(page.getByRole('heading', { name: 'Rosewood' })).toHaveCount(0)
 })
 
+for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile starts again when another shopper logs in from a second tab, even if ${answer} later`, async ({ page, context }) => {
+  const shopper = (id: number, name: string) => ({ id, role: 'customer', name_en: name, name_ar: name, email: `${id}@example.test`, phone: '' })
+  const address = (id: number, label: string) => ({ id, user_id: id, label, street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 1 })
+  const [first, second] = [shopper(7, 'Noura'), shopper(8, 'Huda')]
+  const signIn = (tab: Page, user: typeof first) => tab.evaluate(user => {
+    localStorage.setItem('user', JSON.stringify(user))
+    localStorage.setItem('token', JSON.stringify(`shopper-${user.id}`))
+  }, user)
+  const writes: string[] = []
+  const held: (() => Promise<void>)[] = []
+  await context.route(/\/api\/(auth\/me|addresses)/, route => {
+    const request = route.request(), token = request.headers().authorization
+    if (request.method() === 'GET') return route.fulfill({ json: { ok: true, data: [token === 'Bearer shopper-8' ? address(8, 'Huda home') : address(7, 'Noura home')] } })
+    writes.push(`${request.method()} ${token}`)
+    const data = request.url().endsWith('/me') ? { ...first, name_en: 'Noura saved' } : address(7, 'Noura saved')
+    held.push(() => route.fulfill(answer === 'the save fails' ? { status: 400, json: { ok: false, error: 'Late failure' } } : { json: { ok: true, data } }))
+  })
+  await page.goto('/')
+  await signIn(page, first)
+  await page.goto('/profile')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Noura home')).toBeVisible()
+  await main.getByRole('button', { name: 'Edit' }).nth(1).click()
+  await main.getByPlaceholder('Label (e.g. Home)').fill('Private label')
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByPlaceholder('Name (English)').fill('Noura draft')
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await main.getByRole('button', { name: 'Update' }).click()
+  await expect.poll(() => writes).toEqual(['PUT Bearer shopper-7', 'PUT Bearer shopper-7'])
+
+  const other = await context.newPage()
+  await other.goto('/')
+  await signIn(other, second)
+  await page.bringToFront()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await expect(main.getByRole('textbox')).toHaveCount(0)
+
+  await main.getByRole('button', { name: 'Edit' }).nth(1).click()
+  await expect(main.getByPlaceholder('Label (e.g. Home)')).toHaveValue('Huda home')
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await expect(main.getByPlaceholder('Name (English)')).toHaveValue('Huda')
+  const answered = Promise.all(['**/api/auth/me', '**/api/addresses/7'].map(url => page.waitForResponse(url)))
+  await Promise.all(held.map(release => release()))
+  await answered
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+  await expect(main.getByPlaceholder('Label (e.g. Home)')).toHaveValue('Huda home')
+  await expect(main.getByPlaceholder('Name (English)')).toHaveValue('Huda')
+  await expect(main.getByText('Late failure')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('user')!).name_en)).toBe('Huda')
+})
+
 test('an unavailable size remains unavailable through a direct link and changing the photo keeps focus', async ({ page }) => {
   await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, images: '["front.webp","back.webp"]' } } }))
   await page.route('**/imgs/**', route => route.fulfill({ status: 204 }))
