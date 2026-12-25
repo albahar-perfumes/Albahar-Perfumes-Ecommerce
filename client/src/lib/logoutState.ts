@@ -20,12 +20,18 @@ export function latestLogout() {
 export function setLogoutUnfinished(value: boolean) {
   fallback = false
   const id = `${Date.now()} ${Math.random()}`
+  function save() {
+    // Other tabs end their session when they see the marker. The flag must already keep them on their page.
+    localStorage.setItem(KEY, '1')
+    localStorage.setItem(LATEST_KEY, id)
+  }
   try {
-    if (value) {
-      // Other tabs end their session when they see the marker. The flag must already keep them on their page.
-      localStorage.setItem(KEY, '1')
-      localStorage.setItem(LATEST_KEY, id)
-    } else localStorage.removeItem(KEY)
+    if (!value) localStorage.removeItem(KEY)
+    else try { save() } catch {
+      // Storage can be full. The saved user is no longer needed, and other tabs wait for the token before they react.
+      localStorage.removeItem('user')
+      save()
+    }
   } catch {
     fallback = value
     if (value) latestFallback = id

@@ -164,6 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     function handleStorage(e: StorageEvent) {
       if (e.key !== null && !['user', 'token', LATEST_KEY].includes(e.key)) return
+      // A logout can remove the user early to make room for its markers. Those or the token end the session here.
+      if (e.key === 'user' && e.newValue === null) return
       // Another tab's logout can become visible here just after this tab saved a login that it should have ended.
       // A different token belongs to someone who logged in after that logout.
       if (e.key === LATEST_KEY && getTokenFromStorage() === knownToken) return clearSession()
