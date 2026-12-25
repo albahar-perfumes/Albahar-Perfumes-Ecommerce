@@ -12,8 +12,8 @@ LOG_FILE="$BACKUP_DIR/backup.log"
 # Keep the PDFs listed in snapshots. The app deletes replaced PDFs, so this
 # folder may hold the last copy. Never delete files here.
 HELD_DIR="$BACKUP_DIR/documents"
-# Lists the checksum of each PDF the script saved. Only the script creates this file,
-# so it also identifies the PDF folder as the script's own.
+# Record a checksum for each saved PDF. Only this script creates the list,
+# so its presence identifies the script's backup folder.
 SAVED_LIST="$HELD_DIR/.sha256sums"
 # Keep this suffix until every PDF in the snapshot matches its copy in B2.
 MARK="-missing-pdfs"
@@ -38,7 +38,7 @@ WORK=$(mktemp -d "$BACKUP_DIR/.store-$TIMESTAMP-XXXXXXXX")
 trap 'rm -rf -- "$WORK"' EXIT
 BACKUP_FILE="$BACKUP_DIR/${WORK##*/.}.db"
 
-# Never write to another file through a link. Without a usable log, only print.
+# Avoid writing through a symbolic or hard link. If the log is unusable, print messages only.
 if [[ -e "$LOG_FILE" || -L "$LOG_FILE" ]] && [[ -z "$(find "$LOG_FILE" -maxdepth 0 -type f -links 1 -writable)" ]]; then
   LOG_FILE=/dev/null
 fi
@@ -60,7 +60,7 @@ has_pdf() {
   [[ "$2" =~ $PDF_NAME && -f "$file" && ! -L "$file" && "$(stat -c %s -- "$file")" == "$3" ]]
 }
 
-# Check the saved PDF against the checksum from when the script saved it.
+# Compare the saved PDF with its recorded checksum.
 is_held() {
   local sum
   has_pdf "$HELD_DIR" "$1" "$2" && sum=$(sha256sum < "$HELD_DIR/$1") && grep -qxF -- "${sum%% *} $1" "$SAVED_LIST"
@@ -80,7 +80,7 @@ hold_documents() {
       ln -T -- "$WORK/pdf" "$HELD_DIR/$key" 2>/dev/null || true
     fi
     rm -f -- "$WORK/pdf"
-    # Start on a new line in case a full disk cut off the last one.
+    # Start a new line in case the disk filled up during the last write.
     if sum=$(sha256sum < "$DOCUMENTS_DIR/$key"); then printf '\n%s %s\n' "${sum%% *}" "$key" >> "$SAVED_LIST" || true; fi
     is_held "$key" "$size" || failed=1
   done
@@ -138,7 +138,8 @@ upload_documents() {
 # ── Step 1: Backup the live database ────────────────────────────
 log "Starting backup: $BACKUP_FILE"
 
-# Move a finished folder into place, so a folder without the list is never this script's.
+# Create the checksum list before moving the folder into place.
+# Skip folders without the list.
 if [[ ! -e "$HELD_DIR" && ! -L "$HELD_DIR" ]]; then
   mkdir "$WORK/documents" && : > "$WORK/documents/${SAVED_LIST##*/}" && mv -nT -- "$WORK/documents" "$HELD_DIR" || true
 fi
@@ -153,7 +154,8 @@ fi
 # The mark warns that a PDF may be missing in B2.
 SNAPSHOT="" DOCUMENTS=unknown
 for try in 1 2 3; do
-  # mode=rw stops sqlite3 from creating a missing database. A snapshot without orders is not one.
+  # Use mode=rw so sqlite3 cannot create a missing database.
+  # Keep the previous snapshot until the script can read the new snapshot's orders table.
   sqlite3 "file:$DB_PATH?mode=rw" ".backup '$WORK/$try.db'" &&
     sqlite3 "file:$WORK/$try.db?immutable=1" "SELECT count(*) FROM orders" > /dev/null || break
   [[ -z "$SNAPSHOT" ]] || rm -f -- "$SNAPSHOT"
@@ -162,7 +164,7 @@ for try in 1 2 3; do
   if (( ! PDFS_USABLE )) || hold_documents $DOCUMENTS; then break; fi
 done
 if [[ -z "$SNAPSHOT" ]]; then
-  log "ERROR: could not back up $DB_PATH"
+  log "ERROR: could not create a snapshot of $DB_PATH with a readable orders table."
   exit 1
 fi
 if [[ -n "$DOCUMENTS" ]]; then BACKUP_FILE="${BACKUP_FILE%.db}$MARK.db"; fi
@@ -180,9 +182,9 @@ fi
 if command -v rclone &>/dev/null; then
   log "Uploading to B2..."
   # Upload PDFs first so they reach B2 before the unmarked snapshot.
-  # Use a subshell so an error in there cannot stop the snapshot upload.
+  # Run the PDF upload in a subshell so a PDF error cannot stop the snapshot upload.
   if (( PDFS_USABLE )); then (upload_documents) || log "WARNING: could not finish uploading and checking product PDFs."; fi
-  # Never overwrite or delete anything in B2.
+  # Never overwrite or delete files in B2.
   if timeout --foreground 2h rclone copy "$BACKUP_DIR" "$REMOTE" "${SNAPSHOTS[@]}" \
     --checksum --immutable --log-level INFO 2>&1 | to_log; then
     log "B2 upload completed"
@@ -193,7 +195,7 @@ else
   log "WARNING: rclone not installed. Skipping the B2 upload."
 fi
 
-# ── Step 3: Rotate local backups ────────────────────────────────
+# ── Step 3: Delete old local snapshots only if they match copies in B2 ──
 log "Removing snapshots older than $LOCAL_KEEP_DAYS days..."
 DELETED=0
 OLD=$(find "$BACKUP_DIR" -maxdepth 1 -type f \( -name "$OLD_NAME" -o -name "$NAME" -o -name "$MARKED_NAME" \) \
@@ -203,7 +205,7 @@ if [[ -n "$OLD" ]]; then
   if command -v rclone &>/dev/null; then IN_B2=$(matching "$BACKUP_DIR" "$REMOTE" "${SNAPSHOTS[@]}"); fi
   for name in $OLD; do
     if [[ $'\n'"$IN_B2"$'\n' != *$'\n'"$name"$'\n'* ]]; then
-      log "WARNING: kept old snapshot $name. Could not verify its copy in B2."
+      log "WARNING: kept old snapshot $name on this server. Could not verify a matching copy in B2."
     elif rm -f -- "$BACKUP_DIR/$name"; then
       DELETED=$((DELETED + 1))
     fi

@@ -52,7 +52,7 @@ clear_hooks() { rm -f "$T"/before-* "$T"/after-*; }
 check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; FAILED=1; sed 's/^/        /' "$T/out"; fi; }
 count() { [[ $(find "$1" -mindepth 1 -maxdepth 1 -name "$2" 2>/dev/null | wc -l) == "$3" ]]; }
 logged() { grep -q -- "$1" "$T/out"; }
-# Expect $1 unmarked snapshots in the bucket, and $2 marked ones without an unmarked copy.
+# Expect $1 snapshots with an unmarked copy in B2 and $2 with only a marked copy.
 remote_has() {
   local file marked=0
   for file in "$R"/store-*"$MARK.db"; do [[ ! -e "$file" || -e "${file%"$MARK.db"}.db" ]] || marked=$((marked + 1)); done
@@ -92,7 +92,7 @@ for folder in "$B/kept" "$B/documents-old" "$R/kept"; do cp "$B/store-manual.db"
 touch -d '30 days ago' "$B"/store-20261201-* "$B/store-manual.db" "$B"/*/store-*.db "$B/store-20261201-120000-aaaaaaaa.db"
 with_documents; add 1; backup
 check "recent snapshots stay locally and in the bucket" 'count "$B" "store-20261224-*" 2 && count "$R" "store-20261224-*" 2'
-check "rotation removes old snapshots locally and keeps them in the bucket" 'count "$B" "store-20261201-*" 2 && count "$R" "store-20261201-*" 4'
+check "the script deletes old snapshots only on the server and keeps every copy in B2" 'count "$B" "store-20261201-*" 2 && count "$R" "store-20261201-*" 4'
 check "the log reports three deleted snapshots (#114)" 'logged "Removed 3 stale"'
 check "rotation keeps files in subfolders and folders named like snapshots (#125)" '[[ -f "$B/kept/store-20261201-1200.db" && -f "$B/documents-old/store-20261201-1200.db" && -d "$B/store-20261201-120000-aaaaaaaa.db" && -f "$R/kept/store-20261201-1200.db" ]]'
 check "rotation keeps files with other names" '[[ -f "$B/store-manual.db" && -f "$B/store-20261201-120000-keep.db" && -f "$R/store-manual.db" ]]'
@@ -132,7 +132,7 @@ for signal in TERM KILL; do
     { PATH="$ROOT/bin:$PATH" setsid -w bash -c 'echo $$ > "$T/pid"; exec bash "$T/backup.sh"' > "$T/out" 2>&1 || true; } 2>/dev/null
     check "the backup stops and existing snapshots pass the checks" '[[ -e "$T/stopped" ]] && ! logged "cycle finished" && sound'
     clear_hooks; replace 1 9; replace 3 8; backup
-    check "the next run uploads the current PDFs and clears all marks" 'sound && in_remote 2 8 9 && count "$B" "store-*$MARK.db" 0'
+    check "the next run uploads the current PDFs and clears the marks on all local snapshots" 'sound && in_remote 2 8 9 && count "$B" "store-*$MARK.db" 0'
   done
 done
 
@@ -173,7 +173,7 @@ with_documents; add 1; mkdir "$B/documents"; echo mine > "$B/documents/notes.txt
 backup; check "the script leaves the folder unchanged and uploads the marked snapshot without any PDFs" 'remote_has 0 1 && count "$B/documents" "*" 2 && grep -q XXX "$B/documents/$(key 1)" && [[ ! -e "$R/documents" ]]'
 rm -r "$B/documents"; echo "if $PDFS; then exit 1; fi" > "$T/before-rclone"; backup; clear_hooks
 rm "$B/documents/$(key 1)"; printf 'XXX %s' "$(key 1)" > "$B/documents/$(key 1)"; backup; replace 1 9; backup
-check "a swapped PDF is never uploaded, even after the app deletes the original" 'remote_has 1 3 && sound && count "$R/documents" "*" 1'
+check "the script skips a PDF with the wrong checksum even after the app deletes the original" 'remote_has 1 3 && sound && count "$R/documents" "*" 1'
 
 for kind in file folder; do
   scenario "A $kind already has the snapshot name without the mark"
@@ -213,20 +213,20 @@ scenario "A symbolic link has the name of a marked snapshot"
 with_documents; ln -s "$T/data/store.db" "$B/store-20261224-120000-abCD1234$MARK.db"; backup
 check "the link stays in place and B2 gets only the new unmarked snapshot" '[[ -L "$B/store-20261224-120000-abCD1234$MARK.db" ]] && remote_has 1 0'
 
-scenario "Snapshot uploads fail for more than seven days"
+scenario "Snapshot uploads still fail after 7 days"
 backup; db "INSERT INTO orders VALUES (2, 'later order')"; echo "if $SNAPSHOTS; then exit 1; fi" > "$T/before-rclone"; backup
 touch -d '30 days ago' "$B"/store-*.db; backup
-check "only the snapshot that B2 has is removed locally" 'count "$B" "store-*.db" 2 && remote_has 1 0 && logged "Removed 1 stale"'
-clear_hooks; backup; check "the next run uploads the rest, then removes the old one" 'remote_has 4 0 && count "$B" "store-*.db" 2'
+check "the script deletes only the local snapshot with a matching copy in B2" 'count "$B" "store-*.db" 2 && remote_has 1 0 && logged "Removed 1 stale"'
+clear_hooks; backup; check "the next run uploads the remaining snapshots, then deletes the old local copy" 'remote_has 4 0 && count "$B" "store-*.db" 2'
 
-scenario "A document in the database has no file name"
+scenario "The database lists a product document with an empty file name"
 with_documents; add 1; db "INSERT INTO product_documents VALUES (2, '', 44)"; backup
-check "the marked snapshot and the other PDF upload" 'remote_has 0 1 && in_remote 1'
+check "the script uploads the marked snapshot and the PDF that has a file name" 'remote_has 0 1 && in_remote 1'
 
 for damage in 'rm "$T"/data/store.db*' ': > "$T/data/store.db"; rm -f "$T"/data/store.db-*'; do
-  scenario "The database is lost while the script retries: $damage"
+  scenario "The database disappears or becomes empty before the next attempt: $damage"
   with_documents; add 1; rm "$D/$(key 1)"; echo "if [[ \"\$2\" == .backup* ]]; then $damage; fi" > "$T/after-sqlite3"
-  backup; check "the first snapshot is kept" 'remote_has 0 1 && sound'
+  backup; check "the script uploads the first snapshot with the mark and the test order intact" 'remote_has 0 1 && sound'
 done
 
 scenario "The database file is missing on the first run and empty on the second"

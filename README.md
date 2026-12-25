@@ -248,19 +248,19 @@ The script uses the rclone remote `b2` for the Backblaze B2 bucket `albahar-perf
 2. Saves each product PDF the snapshot lists to `/home/deploy/backups/documents`. It uses hard links when possible.
 3. Copies the PDFs to `documents/` in B2 and checks each copy against the local PDF.
 4. Copies the snapshots to B2 even if a PDF upload fails. The script never overwrites files in B2.
-5. Deletes local snapshots older than 7 days once B2 has a matching copy.
+5. Deletes a local snapshot only if it is more than 7 days old and the script has verified a matching copy in B2.
 
-If rclone is missing or an upload fails, the next run tries again. Snapshots that are not in B2 stay on the server and use disk space until an upload works.
+If rclone is missing or an upload fails, the script tries again on the next run. Snapshots without a verified copy in B2 still take up space on the server after 7 days.
 
 **If a snapshot name ends in `-missing-pdfs.db`, B2 may be missing a PDF.** The snapshot still contains all orders as of the backup. Check `/home/deploy/backups/backup.log` for warnings. If a PDF check fails, the warning names the first PDF the script could not verify for that snapshot.
 
 The next run retries the upload and checks the PDFs again. Once they all match, the script removes `-missing-pdfs` unless the rename fails.
 
-The script never deletes anything from B2. A snapshot that first uploaded as `-missing-pdfs.db` keeps that copy there beside the complete one. Delete old snapshots yourself, and keep recent ones.
+The script never deletes anything from B2. If it uploads a snapshot with `-missing-pdfs.db` and later uploads it without the mark, both copies stay in B2. Keep recent snapshots and delete old ones yourself.
 
-The script treats every file in `/home/deploy/backups` with a name like `store-20261224-120000-abCD1234.db` or `store-20261224-1200.db` as its own. Give snapshots you make yourself a different name.
+If you make your own snapshots in `/home/deploy/backups`, avoid names like `store-20261224-120000-abCD1234.db` or `store-20261224-1200.db`. The script treats files with those names as its own.
 
-The script uses `/home/deploy/backups/documents` only if it created the folder. If it cannot create or use the folder, it logs a warning and backs up the database without the PDFs.
+The script records a checksum for each PDF it saves in `/home/deploy/backups/documents`. It uses the checksum list to identify its own folder. If it cannot create or use the folder, it logs a warning and backs up the database without the PDFs.
 
 The script never deletes PDFs from either backup `documents` folder, even when staff replace or delete them in the app. **Keep each PDF in both folders as long as any snapshot lists it.** Backups exclude uploaded images in `data/imgs`.
 
@@ -268,14 +268,18 @@ The script never deletes PDFs from either backup `documents` folder, even when s
 
 ### Restore
 
-1. Choose a snapshot without `-missing-pdfs` if possible. Download it with `rclone copy`. Run `PRAGMA integrity_check` and `SELECT count(*) FROM orders` on the downloaded snapshot. **Continue only if the first result is `ok` and the number of orders looks right.**
-2. Stop the app. Move `data/store.db`, its `-wal` and `-shm` files and `data/documents` to a safe place.
-3. Copy the snapshot to `data/store.db`.
-4. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`, then `rclone check` with the same two folders and `--one-way`.
-5. Copy the PDFs that are only in the old `documents` folder back with `cp -rn`.
-6. Start the app. Check an order and open a product PDF.
+1. Choose a snapshot without `-missing-pdfs` if possible. Download it with `rclone copy`. Run both checks on the downloaded snapshot before you stop the app:
+   - `PRAGMA integrity_check` must return `ok`.
+   - Run `SELECT count(*) FROM orders`. Compare the result with the number of orders you expected at backup time.
 
-**Keep the files from step 2.** On the next PDF upload, the app deletes any product PDF more than a day old that the restored database does not list.
+   **Continue only if the first result is `ok` and the order count looks right.**
+2. Stop the app. Move `data/store.db`, its `-wal` and `-shm` files and the `data/documents` folder to a safe place.
+3. Copy the snapshot to `data/store.db`.
+4. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`. Run `rclone check` with the same folders in the same order and `--one-way`. Check that it reports `0 differences found`.
+5. Use `cp -rn` to copy any missing PDFs from the old `documents` folder into `data/documents`. This leaves the copies from B2 intact.
+6. Start the app. Check an order in the admin and open a PDF on a product page.
+
+**Keep the files you moved in step 2.** On the next PDF upload, the app deletes product PDFs in `data/documents` if they are more than a day old and the restored database does not list them.
 
 To test the backup script on Linux, install `sqlite3` and `rclone`, then run `bash scripts/backup-db.test.sh`. The test uses temporary folders and never contacts Backblaze.
 
