@@ -51,13 +51,31 @@ export function AdminOrders() {
   const canView = can(user, 'view_orders')
   const canCreate = can(user, 'create_manual_orders')
   const [filters, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
-  const { data: orders, loading, error, reload: load, refresh, refreshFailed, pagination } = useAdminPage(
+  const { data: orders, loading, error, reload: reloadPage, refresh: refreshPage, refreshFailed, pagination } = useAdminPage(
     (page, signal) => canView ? getAdminOrders(page, signal, filters) : Promise.resolve({ data: [], total: 0 }),
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
   const [selected, setSelected] = useState<number[]>([])
   const [settling, setSettling] = useState(false)
   const [notice, setNotice] = useState('')
+  const [orderNotice, setOrderNotice] = useState<{ id: number; text: string }>()
+  // A filter can remove the order that just changed, and its own notice with it.
+  const removedNotice = orderNotice && !orders.some(o => o.id === orderNotice.id) ? orderNotice.text : ''
+  const pageNotice = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (removedNotice && document.activeElement === document.body) pageNotice.current?.focus({ preventScroll: true })
+  }, [removedNotice])
+
+  // Fresh orders can contradict the last result, so it goes unless this read follows it.
+  function load() {
+    setOrderNotice(undefined)
+    reloadPage()
+  }
+
+  function refresh(result?: typeof orderNotice) {
+    setOrderNotice(result)
+    refreshPage()
+  }
   const pendingSelection = orders.filter(o => o.settlement_status === 'pending' && selected.includes(o.id))
   const selectedPendingIds = pendingSelection.map(o => o.id)
   const latestOrder = pendingSelection.map(o => o.created_at).sort().at(-1)
@@ -109,6 +127,13 @@ export function AdminOrders() {
   const [addresses, setAddresses] = useState<DraftAddress[] | null>()
   const [draftAddress, setDraftAddress] = useState<number>()
   const addressRequest = useRef(0)
+  const draftForm = useRef<HTMLFieldSetElement>(null)
+  useEffect(() => {
+    // The Retry button disappears while addresses load and takes keyboard focus with it.
+    if (addresses !== undefined && document.activeElement === document.body) {
+      draftForm.current?.querySelector<HTMLElement>('[role=alert] button, [name=draftAddress]:checked, [name=draftPayment]:checked')?.focus({ preventScroll: true })
+    }
+  }, [addresses])
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
   const units = draftItems.map(item => {
@@ -122,11 +147,12 @@ export function AdminOrders() {
   const [createdOrderId, setCreatedOrderId] = useState<number | null>(null)
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
-  const [dispatching, setDispatching] = useState<number | null>(null)
+  const [dispatching, setDispatching] = useState<number[]>([])
+  const startCourier = (id: number) => setDispatching(ids => [...ids, id])
+  const endCourier = (id: number) => setDispatching(ids => ids.filter(other => other !== id))
   const [branches, setBranches] = useState<Record<number, string>>({})
   const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null)
   const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
-  const [orderNotice, setOrderNotice] = useState<{ id: number; text: string }>()
   const [advanceError, setAdvanceError] = useState('')
 
   function advanceStatus(orderId: number, current: string) {
@@ -162,10 +188,10 @@ export function AdminOrders() {
       if (request !== addressRequest.current) return
       setAddresses(list)
       setDraftAddress(list[0]?.id)
+      if (!list.length) setCash(false)
     }).catch(() => { if (request === addressRequest.current) setAddresses(null) })
   }
 
-  // Null for any other refusal.
   function draftRefusal(code: string) {
     switch (code) {
       case 'CASH_ADDRESS': return i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
@@ -263,10 +289,10 @@ export function AdminOrders() {
   }
 
   function handleDispatch(orderId: number, branchKey: string) {
-    setDispatching(orderId)
+    startCourier(orderId)
     setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
     dispatchDelivery(orderId, branchKey).then(() => {
-      setDispatching(null)
+      endCourier(orderId)
       setBranches(previous => {
         const next = { ...previous }
         delete next[orderId]
@@ -275,7 +301,7 @@ export function AdminOrders() {
       load()
     }).catch((e) => {
       setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Dispatch failed') }))
-      setDispatching(null)
+      endCourier(orderId)
       load()
     })
   }
@@ -302,28 +328,31 @@ export function AdminOrders() {
   }
 
   async function refreshCourier(id: number) {
-    setDispatching(id)
+    startCourier(id)
     setOrderNotice(undefined)
+    let text = ''
     setDispatchError(p => ({ ...p, [id]: '' }))
     try {
       const { changed, delivery_status } = await refreshDelivery(id)
-      setOrderNotice({ id, text: changed ? i18n.t('Order {id}: Armada now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
-        : i18n.t('Order {id}: Armada shows no change in delivery status.', { id }) })
+      text = changed ? i18n.t('Order {id}: Armada now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
+        : i18n.t('Order {id}: Armada shows no change in delivery status.', { id })
     } catch (e) {
       setDispatchError(p => ({ ...p, [id]: e instanceof HttpError && e.message === 'ARMADA_UNCONFIRMED'
         ? i18n.t('Could not confirm the delivery status with Armada. Nothing changed on this order. Try again.')
         : i18n.t('Refresh the order and check its history before trying again.') }))
-    } finally { setDispatching(null); refresh() }
+    }
+    endCourier(id)
+    refresh(text ? { id, text } : undefined)
   }
 
   async function resolveBooking(orderId: number, request: Promise<null>) {
-    setDispatching(orderId)
+    startCourier(orderId)
     try {
       await request
       setDispatchError(p => ({ ...p, [orderId]: '' }))
     } catch {
       setDispatchError(p => ({ ...p, [orderId]: i18n.t('Could not confirm this booking with Armada.') }))
-    } finally { setDispatching(null); load() }
+    } finally { endCourier(orderId); load() }
   }
 
   return (
@@ -372,8 +401,7 @@ export function AdminOrders() {
           </select>
         </label>
       </div>}
-      {/* A filter can remove the order that just changed, and its own notice with it. */}
-      <p role="status" className="text-sm mb-3">{notice || (orderNotice && !orders.some(o => o.id === orderNotice.id) ? orderNotice.text : '')}</p>
+      <p ref={pageNotice} role="status" tabIndex={-1} className="text-sm mb-3">{notice || removedNotice}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
         <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [html:has(.cookie-strip)_&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
           // With large text, the space kept above the cookie prompt leaves too little room below the notice, so these
@@ -396,11 +424,12 @@ export function AdminOrders() {
       {advanceError && <p className="text-sm text-destructive mb-4">{advanceError}</p>}
 
       {canCreate && showDraft && (
-        <fieldset disabled={savingDraft} className="min-w-0 p-4 mb-6 rounded-md border border-border space-y-3">
+        <fieldset ref={draftForm} disabled={savingDraft} className="min-w-0 p-4 mb-6 rounded-md border border-border space-y-3">
           <h3 className="font-semibold">{i18n.t('Manual order')}</h3>
           <select aria-label={i18n.t('Select a customer')} value={draftUser} onChange={e => {
             setDraftUser(e.target.value)
             setWholesale(!!users.find(u => u.id === Number(e.target.value))?.is_wholesale)
+            setCash(false)
             loadAddresses(Number(e.target.value))
           }} className="px-3 py-2 min-h-11 rounded-lg border border-border bg-surface-raised text-sm w-full">
             <option value="">{i18n.t('Select a customer')}</option>
@@ -410,7 +439,7 @@ export function AdminOrders() {
             <legend>{i18n.t('Delivery Address')}</legend>
             {addresses === null ? <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm text-destructive">
               {i18n.t('Could not load the saved addresses.')}
-              <Button variant="ghost" className="min-h-11 underline" onClick={() => loadAddresses(Number(draftUser))}>{i18n.t('Retry')}</Button>
+              <Button variant="ghost" className="min-h-11 min-w-11 underline" onClick={() => loadAddresses(Number(draftUser))}>{i18n.t('Retry')}</Button>
             </div> : !addresses ? <p role="status" className="text-sm py-3">{i18n.t('Loading...')}</p>
             : !addresses.length ? <p className="text-sm py-3">{i18n.t('This customer has no saved addresses. Only online payment is available.')}</p>
             : addresses.map(address => <label key={address.id} className="flex items-center min-h-11 py-1 gap-2">
@@ -424,7 +453,7 @@ export function AdminOrders() {
           <fieldset className="flex flex-wrap gap-x-5 min-w-0" disabled={!draftUser}>
             <legend>{i18n.t('Payment method')}</legend>
             <label className="flex items-center min-h-11 gap-2"><input type="radio" name="draftPayment" checked={!cash} onChange={() => setCash(false)} />{i18n.t('Online')}</label>
-            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="draftPayment" checked={cash} onChange={() => setCash(true)} />{i18n.t('Cash on delivery')}</label>
+            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="draftPayment" checked={cash} disabled={!addresses?.length} onChange={() => setCash(true)} />{i18n.t('Cash on delivery')}</label>
           </fieldset>
           <fieldset className="flex flex-wrap gap-x-5 min-w-0" disabled={!draftUser}>
             <legend>{i18n.t('Price type')}</legend>
@@ -473,7 +502,7 @@ export function AdminOrders() {
         {refreshFailed && <p role="alert" className="text-destructive">
           {i18n.t('Order history may be out of date. Refresh it before sending again.')}
         </p>}
-        <Button variant="ghost" className="min-h-11 underline" onClick={refresh}>
+        <Button variant="ghost" className="min-h-11 underline" onClick={() => refresh()}>
           {refreshFailed ? i18n.t('Retry') : i18n.t('Refresh orders')}
         </Button>
       </div>
@@ -498,8 +527,7 @@ export function AdminOrders() {
               },
               done: text => {
                 setDispatchError(previous => ({ ...previous, [order.id]: '' }))
-                setOrderNotice({ id: order.id, text })
-                refresh()
+                refresh({ id: order.id, text })
               },
               onRefreshCourier: refreshCourier,
               onAdvance: advanceStatus,
@@ -514,7 +542,7 @@ export function AdminOrders() {
             branchDisplayName={branchDisplayName}
             branch={branches[order.id] ?? ''}
             setBranch={key => setBranches(previous => ({ ...previous, [order.id]: key }))}
-            dispatchLoading={dispatching}
+            courierBusy={dispatching.includes(order.id)}
             cancellingOrderId={cancellingOrderId}
             dispatchError={dispatchError}
             notice={orderNotice?.id === order.id ? orderNotice.text : ''}

@@ -140,6 +140,22 @@ it('changes nothing when Armada cannot be reached or answers about another booki
   }
   assert.deepEqual(await (await refresh(ahead)).json(), { ok: true, data: { changed: false, delivery_status: 'en_route' } })
   assert.deepEqual(await read(ahead), enRoute)
+
+  // Neither lookup may move this order, or another one, on conflicting answers.
+  const [mine, theirs] = ['aaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbb']
+  const selected = seed({ ...courier(mine), booking_reference: null })
+  const other = seed({ ...courier(theirs), booking_reference: null })
+  const untouched = [await read(selected), await read(other)]
+  const conflicts = [
+    [{ id: mine, code: 'SHARED', status: 'completed' }, { id: theirs, code: 'SHARED', reference: `ALB-${other}`, status: 'completed' }],
+    [{ id: mine, code: 'SHARED', reference: `ALB-${other}`, status: 'completed' }, { id: mine, code: 'SHARED', status: 'completed' }],
+  ]
+  for (const [first, second] of conflicts) {
+    app.armada.deliveries.set(mine, first)
+    app.armada.deliveries.set('SHARED', second)
+    assert.deepEqual(await answer(await refresh(selected)), [502, 'ARMADA_UNCONFIRMED'])
+    assert.deepEqual([await read(selected), await read(other)], untouched)
+  }
 })
 
 const items = [{ product_id: 2, quantity: 1 }]
@@ -162,6 +178,9 @@ it('books a manual cash order for its total at the chosen address and lists it i
   for (const edited of [{ address_id: 1 }, { address_id: work, payment_method: 'online' }]) {
     assert.deepEqual(await answer(await draft({ attempt, ...edited })), [409, 'ORDER_ALREADY_CREATED'])
   }
+
+  app.db.prepare("UPDATE addresses SET street='New Street' WHERE id=?").run(work)
+  assert.deepEqual(await answer(await draft({ attempt, address_id: work })), [409, 'ORDER_ALREADY_CREATED'], 'staff now see another destination')
 
   const order = await read(id)
   assert.partialDeepStrictEqual(order, { status: 'confirmed', payment_status: 'pending', payment_method: 'cash_on_delivery',

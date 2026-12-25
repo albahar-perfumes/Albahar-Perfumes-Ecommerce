@@ -107,7 +107,7 @@ export function OrderActions({ order, locale, pack, payments, reload, done, bran
     </div>}
     {payments && order.payment_method === 'cash_on_delivery' && ['delivered', 'returned'].includes(order.status) && <details ref={correction}>
       <summary>{order.payment_status !== 'pending' ? i18n.t('Cash not collected') : i18n.t('Cash collected')}</summary>
-      {correctionRefusal ? <p className="pb-3">{correctionRefusal}</p> : <form className="grid gap-3 pb-3" onSubmit={e => {
+      {correctionRefusal ? <p className="pb-3">{correctionRefusal}</p> : <form key={order.payment_status} className="grid gap-3 pb-3" onSubmit={e => {
         e.preventDefault()
         const note = String(new FormData(e.currentTarget).get('note')).trim()
         if (!note) return setError(i18n.t('Enter a reason for the change.'))
@@ -116,7 +116,7 @@ export function OrderActions({ order, locale, pack, payments, reload, done, bran
         <p>{collected
           ? i18n.t('If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change.', { amount: formatKWD(order.total) })
           : i18n.t('If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change.', { amount: formatKWD(order.total) })}</p>
-        <label>{i18n.t('Reason for change')}<Input name="note" required maxLength={500} dir="auto" /></label>
+        <label>{i18n.t('Reason for change')}<Input name="note" className="min-h-11" required maxLength={500} dir="auto" /></label>
         <p className="text-ink-muted">{i18n.t('Your name and reason will appear in the order history.')}</p>
         <Button className="justify-self-start" disabled={busy}>{collected ? i18n.t('Set to Pending') : i18n.t('Set to Paid')}</Button>
       </form>}

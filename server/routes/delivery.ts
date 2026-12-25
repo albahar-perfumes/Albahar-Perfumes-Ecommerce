@@ -32,8 +32,8 @@ adminDeliveryRoutes.post('/delivery/check', requirePermission('pack_and_book_cou
 adminDeliveryRoutes.post('/delivery/refresh', requirePermission('pack_and_book_courier'), async (req, res) => {
   const { order_id } = req.body ?? {}
   if (!Number.isSafeInteger(order_id)) return void res.status(400).json({ ok: false, error: 'order_id required' })
-  const read = () => getDb().prepare('SELECT status, delivery_id, delivery_status FROM orders WHERE id=?').get(order_id) as
-    { status: string; delivery_id: string | null; delivery_status: string | null } | undefined
+  const read = () => getDb().prepare('SELECT status, delivery_id, delivery_status, booking_reference FROM orders WHERE id=?').get(order_id) as
+    { status: string; delivery_id: string | null; delivery_status: string | null; booking_reference: string | null } | undefined
   const before = read()
   if (!before || !isDeliveryCode(before.delivery_id) || !['confirmed', 'packed', 'dispatched'].includes(before.status) ||
       ['failed', 'canceled'].includes(String(before.delivery_status))) {
@@ -45,10 +45,11 @@ adminDeliveryRoutes.post('/delivery/refresh', requirePermission('pack_and_book_c
     // Legacy bookings store an internal ID. Find its public code first, as cancellation does.
     if (/^[a-f0-9]{24}$/i.test(stored)) {
       const live = await getDelivery(stored)
-      if (!live || !isDeliveryCode(live.code) || (live.id && live.id !== stored)) throw new Error(`Cannot verify legacy Armada booking for order ${order_id}`)
+      if (!live || !isDeliveryCode(live.code) || (live.id && live.id !== stored) ||
+          (live.reference && live.reference !== (before.booking_reference ?? `ALB-${order_id}`))) throw new Error(`Cannot verify legacy Armada booking for order ${order_id}`)
       code = live.code
     }
-    await verifyDelivery(code, undefined, stored)
+    await verifyDelivery(code, undefined, stored, order_id)
   } catch (error) {
     console.warn('Armada status check failed', { order_id, reason: error instanceof Error ? error.message : 'Unknown error' })
     return void res.status(502).json({ ok: false, error: 'ARMADA_UNCONFIRMED' })
@@ -281,7 +282,8 @@ router.post('/delivery/webhook', async (req, res) => {
   }
 })
 
-async function verifyDelivery(code: string, reported: unknown, hintedId: unknown) {
+// A webhook has to find its order. Staff already chose one, so an answer about any other order changes nothing.
+async function verifyDelivery(code: string, reported: unknown, hintedId: unknown, selectedId?: number) {
   const db = getDb()
   let order = db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(code) as Record<string, unknown> | undefined
   const legacyOrder = !order && typeof hintedId === 'string' && /^[a-f0-9]{24}$/i.test(hintedId)
@@ -316,6 +318,7 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
         .get(Number(reference[1])) as Record<string, unknown> | undefined
     }
   }
+  if (selectedId !== undefined && order?.id !== selectedId) throw new Error(`Armada answered about a different booking than order ${selectedId}`)
   if (!order) return
   if (source.reference && source.reference !== (order.booking_reference ?? `ALB-${order.id}`)) {
     throw new Error(`Conflicting Armada reference for order ${order.id}. Check the delivery code in the dashboard.`)

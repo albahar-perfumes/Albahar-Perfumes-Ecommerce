@@ -238,8 +238,12 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
   // The form reuses the attempt ID after a lost response. Check for a saved order before creating another.
   const attempt = z.uuid().optional().safeParse(req.body.attempt)
   if (!attempt.success) return void res.status(400).json({ ok: false, error: 'Invalid attempt' })
+  // Customers can edit a saved address in place, so its ID alone does not identify the destination.
+  const address = db.prepare(`SELECT id, street, city, area, block, building, floor, apartment, latitude, longitude
+    FROM addresses WHERE user_id=? AND ${address_id === undefined ? 'is_default=1' : 'id=?'} LIMIT 1`)
+    .get(...(address_id === undefined ? [user_id] : [user_id, address_id])) as { id: number } | undefined
   const requestKey = createHash('sha256').update(JSON.stringify([
-    req.user!.id, user_id, price_type, payment_method, address_id, notes, req.body.expected_subtotal, req.body.expected_prices,
+    req.user!.id, user_id, price_type, payment_method, address, notes, req.body.expected_subtotal, req.body.expected_prices,
     validated.items.map(item => [item.product_id, item.variant_id, item.quantity]),
   ])).digest('hex')
 
@@ -253,16 +257,13 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
     }
     // Same order-intake module as customer checkout: variant price, variant
     // stock, and the atomic decrement all come from one implementation.
-    const addressId = (address_id === undefined
-      ? db.prepare('SELECT id FROM addresses WHERE user_id=? AND is_default=1 LIMIT 1').pluck().get(user_id)
-      : db.prepare('SELECT id FROM addresses WHERE user_id=? AND id=?').pluck().get(user_id, address_id)) as number | undefined
-    if (address_id !== undefined && !addressId) throw new Error('INVALID_ADDRESS')
+    if (address_id !== undefined && !address) throw new Error('INVALID_ADDRESS')
     const cash = payment_method === 'cash_on_delivery'
     const phone = cash ? deliveryPhone(db.prepare('SELECT phone FROM users WHERE id=?').pluck().get(user_id)) : undefined
     if (cash && !validPhone(phone)) throw new Error('CASH_PHONE')
     const { orderId } = createOrder({
       userId: user_id,
-      addressId,
+      addressId: address?.id,
       items: validated.items,
       notes,
       wholesale: price_type === 'wholesale',
