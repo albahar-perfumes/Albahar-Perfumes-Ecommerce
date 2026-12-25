@@ -1,9 +1,10 @@
 import { getDb } from '../db/index.js'
+import type { PublicProduct } from '../routes/products.js'
+import { matchMenuPage } from './menu.js'
 
 export type Lang = 'ar' | 'en'
 export type Category = { id: number; name_ar: string; name_en: string; slug: string; parent_id: number | null }
 type Priced = { price: number | null; list_price?: number | null }
-type Listed = Priced & { name_ar: string; name_en: string; slug: string; variant_id?: number | null }
 
 // The app's own wording, from client/src/i18n/ar/messages.po. A test compares the two.
 export const arabic = {
@@ -15,6 +16,18 @@ export const arabic = {
   'Departments': 'أقسام البحر',
   'Choose size': 'اختر الحجم',
   'Sold out': 'نفذ',
+  'Sold Out': 'نفد من المخزون',
+  'ml': 'مل',
+  'g': 'غ',
+  'KWD': 'د.ك',
+  'Perfumes': 'عطور',
+  'Oud oils': 'دهن العود',
+  'Bakhoor': 'البخور',
+  'Musk oils': 'دهن المسك',
+  'Rose oils': 'دهن الورد',
+  'Gifts': 'الهدايا',
+  'Search results': 'نتائج البحث',
+  'Warm saffron and white musk': 'زعفران دافئ ومسك أبيض',
   'You May Also Like': 'قد ينال إعجابك',
   'Browse products': 'تصفح المنتجات',
   'Customer': 'عميل',
@@ -64,18 +77,40 @@ export function productPath(slug: string, variantId?: number | null) {
 }
 export function categoryPath(slug: string) { return `/products?category_slug=${encodeURIComponent(slug)}` }
 
-export function productList(products: Listed[], lang: Lang, heading: 'h2' | 'h3') {
-  return `<ul>${products.map(product => `<li><${heading}>${link(productPath(product.slug, product.variant_id), product[`name_${lang}`])}</${heading}>
-    <p>${priceText(product)}</p></li>`).join('')}</ul>`
+/** A size with its unit in the shopper's language. Some catalogue values name a product type instead. */
+export function sizeText(value: string, lang: Lang) {
+  if (/^(set|document)$/i.test(value.trim())) return ''
+  const [, amount, unit] = value.trim().match(/^((?:\p{Nd}+\s*[×x]\s*)?\p{Nd}+(?:[.٫]\p{Nd}+)?)\s*(ml|مل|gm?|غرام|غ|جم)$/iu) ?? []
+  return amount ? `${amount} ${translate(lang, /^(ml|مل)$/i.test(unit) ? 'ml' : 'g')}` : value
+}
+
+/** The same facts as the app's ProductCard. */
+export function productList(products: PublicProduct[], lang: Lang, heading: 'h2' | 'h3') {
+  return `<ul>${products.map(product => {
+    const single = !product.has_variants && !product.variant_id
+    const size = product[`variant_name_${lang}`] || (single ? product.volume : null)
+    const state = !product.in_stock ? translate(lang, 'Sold Out') : size ? sizeText(size, lang) : single ? '' : translate(lang, 'Choose size')
+    return `<li><${heading}>${link(productPath(product.slug, product.variant_id), product[`name_${lang}`])}</${heading}>
+      ${paragraphs(product[`description_${lang}`])}${state && `<p>${text(state)}</p>`}<p>${priceText(product)}</p></li>`
+  }).join('')}</ul>`
 }
 
 export function readCategories() {
   return getDb().prepare('SELECT * FROM categories ORDER BY name_ar').all() as Category[]
 }
-export function departments(lang: Lang) {
-  const links = readCategories().filter(category => category.slug !== 'services')
-    .map(category => `<li>${link(categoryPath(category.slug), category[`name_${lang}`])}</li>`)
-  return `<nav aria-label="${translate(lang, 'Departments')}"><ul>${links.join('')}</ul></nav>`
+/** The departments under the catalogue, or the fixed six of the homepage. */
+export function departments(lang: Lang, home = false) {
+  const categories = readCategories()
+  const links = home
+    ? ([['perfumes', 'Perfumes'], ['oud-oils', 'Oud oils'], ['incense', 'Bakhoor'], ['musk-oils', 'Musk oils'], ['flower-oils', 'Rose oils']] as const)
+        .map(([slug, name]) => link(categoryPath(slug), translate(lang, name)))
+    : categories.filter(({ slug }) => slug !== 'services' && slug !== 'gifts').map(category => link(categoryPath(category.slug), category[`name_${lang}`]))
+  // Like the app, lead to the discovery set until the shop has a Gifts category.
+  const gifts = categories.find(({ slug }) => slug === 'gifts')
+  const discovery = gifts ? undefined : getDb().prepare("SELECT slug FROM products WHERE sku = 'PERF-DISCOVERY'").pluck().get() as string | undefined
+  if (gifts) links.push(link(categoryPath('gifts'), home ? translate(lang, 'Gifts') : gifts[`name_${lang}`]))
+  else if (discovery && matchMenuPage(productPath(discovery))) links.push(link(productPath(discovery), translate(lang, 'Gifts')))
+  return `<nav aria-label="${translate(lang, 'Departments')}"><ul>${links.map(item => `<li>${item}</li>`).join('')}</ul></nav>`
 }
 
 /** The same path as the app's Breadcrumbs. */
@@ -112,24 +147,23 @@ type ShopHtml = {
   /** More tags for the head, such as preloads. */
   head?: string
   root: string
+  missing?: boolean
 }
 
 /** Puts one page into the client's index.html. The client removes the data-served tags once it has added its own.
- * It keeps those that name the current address, because it has no copy of them. */
-export function fillShell(shell: string, { lang, site, title, description, path, image, head = '', root }: ShopHtml) {
+ * The language on the title tells the client whether they still fit. */
+export function fillShell(shell: string, { lang, site, title, description, path, image, head = '', root, missing }: ShopHtml) {
   const words = description && attribute(description)
   const tags = [
-    `<title data-served>${attribute(title)}</title>`, `<meta data-served property="og:title" content="${attribute(title)}" />`,
+    `<title data-served${missing ? '="missing"' : ''} lang="${lang}">${attribute(title)}</title>`, `<meta data-served property="og:title" content="${attribute(title)}" />`,
     ...words ? [`<meta data-served name="description" content="${words}" />`, `<meta data-served property="og:description" content="${words}" />`] : [],
     '<meta data-served property="og:type" content="website" />', `<meta data-served property="og:site_name" content="${brand}" />`,
   ]
   if (path) {
     const url = attribute(site + path), query = path.includes('?')
-    // Campaign pages add their own alternates, and the app changes category without leaving /products.
-    const kept = query || path.startsWith('/p/') ? '' : `="${attribute(path)}"`
     tags.push(`<meta data-served property="og:url" content="${url}" />`, `<link data-served rel="canonical" href="${url}" />`,
       ...[['en', 'lang=en'], ['ar', 'lang=ar'], ['x-default', '']].map(([language, choice]) =>
-        `<link data-served${kept} rel="alternate" hreflang="${language}" href="${url}${choice && (query ? '&amp;' : '?') + choice}" />`))
+        `<link data-served rel="alternate" hreflang="${language}" href="${url}${choice && (query ? '&amp;' : '?') + choice}" />`))
   }
   if (image) tags.push(`<meta data-served property="og:image" content="${attribute(image)}" />`,
     '<meta data-served name="twitter:card" content="summary_large_image" />', `<meta data-served name="twitter:image" content="${attribute(image)}" />`)
@@ -142,7 +176,8 @@ export function fillShell(shell: string, { lang, site, title, description, path,
 export function notFound(shell: string, lang: Lang, site: string, root = '') {
   return fillShell(shell, {
     lang, site, title: `${translate(lang, 'Not Found')} — ${brand}`, description: translate(lang, 'Page not found — {brand}', { brand }),
-    root: copy(`<h1>${translate(lang, 'Page Not Found')}</h1><p>${translate(lang, "The page you're looking for doesn't exist.")}</p>
+    // The client then keeps this title in both languages, even on a product page that has no title of its own yet.
+    missing: true, root: copy(`<h1>${translate(lang, 'Page Not Found')}</h1><p>${translate(lang, "The page you're looking for doesn't exist.")}</p>
       <p>${link('/', translate(lang, 'Go Home'))}</p><p>${link('/products', translate(lang, 'Browse products'))}</p>`) + root,
   })
 }

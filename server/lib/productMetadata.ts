@@ -5,10 +5,6 @@ import {
   attribute, brand, breadcrumbs, copy, fillShell, paragraphs, priceText, productList, productPath, readCategories, scriptJson, text, translate, type Lang,
 } from './shopHtml.js'
 
-type Product = NonNullable<ReturnType<typeof readProduct>> & Record<
-  'slug' | 'name_ar' | 'name_en', string> & Record<
-  'images' | 'description_ar' | 'description_en' | 'meta_title_ar' | 'meta_title_en' | 'meta_description_ar' | 'meta_description_en', string | null> & {
-  price: number | null; list_price: number | null; rating_average: number | null; review_count: number }
 type Variant = { id: number; name_ar: string; name_en: string; stock: number; price: number | null; list_price: number | null }
 
 // The client's loading state. It paints as soon as the styles arrive, and React replaces it with the product.
@@ -30,10 +26,10 @@ export function firstImage(images: string | null) {
 
 /** A product page with its words, prices and links, and the data that gives the client its full height at once.
  * The client then refreshes it from the API. Returns null for an unknown product. */
-export function productPage(shell: string, { slug, lang, site, path, variant }: {
-  slug: string; lang: Lang; site: string; path: string; variant?: unknown
+export function productPage(shell: string, { slug, lang, site, path, variants: requested = [] }: {
+  slug: string; lang: Lang; site: string; path: string; variants?: string[]
 }) {
-  const product = readProduct(slug) as Product | null
+  const product = readProduct(slug)
   if (!product) return null
   const db = getDb()
   const variants = readVariants(product.id) as Variant[]
@@ -44,13 +40,13 @@ export function productPage(shell: string, { slug, lang, site, path, variant }: 
   const json = scriptJson({ slug, product, variants, related, categories, settings: getSettings() })
 
   // The same size as the client selects for this address.
-  const selected = variants.find(v => String(v.id) === variant) ?? variants.find(v => v.stock > 0) ?? variants[0]
+  const selected = (requested.length === 1 ? variants.find(v => String(v.id) === requested[0]) : undefined) ?? variants.find(v => v.stock > 0) ?? variants[0]
   const offer = selected?.price != null ? selected : product
   const soldOut = !product.in_stock || (selected?.stock ?? product.available_quantity ?? 1) <= 0
   const name = product[`name_${lang}`], description = product[`description_${lang}`]
   const image = firstImage(product.images)
   const metadata = {
-    '@context': 'https://schema.org', '@type': 'Product', name, description: description?.slice(0, 300), image: image ? site + image : undefined,
+    '@context': 'https://schema.org', '@type': 'Product', name, sku: product.sku, description: description?.slice(0, 300), image: image ? site + image : undefined,
     aggregateRating: product.review_count ? { '@type': 'AggregateRating', ratingValue: product.rating_average, reviewCount: product.review_count } : undefined,
     brand: { '@type': 'Brand', name: 'Al Bahar Perfumes' },
     offers: offer.price === null ? undefined : { '@type': 'Offer', price: offer.price.toFixed(3), priceCurrency: 'KWD',
@@ -69,7 +65,7 @@ export function productPage(shell: string, { slug, lang, site, path, variant }: 
     root: loadingState + copy(`${breadcrumbs(lang, site, categories.find(c => c.id === product.category_id), { name, to: productPath(product.slug) })}
       <h1>${text(name)}</h1><p>${priceText(offer)}${soldOut ? ` ${translate(lang, 'Sold out')}` : ''}</p>
       ${sizes.length ? `<h2>${translate(lang, 'Choose size')}</h2><ul>${sizes.join('')}</ul>` : ''}${paragraphs(description)}
-      ${related.length ? `<h2>${translate(lang, 'You May Also Like')}</h2>${productList(related as unknown as Product[], lang, 'h3')}` : ''}`)
+      ${related.length ? `<h2>${translate(lang, 'You May Also Like')}</h2>${productList(related, lang, 'h3')}` : ''}`)
       + `<script id="served-product" type="application/json">${json}</script>`,
   })
 }

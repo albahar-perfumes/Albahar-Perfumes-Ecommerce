@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { campaignPages } from '../../routes/homepage.js'
 import { shopPages } from '../../routes/shopPages.js'
+import { seoRedirects } from '../../middleware/seo.js'
 import { originalSections, type PageEditor } from '../../lib/homepage.js'
 import { arabic } from '../../lib/shopHtml.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
@@ -13,6 +14,7 @@ let app: TestApp
 before(async () => {
   app = await createFullTestApp()
   const shell = () => client('index.html')
+  app.app.use(seoRedirects)
   app.app.use('/p', campaignPages(shell, site))
   app.app.use(shopPages(shell, site))
 })
@@ -39,8 +41,18 @@ it('puts the name, price of the selected size and breadcrumbs of a product in th
 
 it('lists a category under its own name and address', async () => {
   const { html, body } = await open('/products?category_slug=musk&lang=en')
-  assert.match(body, /<h1>Musk<\/h1>[^]*<h2><a href="\/products\/test-musk">Test Musk<\/a><\/h2>\s*<p><bdi dir="ltr">1500\.000 KWD/)
+  assert.match(body, /<h1>Musk<\/h1>[^]*<h2><a href="\/products\/test-musk">Test Musk<\/a><\/h2>\s*<p dir="auto">Test description<\/p><p><bdi dir="ltr">1500\.000 KWD/)
   assert.ok(!body.includes('test-oud'))
+  const byId = await app.fetch('/products?category=02&lang=en', { redirect: 'manual' })
+  assert.equal(byId.headers.get('location'), '/products?lang=en&category_slug=musk')
+  // The app reads the first of two values.
+  assert.match((await open('/products?category_slug=musk&category_slug=oud&lang=en')).body, /<h1>Musk</)
+  assert.match((await open('/products?lang=en&sort=&in_stock=0')).body, /Out of Stock<\/a><\/h2>[^]*?<p>Sold Out<\/p>/)
+  for (const filter of ['in_stock=1', 'sort=price_asc&min_price=1500', 'sort=newest&max_price=1500', 'sku=TEST-002', 'min_price=none']) {
+    const { data = [] } = await (await app.fetch(`/api/products?${filter}`)).json() as { data?: { slug: string }[] }
+    const listing = (await open(`/products?${filter}`)).body
+    assert.deepEqual([...listing.matchAll(/<h2><a href="\/products\/([^"?]+)/g)].map(match => match[1]), data.map(({ slug }) => slug), filter)
+  }
   assert.ok(html.includes(`rel="canonical" href="${site}/products?category_slug=musk"`))
   assert.ok(html.includes(`hreflang="en" href="${site}/products?category_slug=musk&amp;lang=en"`))
 })
@@ -64,7 +76,7 @@ it('puts the sections of a published page in the body, and the next publication 
 
   const home = await (await app.fetch('/api/admin/homepage', { headers: { Authorization: `Bearer ${token}` } })).json() as { data: PageEditor }
   await post('/homepage/publish', { revision: home.data.revision, sections: [row('Home row'), faq] })
-  assert.match((await open('/?lang=en')).body, /Home row[^]*<h2>FAQ<\/h2>[^]*<a href="\/products\?category_slug=oud">/)
+  assert.match((await open('/?lang=en')).body, /Home row[^]*<h2>FAQ<\/h2>[^]*<a href="\/products\?category_slug=flower-oils">Rose oils</)
 })
 
 it('shows a blog post only while it is published', async () => {
@@ -79,8 +91,8 @@ it('answers every address the app knows, and 404 for the rest', async () => {
   for (const [, path] of client('src/lib/routes.tsx').matchAll(/<Route (?:id="admin" )?path="(\/[^":]*(?::id\/tracking)?)"/g)) {
     assert.equal((await open(path.replace(':id', '7'))).status, 200, path)
   }
-  for (const path of ['/admin/pages/home', '/cart/', '/products/', '/products/test-oud/']) assert.equal((await open(path)).status, 200, path)
-  for (const path of ['/unknown', '/products/unknown', '/products/%', '/products/test-oud/more', '/products?category_slug=unknown', '/blog/unknown', '/cartoon', '/orders/7']) {
+  for (const path of ['/admin/pages/home', '/cart/', '/products/', '/products/test-oud/', '/prod%75cts/test-oud']) assert.equal((await open(path)).status, 200, path)
+  for (const path of ['/unknown', '/products/unknown', '/products/%', '/products/test-oud/more', '/products?category_slug=unknown', '/products?category=99', '/blog/unknown', '/cartoon', '/orders/7']) {
     const { status, html } = await open(path)
     assert.equal(status, 404, path)
     assert.equal(html.match(/<title/g)?.length, 1, path)

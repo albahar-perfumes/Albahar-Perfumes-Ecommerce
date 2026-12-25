@@ -10,6 +10,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { Footer } from './Footer'
 import { WhatsAppButton } from './WhatsAppButton'
 import { BackToTop } from './BackToTop'
+import { SeoFallback } from './Seo'
 import { events, resumeTracking } from '../lib/events'
 import { hasPendingSubmission, subscribeSubmissions } from '../lib/api/checkout'
 import { canTrack, savedGrant } from '../lib/consent'
@@ -46,6 +47,7 @@ export function Layout() {
       <Helmet>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Helmet>
+      {!admin && <SeoFallback />}
       <a href="#main-content" tabIndex={0} onClick={event => {
         if (!isStaffPreview(path, hash)) return
         event.preventDefault()

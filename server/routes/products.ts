@@ -17,11 +17,30 @@ export function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
     LEFT JOIN review_totals totals ON totals.product_id = products.id`
 }
 
+/** A product as anyone may read it. */
+export type PublicProduct = Record<'slug' | 'name_ar' | 'name_en' | 'sku', string> & Record<
+  'description_ar' | 'description_en' | 'images' | 'volume' | 'meta_title_ar' | 'meta_title_en' | 'meta_description_ar' | 'meta_description_en', string | null> & {
+  id: number; category_id: number | null; price: number; list_price: number | null; in_stock: boolean; has_variants: boolean
+  rating_average: number | null; review_count: number
+  single_variant?: { id: number; name_ar: string; name_en: string }
+  /** The size on offer, in a list of Sales. */
+  variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null
+}
+
 export function sanitizeProduct(p: Record<string, unknown>) {
   const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, details: _details, details_version: _version,
     has_stock, has_variants, single_variant, current_price, ...rest } = p
   return { ...rest, price: current_price, in_stock: has_stock === 1, has_variants: has_variants === 1,
-    single_variant: typeof single_variant === 'string' ? JSON.parse(single_variant) : undefined }
+    single_variant: typeof single_variant === 'string' ? JSON.parse(single_variant) : undefined } as unknown as PublicProduct
+}
+
+export function productOrder(sort: unknown) {
+  switch (sort) {
+    case 'price_asc': return ' ORDER BY current_price ASC, id DESC'
+    case 'price_desc': return ' ORDER BY current_price DESC, id DESC'
+    case 'newest': return ' ORDER BY created_at DESC, id DESC'
+    default: return ' ORDER BY id DESC'
+  }
 }
 
 router.get('/', async (req, res) => {
@@ -118,19 +137,7 @@ router.get('/', async (req, res) => {
     countSql += filter
   }
 
-  switch (sort) {
-    case 'price_asc':
-      sql += ' ORDER BY current_price ASC, id DESC'
-      break
-    case 'price_desc':
-      sql += ' ORDER BY current_price DESC, id DESC'
-      break
-    case 'newest':
-      sql += ' ORDER BY created_at DESC, id DESC'
-      break
-    default:
-      sql += ' ORDER BY id DESC'
-  }
+  sql += productOrder(sort)
 
   const pageSize = limit ? Math.min(Math.max(Number(limit), 1), 100) : 20
   const pageOffset = offset ? Math.max(Number(offset), 0) : 0

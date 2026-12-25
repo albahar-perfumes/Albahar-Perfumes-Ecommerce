@@ -1,5 +1,5 @@
 import { getDb } from '../db/index.js'
-import { publicProducts, sanitizeProduct } from '../routes/products.js'
+import { publicProducts, sanitizeProduct, type PublicProduct } from '../routes/products.js'
 import { reviewerName } from './reviewerName.js'
 import type { HomeReview, RowItems, RowSource } from './homepage.js'
 
@@ -12,8 +12,6 @@ const onSale = `(SELECT p.*, v.id AS variant_id, v.name_ar AS variant_name_ar, v
     SELECT s.variant_id FROM prices s LEFT JOIN product_variants x ON x.id=s.variant_id
     WHERE s.product_id=p.id AND s.list_price>s.price ORDER BY x.stock>0 DESC, s.price, x.id LIMIT 1
   )) AS products`
-
-type PublicProduct = ReturnType<typeof sanitizeProduct>
 
 export function rowItems({ source, ids, category, count }: RowSource): RowItems<PublicProduct> {
   const db = getDb()

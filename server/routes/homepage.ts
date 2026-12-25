@@ -8,7 +8,7 @@ import {
 import { reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
 import { catalog } from '../lib/pricing.js'
 import { getSettings } from '../lib/settings.js'
-import { copy, departments, fillShell, link, notFound, paragraphs, productList, productPath, scriptJson, text, translate, type Lang } from '../lib/shopHtml.js'
+import { copy, departments, fillShell, link, notFound, paragraphs, productList, productPath, scriptJson, sizeText, text, translate, type Lang } from '../lib/shopHtml.js'
 import { requirePermission } from '../middleware/auth.js'
 import { signPagePreview, validPagePreview } from '../lib/token.js'
 import { mediaUrls, receiveMedia, serveMedia, validMedia } from '../lib/homepageMedia.js'
@@ -159,6 +159,17 @@ function shoppingTarget(destination: HeroDestination): HeroTarget | null {
 
 function embed(id: string, data: object) { return `<script id="${id}" type="application/json">${scriptJson(data)}</script>` }
 
+/** The text, size and price under the title of a hero, as the client shows them. */
+function heroCopy({ text: words, desk, destination }: HomeHero, target: HeroTarget | null, lang: Lang) {
+  const scent = words === undefined && !desk.poster && destination.type === 'house' && target ? translate(lang, 'Warm saffron and white musk') : words?.[lang]
+  const { product } = target ?? {}
+  if (!product) return paragraphs(scent)
+  const number = (value: number, digits = 0) => value.toLocaleString(lang === 'ar' ? 'ar-KW-u-nu-arab' : 'en', { minimumFractionDigits: digits, useGrouping: lang === 'ar' })
+  const money = (value: number) => `<bdi>${number(value, 3)} ${translate(lang, 'KWD')}</bdi>`
+  const size = sizeText(product.volume ?? '', lang).replace(/\d+(?:\.\d+)?/g, value => number(Number(value)))
+  return `${paragraphs(scent)}<p>${size && `<bdi>${text(size)}</bdi> `}${product.list_price != null && product.list_price > product.price ? `<del>${money(product.list_price)}</del> ` : ''}${money(product.price)}</p>`
+}
+
 /** The words and links of one section, as the client shows them. */
 function sectionCopy({ type, content }: ReturnType<typeof filled>[number], lang: Lang): string {
   const title = text('title' in content ? content.title[lang] : content[lang].title)
@@ -166,7 +177,7 @@ function sectionCopy({ type, content }: ReturnType<typeof filled>[number], lang:
     const target = shoppingTarget(content.destination)
     const cta = type === 'hero' ? content[lang].cta : content.cta[lang]
     const tag = type === 'hero' ? 'h1' : 'h2'
-    return `<${tag}>${title}</${tag}>${type === 'hero' ? paragraphs(content.text?.[lang]) : ''}<p>${link(target?.path ?? '/products', target ? cta : translate(lang, 'Browse products'))}</p>`
+    return `<${tag}>${title}</${tag}>${type === 'hero' ? heroCopy(content, target, lang) : ''}<p>${link(target?.path ?? '/products', target ? cta : translate(lang, 'Browse products'))}</p>`
   }
   const heading = `<h2>${title}</h2>`
   if (type === 'text-image') return heading + paragraphs(content.text[lang])
@@ -175,7 +186,7 @@ function sectionCopy({ type, content }: ReturnType<typeof filled>[number], lang:
     : answer[lang])}`).join('')
   if (type === 'reviews') return `${heading}<ul>${content.reviews.map(({ comment, name, product }) => `<li><blockquote dir="auto">${text(comment)}</blockquote>
     <p>${text(name[lang] ?? translate(lang, 'Customer'))}, ${link(productPath(product.slug), product[`name_${lang}`])}</p></li>`).join('')}</ul>`
-  return `<h2>${content.path ? link(content.path, content.title[lang]) : title}</h2>${productList(content.products as unknown as Parameters<typeof productList>[0], lang, 'h3')}`
+  return `<h2>${content.path ? link(content.path, content.title[lang]) : title}</h2>${productList(content.products, lang, 'h3')}`
 }
 
 function posters({ desk, mobile }: HomeHero) {
@@ -202,7 +213,7 @@ export function homepageWithPoster(shell: string, lang: Lang = 'ar', site = 'htt
   const target = current ? shoppingTarget(current.destination) : undefined
   const script = embed('published-home', { sections, target, search })
   // The painted opening below already holds the title and link of the first section.
-  const words = copy(paragraphs(current?.text?.[lang]) + sections.slice(current ? 1 : 0).map(section => sectionCopy(section, lang)).join('') + departments(lang))
+  const words = copy((current ? heroCopy(current, target ?? null, lang) : '') + sections.slice(current ? 1 : 0).map(section => sectionCopy(section, lang)).join('') + departments(lang, true))
   const html = {
     lang, site, path: '/', title: search.title[lang], description: search.description[lang].trim(),
     image: `${site}${current?.desk.poster?.url ?? '/g1/horizon.webp'}`,

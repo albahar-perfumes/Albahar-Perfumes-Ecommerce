@@ -324,7 +324,6 @@ if (isProduction) {
   app.use('/admin-app', express.static(join(clientDist, 'admin-app'), { redirect: false }), (_req, res) => res.sendStatus(404))
   app.get('/admin-sw.js', express.static(clientDist), (_req, res) => res.sendStatus(404))
 
-  app.get('/index.html', (_req, res) => res.redirect(301, '/'))
   app.use(express.static(clientDist, { index: false, redirect: false }))
   app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
