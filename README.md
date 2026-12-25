@@ -258,6 +258,8 @@ Do not upload real product PDFs until this script has run on the VPS and a test 
 
 On a new server, add the backup cron entry only after the restore. Restore within 30 days, before the script deletes the old server's snapshots.
 
+On a server that still has its files, copy `data/documents` somewhere safe first. The restored database does not list PDFs uploaded after the snapshot. On the next PDF upload, the app deletes any PDF in that folder that is over a day old and not in the database.
+
 1. List the snapshots with `rclone lsf b2:albahar-perfumes-backups --files-only` and choose one. Put its name in the first line and run:
 
    ```bash
