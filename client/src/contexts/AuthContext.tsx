@@ -169,15 +169,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Another tab's logout can become visible here just after this tab saved a login that it should have ended.
       // A different token belongs to someone who logged in after that logout.
       if (e.key === LATEST_KEY && getTokenFromStorage() === knownToken) return clearSession()
+      readSession()
+      if (e.key === 'token' && !knownToken) setUser(null)
+    }
+    function readSession() {
       knownToken = getTokenFromStorage()
       // Someone logged in from another tab after this one logged out.
       if (knownToken) setRequestedLogout(false)
       setToken(knownToken)
-      setUser(e.key === 'token' && !knownToken ? null : savedUser())
+      setUser(savedUser())
     }
+    // The Back button can restore a page that missed a login or logout in another tab.
+    function handlePageShow(e: PageTransitionEvent) {
+      if (e.persisted && getTokenFromStorage() !== knownToken) readSession()
+    }
+    window.addEventListener('pageshow', handlePageShow)
     window.addEventListener('storage', handleStorage)
     window.addEventListener('session-expired', clearSession)
     return () => {
+      window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener('session-expired', clearSession)
     }

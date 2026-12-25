@@ -6,6 +6,8 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder } from '../lib/api'
 import { updateProfile } from '../lib/api/auth'
+import { getTokenFromStorage } from '../lib/api/core'
+import { logoutUnfinished } from '../lib/logoutState'
 import type { Order, Address } from '../lib/types'
 import { STATUS_COLORS } from '../lib/config'
 import { formatKWD } from '../lib/pricing'
@@ -22,14 +24,17 @@ import { customerStatusLabel } from '../lib/orderLabels'
 // Another tab can log in as someone else. Starting again keeps one shopper's open forms and late answers out of the
 // next shopper's account.
 export function ProfilePage() {
-  const { user } = useAuth()
-  return <Profile key={user?.id} />
+  const { user, token } = useAuth()
+  return <Profile key={`${user?.id}:${token}`} />
 }
 
 function Profile() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { user, logout, updateUser } = useAuth()
+  const { user, token, logout, updateUser } = useAuth()
+  const session = token ? { Authorization: `Bearer ${token}` } : undefined
+  // Storage can already hold the next shopper's login while this page still shows the last one's forms.
+  const signedOut = () => logoutUnfinished() || getTokenFromStorage() !== token
   const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
   const [totalOrders, setTotalOrders] = useState(0)
@@ -109,6 +114,7 @@ function Profile() {
   }
 
   function saveAddress() {
+    if (signedOut()) return
     if (!addrForm.street || !addrForm.city || !addrForm.area || !addrForm.block) {
       setAddrError(i18n.t('Street, city, area and block are required'))
       return
@@ -116,8 +122,8 @@ function Profile() {
     setSaving(true)
     setAddrError('')
     const promise = editingAddressId
-      ? updateAddress(editingAddressId, addrForm)
-      : createAddress(addrForm)
+      ? updateAddress(editingAddressId, addrForm, session)
+      : createAddress(addrForm, session)
     promise.then(() => {
       setShowAddressForm(false)
       setEditingAddressId(null)
@@ -131,14 +137,16 @@ function Profile() {
   }
 
   function setDefaultAddress(id: number) {
-    updateAddress(id, { is_default: true }).then(() => {
+    if (signedOut()) return
+    updateAddress(id, { is_default: true }, session).then(() => {
       getMyAddresses().then(setAddresses).catch(console.error)
     }).catch(console.error)
   }
 
   function removeAddress(id: number) {
     setConfirmAction({ message: i18n.t('Delete this address?'), action: () => {
-      deleteAddress(id).then(() => getMyAddresses().then(setAddresses)).catch(console.error)
+      if (signedOut()) return
+      deleteAddress(id, session).then(() => getMyAddresses().then(setAddresses)).catch(console.error)
     }})
   }
 
@@ -153,6 +161,7 @@ function Profile() {
   }
 
   function saveInfo() {
+    if (signedOut()) return
     if (!infoForm.name_ar.trim() || !infoForm.name_en.trim()) {
       setInfoError(i18n.t('Both names are required'))
       return
@@ -163,7 +172,7 @@ function Profile() {
       name_ar: infoForm.name_ar.trim(),
       name_en: infoForm.name_en.trim(),
       phone: infoForm.phone.trim(),
-    }).then((updatedUser) => {
+    }, session).then((updatedUser) => {
       updateUser(updatedUser)
       setEditingInfo(false)
       setSavingInfo(false)
@@ -341,9 +350,12 @@ function Profile() {
                       <button
                         type="button"
                         className="mt-2 text-sm text-destructive hover:underline"
-                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => cancelMyOrder(o.id).then(() => {
-                          setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
-                        }).catch(e => setError(e.message)) })}
+                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => {
+                          if (signedOut()) return
+                          cancelMyOrder(o.id, session).then(() => {
+                            setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
+                          }).catch(e => setError(e.message))
+                        } })}
                       >
                         {i18n.t('Cancel')}
                       </button>

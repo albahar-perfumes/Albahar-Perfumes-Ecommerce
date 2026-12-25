@@ -22,22 +22,22 @@ export function createOrder(data: { items: Array<{ product_id: number; variant_i
   return fetchApi<Order>('/orders', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function cancelMyOrder(id: number, signal?: AbortSignal) {
-  return fetchApi<null>(`/orders/${id}/cancel`, { method: 'PATCH' }, signal)
+export function cancelMyOrder(id: number, headers?: HeadersInit) {
+  return fetchApi<null>(`/orders/${id}/cancel`, { method: 'PATCH', headers })
 }
 
 export function getMyAddresses(signal?: AbortSignal) {
   return fetchApi<Address[]>('/addresses', undefined, signal)
 }
 
-export function createAddress(data: { label?: string; street: string; city: string; area?: string; block?: string; building?: string; is_default?: boolean; latitude?: number; longitude?: number }, signal?: AbortSignal) {
-  return fetchApi<Address>('/addresses', { method: 'POST', body: JSON.stringify(data) }, signal)
+export function createAddress(data: { label?: string; street: string; city: string; area?: string; block?: string; building?: string; is_default?: boolean; latitude?: number; longitude?: number }, headers?: HeadersInit) {
+  return fetchApi<Address>('/addresses', { method: 'POST', headers, body: JSON.stringify(data) })
 }
 
-export function updateAddress(id: number, data: Partial<{ label: string; street: string; city: string; area: string; block: string; building: string; is_default: boolean; latitude: number; longitude: number }>, signal?: AbortSignal) {
-  return fetchApi<Address>(`/addresses/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
+export function updateAddress(id: number, data: Partial<{ label: string; street: string; city: string; area: string; block: string; building: string; is_default: boolean; latitude: number; longitude: number }>, headers?: HeadersInit) {
+  return fetchApi<Address>(`/addresses/${id}`, { method: 'PUT', headers, body: JSON.stringify(data) })
 }
 
-export function deleteAddress(id: number, signal?: AbortSignal) {
-  return fetchApi<null>(`/addresses/${id}`, { method: 'DELETE' }, signal)
+export function deleteAddress(id: number, headers?: HeadersInit) {
+  return fetchApi<null>(`/addresses/${id}`, { method: 'DELETE', headers })
 }

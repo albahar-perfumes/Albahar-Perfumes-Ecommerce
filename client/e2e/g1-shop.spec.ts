@@ -537,14 +537,46 @@ for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile s
   await expect(main.getByPlaceholder('Label (e.g. Home)')).toHaveValue('Huda home')
   await main.getByRole('button', { name: 'Edit' }).first().click()
   await expect(main.getByPlaceholder('Name (English)')).toHaveValue('Huda')
-  const answered = Promise.all(['**/api/auth/me', '**/api/addresses/7'].map(url => page.waitForResponse(url)))
+  // The client sends this event after it reads a saved change's whole response.
+  await page.evaluate(() => {
+    let left = 2
+    Object.assign(window, { answered: new Promise<void>(resolve => window.addEventListener('request-answered', () => { if (!--left) setTimeout(resolve) })) })
+  })
   await Promise.all(held.map(release => release()))
-  await answered
-  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+  await page.evaluate(() => (window as Window & { answered?: Promise<void> }).answered)
   await expect(main.getByPlaceholder('Label (e.g. Home)')).toHaveValue('Huda home')
   await expect(main.getByPlaceholder('Name (English)')).toHaveValue('Huda')
   await expect(main.getByText('Late failure')).toHaveCount(0)
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('user')!).name_en)).toBe('Huda')
+})
+
+test('My Profile saves nothing once another shopper has logged in, even before the page shows it', async ({ page }) => {
+  const shopper = (id: number, name: string) => ({ id, role: 'customer', name_en: name, name_ar: name, email: `${id}@example.test`, phone: '' })
+  // A page gets no storage event for its own changes, so this is the moment before the second tab's login arrives.
+  const logIn = (user: ReturnType<typeof shopper>) => page.evaluate(user => {
+    localStorage.setItem('user', JSON.stringify(user))
+    localStorage.setItem('token', JSON.stringify(`shopper-${user.id}`))
+  }, user)
+  const writes: string[] = []
+  await page.route(/\/api\/(auth\/me|addresses)/, route => {
+    const request = route.request()
+    if (request.method() !== 'GET') writes.push(`${request.method()} ${request.postData()}`)
+    return route.fulfill({ json: { ok: true, data: [7, 9].map(id => ({ id, label: `Home ${id}`, street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: +(id === 7) })) } })
+  })
+  await page.goto('/')
+  await logIn(shopper(7, 'Noura'))
+  await page.goto('/profile')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Edit' }).nth(1).click()
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByRole('button', { name: 'Delete' }).first().click()
+  await logIn(shopper(8, 'Huda'))
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  for (const name of ['Save', 'Update', 'Set as default']) await main.getByRole('button', { name, exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token' })))
+  await expect(main.getByText('Huda', { exact: true })).toBeVisible()
+  await expect(main.getByRole('textbox')).toHaveCount(0)
+  expect(writes).toEqual([])
 })
 
 test('an unavailable size remains unavailable through a direct link and changing the photo keeps focus', async ({ page }) => {
