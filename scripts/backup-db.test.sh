@@ -122,7 +122,7 @@ check "the second upload starts after the first backup ends" '[[ $(grep -oE "Upl
 check "the bucket has both snapshots and all their PDFs" 'remote_has 2 0 && sound'
 
 for signal in TERM KILL; do
-  for step in before-sqlite3:.backup after-sqlite3:.backup before-ln:data/documents after-ln:data/documents before-ln:/.store- after-ln:/.store- \
+  for step in before-sqlite3:.backup after-sqlite3:.backup before-ln:data/documents after-ln:data/documents before-ln:/1.db after-ln:/1.db \
     "before-rclone:copy*/documents" "after-rclone:copy*/documents" "before-rclone:check*/documents" "after-rclone:check*/documents" before-mv:-nT after-mv:-nT \
     "before-rclone:copy*--include" "after-rclone:copy*--include" "before-rclone:check*--include" "after-rclone:check*--include"; do
     scenario "SIG$signal interrupts the backup at $step before the PDFs change"
@@ -199,6 +199,18 @@ backup; check "the backup skips the PDF copy and uploads the marked snapshot" 'r
 scenario "A PDF listed in the database is missing on disk"
 with_documents; add 1 2; rm "$D/$(key 2)"; backup; backup
 check "both snapshots upload with the mark and the warning names the missing PDF" 'remote_has 0 2 && in_remote 1 && logged "WARNING.*$(key 2)"'
+touch -d '30 days ago' "$B"/store-*.db; backup
+check "old snapshots that list the lost PDF do not pile up on the server" 'logged "Removed 2 stale" && count "$B" "store-*.db" 1 && remote_has 0 3'
+
+scenario "PDF uploads still fail after 7 days and staff have replaced the PDF"
+with_documents; add 1; echo "if $PDFS; then exit 1; fi" > "$T/before-rclone"; backup; replace 1 9
+touch -d '30 days ago' "$B"/store-*.db; backup
+check "the log warns about both saved PDFs" 'remote_has 0 2 && logged "WARNING.*2 of 2 saved PDFs"'
+clear_hooks; backup; check "the next run uploads both, even the one the app deleted" 'in_remote 1 9 && sound'
+
+scenario "Staff delete a PDF just after the script saves it"
+with_documents; add 1; echo 'if [[ "$*" == *"/data/documents/"* ]]; then rm -f "$D"/*.pdf; fi' > "$T/after-ln"
+backup; clear_hooks; backup; check "the saved copy still uploads" 'in_remote 1 && remote_has 2 0 && sound'
 
 scenario "rclone is missing on the first run. The snapshot upload fails on the second."
 with_documents; add 1; mkdir "$T/bin"

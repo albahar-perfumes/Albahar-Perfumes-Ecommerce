@@ -254,7 +254,7 @@ If rclone is missing or an upload fails, the script tries again on the next run.
 
 **If a snapshot name ends in `-missing-pdfs.db`, B2 may be missing a PDF.** The snapshot still contains all orders as of the backup. Check `/home/deploy/backups/backup.log` for warnings. If a PDF check fails, the warning names the first PDF the script could not verify for that snapshot.
 
-The next run retries the upload and checks the PDFs again. Once they all match, the script removes `-missing-pdfs` unless the rename fails.
+The next run retries the upload and checks the PDFs again. Once they all match, the script removes `-missing-pdfs` unless the rename fails. The script tries to upload every PDF it saved until B2 has it, even after it deletes the local snapshot that lists the PDF. The copy of that snapshot in B2 then keeps `-missing-pdfs` in its name.
 
 The script never deletes anything from B2. If it uploads a snapshot with `-missing-pdfs.db` and later uploads it without the mark, both copies stay in B2. Keep recent snapshots and delete old ones yourself.
 
@@ -276,8 +276,18 @@ The script never deletes PDFs from either backup `documents` folder, even when s
 2. Stop the app. Move `data/store.db`, its `-wal` and `-shm` files and the `data/documents` folder to a safe place.
 3. Copy the snapshot to `data/store.db`.
 4. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`. Run `rclone check` with the same folders in the same order and `--one-way`. Check that it reports `0 differences found`.
-5. Use `cp -rn` to copy any missing PDFs from the old `documents` folder into `data/documents`. This leaves the copies from B2 intact.
-6. Start the app. Check an order in the admin and open a PDF on a product page.
+5. Use `cp -r --update=none` to copy any missing PDFs from the old `documents` folder into `data/documents`. Then use `cp --update=none` to copy any that are still missing from `/home/deploy/backups/documents`. This leaves the copies from B2 intact.
+6. Check every PDF the snapshot lists. Run this in the project folder, with `SNAPSHOT` set to the name of the snapshot in `/tmp`:
+
+   ```bash
+   sqlite3 "/tmp/$SNAPSHOT" "SELECT file_key || ' ' || size || ' ' || title_en FROM product_documents;" |
+     while read -r key size title; do
+       [ "$(stat -c %s "data/documents/$key" 2>/dev/null)" = "$size" ] || echo "MISSING: $title ($key)"
+     done
+   ```
+
+   No output means that every PDF is there. For each `MISSING` line, upload the PDF again in the admin after the restore. The error `no such table: product_documents` means that the snapshot is from before the shop had product PDFs.
+7. Start the app. Check an order in the admin and open a PDF on a product page.
 
 **Keep the files you moved in step 2.** On the next PDF upload, the app deletes product PDFs in `data/documents` if they are more than a day old and the restored database does not list them.
 

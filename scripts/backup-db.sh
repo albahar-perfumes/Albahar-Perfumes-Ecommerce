@@ -39,7 +39,8 @@ trap 'rm -rf -- "$WORK"' EXIT
 BACKUP_FILE="$BACKUP_DIR/${WORK##*/.}.db"
 
 # Avoid writing through a symbolic or hard link. If the log is unusable, print messages only.
-if [[ -e "$LOG_FILE" || -L "$LOG_FILE" ]] && [[ -z "$(find "$LOG_FILE" -maxdepth 0 -type f -links 1 -writable)" ]]; then
+is_safe_to_write() { [[ -n "$(find "$1" -maxdepth 0 -type f -links 1 -writable 2>/dev/null)" ]]; }
+if [[ -e "$LOG_FILE" || -L "$LOG_FILE" ]] && ! is_safe_to_write "$LOG_FILE"; then
   LOG_FILE=/dev/null
 fi
 # Continue the backup if writing to the log fails.
@@ -54,36 +55,41 @@ list_documents() {
   [[ "$tables" == 0 ]] || sqlite3 "$db" "SELECT file_key || ':' || size FROM product_documents"
 }
 
-# Check the PDF name and size. Accept only regular files and reject symbolic links.
-has_pdf() {
-  local file="$1/$2"
-  [[ "$2" =~ $PDF_NAME && -f "$file" && ! -L "$file" && "$(stat -c %s -- "$file")" == "$3" ]]
+# Find the saved PDFs that still match their recorded checksums.
+declare -A SAVED=()
+load_saved() {
+  local line key
+  SAVED=()
+  while read -r line; do
+    key=${line%: OK}
+    if [[ "$line" == *": OK" && "$key" =~ $PDF_NAME ]]; then SAVED[$key]=1; fi
+  done < <(cd "$HELD_DIR" && sha256sum --check "$SAVED_LIST" 2>/dev/null)
 }
 
-# Compare the saved PDF with its recorded checksum.
-is_held() {
-  local sum
-  has_pdf "$HELD_DIR" "$1" "$2" && sum=$(sha256sum < "$HELD_DIR/$1") && grep -qxF -- "${sum%% *} $1" "$SAVED_LIST"
-}
-
-# Make a hard link for each listed PDF. If that fails, try a copy.
-# Never overwrite a file. Return an error if any PDF is missing or fails the check.
+# Save each listed PDF as a hard link. If that fails, try a copy.
+# Never overwrite a file. Return an error if any PDF could not be saved.
 hold_documents() {
-  local document key size sum failed=0
+  local document key live sum failed=0
   for document; do
-    key=${document%:*} size=${document##*:}
-    if is_held "$key" "$size"; then continue; fi
-    if ! has_pdf "$DOCUMENTS_DIR" "$key" "$size"; then failed=1; continue; fi
-    if [[ ! -e "$HELD_DIR/$key" ]] && ! ln -T -- "$DOCUMENTS_DIR/$key" "$HELD_DIR/$key" 2>/dev/null &&
-      (( $(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }') > KEEP_FREE_KB )) &&
-      cp -p -- "$DOCUMENTS_DIR/$key" "$WORK/pdf" && sync -- "$WORK/pdf"; then
-      ln -T -- "$WORK/pdf" "$HELD_DIR/$key" 2>/dev/null || true
-    fi
+    key=${document%:*} live="$DOCUMENTS_DIR/${document%:*}"
+    if ! [[ "$key" =~ $PDF_NAME ]]; then failed=1; continue; fi
+    if [[ -n "${SAVED[$key]:-}" ]]; then continue; fi
     rm -f -- "$WORK/pdf"
-    # Start a new line in case the disk filled up during the last write.
-    if sum=$(sha256sum < "$DOCUMENTS_DIR/$key"); then printf '\n%s %s\n' "${sum%% *}" "$key" >> "$SAVED_LIST" || true; fi
-    is_held "$key" "$size" || failed=1
+    if [[ -f "$live" && ! -L "$live" && "$(stat -c %s -- "$live")" == "${document##*:}" ]] &&
+      { ln -T -- "$live" "$WORK/pdf" 2>/dev/null ||
+        { (( $(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }') > KEEP_FREE_KB )) &&
+          cp -p -- "$live" "$WORK/pdf" && sync -- "$WORK/pdf"; }; } &&
+      { ln -T -- "$WORK/pdf" "$HELD_DIR/$key" 2>/dev/null || [[ -f "$HELD_DIR/$key" ]]; } &&
+      # Accept a file that was already in the folder only if it matches the app's PDF.
+      sum=$(sha256sum < "$WORK/pdf") && [[ "$(sha256sum < "$HELD_DIR/$key")" == "$sum" ]] &&
+      # Start a new line in case the disk filled up during the last write.
+      printf '\n%s  %s\n' "${sum%% *}" "$key" >> "$SAVED_LIST"; then
+      SAVED[$key]=1
+    else
+      failed=1
+    fi
   done
+  rm -f -- "$WORK/pdf"
   return "$failed"
 }
 
@@ -92,29 +98,25 @@ matching() {
   timeout --foreground 10m rclone check "$1" "$2" --one-way --match - "${@:3}" 2>>"$LOG_FILE" || true
 }
 
-# Upload the PDFs listed in marked snapshots. Remove the mark from a snapshot
-# only after all its PDFs match the files in B2.
+# Upload every saved PDF, even if its snapshot is no longer on this server.
+# Remove the mark from a snapshot only after all its PDFs match the files in B2.
 upload_documents() {
   local file documents document key
-  local -A wanted=() in_b2=()
-  for file in "$BACKUP_DIR"/$MARKED_NAME; do
-    [[ -f "$file" && ! -L "$file" ]] && documents=$(list_documents "$file") || continue
-    for document in $documents; do
-      key=${document%:*}
-      if is_held "$key" "${document##*:}"; then wanted[$key]=1; fi
-    done
-  done
-
-  if (( ${#wanted[@]} )); then
+  local -A in_b2=()
+  load_saved
+  if (( ${#SAVED[@]} )); then
     log "Copying product PDFs to B2..."
     # Limit each transfer and check so a stalled run cannot block later uploads.
-    printf '%s\n' "${!wanted[@]}" | timeout --foreground 2h rclone copy "$HELD_DIR" "$REMOTE/documents" \
+    printf '%s\n' "${!SAVED[@]}" | timeout --foreground 2h rclone copy "$HELD_DIR" "$REMOTE/documents" \
       --files-from-raw - --checksum --immutable --log-level INFO 2>&1 | to_log ||
       log "WARNING: rclone copy failed. The next backup will retry the PDF upload."
     # A successful copy can skip files. Check each PDF against B2.
     while read -r key; do
       if [[ -n "$key" ]]; then in_b2[$key]=1; fi
-    done < <(printf '%s\n' "${!wanted[@]}" | matching "$HELD_DIR" "$REMOTE/documents" --files-from-raw -)
+    done < <(printf '%s\n' "${!SAVED[@]}" | matching "$HELD_DIR" "$REMOTE/documents" --files-from-raw -)
+    if (( ${#in_b2[@]} < ${#SAVED[@]} )); then
+      log "WARNING: could not verify $(( ${#SAVED[@]} - ${#in_b2[@]} )) of ${#SAVED[@]} saved PDFs in B2. The next backup will try again."
+    fi
   fi
 
   for file in "$BACKUP_DIR"/$MARKED_NAME; do
@@ -144,7 +146,9 @@ if [[ ! -e "$HELD_DIR" && ! -L "$HELD_DIR" ]]; then
   mkdir "$WORK/documents" && : > "$WORK/documents/${SAVED_LIST##*/}" && mv -nT -- "$WORK/documents" "$HELD_DIR" || true
 fi
 PDFS_USABLE=1
-if [[ -L "$HELD_DIR" || -L "$SAVED_LIST" || ! -f "$SAVED_LIST" ]]; then
+if [[ ! -L "$HELD_DIR" ]] && is_safe_to_write "$SAVED_LIST"; then
+  load_saved
+else
   PDFS_USABLE=0
   log "WARNING: cannot use $HELD_DIR for PDF backups. Backing up the database without its PDFs."
 fi
