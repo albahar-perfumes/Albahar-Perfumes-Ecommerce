@@ -427,11 +427,11 @@ test('a campaign link shows its own sections and search text, and an ended campa
   await expect(page).toHaveTitle('عروض رمضان')
 })
 
-test('homepage search text follows the language, and a blank description leaves nothing behind', async ({ page, baseURL }) => {
-  await storefront(page, baseURL)
-  const search = { title: { ar: 'متجر العطور', en: 'English store' }, description: { ar: 'تسوق العطور', en: '' } }
+const homeSearch = { title: { ar: 'متجر العطور', en: 'English store' }, description: { ar: 'تسوق العطور', en: '' } }
+// Answers the first request as the server does once staff have set the search text. It is always in Arabic
+// here, as it is when only the browser knows the saved language.
+async function serveHomeSearch(page: Page, search = homeSearch) {
   const snapshot = JSON.stringify({ sections: originalSections(), search })
-  // The server always answers in Arabic here, as it does when only the browser knows the saved language.
   await page.route(url => url.pathname === '/', async route => {
     const response = await route.fetch()
     const html = (await response.text()).replace(/<title>[^<]*/, `<title data-served>${search.title.ar}`)
@@ -439,6 +439,31 @@ test('homepage search text follows the language, and a blank description leaves 
       .replace('<div id="root"></div>', () => `<div id="root"><script id="published-home" type="application/json">${snapshot}</script></div>`)
     return route.fulfill({ response, body: html })
   })
+}
+
+test('homepage search text is current after a shopper leaves and returns', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  await serveHomeSearch(page)
+  let search = homeSearch
+  await page.route('**/api/homepage', route => route.fulfill({ json: { ok: true, data: originalSections(), search } }))
+  await page.goto('/')
+  await expect(page).toHaveTitle('متجر العطور')
+  await page.getByRole('banner').getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
+  await expect(page).toHaveTitle('English store')
+  for (const [title, leave] of [['Back', () => page.goBack()], ['Logo', () => page.locator('.shop-wordmark').first().click()]] as const) {
+    await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+    await expect(page).toHaveTitle(/Cart/)
+    // Staff can change the text while the shopper is on another page.
+    search = { ...homeSearch, title: { ...homeSearch.title, en: title } }
+    await leave()
+    await expect(page).toHaveTitle(title)
+    await expect(page.locator('meta[name=description]')).toHaveCount(0)
+  }
+})
+
+test('homepage search text follows the language, and a blank description leaves nothing behind', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  await serveHomeSearch(page)
   await page.goto('/')
   await expect(page).toHaveTitle('متجر العطور')
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'تسوق العطور')

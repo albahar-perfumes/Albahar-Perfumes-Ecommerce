@@ -45,8 +45,13 @@ it('answers a campaign link with 200 only while the page is published', async ()
   page = await publish(page)
   assert.equal(page.publishedBy?.id, staff.userId)
   assert.deepEqual(await statuses('ramadan-2027'), [200, 200])
-  const encoded = await open('/p/%72amadan-2027')
-  assert.deepEqual([encoded.status, encoded.snapshot.slug], [200, 'ramadan-2027'])
+  // Every spelling of the link opens the page and names the same address.
+  for (const path of ['/p/%72amadan-2027', '/p/ramadan-2027/', '/p/Ramadan-2027', '/P/RAMADAN-2027/']) {
+    const { status, snapshot, html } = await open(path)
+    assert.deepEqual([status, snapshot.slug], [200, 'ramadan-2027'], path)
+    assert.ok(html.includes('rel="canonical" href="https://shop.test/p/ramadan-2027"'), path)
+  }
+  assert.equal((await app.fetch('/api/pages/Ramadan-2027')).status, 200)
 
   // An unfinished draft survives. Without one, the published sections become the draft.
   page = await data(request('/pages/ramadan-2027/unpublish', { revision: page.revision }))
@@ -63,7 +68,7 @@ it('answers a campaign link with 200 only while the page is published', async ()
   page = await data(request('/pages/ramadan-2027/unpublish', { revision: page.revision }))
   assert.deepEqual(page.draft, edited)
 
-  for (const path of ['/p/unknown', '/p/home', '/p', '/p/ramadan-2027/more', '/p/ramadan-2027%2F', '/p/%']) assert.equal((await open(path)).status, 404, path)
+  for (const path of ['/p/unknown', '/p/home', '/p', '/p/ramadan-2027/more', '/p/ramadan-2027%2F', '/p/ramadan-2027//', '/p/%']) assert.equal((await open(path)).status, 404, path)
   const actions = app.db.prepare("SELECT action FROM admin_audit WHERE target_type='page' AND json_extract(details,'$.slug')='ramadan-2027' ORDER BY id").pluck().all()
   assert.deepEqual(actions, ['create_page', 'publish_page', 'unpublish_page', 'publish_page', 'unpublish_page'])
 })
@@ -136,7 +141,8 @@ it('leaves the homepage as it was until staff set its search text, and never unp
   await data(request('/homepage/search', { revision, search }))
   assert.match(render('ar'), /<title data-served>عروض رمضان<\/title><meta data-served name="description" content="عود وبخور" \/>/)
   assert.ok(render('en').includes('&lt;more&gt;</title>') && !/<meta[^>]*description"/.test(render('en')))
-  assert.equal(await live(), before)
+  // Later visits read the search text here. The sections stay where an open tab with the earlier code looks for them.
+  assert.deepEqual(JSON.parse(await live()), { ...JSON.parse(before), search })
 })
 
 it('keeps drafts, previews and uploaded files of different pages apart', async () => {

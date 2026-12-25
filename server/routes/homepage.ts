@@ -233,8 +233,10 @@ function campaign(slug: string) {
 export function campaignPages(shell: () => string, site: string) {
   // A pattern without parameters, because Express answers a malformed one such as /p/% with an error.
   return Router().get(/.*/, (req, res) => {
-    let slug = req.path.slice(1)
+    // People type links with capitals or a final slash. The page still names one canonical address.
+    let slug = req.path.slice(1).replace(/\/$/, '')
     try { slug = decodeURIComponent(slug) } catch { /* No page has a malformed link. */ }
+    slug = slug.toLowerCase()
     const lang = req.query.lang === 'en' ? 'en' : 'ar'
     const page = campaign(slug)
     const html = shell().replace('<div id="root"></div>', () => `<div id="root">${embed('published-page', { slug, page })}</div>`)
@@ -286,10 +288,12 @@ const missing = { ok: false, error: 'Page not found' }
 export const homepage = Router()
 homepage.get('/homepage/media/:filename', serveMedia(() => readPages().flatMap(page => liveSections(page) ?? [])))
 homepage.get('/homepage', (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront(readHome()) })
+  const page = readHome()
+  // The search text sits beside the sections, because a tab opened before this change expects only sections in data.
+  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront(page), search: readSearch(page) ?? undefined })
 })
 homepage.get('/pages/:slug', (req, res) => {
-  const data = campaign(req.params.slug)
+  const data = campaign(req.params.slug.toLowerCase())
   res.set('Cache-Control', 'no-store')
   if (!data) return void res.status(404).json(missing)
   res.json({ ok: true, data })

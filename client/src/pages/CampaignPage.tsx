@@ -12,7 +12,8 @@ import { NotFoundPage } from './NotFoundPage'
 import './home.css'
 
 export function CampaignPage() {
-  const { slug = '' } = useParams()
+  // The server ignores letter case in a link too.
+  const slug = useParams().slug?.toLowerCase() ?? ''
   return <Campaign key={slug} slug={slug} />
 }
 

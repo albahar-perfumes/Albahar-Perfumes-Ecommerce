@@ -1,6 +1,7 @@
-import type { CampaignPage, HeroCrop, HomeItems, HomeSection, HomeView, HomepageEditor, RowSource } from '../../../../server/lib/homepage'
-import { fetchApi } from './core'
-import type { Product } from '../types'
+import type { CampaignPage, HeroCrop, HomeItems, HomeSection, HomeView, HomepageEditor, PageSearch, RowSource } from '../../../../server/lib/homepage'
+import { originalSections } from '../../../../server/lib/homepage'
+import { fetchApi, request } from './core'
+import type { ApiResponse, Product } from '../types'
 
 export type { HeroCrop, HomeHero, HomepageEditor, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
 export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, pageImage } from '../../../../server/lib/homepage'
@@ -10,8 +11,9 @@ export type HomeProduct = Product & { variant_id?: number | null; variant_name_a
 export type HomeViewSection = HomeView<HomeProduct>
 export type HomepageItems = HomeItems<HomeProduct>
 
-export function getHomeSections(signal?: AbortSignal) {
-  return fetchApi<HomeViewSection[]>('/homepage', undefined, signal)
+export async function getHome(signal?: AbortSignal) {
+  const { data, search }: ApiResponse<HomeViewSection[]> & { search?: PageSearch } = await request<HomeViewSection[]>('/homepage', undefined, signal)
+  return { sections: data ?? originalSections(), search }
 }
 
 export function getCampaignPage(slug: string, signal: AbortSignal) {
