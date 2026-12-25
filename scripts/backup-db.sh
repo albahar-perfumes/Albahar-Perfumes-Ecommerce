@@ -8,14 +8,16 @@ BACKUP_DIR="/home/deploy/backups"
 REMOTE="b2:albahar-perfumes-backups"          # rclone remote:bucket
 LOCAL_KEEP_DAYS=7                              # delete local backups older than this
 LOG_FILE="$BACKUP_DIR/backup.log"
-# Holds every PDF that a snapshot has listed. The app deletes replaced PDFs, so
-# this can be the last copy. The script never deletes anything in here.
+# Keep the PDFs listed in snapshots. The app deletes replaced PDFs, so this
+# folder may hold the last copy. Never delete files here.
 HELD_DIR="$BACKUP_DIR/documents"
-# In a snapshot's name until B2 is known to have every PDF the snapshot lists.
+# Keep this suffix until every PDF in the snapshot matches its copy in B2.
 MARK="-missing-pdfs"
-KEEP_FREE_KB=1048576                           # PDF copies leave this much disk for the database
+# Copy a PDF only if free space exceeds this threshold for the database.
+KEEP_FREE_KB=1048576
 
-# Rotation and sync handle only names this script makes. Older versions used the first.
+# Rotate and sync only snapshot names that match these patterns.
+# OLD_NAME matches the format used by older versions of the script.
 d='[0-9][0-9]' x='[0-9A-Za-z][0-9A-Za-z]'
 OLD_NAME="store-$d$d$d$d-$d$d.db"
 NAME="store-$d$d$d$d-$d$d$d-$x$x$x$x.db"
@@ -30,28 +32,28 @@ TEMP_FILE=$(mktemp "$BACKUP_DIR/.store-$TIMESTAMP-XXXXXXXX")
 trap 'rm -f -- "$TEMP_FILE" "$TEMP_FILE.pdf"' EXIT
 BACKUP_FILE="$BACKUP_DIR/${TEMP_FILE##*/.}.db"
 
-# A log that cannot be written must not stop a backup.
+# Continue the backup if writing to the log fails.
 to_log() { tee -a "$LOG_FILE" || true; }
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | to_log; }
 
-# Prints "file_key size" for each PDF a database lists.
+# Print "file_key size" for each PDF in the database.
 list_documents() {
   local tables
   tables=$(sqlite3 "$1" "SELECT count(*) FROM sqlite_master WHERE name = 'product_documents'") || return 1
   [[ "$tables" == 0 ]] || sqlite3 "$1" "SELECT file_key || ' ' || size FROM product_documents"
 }
 
-# A finished snapshot never changes. Reading it as immutable leaves no files beside it.
+# Finished snapshots never change. Read them as immutable so SQLite creates no extra files.
 list_snapshot() { list_documents "file:$1?immutable=1"; }
 
-# Checks that a folder has a complete PDF under a name the app gives its files.
+# Check the PDF name and size. Accept only regular files and reject symbolic links.
 has_pdf() {
   local file="$1/$2"
   [[ "$2" =~ ^[0-9a-f-]{36}\.pdf$ && -f "$file" && ! -L "$file" && "$(stat -c %s -- "$file")" == "$3" ]]
 }
 
-# Reads a list of documents and keeps a hard link to each one, or a copy where a
-# link is not allowed. Never replaces a file. A PDF it cannot keep stays marked.
+# Make a hard link for each listed PDF. If that fails, try a copy.
+# Never overwrite a file. The snapshot stays marked if a PDF cannot be verified.
 hold_documents() {
   local key size
   [[ -d "$HELD_DIR" && ! -L "$HELD_DIR" ]] || return 0
@@ -63,12 +65,12 @@ hold_documents() {
       ln -T -- "$TEMP_FILE.pdf" "$HELD_DIR/$key" 2>/dev/null || true
     fi
     rm -f -- "$TEMP_FILE.pdf"
-    [[ -e "$HELD_DIR/$key" ]] || log "WARNING: could not keep a copy of $key"
+    [[ -e "$HELD_DIR/$key" ]] || log "WARNING: could not save a local copy of $key"
   done
 }
 
-# Uploads the PDFs that marked snapshots list, then removes the mark from each
-# snapshot whose PDFs all match the files in B2.
+# Upload the PDFs listed in marked snapshots. Remove the mark from a snapshot
+# only after all its PDFs match the files in B2.
 upload_documents() {
   local file documents key size keys=""
   local -A in_b2=()
@@ -82,11 +84,11 @@ upload_documents() {
 
   if [[ -n "$keys" && ! -L "$HELD_DIR" ]]; then
     log "Copying product PDFs to B2..."
-    # The time limits here and below stop a hung upload from blocking every later one.
+    # Limit each transfer and check so a stalled run cannot block later uploads.
     timeout --foreground 2h rclone copy "$HELD_DIR" "$REMOTE/documents" --files-from-raw - \
       --checksum --immutable --log-level INFO <<< "$keys" 2>&1 | to_log ||
-      log "WARNING: rclone copy failed. The next backup will try the PDFs again."
-    # A copy can succeed without uploading every file, so ask B2 what it has.
+      log "WARNING: rclone copy failed. The next backup will retry the PDF upload."
+    # A successful copy can skip files. Check each PDF against B2.
     while read -r key; do
       if [[ -n "$key" ]]; then in_b2[$key]=1; fi
     done < <(timeout --foreground 10m rclone check "$HELD_DIR" "$REMOTE/documents" --files-from-raw - \
@@ -96,16 +98,16 @@ upload_documents() {
   for file in "$BACKUP_DIR"/$MARKED_NAME; do
     [[ -f "$file" ]] || continue
     if ! documents=$(list_snapshot "$file"); then
-      log "WARNING: could not read the PDF list in $file"
+      log "WARNING: could not read the list of PDFs in $file"
       continue
     fi
     while read -r key size; do
       [[ -z "$key" || -n "${in_b2[$key]:-}" ]] && continue
-      log "WARNING: B2 may not have $key, which $file lists"
+      log "WARNING: could not verify $key in B2 for snapshot $file"
       continue 2
     done <<< "$documents"
     mv -nT -- "$file" "${file%"$MARK.db"}.db" || true
-    if [[ -e "$file" ]]; then log "WARNING: B2 has the PDFs, but $file could not be renamed. The name without $MARK may be taken."; fi
+    if [[ -e "$file" ]]; then log "WARNING: all PDFs match in B2. Could not rename $file. The name without $MARK may be taken."; fi
   done
 }
 
@@ -114,9 +116,9 @@ log "Starting backup: $BACKUP_FILE"
 
 if [[ ! -L "$HELD_DIR" ]]; then mkdir -p "$HELD_DIR" 2>/dev/null || true; fi
 [[ -d "$HELD_DIR" && ! -L "$HELD_DIR" ]] ||
-  log "WARNING: $HELD_DIR is not a folder. Backing up the database without its PDFs."
+  log "WARNING: cannot use $HELD_DIR for PDF backups. Backing up the database without its PDFs."
 
-# Hold the PDFs before the snapshot too, in case staff replace one while it is made.
+# Save PDFs before and after the snapshot in case staff replace one during the backup.
 list_documents "$DB_PATH" | hold_documents || true
 
 if sqlite3 "$DB_PATH" ".backup '$TEMP_FILE'" && [[ -s "$TEMP_FILE" ]]; then
@@ -132,10 +134,10 @@ else
   exit 1
 fi
 
-# Wait only now, so an upload that hangs never prevents a local backup.
+# Save the local snapshot before waiting for another upload to finish.
 exec 9< "$BACKUP_DIR"
 if ! flock -w 1800 9; then
-  log "WARNING: could not get the upload lock in 30 minutes. The next backup will upload this one."
+  log "WARNING: could not get the upload lock within 30 minutes. The next backup will retry this upload."
   exit 0
 fi
 
@@ -147,14 +149,14 @@ log "Removed $DELETED stale local backup(s)"
 
 # ── Step 3: Upload to Backblaze B2 ──────────────────────────────
 if command -v rclone &>/dev/null; then
-  # PDFs go first, so a snapshot without the mark never reaches B2 before its PDFs.
-  upload_documents || log "WARNING: could not finish the product PDFs"
+  # Upload PDFs first so they reach B2 before the unmarked snapshot.
+  upload_documents || log "WARNING: could not finish uploading and checking product PDFs."
   log "Syncing to B2..."
   if timeout --foreground 2h rclone sync "$BACKUP_DIR" "$REMOTE" --include "/$OLD_NAME" --include "/$NAME" --include "/$MARKED_NAME" \
     --log-level INFO 2>&1 | to_log; then
     log "B2 sync completed"
   else
-    log "WARNING: rclone sync failed — local backups are still safe in $BACKUP_DIR"
+    log "WARNING: rclone sync failed. Local backups remain in $BACKUP_DIR"
   fi
 else
   log "WARNING: rclone not installed — skipping B2 sync"
