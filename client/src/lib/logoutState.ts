@@ -22,8 +22,9 @@ export function setLogoutUnfinished(value: boolean) {
   const id = `${Date.now()} ${Math.random()}`
   try {
     if (value) {
-      localStorage.setItem(LATEST_KEY, id)
+      // Other tabs end their session when they see the marker. The flag must already keep them on their page.
       localStorage.setItem(KEY, '1')
+      localStorage.setItem(LATEST_KEY, id)
     } else localStorage.removeItem(KEY)
   } catch {
     fallback = value
