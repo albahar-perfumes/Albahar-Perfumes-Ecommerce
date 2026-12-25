@@ -68,6 +68,7 @@
 .g1-piece-price del { font-size: max(.75rem, .83em); line-height: inherit; }
 .g1-quick, .g1-save { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; }
 .g1-quick { inset-inline-end: 0; bottom: 0; border-radius: 50%; background: var(--g1-wine); color: var(--g1-paper); }
+.g1-quick:disabled { background: var(--shop-muted); }
 .g1-piece .g1-quick:focus-visible { outline-color: var(--g1-ink); }
 .g1-save { inset-block-start: 8px; inset-inline-end: 8px; background: var(--g1-paper, #faf6ee); color: var(--g1-wine, #521912); border-radius: 50%; }
 .g1-save-warning { position: absolute; inset-inline-end: 4px; font-weight: 700; }
@@ -76,7 +77,7 @@
   @starting-style { .g1-piece-link:hover picture + picture { opacity: 0; } }
 }
 @media (hover: hover) {
-  .g1-quick:hover { background: var(--g1-ink); }
+  .g1-quick:hover:not(:disabled) { background: var(--g1-ink); }
   .g1-save:hover { background: var(--shop-sand); }
   .g1-text-link:hover, .g1-piece-link:hover .g1-piece-title { color: var(--g1-wine, #521912); text-decoration: underline; text-underline-offset: 4px; }
 }

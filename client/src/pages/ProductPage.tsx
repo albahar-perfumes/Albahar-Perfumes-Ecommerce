@@ -10,7 +10,7 @@ import { shopImages } from '../lib/shopImages'
 import { productUrl, rememberShopLink, restoreShopFocus } from '../lib/shopNavigation'
 import { buyNowUrl, positiveInt } from '../lib/buyNow'
 import { recordProductView } from '../lib/recentlyViewed'
-import { loadedProducts } from '../lib/loadedProducts'
+import { loadedProducts, served, servedNow } from '../lib/loadedProducts'
 import { oilVolume } from '../lib/oilVolume'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
@@ -48,6 +48,9 @@ function ProductDetail({ slug }: { slug: string }) {
   const [params, setParams] = useSearchParams()
   const [loaded] = useState(() => loadedProducts.get(slug))
   const [data, setData] = useState<{ product: Product; variants: Variant[] } | undefined>(loaded)
+  // Remembered products keep the page at its height, but only the API or a page just served can confirm what is for sale.
+  const [confirmed, setConfirmed] = useState(servedNow && loaded === served)
+  const [relatedConfirmed, setRelatedConfirmed] = useState(confirmed)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const quantity = positiveInt(params.get('quantity')) ?? 1
@@ -71,23 +74,37 @@ function ProductDetail({ slug }: { slug: string }) {
 
   useEffect(() => {
     const ac = new AbortController()
-    Promise.all([getProduct(slug, ac.signal), getProductVariants(slug, ac.signal)]).then(([p, sizes]) => {
+    // Either request can find that the product is gone, also after the other one has failed.
+    const checkGone = (e: unknown) => {
+      if (!ac.signal.aborted && e instanceof HttpError && e.status === 404) setData(undefined)
+      throw e
+    }
+    Promise.all([
+      getProduct(slug, ac.signal).catch(checkGone), getProductVariants(slug, ac.signal).catch(checkGone),
+    ]).then(([p, sizes]) => {
       if (ac.signal.aborted) return
       if (!Array.isArray(sizes) || (p.has_variants && !sizes.length) || sizes.some(v => v.product_id != null && v.product_id !== p.id)) {
-        setData(undefined)
+        setConfirmed(false)
         setFailed(true)
         return
       }
       setData({ product: p, variants: sizes })
-    }).catch(e => {
-      if (ac.signal.aborted) return
-      // Keep showing a loaded product when only the refresh fails. The cart and checkout check its price again.
-      if (loadedProducts.has(slug) && !(e instanceof HttpError && e.status === 404)) return
-      setData(undefined)
-      setFailed(true)
-    })
+      setConfirmed(true)
+    }).catch(() => { if (!ac.signal.aborted) setFailed(true) })
     return () => { ac.abort(); clearTimeout(addedTimer.current) }
   }, [slug, attempt])
+
+  useEffect(() => {
+    // The browser can bring back the whole page as it was left, without loading it again.
+    function recheck(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      setConfirmed(false)
+      setRelatedConfirmed(false)
+      retry()
+    }
+    window.addEventListener('pageshow', recheck)
+    return () => window.removeEventListener('pageshow', recheck)
+  }, [])
 
   useEffect(() => {
     if (data) loadedProducts.set(slug, { ...data, related })
@@ -124,14 +141,22 @@ function ProductDetail({ slug }: { slug: string }) {
     if (!categoryId) return
     const ac = new AbortController()
     getProducts({ category: String(categoryId), limit: '5' }, ac.signal)
-      .then(rows => setRelated(rows.filter(p => p.id !== id).slice(0, 4)))
+      .then(rows => {
+        setRelated(rows.filter(p => p.id !== id).slice(0, 4))
+        setRelatedConfirmed(true)
+      })
       .catch(e => { if (!ac.signal.aborted) console.error('Related products fetch failed', e) })
     return () => ac.abort()
-  }, [id, categoryId])
+  }, [id, categoryId, attempt])
 
-  if (failed) return <div className="g1-shop g1-detail text-center">
+  function retry() {
+    setFailed(false)
+    setAttempt(n => n + 1)
+  }
+
+  if (failed && !data) return <div className="g1-shop g1-detail text-center">
     <PageState error={i18n.t('Failed to load product')} />
-    <button type="button" className="g1-text-link" onClick={() => { setFailed(false); setAttempt(n => n + 1) }}>{i18n.t('Retry')}</button>
+    <button type="button" className="g1-text-link" onClick={retry}>{i18n.t('Retry')}</button>
   </div>
   if (!product || price == null) return <div className="g1-shop g1-product-loading" role="status" aria-label={i18n.t('Loading...')}>
     <div className="g1-detail" aria-hidden="true">
@@ -140,6 +165,7 @@ function ProductDetail({ slug }: { slug: string }) {
     </div>
   </div>
 
+  const refreshFailed = failed && !confirmed
   const reviewCount = product.review_count ?? 0
   const offer = selected?.price != null ? selected : product
   const discount = offer.list_price && offer.list_price > price ? Math.round((1 - price / offer.list_price) * 100) : 0
@@ -236,26 +262,34 @@ function ProductDetail({ slug }: { slug: string }) {
               <div role="status">{i18n.t('Subtotal')}<bdi dir="ltr">{formatKWD(price * count)}</bdi></div>
             </div>
             <div ref={measurePurchaseBar} className="g1-purchase-actions">
-              <button type="button" className="g1-buy" disabled={soldOut || cartFull} aria-label={`${action}: ${label}`}
+              {refreshFailed && <p role="alert">{i18n.t('Failed to load product')}</p>}
+              <button type="button" className="g1-buy" disabled={!refreshFailed && (soldOut || cartFull)}
+                aria-disabled={(!confirmed && !refreshFailed) || undefined} aria-label={refreshFailed ? undefined : `${action}: ${label}`}
                 onClick={() => {
+                  if (refreshFailed) return retry()
+                  if (!confirmed) return
                   addItem({ ...product, details: undefined, documents: undefined }, selected, count)
                   setAdded(true)
                   clearTimeout(addedTimer.current)
                   addedTimer.current = setTimeout(() => setAdded(false), 1600)
                 }}>
-                <ShopIcon name={added ? 'check' : 'bag'} /> {action}
+                {refreshFailed ? i18n.t('Retry') : <><ShopIcon name={added ? 'check' : 'bag'} /> {action}</>}
               </button>
-              {!soldOut && <Link className="g1-text-link" to={buyNowUrl(product.id, count, selected?.id)}
-                onClick={e => rememberShopLink(e, location.key, 'buy-now')}
+              {!soldOut && !refreshFailed && <Link className="g1-text-link" to={buyNowUrl(product.id, count, selected?.id)}
+                aria-disabled={!confirmed || undefined} onAuxClick={e => { if (!confirmed) e.preventDefault() }}
+                onClick={e => {
+                  if (confirmed) rememberShopLink(e, location.key, 'buy-now')
+                  else e.preventDefault()
+                }}
                 ref={node => restoreShopFocus(node, location.key, 'buy-now')}>
                 <span>{i18n.t('Buy Now')}<small>{i18n.t('This item only')}</small></span><ShopIcon name="arrow" />
               </Link>}
             </div>
             {limitNotice && <p className="g1-limit" role="status">{limitNotice}</p>}
-            <span className="sr-only" role="status">{added && i18n.t('Added to cart')}</span>
+            <span className="sr-only" role="status">{!confirmed && !failed ? i18n.t('Loading...') : added && i18n.t('Added to cart')}</span>
             <div className="g1-product-chat"><WhatsAppButton product={{
               label: soldOut ? i18n.t('Ask about availability') : i18n.t('Order on WhatsApp'),
-              message: productWhatsAppMessage({ label, price, quantity: count, url, soldOut }),
+              message: confirmed ? productWhatsAppMessage({ label, price, quantity: count, url, soldOut }) : undefined,
             }} /></div>
           </div>
           <div className="g1-detail-actions">
@@ -286,7 +320,7 @@ function ProductDetail({ slug }: { slug: string }) {
       </section>
       {related.length > 0 && <section className="g1-related">
         <h2>{i18n.t('You May Also Like')}</h2>
-        <div className="g1-product-grid">{related.map(p => <ProductCard key={p.id} product={p} />)}</div>
+        <div className="g1-product-grid">{related.map(p => <ProductCard key={p.id} product={p} stale={!relatedConfirmed} />)}</div>
       </section>}
     </div>
   </div>

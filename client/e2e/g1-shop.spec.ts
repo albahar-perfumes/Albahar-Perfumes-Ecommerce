@@ -557,6 +557,8 @@ async function serveProduct(page: Page) {
     const body = (await response.text()).replace('<div id="root"></div>', () => `<div id="root"><script id="served-product" type="application/json">${json}</script></div>`)
     await route.fulfill({ response, body })
   })
+  // WebKit can drop the space reserved for an image that is answered without content, which moves the reviews.
+  await page.route('**/imgs/trust-badges.webp', route => route.fulfill({ path: '../data/imgs/trust-badges.webp' }))
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: settings } }))
   await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: longProduct } }))
 }
@@ -594,6 +596,12 @@ test('a served product opens at #reviews with every section in place before the 
   if (shifts) expect(await shifts.evaluate(values => values.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.1)
 })
 
+// The address changes before the cart is drawn. Until then the product page is still open, and Back would refresh nothing.
+async function leaveForCart(page: Page) {
+  await page.getByRole('banner').getByRole('link', { name: 'Cart' }).evaluate((link: HTMLElement) => link.click())
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
+}
+
 test('Back and reload return to the same place on a long product page', async ({ page }) => {
   test.slow()
   await serveProduct(page)
@@ -608,20 +616,73 @@ test('Back and reload return to the same place on a long product page', async ({
   expect(left).toBeGreaterThan(1000)
   const distance = () => page.evaluate(left => Math.abs(scrollY - left), left)
   for (const how of ['Back', 'reload']) {
-    const answered = page.waitForResponse('**/api/products/rosewood', { timeout: 30_000 })
+    if (how === 'Back') await leaveForCart(page)
+    // React's development mode cancels a first request. Only the one that the page uses finishes.
+    const answered = page.waitForEvent('requestfinished', request => request.url().endsWith('/api/products/rosewood'))
     if (how === 'Back') {
-      await page.getByRole('banner').getByRole('link', { name: 'Cart' }).evaluate((link: HTMLElement) => link.click())
-      await expect(page).toHaveURL(/\/cart$/)
       await page.goBack()
     } else {
       // Playwright's own reload can crash its Firefox tab.
       await page.evaluate(() => { setTimeout(() => location.reload()) })
     }
     await expect(heading).toBeInViewport()
-    await (await answered).finished()
+    await answered
     await settle(page)
     expect(await distance(), how).toBeLessThan(100)
   }
+})
+
+for (const answer of ['a sold-out size', 'a failure']) test(`Back sells nothing from memory before the refresh brings ${answer}`, async ({ page }) => {
+  await serveProduct(page)
+  await page.goto('/products/rosewood?variant=11')
+  const add = page.getByRole('button', { name: /(Add to Cart|Out of Stock): Rosewood · 15 ml/ })
+  const buy = page.getByRole('link', { name: /Buy Now/ })
+  const quick = page.getByRole('button', { name: 'Add Musk to cart' })
+  await expect(add).not.toHaveAttribute('aria-disabled')
+  await expect(quick).toBeEnabled()
+  await settle(page)
+  await page.locator('#reviews').evaluate(el => scrollTo(0, scrollY + el.getBoundingClientRect().top))
+  const left = await page.evaluate(() => scrollY)
+  const distance = () => page.evaluate(left => Math.abs(scrollY - left), left)
+  await leaveForCart(page)
+  const failing = answer === 'a failure'
+  const product = Promise.withResolvers<void>()
+  const variants = Promise.withResolvers<void>()
+  await page.route(url => url.pathname.startsWith('/api/products'), async route => {
+    const size = route.request().url().endsWith('/variants')
+    await (size ? variants : product).promise
+    if (failing) return route.fulfill({ status: size ? 404 : 503, json: { ok: false } })
+    if (size) return route.fulfill({ json: { ok: true, data: [{ ...sizes[0], stock: 0 }, sizes[1]] } })
+    await route.fallback()
+  })
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Customer Reviews' })).toBeInViewport()
+  await expect(add).toHaveAttribute('aria-disabled', 'true')
+  await expect(quick).toBeDisabled()
+  await expect(page.locator('.g1-purchase-bar').getByText('Loading...')).toBeAttached()
+  for (const control of [add, buy, quick]) await control.evaluate((el: HTMLElement) => el.click())
+  await expect(page).toHaveURL(/\/products\/rosewood/)
+  product.resolve()
+  if (failing) {
+    const retry = page.getByRole('button', { name: 'Retry' })
+    await expect(page.getByRole('alert')).toHaveText('Failed to load product')
+    await expect(retry).toBeAttached()
+    await expect(buy).toHaveCount(0)
+    await settle(page)
+    expect(await distance()).toBeLessThan(2)
+    // The other request then finds that the product is gone.
+    variants.resolve()
+    await expect(page.getByRole('heading', { name: 'Rosewood', level: 1 })).toHaveCount(0)
+    await expect(retry).toBeVisible()
+  } else {
+    variants.resolve()
+    await expect(add).toHaveAccessibleName(/Out of Stock/)
+    await expect(add).toBeDisabled()
+    await expect(quick).toBeEnabled()
+    await settle(page)
+    expect(await distance()).toBeLessThan(100)
+  }
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cart') ?? '[]'))).toEqual([])
 })
 
 test('the rating link opens the reviews after arriving from the catalogue', async ({ page }) => {
