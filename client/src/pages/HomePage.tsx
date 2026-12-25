@@ -10,6 +10,7 @@ import { HomeDepartments } from '../components/HomeDepartments'
 import { GiftContext } from '../components/useShopDepartments'
 import { HomeCollection, HomeDiscovery } from '../components/HomeCollection'
 import { HomeOils } from '../components/HomeOils'
+import { SteadyBlock } from '../components/SteadyBlock'
 import { getFeaturedProducts, getProducts } from '../lib/api/products'
 import type { Product } from '../lib/types'
 import { returnedToControl } from '../lib/shopNavigation'
@@ -53,28 +54,30 @@ function Catalogue({ preview }: { preview?: boolean }) {
   })
   const [featured, setFeatured] = useState<Product[]>()
   const { discovery: gift, giftUrl, failed: giftFailed, retry: retryGift } = useContext(GiftContext)
-  const [perfumes, setPerfumes] = useState<Product[]>([])
-  const [oils, setOils] = useState<Product[][]>([])
-  const [failed, setFailed] = useState(false)
+  const [perfumes, setPerfumes] = useState<Product[]>()
+  const [oils, setOils] = useState<Product[][]>()
+  // Each block drops its placeholder only when its own request fails.
+  const [failures, setFailures] = useState<{ featured?: true; perfumes?: true; oils?: true }>({})
+  const failed = Object.keys(failures).length > 0
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     const ac = new AbortController()
     const { signal } = ac
-    const failed = () => { if (!signal.aborted) setFailed(true) }
+    const fail = (block: keyof typeof failures) => () => { if (!signal.aborted) setFailures(previous => ({ ...previous, [block]: true })) }
     getFeaturedProducts(signal).then(data => {
       if (!signal.aborted) setFeatured(selectFeatured(data))
-    }).catch(failed)
+    }).catch(fail('featured'))
     getProducts({ category_slug: 'perfumes', limit: '100' }, signal).then(data => {
       if (!signal.aborted) setPerfumes(data)
-    }).catch(failed)
+    }).catch(fail('perfumes'))
     loadOils(wanted, signal).then(groups => {
       if (!signal.aborted) setOils(groups)
-    }).catch(failed)
+    }).catch(fail('oils'))
     return () => ac.abort()
   }, [revision, wanted])
 
   // The router looks up fragment targets before their catalogue rows exist.
-  const ready = !!featured && oils.length > 0 && (hash !== '#discovery' || !!gift)
+  const ready = !!featured && !!oils && (hash !== '#discovery' || !!gift)
   useLayoutEffect(() => {
     if (!ready || (hash !== '#compare' && hash !== '#discovery') || returnedToControl(key)) return
     const target = document.getElementById(hash.slice(1))
@@ -83,19 +86,21 @@ function Catalogue({ preview }: { preview?: boolean }) {
     window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top, behavior: 'instant' })
   }, [hash, ready, key])
 
+  const oilGroups = oils ?? (failures.oils && [])
+  const bottles = perfumes ?? (failures.perfumes && [])
   return <>
-    <HomeDepartments giftUrl={giftUrl} />
+    <HomeDepartments giftUrl={giftUrl} giftLoading={gift === undefined} />
     <div inert={preview}>
-      {(failed || giftFailed) && <div className="home-retry" role="status">
+      <SteadyBlock step={failed || giftFailed}>{(failed || giftFailed) && <div className="home-retry" role="status">
         <p>{i18n.t('Failed to load products')}</p>
         <button type="button" className="home-line" onClick={() => {
           if (giftFailed) retryGift()
-          if (failed) { setFailed(false); setRevision(n => n + 1) }
+          if (failed) { setFailures({}); setRevision(n => n + 1) }
         }}>{i18n.t('Retry')}</button>
-      </div>}
-      <HomeCollection products={featured ?? (failed ? [] : undefined)} />
-      <HomeOils groups={oils} saved={saved} setSaved={setSaved} />
-      {gift && <HomeDiscovery gift={gift} perfumes={perfumes} />}
+      </div>}</SteadyBlock>
+      <HomeCollection products={featured ?? (failures.featured && [])} />
+      <SteadyBlock step={!oilGroups}><HomeOils groups={oilGroups} saved={saved} setSaved={setSaved} /></SteadyBlock>
+      <SteadyBlock step={`${gift === undefined} ${!bottles}`}>{gift !== null && <HomeDiscovery gift={gift} perfumes={bottles} />}</SteadyBlock>
     </div>
   </>
 }

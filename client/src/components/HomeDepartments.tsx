@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { HomeArrow, HomeLabels } from './HomeOffer'
 import './home-departments.css'
 
-export function HomeDepartments({ locale, giftUrl }: { locale?: 'ar' | 'en'; giftUrl?: string }) {
-  return <HomeLabels locale={locale}><Departments giftUrl={giftUrl} /></HomeLabels>
+type GiftLink = { giftUrl?: string; giftLoading?: boolean }
+
+export function HomeDepartments({ locale, ...gift }: GiftLink & { locale?: 'ar' | 'en' }) {
+  return <HomeLabels locale={locale}><Departments {...gift} /></HomeLabels>
 }
 
-function Departments({ giftUrl }: { giftUrl?: string }) {
+function Departments({ giftUrl, giftLoading }: GiftLink) {
   const { i18n } = useLingui()
   const links: [string, string, string | undefined][] = [
     ['perfume', i18n.t('Perfumes'), '/products?category_slug=perfumes'],
@@ -21,7 +23,7 @@ function Departments({ giftUrl }: { giftUrl?: string }) {
     {links.map(([image, label, path]) => {
       const content = <><img src={`/g1/nav-${image}.webp`} alt="" width="72" height="86" /><span>{label}</span></>
       return path ? <Link key={image} to={path}>{content}<HomeArrow diagonal /></Link>
-        : <span key={image}>{content}</span>
+        : <span key={image}>{content}{giftLoading && <span aria-hidden="true" className="home-arrow" />}</span>
     })}
   </nav>
 }

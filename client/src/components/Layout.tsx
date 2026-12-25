@@ -63,10 +63,10 @@ export function Layout() {
       </div>}
       {!editor && <Header key={key} home={pathname === '/'} departments={departments} menu={menu} onOpen={requestGift} />}
       <main id="main-content" tabIndex={-1} className="flex-1 bg-bg">
-        <GiftContext.Provider value={gift}><Outlet context={categories} /></GiftContext.Provider>
+        <GiftContext.Provider value={gift}><Outlet context={categories ?? undefined} /></GiftContext.Provider>
         <ScrollRestoration />
       </main>
-      {!editor && <Footer footerRef={footer} departments={departments} groups={menu?.footer} home={pathname === '/'} />}
+      {!editor && <Footer footerRef={footer} departments={departments} waiting={categories === undefined} groups={menu?.footer} home={pathname === '/'} />}
       {!admin && pathname !== '/' && !productPage && <WhatsAppButton />}
       {!editor && pathname !== '/' && <BackToTop />}
     </div>
