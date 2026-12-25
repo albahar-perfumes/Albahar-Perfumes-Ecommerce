@@ -43,7 +43,7 @@ function setReachable(check: number, answered: boolean) {
   listeners.forEach(notify => notify())
 }
 
-/** An admin or authentication response confirms the server is reachable. Ignore any checks still in progress. */
+/** Call when a response confirms the server is reachable. Ignore any checks still in progress. */
 export function serverAnswered() {
   setReachable(++started, true)
 }
@@ -78,6 +78,8 @@ export function refetchScreenFiles() {
 window.addEventListener('popstate', event => {
   if (!document.getElementById('admin-refreshing')) return
   event.stopImmediatePropagation()
+  // A pending WhatsApp draft must still close when staff leave Orders.
+  window.dispatchEvent(new Event('back-during-refresh'))
   location.reload()
 })
 

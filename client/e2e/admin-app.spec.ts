@@ -241,7 +241,7 @@ test('a courier booking that was answered is not followed by an offline message 
   })
   const slow = page.waitForRequest(request => new URL(request.url()).pathname === '/admin')
   await page.getByRole('button', { name: 'Packed, book courier' }).click()
-  const failed = page.waitForEvent('requestfailed')
+  const failed = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === '/admin')
   await slow
   // The order list that loads next stays unanswered, so only the booking shows that the connection works.
   await page.route('**/api/admin/orders?*', () => {})

@@ -110,6 +110,25 @@ test('closing a WhatsApp draft and leaving orders cancels the pending navigation
   await expect(page).toHaveURL(/\/admin\/products$/)
 })
 
+test('Back during a stuck refresh closes a pending WhatsApp draft', async ({ page }) => {
+  await invoiceOrders(page)
+  await page.locator('aside').getByRole('link', { name: 'Products', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/products$/)
+  await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible() // Leaving sooner replaces this history entry.
+  await page.locator('aside').getByRole('link', { name: 'Orders', exact: true }).click()
+  let requests = 0
+  await page.route('**/api/admin/orders/731/invoice-whatsapp', () => { requests++ })
+  const [draft] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
+  await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await page.route(url => url.pathname.startsWith('/admin/'), route => route.request().isNavigationRequest() ? route.fulfill({ status: 204 }) : route.fallback())
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click({ noWaitAfter: true })
+  await expect(page.locator('dialog#admin-refreshing')).toBeVisible()
+  await page.evaluate(() => history.back())
+  await expect.poll(() => draft.isClosed()).toBe(true)
+  expect(requests).toBe(1)
+})
+
 test('staff open a WhatsApp draft in the customer language with the private invoice link', async ({ page }) => {
   await invoiceOrders(page)
   const url = 'https://store.example.test/api/orders/731/guest-invoice?lang=ar&token=fixture'
