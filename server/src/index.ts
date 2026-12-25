@@ -11,7 +11,7 @@ import helmet from 'helmet'
 import morgan from 'morgan'
 import rateLimit from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
-import { refreshProductMetadata } from '../lib/productMetadata.js'
+import { embedProduct, refreshProductMetadata } from '../lib/productMetadata.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
 import { correlationMiddleware } from '../lib/logger.js'
@@ -133,7 +133,7 @@ app.use(express.json({
     ;(req as express.Request & { rawBody?: Buffer }).rawBody = buf
   },
 }))
-app.use(['/assets', '/api/products', '/api/categories'], compression())
+app.use(['/assets', '/products', '/api/products', '/api/categories'], compression())
 app.use(sessionMiddleware)
 app.use(seoRedirects)
 
@@ -376,11 +376,21 @@ if (isProduction) {
       }
       if (existsSync(file)) {
         if (p.startsWith('/products/')) {
-          const html = refreshProductMetadata(readFileSync(file, 'utf8'), p.slice('/products/'.length))
-          res.set('Cache-Control', 'no-cache').send(html)
+          const slug = p.slice('/products/'.length)
+          const html = refreshProductMetadata(readFileSync(file, 'utf8'), slug)
+          res.set('Cache-Control', 'no-cache').send(embedProduct(html, slug) ?? html)
           return
         }
         res.sendFile(file)
+        return
+      }
+    }
+
+    // A product that was sold out or missing at startup has no prerendered page.
+    if (p.startsWith('/products/')) {
+      const html = embedProduct(readFileSync(join(clientDist, 'index.html'), 'utf8'), decodeURIComponent(p.slice('/products/'.length)))
+      if (html) {
+        res.set('Cache-Control', 'no-cache').send(html)
         return
       }
     }

@@ -167,25 +167,38 @@ router.post('/cart', (req, res) => {
   }
 })
 
-router.get('/:slug', (req, res) => {
+/** Finds a product by slug or ID, with only the fields that anyone may read. */
+export function readProduct(param: string) {
   const db = getDb()
-  const param = req.params.slug
   const id = Number(param)
   const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param) as
-    { id: number; details: string; has_variants: number; stock: number } | undefined
+    { id: number; category_id: number | null; details: string; has_variants: number; stock: number } | undefined
+  if (!product) return null
+  const documents = db.prepare(`SELECT d.public_id AS id, d.title_ar, d.title_en, d.size FROM product_documents d
+    JOIN product_document_links l ON l.document_id = d.id WHERE l.product_id = ? AND d.published = 1
+    ORDER BY l.position, d.id`).all(product.id)
+  return { ...sanitizeProduct(product), id: product.id, category_id: product.category_id, details: JSON.parse(product.details), documents,
+    available_quantity: product.has_variants ? undefined : product.stock }
+}
+
+router.get('/:slug', (req, res) => {
+  const product = readProduct(req.params.slug)
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  const documents = db.prepare(`SELECT d.public_id AS id, d.title_ar, d.title_en, d.size FROM product_documents d
-    JOIN product_document_links l ON l.document_id = d.id WHERE l.product_id = ? AND d.published = 1
-    ORDER BY l.position, d.id`).all(product.id)
-  res.json({ ok: true, data: { ...sanitizeProduct(product), details: JSON.parse(product.details), documents,
-    available_quantity: product.has_variants ? undefined : product.stock } })
+  res.json({ ok: true, data: product })
 })
 
 // Public variants expose the size's stock so the storefront can grey out
 // sold-out sizes and cap quantities. Checkout remains authoritative either way.
+export function readVariants(productId: number) {
+  return getDb()
+    .prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,v.sku,v.stock,q.price,q.list_price
+      FROM product_variants v JOIN prices q ON q.variant_id=v.id WHERE v.product_id=? ORDER BY v.price,v.id`)
+    .all(productId)
+}
+
 router.get('/:slug/variants', (req, res) => {
   const db = getDb()
   const param = req.params.slug
@@ -195,11 +208,7 @@ router.get('/:slug/variants', (req, res) => {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  const variants = db
-    .prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,v.sku,v.stock,q.price,q.list_price
-      FROM product_variants v JOIN prices q ON q.variant_id=v.id WHERE v.product_id=? ORDER BY v.price,v.id`)
-    .all(product.id)
-  res.json({ ok: true, data: variants })
+  res.json({ ok: true, data: readVariants(product.id) })
 })
 
 export default router
