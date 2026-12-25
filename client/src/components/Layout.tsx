@@ -12,6 +12,7 @@ import { BackToTop } from './BackToTop'
 import { events, resumeTracking } from '../lib/events'
 import { hasPendingSubmission, subscribeSubmissions } from '../lib/api/checkout'
 import { canTrack, savedGrant } from '../lib/consent'
+import { isStaffPreview, pageScreen } from '../lib/pageScreens'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
@@ -24,7 +25,7 @@ export function Layout() {
   const waitingForReview = useSyncExternalStore(subscribeSubmissions, hasPendingSubmission) && !!retry
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const admin = path === '/admin' || path.startsWith('/admin/')
-  const editor = path === '/admin/homepage' || path === '/admin/menu'
+  const editor = pageScreen.test(path) || path === '/admin/menu'
   const menu = useShopMenu(!editor)
   const { categories, departments, footer, requestGift, gift } = useShopDepartments(!editor, pathname === '/')
   const announcement = useSettings().settings?.announcement
@@ -44,7 +45,7 @@ export function Layout() {
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Helmet>
       <a href="#main-content" tabIndex={0} onClick={event => {
-        if (path !== '/admin/homepage' || !new URLSearchParams(hash.slice(1)).has('preview')) return
+        if (!isStaffPreview(path, hash)) return
         event.preventDefault()
         const main = document.getElementById('main-content')
         main?.focus({ preventScroll: true })

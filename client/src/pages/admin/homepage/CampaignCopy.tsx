@@ -36,13 +36,14 @@ function Destination({ value: d, change }: { value: HeroDestination; change: (va
   </>
 }
 
-export function Pair({ name, label, value, limit, change, multiline, optional }: {
-  name: string; label: string; value: Bilingual; limit: number; multiline?: boolean; optional?: boolean
+export function Pair({ name, label, value, limit, change, multiline, optional, counter }: {
+  name: string; label: string; value: Bilingual; limit: number; multiline?: boolean; optional?: boolean; counter?: boolean
   change: (value: Bilingual) => void
 }) {
   const { locale } = useLocale()
   const languages: Language[] = locale === 'ar' ? ['ar', 'en'] : ['en', 'ar']
   const invalid = useContext(InvalidField)
+  const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
   return <div className="he-pair">{languages.map(lang => {
     const props = {
       name: `${name}-${lang}`, lang, dir: lang === 'ar' ? 'rtl' : 'ltr', maxLength: limit, required: !optional,
@@ -50,6 +51,7 @@ export function Pair({ name, label, value, limit, change, multiline, optional }:
       value: value[lang], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => change({ ...value, [lang]: e.target.value }),
     }
     return <label key={lang} className="he-copy">{label} · <bdi lang={lang}>{lang === 'ar' ? 'العربية' : 'English'}</bdi>
+      {counter && <small aria-hidden="true"><bdi dir="ltr">{digits(value[lang].length)} / {digits(limit)}</bdi></small>}
       {multiline ? <textarea rows={3} {...props} /> : <input {...props} />}
     </label>
   })}</div>

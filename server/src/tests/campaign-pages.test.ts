@@ -161,6 +161,8 @@ it('keeps drafts, previews and uploaded files of different pages apart', async (
   assert.deepEqual(await data(request('/pages/first/preview/read', { token })), story)
   assert.equal((await request('/pages/second/preview/read', { token })).status, 410)
   assert.equal((await app.fetch(poster!.url)).status, 404)
+  const images = (await data<PageSummary[]>(request('/pages'))).filter(page => ['home', 'first'].includes(page.slug)).map(page => page.image)
+  assert.deepEqual([images, first.image], [['/g1/horizon.webp', poster!.url], null])
   const published = await publish(a, story)
   assert.equal((await app.fetch(poster!.url)).status, 200)
   assert.match((await open('/p/first')).html, new RegExp(`og:image" content="https://shop.test${poster!.url}"`))
