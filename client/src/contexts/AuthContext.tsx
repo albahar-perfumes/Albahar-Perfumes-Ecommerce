@@ -1,7 +1,9 @@
 import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { i18n } from '@lingui/core'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { loginApi, signupApi, logoutApi } from '../lib/api'
 import { getTokenFromStorage } from '../lib/api/core'
+import { changeSession, logoutUnfinished, setLogoutUnfinished, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
 // A preview sign-in is shared with other tabs, but it does not claim guest favourites.
@@ -11,6 +13,8 @@ interface AuthContextValue {
   user: SessionUser | null
   token: string | null
   requestedLogout: boolean
+  /** The server has not confirmed logout, so the login cookie may still work. */
+  logoutPending: boolean
   login: (email: string, password: string, previewLogin?: boolean) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
@@ -19,20 +23,47 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+const LOGOUT_TIMEOUT = 8000
+
+async function sendLogout(signal: AbortSignal) {
+  if (!logoutUnfinished()) return
+  await logoutApi(signal)
+  setLogoutUnfinished(false)
+}
+
+function finishLogout() {
+  // A lost connection can leave the logout request waiting indefinitely.
+  const signal = AbortSignal.timeout(LOGOUT_TIMEOUT)
+  return changeSession(() => sendLogout(signal), signal)
+}
+
+/** Signs in only after the server has ended the previous session on this device. */
+function startSession<T>(signIn: () => Promise<T>) {
+  return changeSession(async () => {
+    await sendLogout(AbortSignal.timeout(LOGOUT_TIMEOUT)).catch(() => {
+      throw new Error(i18n.t('Login failed. The previous logout on this device must finish first. Check the connection and try logging in again.'))
+    })
+    return signIn()
+  })
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useLocalStorage<SessionUser | null>('user', null, true)
   const [token, setToken] = useLocalStorage<string | null>('token', null)
   const [requestedLogout, setRequestedLogout] = useState(false)
+  const unfinished = useLogoutUnfinished()
+  // Wait for a failed attempt before showing the logout warning.
+  const [logoutFailed, setLogoutFailed] = useState(logoutUnfinished)
 
   const login = useCallback(async (email: string, password: string, previewLogin = false) => {
-    const { user: u, token: t } = await loginApi(email, password)
+    const { user: u, token: t } = await startSession(() => loginApi(email, password))
     setRequestedLogout(false)
     setUser(previewLogin ? { ...u, previewLogin: true } : u)
     setToken(t)
   }, [setUser, setToken])
 
   const signup = useCallback(async (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => {
-    const { user: u, token: t } = await signupApi(data)
+    const { user: u, token: t } = await startSession(() => signupApi(data))
     setRequestedLogout(false)
     setUser(u)
     setToken(t)
@@ -40,15 +71,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     setRequestedLogout(true)
-    await logoutApi().catch(() => { console.warn('logout: server unreachable, session cleared locally') })
-    // A caller can load a new document before useLocalStorage's effects run.
+    setLogoutFailed(false)
+    setLogoutUnfinished(true)
+    // Clear storage now. The page can close or reload before the server responds or useLocalStorage runs its effects.
     try {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
     } catch { /* Storage is optional. Still clear the session in memory. */ }
+    await finishLogout().catch(() => {
+      console.warn('logout: server unreachable, session cleared locally')
+      setLogoutFailed(true)
+    })
     setUser(null)
     setToken(null)
   }, [setUser, setToken])
+
+  useEffect(() => {
+    if (!unfinished) return
+    const retry = () => { finishLogout().catch(() => { setLogoutFailed(true) }) }
+    retry()
+    const timer = setInterval(retry, 10_000)
+    window.addEventListener('online', retry)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', retry)
+    }
+  }, [unfinished])
 
   const updateUser = useCallback((u: User) => {
     setUser(previous => previous?.previewLogin && previous.id === u.id ? { ...u, previewLogin: true } : u)
@@ -65,6 +113,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!raw || raw === 'null') {
           clearSession()
         } else {
+          // Someone logged in from another tab after this one logged out.
+          setRequestedLogout(false)
           setToken(getTokenFromStorage())
         }
       }
@@ -78,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, login, signup, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished && logoutFailed, login, signup, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

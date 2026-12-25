@@ -6454,3 +6454,28 @@ msgstr "This PDF is incomplete"
 #: src/pages/admin/documents/DocumentParts.tsx
 msgid "Save or download the PDF again, then choose the new file."
 msgstr "Save or download the PDF again, then choose the new file."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order #{id} was already saved. We did not create a second order."
+msgstr "Order #{id} was already saved. We did not create a second order."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
+msgstr "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "We already saved order #{id}. Create a second order with the details now in the form?"
+msgstr "We already saved order #{id}. Create a second order with the details now in the form?"
+
+#. js-lingui-explicit-id
+#: src/contexts/AuthContext.tsx
+msgid "Login failed. The previous logout on this device must finish first. Check the connection and try logging in again."
+msgstr "Login failed. The previous logout on this device must finish first. Check the connection and try logging in again."
+
+#. js-lingui-explicit-id
+#: src/components/Layout.tsx
+msgid "Keep this page open. The last logout will finish when this device reconnects."
+msgstr "Keep this page open. The last logout will finish when this device reconnects."

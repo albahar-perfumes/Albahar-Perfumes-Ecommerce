@@ -1,11 +1,14 @@
 import type { ApiResponse } from '../types'
+import { logoutUnfinished } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  data: unknown
+  constructor(status: number, message: string, data?: unknown) {
     super(message)
     this.name = 'HttpError'
     this.status = status
+    this.data = data
   }
 }
 
@@ -37,6 +40,11 @@ function authHeaders(): Record<string, string> {
   return {}
 }
 
+// Omit the previous user's cookie until the server confirms logout.
+function credentials() {
+  return logoutUnfinished() ? 'omit' : 'include'
+}
+
 function expireSession(status: number, authorization?: string) {
   if (status === 401 && authorization && authorization === `Bearer ${getTokenFromStorage()}`) {
     localStorage.removeItem('token')
@@ -47,7 +55,7 @@ function expireSession(status: number, authorization?: string) {
 
 export async function fetchPdf(path: string) {
   const headers = authHeaders()
-  const response = await fetch(`${BASE}${path}`, { headers, credentials: 'include' })
+  const response = await fetch(`${BASE}${path}`, { headers, credentials: credentials() })
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
     expireSession(response.status, headers.Authorization)
     throw new HttpError(response.status, 'Invoice unavailable')
@@ -108,7 +116,7 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
           Object.assign(mergedHeaders, init.headers)
         }
       }
-      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
+      const res = await fetch(`${BASE}${path}`, { credentials: credentials(), ...mergedInit, headers: mergedHeaders })
       let text: string
       try {
         text = await res.text()
@@ -119,7 +127,7 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
         expireSession(res.status, mergedHeaders.Authorization)
         try {
           const eb = JSON.parse(text) as ApiResponse<T>
-          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`)
+          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`, eb.data)
         } catch (e) {
           if (e instanceof SyntaxError) throw new HttpError(res.status, `Server returned ${res.status}: ${res.statusText}`)
           throw e

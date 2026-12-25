@@ -1058,8 +1058,43 @@ test('a double-click submits one manual order with the selected size', async ({ 
     await expect(save).toBeDisabled()
   } finally { release() }
   await expect(save).toBeHidden()
-  expect(orders).toEqual([{ user_id: 2, price_type: 'retail', expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
+  expect(orders).toEqual([{ attempt: expect.any(String), user_id: 2, price_type: 'retail', expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
   expect(lists).toEqual([])
+})
+
+test('manual order retries reuse the same attempt ID even after a page reload', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['create_manual_orders'] })))
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
+    users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', price: 10 }], variants: [],
+  } } }))
+  const attempts: string[] = []
+  await page.route('**/api/admin/orders/draft', route => {
+    attempts.push(route.request().postDataJSON().attempt)
+    if (attempts.length < 3) return route.abort()
+    return route.fulfill({ json: { ok: true, data: { id: 88, already_created: attempts.length === 3 } } })
+  })
+  const create = page.getByRole('button', { name: 'Create Order' })
+  async function fill() {
+    await page.getByRole('button', { name: 'Manual order' }).click()
+    await page.getByRole('combobox', { name: /select a customer/i }).selectOption('2')
+    await page.getByRole('combobox', { name: 'Product 1' }).selectOption('3')
+  }
+  await page.goto('/admin/orders')
+  await fill()
+  for (const sent of [1, 2]) {
+    await create.click()
+    await expect.poll(() => attempts.length).toBe(sent)
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
+  }
+  await page.reload()
+  await fill()
+  await create.click()
+  await expect(page.getByRole('status').filter({ hasText: '#88' })).toBeVisible()
+  await fill()
+  await create.click()
+  await expect(create).toBeHidden()
+  expect(new Set(attempts.slice(0, 3)).size).toBe(1)
+  expect(attempts[3]).not.toBe(attempts[0])
 })
 
 test('a settings refresh keeps edits by both staff members', async ({ page }) => {
@@ -1179,6 +1214,11 @@ test('staff settle only the visible cash selection with one transfer date', asyn
   await expect(page.getByRole('checkbox', { name: /21/ })).not.toBeChecked()
   for (const id of [21, 22]) await page.getByRole('checkbox', { name: new RegExp(String(id)) }).check()
   await expect(page.getByLabel('Received date')).toHaveAttribute('min', '2026-01-02')
+  // WebKit sets a minimum width on the date field that can cause horizontal scrolling.
+  await page.setViewportSize({ width: 320, height: 550 })
+  const style = await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await style.evaluate(el => el.parentNode?.removeChild(el))
   await page.getByLabel('Received date').fill('2026-01-03')
   await page.getByRole('button', { name: 'Mark received' }).click()
   await expect(page.getByRole('checkbox')).toHaveCount(0)

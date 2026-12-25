@@ -5,6 +5,7 @@ import { Header } from './Header'
 import { GiftContext, useShopDepartments } from './useShopDepartments'
 import { useShopMenu } from './useShopMenu'
 import { useSettings } from '../contexts/SettingsContext'
+import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { Footer } from './Footer'
 import { WhatsAppButton } from './WhatsAppButton'
@@ -18,6 +19,7 @@ import { i18n } from '@lingui/core'
 export function Layout() {
   useLingui()
   const { locale } = useLocale()
+  const { logoutPending } = useAuth()
   const { pathname, state, key, hash } = useLocation()
   const productPage = useMatch('/products/:slug')
   const retry = state?.retry
@@ -52,6 +54,9 @@ export function Layout() {
       }} className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:min-h-11 focus:px-4 focus:py-2 focus:bg-[var(--color-primary-button)] focus:text-white">
         {i18n.t('Skip to content')}
       </a>
+      <p role="status" className={logoutPending ? 'bg-surface-raised text-ink text-center text-balance p-3 border-b border-border' : undefined}>
+        {logoutPending && i18n.t('Keep this page open. The last logout will finish when this device reconnects.')}
+      </p>
       {!admin && path !== '/cart' && path !== '/checkout' && announcement?.enabled && <div className="bg-surface text-center break-words">
         {announcement.link ? <a className="block p-3 underline" href={announcement.link}>{announcement[locale]}</a> : <p className="p-3">{announcement[locale]}</p>}
       </div>}

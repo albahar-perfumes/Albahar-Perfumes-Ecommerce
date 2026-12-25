@@ -15,8 +15,8 @@ export function signupApi(data: { email: string; password: string; name_ar: stri
   })
 }
 
-export function logoutApi() {
-  return fetchApi<null>('/auth/logout', { method: 'POST' })
+export function logoutApi(signal: AbortSignal) {
+  return fetchApi<null>('/auth/logout', { method: 'POST', credentials: 'include' }, signal)
 }
 
 export function updateProfile(data: { name_ar?: string; name_en?: string; phone?: string }) {

@@ -186,6 +186,40 @@ describe('admin', () => {
     assert.deepEqual(data.history.map(h => [h.staff_id, h.new_value]), [[2, 'paid'], [2, 'pending'], [2, 'confirmed']])
   })
 
+  it('creates one manual order when concurrent requests and later retries share an attempt ID', async () => {
+    const orders = () => app.db.prepare('SELECT count(*) FROM orders').pluck().get() as number
+    const stock = () => app.db.prepare('SELECT stock FROM products WHERE id = 2').pluck().get() as number
+    const initialStock = stock()
+    const fields = { attempt: '5d0c1c0e-6a53-4a55-9f0e-0f8a1f2f6c11', user_id: customerId, items: [{ product_id: 2, quantity: 1 }] }
+    const create = async (extra: object = {}) => {
+      const res = await adminFetch('/api/admin/orders/draft', { method: 'POST', body: JSON.stringify({ ...fields, ...extra }) })
+      return { status: res.status, body: await res.json() as { error?: string; data: { id: number; already_created?: boolean } } }
+    }
+    app.db.prepare('UPDATE products SET stock = 2 WHERE id = 2').run()
+    const before = orders()
+    const pair = await Promise.all([create(), create()])
+    assert.deepEqual(pair.map(r => r.status).sort(), [200, 201])
+    assert.equal(pair[0].body.data.id, pair[1].body.data.id)
+    assert.deepEqual([orders() - before, stock()], [1, 1])
+
+    // The retry must find its order even after the price and stock have changed.
+    app.db.prepare('UPDATE products SET stock = 0, price = price + 1 WHERE id = 2').run()
+    const retry = await create()
+    assert.deepEqual([retry.status, retry.body.data.id, retry.body.data.already_created], [200, pair[0].body.data.id, true])
+
+    app.db.prepare('UPDATE products SET stock = 1 WHERE id = 2').run()
+    const edited = await create({ items: [{ product_id: 1, variant_id: 1, quantity: 1 }] })
+    assert.deepEqual([edited.status, edited.body.data.id], [409, retry.body.data.id])
+    app.db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(retry.body.data.id)
+    assert.equal((await create()).status, 409, 'a cancelled order must not look like a new one')
+    assert.equal((await create({ attempt: 'not-a-key' })).status, 400)
+    assert.deepEqual([orders() - before, stock()], [1, 1])
+
+    assert.equal((await create({ attempt: 'a7f1f7f2-0d3c-4a0e-8a52-0a4d1f5b7c22' })).status, 201)
+    assert.deepEqual([orders() - before, stock()], [2, 0])
+    app.db.prepare('UPDATE products SET stock = ? WHERE id = 2').run(initialStock)
+  })
+
   it('counts low and out-of-stock products from the derived (variant-aware) stock', async () => {
     const readStats = async () => (await (await adminFetch('/api/admin/stats')).json() as any).data as { lowStock: number; outOfStock: number }
     app.db.prepare('UPDATE product_variants SET stock = 0 WHERE product_id = 1').run()

@@ -131,6 +131,35 @@ test('staff see an offline message when the phone still reports a connection', a
   await expect(page.getByRole('status').filter({ hasText: 'Back online.' })).toBeVisible({ timeout: 15000 })
 })
 
+test('the next person can log in only after an offline logout completes', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  const sent: string[] = []
+  let connected = false
+  await page.route('**/api/auth/*', route => {
+    const path = new URL(route.request().url()).pathname
+    if (route.request().method() !== 'POST') return route.fallback()
+    if (!connected) return route.abort()
+    sent.push(path)
+    return route.fulfill({ json: { ok: true, data: path.endsWith('login') ? { user: { id: 2, role: 'owner', name_en: 'Next' }, token: 'next' } : null } })
+  })
+  await page.goto('/admin/orders?lang=en')
+  await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Logout' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  const warning = page.getByRole('status').filter({ hasText: 'The last logout will finish when this device reconnects' })
+  await expect(warning).toBeVisible()
+  const form = page.getByRole('main')
+  await form.getByLabel('Email').fill('next@test.com')
+  await form.getByLabel('Password', { exact: true }).fill('password123')
+  await form.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(form.getByText('Login failed. The previous logout on this device must finish first.')).toBeVisible()
+  connected = true
+  await form.getByRole('button', { name: 'Login', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible()
+  await expect(warning).toHaveCount(0)
+  expect(sent).toEqual(['/api/auth/logout', '/api/auth/login'])
+})
+
 test('staff without a connection see the offline page and nothing is cached', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright supports service workers in Chromium only.')
   await page.goto('/admin/orders?lang=en')

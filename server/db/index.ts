@@ -699,6 +699,15 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       CREATE INDEX products_by_document ON product_document_links(document_id)`)
     },
   },
+  {
+    name: '2026-12-25-manual-order-attempts',
+    run(db) {
+      db.exec(`CREATE TABLE manual_order_attempts (
+        attempt TEXT PRIMARY KEY, request_key TEXT NOT NULL,
+        order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE
+      )`)
+    },
+  },
 ]
 
 export function initializeDb(): void {
