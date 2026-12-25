@@ -482,8 +482,8 @@ msgstr "All products in this row were deleted. Add at least one product to show 
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Deleted product"
-msgstr "Deleted product"
+msgid "Deleted product at position {position}"
+msgstr "Deleted product at position {position}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -538,8 +538,8 @@ msgstr "This category is empty. The row stays hidden until you add a product."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
-msgstr "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgid "{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgstr "{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -563,8 +563,28 @@ msgstr "This section stays hidden until a written review is approved. One letter
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
-msgstr "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
+msgid "{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first."
+msgstr "{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products on Sale."
+msgstr "Could not load the number of products on Sale."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products in this category."
+msgstr "Could not load the number of products in this category."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of approved written reviews."
+msgstr "Could not load the number of approved written reviews."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The newest products appear first."
+msgstr "The newest products appear first."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx

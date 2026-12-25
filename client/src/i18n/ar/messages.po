@@ -482,8 +482,8 @@ msgstr "حُذفت كل منتجات الصف. أضف منتجًا واحدًا 
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Deleted product"
-msgstr "منتج محذوف"
+msgid "Deleted product at position {position}"
+msgstr "منتج محذوف في الموضع {position}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -538,8 +538,8 @@ msgstr "هذا التصنيف فارغ. يبقى الصف مخفيًا حتى ت
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
-msgstr "تشمل التخفيضات حاليًا {count, plural, one {منتجًا واحدًا} two {منتجين} few {# منتجات} many {# منتجًا} other {# منتج}}. يُحدَّث الصف تلقائيًا عند بدء التخفيض أو انتهائه."
+msgid "{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgstr "تشمل التخفيضات حاليًا {count, plural, one {منتجًا واحدًا} two {منتجين} few {{number} منتجات} many {{number} منتجًا} other {{number} منتج}}. يُحدَّث الصف تلقائيًا عند بدء التخفيض أو انتهائه."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -563,8 +563,28 @@ msgstr "لا يظهر القسم إلا بعد اعتماد تقييم مكتو�
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
-msgstr "{count, plural, one {تقييم واحد مكتوب ومعتمد} two {تقييمان مكتوبان ومعتمدان} few {# تقييمات مكتوبة ومعتمدة} many {# تقييمًا مكتوبًا ومعتمدًا} other {# تقييم مكتوب ومعتمد}}. تظهر أحدث التقييمات أولًا."
+msgid "{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first."
+msgstr "{count, plural, one {تقييم واحد مكتوب ومعتمد} two {تقييمان مكتوبان ومعتمدان} few {{number} تقييمات مكتوبة ومعتمدة} many {{number} تقييمًا مكتوبًا ومعتمدًا} other {{number} تقييم مكتوب ومعتمد}}. تظهر أحدث التقييمات أولًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products on Sale."
+msgstr "تعذر تحميل عدد المنتجات المخفّضة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products in this category."
+msgstr "تعذر تحميل عدد منتجات هذا التصنيف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of approved written reviews."
+msgstr "تعذر تحميل عدد التقييمات المكتوبة والمعتمدة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The newest products appear first."
+msgstr "تظهر أحدث المنتجات أولًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
