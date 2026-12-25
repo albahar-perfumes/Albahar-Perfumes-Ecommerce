@@ -268,7 +268,12 @@ export function AdminOrders() {
       const refusal = e instanceof Error ? draftRefusal(e.message) : null
       if (refusal) {
         setDraftError(refusal + earlier)
-        if (e.message === 'INVALID_ADDRESS') loadAddresses(Number(draftUser))
+        if (e.message === 'INVALID_ADDRESS') {
+          // WebKit takes focus from a disabled button only when it next draws the page, which can be after this answer.
+          // Release it here, so focus always moves to the reloaded addresses.
+          createButton.current?.blur()
+          loadAddresses(Number(draftUser))
+        }
       } else if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
         setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.') + earlier)
         try { setOptions(await getDraftOptions()) } catch { setDraftError(i18n.t('Failed to load data')) }
