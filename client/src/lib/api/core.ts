@@ -32,6 +32,14 @@ export function getTokenFromStorage(): string | null {
   }
 }
 
+/** Whether a login token names this user. The server rejects a token that cannot be read, so it counts as a match. */
+export function tokenMatches(token: string | null, userId: number) {
+  try {
+    const { id } = JSON.parse(atob(token!.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))
+    return id === undefined || id === userId
+  } catch { return true }
+}
+
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 function authHeaders(): Record<string, string> {

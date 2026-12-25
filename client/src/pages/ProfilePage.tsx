@@ -6,7 +6,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder } from '../lib/api'
 import { updateProfile } from '../lib/api/auth'
-import { getTokenFromStorage } from '../lib/api/core'
+import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
 import { logoutUnfinished } from '../lib/logoutState'
 import type { Order, Address } from '../lib/types'
 import { STATUS_COLORS } from '../lib/config'
@@ -31,11 +31,17 @@ export function ProfilePage() {
 function Profile() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { user, token, logout, updateUser } = useAuth()
+  const { user, token, logout, updateUser, reloadSession } = useAuth()
   const session = token ? { Authorization: `Bearer ${token}` } : undefined
   // Storage can already hold the next shopper's login while this page still shows the last one's forms.
   // It holds nothing when it could not save this login, and the session above still names the right shopper.
-  const signedOut = () => logoutUnfinished() || ![token, null].includes(getTokenFromStorage())
+  const signedOut = () => {
+    if (user && !tokenMatches(token, user.id)) {
+      reloadSession()
+      return true
+    }
+    return logoutUnfinished() || ![token, null].includes(getTokenFromStorage())
+  }
   const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
   const [totalOrders, setTotalOrders] = useState(0)
@@ -60,6 +66,8 @@ function Profile() {
       navigate('/login')
       return
     }
+    // A login in another tab can finish while this page reads the saved user and token.
+    if (!tokenMatches(token, user.id)) return reloadSession()
     const ac = new AbortController()
     const { signal } = ac
     const session = token ? { Authorization: `Bearer ${token}` } : undefined
@@ -79,7 +87,7 @@ function Profile() {
     })
     Promise.all([history, addresses]).then(() => { if (!signal.aborted) setLoading(false) })
     return () => ac.abort()
-  }, [user?.id, token, navigate, i18n])
+  }, [user?.id, token, navigate, i18n, reloadSession])
 
   function loadMoreOrders() {
     const nextPage = ordersPage + 1

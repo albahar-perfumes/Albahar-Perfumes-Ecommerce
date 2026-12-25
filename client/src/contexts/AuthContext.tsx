@@ -1,7 +1,7 @@
 import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
 import { loginApi, signupApi, logoutApi } from '../lib/api'
-import { getTokenFromStorage } from '../lib/api/core'
+import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
 import { changeSession, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
@@ -20,6 +20,8 @@ interface AuthContextValue {
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
   updateUser: (u: User) => void
+  /** Reads the saved login again after finding one shopper's details beside another shopper's token. */
+  reloadSession: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -159,6 +161,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { if (savedUser()?.id === u.id) localStorage.setItem('user', JSON.stringify(update(savedUser()))) } catch { /* Storage is optional. */ }
   }, [setUser])
 
+  const reloadSession = useCallback(() => {
+    const saved = savedUser()
+    const savedToken = getTokenFromStorage()
+    const session = saved && savedToken && tokenMatches(savedToken, saved.id) ? { user: saved, token: savedToken } : null
+    knownToken = session?.token ?? null
+    setUser(session?.user ?? null)
+    setToken(knownToken)
+  }, [setUser, setToken])
+
   useEffect(() => {
     function clearSession() {
       forgetSession()
@@ -207,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, updateUser, reloadSession }}>
       {children}
     </AuthContext.Provider>
   )

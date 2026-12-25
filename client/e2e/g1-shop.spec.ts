@@ -675,6 +675,62 @@ test('My Profile keeps a draft when the same shopper logs in again, and closes w
   await expect(page).toHaveURL(/\/login/)
 })
 
+// Shaped like the server's tokens, which name their user in the first part.
+const tokenFor = (id: number) => `${Buffer.from(JSON.stringify({ id })).toString('base64url')}.signature`
+
+async function serveTokens(page: Page) {
+  const writes: string[] = []
+  await page.route(/\/api\/(auth\/me|addresses)/, route => {
+    const request = route.request(), name = request.headers().authorization === `Bearer ${tokenFor(7)}` ? 'Noura' : 'Huda'
+    if (request.method() !== 'GET') writes.push(`${name}: ${request.postData()}`)
+    return route.fulfill({ json: { ok: true, data: [{ id: 1, label: `${name} home`, street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 1 }] } })
+  })
+  return writes
+}
+
+test('My Profile opened halfway through another login does not mix the two shoppers', async ({ page }) => {
+  const writes = await serveTokens(page)
+  await page.goto('/')
+  await page.evaluate(([user, token]) => {
+    localStorage.setItem('user', user)
+    localStorage.setItem('token', token)
+  }, [shopper(8, 'Huda'), tokenFor(7)].map(value => JSON.stringify(value)))
+  await page.goto('/profile')
+  await expect(page).toHaveURL(/\/login/)
+  await page.evaluate(token => localStorage.setItem('token', token), JSON.stringify(tokenFor(8)))
+  await page.goto('/profile')
+  await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('My Profile drops a draft when another login finishes while the page reads the saved one', async ({ page }) => {
+  const writes = await serveTokens(page)
+  await page.goto('/')
+  const [noura, huda] = [shopper(7, 'Noura'), shopper(8, 'Huda')].map(user => ({ user: JSON.stringify(user), token: JSON.stringify(tokenFor(user.id)) }))
+  await page.evaluate(saved => { Object.entries(saved).forEach(([key, value]) => localStorage.setItem(key, value)) }, noura)
+  await page.goto('/profile')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Noura home')).toBeVisible()
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByPlaceholder('Name (English)').fill('Noura draft')
+  await page.evaluate(saved => {
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      const value = read.call(this, key)
+      if (key === 'user') {
+        Storage.prototype.getItem = read
+        Object.entries(saved).forEach(([key, value]) => localStorage.setItem(key, value))
+      }
+      return value
+    }
+    for (const key of ['user', 'user', 'token']) window.dispatchEvent(new StorageEvent('storage', { key, newValue: 'changed' }))
+  }, huda)
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await expect(main.getByText('Huda', { exact: true })).toBeVisible()
+  await expect(main.getByRole('textbox')).toHaveCount(0)
+  expect(writes).toEqual([])
+})
+
 test('an unavailable size remains unavailable through a direct link and changing the photo keeps focus', async ({ page }) => {
   await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, images: '["front.webp","back.webp"]' } } }))
   await page.route('**/imgs/**', route => route.fulfill({ status: 204 }))
