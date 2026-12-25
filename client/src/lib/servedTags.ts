@@ -1,5 +1,3 @@
-import './served.css'
-
 const servedPath = location.pathname
 const missing = document.querySelector('title[data-served=missing]') !== null
 

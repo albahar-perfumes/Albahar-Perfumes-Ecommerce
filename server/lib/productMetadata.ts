@@ -53,11 +53,14 @@ export function productPage(shell: string, { slug, lang, site, path, variants: r
       availability: `https://schema.org/${soldOut ? 'OutOfStock' : 'InStock'}`, url: site + productPath(product.slug, selected?.id) },
   }
   const sizes = variants.map(v => `<li>${text(v[`name_${lang}`])} ${priceText(v)}${v.stock > 0 ? '' : ` ${translate(lang, 'Sold out')}`}</li>`)
-  return fillShell(shell, {
+  // The build puts the stylesheets after the scripts, where a slow connection delays the loading state.
+  const stylesheet = /<link rel="stylesheet"[^>]*>\s*/g
+  return fillShell(shell.replace(stylesheet, ''), {
     lang, site, path, image: image && site + image,
     title: `${product[`meta_title_${lang}`] || name} — ${brand}`,
     description: (product[`meta_description_${lang}`] || description)?.slice(0, 160),
     head: [
+      ...shell.match(stylesheet)?.map(tag => tag.trim()) ?? [],
       ...image ? [[800, '(width < 768px)'], [1600, '(min-width: 768px)']].map(([width, media]) =>
         `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${media}" href="${attribute(image)}?w=${width}" />`) : [],
       `<script data-served type="application/ld+json">${scriptJson(metadata)}</script>`,

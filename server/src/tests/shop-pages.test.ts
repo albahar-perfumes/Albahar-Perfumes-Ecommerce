@@ -5,6 +5,7 @@ import { campaignPages } from '../../routes/homepage.js'
 import { shopPages } from '../../routes/shopPages.js'
 import { seoRedirects } from '../../middleware/seo.js'
 import { originalSections, type PageEditor } from '../../lib/homepage.js'
+import { productPage } from '../../lib/productMetadata.js'
 import { arabic } from '../../lib/shopHtml.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
 
@@ -105,6 +106,12 @@ it('answers every address the app knows, and 404 for the rest', async () => {
     assert.equal(html.match(/<title/g)?.length, 1, path)
   }
   assert.match((await open('/unknown?lang=en')).body, /<h1>Page Not Found<\/h1>[^]*<a href="\/products">/)
+})
+
+it('loads the stylesheets of a product page before the scripts, in their own order', () => {
+  const built = '<head><title>Store</title><script type="module" src="/a.js"></script>\n<link rel="stylesheet" crossorigin href="/1.css">\n<link rel="stylesheet" crossorigin href="/2.css">\n</head>'
+  const html = productPage(built, { slug: 'test-oud', lang: 'en', site, path: '/products/test-oud' })
+  assert.deepEqual(html?.match(/\/(?:a\.js|\d\.css)/g), ['/1.css', '/2.css', '/a.js'])
 })
 
 it('uses the wording of the app', () => {
