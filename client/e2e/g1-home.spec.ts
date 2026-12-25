@@ -426,3 +426,26 @@ test('a campaign link shows its own sections and search text, and an ended campa
   await main.getByRole('button', { name: 'إعادة المحاولة' }).press('Enter')
   await expect(page).toHaveTitle('عروض رمضان')
 })
+
+test('homepage search text follows the language, and a blank description leaves nothing behind', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  const search = { title: { ar: 'متجر العطور', en: 'English store' }, description: { ar: 'تسوق العطور', en: '' } }
+  const snapshot = JSON.stringify({ sections: originalSections(), search })
+  // The server always answers in Arabic here, as it does when only the browser knows the saved language.
+  await page.route(url => url.pathname === '/', async route => {
+    const response = await route.fetch()
+    const html = (await response.text()).replace(/<title>[^<]*/, `<title data-served>${search.title.ar}`)
+      .replace(/<meta name="description" content="[^"]*/, `<meta data-served name="description" content="${search.description.ar}`)
+      .replace('<div id="root"></div>', () => `<div id="root"><script id="published-home" type="application/json">${snapshot}</script></div>`)
+    return route.fulfill({ response, body: html })
+  })
+  await page.goto('/')
+  await expect(page).toHaveTitle('متجر العطور')
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'تسوق العطور')
+  await page.getByRole('banner').getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
+  await expect(page).toHaveTitle('English store')
+  await expect(page.locator('meta[name=description]')).toHaveCount(0)
+  await page.reload()
+  await expect(page).toHaveTitle('English store')
+  await expect(page.locator('meta[name=description]')).toHaveCount(0)
+})

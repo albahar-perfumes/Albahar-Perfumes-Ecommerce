@@ -174,10 +174,12 @@ function posters({ desk, mobile }: HomeHero) {
 
 type Lang = 'ar' | 'en'
 // Replaces the store's title and description. A blank description is left out.
+// The client removes the data-served tags once it has added its own, so they never outlive a language or a page.
 function withSearch(html: string, { title, description }: PageSearch, lang: Lang) {
   const words = attribute(description[lang].trim())
-  return html.replace(/(<title>|<meta property="og:title" content=")[^"<]*/g, (_, tag: string) => tag + attribute(title[lang]))
-    .replace(/(<meta (?:name="|property="og:)description" content=")[^"]*("[^>]*>)/g, (_, start: string, end: string) => words && start + words + end)
+  return html.replace(/<title>[^<]*/, () => `<title data-served>${attribute(title[lang])}`)
+    .replace(/<meta (property="og:title" content=")[^"]*/, (_, start: string) => `<meta data-served ${start}${attribute(title[lang])}`)
+    .replace(/<meta ((?:name="|property="og:)description" content=")[^"]*("[^>]*>)/g, (_, start: string, end: string) => words && `<meta data-served ${start}${words}${end}`)
 }
 
 // Resolve these on each home request. Prerendered HTML can outlive a publication.
@@ -238,11 +240,10 @@ export function campaignPages(shell: () => string, site: string) {
     const html = shell().replace('<div id="root"></div>', () => `<div id="root">${embed('published-page', { slug, page })}</div>`)
       .replace('<html lang="ar" dir="rtl">', `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
     res.set('Cache-Control', 'no-store')
-    if (!page) return void res.status(404).send(html)
+    if (!page) return void res.status(404).send(html.replace('<title>', '<title data-served>').replace('<meta name="description"', '<meta data-served name="description"'))
     const url = `${site}/p/${slug}`
     const [first] = page.sections
     const title = attribute(page.search.title[lang]), description = attribute(page.search.description[lang].trim())
-    // The client removes the data-served tags once it has added its own.
     const tags = [
       `<title data-served>${title}</title>`, `<meta data-served property="og:title" content="${title}" />`,
       ...description ? [`<meta data-served name="description" content="${description}" />`, `<meta data-served property="og:description" content="${description}" />`] : [],

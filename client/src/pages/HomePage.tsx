@@ -13,6 +13,7 @@ import { HomeOils } from '../components/HomeOils'
 import { getFeaturedProducts, getProducts } from '../lib/api/products'
 import type { Product } from '../lib/types'
 import { returnedToControl } from '../lib/shopNavigation'
+import { removeServedTags } from '../lib/servedTags'
 import { Seo } from '../components/Seo'
 import { ServicesSection } from '../components/ServicesSection'
 import { WhyChooseUs } from '../components/WhyChooseUs'
@@ -139,6 +140,7 @@ export function HomePage() {
     return () => ac.abort()
   }, [sections])
 
+  useLayoutEffect(removeServedTags, [])
   const search = opening?.search
   const hero = sections?.[0]?.type === 'hero' ? sections[0].content : null
   return <>

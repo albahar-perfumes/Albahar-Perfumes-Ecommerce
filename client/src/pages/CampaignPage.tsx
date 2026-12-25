@@ -4,6 +4,7 @@ import { useLingui } from '@lingui/react'
 import type { CampaignSnapshot } from '../../../server/lib/homepage'
 import { HomeSectionView } from '../components/HomeSections'
 import { Seo } from '../components/Seo'
+import { removeServedTags } from '../lib/servedTags'
 import { useLocale } from '../contexts/LocaleContext'
 import { HttpError } from '../lib/api/core'
 import { getCampaignPage, pageImage, type HomeProduct } from '../lib/api/homepage'
@@ -36,8 +37,7 @@ function Campaign({ slug }: { slug: string }) {
     return () => ac.abort()
   }, [slug, page, failed])
 
-  // The first response carries this page's search tags. Seo has added its own by now, and they follow the language and the route.
-  useLayoutEffect(() => document.querySelectorAll('[data-served]').forEach(tag => tag.remove()), [])
+  useLayoutEffect(removeServedTags, [])
 
   if (page === null) return <NotFoundPage />
   if (!page) return <div className="min-h-[100dvh]" aria-busy={!failed}>
@@ -50,9 +50,10 @@ function Campaign({ slug }: { slug: string }) {
   const { sections, target, search } = page
   const title = search.title[locale]
   const site = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
-  const url = `${site}/p/${slug}`
+  const path = `/p/${slug}`
+  const url = site + path
   return <>
-    <Seo title={title} exact description={search.description[locale].trim()} image={site + pageImage(sections)} />
+    <Seo title={title} exact path={path} description={search.description[locale].trim()} image={site + pageImage(sections)} />
     <link rel="alternate" hrefLang="en" href={`${url}?lang=en`} />
     <link rel="alternate" hrefLang="ar" href={`${url}?lang=ar`} />
     <link rel="alternate" hrefLang="x-default" href={url} />

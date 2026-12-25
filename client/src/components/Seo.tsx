@@ -8,13 +8,16 @@ interface SeoProps {
   /** Shows the title as staff wrote it, without the store name. */
   exact?: boolean
   description?: string
+  /** The page's own address, when the one in the address bar can be spelled differently. */
+  path?: string
   image?: string
   jsonLd?: Record<string, unknown>
 }
 
-export function Seo({ title, exact, description, image, jsonLd }: SeoProps) {
+export function Seo({ title, exact, description, path, image, jsonLd }: SeoProps) {
   useLingui()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const pathname = path ?? location.pathname
   const brand = ALBAHAR_BRAND
   const fullTitle = exact ? title : `${title} — ${brand}`
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'

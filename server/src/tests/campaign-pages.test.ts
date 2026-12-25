@@ -54,6 +54,8 @@ it('answers a campaign link with 200 only while the page is published', async ()
   const gone = await open('/p/ramadan-2027')
   assert.deepEqual([gone.status, gone.cache, gone.snapshot], [404, 'no-store', { slug: 'ramadan-2027', page: null }])
   assert.ok(!gone.html.includes('oud'))
+  // The page can be published again before the shopper returns, so the store's own tags must be removable too.
+  assert.ok(gone.html.includes('<title data-served>Store') && gone.html.includes('<meta data-served name="description"'))
   assert.equal((await request('/pages/ramadan-2027/unpublish', { revision: page.revision })).status, 422)
   page = await publish(page)
   const edited = [...sections, ...sections]
@@ -132,7 +134,7 @@ it('leaves the homepage as it was until staff set its search text, and never unp
   assert.equal((await request('/pages/home/unpublish', { revision })).status, 422)
   assert.equal((await request('/homepage/restore', { revision })).status, 409)
   await data(request('/homepage/search', { revision, search }))
-  assert.match(render('ar'), /<title>عروض رمضان<\/title><meta name="description" content="عود وبخور" \/>/)
+  assert.match(render('ar'), /<title data-served>عروض رمضان<\/title><meta data-served name="description" content="عود وبخور" \/>/)
   assert.ok(render('en').includes('&lt;more&gt;</title>') && !/<meta[^>]*description"/.test(render('en')))
   assert.equal(await live(), before)
 })
