@@ -268,15 +268,17 @@ function stamp(id: number | null, at: string | null) {
   const names = getDb().prepare('SELECT name_ar, name_en FROM users WHERE id=?').get(id) as { name_ar: string; name_en: string }
   return { ...names, id, at }
 }
-function summary(page: Page, published = publishedSections(page)): PageSummary {
+function summary(page: Page, published = publishedSections(page), draft = readSections(page.draft)): PageSummary {
+  const sections = draft ?? published ?? (page.kind === 'home' ? originalSections() : null)
   return {
+    image: sections && pageImage(visible(sections)),
     slug: page.slug, kind: page.kind, live: page.kind === 'home' || !!published, revision: page.revision, search: readSearch(page),
     updated: stamp(page.updated_by, page.updated_at), publishedBy: stamp(page.published_by, page.published_at),
   }
 }
 function editor(page: Page): PageEditor {
-  const published = publishedSections(page)
-  return { ...summary(page, published), draft: readSections(page.draft), published, canRestore: !!readSections(page.previous) }
+  const published = publishedSections(page), draft = readSections(page.draft)
+  return { ...summary(page, published, draft), draft, published, canRestore: !!readSections(page.previous) }
 }
 function audit(staff: number, action: string, slug: string, revision: number) {
   // target_id is a number, so the link goes in the details.

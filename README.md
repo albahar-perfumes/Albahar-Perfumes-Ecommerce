@@ -449,6 +449,18 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 
 For branch returns and manual refunds, send `If-Match` with the latest order history event ID in double quotes, or `"0"` for an empty history. If the server returns 412, refresh the order and review the last action before retrying.
 
+## Campaign pages
+
+Staff with the "Manage pages and content" permission open **Pages** in the admin. The list shows the homepage and every campaign page.
+
+1. Select **Create campaign page**. For a link like `/p/ramadan-2027`, enter `ramadan-2027` in **Page link**. You cannot change the link after you create the page.
+2. Enter the search title in Arabic and English, then select **Create page**. The page stays hidden until you publish it.
+3. Select **Edit sections** and add at least one section. The editor is the same as the homepage editor, but campaign pages show photos only.
+4. Select **Publish** and confirm. Return to **All pages** and select **Copy link** to use the link in ads.
+5. When the campaign ends, select **Unpublish**. The link then shows "Page Not Found". The sections stay as a draft, so staff can publish the page again.
+
+Under **Search results**, you can edit the search title and optional description in both languages. On a published page, these changes take effect as soon as you select **Save**. You do not need to select **Publish**. The homepage uses its standard title and description until staff save their own.
+
 ## Homepage campaigns
 
 Staff with `manage_pages_and_content` can open `/admin/homepage`. The homepage has one shared draft. Check its author before replacing it. Review the title, button, image description and destination in Arabic and English on both screen sizes. Only staff with editing permission can open a preview link. It expires after 15 minutes or the next save. Signing in through a preview keeps guest favourites on the device, including in other open shop tabs. A regular shop sign-in merges them into the shopper's account.

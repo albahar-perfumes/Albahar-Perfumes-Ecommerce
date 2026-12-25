@@ -73,7 +73,7 @@ export type CampaignPage<P> = HomeOpening<P> & { search: PageSearch }
 export type CampaignSnapshot<P> = { slug: string; page: CampaignPage<P> | null }
 
 /** The picture shown when someone shares a link to the page. */
-export function pageImage<P>(sections: HomeView<P>[]) {
+export function pageImage<P>(sections: (HomeSection | HomeView<P>)[]) {
   for (const { type, content } of sections) {
     if (type === 'hero' && content.desk.poster) return content.desk.poster.url
     if ((type === 'banner' || type === 'text-image') && content.desk) return content.desk.url
@@ -141,5 +141,7 @@ export type PageSummary = Pick<HomepageEditor, 'revision' | 'updated' | 'publish
   kind: 'home' | 'campaign'
   live: boolean
   search: PageSearch | null
+  /** The picture of the draft, or of the published version. Null without sections. */
+  image: string | null
 }
 export type PageEditor = HomepageEditor & PageSummary
