@@ -1207,23 +1207,23 @@ msgstr "تستخدم الصفحة الرئيسية العنوان والوصف �
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Search title and description saved."
-msgstr "حُفظ العنوان والوصف."
+msgid "Search text saved."
+msgstr "حُفظ نص نتائج البحث."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Check both titles."
-msgstr "راجع العنوان باللغتين."
+msgid "Check the search title in both languages and any descriptions you entered."
+msgstr "راجع العنوان باللغتين وأي وصف أدخلته."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Check the link and both titles."
-msgstr "راجع الرابط والعنوان باللغتين."
+msgid "Check the page link and both search titles."
+msgstr "راجع رابط الصفحة والعنوان في نتائج البحث باللغتين."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Page created. Add sections, then publish it."
-msgstr "أُنشئت الصفحة. أضف الأقسام ثم انشرها."
+msgid "Page created. Select Edit sections to add content before publishing."
+msgstr "أُنشئت الصفحة. اختر «تعديل الأقسام» لإضافة المحتوى قبل النشر."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
@@ -1262,8 +1262,8 @@ msgstr "تعذر نشر الصفحة. اضغط على «تعديل الأقسا�
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Someone else changed this page. Check it and try again."
-msgstr "غيّر شخص آخر هذه الصفحة. راجعها وحاول مرة أخرى."
+msgid "The page list has changed. Review it before trying again."
+msgstr "تغيّرت قائمة الصفحات. راجعها قبل المحاولة مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
@@ -1288,13 +1288,13 @@ msgstr "تظهر الآن الصفحة المنشورة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "This page has no sections yet. Add one to start."
-msgstr "لا توجد أقسام في هذه الصفحة بعد. أضف قسمًا للبدء."
+msgid "This page has no sections yet."
+msgstr "لا توجد أقسام في هذه الصفحة بعد."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "Shorten the page or remove sections before saving."
-msgstr "اختصر محتوى الصفحة أو احذف بعض الأقسام قبل الحفظ."
+msgid "Shorten the text or remove sections before saving."
+msgstr "اختصر النص أو احذف بعض الأقسام قبل الحفظ."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
@@ -1303,8 +1303,8 @@ msgstr "نشر هذه الصفحة؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "Shoppers can open the page link in both languages."
-msgstr "سيتمكن المتسوقون من فتح رابط الصفحة باللغتين."
+msgid "Once you publish, anyone with the link can view the page in Arabic or English."
+msgstr "بعد النشر، يمكن لكل من لديه الرابط عرض الصفحة بالعربية أو الإنجليزية."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/HeroPreview.tsx

@@ -54,7 +54,7 @@ function usePages() {
       if (status === 401 || status === 403) say({ failed: true, text: i18n.t('You do not have access to this page. Ask the owner for permission.') })
       else if (!await readBack()) warnStale()
       else say({ failed: true, text: status === 422 ? invalid
-        : status === 409 ? i18n.t('Someone else changed this page. Check it and try again.')
+        : status === 409 ? i18n.t('The page list has changed. Review it before trying again.')
         : i18n.t('Could not confirm the change. Check the list before trying again.') })
     } finally { setBusy(false) }
   }
@@ -145,7 +145,7 @@ export default function AdminPages() {
               {creating ? <CreateForm heading={heading} value={created} change={setCreated} pages={pages} busy={busy} cancel={() => {
                 setCreated({ slug: '', search: emptySearch }); void navigate('/admin/pages')
               }} submit={async () => {
-                const page = await run(() => createPage(created.slug, created.search), i18n.t('Page created. Add sections, then publish it.'), i18n.t('Check the link and both titles.'))
+                const page = await run(() => createPage(created.slug, created.search), i18n.t('Page created. Select Edit sections to add content before publishing.'), i18n.t('Check the page link and both search titles.'))
                 if (!page) return
                 setCreated({ slug: '', search: emptySearch })
                 void navigate(`?page=${page.slug}`, { replace: true })
@@ -161,7 +161,7 @@ export default function AdminPages() {
                   const search = drafts[shown.slug]
                   if (!search) return say({ text: i18n.t('No unsaved changes') })
                   // Keep anything typed while the save was running.
-                  if (await run(() => savePageSearch(shown, search), i18n.t('Search title and description saved.'), i18n.t('Check both titles.'))) {
+                  if (await run(() => savePageSearch(shown, search), i18n.t('Search text saved.'), i18n.t('Check the search title in both languages and any descriptions you entered.'))) {
                     setDrafts(current => current[shown.slug] === search ? without(current, shown.slug) : current)
                   }
                 }} />}

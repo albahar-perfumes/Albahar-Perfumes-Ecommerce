@@ -1207,23 +1207,23 @@ msgstr "The homepage uses the standard title and description until you save your
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Search title and description saved."
-msgstr "Search title and description saved."
+msgid "Search text saved."
+msgstr "Search text saved."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Check both titles."
-msgstr "Check both titles."
+msgid "Check the search title in both languages and any descriptions you entered."
+msgstr "Check the search title in both languages and any descriptions you entered."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Check the link and both titles."
-msgstr "Check the link and both titles."
+msgid "Check the page link and both search titles."
+msgstr "Check the page link and both search titles."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Page created. Add sections, then publish it."
-msgstr "Page created. Add sections, then publish it."
+msgid "Page created. Select Edit sections to add content before publishing."
+msgstr "Page created. Select Edit sections to add content before publishing."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
@@ -1262,8 +1262,8 @@ msgstr "Could not publish this page. Select Edit sections and check each section
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
-msgid "Someone else changed this page. Check it and try again."
-msgstr "Someone else changed this page. Check it and try again."
+msgid "The page list has changed. Review it before trying again."
+msgstr "The page list has changed. Review it before trying again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
@@ -1288,13 +1288,13 @@ msgstr "Showing the published page."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "This page has no sections yet. Add one to start."
-msgstr "This page has no sections yet. Add one to start."
+msgid "This page has no sections yet."
+msgstr "This page has no sections yet."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "Shorten the page or remove sections before saving."
-msgstr "Shorten the page or remove sections before saving."
+msgid "Shorten the text or remove sections before saving."
+msgstr "Shorten the text or remove sections before saving."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
@@ -1303,8 +1303,8 @@ msgstr "Publish this page?"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
-msgid "Shoppers can open the page link in both languages."
-msgstr "Shoppers can open the page link in both languages."
+msgid "Once you publish, anyone with the link can view the page in Arabic or English."
+msgstr "Once you publish, anyone with the link can view the page in Arabic or English."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/HeroPreview.tsx

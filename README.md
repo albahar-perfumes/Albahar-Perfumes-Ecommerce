@@ -453,12 +453,13 @@ For branch returns and manual refunds, send `If-Match` with the latest order his
 
 Staff with the "Manage pages and content" permission open **Pages** in the admin. The list shows the homepage and every campaign page.
 
-1. Select **Create campaign page**. Enter the page link and a search title in Arabic and English. The link cannot change after the page is created.
-2. Select **Edit sections** and add at least one section. The editor is the same as the homepage editor, but campaign pages show photos only.
-3. Publish the page, then copy its link for ads. The link is `/p/` followed by the page link.
-4. When the campaign ends, select **Unpublish**. The link then shows "Page Not Found". The sections stay as a draft, so staff can publish the page again.
+1. Select **Create campaign page**. For a link like `/p/ramadan-2027`, enter `ramadan-2027` in **Page link**. You cannot change the link after you create the page.
+2. Enter the search title in Arabic and English, then select **Create page**. The page stays hidden until you publish it.
+3. Select **Edit sections** and add at least one section. The editor is the same as the homepage editor, but campaign pages show photos only.
+4. Select **Publish** and confirm. Return to **All pages** and select **Copy link** to use the link in ads.
+5. When the campaign ends, select **Unpublish**. The link then shows "Page Not Found". The sections stay as a draft, so staff can publish the page again.
 
-Saving the search title and description changes a published page immediately, without Publish. The homepage uses its standard title and description until staff save their own.
+Under **Search results**, you can edit the search title and optional description in both languages. On a published page, these changes take effect as soon as you select **Save**. You do not need to select **Publish**. The homepage uses its standard title and description until staff save their own.
 
 ## Homepage campaigns
 

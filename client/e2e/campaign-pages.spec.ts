@@ -118,7 +118,7 @@ test('search text saves for the homepage, survives a failed save and is not lost
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   await expect(title).toHaveValue('Oud in Kuwait')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Search title and description saved.')).toBeVisible()
+  await expect(page.getByText('Search text saved.')).toBeVisible()
   expect(pages[0].search).toEqual({ title: { ar: 'العود في الكويت', en: 'Oud in Kuwait' }, description: { ar: '', en: '' } })
   await page.getByRole('link', { name: 'Edit sections' }).click()
   await expect(page.getByRole('heading', { name: 'Homepage editor' })).toBeVisible()

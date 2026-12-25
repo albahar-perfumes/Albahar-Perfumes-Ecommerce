@@ -53,14 +53,14 @@ function messages(campaign: boolean) {
   return {
     published: campaign ? i18n.t('Showing the published page.') : i18n.t('Showing the published homepage.'), loaded: i18n.t('Saved draft reopened. The shop is unchanged.'),
     changed: i18n.t('Unsaved changes'), saved: i18n.t('Draft saved.'),
-    blank: i18n.t('This page has no sections yet. Add one to start.'),
+    blank: i18n.t('This page has no sections yet.'),
     live: campaign ? i18n.t('Page published in both languages.') : i18n.t('Homepage published in both languages.'), restored: i18n.t('Previous version restored as a draft. Publish to update the shop.'),
     discarded: i18n.t('Draft discarded. Showing the published version.'), saving: i18n.t('Saving...'), checking: i18n.t('Checking the file...'),
     conflict: i18n.t('Another editor saved changes. Reload to open the latest version.'),
     invalid: i18n.t('Check the captions, media and destination before saving.'),
     failed: i18n.t('Could not confirm the change. Check your connection and reload.'),
     denied: i18n.t('You do not have access to this page. Ask the owner for permission.'),
-    tooLarge: campaign ? i18n.t('Shorten the page or remove sections before saving.') : i18n.t('Shorten the homepage or remove sections before saving.'),
+    tooLarge: campaign ? i18n.t('Shorten the text or remove sections before saving.') : i18n.t('Shorten the homepage or remove sections before saving.'),
     required: i18n.t('Complete the marked field.'), visible: i18n.t('Add or show at least one section.'),
     imageError: i18n.t('Choose a JPG, PNG or WebP image at least 240 px on each side, up to 32 megapixels.'),
     videoError: i18n.t('Choose an MP4 or WebM video between 1 and 60 seconds, up to 4K.'),
@@ -273,7 +273,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   }
   const confirmations = {
     publish: [campaign ? i18n.t('Publish this page?') : i18n.t('Publish this homepage?'), canCompare
-      ? i18n.t('Both languages will update in the shop. You can restore the previous version.') : i18n.t('Shoppers can open the page link in both languages.'), i18n.t('Publish')],
+      ? i18n.t('Both languages will update in the shop. You can restore the previous version.') : i18n.t('Once you publish, anyone with the link can view the page in Arabic or English.'), i18n.t('Publish')],
     discard: [i18n.t('Discard draft?'), i18n.t('This removes all edits, including the saved draft.'), i18n.t('Discard')],
     replace: [i18n.t('Replace current edits?'), i18n.t('This replaces the captions and media in both languages. The shop stays unchanged until you publish.'), i18n.t('Replace')],
     reload: [i18n.t('Reload the editor?'), i18n.t('Unsaved changes will be lost.'), i18n.t('Reload')],
