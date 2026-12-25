@@ -154,7 +154,7 @@ export default function AdminPages() {
   }
   async function create() {
     const { slug, search } = created
-    const page = await run({ view: 'create' }, () => createPage(slug, search), i18n.t('Check the page link and both search titles.'))
+    const page = await run({ view: 'create', about: search.title[locale] }, () => createPage(slug, search), i18n.t('Check the page link and both search titles.'))
     // The fields were disabled, so the one in use lost its focus.
     if (!page) return void requestAnimationFrame(() => { if (document.activeElement === document.body) focusField('slug') })
     setCreated({ slug: '', search: emptySearch })
@@ -162,6 +162,10 @@ export default function AdminPages() {
     say({ view: `page-${slug}`, about: here ? undefined : search.title[locale], text: i18n.t('Page created. Select Edit sections to add content before publishing.') })
     if (here) void navigate(`?page=${slug}`, { replace: true })
   }
+
+  // The warning beside the fields already explains a conflict on this page.
+  const conflict = !creating && !!shown && draftState(shown, drafts.get(shown.slug)).conflict
+  const message = conflict && notice?.failed && !notice.stale && notice.view === view ? undefined : notice
 
   return <div className="he-page">
     <title>{i18n.t('Pages')}</title>
@@ -198,9 +202,9 @@ export default function AdminPages() {
                   unpublish={() => run({ view, about: name(shown) }, () => unpublishPage(shown), i18n.t('This page is already unpublished.'), i18n.t('Page unpublished. The link now shows "Page Not Found".'))} />}
             </section>
           </div>
-          <div className="cp-notice" data-failed={notice?.failed} role={notice?.failed ? 'alert' : 'status'}>
-            {notice && <span>{notice.about && notice.view !== view && <><bdi>{notice.about}</bdi>: </>}{notice.text}</span>}
-            {notice?.stale && <button type="button" className="he-text" aria-disabled={busy !== undefined || undefined} onClick={() => refresh(view)}>{i18n.t('Retry')}</button>}
+          <div className="cp-notice" data-failed={message?.failed} role={message?.failed ? 'alert' : 'status'}>
+            {message && <span>{message.about && message.view !== view && <><bdi>{message.about}</bdi>: </>}{message.text}</span>}
+            {message?.stale && <button type="button" className="he-text" aria-disabled={busy !== undefined || undefined} onClick={() => refresh(view)}>{i18n.t('Retry')}</button>}
           </div>
         </div>}
       <dialog ref={dialog} aria-labelledby="cp-leave" aria-describedby="cp-lost" onClose={() => { if (blocker.state === 'blocked') blocker.reset() }}>
@@ -303,8 +307,8 @@ function PageRecord({ heading, page, title, search, dirty, conflict, busy, edit,
         <button type="button" className="he-primary" aria-disabled={busy || undefined} onClick={async () => {
           if (busy) return
           await unpublish()
-          // Leave the focus alone if staff have moved on.
-          if (question.current?.contains(document.activeElement)) heading.current?.focus()
+          // Leave the focus alone if staff opened another page or are typing. Safari does not focus a clicked button.
+          if (question.current && !document.activeElement?.matches('input, textarea')) heading.current?.focus()
           setAsking(false)
         }}>{i18n.t('Unpublish')}</button>
         <button type="button" className="he-text" ref={cancel} aria-disabled={busy || undefined} onClick={() => { if (busy) return; setAsking(false); requestAnimationFrame(() => change.current?.focus()) }}>{i18n.t('Cancel')}</button>

@@ -40,10 +40,11 @@
 .cp-found { margin-top: 10px; padding: 14px 18px; border: 1px solid var(--he-line); background: #fff; font-family: arial, 'Noto Sans Arabic', sans-serif; }
 .cp-found p { font-size: 14px; line-height: 1.55; color: #444; }
 .cp-found strong { display: block; margin-block: 2px 4px; font-size: 20px; font-weight: 400; line-height: 1.4; color: #1a0dab; }
-.cp-notice { position: sticky; bottom: 16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; width: fit-content; max-width: 100%; margin-top: 24px; padding: 10px 16px; background: var(--he-deep); color: var(--he-pale); font-weight: 600; }
+.cp-notice { position: sticky; bottom: 16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; width: fit-content; max-width: 100%; margin: 24px 0 0; margin-inline-start: auto; padding: 10px 16px; background: var(--he-deep); color: var(--he-pale); font-weight: 600; }
 .cp-notice[data-failed=true] { border: 1px solid #982820; background: #fbe9e4; }
 .cp-notice:empty { display: contents; }
 .cp-notice .he-text { color: inherit; }
+.cp-record .he-warning .he-text { max-width: none; }
 .cp-main [aria-disabled=true] { cursor: default; opacity: .48; }
 @media (hover: hover) { .cp-list .he-row:hover { background: var(--he-sand); } }
 @media (max-width: 810px) {
