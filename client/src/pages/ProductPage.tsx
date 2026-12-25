@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
-import { getCategories, getProduct, getProductVariants, getProducts } from '../lib/api'
+import { getCategories, getProduct, getProductVariants, getProducts, HttpError } from '../lib/api'
 import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useAuth } from '../contexts/AuthContext'
@@ -10,6 +10,7 @@ import { shopImages } from '../lib/shopImages'
 import { productUrl, rememberShopLink, restoreShopFocus } from '../lib/shopNavigation'
 import { buyNowUrl, positiveInt } from '../lib/buyNow'
 import { recordProductView } from '../lib/recentlyViewed'
+import { loadedProducts, served, servedNow } from '../lib/loadedProducts'
 import { oilVolume } from '../lib/oilVolume'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
@@ -45,7 +46,11 @@ function ProductDetail({ slug }: { slug: string }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const [data, setData] = useState<{ product: Product; variants: Variant[] }>()
+  const [loaded] = useState(() => loadedProducts.get(slug))
+  const [data, setData] = useState<{ product: Product; variants: Variant[] } | undefined>(loaded)
+  // Remembered products keep the page at its height, but only the API or a page just served can confirm what is for sale.
+  const [confirmed, setConfirmed] = useState(servedNow && loaded === served)
+  const [relatedConfirmed, setRelatedConfirmed] = useState(confirmed)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const quantity = positiveInt(params.get('quantity')) ?? 1
@@ -53,8 +58,9 @@ function ProductDetail({ slug }: { slug: string }) {
   // Keep the loaded department path in place while revalidating the product's category.
   const departments = useOutletContext<Category[] | undefined>()
   const [categories = departments ?? [], setCategories] = useState<Category[]>()
-  const [related, setRelated] = useState<Product[]>([])
+  const [related, setRelated] = useState(loaded?.related ?? [])
   const [shareNotice, setShareNotice] = useState('')
+  const reviews = useRef<HTMLHeadingElement>(null)
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const product = data?.product
   const variants = data?.variants ?? []
@@ -68,28 +74,56 @@ function ProductDetail({ slug }: { slug: string }) {
 
   useEffect(() => {
     const ac = new AbortController()
-    Promise.all([getProduct(slug, ac.signal), getProductVariants(slug, ac.signal)]).then(([p, sizes]) => {
+    // Either request can find that the product is gone, also after the other one has failed.
+    const checkGone = (e: unknown) => {
+      if (!ac.signal.aborted && e instanceof HttpError && e.status === 404) setData(undefined)
+      throw e
+    }
+    Promise.all([
+      getProduct(slug, ac.signal).catch(checkGone), getProductVariants(slug, ac.signal).catch(checkGone),
+    ]).then(([p, sizes]) => {
       if (ac.signal.aborted) return
       if (!Array.isArray(sizes) || (p.has_variants && !sizes.length) || sizes.some(v => v.product_id != null && v.product_id !== p.id)) {
+        setConfirmed(false)
         setFailed(true)
         return
       }
       setData({ product: p, variants: sizes })
+      setConfirmed(true)
     }).catch(() => { if (!ac.signal.aborted) setFailed(true) })
     return () => { ac.abort(); clearTimeout(addedTimer.current) }
   }, [slug, attempt])
+
+  useEffect(() => {
+    // The browser can bring back the whole page as it was left, without loading it again.
+    function recheck(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      setConfirmed(false)
+      setRelatedConfirmed(false)
+      retry()
+    }
+    window.addEventListener('pageshow', recheck)
+    return () => window.removeEventListener('pageshow', recheck)
+  }, [])
+
+  useEffect(() => {
+    if (data) loadedProducts.set(slug, { ...data, related })
+    else loadedProducts.delete(slug)
+  }, [slug, data, related])
 
   const viewedId = price != null ? product?.id : undefined
   useLayoutEffect(() => {
     if (viewedId) recordProductView(viewedId)
   }, [viewedId])
 
+  const { id, sku, category_id: categoryId } = product ?? {}
+  const sizeName = selected?.name_en
+  // Depend on values, because a refresh that changes nothing is not another view.
   useEffect(() => {
-    if (!product || price == null) return
-    metaPixel.viewContent(name, product.sku, price)
-    ga4.viewItem({ item_id: String(product.id), item_name: name, price,
-      ...(selected?.name_en ? { item_variant: selected.name_en } : {}) })
-  }, [product, selected, name, price])
+    if (!id || !sku || price == null) return
+    metaPixel.viewContent(name, sku, price)
+    ga4.viewItem({ item_id: String(id), item_name: name, price, ...(sizeName ? { item_variant: sizeName } : {}) })
+  }, [id, sku, sizeName, name, price])
 
   useEffect(() => {
     // Remove the static copy once the client takes over the product metadata.
@@ -104,17 +138,25 @@ function ProductDetail({ slug }: { slug: string }) {
   }, [attempt])
 
   useEffect(() => {
-    if (!product?.category_id) return
+    if (!categoryId) return
     const ac = new AbortController()
-    getProducts({ category: String(product.category_id), limit: '5' }, ac.signal)
-      .then(rows => setRelated(rows.filter(p => p.id !== product.id).slice(0, 4)))
+    getProducts({ category: String(categoryId), limit: '5' }, ac.signal)
+      .then(rows => {
+        setRelated(rows.filter(p => p.id !== id).slice(0, 4))
+        setRelatedConfirmed(true)
+      })
       .catch(e => { if (!ac.signal.aborted) console.error('Related products fetch failed', e) })
     return () => ac.abort()
-  }, [product])
+  }, [id, categoryId, attempt])
 
-  if (failed) return <div className="g1-shop g1-detail text-center">
+  function retry() {
+    setFailed(false)
+    setAttempt(n => n + 1)
+  }
+
+  if (failed && !data) return <div className="g1-shop g1-detail text-center">
     <PageState error={i18n.t('Failed to load product')} />
-    <button type="button" className="g1-text-link" onClick={() => { setFailed(false); setAttempt(n => n + 1) }}>{i18n.t('Retry')}</button>
+    <button type="button" className="g1-text-link" onClick={retry}>{i18n.t('Retry')}</button>
   </div>
   if (!product || price == null) return <div className="g1-shop g1-product-loading" role="status" aria-label={i18n.t('Loading...')}>
     <div className="g1-detail" aria-hidden="true">
@@ -123,6 +165,7 @@ function ProductDetail({ slug }: { slug: string }) {
     </div>
   </div>
 
+  const refreshFailed = failed && !confirmed
   const reviewCount = product.review_count ?? 0
   const offer = selected?.price != null ? selected : product
   const discount = offer.list_price && offer.list_price > price ? Math.round((1 - price / offer.list_price) * 100) : 0
@@ -194,7 +237,10 @@ function ProductDetail({ slug }: { slug: string }) {
           {description && description.length <= 180 && <p className="g1-intro" dir="auto">{description}</p>}
           <div className="g1-rating">
             {average > 0 && <><ShopIcon name="star" filled /><strong>{average.toFixed(1)}</strong></>}
-            <a href="#reviews">{average > 0 ? reviewsLabel : i18n.t('No ratings yet')}</a>
+            <Link to={{ search: location.search, hash: '#reviews' }} onClick={e => {
+              // The router scrolls to the reviews but leaves keyboard focus on this link.
+              if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) reviews.current?.focus({ preventScroll: true })
+            }}>{average > 0 ? reviewsLabel : i18n.t('No ratings yet')}</Link>
           </div>
           <div className="g1-offer" role="status">
             <Price item={offer} />
@@ -216,26 +262,34 @@ function ProductDetail({ slug }: { slug: string }) {
               <div role="status">{i18n.t('Subtotal')}<bdi dir="ltr">{formatKWD(price * count)}</bdi></div>
             </div>
             <div ref={measurePurchaseBar} className="g1-purchase-actions">
-              <button type="button" className="g1-buy" disabled={soldOut || cartFull} aria-label={`${action}: ${label}`}
+              {refreshFailed && <p role="alert">{i18n.t('Failed to load product')}</p>}
+              <button type="button" className="g1-buy" disabled={!refreshFailed && (soldOut || cartFull)}
+                aria-disabled={(!confirmed && !refreshFailed) || undefined} aria-label={refreshFailed ? undefined : `${action}: ${label}`}
                 onClick={() => {
+                  if (refreshFailed) return retry()
+                  if (!confirmed) return
                   addItem({ ...product, details: undefined, documents: undefined }, selected, count)
                   setAdded(true)
                   clearTimeout(addedTimer.current)
                   addedTimer.current = setTimeout(() => setAdded(false), 1600)
                 }}>
-                <ShopIcon name={added ? 'check' : 'bag'} /> {action}
+                {refreshFailed ? i18n.t('Retry') : <><ShopIcon name={added ? 'check' : 'bag'} /> {action}</>}
               </button>
-              {!soldOut && <Link className="g1-text-link" to={buyNowUrl(product.id, count, selected?.id)}
-                onClick={e => rememberShopLink(e, location.key, 'buy-now')}
-                ref={node => restoreShopFocus(node, location.key, 'buy-now', true)}>
+              {!soldOut && !refreshFailed && <Link className="g1-text-link" to={buyNowUrl(product.id, count, selected?.id)}
+                aria-disabled={!confirmed || undefined} onAuxClick={e => { if (!confirmed) e.preventDefault() }}
+                onClick={e => {
+                  if (confirmed) rememberShopLink(e, location.key, 'buy-now')
+                  else e.preventDefault()
+                }}
+                ref={node => restoreShopFocus(node, location.key, 'buy-now')}>
                 <span>{i18n.t('Buy Now')}<small>{i18n.t('This item only')}</small></span><ShopIcon name="arrow" />
               </Link>}
             </div>
             {limitNotice && <p className="g1-limit" role="status">{limitNotice}</p>}
-            <span className="sr-only" role="status">{added && i18n.t('Added to cart')}</span>
+            <span className="sr-only" role="status">{!confirmed && !failed ? i18n.t('Loading...') : added && i18n.t('Added to cart')}</span>
             <div className="g1-product-chat"><WhatsAppButton product={{
               label: soldOut ? i18n.t('Ask about availability') : i18n.t('Order on WhatsApp'),
-              message: productWhatsAppMessage({ label, price, quantity: count, url, soldOut }),
+              message: confirmed ? productWhatsAppMessage({ label, price, quantity: count, url, soldOut }) : undefined,
             }} /></div>
           </div>
           <div className="g1-detail-actions">
@@ -254,7 +308,7 @@ function ProductDetail({ slug }: { slug: string }) {
           <img src="/imgs/trust-badges.png" alt={i18n.t('Secure payments, 100% premium quality and 24/7 customer support')} loading="lazy" width="1611" height="724" /></picture>
       </div>
       <section id="reviews" className="g1-reviews">
-        <h2>{i18n.t('Customer Reviews')}</h2>
+        <h2 ref={reviews} tabIndex={-1} className="w-fit">{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div>
             <ReviewForm key={user?.id} productId={product.id} productName={name} />
@@ -266,7 +320,7 @@ function ProductDetail({ slug }: { slug: string }) {
       </section>
       {related.length > 0 && <section className="g1-related">
         <h2>{i18n.t('You May Also Like')}</h2>
-        <div className="g1-product-grid">{related.map(p => <ProductCard key={p.id} product={p} />)}</div>
+        <div className="g1-product-grid">{related.map(p => <ProductCard key={p.id} product={p} stale={!relatedConfirmed} />)}</div>
       </section>}
     </div>
   </div>

@@ -6,7 +6,8 @@ import { events } from '../lib/events'
 
 interface WhatsAppButtonProps {
   inline?: boolean
-  product?: { label: string; message: string }
+  /** Without a message the link stays hidden and keeps its space. */
+  product?: { label: string; message?: string }
 }
 
 export function WhatsAppButton({ inline = false, product }: WhatsAppButtonProps) {
@@ -21,7 +22,7 @@ export function WhatsAppButton({ inline = false, product }: WhatsAppButtonProps)
     <a
       onClick={events.contact}
       onAuxClick={event => { if (event.button === 1) events.contact() }}
-      href={whatsapp ? `https://api.whatsapp.com/send/?phone=${whatsapp}&text=${msg}&type=phone_number&app_absent=0` : undefined}
+      href={whatsapp && (!product || product.message) ? `https://api.whatsapp.com/send/?phone=${whatsapp}&text=${msg}&type=phone_number&app_absent=0` : undefined}
       target={product ? undefined : '_blank'}
       rel="noopener noreferrer"
       className={product ? 'g1-text-link' : inline ? 'gap-2' : 'store-float fixed md:bottom-6 end-4 md:end-6 z-30 bg-[var(--g1-wine)] text-[var(--g1-pale)] border border-[var(--g1-hairline)] w-12 h-12 rounded-full flex items-center justify-center hover:brightness-110 transition-[filter] duration-150'}

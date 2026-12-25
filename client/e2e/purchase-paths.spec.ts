@@ -209,6 +209,7 @@ test('Buy Now leaves a matching cart alone through Back and a pending cash order
   await expect(buy).toBeFocused()
   await expect(buy).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(cart)
+  await expect(buy).not.toHaveAttribute('aria-disabled')
   await buy.press('Enter')
   const summary = page.getByRole('complementary', { name: 'Order summary' })
   await expect(summary.getByRole('listitem')).toHaveCount(1)

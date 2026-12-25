@@ -21,6 +21,8 @@ interface ProductCardProps {
   focusPrefix?: string
   /** Scroll to the link that regains focus, on pages that load after the scroll position is restored. */
   reveal?: boolean
+  /** The price and stock may be old, so the card cannot add to the cart yet. */
+  stale?: boolean
 }
 
 const desktopHover = '(min-width: 861px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse))'
@@ -44,7 +46,7 @@ function CardRating({ product }: { product: Product }) {
   </span>
 }
 
-export const ProductCard = memo(function ProductCard({ product, priority, heading: Heading = 'h3', variantId, size, focusPrefix = '', reveal }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({ product, priority, heading: Heading = 'h3', variantId, size, focusPrefix = '', reveal, stale }: ProductCardProps) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { addItem } = useCart()
@@ -85,7 +87,7 @@ export const ProductCard = memo(function ProductCard({ product, priority, headin
       <div className="g1-piece-price"><Price item={product} /></div>
     </Link>
     <SaveProduct id={product.id} name={name} />
-    {product.in_stock && (quick ? <button type="button" className="g1-quick" aria-label={i18n.t('Add {name} to cart', { name })}
+    {product.in_stock && (quick ? <button type="button" className="g1-quick" disabled={stale} aria-label={i18n.t('Add {name} to cart', { name })}
       onClick={() => {
         addItem(product)
         setAdded(true)

@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
+import { embedProduct } from '../../lib/productMetadata.js'
 import { createFullTestApp } from './helpers.js'
+
+it('serves a product page with the same public data as the API and leaves unknown products alone', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const name = '</script><script>alert(1)</script>'
+  app.db.prepare('UPDATE products SET name_en = ?, wholesale_price = 777 WHERE id = 1').run(name)
+  const html = embedProduct('<div id="root"></div>', 'test-oud')!
+  const json = html.match(/<script id="served-product" type="application\/json">([^<>&]*)<\/script><\/div>$/)?.[1]
+  assert.ok(json)
+  assert.doesNotMatch(json, /wholesale|details_version|matched_stock/)
+  const read = async (path: string) => (await (await app.fetch(`/api${path}`)).json() as { data: unknown }).data
+  const related = await read('/products?category=1&limit=5') as { id: number }[]
+  const served = JSON.parse(json)
+  assert.equal(served.product.name_en, name)
+  assert.deepEqual(served, {
+    slug: 'test-oud', product: await read('/products/test-oud'), variants: await read('/products/test-oud/variants'),
+    related: related.filter(product => product.id !== 1), categories: await read('/categories'), settings: await read('/settings'),
+  })
+  assert.equal(embedProduct('<div id="root"></div>', 'unknown'), null)
+})
 
 it('publishes bilingual product details and keeps photo descriptions with the original files', async t => {
   const app = await createFullTestApp()
