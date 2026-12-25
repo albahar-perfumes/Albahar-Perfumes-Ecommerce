@@ -578,8 +578,8 @@ msgstr "Could not load the number of products in this category."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Could not load the number of approved reviews."
-msgstr "Could not load the number of approved reviews."
+msgid "Could not load the number of approved written reviews."
+msgstr "Could not load the number of approved written reviews."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx

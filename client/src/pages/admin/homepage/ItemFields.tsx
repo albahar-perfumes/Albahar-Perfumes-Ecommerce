@@ -114,7 +114,7 @@ export function ReviewFields({ value, change, approved, retry }: {
     <div className="he-setting"><span>{i18n.t('Show up to')}</span>
       <Choice label={i18n.t('Show up to')} options={[['3', digits(3)], ['6', digits(6)]]} value={value.count === 6 ? '6' : '3'} select={next => change({ ...value, count: next === '6' ? 6 : 3 })} />
     </div>
-    {retry && <LoadError message={i18n.t('Could not load the number of approved reviews.')} retry={retry} />}
+    {retry && <LoadError message={i18n.t('Could not load the number of approved written reviews.')} retry={retry} />}
     {approved === 0 ? <Notice>{i18n.t('This section stays hidden until a written review is approved. One letter or number is enough.')} {link}</Notice>
       : approved !== undefined && <div className="he-line">
         <p>{i18n.t('{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first.', { count: approved, number: digits(approved) })}</p>{link}

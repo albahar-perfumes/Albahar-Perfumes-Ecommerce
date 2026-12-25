@@ -288,7 +288,7 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await expect(page.locator('iframe')).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to editor' }).click()
   await page.getByRole('button', { name: 'Opinions' }).click()
-  await expect(page.getByRole('alert')).toContainText('Could not load the number of approved reviews.')
+  await expect(page.getByRole('alert')).toContainText('Could not load the number of approved written reviews.')
   await expect(page.getByText(/approved reviews? with text/)).toHaveCount(0)
 
   // While a changed row is loading, the earlier review count is out of date too.
