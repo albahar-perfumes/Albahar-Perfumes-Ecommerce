@@ -1310,11 +1310,15 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
   await page.route('**/api/products/test-oud/variants', route => route.fulfill({ json: { ok: true, data: [
     { id: 1, stock: 5, price: 10, name_en: 'Small' }, { id: 2, stock: 7, price: 12.345, name_en: 'Large' },
   ] } }))
-  await page.route('**/api/reviews?*', route => route.fulfill({ json: { ok: true, data: [{ id: 1, user_name_en: 'Guest', created_at: '2026-01-01', comment: 'Nice scent', rating: 5 }] } }))
+  await page.route('**/api/reviews?*', route => route.fulfill({ json: { ok: true, data: [
+    { id: 1, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: '2026-01-01', comment: 'Nice scent', rating: 5 },
+    { id: 2, name: { ar: null, en: null }, created_at: '2026-01-01', comment: null, rating: 4 },
+  ] } }))
   await page.goto('/products/test-oud')
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
   await expect(page.getByText('Nice scent')).toBeVisible()
+  for (const name of ['Sara M.', 'Customer']) await expect(page.getByText(name, { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   const large = page.getByRole('group', { name: 'Choose size' }).getByRole('button', { name: /Large/ })
   await large.click()

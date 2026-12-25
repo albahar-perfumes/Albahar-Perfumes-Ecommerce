@@ -28,9 +28,11 @@ export function newSection(type: HomeSection['type']): HomeSection {
   }
 }
 
+export const isBlank = (text: string) => !/[^\s\p{Cf}]/u.test(text)
+
 export function missingField(section: HomeSection): { name: string; slot?: Slot } | undefined {
   const missing = (name: string, pair: Bilingual, slot?: Slot) => {
-    for (const lang of ['ar', 'en'] as const) if (!/[^\s\p{Cf}]/u.test(pair[lang])) return { name: `${name}-${lang}`, slot }
+    for (const lang of ['ar', 'en'] as const) if (isBlank(pair[lang])) return { name: `${name}-${lang}`, slot }
   }
   if (section.type === 'hero') {
     const h = section.content

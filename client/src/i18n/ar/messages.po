@@ -482,8 +482,8 @@ msgstr "حُذفت كل منتجات الصف. أضف منتجًا واحدًا 
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Deleted product"
-msgstr "منتج محذوف"
+msgid "Deleted product at position {position}"
+msgstr "منتج محذوف في الموضع {position}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -538,8 +538,8 @@ msgstr "هذا التصنيف فارغ. يبقى الصف مخفيًا حتى ت
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
-msgstr "تشمل التخفيضات حاليًا {count, plural, one {منتجًا واحدًا} two {منتجين} few {# منتجات} many {# منتجًا} other {# منتج}}. يُحدَّث الصف تلقائيًا عند بدء التخفيض أو انتهائه."
+msgid "{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgstr "تشمل التخفيضات حاليًا {count, plural, one {منتجًا واحدًا} two {منتجين} few {{number} منتجات} many {{number} منتجًا} other {{number} منتج}}. يُحدَّث الصف تلقائيًا عند بدء التخفيض أو انتهائه."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -563,8 +563,28 @@ msgstr "لا يظهر القسم إلا بعد اعتماد تقييم مكتو�
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
-msgstr "{count, plural, one {تقييم واحد مكتوب ومعتمد} two {تقييمان مكتوبان ومعتمدان} few {# تقييمات مكتوبة ومعتمدة} many {# تقييمًا مكتوبًا ومعتمدًا} other {# تقييم مكتوب ومعتمد}}. تظهر أحدث التقييمات أولًا."
+msgid "{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first."
+msgstr "{count, plural, one {تقييم واحد مكتوب ومعتمد} two {تقييمان مكتوبان ومعتمدان} few {{number} تقييمات مكتوبة ومعتمدة} many {{number} تقييمًا مكتوبًا ومعتمدًا} other {{number} تقييم مكتوب ومعتمد}}. تظهر أحدث التقييمات أولًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products on Sale."
+msgstr "تعذر تحميل عدد المنتجات المخفّضة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products in this category."
+msgstr "تعذر تحميل عدد منتجات هذا التصنيف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of approved written reviews."
+msgstr "تعذر تحميل عدد التقييمات المكتوبة والمعتمدة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The newest products appear first."
+msgstr "تظهر أحدث المنتجات أولًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
@@ -1081,6 +1101,215 @@ msgstr "المعاينة غير متاحة. اطلب رابطاً جديداً �
 #: src/pages/admin/homepage/HeroPreview.tsx
 msgid "Homepage preview"
 msgstr "معاينة الواجهة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "Pages"
+msgstr "الصفحات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "All pages"
+msgstr "كل الصفحات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Homepage"
+msgstr "الصفحة الرئيسية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "page.published"
+msgstr "منشورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "page.unpublished"
+msgstr "غير منشورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "Edit sections"
+msgstr "تعديل الأقسام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Create campaign page"
+msgstr "إنشاء صفحة حملة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Create page"
+msgstr "إنشاء الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The page stays hidden from shoppers until you publish it."
+msgstr "لن تظهر الصفحة للمتسوقين حتى تنشرها."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Page link"
+msgstr "رابط الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Use lowercase English letters and numbers. You can separate words with a hyphen. You cannot change the link after you create the page."
+msgstr "استخدم أحرفًا إنجليزية صغيرة وأرقامًا. يمكنك الفصل بين الكلمات بشرطة. لا يمكنك تغيير الرابط بعد إنشاء الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "This link is available. You cannot change it after you create the page."
+msgstr "هذا الرابط متاح. لا يمكنك تغييره بعد إنشاء الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Another page uses this link. Choose a different one."
+msgstr "تستخدم صفحة أخرى هذا الرابط. اختر رابطًا مختلفًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Use lowercase English letters and numbers. Separate words with one hyphen, as in national-day."
+msgstr "استخدم أحرفًا إنجليزية صغيرة وأرقامًا. افصل بين الكلمات بشرطة واحدة، مثل national-day."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search title"
+msgstr "العنوان في نتائج البحث"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search description (optional)"
+msgstr "الوصف في نتائج البحث (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search engines may show different text."
+msgstr "قد تعرض محركات البحث نصًا مختلفًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "If the page is published, saving updates its title and description immediately. You do not need to select Publish."
+msgstr "إذا كانت الصفحة منشورة، يتغيّر عنوانها ووصفها فور الحفظ. لا حاجة إلى الضغط على «نشر»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Saving updates the homepage title and description immediately. You do not need to select Publish."
+msgstr "يتغيّر عنوان الصفحة الرئيسية ووصفها فور الحفظ. لا حاجة إلى الضغط على «نشر»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The homepage uses the standard title and description until you save your own."
+msgstr "تستخدم الصفحة الرئيسية العنوان والوصف الأساسيين حتى تحفظ نصك."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search text saved."
+msgstr "حُفظ نص نتائج البحث."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Check the search title in both languages and any descriptions you entered."
+msgstr "راجع العنوان باللغتين وأي وصف أدخلته."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Check the page link and both search titles."
+msgstr "راجع رابط الصفحة والعنوان في نتائج البحث باللغتين."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Page created. Select Edit sections to add content before publishing."
+msgstr "أُنشئت الصفحة. اختر «تعديل الأقسام» لإضافة المحتوى قبل النشر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Add at least one section before you publish this page."
+msgstr "أضف قسمًا واحدًا على الأقل قبل نشر الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The link shows \"Page Not Found\" until you publish the page."
+msgstr "يعرض الرابط «الصفحة غير موجودة» حتى تنشر الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Unpublish \"{title}\"?"
+msgstr "إلغاء نشر \"{title}\"؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Shoppers who open the link will see \"Page Not Found\" with links back to the shop. All sections stay in the draft. You can publish the page again."
+msgstr "من يفتح الرابط سيرى «الصفحة غير موجودة» مع روابط للعودة إلى المتجر. تبقى جميع الأقسام في المسودة، ويمكنك نشر الصفحة مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Page unpublished. The link now shows \"Page Not Found\"."
+msgstr "أُلغي نشر الصفحة. يعرض الرابط الآن «الصفحة غير موجودة»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "This page is already unpublished."
+msgstr "هذه الصفحة غير منشورة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Could not publish this page. Select Edit sections and check each section."
+msgstr "تعذر نشر الصفحة. اضغط على «تعديل الأقسام» وراجع كل قسم."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The page list has changed. Review it before trying again."
+msgstr "تغيّرت قائمة الصفحات. راجعها قبل المحاولة مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Could not load the pages."
+msgstr "تعذر تحميل الصفحات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "Page published in both languages."
+msgstr "نُشرت الصفحة باللغتين."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Could not open this page. Check the link and your access, then try again."
+msgstr "تعذر فتح الصفحة. تحقق من الرابط وصلاحياتك وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Showing the published page."
+msgstr "تظهر الآن الصفحة المنشورة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "This page has no sections yet."
+msgstr "لا توجد أقسام في هذه الصفحة بعد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Shorten the text or remove sections before saving."
+msgstr "اختصر النص أو احذف بعض الأقسام قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Publish this page?"
+msgstr "نشر هذه الصفحة؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Once you publish, anyone with the link can view the page in Arabic or English."
+msgstr "بعد النشر، يمكن لكل من لديه الرابط عرض الصفحة بالعربية أو الإنجليزية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Page preview"
+msgstr "معاينة الصفحة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/HeroPreview.tsx

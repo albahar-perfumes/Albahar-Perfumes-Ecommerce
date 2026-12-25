@@ -700,6 +700,14 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
     },
   },
   {
+    name: '2026-12-25-campaign-pages',
+    run(db) {
+      db.exec(`ALTER TABLE pages ADD COLUMN kind TEXT NOT NULL DEFAULT 'campaign' CHECK (kind IN ('home', 'campaign', 'policy'));
+        ALTER TABLE pages ADD COLUMN search TEXT;
+        UPDATE pages SET kind='home' WHERE slug='home'`)
+    },
+  },
+  {
     name: '2026-12-25-manual-order-attempts',
     run(db) {
       db.exec(`CREATE TABLE manual_order_attempts (

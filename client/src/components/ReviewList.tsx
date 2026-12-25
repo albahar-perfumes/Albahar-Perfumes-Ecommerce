@@ -77,17 +77,16 @@ function Reviews({ productId, onRetry }: { productId: number; onRetry: () => voi
   return (
     <div className="space-y-4">
       {reviews.map((review) => {
-        const name = locale === 'ar' ? review.user_name_ar : review.user_name_en
-        const initial = (name || '?')[0].toUpperCase()
+        const name = review.name[locale] ?? i18n.t('Customer')
 
         return (
           <div key={review.id} className="bg-surface rounded-lg p-4">
             <div className="flex items-center gap-3 mb-2">
               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm shrink-0">
-                {initial}
+                {name[0]}
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-medium">{name}</p>
+                <p className="text-sm font-medium"><bdi>{name}</bdi></p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Stars rating={review.rating} />
                   <span className="text-xs text-ink-dim">{formatReviewDate(review.created_at)}</span>
