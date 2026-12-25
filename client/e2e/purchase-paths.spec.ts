@@ -1097,6 +1097,43 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
   expect(attempts[3]).not.toBe(attempts[0])
 })
 
+test('a late answer to an earlier manual order form does not end the attempt a newer form is using', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
+    users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', price: 10 }], variants: [],
+  } } }))
+  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  const attempts: string[] = []
+  const first = Promise.withResolvers<void>()
+  await page.route('**/api/admin/orders/draft', async route => {
+    attempts.push(route.request().postDataJSON().attempt)
+    if (attempts.length === 2) return route.abort()
+    if (attempts.length === 1) await first.promise
+    return route.fulfill({ json: { ok: true, data: { id: 88, already_created: attempts.length > 1 } } })
+  })
+  const create = page.getByRole('button', { name: 'Create Order' })
+  async function submit() {
+    await page.getByRole('button', { name: 'Manual order' }).click()
+    await page.getByRole('combobox', { name: /select a customer/i }).selectOption('2')
+    await page.getByRole('combobox', { name: 'Product 1' }).selectOption('3')
+    await create.click()
+  }
+  await page.goto('/admin/orders')
+  await submit()
+  await expect.poll(() => attempts.length).toBe(1)
+  await page.getByRole('link', { name: 'Reviews', exact: true }).click()
+  await page.getByRole('link', { name: 'Orders', exact: true }).click()
+  await submit()
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
+  const answered = page.waitForResponse('**/api/admin/orders/draft')
+  first.resolve()
+  await answered
+  await create.click()
+  await expect(create).toBeHidden()
+  expect(attempts).toHaveLength(3)
+  expect(new Set(attempts).size).toBe(1)
+})
+
 test('a settings refresh keeps edits by both staff members', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
   const settings = { deliveryFee: 7.321, cashOrderLimit: 100, returnDays: 14, deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال يوم' } }

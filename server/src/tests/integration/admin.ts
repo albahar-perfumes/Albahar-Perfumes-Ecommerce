@@ -189,7 +189,7 @@ describe('admin', () => {
   it('creates one manual order when concurrent requests and later retries share an attempt ID', async () => {
     const orders = () => app.db.prepare('SELECT count(*) FROM orders').pluck().get() as number
     const stock = () => app.db.prepare('SELECT stock FROM products WHERE id = 2').pluck().get() as number
-    const initialStock = stock()
+    const initial = app.db.prepare('SELECT price, stock FROM products WHERE id = 2').get()
     const fields = { attempt: '5d0c1c0e-6a53-4a55-9f0e-0f8a1f2f6c11', user_id: customerId, items: [{ product_id: 2, quantity: 1 }] }
     const create = async (extra: object = {}) => {
       const res = await adminFetch('/api/admin/orders/draft', { method: 'POST', body: JSON.stringify({ ...fields, ...extra }) })
@@ -217,7 +217,7 @@ describe('admin', () => {
 
     assert.equal((await create({ attempt: 'a7f1f7f2-0d3c-4a0e-8a52-0a4d1f5b7c22' })).status, 201)
     assert.deepEqual([orders() - before, stock()], [2, 0])
-    app.db.prepare('UPDATE products SET stock = ? WHERE id = 2').run(initialStock)
+    app.db.prepare('UPDATE products SET price = @price, stock = @stock WHERE id = 2').run(initial)
   })
 
   it('counts low and out-of-stock products from the derived (variant-aware) stock', async () => {

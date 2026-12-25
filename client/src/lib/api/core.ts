@@ -35,12 +35,12 @@ export function getTokenFromStorage(): string | null {
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 function authHeaders(): Record<string, string> {
-  const token = getTokenFromStorage()
+  const token = logoutUnfinished() ? null : getTokenFromStorage()
   if (token) return { Authorization: `Bearer ${token}` }
   return {}
 }
 
-// Omit the previous user's cookie until the server confirms logout.
+// Omit the previous user's cookie until the server confirms logout. authHeaders omits the token too.
 function credentials() {
   return logoutUnfinished() ? 'omit' : 'include'
 }

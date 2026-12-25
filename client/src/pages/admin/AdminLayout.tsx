@@ -24,7 +24,7 @@ export function AdminLayout() {
 }
 
 function AdminContent() {
-  const { user, requestedLogout, logoutPending } = useAuth()
+  const { user, requestedLogout, logoutPending, logoutFailed } = useAuth()
   const { i18n } = useLingui()
   const { pathname, hash } = useLocation()
   const path = pathname.toLowerCase().replace(/\/+$/, '')
@@ -33,9 +33,11 @@ function AdminContent() {
   const installed = isInstalledApp()
   // The shop cannot load offline. Keep the login form here so a delayed logout cannot interrupt the next login.
   const [stay, setStay] = useState(false)
-  if (logoutPending && !stay) setStay(true)
+  if (logoutFailed && !stay) setStay(true)
 
   if (!user && (installed || stay || (preview && !requestedLogout))) return <LoginPage staffPreview />
+  // Leaving before the server answers could end on a browser error page, which cannot finish the logout.
+  if (!user && logoutPending) return null
   if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
   if (requestedLogout) return null
   if ((preview || installed) && !hasAdminNavigation(user.role)) return <p className="p-6" role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>

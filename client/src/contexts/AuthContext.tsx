@@ -15,6 +15,8 @@ interface AuthContextValue {
   requestedLogout: boolean
   /** The server has not confirmed logout, so the login cookie may still work. */
   logoutPending: boolean
+  /** The latest attempt to finish a pending logout failed. */
+  logoutFailed: boolean
   login: (email: string, password: string, previewLogin?: boolean) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
@@ -25,25 +27,45 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 const LOGOUT_TIMEOUT = 8000
 
+function forgetSession() {
+  try {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+  } catch { /* Storage is optional. */ }
+}
+
 async function sendLogout(signal: AbortSignal) {
   if (!logoutUnfinished()) return
   await logoutApi(signal)
+  // A login that was already on its way may have saved a session since the logout was requested.
+  forgetSession()
+  window.dispatchEvent(new Event('session-expired'))
   setLogoutUnfinished(false)
 }
+
+let finishing: Promise<void> | null = null
 
 function finishLogout() {
   // A lost connection can leave the logout request waiting indefinitely.
   const signal = AbortSignal.timeout(LOGOUT_TIMEOUT)
-  return changeSession(() => sendLogout(signal), signal)
+  finishing ??= changeSession(() => sendLogout(signal), signal).finally(() => { finishing = null })
+  return finishing
 }
 
 /** Signs in only after the server has ended the previous session on this device. */
-function startSession<T>(signIn: () => Promise<T>) {
+function startSession(signIn: () => Promise<{ user: SessionUser; token: string }>) {
   return changeSession(async () => {
-    await sendLogout(AbortSignal.timeout(LOGOUT_TIMEOUT)).catch(() => {
+    await sendLogout(AbortSignal.timeout(LOGOUT_TIMEOUT)).catch(() => { /* Checked below. */ })
+    const session = logoutUnfinished() ? null : await signIn()
+    // Another tab can log out while this login is on its way. That logout ends this session too.
+    if (!session || logoutUnfinished()) {
       throw new Error(i18n.t('Login failed. The previous logout on this device must finish first. Check the connection and try logging in again.'))
-    })
-    return signIn()
+    }
+    try {
+      localStorage.setItem('user', JSON.stringify(session.user))
+      localStorage.setItem('token', JSON.stringify(session.token))
+    } catch { /* Storage is optional. */ }
+    return session
   })
 }
 
@@ -54,11 +76,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const unfinished = useLogoutUnfinished()
   // Wait for a failed attempt before showing the logout warning.
   const [logoutFailed, setLogoutFailed] = useState(logoutUnfinished)
+  if (!unfinished && logoutFailed) setLogoutFailed(false)
 
   const login = useCallback(async (email: string, password: string, previewLogin = false) => {
-    const { user: u, token: t } = await startSession(() => loginApi(email, password))
+    const { user: u, token: t } = await startSession(async () => {
+      const session = await loginApi(email, password)
+      return previewLogin ? { ...session, user: { ...session.user, previewLogin: true } } : session
+    })
     setRequestedLogout(false)
-    setUser(previewLogin ? { ...u, previewLogin: true } : u)
+    setUser(u)
     setToken(t)
   }, [setUser, setToken])
 
@@ -74,10 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLogoutFailed(false)
     setLogoutUnfinished(true)
     // Clear storage now. The page can close or reload before the server responds or useLocalStorage runs its effects.
-    try {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-    } catch { /* Storage is optional. Still clear the session in memory. */ }
+    forgetSession()
     await finishLogout().catch(() => {
       console.warn('logout: server unreachable, session cleared locally')
       setLogoutFailed(true)
@@ -128,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished && logoutFailed, login, signup, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

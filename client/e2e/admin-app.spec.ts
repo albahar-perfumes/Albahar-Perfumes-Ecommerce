@@ -160,6 +160,79 @@ test('the next person can log in only after an offline logout completes', async 
   expect(sent).toEqual(['/api/auth/logout', '/api/auth/login'])
 })
 
+test('an offline logout keeps both admin tabs open and discards a login that was already on its way', async ({ page, context }) => {
+  test.slow() // Three tabs load the unbundled client.
+  const logout = Promise.withResolvers<void>(), login = Promise.withResolvers<void>()
+  let connected = false
+  await context.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/logout') {
+      if (connected) return route.fulfill({ json: { ok: true, data: null } })
+      await logout.promise
+      return route.abort()
+    }
+    if (path === '/api/auth/login') {
+      await login.promise
+      return route.fulfill({ json: { ok: true, data: { user: { id: 2, role: 'owner', name_en: 'Next' }, token: 'late' } } })
+    }
+    return route.fulfill({ json: { ok: true, data: [], total: 0 } })
+  })
+  await page.unroute('**/*')
+  await page.goto('/admin/orders?lang=en')
+  const other = await context.newPage(), shop = await context.newPage()
+  await other.goto('/admin/orders?lang=en')
+  await expect(other.getByRole('heading', { name: 'Orders' })).toBeVisible()
+  await shop.goto('/login?lang=en')
+  const form = shop.getByRole('main')
+  await form.getByLabel('Email').fill('next@test.com')
+  await form.getByLabel('Password', { exact: true }).fill('password123')
+  const sent = shop.waitForRequest('**/api/auth/login')
+  await form.getByRole('button', { name: 'Login', exact: true }).click()
+  await sent
+
+  await page.bringToFront()
+  await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Logout' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(other.getByRole('heading', { name: 'Orders' })).toBeHidden()
+  login.resolve()
+  await expect(form.getByText('Login failed.')).toBeVisible()
+  logout.resolve()
+  for (const tab of [page, other]) {
+    await expect(tab.getByRole('status').filter({ hasText: 'Keep this page open.' })).toBeVisible({ timeout: 20000 })
+    expect(new URL(tab.url()).pathname).toBe('/admin/orders')
+  }
+  connected = true
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('logout-unfinished')), { timeout: 20000 }).toBeNull()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('token') ?? 'null'))).toBeNull()
+})
+
+test('staff can reach the settlement date by keyboard between the offline message and the cookie prompt', async ({ page, context, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 533 })
+  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, total: 1, data: [{ id: 21, items: [], status: 'delivered', history: [], total: 12,
+    created_at: '2026-01-01 22:00:00', payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: 'pending' }] } }))
+  await page.goto('/admin/orders?lang=en')
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+  const order = page.getByRole('checkbox')
+  await order.check()
+  await context.setOffline(true)
+  const notice = page.getByRole('status').filter({ hasText: 'Offline.' })
+  await expect(notice).toBeVisible()
+  await order.focus()
+  const back = browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab'
+  for (const control of [page.getByRole('button', { name: 'Mark received' }), page.getByLabel('Received date')]) {
+    await expect(async () => {
+      if (!await control.evaluate(el => el === document.activeElement)) await page.keyboard.press(back)
+      await expect(control).toBeFocused({ timeout: 100 })
+    }).toPass()
+    await expect.poll(async () => {
+      const [bar, box, prompt] = await Promise.all([notice, control, page.locator('.cookie-strip')].map(part => part.boundingBox()))
+      return box!.y >= bar!.y + bar!.height && box!.y + box!.height <= prompt!.y
+    }).toBe(true)
+  }
+})
+
 test('staff without a connection see the offline page and nothing is cached', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright supports service workers in Chromium only.')
   await page.goto('/admin/orders?lang=en')

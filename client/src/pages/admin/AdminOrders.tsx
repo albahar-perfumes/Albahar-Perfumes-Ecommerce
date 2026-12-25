@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -82,6 +82,12 @@ export function AdminOrders() {
   }
   const [showDraft, setShowDraft] = useState(false)
   const draftInFlight = useRef(false)
+  const createButton = useRef<HTMLButtonElement>(null)
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => { open.current = false }
+  }, [])
   const [savingDraft, setSavingDraft] = useState(false)
   const [options, setOptions] = useState<Awaited<ReturnType<typeof getDraftOptions>>>()
   const { users = [], products = [], variants = [] } = options ?? {}
@@ -167,6 +173,8 @@ export function AdminOrders() {
       items,
       notes: draftNotes || undefined,
     }).then(order => {
+      // If staff left this screen, a newer form may be using the same attempt and still not know its result.
+      if (!open.current) return
       endManualOrderAttempt()
       if (order.already_created) setNotice(i18n.t('Order #{id} was already saved. We did not create a second order.', { id: order.id }))
       setShowDraft(false)
@@ -295,7 +303,13 @@ export function AdminOrders() {
       </div>}
       <p role="status" className="text-sm mb-3">{notice}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
-        <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
+        <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
+          // With large text, the space kept for floating buttons leaves too little room between the notice and the
+          // cookie prompt, so these controls give it up. Scroll after the browser does: Chromium scrolls to one part of the
+          // date field, which then does not match :focus-visible. WebKit ignores a control that is partly covered.
+          const { target } = event
+          if (target.matches('[type=date], :focus-visible')) requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', behavior: 'instant' }))
+        }} onSubmit={event => {
           event.preventDefault()
           void settle(String(new FormData(event.currentTarget).get('date')))
         }}>
@@ -358,7 +372,7 @@ export function AdminOrders() {
           <Input type="text" aria-label={i18n.t('Notes (optional)')} value={draftNotes} onChange={(e) => setDraftNotes(e.target.value)} placeholder={i18n.t('Notes (optional)')} />
           <p className="font-semibold">{i18n.t('Subtotal')}: <bdi>{formatKWD(subtotal)}</bdi></p>
           {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
-          <Button onClick={handleDraftSubmit} className="max-w-full wrap-normal px-[min(2rem,5vw)]! disabled:opacity-60">{i18n.t('Create Order')}</Button>
+          <Button ref={createButton} onClick={handleDraftSubmit} className="max-w-full wrap-normal px-[min(2rem,5vw)]! disabled:opacity-60">{i18n.t('Create Order')}</Button>
         </fieldset>
       )}
       {canView && <PageState loading={loading} error={error}>
@@ -421,7 +435,11 @@ export function AdminOrders() {
             setCreatedOrderId(null)
             handleDraftSubmit()
           }}
-          onCancel={() => setCreatedOrderId(null)}
+          onCancel={() => {
+            setCreatedOrderId(null)
+            // Saving disables this button, so the dialog cannot return focus to it.
+            createButton.current?.focus()
+          }}
         />
       )}
       {confirmCancelId != null && (
