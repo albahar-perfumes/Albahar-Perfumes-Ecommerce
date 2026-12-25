@@ -13,9 +13,10 @@ LOG_FILE="$BACKUP_DIR/backup.log"
 # ── Init ────────────────────────────────────────────────────────
 mkdir -p "$BACKUP_DIR"
 # A full disk must not stop the upload, so ignore a log that cannot be written.
-log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE" || true; }
+to_log() { tee -a "$LOG_FILE" || true; }
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | to_log; }
 # The time limit stops a stuck upload from holding the lock and blocking later backups.
-b2() { timeout --foreground 1h rclone "$@" --log-level INFO 2>&1 | tee -a "$LOG_FILE"; }
+b2() { timeout --foreground 1h rclone "$@" --log-level INFO 2>&1 | to_log; }
 
 exec 9< "$BACKUP_DIR"
 if ! flock -w 1800 9; then
@@ -65,8 +66,8 @@ if [[ "$(documents "SELECT count(*) FROM sqlite_master WHERE name = 'product_doc
   LISTED=$(documents "SELECT file_key || ';' || size FROM product_documents") || log "WARNING: could not read the list of product PDFs"
 fi
 if [[ -n "$LISTED" ]]; then
-  IN_B2=$(timeout --foreground 10m rclone lsf "$REMOTE/documents" --files-only --format ps --separator ';' 2>> "$LOG_FILE") || true
-  comm -23 <(sort <<< "$LISTED") <(sort <<< "$IN_B2") | while IFS=';' read -r key size; do
+  IN_B2=$(timeout --foreground 10m rclone lsf "$REMOTE/documents" --files-only --format ps --separator ';' 2> >(to_log >&2)) || true
+  comm -23 <(echo "$LISTED" | sort) <(echo "$IN_B2" | sort) | while IFS=';' read -r key size; do
     log "WARNING: did not find product PDF $key ($size bytes) in B2"
   done
 fi
