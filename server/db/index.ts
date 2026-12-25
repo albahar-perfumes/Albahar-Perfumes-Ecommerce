@@ -582,9 +582,12 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         GROUP BY p.id HAVING own=0 OR own<count(v.id)`).all() as { id: number; retail: number; offer: number; own: number }[]
       if (legacy.length) {
         const rate = 100 * (1 - legacy[0].offer / legacy[0].retail)
-        const uniform = legacy.every(p => !p.own && Math.round(p.retail * rate * 10) === Math.round((p.retail - p.offer) * 1000))
+        const percentage = Number(rate.toFixed(9))
+        // SQLite must do this sum as the prices view does, or a price can move by one fil.
+        const exact = db.prepare('SELECT round(round(?*1000)*?/100) = round(?*1000)-round(?*1000)').pluck()
+        const uniform = legacy.every(p => !p.own && exact.get(p.retail, percentage, p.retail, p.offer))
         const id = db.prepare(`INSERT INTO sales(name,type,value,starts_at) VALUES ('Migrated sale',?,?,?)`)
-          .run(uniform ? 'percentage' : 'fixed', uniform ? Number(rate.toFixed(9)) : legacy[0].retail - legacy[0].offer, new Date().toISOString()).lastInsertRowid
+          .run(uniform ? 'percentage' : 'fixed', uniform ? percentage : legacy[0].retail - legacy[0].offer, new Date().toISOString()).lastInsertRowid
         for (const p of legacy) {
           db.prepare('UPDATE products SET price=? WHERE id=?').run(p.retail, p.id)
           db.prepare(`INSERT INTO sale_targets(sale_id,product_id,variant_id,migrated_value)

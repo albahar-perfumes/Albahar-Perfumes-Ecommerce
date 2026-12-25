@@ -132,10 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const changePassword = useCallback(async (current: string, password: string) => {
     if (!user) return
-    const { user: u, token: t } = await startSession(async signal => ({ user, ...await changePasswordApi(current, password, signal) }))
-    // A request sent with the old token can be refused and clear the session before the new token arrives.
-    setUser(u)
-    setToken(t)
+    const session = await startSession(async signal => ({ user, ...await changePasswordApi(current, password, signal) }))
+    setToken(session.token)
   }, [user])
 
   const logout = useCallback(async () => {

@@ -106,6 +106,7 @@ it('lets only the owner change their password, keeps the current session and end
   assert.equal((await change(customer.token, first)).status, 403)
   assert.equal((await change(owner.token, first, 'short')).status, 422)
   assert.equal((await change(owner.token, first, first)).status, 422)
+  assert.equal((await change(owner.token, first, 'م'.repeat(37))).status, 422)
   assert.equal((await change(owner.token, 'wrong-password')).status, 400)
   assert.equal((await request(phone.token, 'auth/me')).status, 200)
 
@@ -128,7 +129,8 @@ it('lets only the owner change their password, keeps the current session and end
   assert.deepEqual(app.db.prepare("SELECT admin_id, target_id, details FROM admin_audit WHERE action='owner_change_password'").all(),
     [{ admin_id: owner.userId, target_id: owner.userId, details: null }])
 
-  for (let i = 0; i < 5; i++) assert.equal((await change(token, 'wrong-password', 'another-password')).status, 400)
+  for (let i = 0; i < 3; i++) assert.equal((await change(token, 'wrong-password', 'another-password')).status, 400)
+  for (let i = 0; i < 2; i++) assert.equal((await signIn('wrong-password')).status, 401)
   assert.equal((await change(token, password, 'another-password')).status, 429)
   app.db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(owner.userId)
 })

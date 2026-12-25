@@ -1,5 +1,5 @@
 import type { ApiResponse } from '../types'
-import { logoutUnfinished } from '../logoutState'
+import { changeSession, logoutUnfinished } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
@@ -58,11 +58,14 @@ function credentials() {
 }
 
 function expireSession(status: number, authorization?: string) {
-  if (status === 401 && authorization && authorization === `Bearer ${getTokenFromStorage()}`) {
+  if (status !== 401 || !authorization) return
+  // A password change in any tab ends the old token before the new one is saved. Wait for it, then check again.
+  void changeSession(async () => {
+    if (authorization !== `Bearer ${getTokenFromStorage()}`) return
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     window.dispatchEvent(new Event('session-expired'))
-  }
+  })
 }
 
 const unanswered = () => window.dispatchEvent(new Event('request-unanswered'))

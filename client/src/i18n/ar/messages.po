@@ -4071,6 +4071,11 @@ msgstr "متوقف مؤقتاً"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
+msgid "Discount varies by product"
+msgstr "يختلف الخصم حسب المنتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
 msgid "Migrated sale"
 msgstr "التخفيض المُرحّل"
 
@@ -4400,6 +4405,11 @@ msgstr "عند تغيير كلمة المرور، تنتهي جلساتك على
 #: src/pages/admin/AdminStaff.tsx
 msgid "Choose a password different from your current one."
 msgstr "اختر كلمة مرور مختلفة عن الحالية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "This password is too long. Use up to 72 English letters or 36 Arabic letters."
+msgstr "كلمة المرور طويلة جدًا. الحد الأقصى 72 حرفًا إنجليزيًا أو 36 حرفًا عربيًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx

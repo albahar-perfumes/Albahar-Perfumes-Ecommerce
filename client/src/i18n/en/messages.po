@@ -4071,6 +4071,11 @@ msgstr "Paused"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
+msgid "Discount varies by product"
+msgstr "Discount varies by product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
 msgid "Migrated sale"
 msgstr "Migrated sale"
 
@@ -4400,6 +4405,11 @@ msgstr "Changing your password signs you out on all other devices. You stay sign
 #: src/pages/admin/AdminStaff.tsx
 msgid "Choose a password different from your current one."
 msgstr "Choose a password different from your current one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "This password is too long. Use up to 72 English letters or 36 Arabic letters."
+msgstr "This password is too long. Use up to 72 English letters or 36 Arabic letters."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx

@@ -180,21 +180,25 @@ router.put('/me', requireAuth, (req, res) => {
   res.json({ ok: true, data: profile(req.user!) })
 })
 
-const passwordChange = z.strictObject({ current_password: loginFormSchema.shape.password, password: signupFormSchema.shape.password })
-  .refine(body => body.password !== body.current_password)
+// bcrypt ignores everything after 72 bytes, so two longer passwords can open the same account.
+const passwordChange = z.strictObject({
+  current_password: loginFormSchema.shape.password,
+  password: signupFormSchema.shape.password.refine(password => !bcrypt.truncates(password)),
+})
 
 // The owner's password cannot be changed through the reset email or the staff screen.
 router.put('/password', requireAuth, async (req, res) => {
   const { id, email, role, session_version } = req.user!
   if (role !== 'owner') return res.status(403).json({ ok: false, error: 'Forbidden' })
   const parsed = passwordChange.safeParse(req.body)
-  if (!parsed.success) return res.status(422).json({ ok: false, error: 'Choose a different password with 8 to 128 characters' })
+  if (!parsed.success) return res.status(422).json({ ok: false, error: 'Choose a password with at least 8 characters and at most 72 bytes' })
   const db = getDb()
   const user = db.prepare('SELECT id, password_hash, locked_until FROM users WHERE id = ?').get(id) as Credentials
   const result = await checkPassword(user, parsed.data.current_password)
   if (result === 'locked') return res.status(429).json({ ok: false, error: 'Account locked. Try again later.' })
   // The app treats 401 as the end of the session.
   if (result === 'wrong') return res.status(400).json({ ok: false, error: 'Current password is wrong' })
+  if (await bcrypt.compare(parsed.data.password, user.password_hash)) return res.status(422).json({ ok: false, error: 'Choose a different password' })
   const hash = await bcrypt.hash(parsed.data.password, BCRYPT_ROUNDS)
   const changed = db.transaction(() => {
     // Another change can end this session while the password is hashed.
