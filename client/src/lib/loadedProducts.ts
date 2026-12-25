@@ -3,7 +3,7 @@ import type { Category, Product, Variant } from './types'
 
 type LoadedProduct = { product: Product; variants: Variant[]; related: Product[] }
 
-// The server's embedProduct adds this to product pages. React replaces the element on the first render.
+// The server's productPage adds this to product pages. React replaces the element on the first render.
 const json = document.getElementById('served-product')?.textContent
 export const served = json
   ? JSON.parse(json) as LoadedProduct & { slug: string; categories: Category[]; settings: StoreSettings }

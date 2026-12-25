@@ -1,0 +1,11 @@
+/* The first response holds the page's words for search engines. The app replaces them,
+   so showing them first would flash and move the page. Without JavaScript they are the page. */
+.served-copy { display: none; }
+@media (scripting: none) {
+  .served-copy { display: block; max-width: 68ch; margin-inline: auto; padding: 24px; line-height: 1.7; }
+  .served-copy :is(h1, h2, h3) { margin-block: 20px 6px; font-weight: 600; }
+  .served-copy h1 { font-size: 1.75rem; }
+  .served-copy h2 { font-size: 1.25rem; }
+  .served-copy a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+  .served-loading { display: none; }
+}

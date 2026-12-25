@@ -191,8 +191,11 @@ test('the product page uses approved totals and keeps a pending review private a
   await page.route('**/products/rosewood', async route => {
     if (route.request().resourceType() !== 'document') return route.fallback()
     const response = await route.fetch()
-    const metadata = '<script type="application/ld+json" data-prerendered-product>{"@type":"Product","name":"Old"}</script>'
-    await route.fulfill({ response, body: (await response.text()).replace('</head>', `${metadata}</head>`) })
+    // The server names the address on tags that the app cannot replace.
+    const metadata = `<script data-served type="application/ld+json">{"@type":"Product","name":"Old"}</script>
+      <link data-served rel="canonical" href="https://shop.test/old" /><link data-served="/products/rosewood" rel="alternate" hreflang="en" href="https://shop.test/en" />`
+    const html = (await response.text()).replace('<title>', '<title data-served>').replace('<meta name="description"', '<meta data-served name="description"')
+    await route.fulfill({ response, body: html.replace('</head>', `${metadata}</head>`) })
   })
   await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, rating_average: 4.8, review_count: 32 } } }))
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: pending ? 'pending' : null } }))
@@ -202,6 +205,12 @@ test('the product page uses approved totals and keeps a pending review private a
   const products = () => page.locator('script[type="application/ld+json"]').evaluateAll(scripts =>
     scripts.map(s => JSON.parse(s.textContent || '{}')).filter(row => row['@type'] === 'Product'))
   await expect.poll(products).toEqual([expect.objectContaining({ aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.8, reviewCount: 32 } })])
+  const canonical = page.locator('link[rel=canonical]'), alternate = page.locator('link[rel=alternate]')
+  await expect(canonical).toHaveAttribute('href', /\/products\/rosewood$/)
+  await expect(page.locator('head title')).toHaveCount(1)
+  await expect(alternate).toHaveCount(1)
+  // This product has no description, so the server's must not stay.
+  await expect(page.locator('meta[name=description]')).toHaveCount(0)
   await page.getByRole('button', { name: '5 out of 5 stars', disabled: false }).click()
   await page.getByRole('button', { name: 'Submit Review' }).click()
   await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
@@ -211,6 +220,8 @@ test('the product page uses approved totals and keeps a pending review private a
   await expect(page.getByRole('link', { name: '32 reviews' })).toBeVisible()
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'All products' }).click()
   await expect.poll(products).toEqual([])
+  await expect(canonical).toHaveAttribute('href', /\/products$/)
+  await expect(alternate).toHaveCount(0)
 })
 
 test('a failed review preserves the draft and a duplicate cannot be submitted again', async ({ page }) => {

@@ -2,7 +2,6 @@ import './env.js'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, existsSync, readFileSync, statSync } from 'node:fs'
-import { execSync } from 'node:child_process'
 import * as Sentry from '@sentry/node'
 import express from 'express'
 import compression from 'compression'
@@ -11,7 +10,6 @@ import helmet from 'helmet'
 import morgan from 'morgan'
 import rateLimit from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
-import { embedProduct, refreshProductMetadata } from '../lib/productMetadata.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
 import { correlationMiddleware } from '../lib/logger.js'
@@ -22,7 +20,8 @@ import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
 import { menu } from '../routes/menu.js'
 import { documents } from '../routes/documents.js'
-import { homepage, homepageWithPoster, campaignPages } from '../routes/homepage.js'
+import { homepage, campaignPages } from '../routes/homepage.js'
+import { shopPages } from '../routes/shopPages.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
@@ -133,7 +132,13 @@ app.use(express.json({
     ;(req as express.Request & { rawBody?: Buffer }).rawBody = buf
   },
 }))
-app.use(['/assets', '/products', '/api/products', '/api/categories'], compression())
+app.use(['/assets', '/api/products', '/api/categories'], compression())
+app.get(['/api/homepage', '/api/pages/:slug'], compression())
+// A 404 page can have any address, so this lists the private pages to leave out.
+app.get(/^\/(?!(?:api|admin|cart|checkout|login|signup|forgot-password|reset-password|profile|orders|payment|documents|complaints|nda-request)(?:\/|$))/i, compression({
+  // Content-Range counts uncompressed bytes, so a partial page must stay as it is.
+  filter: (_req, res) => res.statusCode !== 206 && String(res.getHeader('Content-Type')).startsWith('text/html'),
+}))
 app.use(sessionMiddleware)
 app.use(seoRedirects)
 
@@ -184,25 +189,6 @@ try {
   initializeDb()
   seedDatabase()
   startAbandonedOrderCleanup()
-
-  if (isProduction) {
-    const prerenderScript = join(__dirname, '..', '..', 'prerender.mjs')
-    const prerenderClientDist = join(__dirname, '..', '..', 'client', 'dist')
-    if (existsSync(prerenderScript)) {
-      try {
-        execSync(`node "${prerenderScript}"`, {
-          stdio: 'inherit',
-          timeout: 30000,
-          env: {
-            ...process.env,
-            PRERENDER_CLIENT_DIST: prerenderClientDist,
-          },
-        })
-      } catch (e) {
-        console.error('Prerender failed (non-fatal):', (e as Error).message)
-      }
-    }
-  }
 } catch (e) {
   console.error('FATAL: Database initialization failed:', e)
   process.exit(1)
@@ -329,85 +315,24 @@ const SITE_URL = process.env.SERVER_URL || 'https://albaharperfumes.com'
 
 if (isProduction) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist')
-  const prerenderDir = join(clientDist, '__prerender')
+  const shell = () => readFileSync(join(clientDist, 'index.html'), 'utf8')
 
   // Missing campaign media must not return the HTML application shell.
   app.use('/g1', express.static(join(clientDist, 'g1')), (_req, res) => res.sendStatus(404))
 
-  // The catch-all route below would answer these with the HTML application shell.
+  // The shop's 404 page below is for people, not for the staff app's files.
   app.use('/admin-app', express.static(join(clientDist, 'admin-app'), { redirect: false }), (_req, res) => res.sendStatus(404))
   app.get('/admin-sw.js', express.static(clientDist), (_req, res) => res.sendStatus(404))
 
-  const manifestPath = join(prerenderDir, 'manifest.json')
-  const prerenderRoutes: Set<string> = new Set()
-  const prerenderSlugs: { products: Set<string>; blog: Set<string> } = { products: new Set(), blog: new Set() }
-  try {
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
-    manifest.routes?.forEach((r: string) => prerenderRoutes.add(r))
-    manifest.products?.forEach((r: string) => prerenderSlugs.products.add(r.replace('/products/', '')))
-    manifest.blog?.forEach((r: string) => prerenderSlugs.blog.add(r.replace('/blog/', '')))
-  } catch { /* manifest not found, skip prerender */ }
-
-  app.use('/p', campaignPages(() => readFileSync(join(clientDist, 'index.html'), 'utf8'), SITE_URL))
-
-  app.get('/{*path}', (req, res, next) => {
-    const p = req.path
-    if (p.startsWith('/api/') || p.startsWith('/assets/') || p.startsWith('/fonts/') || p.startsWith('/imgs/') || p.startsWith('/instagram/')) {
-      return next()
-    }
-
-    let route: string | null = null
-    if (p === '/') route = 'index'
-    else if (prerenderRoutes.has(p)) route = p.replace(/^\//, '').replace(/\//g, '-')
-    else if (p.startsWith('/products/')) {
-      const slug = p.replace('/products/', '')
-      if (prerenderSlugs.products.has(slug)) route = `products-${slug}`
-    }
-    else if (p.startsWith('/blog/')) {
-      const slug = p.replace('/blog/', '')
-      if (prerenderSlugs.blog.has(slug)) route = `blog-${slug}`
-    }
-
-    if (route) {
-      const lang = (req.query.lang === 'en' || req.query.lang === 'ar') ? req.query.lang : 'ar'
-      const file = join(prerenderDir, String(lang), `${route}.html`)
-      if (p === '/') {
-        const html = readFileSync(existsSync(file) ? file : join(clientDist, 'index.html'), 'utf8')
-        res.set('Cache-Control', 'no-store').send(homepageWithPoster(html, lang))
-        return
-      }
-      if (existsSync(file)) {
-        if (p.startsWith('/products/')) {
-          const slug = p.slice('/products/'.length)
-          const html = refreshProductMetadata(readFileSync(file, 'utf8'), slug)
-          res.set('Cache-Control', 'no-cache').send(embedProduct(html, slug) ?? html)
-          return
-        }
-        res.sendFile(file)
-        return
-      }
-    }
-
-    // A product that was sold out or missing at startup has no prerendered page.
-    if (p.startsWith('/products/')) {
-      const html = embedProduct(readFileSync(join(clientDist, 'index.html'), 'utf8'), decodeURIComponent(p.slice('/products/'.length)))
-      if (html) {
-        res.set('Cache-Control', 'no-cache').send(html)
-        return
-      }
-    }
-
-    if (p.startsWith('/cart') || p.startsWith('/checkout') || p.startsWith('/login') || p.startsWith('/signup') || p.startsWith('/profile') || p.startsWith('/payment') || p.startsWith('/admin') || p.startsWith('/forgot-password') || p.startsWith('/complaints') || p.startsWith('/nda-request')) {
-      return res.sendFile(join(clientDist, 'index.html'))
-    }
-
-    res.sendFile(join(clientDist, 'index.html'))
-  })
-
-  app.use(express.static(clientDist))
+  app.get('/index.html', (_req, res) => res.redirect(301, '/'))
+  app.use(express.static(clientDist, { index: false, redirect: false }))
   app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
   })
+  app.use(['/assets', '/fonts', '/imgs', '/instagram'], (_req, res) => res.sendStatus(404))
+
+  app.use('/p', campaignPages(shell, SITE_URL))
+  app.use(shopPages(shell, SITE_URL))
 }
 
 Sentry.setupExpressErrorHandler(app)

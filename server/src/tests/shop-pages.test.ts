@@ -1,0 +1,94 @@
+import { after, before, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { campaignPages } from '../../routes/homepage.js'
+import { shopPages } from '../../routes/shopPages.js'
+import { originalSections, type PageEditor } from '../../lib/homepage.js'
+import { arabic } from '../../lib/shopHtml.js'
+import { createFullTestApp, type TestApp } from './helpers.js'
+
+const client = (path: string) => readFileSync(new URL(`../../../client/${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+const site = 'https://shop.test'
+let app: TestApp
+before(async () => {
+  app = await createFullTestApp()
+  const shell = () => client('index.html')
+  app.app.use('/p', campaignPages(shell, site))
+  app.app.use(shopPages(shell, site))
+})
+after(() => app.server.close())
+
+async function open(path: string) {
+  const response = await app.fetch(path)
+  const html = await response.text()
+  return { status: response.status, html, body: html.slice(html.indexOf('<body>')).replace(/<script[^]*?<\/script>/g, '') }
+}
+
+it('puts the name, price of the selected size and breadcrumbs of a product in the body', async () => {
+  const { status, html, body } = await open('/products/test-oud?lang=en&variant=2')
+  assert.equal(status, 200)
+  assert.match(body, /<h1>Test Oud<\/h1><p><bdi dir="ltr">3000\.000 KWD<\/bdi><\/p>/)
+  assert.match(body, /<a href="\/">Home<\/a>[^]*<a href="\/products">All products<\/a>[^]*<a href="\/products\?category_slug=oud">Oud<\/a>[^]*aria-current="page">Test Oud</)
+  assert.match(html, /"@type":"Product"[^\n]*"price":"3000\.000"/)
+  assert.match((await open('/products/test-oud')).body, /<h1>عود اختبار<\/h1><p><bdi dir="ltr">2000\.000 KWD/)
+  assert.match((await open('/products/test-out-of-stock?lang=en')).body, /<h1>Out of Stock<\/h1><p>.*Sold out/)
+
+  app.db.prepare("UPDATE products SET name_en = 'Renamed & <b>' WHERE id = 1").run()
+  assert.match((await open('/products/test-oud?lang=en')).body, /<h1>Renamed &amp; &lt;b&gt;<\/h1>/)
+})
+
+it('lists a category under its own name and address', async () => {
+  const { html, body } = await open('/products?category_slug=musk&lang=en')
+  assert.match(body, /<h1>Musk<\/h1>[^]*<h2><a href="\/products\/test-musk">Test Musk<\/a><\/h2>\s*<p><bdi dir="ltr">1500\.000 KWD/)
+  assert.ok(!body.includes('test-oud'))
+  assert.ok(html.includes(`rel="canonical" href="${site}/products?category_slug=musk"`))
+  assert.ok(html.includes(`hreflang="en" href="${site}/products?category_slug=musk&amp;lang=en"`))
+})
+
+it('puts the sections of a published page in the body, and the next publication replaces them', async () => {
+  const { token } = await app.loginAs('staff', ['manage_pages_and_content'])
+  const post = async (path: string, body: object) => (await (await app.fetch(`/api/admin${path}`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+  })).json() as { data: PageEditor }).data
+  const title = { ar: 'هدايا', en: 'Gifts' }
+  let page = await post('/pages', { slug: 'gifts', search: { title, description: title } })
+  const [, faq] = originalSections()
+  const row = (name: string) => ({ type: 'product-row', hidden: false, content: { title: { ar: name, en: name }, source: 'category', category: 2, ids: [], count: 4 } })
+  page = await post('/pages/gifts/publish', { revision: page.revision, sections: [row('First row'), faq] })
+  const first = (await open('/p/gifts?lang=en')).body
+  assert.match(first, /<h1>Gifts<\/h1><h2><a href="\/products\?category_slug=musk">First row<\/a><\/h2>[^]*href="\/products\/test-musk"[^]*<h2>FAQ<\/h2>/)
+  assert.match(first, /within 14 days of delivery/)
+  await post('/pages/gifts/publish', { revision: page.revision, sections: [row('Second row')] })
+  const second = (await open('/p/gifts?lang=en')).body
+  assert.ok(second.includes('Second row') && !second.includes('First row'))
+
+  const home = await (await app.fetch('/api/admin/homepage', { headers: { Authorization: `Bearer ${token}` } })).json() as { data: PageEditor }
+  await post('/homepage/publish', { revision: home.data.revision, sections: [row('Home row'), faq] })
+  assert.match((await open('/?lang=en')).body, /Home row[^]*<h2>FAQ<\/h2>[^]*<a href="\/products\?category_slug=oud">/)
+})
+
+it('shows a blog post only while it is published', async () => {
+  app.db.prepare("INSERT INTO blog_posts (title_ar, title_en, slug, body_ar, body_en, published) VALUES ('مقال', 'Oud guide', 'oud-guide', 'نص', 'Burn it <slowly>', 1)").run()
+  assert.match((await open('/blog/oud-guide?lang=en')).body, /<h1>Oud guide<\/h1><p dir="auto">Burn it &lt;slowly&gt;<\/p>/)
+  assert.match((await open('/blog?lang=en')).body, /<a href="\/blog\/oud-guide">Oud guide<\/a>/)
+  app.db.prepare('UPDATE blog_posts SET published = 0').run()
+  assert.equal((await open('/blog/oud-guide')).status, 404)
+})
+
+it('answers every address the app knows, and 404 for the rest', async () => {
+  for (const [, path] of client('src/lib/routes.tsx').matchAll(/<Route (?:id="admin" )?path="(\/[^":]*(?::id\/tracking)?)"/g)) {
+    assert.equal((await open(path.replace(':id', '7'))).status, 200, path)
+  }
+  for (const path of ['/admin/pages/home', '/cart/', '/products/', '/products/test-oud/']) assert.equal((await open(path)).status, 200, path)
+  for (const path of ['/unknown', '/products/unknown', '/products/%', '/products/test-oud/more', '/products?category_slug=unknown', '/blog/unknown', '/cartoon', '/orders/7']) {
+    const { status, html } = await open(path)
+    assert.equal(status, 404, path)
+    assert.equal(html.match(/<title/g)?.length, 1, path)
+  }
+  assert.match((await open('/unknown?lang=en')).body, /<h1>Page Not Found<\/h1>[^]*<a href="\/products">/)
+})
+
+it('uses the wording of the app', () => {
+  const messages = client('src/i18n/ar/messages.po').replaceAll('"\n"', '')
+  for (const [english, translation] of Object.entries(arabic)) assert.ok(messages.includes(`msgid "${english}"\nmsgstr "${translation}"`), english)
+})

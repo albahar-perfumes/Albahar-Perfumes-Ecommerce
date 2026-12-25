@@ -1,7 +1,9 @@
+import { useLayoutEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
+import { removeServedTags } from '../lib/servedTags'
 
 interface SeoProps {
   title: string
@@ -18,6 +20,10 @@ export function Seo({ title, exact, description, path, image, jsonLd }: SeoProps
   useLingui()
   const location = useLocation()
   const pathname = path ?? location.pathname
+  // Each category is a page of its own at the catalogue's address.
+  const category = pathname === '/products' && new URLSearchParams(location.search).get('category_slug')
+  const address = category ? `${pathname}?category_slug=${encodeURIComponent(category)}` : pathname
+  useLayoutEffect(removeServedTags, [location.pathname])
   const brand = ALBAHAR_BRAND
   const fullTitle = exact ? title : `${title} — ${brand}`
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
@@ -38,8 +44,8 @@ export function Seo({ title, exact, description, path, image, jsonLd }: SeoProps
       )}
       <meta property="og:type" content="website" />
       <meta property="og:site_name" content={brand} />
-      <meta property="og:url" content={`${siteUrl}${pathname}`} />
-      <link rel="canonical" href={`${siteUrl}${pathname}`} />
+      <meta property="og:url" content={`${siteUrl}${address}`} />
+      <link rel="canonical" href={`${siteUrl}${address}`} />
       {jsonLd && (
         <script type="application/ld+json">
           {JSON.stringify(jsonLd)}
