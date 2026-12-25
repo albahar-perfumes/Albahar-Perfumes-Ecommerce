@@ -78,7 +78,7 @@ export function productPath(slug: string, variantId?: number | null) {
 export function categoryPath(slug: string) { return `/products?category_slug=${encodeURIComponent(slug)}` }
 
 /** A size with its unit in the shopper's language. Some catalogue values name a product type instead. */
-export function sizeText(value: string, lang: Lang) {
+function sizeText(value: string, lang: Lang) {
   if (/^(set|document)$/i.test(value.trim())) return ''
   const [, amount, unit] = value.trim().match(/^((?:\p{Nd}+\s*[×x]\s*)?\p{Nd}+(?:[.٫]\p{Nd}+)?)\s*(ml|مل|gm?|غرام|غ|جم)$/iu) ?? []
   return amount ? `${amount} ${translate(lang, /^(ml|مل)$/i.test(unit) ? 'ml' : 'g')}` : value
@@ -109,7 +109,7 @@ export function departments(lang: Lang, home = false) {
   const gifts = categories.find(({ slug }) => slug === 'gifts')
   const discovery = gifts ? undefined : getDb().prepare("SELECT slug FROM products WHERE sku = 'PERF-DISCOVERY'").pluck().get() as string | undefined
   if (gifts) links.push(link(categoryPath('gifts'), home ? translate(lang, 'Gifts') : gifts[`name_${lang}`]))
-  else if (discovery && matchMenuPage(productPath(discovery))) links.push(link(productPath(discovery), translate(lang, 'Gifts')))
+  else if (discovery && matchMenuPage(`/products/${discovery}`)) links.push(link(productPath(discovery), translate(lang, 'Gifts')))
   return `<nav aria-label="${translate(lang, 'Departments')}"><ul>${links.map(item => `<li>${item}</li>`).join('')}</ul></nav>`
 }
 

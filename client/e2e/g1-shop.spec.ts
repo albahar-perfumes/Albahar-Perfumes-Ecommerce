@@ -231,6 +231,24 @@ test('the product page uses approved totals and keeps a pending review private a
   for (const tag of ['head title', 'meta[name=description]', 'link[rel=canonical]']) await expect(page.locator(tag)).toHaveCount(1)
 })
 
+test('a page never holds two sets of search tags while it starts in another language than the server sent', async ({ page }) => {
+  await page.route('**/products', async route => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replace('<title>', '<title data-served lang="ar">').replace('<meta name="description"', '<meta data-served name="description"') })
+  })
+  await page.addInitScript(() => {
+    const counts = Object.assign(window, { most: 0 })
+    new MutationObserver(() => {
+      for (const tag of ['head title', 'meta[name=description]', 'link[rel=canonical]']) counts.most = Math.max(counts.most, document.querySelectorAll(tag).length)
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('/products')
+  await expect(page).toHaveTitle('Products — AlBahar Perfumes')
+  await expect(page.getByRole('article').first()).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1)
+})
+
 test('a failed review preserves the draft and a duplicate cannot be submitted again', async ({ page }) => {
   await signInShopper(page)
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))

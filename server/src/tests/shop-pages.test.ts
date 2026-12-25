@@ -54,6 +54,11 @@ it('lists a category under its own name and address', async () => {
     assert.deepEqual([...listing.matchAll(/<h2><a href="\/products\/([^"?]+)/g)].map(match => match[1]), data.map(({ slug }) => slug), filter)
   }
   assert.ok(html.includes(`rel="canonical" href="${site}/products?category_slug=musk"`))
+  for (const [query, address] of [['category_slug=nope', '/products?category_slug=nope'], ['category=99', '/products']]) {
+    const unknown = await open(`/products?${query}&lang=en`)
+    assert.match(unknown.body, /<h1>Products<\/h1>/)
+    assert.ok(unknown.html.includes(`rel="canonical" href="${site}${address}"`) && !unknown.body.includes('<h2>'), query)
+  }
   assert.ok(html.includes(`hreflang="en" href="${site}/products?category_slug=musk&amp;lang=en"`))
 })
 
@@ -71,12 +76,14 @@ it('puts the sections of a published page in the body, and the next publication 
   assert.match(first, /<h1>Gifts<\/h1><h2><a href="\/products\?category_slug=musk">First row<\/a><\/h2>[^]*href="\/products\/test-musk"[^]*<h2>FAQ<\/h2>/)
   assert.match(first, /within 14 days of delivery/)
   await post('/pages/gifts/publish', { revision: page.revision, sections: [row('Second row')] })
-  const second = (await open('/p/gifts?lang=en')).body
-  assert.ok(second.includes('Second row') && !second.includes('First row'))
+  // The app reads the first of two values.
+  const second = (await open('/p/gifts?lang=en&lang=ar')).body
+  assert.ok(second.includes('<h1>Gifts</h1>') && second.includes('Second row') && !second.includes('First row'))
 
+  app.db.prepare("UPDATE products SET sku = 'PERF-DISCOVERY', slug = 'هدية' WHERE id = 3").run()
   const home = await (await app.fetch('/api/admin/homepage', { headers: { Authorization: `Bearer ${token}` } })).json() as { data: PageEditor }
   await post('/homepage/publish', { revision: home.data.revision, sections: [row('Home row'), faq] })
-  assert.match((await open('/?lang=en')).body, /Home row[^]*<h2>FAQ<\/h2>[^]*<a href="\/products\?category_slug=flower-oils">Rose oils</)
+  assert.match((await open('/?lang=en')).body, /Home row[^]*<h2>FAQ<\/h2>[^]*<a href="\/products\?category_slug=flower-oils">Rose oils<[^]*<a href="\/products\/%D9%87%D8%AF%D9%8A%D8%A9">Gifts</)
 })
 
 it('shows a blog post only while it is published', async () => {

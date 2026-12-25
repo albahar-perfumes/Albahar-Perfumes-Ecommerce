@@ -8,7 +8,7 @@ import {
 import { reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
 import { catalog } from '../lib/pricing.js'
 import { getSettings } from '../lib/settings.js'
-import { copy, departments, fillShell, link, notFound, paragraphs, productList, productPath, scriptJson, sizeText, text, translate, type Lang } from '../lib/shopHtml.js'
+import { copy, departments, fillShell, link, notFound, paragraphs, productList, productPath, scriptJson, text, translate, type Lang } from '../lib/shopHtml.js'
 import { requirePermission } from '../middleware/auth.js'
 import { signPagePreview, validPagePreview } from '../lib/token.js'
 import { mediaUrls, receiveMedia, serveMedia, validMedia } from '../lib/homepageMedia.js'
@@ -166,7 +166,9 @@ function heroCopy({ text: words, desk, destination }: HomeHero, target: HeroTarg
   if (!product) return paragraphs(scent)
   const number = (value: number, digits = 0) => value.toLocaleString(lang === 'ar' ? 'ar-KW-u-nu-arab' : 'en', { minimumFractionDigits: digits, useGrouping: lang === 'ar' })
   const money = (value: number) => `<bdi>${number(value, 3)} ${translate(lang, 'KWD')}</bdi>`
-  const size = sizeText(product.volume ?? '', lang).replace(/\d+(?:\.\d+)?/g, value => number(Number(value)))
+  const volume = product.volume === 'set' ? '' : product.volume ?? ''
+  const amount = volume.match(/^((?:\d+\s*[×x]\s*)?\d+(?:\.\d+)?)\s*ml$/i)?.[1].split(/\s*[×x]\s*/i).map(value => number(Number(value))).join(' × ')
+  const size = amount ? `${amount} ${translate(lang, 'ml')}` : volume
   return `${paragraphs(scent)}<p>${size && `<bdi>${text(size)}</bdi> `}${product.list_price != null && product.list_price > product.price ? `<del>${money(product.list_price)}</del> ` : ''}${money(product.price)}</p>`
 }
 
@@ -264,7 +266,8 @@ export function campaignPages(shell: () => string, site: string) {
     let slug = req.path.slice(1).replace(/\/$/, '')
     try { slug = decodeURIComponent(slug) } catch { /* No page has a malformed link. */ }
     slug = slug.toLowerCase()
-    const lang = req.query.lang === 'en' ? 'en' : 'ar'
+    // Reads a repeated value as the app does.
+    const lang = new URL(req.originalUrl, site).searchParams.get('lang') === 'en' ? 'en' : 'ar'
     const page = campaign(slug)
     const data = embed('published-page', { slug, page })
     res.set('Cache-Control', 'no-store')

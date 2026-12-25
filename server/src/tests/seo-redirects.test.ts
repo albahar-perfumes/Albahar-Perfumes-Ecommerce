@@ -42,6 +42,7 @@ describe('seoRedirects middleware', () => {
     ['/products/%D8%B9%D9%88%D8%AF', undefined, 200, undefined],
     ['/products/%', undefined, 200, undefined],
     ['/index.html?lang=en', undefined, 301, '/?lang=en'],
+    ['/Index%2ehtml?lang=en', undefined, 301, '/?lang=en'],
     ['//other.test/', undefined, 301, '/other.test'],
     ['/products/test-oud', 'www.albaharperfumes.com', 301, 'https://albaharperfumes.com/products/test-oud'],
     ['/', undefined, 200, undefined],

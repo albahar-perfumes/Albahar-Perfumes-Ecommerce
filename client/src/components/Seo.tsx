@@ -17,6 +17,8 @@ interface SeoProps {
 }
 
 let mounted = 0
+// The first render cannot know yet whether the page has its own tags.
+let started = false
 const listeners = new Set<() => void>()
 function count(change: number) {
   mounted += change
@@ -39,8 +41,12 @@ export function Seo(props: SeoProps) {
 export function SeoFallback() {
   const { i18n } = useLingui()
   const { pathname } = useLocation()
-  const covered = useSyncExternalStore(subscribe, () => mounted > 0)
-  if (covered) return null
+  const needed = useSyncExternalStore(subscribe, () => started && mounted === 0)
+  useLayoutEffect(() => {
+    started = true
+    count(0)
+  }, [])
+  if (!needed) return null
   if (servedAsMissing(pathname)) return <Tags title={i18n.t('Not Found')} description={i18n.t('Page not found — {brand}', { brand: ALBAHAR_BRAND })} />
   if (servedTagsMatch(pathname, i18n.locale)) return null
   return <Tags title={i18n.t('Al Bahar Perfumes')} exact description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} />

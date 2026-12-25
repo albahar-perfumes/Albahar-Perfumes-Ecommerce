@@ -26,6 +26,8 @@ function catalogue(shell: string, page: Page, query: URLSearchParams) {
   const { lang, site } = page
   const slug = query.get('category_slug')
   const category = slug ? readCategories().find(c => c.slug === slug) : undefined
+  // The app shows an unknown category as an empty catalogue.
+  const unknown = !category && !!(slug || query.get('category'))
   const saved = query.get('saved') === '1'
   const search = query.get('q'), sku = query.get('sku'), min = query.get('min_price'), max = query.get('max_price'), show = Number(query.get('show'))
   const filters: [string, string | number][] = []
@@ -35,7 +37,7 @@ function catalogue(shell: string, page: Page, query: URLSearchParams) {
   if (max) filters.push(['current_price <= ?', Number(max)])
   if (query.get('in_stock') === '1') filters.push([`(${EFFECTIVE_STOCK_SQL}) > ?`, 0])
   // Only the app answers a search or a saved list. The search service has a request limit there.
-  const products = !saved && !search && (category || !slug)
+  const products = !saved && !search && !unknown
     ? (getDb().prepare(`${publicProducts()} WHERE ${filters.map(([sql]) => sql).join(' AND ') || '1'}${productOrder(query.get('sort'))} LIMIT ?`)
         .all(...filters.map(([, value]) => value), Number.isSafeInteger(show) && show > 12 ? Math.min(show, 100) : 12) as Record<string, unknown>[]).map(sanitizeProduct)
     : []
@@ -44,14 +46,14 @@ function catalogue(shell: string, page: Page, query: URLSearchParams) {
   // The first row of the catalogue as it opens from the menu.
   const images = query.size ? [] : products.slice(0, 2).flatMap(({ images }) => firstImage(images) ?? [])
   const html = fillShell(shell, {
-    ...page, path: category ? categoryPath(category.slug) : page.path, title: `${title} — ${brand}`,
+    ...page, path: slug ? categoryPath(slug) : page.path, title: `${title} — ${brand}`,
     description: translate(lang, 'Shop premium perfumes, oud, incense, and musk oils in Kuwait'),
     head: images.flatMap(image => [[400, '(width < 768px)'], [800, '(min-width: 768px)']].map(([width, media]) =>
       `<link rel="preload" as="image" fetchpriority="high" media="${media}" href="${attribute(image)}?w=${width}" />`)).join('\n    '),
     root: copy(`${breadcrumbs(lang, site, category, crumb)}<h1>${text(title)}</h1>${departments(lang)}
       ${productList(products, lang, 'h2')}`),
   })
-  return { html, status: slug && !category ? 404 : 200 }
+  return { html, status: unknown ? 404 : 200 }
 }
 
 function blog(shell: string, page: Page) {
@@ -108,7 +110,6 @@ export function shopPages(shell: () => string, site: string) {
         query.set('category_slug', named.slug)
         return void res.redirect(`/products?${query}`)
       }
-      if (id && !query.get('category_slug')) return send(null)
       const { html, status } = catalogue(shell(), page, query)
       return send(html, status)
     }
