@@ -1,18 +1,18 @@
 import { fetchApi } from './core'
 import type { User } from '../types'
 
-export function loginApi(email: string, password: string) {
+export function loginApi(email: string, password: string, signal: AbortSignal) {
   return fetchApi<{ user: User; token: string }>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
-  })
+  }, signal)
 }
 
-export function signupApi(data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) {
+export function signupApi(data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }, signal: AbortSignal) {
   return fetchApi<{ user: User; token: string }>('/auth/signup', {
     method: 'POST',
     body: JSON.stringify(data),
-  })
+  }, signal)
 }
 
 export function logoutApi(signal: AbortSignal) {

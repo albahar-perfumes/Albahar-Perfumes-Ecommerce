@@ -198,7 +198,6 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   await page.getByRole('dialog').getByRole('button', { name: 'Logout' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(other.getByRole('heading', { name: 'Orders' })).toBeHidden()
-  login.resolve()
   for (const tab of [shop, queued]) await expect(tab.getByRole('main').getByText('Login failed.')).toBeVisible()
   logout.resolve()
   for (const tab of [page, other]) {
@@ -208,6 +207,7 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   connected = true
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect.poll(() => page.evaluate(() => localStorage.getItem('logout-unfinished')), { timeout: 20000 }).toBeNull()
+  login.resolve() // Until now the server had not answered the first login.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('token') ?? 'null'))).toBeNull()
   expect(logins).toBe(1)
 })

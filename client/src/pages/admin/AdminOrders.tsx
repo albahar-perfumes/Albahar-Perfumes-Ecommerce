@@ -192,18 +192,21 @@ export function AdminOrders() {
       load()
     }).catch(async e => {
       const status = e instanceof HttpError ? e.status : 500
-      // The order route refuses these details with 400 only if the attempt has no saved order. Other refusals, such as
-      // the request limit, say nothing about an earlier try.
-      const refused = status === 400 || (!retrying && status < 500 && status !== 409)
+      const refused = status < 500 && status !== 409
+      // A refusal covers only these details. An earlier try can still be on its way to the server.
+      const earlier = retrying && status === 400 ? ` ${i18n.t('The order may still be saved with the original details. To check, use those details and tap Create Order.')}` : ''
       if (refused && !retrying && open.current) endManualOrderAttempt()
       const saved = e instanceof HttpError && e.message === 'ORDER_ALREADY_CREATED' ? (e.data as { id?: number } | undefined)?.id : undefined
       if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
-        setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.'))
+        setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.') + earlier)
         try { setOptions(await getDraftOptions()) } catch { setDraftError(i18n.t('Failed to load data')) }
       } else if (saved) {
         setCreatedOrderId(saved)
         refresh()
-      } else if (refused) {
+      } else if (earlier) {
+        setDraftError(i18n.t("These details weren't accepted.") + earlier)
+        refresh()
+      } else if (refused && !retrying) {
         setDraftError(i18n.t('Failed to create order'))
       } else {
         setDraftError(i18n.t('The order may already be saved. Tap Create Order again to check. This will not create a duplicate.'))

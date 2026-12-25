@@ -6479,3 +6479,13 @@ msgstr "تعذّر تسجيل الدخول. يجب أن يكتمل تسجيل ا
 #: src/components/Layout.tsx
 msgid "Keep this page open. The last logout will finish when this device reconnects."
 msgstr "اترك الصفحة مفتوحة. سيكتمل تسجيل الخروج السابق تلقائيًا عند عودة الاتصال."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "These details weren't accepted."
+msgstr "لم تُقبل هذه البيانات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
+msgstr "قد يُحفظ الطلب ببيانات المحاولة الأولى. للتحقق، استخدمها واضغط «إنشاء طلب»."

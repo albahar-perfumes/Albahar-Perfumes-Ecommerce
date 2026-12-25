@@ -5,7 +5,7 @@ const KEY = 'logout-unfinished'
 // Use memory only when storage is blocked. Another tab may have finished logging out and signed someone else in.
 let fallback = false
 // Changes with every logout request, so a login can tell whether one came after it.
-const LATEST_KEY = 'latest-logout'
+export const LATEST_KEY = 'latest-logout'
 let latestFallback: string | null = null
 const listeners = new Set<() => void>()
 
@@ -32,7 +32,7 @@ export function setLogoutUnfinished(value: boolean) {
   listeners.forEach(notify => notify())
 }
 
-function subscribe(notify: () => void) {
+export function subscribeLogout(notify: () => void) {
   listeners.add(notify)
   window.addEventListener('storage', notify)
   return () => {
@@ -42,7 +42,7 @@ function subscribe(notify: () => void) {
 }
 
 export function useLogoutUnfinished() {
-  return useSyncExternalStore(subscribe, logoutUnfinished)
+  return useSyncExternalStore(subscribeLogout, logoutUnfinished)
 }
 
 /** Run one login or logout at a time across tabs so a late logout response cannot clear the next user's cookie. */

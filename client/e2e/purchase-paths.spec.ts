@@ -1073,7 +1073,9 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
     if (attempts.length === 1) return route.abort()
     // The limiter answers before the order route, so staff still do not know whether the first try was saved.
     if (attempts.length === 2) return route.fulfill({ status: 429, body: 'Too many requests' })
-    return route.fulfill({ json: { ok: true, data: { id: 88, already_created: attempts.length === 3 } } })
+    // The order route refuses the new details. The first try can still be on its way.
+    if (attempts.length === 3) return route.fulfill({ status: 400, json: { ok: false, error: 'Insufficient stock' } })
+    return route.fulfill({ json: { ok: true, data: { id: 88, already_created: attempts.length === 4 } } })
   })
   const create = page.getByRole('button', { name: 'Create Order' })
   async function fill() {
@@ -1089,6 +1091,8 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
     await expect(create).toBeEnabled()
     await expect(page.getByRole('main').getByRole('alert')).toHaveText(/may already be saved/)
   }
+  await create.click()
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(/The order may still be saved with the original details/)
   await page.reload()
   await fill()
   await create.click()
@@ -1096,8 +1100,8 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
   await fill()
   await create.click()
   await expect(create).toBeHidden()
-  expect(new Set(attempts.slice(0, 3)).size).toBe(1)
-  expect(attempts[3]).not.toBe(attempts[0])
+  expect(new Set(attempts.slice(0, 4)).size).toBe(1)
+  expect(attempts[4]).not.toBe(attempts[0])
 })
 
 test('a late answer to an earlier manual order form does not end the attempt a newer form is using', async ({ page }) => {
