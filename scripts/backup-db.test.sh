@@ -38,6 +38,8 @@ scenario() {
   db "PRAGMA journal_mode = WAL; CREATE TABLE orders (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO orders VALUES (1, 'known order')" > /dev/null
 }
 db() { "$SQLITE" "$T/data/store.db" "$1"; }
+# The two uploads, as seen by a hook.
+PDFS='[[ "$1" == copy && "$3" == */documents ]]' SNAPSHOTS='[[ "$1" == copy && "$3" != */documents ]]'
 with_documents() { db "CREATE TABLE product_documents (id INTEGER PRIMARY KEY, file_key TEXT, size INTEGER)"; }
 key() { printf '%08d-0000-4000-8000-000000000000.pdf' "$1"; }
 write_pdf() { printf 'PDF %s' "$(key "$1")" > "$D/$(key "$1")"; }
@@ -73,7 +75,7 @@ backup; check "the first snapshot uploads without a product_documents table" 're
 with_documents; backup; check "the second snapshot uploads with an empty table" 'remote_has 2 0'
 add 1 2; write_pdf 3; backup; check "the third snapshot uploads with its PDFs" 'remote_has 3 0 && sound'
 check "the bucket contains only the listed PDFs" 'in_remote 1 2 && count "$R/documents" "*" 2'
-check "only three snapshots, the log and the PDF folder remain locally" 'count "$B" "*" 5'
+check "no temporary or badly named files remain" 'count "$B" ".*" 0 && count "$B" "store-\[*" 0'
 
 scenario "The first run rotates snapshots from main and older versions of the script"
 for name in store-20261224-1200 store-20261224-120000-abCD1234 store-20261201-1200 store-20261201-120000-abCD1234 "store-20261201-120000-abCD1234$MARK" store-manual store-20261201-120000-keep; do
@@ -89,27 +91,37 @@ check "the log reports three deleted snapshots (#114)" 'logged "Removed 3 stale"
 check "rotation keeps files in subfolders and folders named like snapshots (#125)" '[[ -f "$B/kept/store-20261201-1200.db" && -f "$B/documents-old/store-20261201-1200.db" && -d "$B/store-20261201-120000-aaaaaaaa.db" && -f "$R/kept/store-20261201-1200.db" ]]'
 check "rotation keeps files with other names" '[[ -f "$B/store-manual.db" && -f "$B/store-20261201-120000-keep.db" && -f "$R/store-manual.db" ]]'
 
-for moment in before after; do
-  scenario "Staff replace one PDF and delete another just $moment the snapshot"
+scenario "B2 holds snapshots that this server does not have"
+with_documents; add 1; echo "if $PDFS; then exit 1; fi" > "$T/before-rclone"; backup; clear_hooks
+marked=$(echo "$B"/store-*"$MARK.db"); marked=${marked##*/}; taken="${marked%"$MARK.db"}.db"
+db ".backup '$R/store-20261201-120000-abCD1234.db'"; db "INSERT INTO orders VALUES (2, 'only here')"; db ".backup '$R/$taken'"; db "DELETE FROM orders WHERE id = 2"
+backup; check "they stay in B2" '[[ -f "$R/store-20261201-120000-abCD1234.db" ]]'
+check "a different snapshot with the same name is kept, with the marked copy" '[[ $("$SQLITE" "file:$R/$taken?immutable=1" "SELECT name FROM orders WHERE id = 2") == "only here" && -f "$R/$marked" ]] && logged "upload failed"'
+
+for moment in before after both; do
+  scenario "Staff replace one PDF and delete another ($moment: relative to the snapshot)"
   with_documents; add 1 2 3
-  echo 'if [[ "$2" == .backup* ]]; then replace 1 9; db "DELETE FROM product_documents WHERE id = 2"; rm "$D/$(key 2)"; fi' > "$T/$moment-sqlite3"
+  first='if [[ "$2" == .backup* && ! -e "$T/first" ]]; then touch "$T/first"; replace 1 9; db "DELETE FROM product_documents WHERE id = 2"; rm "$D/$(key 2)"; fi'
+  [[ $moment == after ]] || echo "$first" > "$T/before-sqlite3"
+  [[ $moment != after ]] || echo "$first" > "$T/after-sqlite3"
+  [[ $moment != both ]] || echo 'if [[ "$2" == .backup* && ! -e "$T/second" ]]; then touch "$T/second"; write_pdf 8; db "UPDATE product_documents SET file_key = '"'"'$(key 8)'"'"' WHERE id = 1"; rm "$D/$(key 9)"; fi' > "$T/after-sqlite3"
   backup; check "the bucket has the snapshot and every PDF it lists" 'remote_has 1 0 && sound'
 done
 
 scenario "Two backups run at the same time"
 with_documents; add 1
-echo 'if [[ "$1" == copy ]]; then echo start >> "$T/order"; sleep 1; fi' > "$T/before-rclone"
-echo 'if [[ "$1" == sync ]]; then echo end >> "$T/order"; fi' > "$T/after-rclone"
+echo "if $PDFS; then sleep 1; fi" > "$T/before-rclone"
 backup & PATH="$ROOT/bin:$PATH" bash "$T/backup.sh" > "$T/out2" 2>&1; wait
-check "the second upload waits for the first sync to finish" '[[ $(xargs < "$T/order") == start\ end* && $(tail -n 1 "$T/order") == end ]]'
+check "the second upload waits for the first run to finish" '[[ $(grep -oE "Uploading|finished" "$B/backup.log" | xargs) == "Uploading finished Uploading finished" ]]'
 check "the bucket has both snapshots and all their PDFs" 'remote_has 2 0 && sound'
 
 for signal in TERM KILL; do
   for step in before-sqlite3:.backup after-sqlite3:.backup before-ln:data/documents after-ln:data/documents before-ln:/.store- after-ln:/.store- \
-    before-rclone:copy after-rclone:copy before-rclone:check after-rclone:check before-mv:store- after-mv:store- before-rclone:sync after-rclone:sync; do
+    "before-rclone:copy*/documents" "after-rclone:copy*/documents" "before-rclone:check*/documents" "after-rclone:check*/documents" before-mv:-nT after-mv:-nT \
+    "before-rclone:copy*--include" "after-rclone:copy*--include" "before-rclone:check*rotated" "after-rclone:check*rotated" before-rclone:delete after-rclone:delete; do
     scenario "SIG$signal interrupts the backup at $step before the PDFs change"
-    with_documents; add 1 2; backup; add 3
-    echo "if [[ \"\$*\" == *'${step#*:}'* && ! -e \"\$T/stopped\" ]]; then touch \"\$T/stopped\"; kill -$signal -\"\$(cat \"\$T/pid\")\"; sleep 5; fi" > "$T/${step%:*}"
+    with_documents; add 1 2; backup; touch -d '30 days ago' "$B"/store-*.db; add 3
+    echo "if [[ \"\$*\" == *${step#*:}* && ! -e \"\$T/stopped\" ]]; then touch \"\$T/stopped\"; kill -$signal -\"\$(cat \"\$T/pid\")\"; sleep 5; fi" > "$T/${step%:*}"
     # Start a new session so the signal reaches both the script and its current command.
     { PATH="$ROOT/bin:$PATH" setsid -w bash -c 'echo $$ > "$T/pid"; exec bash "$T/backup.sh"' > "$T/out" 2>&1 || true; } 2>/dev/null
     check "the backup stops and existing snapshots pass the checks" '[[ -e "$T/stopped" ]] && ! logged "cycle finished" && sound'
@@ -120,15 +132,15 @@ done
 
 scenario "The PDF upload fails before copying any files, then fails after one file"
 with_documents; add 1 2
-echo 'if [[ "$1" == copy ]]; then exit 1; fi' > "$T/before-rclone"
+echo "if $PDFS; then exit 1; fi" > "$T/before-rclone"
 backup; check "the database snapshot uploads with the mark" 'remote_has 0 1'
-echo 'if [[ "$1" == copy ]]; then mkdir -p "$3"; cp -p "$2"/00000001* "$3/"; exit 1; fi' > "$T/before-rclone"
+echo "if $PDFS;"' then mkdir -p "$3"; cp -p "$2"/00000001* "$3/"; exit 1; fi' > "$T/before-rclone"
 replace 2 9; backup; check "both snapshots stay marked after the partial upload" 'remote_has 0 2 && sound'
 clear_hooks; backup; check "the next run uploads even the deleted PDF and clears all three marks" 'remote_has 3 0 && sound && in_remote 1 2 9'
 
 scenario "rclone copy skips a PDF and exits with status 0"
 with_documents; add 1 2
-echo 'if [[ "$1" == copy ]]; then mkdir -p "$3"; cp -p "$2"/00000001* "$3/"; exit 0; fi' > "$T/before-rclone"
+echo "if $PDFS;"' then mkdir -p "$3"; cp -p "$2"/00000001* "$3/"; exit 0; fi' > "$T/before-rclone"
 backup; check "the snapshot stays marked and the skipped PDF stays local" 'remote_has 0 1 && [[ -f "$B/documents/$(key 2)" ]]'
 echo 'if [[ "$1" == check ]]; then exit 1; fi' > "$T/before-rclone"
 backup; check "both snapshots stay marked when rclone check fails" 'remote_has 0 2'
@@ -138,7 +150,7 @@ with_documents; add 1; mkdir "$R/documents"; printf 'XXX %s' "$(key 1)" > "$R/do
 backup; check "the bucket keeps its file and the snapshot stays marked" 'remote_has 0 1 && grep -q XXX "$R/documents/$(key 1)"'
 
 scenario "The local PDF backup folder disappears after a failed upload"
-with_documents; add 1 2; echo 'if [[ "$1" == copy ]]; then exit 1; fi' > "$T/before-rclone"; backup; clear_hooks
+with_documents; add 1 2; echo "if $PDFS; then exit 1; fi" > "$T/before-rclone"; backup; clear_hooks
 rm -r "$B/documents"; replace 1 9; backup
 check "only the old snapshot stays marked and the bucket has both current PDFs" 'remote_has 1 1 && sound && in_remote 2 9'
 
@@ -151,13 +163,14 @@ for kind in symlink file; do
 done
 
 scenario "The local PDF backup folder contains unrelated files"
-with_documents; add 1; mkdir "$B/documents"
-for name in notes.txt mine.pdf copy.part "$(key 7)"; do echo mine > "$B/documents/$name"; done
-backup; check "unrelated files stay local and only the listed PDF uploads" 'remote_has 1 0 && count "$B/documents" "*" 5 && count "$R/documents" "*" 1'
+with_documents; add 1; mkdir "$B/documents"; echo mine > "$B/documents/notes.txt"; printf 'XXX %s' "$(key 1)" > "$B/documents/$(key 1)"
+backup; check "the folder is left alone and the database snapshot uploads with the mark" 'remote_has 0 1 && count "$B/documents" "*" 2 && grep -q XXX "$B/documents/$(key 1)" && [[ ! -e "$R/documents" ]]'
+rm -r "$B/documents"; backup; echo mine > "$B/documents/notes.txt"; rm "$B/documents/$(key 1)"; printf 'XXX %s' "$(key 1)" > "$B/documents/$(key 1)"; backup
+check "a saved PDF that differs from the original is not used" 'remote_has 2 1 && sound && count "$R/documents" "*" 1'
 
 for kind in file folder; do
   scenario "A $kind already has the snapshot name without the mark"
-  with_documents; add 1; echo 'if [[ "$1" == copy ]]; then exit 1; fi' > "$T/before-rclone"; backup; clear_hooks
+  with_documents; add 1; echo "if $PDFS; then exit 1; fi" > "$T/before-rclone"; backup; clear_hooks
   marked=$(echo "$B"/store-*"$MARK.db"); taken="${marked%"$MARK.db"}.db"
   if [[ $kind == file ]]; then db "INSERT INTO orders VALUES (2, 'only here')"; db ".backup '$taken'"; db "DELETE FROM orders WHERE id = 2"; else mkdir "$taken"; fi
   backup; check "the rename leaves both entries in place and logs a warning" '[[ -f "$marked" && -e "$taken" ]] && logged "may be taken" && sound'
@@ -174,20 +187,28 @@ rm "$T/before-cp"; backup; check "the next run copies the missing PDF and clears
 
 scenario "Hard links fail and free disk space falls below the copy threshold" 999999999999
 with_documents; add 1; echo 'if [[ "$*" == *"/data/documents/"* ]]; then exit 1; fi' > "$T/before-ln"
-backup; check "the backup skips the PDF copy and uploads the marked snapshot" 'remote_has 0 1 && count "$B/documents" "*" 0'
+backup; check "the backup skips the PDF copy and uploads the marked snapshot" 'remote_has 0 1 && count "$B/documents" "*.pdf" 0'
 
 scenario "A PDF listed in the database is missing on disk"
 with_documents; add 1 2; rm "$D/$(key 2)"; backup; backup
 check "both snapshots upload with the mark and the warning names the missing PDF" 'remote_has 0 2 && in_remote 1 && logged "WARNING.*$(key 2)"'
 
-scenario "rclone is missing on the first run and the snapshot sync fails on the second"
+scenario "rclone is missing on the first run and the snapshot upload fails on the second"
 with_documents; add 1; mkdir "$T/bin"
-for tool in bash sqlite3 mkdir date mktemp rm tee ln stat find wc flock; do ln -s "$(command -v "$tool")" "$T/bin/$tool"; done
+for tool in bash sqlite3 mkdir date mktemp rm tee ln stat find mv rmdir flock; do ln -s "$(command -v "$tool")" "$T/bin/$tool"; done
 PATH="$T/bin" bash "$T/backup.sh" > "$T/out" 2>&1
 check "the first snapshot stays local and the log reports that rclone is missing" 'logged "rclone not installed" && count "$B" "store-*.db" 1'
-echo 'if [[ "$1" == sync ]]; then exit 1; fi' > "$T/before-rclone"; backup
-check "both snapshots stay local and the log reports the failed sync" 'logged "sync failed" && count "$B" "store-*.db" 2 && remote_has 0 0'
+echo "if $SNAPSHOTS; then exit 1; fi" > "$T/before-rclone"; backup
+check "both snapshots stay local and the log reports the failed upload" 'logged "upload failed" && count "$B" "store-*.db" 2 && remote_has 0 0'
 clear_hooks; replace 1 9; backup; check "the next run uploads all three snapshots and their PDFs" 'remote_has 3 0 && sound'
+
+scenario "A marked snapshot is a symbolic link"
+with_documents; ln -s "$T/data/store.db" "$B/store-20261224-120000-abCD1234$MARK.db"; backup
+check "it stays as it is" '[[ -L "$B/store-20261224-120000-abCD1234$MARK.db" ]] && remote_has 1 0'
+
+scenario "The database is missing, then empty"
+rm "$T"/data/store.db*; check "a missing database fails without a snapshot" '! backup && count "$B" "store-*" 0 && [[ ! -e "$T/data/store.db" ]]'
+: > "$T/data/store.db"; check "an empty database fails without a snapshot" '! backup && count "$B" "store-*" 0'
 
 scenario "The database becomes unreadable after a successful backup"
 backup; echo broken > "$T/data/store.db"; rm -f "$T"/data/store.db-*

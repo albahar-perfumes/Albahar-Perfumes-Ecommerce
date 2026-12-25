@@ -246,9 +246,9 @@ The script uses the rclone remote `b2` for the Backblaze B2 bucket `albahar-perf
 
 1. Saves a consistent snapshot of `store.db` in `/home/deploy/backups` with `sqlite3 .backup`.
 2. Saves each product PDF the snapshot lists to `/home/deploy/backups/documents`. It uses hard links when possible.
-3. Deletes local snapshots older than 7 days.
-4. Copies the PDFs to `documents/` in B2 and checks that they match the local files.
-5. Syncs the snapshots to B2 even if a PDF upload fails.
+3. Copies the PDFs to `documents/` in B2 and checks that they match the local files.
+4. Copies the snapshots to B2 even if a PDF upload fails. It never overwrites a file in B2.
+5. Deletes local snapshots older than 7 days, and their copies in B2 if they are identical.
 
 If rclone is missing or an upload fails, the local files stay in place for the next run.
 
@@ -256,21 +256,19 @@ If rclone is missing or an upload fails, the local files stay in place for the n
 
 The next run retries the upload and checks the PDFs again. Once they all match, the script removes `-missing-pdfs` unless the rename fails.
 
-`rclone sync` deletes snapshots in B2 when the script deletes them locally. The same 7-day limit applies in B2 unless a bucket lifecycle rule keeps prior versions.
+The script leaves other snapshots in B2 alone, such as those from a server you replaced. Delete them yourself when you no longer need them. If the script cannot delete an old snapshot from B2, the log has a warning. A bucket lifecycle rule can keep deleted snapshots for longer.
 
-The script never deletes PDFs from either backup `documents` folder. Both keep PDFs that staff replace or delete. **Keep each PDF in both folders as long as any snapshot lists it.** Backups exclude uploaded images in `data/imgs`.
+The script uses `/home/deploy/backups/documents` only if it created the folder. If something else has that name, it backs up the database without the PDFs and logs a warning. The script never deletes PDFs from either backup `documents` folder. Both keep PDFs that staff replace or delete. **Keep each PDF in both folders as long as any snapshot lists it.** Backups exclude uploaded images in `data/imgs`.
 
 **Before staff upload real product PDFs**, upload one test PDF in the admin. Run this version of the script on the VPS and confirm that the test PDF is in the bucket.
 
 ### Restore
 
-1. On a new server, disable the backup cron entry first. **Syncing an empty backup folder deletes older snapshots in B2.**
-2. Choose a snapshot without `-missing-pdfs` if possible. Download it with `rclone copy` and run `PRAGMA integrity_check`. Continue only if the result is `ok`.
-3. Stop the app. Save a copy of `data/store.db`, its `-wal` and `-shm` files and `data/documents` in a safe place. On the next PDF upload, the app deletes product PDFs more than a day old if the restored database does not list them.
-4. Delete the `-wal` and `-shm` files. Replace `data/store.db` with the snapshot.
-5. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
-6. Start the app. Check an order and open a product PDF.
-7. On a new server, copy the snapshots from B2 to `/home/deploy/backups` before you enable the backup cron entry.
+1. Choose a snapshot without `-missing-pdfs` if possible. Download it with `rclone copy` and run `PRAGMA integrity_check`. Continue only if the result is `ok`.
+2. Stop the app. Save a copy of `data/store.db`, its `-wal` and `-shm` files and `data/documents` in a safe place. On the next PDF upload, the app deletes product PDFs more than a day old if the restored database does not list them.
+3. Delete the `-wal` and `-shm` files. Replace `data/store.db` with the snapshot.
+4. Run `rclone copy b2:albahar-perfumes-backups/documents data/documents`.
+5. Start the app. Check an order and open a product PDF.
 
 To test the backup script on Linux, install `sqlite3` and `rclone`, then run `bash scripts/backup-db.test.sh`. The test uses temporary folders and never contacts Backblaze.
 
