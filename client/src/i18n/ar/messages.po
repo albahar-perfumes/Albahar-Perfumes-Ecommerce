@@ -6718,3 +6718,7 @@ msgstr "لم تُقبل هذه البيانات."
 #: src/pages/admin/AdminOrders.tsx
 msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
 msgstr "قد يُحفظ الطلب ببيانات المحاولة الأولى. للتحقق، استخدمها واضغط «إنشاء طلب»."
+
+#: src/lib/adminApp.ts
+msgid "The page hasn't refreshed."
+msgstr "لم يكتمل تحديث الصفحة."

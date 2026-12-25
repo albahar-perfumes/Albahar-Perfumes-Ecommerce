@@ -33,7 +33,9 @@ export function InvoiceActions({ id, hasPhone, refresh }: { id: number; hasPhone
         const link = event.target instanceof Element && event.target.closest('a[href]')
         if (link instanceof HTMLAnchorElement && link.target !== '_blank' && route(new URL(link.href)) !== orders) cancel()
       }, options)
-      window.addEventListener('popstate', () => { if (route(window.location) !== orders) cancel() }, options)
+      const left = () => { if (route(window.location) !== orders) cancel() }
+      window.addEventListener('popstate', left, options)
+      window.addEventListener('back-during-refresh', left, options)
       window.addEventListener('pagehide', cancel, options)
       handoff.signal.addEventListener('abort', () => { if (pendingDraft.current === handoff) draft?.close() })
       setManualChat('')
