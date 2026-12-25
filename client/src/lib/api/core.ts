@@ -1,11 +1,14 @@
 import type { ApiResponse } from '../types'
+import { logoutUnfinished } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  data: unknown
+  constructor(status: number, message: string, data?: unknown) {
     super(message)
     this.name = 'HttpError'
     this.status = status
+    this.data = data
   }
 }
 
@@ -32,9 +35,14 @@ export function getTokenFromStorage(): string | null {
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 function authHeaders(): Record<string, string> {
-  const token = getTokenFromStorage()
+  const token = logoutUnfinished() ? null : getTokenFromStorage()
   if (token) return { Authorization: `Bearer ${token}` }
   return {}
+}
+
+// Omit the previous user's cookie until the server confirms logout. authHeaders omits the token too.
+function credentials() {
+  return logoutUnfinished() ? 'omit' : 'include'
 }
 
 function expireSession(status: number, authorization?: string) {
@@ -47,7 +55,7 @@ function expireSession(status: number, authorization?: string) {
 
 export async function fetchPdf(path: string) {
   const headers = authHeaders()
-  const response = await fetch(`${BASE}${path}`, { headers, credentials: 'include' })
+  const response = await fetch(`${BASE}${path}`, { headers, credentials: credentials() })
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
     expireSession(response.status, headers.Authorization)
     throw new HttpError(response.status, 'Invoice unavailable')
@@ -109,7 +117,7 @@ export async function request<T>(path: string, init?: RequestInit, signal = init
           Object.assign(mergedHeaders, init.headers)
         }
       }
-      const res = await fetch(`${BASE}${path}`, { ...mergedInit, headers: mergedHeaders, credentials: 'include' })
+      const res = await fetch(`${BASE}${path}`, { credentials: credentials(), ...mergedInit, headers: mergedHeaders })
       let text: string
       try {
         text = await res.text()
@@ -120,7 +128,7 @@ export async function request<T>(path: string, init?: RequestInit, signal = init
         expireSession(res.status, mergedHeaders.Authorization)
         try {
           const eb = JSON.parse(text) as ApiResponse<T>
-          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`)
+          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`, eb.data)
         } catch (e) {
           if (e instanceof SyntaxError) throw new HttpError(res.status, `Server returned ${res.status}: ${res.statusText}`)
           throw e

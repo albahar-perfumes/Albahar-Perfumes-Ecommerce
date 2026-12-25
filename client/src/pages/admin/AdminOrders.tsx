@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -18,6 +18,30 @@ import { OrderCard } from './OrderCard'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { AdminPagination } from '../../components/AdminPagination'
 
+// Keep the attempt ID across page reloads until we know whether the server saved the order.
+// If the response is lost, the server uses the same ID to find the order on retry.
+const ATTEMPT_KEY = 'manual-order-attempt'
+let attemptInMemory: string | null = null
+
+function manualOrderAttempt() {
+  try { attemptInMemory ??= sessionStorage.getItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
+  // An attempt that is still here has no known result.
+  const retrying = attemptInMemory !== null
+  attemptInMemory ??= crypto.randomUUID()
+  try { sessionStorage.setItem(ATTEMPT_KEY, attemptInMemory) } catch { /* Storage is optional. */ }
+  return { attempt: attemptInMemory, retrying }
+}
+
+/** Stops waiting for the answer after ten seconds. The request itself continues, because it may still save the order. */
+function answerInTime<T>(request: Promise<T>) {
+  return Promise.race([request, new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('No answer yet')), 10_000) })])
+}
+
+function endManualOrderAttempt() {
+  attemptInMemory = null
+  try { sessionStorage.removeItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
+}
+
 export function AdminOrders() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -32,7 +56,7 @@ export function AdminOrders() {
   )
   const [selected, setSelected] = useState<number[]>([])
   const [settling, setSettling] = useState(false)
-  const [settlementMessage, setSettlementMessage] = useState('')
+  const [notice, setNotice] = useState('')
   const pendingSelection = orders.filter(o => o.settlement_status === 'pending' && selected.includes(o.id))
   const selectedPendingIds = pendingSelection.map(o => o.id)
   const latestOrder = pendingSelection.map(o => o.created_at).sort().at(-1)
@@ -40,7 +64,7 @@ export function AdminOrders() {
 
   function changePage(page: number) {
     setSelected([])
-    setSettlementMessage('')
+    setNotice('')
     pagination.setPage(page)
   }
 
@@ -54,9 +78,9 @@ export function AdminOrders() {
     setSettling(true)
     try {
       await receiveSettlements(selectedPendingIds, date)
-      setSettlementMessage(i18n.t('Settlement recorded.'))
+      setNotice(i18n.t('Settlement recorded.'))
     } catch {
-      setSettlementMessage(i18n.t('Could not confirm the settlement. Check the orders before trying again.'))
+      setNotice(i18n.t('Could not confirm the settlement. Check the orders before trying again.'))
     } finally {
       setSelected([])
       setSettling(false)
@@ -65,6 +89,12 @@ export function AdminOrders() {
   }
   const [showDraft, setShowDraft] = useState(false)
   const draftInFlight = useRef(false)
+  const createButton = useRef<HTMLButtonElement>(null)
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => { open.current = false }
+  }, [])
   const [savingDraft, setSavingDraft] = useState(false)
   const [options, setOptions] = useState<Awaited<ReturnType<typeof getDraftOptions>>>()
   const { users = [], products = [], variants = [] } = options ?? {}
@@ -82,6 +112,7 @@ export function AdminOrders() {
   })
   const subtotal = units.reduce((sum, unit, i) => sum + lineFils(unit?.price ?? 0, Number(draftItems[i].quantity)), 0) / 1000
   const [draftError, setDraftError] = useState('')
+  const [createdOrderId, setCreatedOrderId] = useState<number | null>(null)
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
   const [dispatching, setDispatching] = useState<number | null>(null)
@@ -138,25 +169,49 @@ export function AdminOrders() {
       return
     }
     setDraftError('')
+    setNotice('')
     draftInFlight.current = true
     setSavingDraft(true)
-    createDraftOrder({
+    const { attempt, retrying } = manualOrderAttempt()
+    answerInTime(createDraftOrder({
+      attempt,
       user_id: Number(draftUser),
       price_type: wholesale ? 'wholesale' : 'retail', expected_subtotal: subtotal,
       expected_prices: units.filter(unit => unit !== null),
       items,
       notes: draftNotes || undefined,
-    }).then(() => {
+    })).then(order => {
+      // If staff left this screen, a newer form may be using the same attempt and still not know its result.
+      if (!open.current) return
+      endManualOrderAttempt()
+      if (order.already_created) setNotice(i18n.t('Order #{id} was already saved. We did not create a second order.', { id: order.id }))
       setShowDraft(false)
       setDraftUser('')
       setDraftItems([{ product_id: '', variant_id: '', quantity: '1' }])
       setDraftNotes('')
       load()
     }).catch(async e => {
+      const status = e instanceof HttpError ? e.status : 500
+      const refused = status < 500 && status !== 409
+      // A refusal covers only these details. An earlier try can still be on its way to the server.
+      const earlier = retrying && status === 400 ? ` ${i18n.t('The order may still be saved with the original details. To check, use those details and tap Create Order.')}` : ''
+      if (refused && !retrying && open.current) endManualOrderAttempt()
+      const saved = e instanceof HttpError && e.message === 'ORDER_ALREADY_CREATED' ? (e.data as { id?: number } | undefined)?.id : undefined
       if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
-        setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.'))
+        setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.') + earlier)
         try { setOptions(await getDraftOptions()) } catch { setDraftError(i18n.t('Failed to load data')) }
-      } else setDraftError(i18n.t('Failed to create order'))
+      } else if (saved) {
+        setCreatedOrderId(saved)
+        refresh()
+      } else if (earlier) {
+        setDraftError(i18n.t("These details weren't accepted.") + earlier)
+        refresh()
+      } else if (refused && !retrying) {
+        setDraftError(i18n.t('Failed to create order'))
+      } else {
+        setDraftError(i18n.t('The order may already be saved. Tap Create Order again to check. This will not create a duplicate.'))
+        refresh()
+      }
     })
       .finally(() => {
         draftInFlight.current = false
@@ -218,7 +273,9 @@ export function AdminOrders() {
   }
 
   return (
-    <div>
+    // Keep the settlement form in view only if the notice, cookie prompt and an order also fit.
+    // Otherwise a negative offset lets the form scroll away and removes the extra scroll margin on controls.
+    <div className="[--settlement-room:calc((100dvh-36rem-var(--admin-notice-height,0px)-var(--consent-height,0px))*99)]">
       <Seo title={i18n.t('Manage Orders')} />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Orders')}</h1>
@@ -242,7 +299,7 @@ export function AdminOrders() {
         </div>
       </div>
 
-      {canView && <div className="flex flex-wrap gap-3 text-sm mb-4 [&_select]:block [&_select]:min-h-11 [&_select]:mt-1 [&_select]:p-2 [&_select]:rounded-sm [&_select]:border [&_select]:border-border [&_select]:bg-surface-raised">
+      {canView && <div className="flex flex-wrap gap-3 text-sm mb-4 [&_label]:max-w-full [&_select]:block [&_select]:max-w-full [&_select]:min-h-11 [&_select]:mt-1 [&_select]:p-2 [&_select]:rounded-sm [&_select]:border [&_select]:border-border [&_select]:bg-surface-raised">
         <label>{i18n.t('Payment method')}
           <select value={filters.payment_method} onChange={e => filterBy('payment_method', e.target.value)}>
             <option value="all">{statusLabel('all')}</option>
@@ -261,19 +318,24 @@ export function AdminOrders() {
           </select>
         </label>
       </div>}
-      <p role="status" className="text-sm mb-3">{settlementMessage}</p>
+      <p role="status" className="text-sm mb-3">{notice}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
-        // Sticks only while the form, the notice and an order fit on the screen. Otherwise the offset turns far negative and the form scrolls away.
-        <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),calc((100dvh-30rem-var(--admin-notice-height,0px))*99))] z-10 bg-surface p-3 flex flex-wrap items-end gap-3 text-sm" onSubmit={event => {
+        <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [html:has(.cookie-strip)_&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
+          // With large text, the space kept above the cookie prompt leaves too little room below the notice, so these
+          // controls give it up. Scroll after the browser does: Chromium scrolls to one part of the
+          // date field, which then does not match :focus-visible. WebKit ignores a control that is partly covered.
+          const { target } = event
+          if (target.matches('[type=date], :focus-visible')) requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', behavior: 'instant' }))
+        }} onSubmit={event => {
           event.preventDefault()
           void settle(String(new FormData(event.currentTarget).get('date')))
         }}>
-          <label>{i18n.t('Received date')}
-            <input className="block min-h-11 mt-1 p-2 rounded-sm border border-border bg-surface-raised" type="date" name="date" required
+          <label className="min-w-0 max-w-full">{i18n.t('Received date')}
+            <input className="block max-w-full min-h-11 mt-1 p-[min(0.5rem,2vw)] rounded-sm border border-border bg-surface-raised" type="date" name="date" required
               min={latestOrder ? kuwaitDate(new Date(latestOrder.replace(' ', 'T') + 'Z')) : undefined}
               max={kuwaitDate(new Date())} disabled={settling} />
           </label>
-          <Button disabled={settling} className="disabled:opacity-60">{i18n.t('Mark received')} ({selectedPendingIds.length})</Button>
+          <Button disabled={settling} className="max-w-full wrap-normal px-[min(2rem,5vw)]! disabled:opacity-60">{i18n.t('Mark received')} ({selectedPendingIds.length})</Button>
         </form>
       )}
       {advanceError && <p className="text-sm text-destructive mb-4">{advanceError}</p>}
@@ -326,8 +388,8 @@ export function AdminOrders() {
           </div>
           <Input type="text" aria-label={i18n.t('Notes (optional)')} value={draftNotes} onChange={(e) => setDraftNotes(e.target.value)} placeholder={i18n.t('Notes (optional)')} />
           <p className="font-semibold">{i18n.t('Subtotal')}: <bdi>{formatKWD(subtotal)}</bdi></p>
-          {draftError && <p className="text-sm text-destructive">{draftError}</p>}
-          <Button onClick={handleDraftSubmit} className="max-w-full disabled:opacity-60">{i18n.t('Create Order')}</Button>
+          {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
+          <Button ref={createButton} onClick={handleDraftSubmit} className="max-w-full wrap-normal px-[min(2rem,5vw)]! disabled:opacity-60">{i18n.t('Create Order')}</Button>
         </fieldset>
       )}
       {canView && <PageState loading={loading} error={error}>
@@ -339,7 +401,7 @@ export function AdminOrders() {
           {refreshFailed ? i18n.t('Retry') : i18n.t('Refresh orders')}
         </Button>
       </div>
-      <div className="space-y-3">
+      <div className={`space-y-3${selectedPendingIds.length ? ' [&_:is(a,button,input,select,summary)]:scroll-mt-[clamp(0px,var(--settlement-room),14.5rem)]' : ''}`}>
         {(orders || []).map((order) => (
           <OrderCard
             key={order.id}
@@ -347,7 +409,7 @@ export function AdminOrders() {
             selection={canSettle && order.settlement_status === 'pending' ? {
               checked: selected.includes(order.id), disabled: settling,
               toggle: () => {
-                setSettlementMessage('')
+                setNotice('')
                 setSelected(ids => ids.includes(order.id) ? ids.filter(id => id !== order.id) : [...ids, order.id])
               },
             } : undefined}
@@ -382,6 +444,21 @@ export function AdminOrders() {
       </div>
       </PageState>}
       <AdminPagination {...pagination} setPage={changePage} />
+      {createdOrderId != null && (
+        <ConfirmDialog
+          message={i18n.t('We already saved order #{id}. Create a second order with the details now in the form?', { id: createdOrderId })}
+          onConfirm={() => {
+            endManualOrderAttempt()
+            setCreatedOrderId(null)
+            handleDraftSubmit()
+          }}
+          onCancel={() => {
+            setCreatedOrderId(null)
+            // Saving disables this button, so the dialog cannot return focus to it.
+            createButton.current?.focus()
+          }}
+        />
+      )}
       {confirmCancelId != null && (
         <ConfirmDialog
           message={i18n.t('Cancel this order and any booked delivery?')}

@@ -6683,3 +6683,38 @@ msgstr "ملف PDF غير مكتمل"
 #: src/pages/admin/documents/DocumentParts.tsx
 msgid "Save or download the PDF again, then choose the new file."
 msgstr "أعد حفظ الملف أو تنزيله، ثم اختر النسخة الجديدة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order #{id} was already saved. We did not create a second order."
+msgstr "الطلب رقم {id} محفوظ بالفعل. لم ننشئ طلبًا ثانيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
+msgstr "قد يكون الطلب محفوظًا بالفعل. اضغط «إنشاء طلب» مرة أخرى للتحقق. لن يتكرر الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "We already saved order #{id}. Create a second order with the details now in the form?"
+msgstr "سبق أن حفظنا الطلب رقم {id}. هل تريد إنشاء طلب ثانٍ بالبيانات الحالية في النموذج؟"
+
+#. js-lingui-explicit-id
+#: src/contexts/AuthContext.tsx
+msgid "Login failed. The previous logout on this device must finish first. Check the connection and try logging in again."
+msgstr "تعذّر تسجيل الدخول. يجب أن يكتمل تسجيل الخروج السابق على هذا الجهاز أولًا. تحقق من الاتصال بالإنترنت ثم حاول تسجيل الدخول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/components/Layout.tsx
+msgid "Keep this page open. The last logout will finish when this device reconnects."
+msgstr "اترك الصفحة مفتوحة. سيكتمل تسجيل الخروج السابق تلقائيًا عند عودة الاتصال."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "These details weren't accepted."
+msgstr "لم تُقبل هذه البيانات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
+msgstr "قد يُحفظ الطلب ببيانات المحاولة الأولى. للتحقق، استخدمها واضغط «إنشاء طلب»."

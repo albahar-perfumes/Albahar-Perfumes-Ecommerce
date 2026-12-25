@@ -116,11 +116,12 @@ export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: 
 }
 
 export function createDraftOrder(data: {
+  attempt: string
   user_id: number; price_type: 'retail' | 'wholesale'; expected_subtotal: number
   expected_prices: { price: number; list_price: number | null }[]
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>; notes?: string
 }, signal?: AbortSignal) {
-  return fetchApi<Order>('/admin/orders/draft', { method: 'POST', body: JSON.stringify(data) }, signal)
+  return fetchApi<Order & { already_created: boolean }>('/admin/orders/draft', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
 export function markOrderPaid(id: number, signal?: AbortSignal) {

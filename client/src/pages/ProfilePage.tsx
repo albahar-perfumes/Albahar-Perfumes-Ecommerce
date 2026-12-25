@@ -176,7 +176,7 @@ export function ProfilePage() {
           <button
             type="button"
             onClick={() => { logout(); navigate('/') }}
-            className="text-destructive hover:text-destructive/80 text-sm"
+            className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 text-sm"
           >
             {i18n.t('Logout')}
           </button>
