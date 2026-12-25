@@ -84,7 +84,9 @@ function Providers() {
 
 // The router saves scroll positions by history key, and gives every newly opened page the key "default".
 // Give each its own, so that one page never opens at the position of another. Back and reload keep the key.
-if (!history.state?.key) history.replaceState({ ...history.state, key: Math.random().toString(36).slice(2, 10) }, '')
+try {
+  if (!history.state?.key) history.replaceState({ ...history.state, key: Math.random().toString(36).slice(2, 10) }, '')
+} catch { /* The browser can refuse the write. The pages then share a position. */ }
 
 export const router = createBrowserRouter(
   createRoutesFromElements(
