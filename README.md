@@ -185,7 +185,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `TOKEN_SECRET`              | JWT signing secret — generate with `openssl rand -hex 32`. Required in production.          |
 | `ADMIN_EMAIL`               | Owner email. On upgrade this must match an existing admin's email exactly.                   |
-| `ADMIN_PASSWORD`            | Required to create a new owner. Upgrades keep the existing password.                         |
+| `ADMIN_PASSWORD`            | First password of a new owner. After that, the owner changes it on the Staff page.           |
 | `ALLOWED_ORIGIN`            | CORS allowed origin (`http://localhost:5173` in dev, `https://albaharperfumes.com` in prod) |
 | `SERVER_URL`                | Public server URL used for payment callback URLs                                            |
 | `DELIVERY_FEE`              | Initial fallback fee in KWD if `VITE_DELIVERY_FEE` is unset. Edit it in Store settings after setup. |
@@ -647,6 +647,7 @@ Keep provider tests separate from local staging. Use a disposable database and a
 - [ ] `SERVER_URL=https://albaharperfumes.com`
 - [ ] `ALLOWED_ORIGIN=https://albaharperfumes.com`
 - [ ] `ADMIN_PASSWORD` set to a strong password
+- [ ] Owner has replaced that password under **Staff > Change my password**
 - [ ] Armada Test mode flipped OFF in dashboard
 - [ ] Armada webhook URL registered in dashboard and wallet topped up (prepaid, minimum 1.500 KWD per delivery)
 - [ ] If configured, `ARMADA_WEBHOOK_SECRET` matches the header sent by the provider

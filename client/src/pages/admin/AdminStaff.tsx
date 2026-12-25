@@ -31,16 +31,19 @@ export default function AdminStaff() {
     edit_store_settings: i18n.t('Edit store settings'),
   }
   const permissions = Object.keys(labels) as Permission[]
-  const { user } = useAuth()
+  const { user, changePassword } = useAuth()
   const { data, loading, error, reload } = useAdminFetch(getStaff)
-  const [editor, setEditor] = useState<StaffMember | 'new' | null>(null)
+  const [editor, setEditor] = useState<StaffMember | 'new' | 'password' | null>(null)
   const [confirm, setConfirm] = useState<StaffMember | null>(null)
-  const person = editor === 'new' ? null : editor
+  const person = typeof editor === 'string' ? null : editor
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState(0)
+  const [passwordMessage, setPasswordMessage] = useState('')
+  const [passwordChanged, setPasswordChanged] = useState(false)
   const title = i18n.t('Staff')
   const add = i18n.t('Add staff member')
   const edit = i18n.t('Edit')
+  const changeMine = i18n.t('Change my password')
   const available = permissions.filter(p => can(user, p))
   const canManageAccess = (member: StaffMember) => member.permissions.every(p => can(user, p))
   const readOnlyAccess = person && !canManageAccess(person)
@@ -48,6 +51,8 @@ export default function AdminStaff() {
 
   function show(next: typeof editor) {
     setFailure(0)
+    setPasswordMessage('')
+    setPasswordChanged(false)
     setEditor(next)
     heading.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
@@ -92,6 +97,28 @@ export default function AdminStaff() {
     await submit(() => updateStaff(person.id, changes))
   }
 
+  async function savePassword(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    const form = new FormData(event.currentTarget)
+    const [current, password, repeated] = ['current', 'password', 'repeated'].map(name => String(form.get(name)))
+    if (password !== repeated) return setPasswordMessage(i18n.t('Passwords do not match'))
+    if (password === current) return setPasswordMessage(i18n.t('Choose a password that is different from the current one.'))
+    setSaving(true)
+    setPasswordMessage('')
+    try {
+      await changePassword(current, password)
+      show(null)
+      setPasswordChanged(true)
+    } catch (err) {
+      const status = err instanceof HttpError ? err.status : 0
+      setPasswordMessage(status === 400 ? i18n.t('The current password is wrong.')
+        : status === 429 ? i18n.t('Too many attempts. Wait 15 minutes and try again.')
+        : status >= 400 && status < 500 ? i18n.t('Could not change the password. Check the details and try again.')
+        : i18n.t('The password may have changed. If you are logged out, try the new password first.'))
+    } finally { setSaving(false) }
+  }
+
   const message = failure === 409 ? i18n.t('This email is already registered.')
     : failure === 422 ? i18n.t('Enter a name, a valid email and a phone number with 7 to 15 digits.')
     : failure === 403 ? i18n.t('You cannot make this change. Ask the owner.')
@@ -101,11 +128,29 @@ export default function AdminStaff() {
     <div className="max-w-5xl">
       <Seo title={title} />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">{person ? <>{edit} <bdi>{person.name}</bdi></> : editor ? add : title}</h1>
-        {!editor && <Button disabled={saving} onClick={() => show('new')}>{add}</Button>}
+        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">{person ? <>{edit} <bdi>{person.name}</bdi></> : editor === 'password' ? changeMine : editor ? add : title}</h1>
+        {!editor && <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {user?.role === 'owner' && <Button disabled={saving} variant="ghost" className="min-h-11" onClick={() => show('password')}>{changeMine}</Button>}
+          <Button disabled={saving} onClick={() => show('new')}>{add}</Button>
+        </div>}
       </div>
+      <p role="status" className={passwordChanged ? 'mb-4' : ''}>{passwordChanged && i18n.t('Password changed. Other devices are logged out.')}</p>
       {!!failure && <p role="alert" className="text-destructive mb-4">{message}</p>}
-      {editor ? <form onSubmit={save}>
+      {editor === 'password' ? <form onSubmit={savePassword} className="max-w-sm">
+        {/* Password managers need the account name to update the right entry. */}
+        <input type="email" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
+        <fieldset disabled={saving} className="min-w-0 space-y-4 [&_input]:mt-1">
+          <p className="text-sm text-ink-muted">{i18n.t('This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe.')}</p>
+          <label className="block">{i18n.t('Current password')}<Input name="current" dir="ltr" type="password" autoComplete="current-password" required maxLength={128} /></label>
+          <label className="block">{i18n.t('New Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>
+          <label className="block">{i18n.t('Repeat the new password')}<Input name="repeated" dir="ltr" type="password" autoComplete="new-password" required maxLength={128} /></label>
+          {passwordMessage && <p role="alert" className="text-destructive">{passwordMessage}</p>}
+          <div className="flex flex-wrap gap-x-5 gap-y-2 [&_button]:min-h-11 [&_button]:shrink-0">
+            <Button type="submit" disabled={saving}>{i18n.t('Change password')}</Button>
+            <Button type="button" variant="ghost" onClick={() => show(null)}>{i18n.t('Cancel')}</Button>
+          </div>
+        </fieldset>
+      </form> : editor ? <form onSubmit={save}>
         <fieldset disabled={saving} className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 [&_input]:mt-1">
             <label>{i18n.t('Name')}<Input name="name" dir="auto" defaultValue={person?.name} autoComplete="off" required maxLength={100} /></label>

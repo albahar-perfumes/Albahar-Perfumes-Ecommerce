@@ -92,6 +92,41 @@ describe('admin', () => {
     assert.equal((await app.fetch('/api/admin/products', { headers })).status, 200)
   })
 
+  it('records who set or changed each product and size price, and nothing when prices stay the same', async () => {
+    const staff = await app.loginAs('staff', ['edit_products_and_stock', 'edit_wholesale_prices'])
+    const send = async (method: string, path: string, body: object, status = 200) => {
+      const res = await app.fetch(`/api/admin/${path}`, { method, headers: { Authorization: `Bearer ${staff.token}` }, body: JSON.stringify(body) })
+      assert.equal(res.status, status)
+      return (await res.json() as { data: { id: number } }).data?.id
+    }
+    const log = (type: string, id: number) => (app.db.prepare(`SELECT admin_id, details, created_at FROM admin_audit
+      WHERE action='price_change' AND target_type=? AND target_id=? ORDER BY id`).all(type, id) as { admin_id: number; details: string; created_at: string }[])
+      .map(row => {
+        assert.equal(row.admin_id, staff.userId)
+        assert.ok(row.created_at)
+        return JSON.parse(row.details) as unknown
+      })
+    const product = await send('POST', 'products', { sku: 'AUDIT', name_ar: 'أ', name_en: 'Audit', price: 10 }, 201)
+    await send('PUT', `products/${product}`, { price: 10, name_en: 'Renamed' })
+    await send('PUT', `products/${product}`, { price: 12.5, wholesale_price: 9 })
+    assert.deepEqual(log('product', product), [{ price: { from: null, to: 10 } }, { price: { from: 10, to: 12.5 }, wholesale_price: { from: null, to: 9 } }])
+    const size = await send('POST', `products/${product}/variants`, { sku: 'AUDIT-3', name_ar: 'أ', name_en: '3 ml', price: 4, wholesale_price: 3 }, 201)
+    await send('PUT', `variants/${size}`, { price: 4, stock: 6 })
+    await send('PUT', `variants/${size}`, { price: null })
+    assert.deepEqual(log('product_variant', size), [{ price: { from: null, to: 4 }, wholesale_price: { from: null, to: 3 } }, { price: { from: 4, to: null } }])
+
+    app.db.exec("CREATE TRIGGER refuse_audit BEFORE INSERT ON admin_audit WHEN NEW.action='price_change' BEGIN SELECT RAISE(ABORT, 'refused'); END")
+    await send('PUT', `products/${product}`, { price: 1 }, 500)
+    await send('PUT', `variants/${size}`, { price: 1 }, 500)
+    await send('POST', `products/${product}/variants`, { sku: 'AUDIT-6', name_ar: 'أ', name_en: '6 ml', price: 7 }, 500)
+    await send('POST', 'products', { sku: 'AUDIT-2', name_ar: 'أ', name_en: 'Audit two', price: 7 }, 400)
+    app.db.exec('DROP TRIGGER refuse_audit')
+    assert.deepEqual(app.db.prepare('SELECT price FROM products WHERE id=?').get(product), { price: 12.5 })
+    assert.deepEqual(app.db.prepare('SELECT price FROM product_variants WHERE product_id=?').all(product), [{ price: null }])
+    assert.equal(app.db.prepare("SELECT 1 FROM products WHERE sku='AUDIT-2'").get(), undefined)
+    app.db.prepare('DELETE FROM products WHERE id=?').run(product)
+  })
+
   it('does not let a staff manager change the owner or revoke their sessions', async () => {
     const { token } = await app.loginAs('staff', ['manage_staff', 'edit_wholesale_prices'])
     const headers = { Authorization: `Bearer ${token}` }

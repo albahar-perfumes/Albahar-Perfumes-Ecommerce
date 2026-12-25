@@ -4368,6 +4368,61 @@ msgstr "اختر «عرض الطلبات» لاستخدام أدوات التج�
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
+msgid "Change my password"
+msgstr "تغيير كلمة مروري"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Current password"
+msgstr "كلمة المرور الحالية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Repeat the new password"
+msgstr "أعد كتابة كلمة المرور الجديدة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Change password"
+msgstr "تغيير كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Password changed. Other devices are logged out."
+msgstr "تم تغيير كلمة المرور وتسجيل الخروج من الأجهزة الأخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe."
+msgstr "سيتم تسجيل خروجك من كل الأجهزة الأخرى. لا يمكن إعادة تعيين كلمة المرور بالبريد الإلكتروني، لذلك احفظها في مكان آمن."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Choose a password that is different from the current one."
+msgstr "اختر كلمة مرور مختلفة عن الحالية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "The current password is wrong."
+msgstr "كلمة المرور الحالية غير صحيحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Too many attempts. Wait 15 minutes and try again."
+msgstr "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Could not change the password. Check the details and try again."
+msgstr "تعذّر تغيير كلمة المرور. تحقق من البيانات وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "The password may have changed. If you are logged out, try the new password first."
+msgstr "ربما تغيّرت كلمة المرور. إذا تم تسجيل خروجك، جرّب كلمة المرور الجديدة أولًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
 msgid "Changing the email, password or permissions signs this person out on all devices."
 msgstr "تغيير البريد الإلكتروني أو كلمة المرور أو الصلاحيات يُنهي جميع جلسات الموظف."
 

@@ -19,6 +19,10 @@ export function logoutApi(signal: AbortSignal) {
   return fetchApi<null>('/auth/logout', { method: 'POST', credentials: 'include' }, signal)
 }
 
+export function changePasswordApi(current_password: string, password: string, signal: AbortSignal) {
+  return fetchApi<{ token: string }>('/auth/password', { method: 'PUT', body: JSON.stringify({ current_password, password }) }, signal)
+}
+
 export function updateProfile(data: { name_ar?: string; name_en?: string; phone?: string }, headers?: HeadersInit) {
   return fetchApi<User>('/auth/me', { method: 'PUT', headers, body: JSON.stringify(data) })
 }

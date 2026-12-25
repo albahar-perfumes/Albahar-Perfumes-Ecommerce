@@ -116,6 +116,44 @@ test('an owner edits access in Arabic and confirms disabling a staff login', asy
   expect(member.disabled).toBe(true)
 })
 
+test('the owner changes their password and stays logged in, while a wrong current password changes nothing', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('token')) return
+    localStorage.setItem('locale', JSON.stringify('en'))
+    localStorage.setItem('user', JSON.stringify({ role: 'owner', id: 2, email: 'owner@example.test' }))
+    localStorage.setItem('token', JSON.stringify('old-session'))
+  })
+  await page.route('**/api/auth/password', route => route.request().postDataJSON().current_password === 'old-password'
+    ? route.fulfill({ json: { ok: true, data: { token: 'new-session' } } })
+    : route.fulfill({ status: 400, json: { ok: false, error: 'Current password is wrong' } }))
+  await page.goto('/admin/staff')
+  await page.getByRole('button', { name: 'Change my password' }).click()
+  const current = page.getByLabel('Current password')
+  const repeated = page.getByLabel('Repeat the new password')
+  await current.fill('a-guess')
+  await page.getByLabel('New Password', { exact: true }).fill('replacement-password')
+  await repeated.fill('replacement-pasword')
+  const submit = page.getByRole('button', { name: 'Change password', exact: true })
+  await submit.click()
+  await expect(page.getByRole('alert')).toHaveText('Passwords do not match')
+  await repeated.fill('replacement-password')
+  await submit.click()
+  await expect(page.getByRole('alert')).toHaveText('The current password is wrong.')
+  await current.fill('old-password')
+  await submit.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Password changed' })).toBeVisible()
+  const list = page.waitForRequest('**/api/admin/staff')
+  await page.reload()
+  expect((await list).headers().authorization).toBe('Bearer new-session')
+})
+
+test('a staff manager has no way to change the owner password', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_staff'])
+  await page.goto('/admin/staff')
+  await expect(page.getByRole('button', { name: 'Add staff member' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Change my password' })).toHaveCount(0)
+})
+
 test('documents staff keep their titles after a rejected file, then upload, publish and delete a document', async ({ page }) => {
   await new StaffSession(page).signIn(['manage_documents_and_library'])
   const guide = { id: 5, public_id: 'abc', title_ar: 'دليل', title_en: 'Care guide', size: 2048, published: false }

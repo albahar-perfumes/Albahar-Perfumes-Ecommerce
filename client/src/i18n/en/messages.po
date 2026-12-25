@@ -4368,6 +4368,61 @@ msgstr "Select View orders to use packing, cancellation, payment and settlement 
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
+msgid "Change my password"
+msgstr "Change my password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Current password"
+msgstr "Current password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Repeat the new password"
+msgstr "Repeat the new password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Change password"
+msgstr "Change password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Password changed. Other devices are logged out."
+msgstr "Password changed. Other devices are logged out."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe."
+msgstr "This logs you out on every other device. The password cannot be reset by email, so keep it somewhere safe."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Choose a password that is different from the current one."
+msgstr "Choose a password that is different from the current one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "The current password is wrong."
+msgstr "The current password is wrong."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Too many attempts. Wait 15 minutes and try again."
+msgstr "Too many attempts. Wait 15 minutes and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Could not change the password. Check the details and try again."
+msgstr "Could not change the password. Check the details and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "The password may have changed. If you are logged out, try the new password first."
+msgstr "The password may have changed. If you are logged out, try the new password first."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
 msgid "Changing the email, password or permissions signs this person out on all devices."
 msgstr "Changing the email, password or permissions signs this person out on all devices."
 

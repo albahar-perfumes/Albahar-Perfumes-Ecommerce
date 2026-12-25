@@ -576,17 +576,19 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
           variant_id INTEGER REFERENCES product_variants(id) ON DELETE CASCADE, migrated_value REAL);
         CREATE INDEX idx_sale_targets ON sale_targets(product_id,sale_id);
         ${priceView}`)
-      const legacy = db.prepare(`SELECT id, max(price, compare_at_price) AS retail, min(price, compare_at_price) AS offer
-        FROM products WHERE compare_at_price IS NOT NULL AND compare_at_price<>price`).all() as { id: number; retail: number; offer: number }[]
+      // Sizes with their own price were never discounted, so the sale covers only what sold at the product's price.
+      const legacy = db.prepare(`SELECT p.id, p.compare_at_price AS retail, p.price AS offer, count(v.price) AS own
+        FROM products p LEFT JOIN product_variants v ON v.product_id=p.id WHERE p.compare_at_price>p.price
+        GROUP BY p.id HAVING own=0 OR own<count(v.id)`).all() as { id: number; retail: number; offer: number; own: number }[]
       if (legacy.length) {
         const rate = 100 * (1 - legacy[0].offer / legacy[0].retail)
-        const uniform = legacy.every(p => Math.round(p.retail * rate * 10) === Math.round((p.retail - p.offer) * 1000))
+        const uniform = legacy.every(p => !p.own && Math.round(p.retail * rate * 10) === Math.round((p.retail - p.offer) * 1000))
         const id = db.prepare(`INSERT INTO sales(name,type,value,starts_at) VALUES ('Migrated sale',?,?,?)`)
           .run(uniform ? 'percentage' : 'fixed', uniform ? Number(rate.toFixed(9)) : legacy[0].retail - legacy[0].offer, new Date().toISOString()).lastInsertRowid
         for (const p of legacy) {
           db.prepare('UPDATE products SET price=? WHERE id=?').run(p.retail, p.id)
           db.prepare(`INSERT INTO sale_targets(sale_id,product_id,variant_id,migrated_value)
-            SELECT ?,p.id,CASE WHEN ?=0 THEN v.id END,? FROM products p LEFT JOIN product_variants v ON v.product_id=p.id AND ?=0 WHERE p.id=?`)
+            SELECT ?,p.id,CASE WHEN ?=0 THEN v.id END,? FROM products p LEFT JOIN product_variants v ON v.product_id=p.id AND v.price IS NULL AND ?=0 WHERE p.id=?`)
             .run(id, Number(uniform), uniform ? null : p.retail - p.offer, Number(uniform), p.id)
         }
       }

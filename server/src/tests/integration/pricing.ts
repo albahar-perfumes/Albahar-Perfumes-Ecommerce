@@ -203,17 +203,22 @@ describe('Sale prices', () => {
     assert.ok(sales.sales.some(s => s.status === 'running' && s.overlaps.includes('Winter')))
   })
 
-  it('upgrades both legacy price conventions into one running sale and removes the old field', async () => {
+  it('migrates only comparison prices above the selling price and changes no selling price', async () => {
     app.db.exec(`DROP VIEW prices; DROP TABLE sale_targets; DROP TABLE sales; ALTER TABLE product_variants DROP COLUMN wholesale_price;
       DELETE FROM _migrations WHERE name='2026-12-18-sales'; ALTER TABLE products ADD COLUMN compare_at_price REAL;
-      UPDATE products SET price=25,compare_at_price=20 WHERE id=2;
-      UPDATE products SET price=28,compare_at_price=35 WHERE id=3`)
+      UPDATE products SET price=31,compare_at_price=28 WHERE id=2;
+      UPDATE products SET price=17,compare_at_price=20 WHERE id=3;
+      INSERT INTO products(id,sku,name_ar,name_en,description_ar,description_en,price,compare_at_price,stock,slug) VALUES
+        (4,'EQUAL','أ','Equal','','',25,25,1,'equal'),(5,'SIZED','أ','Sized','','',8,10,1,'sized'),(6,'MIXED','أ','Mixed','','',8,10,1,'mixed');
+      INSERT INTO product_variants(id,product_id,name_ar,name_en,price,stock,sku) VALUES
+        (51,5,'أ','Own price',5,1,'SIZED-1'),(61,6,'أ','Own price',5,1,'MIXED-1'),(62,6,'أ','Product price',NULL,1,'MIXED-2')`)
     initializeDb()
     assert.equal(app.db.prepare("SELECT 1 FROM pragma_table_info('products') WHERE name='compare_at_price'").get(), undefined)
     const owner = await app.loginAs('owner')
     const result = await data<{ sales: { name: string; status: string }[] }>(app.fetch('/api/admin/sales', request(owner.token)))
     assert.deepEqual(result.sales.map(s => [s.name, s.status]), [['Migrated sale', 'running']])
-    const products = await data<Price[]>(app.fetch('/api/products?max_price=35'))
-    assert.deepEqual(products.map(p => [p.price, p.list_price]), [[28, 35], [20, 25]])
+    assert.deepEqual(app.db.prepare('SELECT product_id,variant_id,price,list_price FROM prices WHERE product_id>1 ORDER BY 1,2').raw().all(), [
+      [2, null, 31, null], [3, null, 17, 20], [4, null, 25, null], [5, 51, 5, null], [6, 61, 5, null], [6, 62, 8, 10],
+    ])
   })
 })

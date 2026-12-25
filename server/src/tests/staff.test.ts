@@ -1,5 +1,7 @@
 import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { initializeDb } from '../../db/index.js'
+import { seedDatabase } from '../../db/seed.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
 
 let app: TestApp
@@ -89,6 +91,46 @@ it('keeps owner details and credentials out of account editing and recovery', as
   const result = await request('', 'auth/reset-password', 'POST', { token: 'old-link', password: member.password })
   assert.equal(result.status, 400)
   assert.equal((await request(owner.token, 'auth/me')).status, 200)
+})
+
+it('lets only the owner change their password, keeps the current session and ends the others', async t => {
+  const first = 'password123'
+  const password = 'a-new-owner-password'
+  const change = (token: string, current_password: string, next = password) => request(token, 'auth/password', 'PUT', { current_password, password: next })
+  const signIn = (password: string) => request('', 'auth/login', 'POST', { email: 'owner@test.com', password })
+  const manager = await app.loginAs('staff', ['manage_staff'])
+  const customer = await app.loginAs('customer')
+  const phone = await app.loginAs('owner')
+  assert.equal((await change('', first)).status, 401)
+  assert.equal((await change(manager.token, first)).status, 403)
+  assert.equal((await change(customer.token, first)).status, 403)
+  assert.equal((await change(owner.token, first, 'short')).status, 422)
+  assert.equal((await change(owner.token, first, first)).status, 422)
+  assert.equal((await change(owner.token, 'wrong-password')).status, 400)
+  assert.equal((await request(phone.token, 'auth/me')).status, 200)
+
+  const response = await change(owner.token, first)
+  assert.equal(response.status, 200)
+  const { data: { token } } = await response.json() as { data: { token: string } }
+  assert.ok(response.headers.get('set-cookie')?.startsWith(`token=${token};`))
+  assert.equal((await request(phone.token, 'auth/me')).status, 401)
+  assert.equal((await change(owner.token, password, 'another-password')).status, 401)
+  owner = { ...owner, token }
+  assert.equal((await request(token, 'admin/staff')).status, 200)
+
+  const original = process.env
+  process.env = { ...original, ADMIN_EMAIL: 'owner@test.com', ADMIN_PASSWORD: first }
+  t.after(() => { process.env = original })
+  initializeDb()
+  seedDatabase()
+  assert.equal((await signIn(first)).status, 401)
+  assert.equal((await signIn(password)).status, 200)
+  assert.deepEqual(app.db.prepare("SELECT admin_id, target_id, details FROM admin_audit WHERE action='owner_change_password'").all(),
+    [{ admin_id: owner.userId, target_id: owner.userId, details: null }])
+
+  for (let i = 0; i < 5; i++) assert.equal((await change(token, 'wrong-password', 'another-password')).status, 400)
+  assert.equal((await change(token, password, 'another-password')).status, 429)
+  app.db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(owner.userId)
 })
 
 it('replaces a staff password, ends existing sessions and audits the change without the password', async () => {
