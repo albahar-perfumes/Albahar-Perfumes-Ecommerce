@@ -111,7 +111,9 @@ describe('reviews and coupons', () => {
     assert.strictEqual((await review({ product_id: 2, rating: 6 })).status, 400)
     const response = await review({ product_id: 1, rating: 5, comment: 'Excellent!', approved: 1 })
     assert.strictEqual(response.status, 201)
-    const { data: { id } } = await response.json() as { data: { id: number } }
+    const { data } = await response.json() as { data: { id: number } }
+    const { id } = data
+    assert.deepStrictEqual(data, { id })
     assert.strictEqual((await review({ product_id: 1, rating: 3, comment: 'Duplicate' })).status, 409)
     const headers = (bearer: string) => ({ Authorization: `Bearer ${bearer}` })
     const mine = '/api/reviews/mine?product_id=1'
@@ -140,7 +142,12 @@ describe('reviews and coupons', () => {
     assert.strictEqual(await status(token), 'approved')
     assert.match(metadata(), /"ratingValue":5,"reviewCount":1/)
     assert.match(metadata(), /"price":"2000.000"/)
-    assert.deepStrictEqual((await status(token, '/api/reviews?product_id=1') as { id: number }[]).map(row => row.id), [id])
+    app.db.prepare("UPDATE reviews SET created_at='2026-01-01 10:00:00' WHERE id=?").run(id)
+    for (const path of ['/api/reviews', '/api/reviews?product_id=1']) {
+      assert.deepStrictEqual(await status(token, path), [{ id, product_id: 1, rating: 5, comment: 'Excellent!', created_at: '2026-01-01 10:00:00', name: { ar: 'Test C.', en: 'Test C.' } }])
+    }
+    const [staffRow] = await status(moderator.token, '/api/admin/reviews') as { user_name_ar: string; user_name_en: string }[]
+    assert.deepStrictEqual([staffRow.user_name_ar, staffRow.user_name_en], ['عميل', 'Test Customer'])
     assert.deepStrictEqual(await summary(), [1, 5])
     assert.strictEqual((await review({ product_id: 1, rating: 3 })).status, 409)
     assert.strictEqual((await app.fetch(`/api/admin/reviews/${id}`, { method: 'DELETE', headers: headers(moderator.token) })).status, 200)
