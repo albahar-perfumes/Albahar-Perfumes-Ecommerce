@@ -383,3 +383,94 @@ test('a separate phone poster follows its own crop and the current category slug
   await expect(hero.getByRole('link')).toHaveAttribute('href', '/products?category_slug=oud-oils')
   await expect(hero.getByRole('button')).toHaveCount(0)
 })
+
+test('a campaign link shows its own sections and search text, and an ended campaign leads back to the shop', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  const search = { title: { ar: 'عروض رمضان', en: 'Ramadan offers' }, description: { ar: 'عود وبخور', en: 'Oud and bakhoor' } }
+  let status = 200
+  // The server puts search tags in the first response. They must not outlive the page.
+  await page.route('**/p/ramadan-2027?lang=en', async route => {
+    const response = await route.fetch()
+    const html = (await response.text()).replace('<meta name="description"', '<meta data-served name="description"')
+      .replace('</head>', '<link data-served rel="canonical" href="https://shop.test/old" /></head>')
+    return route.fulfill({ response, body: html })
+  })
+  await page.route('**/api/pages/ramadan-2027', route => route.fulfill({ status, json: status === 200
+    ? { ok: true, data: { sections: originalSections().slice(1), search } } : { ok: false, error: 'No page' } }))
+  await page.goto('/p/ramadan-2027?lang=en')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1, name: 'Ramadan offers' })).toBeAttached()
+  await expect(page).toHaveTitle('Ramadan offers')
+  await main.getByRole('button', { name: 'Do you deliver within Kuwait?' }).click()
+  await expect(main.getByRole('region', { name: 'Do you deliver within Kuwait?' })).toBeVisible()
+  // The homepage catalogue stays on the homepage.
+  await expect(main.getByRole('heading', { name: 'The house collection' })).toHaveCount(0)
+  await page.getByRole('banner').getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page).toHaveTitle('عروض رمضان')
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'عود وبخور')
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/p\/ramadan-2027$/)
+
+  status = 404
+  await page.goto('/p/ramadan-2027?lang=en')
+  await expect(main.getByRole('heading', { name: 'الصفحة غير موجودة' })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'العودة للرئيسية' })).toHaveAttribute('href', '/')
+  await main.getByRole('link', { name: 'تصفح المنتجات' }).click()
+  await expect(page).toHaveURL(/\/products$/)
+  await expect(main.getByRole('heading', { name: 'الصفحة غير موجودة' })).toHaveCount(0)
+
+  // Coming back asks the server again. A failure needs its own title and a way to retry.
+  status = 429
+  await page.goBack()
+  await expect(page).toHaveTitle(/فشل تحميل البيانات/)
+  status = 200
+  await main.getByRole('button', { name: 'إعادة المحاولة' }).press('Enter')
+  await expect(page).toHaveTitle('عروض رمضان')
+})
+
+const homeSearch = { title: { ar: 'متجر العطور', en: 'English store' }, description: { ar: 'تسوق العطور', en: '' } }
+// Answers the first request as the server does once staff have set the search text. It is always in Arabic
+// here, as it is when only the browser knows the saved language.
+async function serveHomeSearch(page: Page, search = homeSearch) {
+  const snapshot = JSON.stringify({ sections: originalSections(), search })
+  await page.route(url => url.pathname === '/', async route => {
+    const response = await route.fetch()
+    const html = (await response.text()).replace(/<title>[^<]*/, `<title data-served>${search.title.ar}`)
+      .replace(/<meta name="description" content="[^"]*/, `<meta data-served name="description" content="${search.description.ar}`)
+      .replace('<div id="root"></div>', () => `<div id="root"><script id="published-home" type="application/json">${snapshot}</script></div>`)
+    return route.fulfill({ response, body: html })
+  })
+}
+
+test('homepage search text is current after a shopper leaves and returns', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  await serveHomeSearch(page)
+  let search = homeSearch
+  await page.route('**/api/homepage', route => route.fulfill({ json: { ok: true, data: originalSections(), search } }))
+  await page.goto('/')
+  await expect(page).toHaveTitle('متجر العطور')
+  await page.getByRole('banner').getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
+  await expect(page).toHaveTitle('English store')
+  for (const [title, leave] of [['Back', () => page.goBack()], ['Logo', () => page.locator('.shop-wordmark').first().click()]] as const) {
+    await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+    await expect(page).toHaveTitle(/Cart/)
+    // Staff can change the text while the shopper is on another page.
+    search = { ...homeSearch, title: { ...homeSearch.title, en: title } }
+    await leave()
+    await expect(page).toHaveTitle(title)
+    await expect(page.locator('meta[name=description]')).toHaveCount(0)
+  }
+})
+
+test('homepage search text follows the language, and a blank description leaves nothing behind', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  await serveHomeSearch(page)
+  await page.goto('/')
+  await expect(page).toHaveTitle('متجر العطور')
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'تسوق العطور')
+  await page.getByRole('banner').getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
+  await expect(page).toHaveTitle('English store')
+  await expect(page.locator('meta[name=description]')).toHaveCount(0)
+  await page.reload()
+  await expect(page).toHaveTitle('English store')
+  await expect(page.locator('meta[name=description]')).toHaveCount(0)
+})

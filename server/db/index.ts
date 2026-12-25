@@ -699,6 +699,14 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       CREATE INDEX products_by_document ON product_document_links(document_id)`)
     },
   },
+  {
+    name: '2026-12-25-campaign-pages',
+    run(db) {
+      db.exec(`ALTER TABLE pages ADD COLUMN kind TEXT NOT NULL DEFAULT 'campaign' CHECK (kind IN ('home', 'campaign', 'policy'));
+        ALTER TABLE pages ADD COLUMN search TEXT;
+        UPDATE pages SET kind='home' WHERE slug='home'`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

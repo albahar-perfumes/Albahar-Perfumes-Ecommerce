@@ -1,11 +1,14 @@
-import { Router, type ErrorRequestHandler } from 'express'
+import { Router, type ErrorRequestHandler, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { fillSections, houseHero, originalSections, pageTooLarge, questionLimit, rowLimit, sectionLimit, type HomeSection, type HomepageEditor, type HeroTarget, type HeroDestination } from '../lib/homepage.js'
+import {
+  fillSections, houseHero, originalSections, pageImage, pageTooLarge, questionLimit, rowLimit, sectionLimit,
+  type HeroDestination, type HeroTarget, type HomeHero, type HomeSection, type PageEditor, type PageSearch, type PageSummary,
+} from '../lib/homepage.js'
 import { reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
 import { catalog } from '../lib/pricing.js'
 import { requirePermission } from '../middleware/auth.js'
-import { signHomePreview, validHomePreview } from '../lib/token.js'
+import { signPagePreview, validPagePreview } from '../lib/token.js'
 import { mediaUrls, receiveMedia, serveMedia, validMedia } from '../lib/homepageMedia.js'
 
 const caption = z.object({ title: z.string().max(40), cta: z.string().max(24), alt: z.string().max(160) }).strict()
@@ -53,20 +56,29 @@ const sections = z.array(z.discriminatedUnion('type', [
   }).strict() }).strict(),
 ])).min(1).max(sectionLimit)
 const revision = z.number().int().nonnegative()
-const change = z.object({ revision, sections }).strict()
+const edit = z.object({ revision, sections }).strict()
 const command = z.object({ revision }).strict()
 const withoutSections = command.transform(({ revision }) => ({ revision, sections: null }))
+const search = z.object({ title: translated(60), description: z.object({ ar: z.string().max(160), en: z.string().max(160) }).strict() }).strict()
+const slugs = z.string().max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 const legacy = z.tuple([z.object({ type: z.literal('hero'), content: hero }).strict()])
 
 type Page = {
+  slug: string; kind: PageSummary['kind']; search: string | null
   revision: number
   draft: string | null; updated_by: number | null; updated_at: string | null
   published: string | null; published_by: number | null; published_at: string | null
   previous: string | null
 }
-function readPage() {
-  return getDb().prepare("SELECT * FROM pages WHERE slug = 'home'").get() as Page
+const editable = "SELECT * FROM pages WHERE kind IN ('home', 'campaign')"
+function readPage(slug: string) {
+  return getDb().prepare(`${editable} AND slug = ?`).get(slug) as Page | undefined
 }
+function readPages() {
+  return getDb().prepare(`${editable} ORDER BY kind = 'home' DESC, rowid DESC`).all() as Page[]
+}
+function readHome() { return readPage('home')! }
+function readSearch(page: Page) { return page.search ? JSON.parse(page.search) as PageSearch : null }
 function readSections(json: string | null): HomeSection[] | null {
   if (!json) return null
   try {
@@ -103,6 +115,8 @@ function complete(section: HomeSection) {
   return [h.ar, h.en].every(c => Object.values(c).every(s => /[^\s\p{Cf}]/u.test(s)))
 }
 function publishedSections(page: Page) {
+  // An unpublished campaign keeps its last version only for staff.
+  if (page.kind === 'campaign' && !page.published) return null
   for (const encoded of [page.published, page.previous]) {
     const list = readSections(encoded)
     if (list?.every(s => complete(s) && validMedia(s))) return list
@@ -110,13 +124,20 @@ function publishedSections(page: Page) {
   return null
 }
 function visible(list: HomeSection[]) { return list.filter(section => !section.hidden) }
-function published() { return visible(publishedSections(readPage()) ?? originalSections()) }
+// The homepage always has something to show. A campaign page needs a publication.
+function liveSections(page: Page) {
+  const list = publishedSections(page) ?? (page.kind === 'home' ? originalSections() : null)
+  return list && visible(list)
+}
 // Read products, prices and reviews on every request. A sale can end, and a
 // review can lose its approval, long after the page was published.
 function filled(list: HomeSection[]) {
   return fillSections(list, rowItems, list.some(s => s.type === 'reviews' && !s.hidden) ? reviewItems() : [])
 }
-function storefront() { return filled(published()) }
+function storefront(page: Page) {
+  const list = liveSections(page)
+  return list && filled(list)
+}
 
 function shoppingTarget(destination: HeroDestination): HeroTarget | null {
   if (destination.type === 'all') return { path: '/products' }
@@ -138,25 +159,47 @@ function text(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
+function attribute(value: string) { return text(value).replaceAll('"', '&quot;') }
+
+function embed(id: string, data: object) {
+  const json = JSON.stringify(data).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
+  return `<script id="${id}" type="application/json">${json}</script>`
+}
+function posters({ desk, mobile }: HomeHero) {
+  const phone = (mobile ?? desk).poster?.url ?? '/g1/portrait.webp'
+  const desktop = desk.poster?.url ?? '/g1/horizon.webp'
+  return { phone, desktop, preloads: `<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="${phone}">
+    <link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="${desktop}">` }
+}
+
+type Lang = 'ar' | 'en'
+// Replaces the store's title and description. A blank description is left out.
+// The client removes the data-served tags once it has added its own, so they never outlive a language or a page.
+function withSearch(html: string, { title, description }: PageSearch, lang: Lang) {
+  const words = attribute(description[lang].trim())
+  return html.replace(/<title>[^<]*/, () => `<title data-served>${attribute(title[lang])}`)
+    .replace(/<meta (property="og:title" content=")[^"]*/, (_, start: string) => `<meta data-served ${start}${attribute(title[lang])}`)
+    .replace(/<meta ((?:name="|property="og:)description" content=")[^"]*("[^>]*>)/g, (_, start: string, end: string) => words && `<meta data-served ${start}${words}${end}`)
+}
+
 // Resolve these on each home request. Prerendered HTML can outlive a publication.
-export function homepageWithPoster(html: string) {
-  const sections = storefront()
+export function homepageWithPoster(prerendered: string, lang: Lang = 'ar') {
+  const page = readHome()
+  const search = readSearch(page) ?? undefined
+  const html = search ? withSearch(prerendered, search, lang) : prerendered
+  const sections = storefront(page)!
   const current = sections[0]?.type === 'hero' ? sections[0].content : null
   const target = current ? shoppingTarget(current.destination) : undefined
-  const snapshot = JSON.stringify({ sections, target }).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
-  const script = `<script id="published-home" type="application/json">${snapshot}</script>`
+  const script = embed('published-home', { sections, target, search })
   if (!current) return html.replace('<div id="root"></div>', () => `<div id="root">${script}</div>`)
   // Uploaded paths have already passed the local WebP URL schema above.
   const { desk, shade } = current
   const mobile = current.mobile ?? desk
-  const phone = mobile.poster?.url ?? '/g1/portrait.webp'
-  const desktop = desk.poster?.url ?? '/g1/horizon.webp'
+  const { phone, desktop, preloads } = posters(current)
   const headings = (['ar', 'en'] as const).map(lang => {
     const edited = current[lang].title !== houseHero[lang].title
     return `<h1 class="home-headline" lang="${lang}"${edited || desk.poster ? ' data-edited="true"' : ''}${edited || mobile.poster ? ' data-phone-edited="true"' : ''}>${text(current[lang].title)}</h1>`
   }).join('')
-  const preloads = `<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="${phone}">
-    <link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="${desktop}">`
   return html.replace('<!--published-poster-->', preloads).replace('<div id="root"></div>', () => `<div id="root">
     <main class="home-page">
     <section class="home-hero home-opening" data-house="${!desk.poster}" data-phone-house="${!mobile.poster}"
@@ -178,6 +221,43 @@ export function homepageWithPoster(html: string) {
   </div>`)
 }
 
+function campaign(slug: string) {
+  const page = readPage(slug)
+  if (page?.kind !== 'campaign') return null
+  const sections = storefront(page), search = readSearch(page)
+  if (!sections || !search) return null
+  return { sections, search, target: sections[0]?.type === 'hero' ? shoppingTarget(sections[0].content.destination) : undefined }
+}
+
+/** Answers every link under /p with a campaign page, or with a real 404 that the client shows as "Page Not Found". */
+export function campaignPages(shell: () => string, site: string) {
+  // A pattern without parameters, because Express answers a malformed one such as /p/% with an error.
+  return Router().get(/.*/, (req, res) => {
+    // People type links with capitals or a final slash. The page still names one canonical address.
+    let slug = req.path.slice(1).replace(/\/$/, '')
+    try { slug = decodeURIComponent(slug) } catch { /* No page has a malformed link. */ }
+    slug = slug.toLowerCase()
+    const lang = req.query.lang === 'en' ? 'en' : 'ar'
+    const page = campaign(slug)
+    const html = shell().replace('<div id="root"></div>', () => `<div id="root">${embed('published-page', { slug, page })}</div>`)
+      .replace('<html lang="ar" dir="rtl">', `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
+    res.set('Cache-Control', 'no-store')
+    if (!page) return void res.status(404).send(html.replace('<title>', '<title data-served>').replace('<meta name="description"', '<meta data-served name="description"'))
+    const url = `${site}/p/${slug}`
+    const [first] = page.sections
+    const title = attribute(page.search.title[lang]), description = attribute(page.search.description[lang].trim())
+    const tags = [
+      `<title data-served>${title}</title>`, `<meta data-served property="og:title" content="${title}" />`,
+      ...description ? [`<meta data-served name="description" content="${description}" />`, `<meta data-served property="og:description" content="${description}" />`] : [],
+      '<meta data-served property="og:type" content="website" />', `<meta data-served property="og:url" content="${url}" />`,
+      `<meta data-served property="og:image" content="${site}${pageImage(page.sections)}" />`, `<link data-served rel="canonical" href="${url}" />`,
+      ...[['en', '?lang=en'], ['ar', '?lang=ar'], ['x-default', '']].map(([language, query]) => `<link data-served rel="alternate" hreflang="${language}" href="${url}${query}" />`),
+      ...first?.type === 'hero' ? [posters(first.content).preloads] : [],
+    ]
+    res.send(html.replace(/<title>[^<]*<\/title>|<meta name="description"[^>]*>/g, '').replace('</head>', () => `${tags.join('\n    ')}\n  </head>`))
+  })
+}
+
 function validDestination(d: HeroDestination) {
   if (d.type === 'product') return !!getDb().prepare('SELECT 1 FROM products WHERE id=?').get(d.id)
   if (d.type === 'category') return !!getDb().prepare('SELECT 1 FROM categories WHERE id=?').get(d.id)
@@ -188,48 +268,91 @@ function stamp(id: number | null, at: string | null) {
   const names = getDb().prepare('SELECT name_ar, name_en FROM users WHERE id=?').get(id) as { name_ar: string; name_en: string }
   return { ...names, id, at }
 }
-function editor(page: Page): HomepageEditor {
+function summary(page: Page, published = publishedSections(page)): PageSummary {
   return {
-    revision: page.revision, draft: readSections(page.draft), published: publishedSections(page),
+    slug: page.slug, kind: page.kind, live: page.kind === 'home' || !!published, revision: page.revision, search: readSearch(page),
     updated: stamp(page.updated_by, page.updated_at), publishedBy: stamp(page.published_by, page.published_at),
-    canRestore: !!readSections(page.previous),
   }
 }
+function editor(page: Page): PageEditor {
+  const published = publishedSections(page)
+  return { ...summary(page, published), draft: readSections(page.draft), published, canRestore: !!readSections(page.previous) }
+}
+function audit(staff: number, action: string, slug: string, revision: number) {
+  // target_id is a number, so the link goes in the details.
+  getDb().prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
+    VALUES (?, ?, 'page', (SELECT rowid FROM pages WHERE slug=?), ?)`).run(staff, action, slug, JSON.stringify({ slug, revision }))
+}
 
+const missing = { ok: false, error: 'Page not found' }
 export const homepage = Router()
-homepage.get('/homepage/media/:filename', serveMedia(published))
+homepage.get('/homepage/media/:filename', serveMedia(() => readPages().flatMap(page => liveSections(page) ?? [])))
 homepage.get('/homepage', (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront() })
+  const page = readHome()
+  // The search text sits beside the sections, because a tab opened before this change expects only sections in data.
+  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront(page), search: readSearch(page) ?? undefined })
+})
+homepage.get('/pages/:slug', (req, res) => {
+  const data = campaign(req.params.slug.toLowerCase())
+  res.set('Cache-Control', 'no-store')
+  if (!data) return void res.status(404).json(missing)
+  res.json({ ok: true, data })
 })
 
 export const adminHomepage = Router()
-const tooLarge = { ok: false, error: 'Shorten the homepage or remove sections before saving.' }
+const tooLarge = { ok: false, error: 'Shorten the page or remove sections before saving.' }
 export const homepageBodyError: ErrorRequestHandler = (error, _req, res, next) => {
   if (error?.type !== 'entity.too.large') return next(error)
   res.status(413).json(tooLarge)
 }
 const manage = requirePermission('manage_pages_and_content')
-adminHomepage.post('/homepage/upload', manage, receiveMedia(() => {
-  const page = readPage()
-  return [page.draft, page.published, page.previous].flatMap(s => mediaUrls(readSections(s) ?? []))
-}))
-adminHomepage.get('/homepage', manage, (_req, res) => {
-  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: editor(readPage()) })
+// All pages share one media store, so keep the files that any page still uses.
+adminHomepage.post('/homepage/upload', manage, receiveMedia(() =>
+  readPages().flatMap(page => [page.draft, page.published, page.previous]).flatMap(s => mediaUrls(readSections(s) ?? []))))
+
+adminHomepage.get('/pages', manage, (_req, res) => {
+  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: readPages().map(page => summary(page)) })
 })
-adminHomepage.post('/homepage/preview', manage, (req, res) => {
+adminHomepage.post('/pages', manage, (req, res) => {
+  const parsed = z.object({ slug: slugs, search }).strict().safeParse(req.body)
+  if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid page' })
+  const { slug } = parsed.data
+  const created = getDb().transaction(() => {
+    const { changes } = getDb().prepare("INSERT INTO pages (slug, kind, search) VALUES (?, 'campaign', ?) ON CONFLICT DO NOTHING")
+      .run(slug, JSON.stringify(parsed.data.search))
+    if (!changes) return null
+    audit(req.user!.id, 'create_page', slug, 0)
+    return editor(readPage(slug)!)
+  }).immediate()
+  if (!created) return void res.status(409).json({ ok: false, error: 'Another page uses this link' })
+  res.status(201).set('Cache-Control', 'private, no-store').json({ ok: true, data: created })
+})
+
+// The homepage editor uses /homepage. The same handlers serve every page at /pages/:slug.
+const at = (path = '') => [`/homepage${path}`, `/pages/:slug${path}`]
+function requested({ params }: Request) { return readPage(typeof params.slug === 'string' ? params.slug : 'home') }
+
+adminHomepage.get(at(), manage, (req, res) => {
+  const page = requested(req)
+  if (!page) return void res.status(404).json(missing)
+  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: editor(page) })
+})
+adminHomepage.post(at('/preview'), manage, (req, res) => {
   const parsed = command.safeParse(req.body)
-  const page = readPage()
+  const page = requested(req)
+  if (!page) return void res.status(404).json(missing)
   res.set('Cache-Control', 'private, no-store')
   if (!parsed.success || parsed.data.revision !== page.revision || !readSections(page.draft)) {
     return void res.status(409).json({ ok: false, error: 'Save this draft before previewing it' })
   }
-  res.json({ ok: true, data: { token: signHomePreview(page.revision) } })
+  res.json({ ok: true, data: { token: signPagePreview(page.slug, page.revision) } })
 })
-adminHomepage.post('/homepage/preview/read', manage, (req, res) => {
-  const page = readPage()
+adminHomepage.post(at('/preview/read'), manage, (req, res) => {
+  const page = requested(req)
+  if (!page) return void res.status(404).json(missing)
   const draft = readSections(page.draft)
   res.set('Cache-Control', 'private, no-store')
-  if (!draft || typeof req.body?.token !== 'string' || req.body.token.length > 128 || !validHomePreview(req.body.token, page.revision)) {
+  if (!draft || typeof req.body?.token !== 'string' || req.body.token.length > 128 || !validPagePreview(req.body.token, page.slug, page.revision)) {
     return void res.status(410).json({ ok: false, error: 'Preview expired' })
   }
   res.json({ ok: true, data: filled(draft) })
@@ -242,40 +365,73 @@ adminHomepage.post('/homepage/items', manage, (req, res) => {
   } })
 })
 
+/** Runs one change to a page, unless someone else changed that page first. */
+function change(req: Request, res: Response, revision: number, run: (page: Page, staff: number) => 'invalid' | 'changed' | void) {
+  const data = getDb().transaction(() => {
+    const page = requested(req)
+    if (!page) return 'missing'
+    if (page.revision !== revision) return 'changed'
+    return run(page, req.user!.id) ?? editor(readPage(page.slug)!)
+  }).immediate()
+  if (data === 'missing') return void res.status(404).json(missing)
+  if (data === 'changed') return void res.status(409).json({ ok: false, error: 'Page has changed' })
+  if (data === 'invalid') return void res.status(422).json({ ok: false, error: 'Invalid section' })
+  res.set('Cache-Control', 'private, no-store').json({ ok: true, data })
+}
+
 for (const action of ['draft', 'publish', 'discard', 'restore']) {
-  adminHomepage.post(`/homepage/${action}`, manage, (req, res) => {
-    const parsed = action === 'restore' || action === 'discard' ? withoutSections.safeParse(req.body) : change.safeParse(req.body)
+  adminHomepage.post(at(`/${action}`), manage, (req, res) => {
+    const parsed = action === 'restore' || action === 'discard' ? withoutSections.safeParse(req.body) : edit.safeParse(req.body)
     if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid section' })
     if (parsed.data.sections && pageTooLarge(parsed.data.sections)) return void res.status(413).json(tooLarge)
-    const db = getDb()
-    const data = db.transaction(() => {
-      const page = readPage()
-      if (page.revision !== parsed.data.revision) return null
-      const staff = req.user!.id
+    change(req, res, parsed.data.revision, (page, staff) => {
+      const db = getDb()
+      const { slug } = page
       const now = new Date().toISOString()
       if (action === 'discard') {
-        db.prepare(`UPDATE pages SET draft=NULL, updated_by=NULL, updated_at=NULL, revision=revision+1 WHERE slug='home'`).run()
-        return editor(readPage())
+        db.prepare('UPDATE pages SET draft=NULL, updated_by=NULL, updated_at=NULL, revision=revision+1 WHERE slug=?').run(slug)
+        return
       }
       const next = parsed.data.sections ?? readSections(page.previous)
-      if (!next) return null
+      if (!next) return 'changed'
       if (!visible(next).length || !next.every(s => validMedia(s) && complete(s) &&
         (action === 'restore' || !('destination' in s.content) || validDestination(s.content.destination)))) return 'invalid'
+      // Only the homepage can show video.
+      if (page.kind === 'campaign' && next.some(s => s.type === 'hero' && s.content.kind === 'video')) return 'invalid'
       const content = JSON.stringify(next)
       if (action !== 'publish') {
-        db.prepare(`UPDATE pages SET draft=?, updated_by=?, updated_at=?, revision=revision+1 WHERE slug='home'`)
-          .run(content, staff, now)
-      } else {
-        const previous = publishedSections(page) ?? originalSections()
-        db.prepare(`UPDATE pages SET published=?, published_by=?, published_at=?, previous=?, revision=revision+1,
-          draft=NULL, updated_by=NULL, updated_at=NULL WHERE slug='home'`).run(content, staff, now, JSON.stringify(previous))
-        db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
-          VALUES (?, 'publish_homepage', 'page', 1, ?)`).run(staff, JSON.stringify({ revision: page.revision + 1 }))
+        db.prepare('UPDATE pages SET draft=?, updated_by=?, updated_at=?, revision=revision+1 WHERE slug=?').run(content, staff, now, slug)
+        return
       }
-      return editor(readPage())
-    }).immediate()
-    if (data === 'invalid') return void res.status(422).json({ ok: false, error: 'Invalid section' })
-    if (!data) return void res.status(409).json({ ok: false, error: 'Homepage has changed' })
-    res.set('Cache-Control', 'private, no-store').json({ ok: true, data })
+      const replaced = publishedSections(page) ?? (page.kind === 'home' ? originalSections() : null)
+      db.prepare(`UPDATE pages SET published=?, published_by=?, published_at=?, previous=?, revision=revision+1,
+        draft=NULL, updated_by=NULL, updated_at=NULL WHERE slug=?`).run(content, staff, now, replaced ? JSON.stringify(replaced) : page.previous, slug)
+      audit(staff, page.kind === 'home' ? 'publish_homepage' : 'publish_page', slug, page.revision + 1)
+    })
   })
 }
+
+// Search text has no draft. Saving it updates a published page at once.
+adminHomepage.post(at('/search'), manage, (req, res) => {
+  const parsed = z.object({ revision, search }).strict().safeParse(req.body)
+  if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid search title or description' })
+  change(req, res, parsed.data.revision, ({ slug, revision }, staff) => {
+    getDb().prepare('UPDATE pages SET search=?, revision=revision+1 WHERE slug=?').run(JSON.stringify(parsed.data.search), slug)
+    audit(staff, 'update_page_search', slug, revision + 1)
+  })
+})
+
+// Only campaign pages can be unpublished, so /homepage has no such address.
+adminHomepage.post('/pages/:slug/unpublish', manage, (req, res) => {
+  const parsed = command.safeParse(req.body)
+  if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid page' })
+  change(req, res, parsed.data.revision, (page, staff) => {
+    const { slug, kind, published, draft, revision } = page
+    if (kind !== 'campaign' || !published) return 'invalid'
+    // Keep the sections as the draft, so staff can publish the page again. An unfinished draft stays as it is.
+    getDb().prepare(`UPDATE pages SET published=NULL, published_by=NULL, published_at=NULL, previous=published, draft=coalesce(draft, published),
+      updated_by=coalesce(updated_by, ?), updated_at=coalesce(updated_at, ?), revision=revision+1 WHERE slug=?`)
+      .run(draft ? null : staff, draft ? null : new Date().toISOString(), slug)
+    audit(staff, 'unpublish_page', slug, revision + 1)
+  })
+})
