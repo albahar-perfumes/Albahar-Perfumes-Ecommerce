@@ -170,7 +170,10 @@ test('staff see neither "Offline" nor "Back online" when they log in after recon
   await form.getByLabel('Email').fill('sam@test.com')
   await form.getByLabel('Password', { exact: true }).fill('password123')
   const login = form.getByRole('button', { name: 'Login', exact: true })
+  // The message can appear before this login fails. The next login needs its own answer.
+  const failed = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === '/api/auth/login')
   await login.click()
+  await failed
   await expect(page.getByRole('status').filter({ hasText: 'No internet connection' })).toBeVisible()
   // A message can disappear again before an assertion looks for it.
   const messages = page.evaluate(() => new Promise<string[]>(resolve => {
