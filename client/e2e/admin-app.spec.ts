@@ -49,7 +49,8 @@ test('a screen that fails to load never discards edits made on another screen', 
   await page.goto('/admin/settings?lang=en')
   const fee = page.getByLabel('Fallback delivery fee (KD)')
   await expect(fee).toHaveValue('3')
-  const opened = await page.evaluate(() => performance.timeOrigin)
+  // A reload would drop this. performance.timeOrigin can change without one in WebKit when the computer corrects its clock.
+  await page.evaluate(() => { document.documentElement.dataset.opened = 'true' })
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/reviews$/)
   await page.getByRole('link', { name: 'Store settings', exact: true }).click()
@@ -60,7 +61,7 @@ test('a screen that fails to load never discards edits made on another screen', 
   await expect(fee).toHaveValue('42')
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Could not load this page' })).toBeVisible()
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(opened)
+  await expect(page.locator('html[data-opened]')).toBeAttached()
 })
 
 test('Refresh recovers a screen that failed to load', async ({ page }) => {
