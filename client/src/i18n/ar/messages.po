@@ -6815,28 +6815,28 @@ msgstr "تعذّر تأكيد حالة التوصيل مع أرمادا. لم ي
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Cash on delivery is blocked for this customer's number. Choose online payment."
-msgstr "الدفع عند الاستلام موقوف لرقم هذا العميل. اختر الدفع الإلكتروني."
+msgid "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
+msgstr "الدفع عند الاستلام موقوف لهذا الرقم بعد رفض الاستلام مرتين. اختر الدفع الإلكتروني."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "The total is outside the limit for cash on delivery. Choose online payment."
-msgstr "المجموع خارج حد الدفع عند الاستلام. اختر الدفع الإلكتروني."
+msgid "Cash on delivery is unavailable for this order total. Choose online payment."
+msgstr "الدفع عند الاستلام غير متاح لهذا المبلغ. اختر الدفع الإلكتروني."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Cash on delivery needs a valid phone number on the customer account."
-msgstr "يحتاج الدفع عند الاستلام إلى رقم هاتف صحيح في حساب العميل."
+msgid "The customer's account has no valid phone number. Choose online payment."
+msgstr "لا يوجد رقم هاتف صحيح في حساب العميل. اختر الدفع الإلكتروني."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "This address is no longer saved. Choose another address."
-msgstr "لم يعد هذا العنوان محفوظًا. اختر عنوانًا آخر."
+msgid "This address is no longer saved. Check the delivery address and try again."
+msgstr "لم يعد هذا العنوان محفوظًا. راجع عنوان التوصيل وحاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Load the saved addresses before you create the order."
-msgstr "حمّل العناوين المحفوظة قبل إنشاء الطلب."
+msgid "Wait for the saved addresses to load. If they fail to load, select Retry."
+msgstr "انتظر حتى تظهر العناوين المحفوظة. إذا تعذّر تحميلها، اختر «إعادة المحاولة»."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -6845,5 +6845,5 @@ msgstr "تعذّر تحميل العناوين المحفوظة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "This customer has no saved address."
-msgstr "لا يوجد عنوان محفوظ لهذا العميل."
+msgid "This customer has no saved addresses. Only online payment is available."
+msgstr "لا توجد عناوين محفوظة لهذا العميل. يمكنك إنشاء الطلب بالدفع الإلكتروني فقط."

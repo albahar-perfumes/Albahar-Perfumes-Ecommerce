@@ -6815,28 +6815,28 @@ msgstr "Could not confirm the delivery status with Armada. Nothing changed on th
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Cash on delivery is blocked for this customer's number. Choose online payment."
-msgstr "Cash on delivery is blocked for this customer's number. Choose online payment."
+msgid "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
+msgstr "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "The total is outside the limit for cash on delivery. Choose online payment."
-msgstr "The total is outside the limit for cash on delivery. Choose online payment."
+msgid "Cash on delivery is unavailable for this order total. Choose online payment."
+msgstr "Cash on delivery is unavailable for this order total. Choose online payment."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Cash on delivery needs a valid phone number on the customer account."
-msgstr "Cash on delivery needs a valid phone number on the customer account."
+msgid "The customer's account has no valid phone number. Choose online payment."
+msgstr "The customer's account has no valid phone number. Choose online payment."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "This address is no longer saved. Choose another address."
-msgstr "This address is no longer saved. Choose another address."
+msgid "This address is no longer saved. Check the delivery address and try again."
+msgstr "This address is no longer saved. Check the delivery address and try again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Load the saved addresses before you create the order."
-msgstr "Load the saved addresses before you create the order."
+msgid "Wait for the saved addresses to load. If they fail to load, select Retry."
+msgstr "Wait for the saved addresses to load. If they fail to load, select Retry."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -6845,5 +6845,5 @@ msgstr "Could not load the saved addresses."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "This customer has no saved address."
-msgstr "This customer has no saved address."
+msgid "This customer has no saved addresses. Only online payment is available."
+msgstr "This customer has no saved addresses. Only online payment is available."

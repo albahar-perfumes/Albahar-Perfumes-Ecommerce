@@ -169,10 +169,10 @@ export function AdminOrders() {
   function draftRefusal(code: string) {
     switch (code) {
       case 'CASH_ADDRESS': return i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
-      case 'CASH_BLOCKED': return i18n.t("Cash on delivery is blocked for this customer's number. Choose online payment.")
-      case 'CASH_LIMIT': return i18n.t('The total is outside the limit for cash on delivery. Choose online payment.')
-      case 'CASH_PHONE': return i18n.t('Cash on delivery needs a valid phone number on the customer account.')
-      case 'INVALID_ADDRESS': return i18n.t('This address is no longer saved. Choose another address.')
+      case 'CASH_BLOCKED': return i18n.t('Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment.')
+      case 'CASH_LIMIT': return i18n.t('Cash on delivery is unavailable for this order total. Choose online payment.')
+      case 'CASH_PHONE': return i18n.t("The customer's account has no valid phone number. Choose online payment.")
+      case 'INVALID_ADDRESS': return i18n.t('This address is no longer saved. Check the delivery address and try again.')
       default: return null
     }
   }
@@ -192,7 +192,7 @@ export function AdminOrders() {
   function handleDraftSubmit() {
     if (draftInFlight.current) return
     if (!draftUser) { setDraftError(i18n.t('Select a customer')); return }
-    if (!addresses) { setDraftError(i18n.t('Load the saved addresses before you create the order.')); return }
+    if (!addresses) { setDraftError(i18n.t('Wait for the saved addresses to load. If they fail to load, select Retry.')); return }
     const items = draftItems.map((i) => ({
       product_id: Number(i.product_id),
       variant_id: i.variant_id ? Number(i.variant_id) : undefined,
@@ -412,7 +412,7 @@ export function AdminOrders() {
               {i18n.t('Could not load the saved addresses.')}
               <Button variant="ghost" className="min-h-11 underline" onClick={() => loadAddresses(Number(draftUser))}>{i18n.t('Retry')}</Button>
             </div> : !addresses ? <p role="status" className="text-sm py-3">{i18n.t('Loading...')}</p>
-            : !addresses.length ? <p className="text-sm py-3">{i18n.t('This customer has no saved address.')}</p>
+            : !addresses.length ? <p className="text-sm py-3">{i18n.t('This customer has no saved addresses. Only online payment is available.')}</p>
             : addresses.map(address => <label key={address.id} className="flex items-center min-h-11 py-1 gap-2">
               <input type="radio" name="draftAddress" checked={draftAddress === address.id} onChange={() => setDraftAddress(address.id)} />
               <span className="min-w-0 text-sm">
