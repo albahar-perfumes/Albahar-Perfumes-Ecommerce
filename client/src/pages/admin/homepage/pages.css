@@ -43,6 +43,8 @@
 .cp-notice { position: sticky; bottom: 16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; width: fit-content; max-width: 100%; margin-top: 24px; padding: 10px 16px; background: var(--he-deep); color: var(--he-pale); font-weight: 600; }
 .cp-notice[data-failed=true] { border: 1px solid #982820; background: #fbe9e4; }
 .cp-notice:empty { display: contents; }
+.cp-notice .he-text { color: inherit; }
+.cp-main [aria-disabled=true] { cursor: default; opacity: .48; }
 @media (hover: hover) { .cp-list .he-row:hover { background: var(--he-sand); } }
 @media (max-width: 810px) {
   .cp-main { padding-top: 18px; }

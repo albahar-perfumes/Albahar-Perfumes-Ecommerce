@@ -13,13 +13,24 @@ import './homepage/editor.css'
 import './homepage/sections.css'
 import './homepage/pages.css'
 
-type Notice = { text: string; failed?: boolean; stale?: boolean }
+/** A message about the page that was open when its action started. */
+type Notice = { view: string; about?: string; text: string; failed?: boolean; stale?: boolean }
+/** Unsaved search text, the saved text it started from, and any text sent to the server without a clear answer. */
+type Draft = { search: PageSearch; base: PageSearch; sent?: PageSearch }
 const emptySearch: PageSearch = { title: { ar: '', en: '' }, description: { ar: '', en: '' } }
 const slugFormat = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const same = (a: PageSearch, b: PageSearch) => JSON.stringify(a) === JSON.stringify(b)
 const blankTitle = ({ title }: PageSearch) => isBlank(title.ar) ? 'title-ar' : isBlank(title.en) ? 'title-en' : undefined
 const publicPath = ({ slug, kind }: Pick<PageSummary, 'slug' | 'kind'>) => kind === 'home' ? '/' : `/p/${slug}`
-const without = (drafts: Record<string, PageSearch>, slug: string) => Object.fromEntries(Object.entries(drafts).filter(([key]) => key !== slug))
+const savedSearch = (page: PageSummary) => page.search ?? emptySearch
+/** Compares unsaved text with what the server has now. */
+function draftState(page: PageSummary, draft?: Draft) {
+  const saved = savedSearch(page)
+  if (!draft || (!draft.sent && same(draft.search, draft.base))) return { search: saved, dirty: false, conflict: false }
+  const { search, base, sent } = draft
+  const dirty = !same(search, saved)
+  return { search, dirty, conflict: dirty && !same(saved, base) && !(sent && same(saved, sent)) }
+}
 function focusField(name: string) { document.getElementsByName(name)[0]?.focus() }
 
 /** The page list with one change at a time. Every change returns the saved page. */
@@ -27,7 +38,8 @@ function usePages() {
   const { i18n } = useLingui()
   const { data, loading, error, reload } = useAdminFetch(getPages)
   const [saved, setSaved] = useState<PageSummary[]>()
-  const [busy, setBusy] = useState(false)
+  // Holds the view that started the running change.
+  const [busy, setBusy] = useState<string>()
   const [notice, say] = useState<Notice>()
 
   // A lost response does not mean the change failed, so show what the server has.
@@ -35,11 +47,11 @@ function usePages() {
     try { setSaved(await getPages()); return true }
     catch { return false }
   }
-  function warnStale() { say({ failed: true, stale: true, text: i18n.t('This list may be out of date. Reload it before editing.') }) }
+  function warnStale(view: string) { say({ view, failed: true, stale: true, text: i18n.t('This list may be out of date. Reload it before editing.') }) }
 
-  async function run(write: () => Promise<PageSummary>, done: string, invalid: string) {
-    if (busy) return
-    setBusy(true); say(undefined)
+  async function run({ view, about }: Pick<Notice, 'view' | 'about'>, write: () => Promise<PageSummary>, invalid: string, done?: string) {
+    if (busy !== undefined) return
+    setBusy(view); say(undefined)
     try {
       const page = await write()
       setSaved(current => {
@@ -47,23 +59,23 @@ function usePages() {
         // The server lists the homepage first, then the newest pages.
         return list.some(p => p.slug === page.slug) ? list.map(p => p.slug === page.slug ? page : p) : [...list.slice(0, 1), page, ...list.slice(1)]
       })
-      say({ text: done })
+      if (done) say({ view, about, text: done })
       return page
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 0
-      if (status === 401 || status === 403) say({ failed: true, text: i18n.t('You do not have access to this page. Ask the owner for permission.') })
-      else if (!await readBack()) warnStale()
-      else say({ failed: true, text: status === 422 ? invalid
+      if (status === 401 || status === 403) say({ view, about, failed: true, text: i18n.t('You do not have access to this page. Ask the owner for permission.') })
+      else if (!await readBack()) warnStale(view)
+      else say({ view, about, failed: true, text: status === 422 ? invalid
         : status === 409 ? i18n.t('The page list has changed. Review it before trying again.')
         : i18n.t('Could not confirm the change. Check the list before trying again.') })
-    } finally { setBusy(false) }
+    } finally { setBusy(undefined) }
   }
-  async function refresh() {
-    if (busy) return
-    setBusy(true)
-    if (await readBack()) say({ text: i18n.t('The list is up to date.') })
-    else warnStale()
-    setBusy(false)
+  async function refresh(view: string) {
+    if (busy !== undefined) return
+    setBusy(view)
+    if (await readBack()) say({ view, text: i18n.t('The list is up to date.') })
+    else warnStale(view)
+    setBusy(undefined)
   }
   return { pages: saved ?? data, loading, error, reload, busy, notice, say, run, refresh }
 }
@@ -75,7 +87,7 @@ export default function AdminPages() {
   const [params] = useSearchParams()
   const { pages, loading, error, reload, busy, notice, say, run, refresh } = usePages()
   // Keep unsaved text when staff look at another page.
-  const [drafts, setDrafts] = useState<Record<string, PageSearch>>({})
+  const [drafts, setDrafts] = useState(new Map<string, Draft>())
   const [created, setCreated] = useState({ slug: '', search: emptySearch })
   const heading = useRef<HTMLHeadingElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -86,7 +98,7 @@ export default function AdminPages() {
   const open = creating || !!selected
   const shown = selected ?? pages?.[0]
   const name = (page: PageSummary) => page.kind === 'home' ? i18n.t('Homepage') : page.search?.title[locale]
-  const dirty = Object.keys(drafts).length > 0 || !!created.slug || !same(created.search, emptySearch)
+  const dirty = !!pages?.some(page => draftState(page, drafts.get(page.slug)).dirty) || !!created.slug || !same(created.search, emptySearch)
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname)
 
   useEffect(() => {
@@ -99,6 +111,12 @@ export default function AdminPages() {
 
   const view = creating ? 'create' : selected ? `page-${selected.slug}` : ''
   const last = useRef<string>(undefined)
+  // An answer can arrive after staff open another page or leave this screen.
+  const current = useRef<string>(undefined)
+  useEffect(() => {
+    current.current = view
+    return () => { current.current = undefined }
+  }, [view])
   const loaded = !!pages
   useEffect(() => {
     if (!loaded) return
@@ -110,15 +128,39 @@ export default function AdminPages() {
     // The list stays in place on wider screens, so keep focus on the chosen row.
     else if (before === 'create' || window.matchMedia('(max-width: 810px)').matches) heading.current?.focus()
   }, [loaded, view, creating])
-  // A message belongs to the page it was about.
+  // A message goes away with its page. One that arrives later names the page it is about.
   const [noticeView, setNoticeView] = useState(view)
   if (noticeView !== view) {
     setNoticeView(view)
-    if (noticeView !== 'create' || notice?.failed) say(undefined)
+    if (notice && !notice.stale && notice.view !== view) say(undefined)
   }
 
-  function edit(page: PageSummary, search: PageSearch) {
-    setDrafts(current => same(search, page.search ?? emptySearch) ? without(current, page.slug) : { ...current, [page.slug]: search })
+  function change(slug: string, next: (draft?: Draft) => Draft | undefined) {
+    setDrafts(drafts => {
+      const copy = new Map(drafts), draft = next(drafts.get(slug))
+      if (draft) copy.set(slug, draft)
+      else copy.delete(slug)
+      return copy
+    })
+  }
+  async function saveSearch(page: PageSummary) {
+    const { search, dirty, conflict } = draftState(page, drafts.get(page.slug))
+    if (conflict) return
+    if (!dirty) return say({ view, text: i18n.t('No unsaved changes') })
+    change(page.slug, draft => draft && { ...draft, sent: search })
+    const saved = await run({ view, about: name(page) }, () => savePageSearch(page, search), i18n.t('Check the search title in both languages and any descriptions you entered.'), i18n.t('Search text saved.'))
+    // Keep anything typed while the save was running, even a return to the earlier text.
+    if (saved) change(page.slug, draft => draft && { search: draft.search, base: search })
+  }
+  async function create() {
+    const { slug, search } = created
+    const page = await run({ view: 'create' }, () => createPage(slug, search), i18n.t('Check the page link and both search titles.'))
+    // The fields were disabled, so the one in use lost its focus.
+    if (!page) return void requestAnimationFrame(() => { if (document.activeElement === document.body) focusField('slug') })
+    setCreated({ slug: '', search: emptySearch })
+    const here = current.current === 'create'
+    say({ view: `page-${slug}`, about: here ? undefined : search.title[locale], text: i18n.t('Page created. Select Edit sections to add content before publishing.') })
+    if (here) void navigate(`?page=${slug}`, { replace: true })
   }
 
   return <div className="he-page">
@@ -142,33 +184,23 @@ export default function AdminPages() {
             </Link>)}</nav>
             <section className="cp-record" aria-labelledby="cp-title">
               <Link className="he-text cp-back" to="/admin/pages"><Icon name="back" />{i18n.t('All pages')}</Link>
-              {creating ? <CreateForm heading={heading} value={created} change={setCreated} pages={pages} busy={busy} cancel={() => {
-                setCreated({ slug: '', search: emptySearch }); void navigate('/admin/pages')
-              }} submit={async () => {
-                const page = await run(() => createPage(created.slug, created.search), i18n.t('Page created. Select Edit sections to add content before publishing.'), i18n.t('Check the page link and both search titles.'))
-                if (!page) return
-                setCreated({ slug: '', search: emptySearch })
-                void navigate(`?page=${page.slug}`, { replace: true })
-              }} /> : <PageRecord key={shown.slug} heading={heading} page={shown} title={name(shown)} busy={busy} say={say}
-                search={drafts[shown.slug] ?? shown.search ?? emptySearch} dirty={shown.slug in drafts} edit={search => edit(shown, search)}
-                publish={() => run(async () => {
-                  const { revision, draft } = await getPageEditor(shown.slug)
-                  if (revision !== shown.revision || !draft) throw new HttpError(409, 'Page has changed')
-                  return updatePage('publish', revision, draft, shown.slug)
-                }, i18n.t('Page published in both languages.'), i18n.t('Could not publish this page. Select Edit sections and check each section.'))}
-                unpublish={() => run(() => unpublishPage(shown), i18n.t('Page unpublished. The link now shows "Page Not Found".'), i18n.t('This page is already unpublished.'))}
-                save={async () => {
-                  const search = drafts[shown.slug]
-                  if (!search) return say({ text: i18n.t('No unsaved changes') })
-                  // Keep anything typed while the save was running.
-                  if (await run(() => savePageSearch(shown, search), i18n.t('Search text saved.'), i18n.t('Check the search title in both languages and any descriptions you entered.'))) {
-                    setDrafts(current => current[shown.slug] === search ? without(current, shown.slug) : current)
-                  }
-                }} />}
-              <div className="cp-notice" data-failed={notice?.failed} role={notice?.failed ? 'alert' : 'status'}>{notice?.text}
-                {notice?.stale && <button type="button" className="he-text" aria-disabled={busy || undefined} onClick={refresh}>{i18n.t('Retry')}</button>}
-              </div>
+              {creating ? <CreateForm heading={heading} value={created} change={setCreated} pages={pages} busy={busy !== undefined} sending={busy === 'create'}
+                submit={create} cancel={() => { setCreated({ slug: '', search: emptySearch }); void navigate('/admin/pages') }} />
+                : <PageRecord key={shown.slug} heading={heading} page={shown} title={name(shown)} busy={busy !== undefined}
+                  {...draftState(shown, drafts.get(shown.slug))} say={next => say({ ...next, view })}
+                  edit={search => change(shown.slug, draft => ({ ...draft, search, base: draft && draftState(shown, draft).dirty ? draft.base : savedSearch(shown) }))}
+                  save={() => saveSearch(shown)} reset={() => change(shown.slug, () => undefined)}
+                  publish={() => run({ view, about: name(shown) }, async () => {
+                    const { revision, draft } = await getPageEditor(shown.slug)
+                    if (revision !== shown.revision || !draft) throw new HttpError(409, 'Page has changed')
+                    return updatePage('publish', revision, draft, shown.slug)
+                  }, i18n.t('Could not publish this page. Select Edit sections and check each section.'), i18n.t('Page published in both languages.'))}
+                  unpublish={() => run({ view, about: name(shown) }, () => unpublishPage(shown), i18n.t('This page is already unpublished.'), i18n.t('Page unpublished. The link now shows "Page Not Found".'))} />}
             </section>
+          </div>
+          <div className="cp-notice" data-failed={notice?.failed} role={notice?.failed ? 'alert' : 'status'}>
+            {notice && <span>{notice.about && notice.view !== view && <><bdi>{notice.about}</bdi>: </>}{notice.text}</span>}
+            {notice?.stale && <button type="button" className="he-text" aria-disabled={busy !== undefined || undefined} onClick={() => refresh(view)}>{i18n.t('Retry')}</button>}
           </div>
         </div>}
       <dialog ref={dialog} aria-labelledby="cp-leave" aria-describedby="cp-lost" onClose={() => { if (blocker.state === 'blocked') blocker.reset() }}>
@@ -187,9 +219,9 @@ function PageState({ live }: Pick<PageSummary, 'live'>) {
   return <span className="cp-state" data-live={live}>{live ? i18n.t({ id: 'page.published', message: 'Published' }) : i18n.t({ id: 'page.unpublished', message: 'Not published' })}</span>
 }
 
-function CreateForm({ heading, value: { slug, search }, change, pages, busy, submit, cancel }: {
+function CreateForm({ heading, value: { slug, search }, change, pages, busy, sending, submit, cancel }: {
   heading: React.Ref<HTMLHeadingElement>; value: { slug: string; search: PageSearch }; change: (value: { slug: string; search: PageSearch }) => void
-  pages: PageSummary[]; busy: boolean; submit: () => void; cancel: () => void
+  pages: PageSummary[]; busy: boolean; sending: boolean; submit: () => void; cancel: () => void
 }) {
   const { i18n } = useLingui()
   const [checked, setChecked] = useState(false)
@@ -206,6 +238,7 @@ function CreateForm({ heading, value: { slug, search }, change, pages, busy, sub
   }}>
     <h2 id="cp-title" className="cp-title" ref={heading} tabIndex={-1}>{i18n.t('Create campaign page')}</h2>
     <p className="cp-hint">{i18n.t('The page stays hidden from shoppers until you publish it.')}</p>
+    <fieldset disabled={sending}>
     <label className="he-copy" htmlFor="slug">{i18n.t('Page link')}</label>
     <div className="cp-address" dir="ltr"><span>{window.location.host}/p/</span>
       <input id="slug" name="slug" value={slug} maxLength={60} autoComplete="off" autoCapitalize="none" spellCheck={false} required
@@ -218,17 +251,18 @@ function CreateForm({ heading, value: { slug, search }, change, pages, busy, sub
     <InvalidField.Provider value={checked ? missing : undefined}>
       <Pair name="title" label={i18n.t('Search title')} limit={60} counter value={search.title} change={title => change({ slug, search: { ...search, title } })} />
     </InvalidField.Provider>
+    </fieldset>
     {checked && missing && !badLink && <p className="cp-hint" data-failed role="alert">{i18n.t('Complete the marked field.')}</p>}
     <div className="cp-line cp-rule">
       <button className="he-primary" aria-disabled={busy || undefined}>{i18n.t('Create page')}</button>
-      <button type="button" className="he-text" onClick={cancel}>{i18n.t('Cancel')}</button>
+      <button type="button" className="he-text" aria-disabled={sending || undefined} onClick={() => { if (!sending) cancel() }}>{i18n.t('Cancel')}</button>
     </div>
   </form>
 }
 
-function PageRecord({ heading, page, title, search, dirty, busy, edit, save, publish, unpublish, say }: {
-  heading: React.RefObject<HTMLHeadingElement | null>; page: PageSummary; title?: string; search: PageSearch; dirty: boolean; busy: boolean
-  edit: (search: PageSearch) => void; save: () => void; publish: () => Promise<unknown>; unpublish: () => Promise<unknown>; say: (notice: Notice) => void
+function PageRecord({ heading, page, title, search, dirty, conflict, busy, edit, save, reset, publish, unpublish, say }: {
+  heading: React.RefObject<HTMLHeadingElement | null>; page: PageSummary; title?: string; search: PageSearch; dirty: boolean; conflict: boolean; busy: boolean
+  edit: (search: PageSearch) => void; save: () => void; reset: () => void; publish: () => void; unpublish: () => Promise<unknown>; say: (notice: Omit<Notice, 'view'>) => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -236,6 +270,8 @@ function PageRecord({ heading, page, title, search, dirty, busy, edit, save, pub
   const [checked, setChecked] = useState(false)
   const cancel = useRef<HTMLButtonElement>(null)
   const change = useRef<HTMLButtonElement>(null)
+  const question = useRef<HTMLDivElement>(null)
+  const latest = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (asking) cancel.current?.focus() }, [asking])
   const home = page.kind === 'home'
   const { live, publishedBy } = page
@@ -258,25 +294,27 @@ function PageRecord({ heading, page, title, search, dirty, busy, edit, save, pub
     <div className="cp-line cp-actions">
       <Link className="he-outline" to={home ? '/admin/homepage' : `/admin/pages/${page.slug}`}>{i18n.t('Edit sections')}</Link>
       {!home && !asking && (live ? <button type="button" ref={change} className="he-text cp-danger" onClick={() => setAsking(true)}>{i18n.t('Unpublish')}</button>
-        : page.updated && <button type="button" ref={change} className="he-text" aria-disabled={busy || undefined} onClick={async () => { await publish(); change.current?.focus() }}>{i18n.t('Publish')}</button>)}
+        : page.updated && <button type="button" ref={change} className="he-text" aria-disabled={busy || undefined} onClick={publish}>{i18n.t('Publish')}</button>)}
     </div>
-    {asking && <div className="cp-ask" role="group" aria-labelledby="cp-ask">
+    {asking && <div ref={question} className="cp-ask" role="group" aria-labelledby="cp-ask">
       <h3 id="cp-ask">{i18n.t('Unpublish "{title}"?', { title })}</h3>
       <p>{i18n.t('Shoppers who open the link will see "Page Not Found" with links back to the shop. All sections stay in the draft. You can publish the page again.')}</p>
       <div className="cp-line">
         <button type="button" className="he-primary" aria-disabled={busy || undefined} onClick={async () => {
           if (busy) return
           await unpublish()
+          // Leave the focus alone if staff have moved on.
+          if (question.current?.contains(document.activeElement)) heading.current?.focus()
           setAsking(false)
-          heading.current?.focus()
         }}>{i18n.t('Unpublish')}</button>
-        <button type="button" className="he-text" ref={cancel} onClick={() => { setAsking(false); requestAnimationFrame(() => change.current?.focus()) }}>{i18n.t('Cancel')}</button>
+        <button type="button" className="he-text" ref={cancel} aria-disabled={busy || undefined} onClick={() => { if (busy) return; setAsking(false); requestAnimationFrame(() => change.current?.focus()) }}>{i18n.t('Cancel')}</button>
       </div>
     </div>}
     <form className="cp-rule" noValidate onSubmit={event => {
       event.preventDefault()
       setChecked(true)
-      if (missing) focusField(missing)
+      if (conflict) latest.current?.focus()
+      else if (missing) focusField(missing)
       else save()
     }}>
       <h3>{i18n.t('Search results')}</h3>
@@ -288,8 +326,12 @@ function PageRecord({ heading, page, title, search, dirty, busy, edit, save, pub
       {checked && missing && <p className="cp-hint" data-failed role="alert">{i18n.t('Complete the marked field.')}</p>}
       <p className="cp-hint">{home ? i18n.t('Saving updates the homepage title and description immediately. You do not need to select Publish.')
         : i18n.t('If the page is published, saving updates its title and description immediately. You do not need to select Publish.')}</p>
+      {conflict && <div className="he-warning cp-line" role="alert">
+        <p>{i18n.t('Another editor saved changes. Reload to open the latest version.')} {i18n.t('Unsaved changes will be lost.')}</p>
+        <button type="button" ref={latest} className="he-text" onClick={() => { reset(); focusField(`title-${locale}`) }}>{i18n.t('Reload')}</button>
+      </div>}
       <div className="cp-line cp-actions">
-        <button className="he-primary" aria-disabled={busy || undefined}>{i18n.t('Save')}</button>
+        <button className="he-primary" aria-disabled={busy || conflict || undefined}>{i18n.t('Save')}</button>
         <span className="cp-hint">{dirty ? i18n.t('Unsaved changes') : i18n.t('No unsaved changes')}</span>
       </div>
     </form>

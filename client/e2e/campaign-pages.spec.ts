@@ -17,8 +17,8 @@ async function signIn(page: Page, permissions: Permission[]) {
 
 /** Keeps the pages in memory and applies each change as the server does. */
 async function pagesApi(page: Page, baseURL: string | undefined, pages: PageEditor[]) {
-  const failures = new Map<string, number>()
-  await page.route('**/*', route => {
+  const failures = new Map<string, number>(), held = new Map<string, Promise<void>>()
+  await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url())
     if (url.origin !== baseURL) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
@@ -29,8 +29,11 @@ async function pagesApi(page: Page, baseURL: string | undefined, pages: PageEdit
     if (failure && failures.delete(action)) return respond(undefined, failure)
     const body = request.method() === 'POST' ? request.postDataJSON() as { slug: string; revision: number; search: PageSearch; sections: HomeSection[] } : undefined
     if (!slug) {
+      if (body && pages.some(p => p.slug === body.slug)) return respond(undefined, 409)
       if (body) pages.splice(1, 0, { ...home, kind: 'campaign', slug: body.slug, search: body.search, live: false, revision: 0, image: null, publishedBy: null, published: null })
-      return respond(body ? pages[1] : pages, body ? 201 : 200)
+      const answer = body ? pages[1] : pages
+      if (body) await held.get('create')
+      return respond(answer, body ? 201 : 200)
     }
     const index = pages.findIndex(p => p.slug === (slug === 'homepage' ? 'home' : slug)), current = pages[index]
     if (!current) return respond(undefined, 404)
@@ -42,10 +45,20 @@ async function pagesApi(page: Page, baseURL: string | undefined, pages: PageEdit
     if (action === 'publish') Object.assign(next, { published: body.sections, draft: null, updated: null, live: true, publishedBy: stamp })
     if (action === 'unpublish') Object.assign(next, { published: null, draft: current.published, updated: stamp, live: false, publishedBy: null })
     pages[index] = next
+    await held.get(action)
     return respond(next)
   })
-  return { failNext: (action: string, status: number) => failures.set(action, status) }
+  return {
+    failNext: (action: string, status: number) => failures.set(action, status),
+    /** Applies the next changes at once, but answers only after the returned function runs. */
+    hold(action: string) {
+      let release!: () => void
+      held.set(action, new Promise(resolve => { release = () => { held.delete(action); resolve() } }))
+      return release
+    },
+  }
 }
+const campaign = (slug: string, en: string): PageEditor => ({ ...home, kind: 'campaign', slug, search: { title: { ar: 'حملة', en }, description: { ar: '', en: '' } } })
 
 test('staff create a campaign page, add a section, publish it and take it down', async ({ page, baseURL }) => {
   test.slow()
@@ -99,6 +112,7 @@ test('staff create a campaign page, add a section, publish it and take it down',
   expect([pages[1].live, pages[1].draft?.length]).toEqual([false, 1])
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Page published in both languages.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unpublish' })).toBeFocused()
   expect(pages[1].live).toBe(true)
 })
 
@@ -124,11 +138,76 @@ test('search text saves for the homepage, survives a failed save and is not lost
   await expect(page.getByRole('heading', { name: 'Homepage editor' })).toBeVisible()
 })
 
+test('search text started from an older version cannot replace what someone else saved', async ({ page, baseURL }) => {
+  // A link can be any word, including a name JavaScript objects already have.
+  const pages = [home, campaign('constructor', 'Oud fest')]
+  await signIn(page, ['manage_pages_and_content'])
+  const api = await pagesApi(page, baseURL, pages)
+  await page.goto('/admin/pages?page=constructor')
+  const english = page.getByLabel('Search description (optional) · English')
+  await english.fill('My text')
+  const theirs = { ar: 'نص زميلي', en: '' }
+  pages[1] = { ...pages[1], revision: 9, search: { ...pages[1].search!, description: theirs } }
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.click()
+  await expect(page.getByText('Another editor saved changes.')).toBeVisible()
+  // Saving again must not send the old Arabic text with the new revision.
+  await save.press('Enter')
+  const reload = page.getByRole('button', { name: 'Reload' })
+  await expect(reload).toBeFocused()
+  expect(pages[1].search?.description).toEqual(theirs)
+  await expect(english).toHaveValue('My text')
+  await reload.press('Enter')
+  await expect(page.getByLabel('Search description (optional) · العربية')).toHaveValue(theirs.ar)
+  await english.fill('My text')
+  // Going back to the earlier text while a save runs is an edit too.
+  const release = api.hold('search')
+  await save.click()
+  await english.fill('')
+  release()
+  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible()
+  await expect(english).toHaveValue('')
+  await save.click()
+  await expect(page.getByText('No unsaved changes')).toBeVisible()
+  expect(pages[1].search?.description).toEqual(theirs)
+})
+
+test('a late answer names its own page and does not move staff or change what they typed', async ({ page, baseURL }) => {
+  const pages = [home, campaign('alpha', 'Alpha'), campaign('beta', 'Beta')]
+  await signIn(page, ['manage_pages_and_content'])
+  const api = await pagesApi(page, baseURL, pages)
+  await page.goto('/admin/pages?page=alpha')
+  let release = api.hold('unpublish')
+  await page.getByRole('button', { name: 'Unpublish' }).click()
+  await page.getByRole('group').getByRole('button', { name: 'Unpublish' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true')
+  await page.getByRole('link', { name: 'Beta' }).click()
+  const title = page.getByLabel('Search title · English')
+  await title.fill('Beta offers')
+  release()
+  await expect(page.getByText('Alpha: Page unpublished.')).toBeVisible()
+  await expect(title).toBeFocused()
+
+  await page.getByRole('link', { name: 'Create campaign page' }).click()
+  const link = page.getByLabel('Page link')
+  await link.fill('gamma')
+  await title.fill('Gamma')
+  await page.getByLabel('Search title · العربية').fill('جاما')
+  release = api.hold('create')
+  await page.getByRole('button', { name: 'Create page' }).click()
+  await expect(link).toBeDisabled()
+  await page.getByRole('link', { name: 'Beta' }).click()
+  await expect(title).toHaveValue('Beta offers')
+  release()
+  await expect(page.getByText('Gamma: Page created.')).toBeVisible()
+  await expect(page).toHaveURL(/page=beta$/)
+  await expect(title).toHaveValue('Beta offers')
+})
+
 test('on a phone, staff move between the list and one page without losing their place', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const campaign: PageEditor = { ...home, kind: 'campaign', slug: 'oud-fest', search: { title: { ar: 'مهرجان العود', en: 'Oud fest' }, description: { ar: '', en: '' } } }
   await signIn(page, ['manage_pages_and_content'])
-  await pagesApi(page, baseURL, [home, campaign])
+  await pagesApi(page, baseURL, [home, campaign('oud-fest', 'Oud fest')])
   await page.goto('/admin/pages')
   const row = page.getByRole('link', { name: 'Oud fest' })
   await expect(page.getByRole('heading', { name: 'Search results' })).toBeHidden()
