@@ -29,7 +29,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Error Tracking   | Sentry (client + server)                                       |
 | Containerisation | Docker + Docker Compose                                        |
 | Hosting          | Contabo VPS, Ubuntu 24.04, Nginx reverse proxy                 |
-| Backups          | Backblaze B2 via rclone (SQLite snapshots, `scripts/backup-db.sh`) |
+| Backups          | SQLite snapshots and product PDFs to Backblaze B2 via rclone in `scripts/backup-db.sh` |
 
 ---
 
@@ -75,7 +75,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 │   ├── src/                 # Entry point (instrument.ts, index.ts) + tests/
 │   └── public/              # Served images
 ├── data/                    # SQLite database, uploaded images and product PDFs. Git ignores this Docker bind mount.
-├── scripts/                 # Ops scripts (backup-db.sh: SQLite → Backblaze B2)
+├── scripts/                 # Ops scripts (backup-db.sh: SQLite and product PDFs → Backblaze B2)
 ├── .github/workflows/       # CI (typecheck, tests, client build)
 ├── docker-compose.yml
 ├── Dockerfile
@@ -238,13 +238,68 @@ SQLite database stored at `data/store.db` (gitignored).
 
 **Seed data** runs automatically on first startup when the database is empty. It creates the admin user and populates initial product catalog.
 
-**Backups** (production): `scripts/backup-db.sh` takes a consistent snapshot with `sqlite3 .backup` into `/home/deploy/backups`, keeps 7 days locally, then `rclone sync`s the snapshots to the Backblaze B2 bucket `albahar-perfumes-backups` (rclone remote `b2`). It is intended to run from cron every 6 hours; the crontab entry lives on the VPS, not in this repo. If rclone is missing or the sync fails, the local snapshot is kept and a warning is logged to `/home/deploy/backups/backup.log`.
+### Backups
 
-Only `store.db` is backed up. Uploaded images in `data/imgs` and product PDFs in `data/documents` are not. Do not upload real product PDFs until the script backs them up. Because `rclone sync` mirrors deletions, B2 holds only the last 7 days unless the bucket has a lifecycle rule keeping prior versions.
+Cron runs `scripts/backup-db.sh` on the VPS every 6 hours. The script also runs before each deploy. It uses the rclone remote `b2` for the Backblaze B2 bucket `albahar-perfumes-backups`.
 
-Before you restore an older snapshot, copy `data/documents` somewhere safe. The restored database won't list PDFs uploaded after the snapshot. On each PDF upload, the app deletes any PDF in that folder that's more than a day old and missing from the database.
+1. The script saves a snapshot of `store.db` in `/home/deploy/backups`. It stops with an error if the database or `orders` table is missing.
+2. It copies product PDFs from `data/documents` to `documents/` in B2.
+3. It copies snapshots to B2 even if a PDF upload failed.
+4. It checks B2 for each PDF the snapshot lists. It logs the name of each missing or wrong-sized PDF.
+5. It deletes snapshots older than 7 days on the server and older than 30 days in B2. If the snapshot upload fails, it deletes nothing.
 
-Setup, cron and restore steps are in the local, gitignored `VPS-SETUP.md` (Step 13).
+Check `/home/deploy/backups/backup.log` for `WARNING` lines. The next run retries failed uploads. Reserve `store-*.db` for snapshots. The script manages every matching file at the top level of the backup folder and bucket.
+
+The script never deletes PDFs. B2 keeps PDFs that staff replace or delete. A snapshot may list a PDF that staff replaced before it reached B2. Backups exclude uploaded images in `data/imgs`.
+
+**Do not upload real product PDFs** until you run the script on the VPS and confirm a test PDF is in the bucket.
+
+### Restore
+
+On a new server, **restore before adding the backup cron entry**. Restore within 30 days, before the script deletes the old server's snapshots from B2.
+
+If the server still has its files, **copy `data/documents` somewhere safe first**. The restored database omits later PDF uploads. On the next PDF upload, the app deletes PDFs in that folder if they're over a day old and missing from the database.
+
+1. Run `rclone lsf b2:albahar-perfumes-backups --files-only` to list snapshots. Set `SNAPSHOT` to the filename you choose, then run:
+
+   ```bash
+   SNAPSHOT=store-YYYYMMDD-HHMMSS-XXXXXXXX.db
+   rclone copy "b2:albahar-perfumes-backups/$SNAPSHOT" /tmp/ &&
+     sqlite3 "file:/tmp/$SNAPSHOT?mode=ro&immutable=1" "PRAGMA integrity_check; SELECT count(*) || ' orders' FROM orders;"
+   ```
+
+   Continue only if you see `ok` and the expected order count.
+2. Stop the app, move the current database to a dated `pre-restore` folder in your home directory and install the snapshot:
+
+   ```bash
+   cd ~/Albahar-Perfumes-Ecommerce && ls "/tmp/$SNAPSHOT" && docker compose stop app &&
+     SAFE=~/pre-restore-$(date +%Y%m%d-%H%M%S) && mkdir "$SAFE" &&
+     find data -maxdepth 1 -name 'store.db*' -exec mv -t "$SAFE" {} + &&
+     cp "/tmp/$SNAPSHOT" data/store.db && echo "Database restored"
+   ```
+
+   Continue only if you see `Database restored`.
+3. Copy PDFs from B2 and check names and sizes against the snapshot:
+
+   ```bash
+   rclone copy b2:albahar-perfumes-backups/documents data/documents --checksum
+   LISTED=$(sqlite3 "file:/tmp/$SNAPSHOT?mode=ro&immutable=1" "SELECT file_key || ' ' || size || ' ' || title_en FROM product_documents") &&
+     echo "$LISTED" | while read -r key size title; do
+       [ -z "$key" ] || [ "$(stat -c %s "data/documents/$key" 2>/dev/null)" = "$size" ] || echo "MISSING: $title ($key)"
+     done && echo "PDF check finished"
+   ```
+
+   Continue when you see `PDF check finished`. After the restore, upload each `MISSING` PDF again in the admin. If you see `no such table: product_documents`, the snapshot predates product PDFs. Go to step 4.
+4. Start the app. Check for `{"ok":true}`, then open an order in the admin and a PDF on a product page.
+
+   ```bash
+   docker compose start app
+   curl http://localhost:3001/api/health
+   ```
+
+To test in temporary folders on Linux, install `sqlite3` and `rclone`, then run `bash scripts/backup-db.test.sh`.
+
+See Step 13 of `VPS-SETUP.md` for setup, cron and restore steps. Git ignores this local file.
 
 To reset the database during development:
 
