@@ -25,9 +25,16 @@ let attemptInMemory: string | null = null
 
 function manualOrderAttempt() {
   try { attemptInMemory ??= sessionStorage.getItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
+  // An attempt that is still here has no known result.
+  const retrying = attemptInMemory !== null
   attemptInMemory ??= crypto.randomUUID()
   try { sessionStorage.setItem(ATTEMPT_KEY, attemptInMemory) } catch { /* Storage is optional. */ }
-  return attemptInMemory
+  return { attempt: attemptInMemory, retrying }
+}
+
+/** Stops waiting for the answer after ten seconds. The request itself continues, because it may still save the order. */
+function answerInTime<T>(request: Promise<T>) {
+  return Promise.race([request, new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('No answer yet')), 10_000) })])
 }
 
 function endManualOrderAttempt() {
@@ -165,14 +172,15 @@ export function AdminOrders() {
     setNotice('')
     draftInFlight.current = true
     setSavingDraft(true)
-    createDraftOrder({
-      attempt: manualOrderAttempt(),
+    const { attempt, retrying } = manualOrderAttempt()
+    answerInTime(createDraftOrder({
+      attempt,
       user_id: Number(draftUser),
       price_type: wholesale ? 'wholesale' : 'retail', expected_subtotal: subtotal,
       expected_prices: units.filter(unit => unit !== null),
       items,
       notes: draftNotes || undefined,
-    }).then(order => {
+    })).then(order => {
       // If staff left this screen, a newer form may be using the same attempt and still not know its result.
       if (!open.current) return
       endManualOrderAttempt()
@@ -183,13 +191,19 @@ export function AdminOrders() {
       setDraftNotes('')
       load()
     }).catch(async e => {
+      const status = e instanceof HttpError ? e.status : 500
+      // The order route refuses these details with 400 only if the attempt has no saved order. Other refusals, such as
+      // the request limit, say nothing about an earlier try.
+      const refused = status === 400 || (!retrying && status < 500 && status !== 409)
+      if (refused && !retrying && open.current) endManualOrderAttempt()
+      const saved = e instanceof HttpError && e.message === 'ORDER_ALREADY_CREATED' ? (e.data as { id?: number } | undefined)?.id : undefined
       if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
         setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.'))
         try { setOptions(await getDraftOptions()) } catch { setDraftError(i18n.t('Failed to load data')) }
-      } else if (e instanceof HttpError && e.status === 409) {
-        setCreatedOrderId((e.data as { id: number }).id)
+      } else if (saved) {
+        setCreatedOrderId(saved)
         refresh()
-      } else if (e instanceof HttpError && e.status < 500) {
+      } else if (refused) {
         setDraftError(i18n.t('Failed to create order'))
       } else {
         setDraftError(i18n.t('The order may already be saved. Tap Create Order again to check. This will not create a duplicate.'))
@@ -303,9 +317,9 @@ export function AdminOrders() {
       </div>}
       <p role="status" className="text-sm mb-3">{notice}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
-        <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
-          // With large text, the space kept for floating buttons leaves too little room between the notice and the
-          // cookie prompt, so these controls give it up. Scroll after the browser does: Chromium scrolls to one part of the
+        <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [html:has(.cookie-strip)_&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
+          // With large text, the space kept above the cookie prompt leaves too little room below the notice, so these
+          // controls give it up. Scroll after the browser does: Chromium scrolls to one part of the
           // date field, which then does not match :focus-visible. WebKit ignores a control that is partly covered.
           const { target } = event
           if (target.matches('[type=date], :focus-visible')) requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', behavior: 'instant' }))

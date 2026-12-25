@@ -161,9 +161,9 @@ test('the next person can log in only after an offline logout completes', async 
 })
 
 test('an offline logout keeps both admin tabs open and discards a login that was already on its way', async ({ page, context }) => {
-  test.slow() // Three tabs load the unbundled client.
+  test.slow() // Four tabs load the unbundled client.
   const logout = Promise.withResolvers<void>(), login = Promise.withResolvers<void>()
-  let connected = false
+  let connected = false, logins = 0
   await context.route(url => url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/auth/logout') {
@@ -172,6 +172,7 @@ test('an offline logout keeps both admin tabs open and discards a login that was
       return route.abort()
     }
     if (path === '/api/auth/login') {
+      logins++
       await login.promise
       return route.fulfill({ json: { ok: true, data: { user: { id: 2, role: 'owner', name_en: 'Next' }, token: 'late' } } })
     }
@@ -179,16 +180,18 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   })
   await page.unroute('**/*')
   await page.goto('/admin/orders?lang=en')
-  const other = await context.newPage(), shop = await context.newPage()
+  const other = await context.newPage(), shop = await context.newPage(), queued = await context.newPage()
   await other.goto('/admin/orders?lang=en')
   await expect(other.getByRole('heading', { name: 'Orders' })).toBeVisible()
-  await shop.goto('/login?lang=en')
-  const form = shop.getByRole('main')
-  await form.getByLabel('Email').fill('next@test.com')
-  await form.getByLabel('Password', { exact: true }).fill('password123')
-  const sent = shop.waitForRequest('**/api/auth/login')
-  await form.getByRole('button', { name: 'Login', exact: true }).click()
-  await sent
+  // The first login waits for the server. The second waits for the first.
+  for (const tab of [shop, queued]) {
+    await tab.goto('/login?lang=en')
+    const form = tab.getByRole('main')
+    await form.getByLabel('Email').fill('next@test.com')
+    await form.getByLabel('Password', { exact: true }).fill('password123')
+    await form.getByRole('button', { name: 'Login', exact: true }).click()
+    await expect.poll(() => logins).toBe(1)
+  }
 
   await page.bringToFront()
   await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click()
@@ -196,7 +199,7 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(other.getByRole('heading', { name: 'Orders' })).toBeHidden()
   login.resolve()
-  await expect(form.getByText('Login failed.')).toBeVisible()
+  for (const tab of [shop, queued]) await expect(tab.getByRole('main').getByText('Login failed.')).toBeVisible()
   logout.resolve()
   for (const tab of [page, other]) {
     await expect(tab.getByRole('status').filter({ hasText: 'Keep this page open.' })).toBeVisible({ timeout: 20000 })
@@ -206,6 +209,7 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect.poll(() => page.evaluate(() => localStorage.getItem('logout-unfinished')), { timeout: 20000 }).toBeNull()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('token') ?? 'null'))).toBeNull()
+  expect(logins).toBe(1)
 })
 
 test('staff can reach the settlement date by keyboard between the offline message and the cookie prompt', async ({ page, context, browserName }) => {
@@ -220,17 +224,25 @@ test('staff can reach the settlement date by keyboard between the offline messag
   const notice = page.getByRole('status').filter({ hasText: 'Offline.' })
   await expect(notice).toBeVisible()
   await order.focus()
-  const back = browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab'
-  for (const control of [page.getByRole('button', { name: 'Mark received' }), page.getByLabel('Received date')]) {
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  const submit = page.getByRole('button', { name: 'Mark received' }), date = page.getByLabel('Received date')
+  async function reach(control: typeof submit, key: string) {
     await expect(async () => {
-      if (!await control.evaluate(el => el === document.activeElement)) await page.keyboard.press(back)
+      if (!await control.evaluate(el => el === document.activeElement)) await page.keyboard.press(key)
       await expect(control).toBeFocused({ timeout: 100 })
     }).toPass()
     await expect.poll(async () => {
-      const [bar, box, prompt] = await Promise.all([notice, control, page.locator('.cookie-strip')].map(part => part.boundingBox()))
-      return box!.y >= bar!.y + bar!.height && box!.y + box!.height <= prompt!.y
+      const [bar, box] = await Promise.all([notice.boundingBox(), control.boundingBox()])
+      const prompt = await page.locator('.cookie-strip').count() ? await page.locator('.cookie-strip').boundingBox() : null
+      return box!.y >= bar!.y + bar!.height && box!.y + box!.height <= (prompt?.y ?? 533)
     }).toBe(true)
   }
+  await reach(submit, `Shift+${tab}`)
+  await reach(date, `Shift+${tab}`)
+  await page.getByRole('button', { name: 'Reject' }).click()
+  await order.focus()
+  await reach(date, `Shift+${tab}`)
+  await reach(submit, tab)
 })
 
 test('staff without a connection see the offline page and nothing is cached', async ({ page, context, browserName }) => {

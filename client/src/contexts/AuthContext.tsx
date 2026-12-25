@@ -3,7 +3,7 @@ import { i18n } from '@lingui/core'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { loginApi, signupApi, logoutApi } from '../lib/api'
 import { getTokenFromStorage } from '../lib/api/core'
-import { changeSession, logoutUnfinished, setLogoutUnfinished, useLogoutUnfinished } from '../lib/logoutState'
+import { changeSession, latestLogout, logoutUnfinished, setLogoutUnfinished, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
 // A preview sign-in is shared with other tabs, but it does not claim guest favourites.
@@ -46,19 +46,22 @@ async function sendLogout(signal: AbortSignal) {
 let finishing: Promise<void> | null = null
 
 function finishLogout() {
+  if (finishing) return finishing
   // A lost connection can leave the logout request waiting indefinitely.
   const signal = AbortSignal.timeout(LOGOUT_TIMEOUT)
-  finishing ??= changeSession(() => sendLogout(signal), signal).finally(() => { finishing = null })
+  finishing = changeSession(() => sendLogout(signal), signal).finally(() => { finishing = null })
   return finishing
 }
 
 /** Signs in only after the server has ended the previous session on this device. */
 function startSession(signIn: () => Promise<{ user: SessionUser; token: string }>) {
+  // Another tab can log out while this login waits for its turn or for the server. That logout ends this login too.
+  const requestedAfter = latestLogout()
+  const current = () => !logoutUnfinished() && latestLogout() === requestedAfter
   return changeSession(async () => {
-    await sendLogout(AbortSignal.timeout(LOGOUT_TIMEOUT)).catch(() => { /* Checked below. */ })
-    const session = logoutUnfinished() ? null : await signIn()
-    // Another tab can log out while this login is on its way. That logout ends this session too.
-    if (!session || logoutUnfinished()) {
+    if (latestLogout() === requestedAfter) await sendLogout(AbortSignal.timeout(LOGOUT_TIMEOUT)).catch(() => { /* Checked below. */ })
+    const session = current() ? await signIn() : null
+    if (!session || !current()) {
       throw new Error(i18n.t('Login failed. The previous logout on this device must finish first. Check the connection and try logging in again.'))
     }
     try {
@@ -122,7 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [unfinished])
 
   const updateUser = useCallback((u: User) => {
-    setUser(previous => previous?.previewLogin && previous.id === u.id ? { ...u, previewLogin: true } : u)
+    // A profile request can finish after its user logged out.
+    setUser(previous => previous?.id !== u.id ? previous : previous.previewLogin ? { ...u, previewLogin: true } : u)
   }, [setUser])
 
   useEffect(() => {

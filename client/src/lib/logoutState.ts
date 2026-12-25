@@ -4,18 +4,31 @@ import { useSyncExternalStore } from 'react'
 const KEY = 'logout-unfinished'
 // Use memory only when storage is blocked. Another tab may have finished logging out and signed someone else in.
 let fallback = false
+// Changes with every logout request, so a login can tell whether one came after it.
+const LATEST_KEY = 'latest-logout'
+let latestFallback: string | null = null
 const listeners = new Set<() => void>()
 
 export function logoutUnfinished() {
   try { return fallback || localStorage.getItem(KEY) !== null } catch { return fallback }
 }
 
+export function latestLogout() {
+  try { return latestFallback ?? localStorage.getItem(LATEST_KEY) } catch { return latestFallback }
+}
+
 export function setLogoutUnfinished(value: boolean) {
   fallback = false
+  const id = `${Date.now()} ${Math.random()}`
   try {
-    if (value) localStorage.setItem(KEY, '1')
-    else localStorage.removeItem(KEY)
-  } catch { fallback = value }
+    if (value) {
+      localStorage.setItem(LATEST_KEY, id)
+      localStorage.setItem(KEY, '1')
+    } else localStorage.removeItem(KEY)
+  } catch {
+    fallback = value
+    if (value) latestFallback = id
+  }
   listeners.forEach(notify => notify())
 }
 

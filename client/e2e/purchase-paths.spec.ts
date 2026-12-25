@@ -1070,7 +1070,9 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
   const attempts: string[] = []
   await page.route('**/api/admin/orders/draft', route => {
     attempts.push(route.request().postDataJSON().attempt)
-    if (attempts.length < 3) return route.abort()
+    if (attempts.length === 1) return route.abort()
+    // The limiter answers before the order route, so staff still do not know whether the first try was saved.
+    if (attempts.length === 2) return route.fulfill({ status: 429, body: 'Too many requests' })
     return route.fulfill({ json: { ok: true, data: { id: 88, already_created: attempts.length === 3 } } })
   })
   const create = page.getByRole('button', { name: 'Create Order' })
@@ -1084,7 +1086,8 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
   for (const sent of [1, 2]) {
     await create.click()
     await expect.poll(() => attempts.length).toBe(sent)
-    await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
+    await expect(create).toBeEnabled()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(/may already be saved/)
   }
   await page.reload()
   await fill()
@@ -1122,6 +1125,7 @@ test('a late answer to an earlier manual order form does not end the attempt a n
   await submit()
   await expect.poll(() => attempts.length).toBe(1)
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
+  await expect(create).toBeHidden() // The old screen stays until the next one has loaded.
   await page.getByRole('link', { name: 'Orders', exact: true }).click()
   await submit()
   await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
