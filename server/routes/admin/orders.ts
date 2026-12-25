@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express'
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
@@ -214,7 +215,22 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
     return
   }
 
-  try {
+  // The form reuses the attempt ID after a lost response. Check for a saved order before creating another.
+  const attempt = z.uuid().optional().safeParse(req.body.attempt)
+  if (!attempt.success) return void res.status(400).json({ ok: false, error: 'Invalid attempt' })
+  const requestKey = createHash('sha256').update(JSON.stringify([
+    req.user!.id, user_id, price_type, notes, req.body.expected_subtotal, req.body.expected_prices,
+    validated.items.map(item => [item.product_id, item.variant_id, item.quantity]),
+  ])).digest('hex')
+
+  const submit = db.transaction(() => {
+    const prior = attempt.data && db.prepare(`SELECT a.order_id, a.request_key, o.status FROM manual_order_attempts a
+      JOIN orders o ON o.id = a.order_id WHERE a.attempt = ?`).get(attempt.data) as
+      { order_id: number; request_key: string; status: string } | undefined
+    if (prior) {
+      const same = prior.request_key === requestKey && prior.status !== 'cancelled'
+      return { orderId: prior.order_id, prior: same ? 'same' : 'different' } as const
+    }
     // Same order-intake module as customer checkout: variant price, variant
     // stock, and the atomic decrement all come from one implementation.
     const addressId = db.prepare('SELECT id FROM addresses WHERE user_id=? AND is_default=1 LIMIT 1').pluck().get(user_id) as number | undefined
@@ -228,12 +244,19 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
       expectedPrices: req.body.expected_prices,
       staffId: req.user!.id,
     })
+    if (attempt.data) db.prepare('INSERT INTO manual_order_attempts (attempt, request_key, order_id) VALUES (?, ?, ?)').run(attempt.data, requestKey, orderId)
+    return { orderId, prior: null }
+  })
+
+  try {
+    const { orderId, prior } = submit.immediate()
+    if (prior === 'different') return void res.status(409).json({ ok: false, error: 'ORDER_ALREADY_CREATED', data: { id: orderId } })
     const order = db.prepare(`
       SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email, u.phone as user_phone
       FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?
     `).get(orderId)
     const orderItems = orderItemsFor(db, [orderId])
-    res.status(201).json({ ok: true, data: parseOrderShipping({ ...(order as object), items: orderItems } as Record<string, unknown>) })
+    res.status(prior ? 200 : 201).json({ ok: true, data: parseOrderShipping({ ...(order as object), items: orderItems, already_created: !!prior } as Record<string, unknown>) })
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Draft order creation failed'
     res.status(400).json({ ok: false, error: msg })

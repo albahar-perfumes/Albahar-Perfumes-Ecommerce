@@ -104,8 +104,8 @@ function VideoSetting() {
   </>
 }
 
-export function CampaignMedia({ hero, change, slot, select, reset, choose }: {
-  hero: HomeHero; change: (hero: HomeHero) => void; slot: Slot; select: (slot: Slot) => void
+export function CampaignMedia({ hero, change, slot, select, reset, choose, photoOnly }: {
+  hero: HomeHero; photoOnly?: boolean; change: (hero: HomeHero) => void; slot: Slot; select: (slot: Slot) => void
   reset: (hero: HomeHero) => void; choose: (file: File, kind: FileKind) => void
 }) {
   useLingui()
@@ -122,10 +122,12 @@ export function CampaignMedia({ hero, change, slot, select, reset, choose }: {
   return <>
     <section className="he-group">
       <h2>{i18n.t('Main campaign')}</h2>
-      <Choice options={[[ 'still', i18n.t('Photo') ], [ 'video', i18n.t('Video') ]]} value={hero.kind} select={switchMode} />
-      <VideoSetting />
+      {!photoOnly && <>
+        <Choice options={[[ 'still', i18n.t('Photo') ], [ 'video', i18n.t('Video') ]]} value={hero.kind} select={switchMode} />
+        <VideoSetting />
+      </>}
       <div className="he-links">
-        <button type="button" className="he-text" onClick={() => reset(houseFilm)}>{i18n.t('Try the Saffron film')}</button>
+        {!photoOnly && <button type="button" className="he-text" onClick={() => reset(houseFilm)}>{i18n.t('Try the Saffron film')}</button>}
         <button type="button" className="he-text" onClick={() => reset(houseHero)}>{i18n.t('Original photo')}</button>
       </div>
     </section>

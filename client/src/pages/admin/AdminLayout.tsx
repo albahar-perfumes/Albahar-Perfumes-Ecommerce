@@ -2,7 +2,7 @@ import { Outlet, Link, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { can, hasAdminNavigation, type Permission } from '../../lib/types'
 import { useLingui } from '@lingui/react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { fetchApi } from '../../lib/api/core'
 import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
@@ -10,6 +10,7 @@ import { LoginPage } from '../LoginPage'
 import { isInstalledApp } from '../../lib/adminApp'
 import { AdminNotice } from './AdminNotice'
 import { InstallApp } from './InstallApp'
+import { isStaffPreview, pageScreen } from '../../lib/pageScreens'
 
 function RefreshLegacyProfile() {
   const { updateUser } = useAuth()
@@ -24,15 +25,20 @@ export function AdminLayout() {
 }
 
 function AdminContent() {
-  const { user, requestedLogout } = useAuth()
+  const { user, requestedLogout, logoutPending, logoutFailed } = useAuth()
   const { i18n } = useLingui()
   const { pathname, hash } = useLocation()
   const path = pathname.toLowerCase().replace(/\/+$/, '')
-  const preview = path === '/admin/homepage' && new URLSearchParams(hash.slice(1)).has('preview')
+  const preview = isStaffPreview(path, hash)
   // The shop's login page is outside the installed app, so staff sign in here.
   const installed = isInstalledApp()
+  // The shop cannot load offline. Keep the login form here so a delayed logout cannot interrupt the next login.
+  const [stay, setStay] = useState(false)
+  if (logoutFailed && !stay) setStay(true)
 
-  if (!user && (installed || (preview && !requestedLogout))) return <LoginPage staffPreview />
+  if (!user && (installed || stay || (preview && !requestedLogout))) return <LoginPage staffPreview />
+  // Leaving before the server answers could end on a browser error page, which cannot finish the logout.
+  if (!user && logoutPending) return null
   if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
   if (requestedLogout) return null
   if ((preview || installed) && !hasAdminNavigation(user.role)) return <p className="p-6" role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
@@ -55,13 +61,14 @@ function AdminContent() {
     { path: '/admin/instagram', label: i18n.t('Instagram Feed'), any: ['manage_pages_and_content'] },
     { path: '/admin/blog', label: i18n.t('Blog'), any: ['manage_pages_and_content'] },
     { path: '/admin/homepage', label: i18n.t('Homepage editor'), any: ['manage_pages_and_content'] },
+    { path: '/admin/pages', label: i18n.t('Pages'), any: ['manage_pages_and_content'] },
     { path: '/admin/menu', label: i18n.t('Menu editor'), any: ['manage_pages_and_content'] },
     { path: '/admin/settings', label: i18n.t('Store settings'), any: ['edit_store_settings'] },
   ]
   const visible = nav.filter(item => item.any.some(permission => can(user, permission)))
   if (path === '/admin' && visible.length && visible[0].path !== path) return <Navigate to={visible[0].path} replace />
   if (path === '/admin/menu') return <Outlet key={user.id} />
-  if (path === '/admin/homepage') return can(user, 'manage_pages_and_content') ? <Outlet key={user.id} /> : (
+  if (pageScreen.test(path)) return can(user, 'manage_pages_and_content') ? <Outlet key={user.id} /> : (
     <div className="p-6">
       <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
       <a className="inline-flex items-center min-h-11 underline" href="/admin">{i18n.t('Back to admin')}</a>

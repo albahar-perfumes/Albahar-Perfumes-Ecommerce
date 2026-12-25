@@ -482,8 +482,8 @@ msgstr "All products in this row were deleted. Add at least one product to show 
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "Deleted product"
-msgstr "Deleted product"
+msgid "Deleted product at position {position}"
+msgstr "Deleted product at position {position}"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -538,8 +538,8 @@ msgstr "This category is empty. The row stays hidden until you add a product."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
-msgstr "{count, plural, one {# product is} other {# products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgid "{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends."
+msgstr "{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
@@ -563,8 +563,28 @@ msgstr "This section stays hidden until a written review is approved. One letter
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/ItemFields.tsx
-msgid "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
-msgstr "{count, plural, one {# approved review with text} other {# approved reviews with text}}. Reviews appear newest first."
+msgid "{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first."
+msgstr "{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products on Sale."
+msgstr "Could not load the number of products on Sale."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of products in this category."
+msgstr "Could not load the number of products in this category."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Could not load the number of approved written reviews."
+msgstr "Could not load the number of approved written reviews."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The newest products appear first."
+msgstr "The newest products appear first."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
@@ -1081,6 +1101,215 @@ msgstr "Preview unavailable. Ask an editor for a new link."
 #: src/pages/admin/homepage/HeroPreview.tsx
 msgid "Homepage preview"
 msgstr "Homepage preview"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "Pages"
+msgstr "Pages"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "All pages"
+msgstr "All pages"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Homepage"
+msgstr "Homepage"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "page.published"
+msgstr "Published"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "page.unpublished"
+msgstr "Not published"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "Edit sections"
+msgstr "Edit sections"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Create campaign page"
+msgstr "Create campaign page"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Create page"
+msgstr "Create page"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The page stays hidden from shoppers until you publish it."
+msgstr "The page stays hidden from shoppers until you publish it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Page link"
+msgstr "Page link"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Use lowercase English letters and numbers. You can separate words with a hyphen. You cannot change the link after you create the page."
+msgstr "Use lowercase English letters and numbers. You can separate words with a hyphen. You cannot change the link after you create the page."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "This link is available. You cannot change it after you create the page."
+msgstr "This link is available. You cannot change it after you create the page."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Another page uses this link. Choose a different one."
+msgstr "Another page uses this link. Choose a different one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Use lowercase English letters and numbers. Separate words with one hyphen, as in national-day."
+msgstr "Use lowercase English letters and numbers. Separate words with one hyphen, as in national-day."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search title"
+msgstr "Search title"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search description (optional)"
+msgstr "Search description (optional)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search engines may show different text."
+msgstr "Search engines may show different text."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "If the page is published, saving updates its title and description immediately. You do not need to select Publish."
+msgstr "If the page is published, saving updates its title and description immediately. You do not need to select Publish."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Saving updates the homepage title and description immediately. You do not need to select Publish."
+msgstr "Saving updates the homepage title and description immediately. You do not need to select Publish."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The homepage uses the standard title and description until you save your own."
+msgstr "The homepage uses the standard title and description until you save your own."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Search text saved."
+msgstr "Search text saved."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Check the search title in both languages and any descriptions you entered."
+msgstr "Check the search title in both languages and any descriptions you entered."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Check the page link and both search titles."
+msgstr "Check the page link and both search titles."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Page created. Select Edit sections to add content before publishing."
+msgstr "Page created. Select Edit sections to add content before publishing."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Add at least one section before you publish this page."
+msgstr "Add at least one section before you publish this page."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The link shows \"Page Not Found\" until you publish the page."
+msgstr "The link shows \"Page Not Found\" until you publish the page."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Unpublish \"{title}\"?"
+msgstr "Unpublish \"{title}\"?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Shoppers who open the link will see \"Page Not Found\" with links back to the shop. All sections stay in the draft. You can publish the page again."
+msgstr "Shoppers who open the link will see \"Page Not Found\" with links back to the shop. All sections stay in the draft. You can publish the page again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Page unpublished. The link now shows \"Page Not Found\"."
+msgstr "Page unpublished. The link now shows \"Page Not Found\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "This page is already unpublished."
+msgstr "This page is already unpublished."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Could not publish this page. Select Edit sections and check each section."
+msgstr "Could not publish this page. Select Edit sections and check each section."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "The page list has changed. Review it before trying again."
+msgstr "The page list has changed. Review it before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Could not load the pages."
+msgstr "Could not load the pages."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminPages.tsx
+msgid "Page published in both languages."
+msgstr "Page published in both languages."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Could not open this page. Check the link and your access, then try again."
+msgstr "Could not open this page. Check the link and your access, then try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Showing the published page."
+msgstr "Showing the published page."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "This page has no sections yet."
+msgstr "This page has no sections yet."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Shorten the text or remove sections before saving."
+msgstr "Shorten the text or remove sections before saving."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Publish this page?"
+msgstr "Publish this page?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
+msgid "Once you publish, anyone with the link can view the page in Arabic or English."
+msgstr "Once you publish, anyone with the link can view the page in Arabic or English."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/HeroPreview.tsx
+msgid "Page preview"
+msgstr "Page preview"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/homepage/HeroPreview.tsx
@@ -6456,6 +6685,40 @@ msgid "Save or download the PDF again, then choose the new file."
 msgstr "Save or download the PDF again, then choose the new file."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order #{id} was already saved. We did not create a second order."
+msgstr "Order #{id} was already saved. We did not create a second order."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
+msgstr "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "We already saved order #{id}. Create a second order with the details now in the form?"
+msgstr "We already saved order #{id}. Create a second order with the details now in the form?"
+
+#. js-lingui-explicit-id
+#: src/contexts/AuthContext.tsx
+msgid "Login failed. The previous logout on this device must finish first. Check the connection and try logging in again."
+msgstr "Login failed. The previous logout on this device must finish first. Check the connection and try logging in again."
+
+#. js-lingui-explicit-id
+#: src/components/Layout.tsx
+msgid "Keep this page open. The last logout will finish when this device reconnects."
+msgstr "Keep this page open. The last logout will finish when this device reconnects."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "These details weren't accepted."
+msgstr "These details weren't accepted."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
+msgstr "The order may still be saved with the original details. To check, use those details and tap Create Order."
+
 #: src/lib/adminApp.ts
 msgid "The page hasn't refreshed."
 msgstr "The page hasn't refreshed."

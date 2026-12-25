@@ -221,7 +221,7 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   const products = ['Rose', 'Amber', 'Musk'].map((name, i) => ({ id: i + 1, sku: name, slug: name.toLowerCase(), name_en: name, name_ar: name,
     description_en: '', description_ar: '', price: 10 + i, list_price: i ? 15 : null, images: '[]', volume: '3ml', in_stock: true, has_variants: false }))
   const review = { id: 1, rating: 4, comment: 'رائحة هادئة', at: '2026-12-01T10:00:00Z', name: { ar: null, en: null }, product: products[0] }
-  const row = { type: 'product-row', hidden: false, content: { title, source: 'chosen', ids: [1, 99, 2, 3], category: null, count: 4 } } satisfies HomeSection
+  const row = { type: 'product-row', hidden: false, content: { title, source: 'chosen', ids: [1, 98, 99, 2, 3], category: null, count: 4 } } satisfies HomeSection
   const reviews = { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, count: 3 } } satisfies HomeSection
   const [hero, faq] = originalSections()
   let saved: HomeSection[] = []
@@ -257,8 +257,11 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   })
   await page.goto('/admin/homepage?lang=en')
   await page.getByRole('button', { name: 'Picks' }).click()
-  await expect(page.getByText('Hidden from shoppers')).toBeVisible()
-  await page.getByRole('button', { name: 'Remove from row: Deleted product' }).press('Enter')
+  await expect(page.getByText('Hidden from shoppers')).toHaveCount(2)
+  // Each deleted product needs its own name, or its buttons sound the same.
+  await page.getByRole('button', { name: 'Remove from row: Deleted product at position 3', exact: true }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Remove from row: Amber' })).toBeFocused()
+  await page.getByRole('button', { name: 'Remove from row: Deleted product at position 2', exact: true }).press('Enter')
   await expect(page.getByRole('button', { name: 'Remove from row: Amber' })).toBeFocused()
   const down = page.getByRole('button', { name: 'Move down: Rose' })
   await down.press('Enter')
@@ -285,7 +288,7 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await expect(page.locator('iframe')).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to editor' }).click()
   await page.getByRole('button', { name: 'Opinions' }).click()
-  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.getByRole('alert')).toContainText('Could not load the number of approved written reviews.')
   await expect(page.getByText(/approved reviews? with text/)).toHaveCount(0)
 
   // While a changed row is loading, the earlier review count is out of date too.
@@ -295,10 +298,13 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await page.getByRole('button', { name: 'Picks' }).click()
   await page.getByRole('button', { name: 'On Sale' }).click()
   await expect(page.getByText('3 products are on Sale.')).toBeVisible()
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page.getByText('٣ منتجات')).toBeVisible()
+  await page.getByRole('button', { name: 'التبديل إلى الإنجليزية' }).click()
   const limit = (name: string) => page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name })
   reviewed = 'failed'
   await limit('8').click()
-  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.getByRole('alert')).toContainText('Could not load the number of products on Sale.')
   reviewed = 'approved'
   let open!: () => void
   gate = new Promise(resolve => { open = resolve })

@@ -1,71 +1,66 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
-import { useBlocker, useLocation } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
-import { LocaleToggle } from '../../components/LocaleToggle'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import { getCategories, getProducts } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
 import {
-  createHomepagePreview, fillSections, getHomepageEditor, getHomepageItems, originalSections, pageTooLarge, sectionLimit, updateHomepage, uploadHomepageMedia,
-  type HomeHero, type HomepageEditor, type HomeRow, type HomeSection,
+  createPagePreview, fillSections, getHomepageItems, getPageEditor, originalSections, pageTooLarge, sectionLimit, updatePage, uploadHomepageMedia,
+  type HomeHero, type HomeRow, type PageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
 import { Catalogue, hasImages, InvalidField, missingField, newSection } from './homepage/sections'
 import { Icon } from './menu/MenuParts'
 import { CampaignCopy, Pair } from './homepage/CampaignCopy'
 import { ReviewFields, RowFields } from './homepage/ItemFields'
+import { EditorBar } from './homepage/EditorBar'
 import { HeroPreview, StaffPreview } from './homepage/HeroPreview'
 import './homepage/editor.css'
 import './homepage/sections.css'
 
+/** Edits the sections of the homepage, or of the campaign page in the address. */
 export default function AdminHomepage() {
   const { i18n } = useLingui()
+  const { slug } = useParams()
   const token = new URLSearchParams(useLocation().hash.slice(1)).get('preview')
   return <div className="he-page">
-    <title>{token ? i18n.t('Draft preview') : i18n.t('Homepage editor')}</title>
+    <title>{token ? i18n.t('Draft preview') : slug ? `${i18n.t('Edit sections')}: ${slug}` : i18n.t('Homepage editor')}</title>
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <div className="he-editor">
-      <header className="he-bar">
-        <div className="he-brand"><img src="/g1/crest.png" width="30" height="40" alt="" />{token !== null ? i18n.t('Draft preview') : i18n.t('Al Bahar Perfumes')}</div>
-        <a href="/admin" className="he-back" aria-label={i18n.t('Back to admin')}>
-          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-            <path d="M20 12H4m7-7-7 7 7 7" />
-          </svg>
-          <span>{i18n.t('Back to admin')}</span>
-        </a>
-        <LocaleToggle />
-      </header>
-      {token === null && <LoadEditor />}
+      <EditorBar title={token !== null ? i18n.t('Draft preview') : undefined} />
+      {token === null && <LoadEditor key={slug} slug={slug} />}
     </div>
-    {token !== null && <StaffPreview key={token} token={token} />}
+    {token !== null && <StaffPreview key={token} token={token} slug={slug} />}
   </div>
 }
 
-function LoadEditor() {
-  const { data, error, loading, reload } = useAdminFetch(getHomepageEditor)
+function LoadEditor({ slug }: { slug?: string }) {
+  const { data, error, loading, reload } = useAdminFetch(signal => getPageEditor(slug, signal), [slug])
   if (loading) return <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
   if (!data || error) return <div className="p-6">
-    <p role="alert">{i18n.t('Could not open the homepage editor. Check your access and try again.')}</p>
-    <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button>
+    <p role="alert">{slug ? i18n.t('Could not open this page. Check the link and your access, then try again.') : i18n.t('Could not open the homepage editor. Check your access and try again.')}</p>
+    <div className="he-links"><button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button>
+      {slug && <Link className="he-text" to="/admin/pages">{i18n.t('All pages')}</Link>}</div>
   </div>
   return <Editor initial={data} reload={reload} />
 }
 
-function messages() {
+function messages(campaign: boolean) {
   return {
-    published: i18n.t('Showing the published homepage.'), loaded: i18n.t('Saved draft reopened. The shop is unchanged.'),
+    published: campaign ? i18n.t('Showing the published page.') : i18n.t('Showing the published homepage.'), loaded: i18n.t('Saved draft reopened. The shop is unchanged.'),
     changed: i18n.t('Unsaved changes'), saved: i18n.t('Draft saved.'),
-    live: i18n.t('Homepage published in both languages.'), restored: i18n.t('Previous version restored as a draft. Publish to update the shop.'),
+    blank: i18n.t('This page has no sections yet.'),
+    live: campaign ? i18n.t('Page published in both languages.') : i18n.t('Homepage published in both languages.'), restored: i18n.t('Previous version restored as a draft. Publish to update the shop.'),
     discarded: i18n.t('Draft discarded. Showing the published version.'), saving: i18n.t('Saving...'), checking: i18n.t('Checking the file...'),
     conflict: i18n.t('Another editor saved changes. Reload to open the latest version.'),
     invalid: i18n.t('Check the captions, media and destination before saving.'),
     failed: i18n.t('Could not confirm the change. Check your connection and reload.'),
     denied: i18n.t('You do not have access to this page. Ask the owner for permission.'),
-    tooLarge: i18n.t('Shorten the homepage or remove sections before saving.'),
+    tooLarge: campaign ? i18n.t('Shorten the text or remove sections before saving.') : i18n.t('Shorten the homepage or remove sections before saving.'),
     required: i18n.t('Complete the marked field.'), visible: i18n.t('Add or show at least one section.'),
     imageError: i18n.t('Choose a JPG, PNG or WebP image at least 240 px on each side, up to 32 megapixels.'),
     videoError: i18n.t('Choose an MP4 or WebM video between 1 and 60 seconds, up to 4K.'),
@@ -98,12 +93,17 @@ function PreviewItems({ sections, ...props }: Omit<ComponentProps<typeof HeroPre
   return <HeroPreview {...props} sections={fillSections(sections, row => data.rows.get(rowKey(row)), data.reviews)} />
 }
 
-const defaults: HomeSection[] = originalSections()
-function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => void }) {
+const original: HomeSection[] = originalSections(), none: HomeSection[] = []
+function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }) {
   useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
   const [page, setPage] = useState(initial)
+  // A new campaign page starts empty. The homepage always has its original sections.
+  const campaign = page.kind === 'campaign'
+  const slug = campaign ? page.slug : undefined
+  const defaults = campaign ? none : original
+  const canCompare = !campaign || !!page.published
   const [sections, setSections] = useState(initial.draft ?? initial.published ?? defaults)
   const [index, setIndex] = useState(0)
   const current = sections[index]
@@ -116,7 +116,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   const [busy, setBusy] = useState(false)
   const [live, setLive] = useState(false)
   const [link, setLink] = useState('')
-  const [status, setStatus] = useState<Status>(initial.draft ? 'loaded' : 'published')
+  const [status, setStatus] = useState<Status>(initial.draft ? 'loaded' : canCompare ? 'published' : 'blank')
   const [announcement, setAnnouncement] = useState(0)
   const [confirmation, setConfirmation] = useState<Confirmation>()
   const [stale, setStale] = useState(false)
@@ -206,11 +206,11 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     const selection = active instanceof HTMLInputElement ? [active.selectionStart, active.selectionEnd] : null
     setBusy(true); setStatus('saving')
     try {
-      const result = await updateHomepage(action, page.revision, action === 'draft' || action === 'publish' ? sections : undefined)
+      const result = await updatePage(action, page.revision, action === 'draft' || action === 'publish' ? sections : undefined, slug)
       const next = result.draft ?? result.published ?? defaults
       setPage(result); setSections(next); setLive(false); setLink('')
       if (action === 'restore' || action === 'discard') { setIndex(0); setMedia(false); setDetails(false); setSlot('desk') }
-      setStatus(({ draft: 'saved', publish: 'live', restore: 'restored', discard: 'discarded' } as const)[action])
+      setStatus(({ draft: 'saved', publish: 'live', restore: 'restored', discard: canCompare ? 'discarded' : 'blank' } as const)[action])
     } catch (error) { handleError(error) }
     finally {
       setBusy(false); focusAfter(active)
@@ -233,8 +233,8 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   async function createLink() {
     setBusy(true)
     try {
-      const { token } = await createHomepagePreview(page.revision)
-      setLink(`/admin/homepage#preview=${encodeURIComponent(token)}`); setStatus('link')
+      const { token } = await createPagePreview(page.revision, slug)
+      setLink(`${slug ? `/admin/pages/${slug}` : '/admin/homepage'}#preview=${encodeURIComponent(token)}`); setStatus('link')
     } catch (error) { handleError(error) }
     finally { setBusy(false) }
   }
@@ -272,7 +272,8 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
     } finally { setBusy(false); focusAfter(active) }
   }
   const confirmations = {
-    publish: [i18n.t('Publish this homepage?'), i18n.t('Both languages will update in the shop. You can restore the previous version.'), i18n.t('Publish')],
+    publish: [campaign ? i18n.t('Publish this page?') : i18n.t('Publish this homepage?'), canCompare
+      ? i18n.t('Both languages will update in the shop. You can restore the previous version.') : i18n.t('Once you publish, anyone with the link can view the page in Arabic or English.'), i18n.t('Publish')],
     discard: [i18n.t('Discard draft?'), i18n.t('This removes all edits, including the saved draft.'), i18n.t('Discard')],
     replace: [i18n.t('Replace current edits?'), i18n.t('This replaces the captions and media in both languages. The shop stays unchanged until you publish.'), i18n.t('Replace')],
     reload: [i18n.t('Reload the editor?'), i18n.t('Unsaved changes will be lost.'), i18n.t('Reload')],
@@ -282,7 +283,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
   }
   const leaving = blocker.state === 'blocked'
   const [title, explanation, verb] = confirmations[leaving ? 'leave' : confirmation?.action ?? 'publish']
-  const label = messages()
+  const label = messages(campaign)
   const types = { hero: i18n.t('Hero'), banner: i18n.t('Banner'), 'text-image': i18n.t('Text and image'), faq: i18n.t('FAQ'),
     'product-row': i18n.t('Product row'), reviews: i18n.t('Reviews') }
   const rowProducts = (row: HomeRow) => row.source !== 'chosen' ? rowItems(row)?.products
@@ -309,17 +310,18 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
         {!live && link && <a className="he-text" href={link} target="_blank" rel="noopener noreferrer">{i18n.t('Open preview')}</a>}
       </div>
       <PreviewItems key={String(live)} sections={live ? page.published ?? defaults : sections} language={locale} screen={screen} select={setScreen}
-        live={live} compare={compare} toggle={() => setLive(!live)} />
+        campaign={campaign ? page.search?.title : undefined} live={live} compare={compare} toggle={canCompare ? () => setLive(!live) : undefined} />
       <p role="status">{label[stale ? 'conflict' : live ? 'published' : dirty ? 'changed' : status]}</p>
     </div>}
     <div className="he-sections" hidden={preview}>
       <div className="he-line he-intro">
-        <div><h1>{i18n.t('Homepage editor')}</h1>
+        <div><Link className="he-text he-pages" to={`/admin/pages?page=${slug ?? 'home'}`}><Icon name="back" />{i18n.t('All pages')}</Link>
+          <h1>{campaign ? page.search?.title[locale] : i18n.t('Homepage editor')}</h1>
           {publishedBy && <p>{i18n.t('Published by {name} on {date}', {
               name: publishedBy[`name_${locale}`], date: new Date(publishedBy.at).toLocaleString(locale),
             })}</p>}
         </div>
-        <button className="he-action" disabled={busy} onClick={() => review(true)}><Icon name="eye" />{i18n.t('View published')}</button>
+        {canCompare && <button className="he-action" disabled={busy} onClick={() => review(true)}><Icon name="eye" />{i18n.t('View published')}</button>}
       </div>
       {warn && <div role="alert" className="he-warning"><Icon name="issue" /><span>{warn}</span>
         {!dirty && <button className="he-text" disabled={busy} onClick={() => review(false)}>{i18n.t('Review draft')}</button>}
@@ -370,7 +372,7 @@ function Editor({ initial, reload }: { initial: HomepageEditor; reload: () => vo
               : <RowFields key={index} value={current.content} items={rowItems(current.content)} retry={retryItems} change={content => update({ ...current, content })} />}
           </> : !media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
             : current.type === 'hero' ? <CampaignMedia hero={current.content} change={content => update({ ...current, content })}
-              slot={slot} select={next => { setSlot(next); setScreen(next) }} reset={reset} choose={choose} />
+              slot={slot} select={next => { setSlot(next); setScreen(next) }} reset={reset} choose={choose} photoOnly={campaign} />
               : <SectionImages section={current} change={update} choose={(file, slot) => choose(file, 'poster', slot)} />}
           </InvalidField.Provider></Catalogue.Provider>
         </section>}

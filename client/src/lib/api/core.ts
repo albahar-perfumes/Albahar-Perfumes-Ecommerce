@@ -1,11 +1,14 @@
 import type { ApiResponse } from '../types'
+import { logoutUnfinished } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  data: unknown
+  constructor(status: number, message: string, data?: unknown) {
     super(message)
     this.name = 'HttpError'
     this.status = status
+    this.data = data
   }
 }
 
@@ -32,9 +35,14 @@ export function getTokenFromStorage(): string | null {
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 function authHeaders(): Record<string, string> {
-  const token = getTokenFromStorage()
+  const token = logoutUnfinished() ? null : getTokenFromStorage()
   if (token) return { Authorization: `Bearer ${token}` }
   return {}
+}
+
+// Omit the previous user's cookie until the server confirms logout. authHeaders omits the token too.
+function credentials() {
+  return logoutUnfinished() ? 'omit' : 'include'
 }
 
 function expireSession(status: number, authorization?: string) {
@@ -59,7 +67,7 @@ function answered(path: string, method = 'GET') {
 async function send<T>(path: string, init: RequestInit, read: (response: Response) => Promise<T>) {
   const slow = setTimeout(unanswered, 2000)
   try {
-    const response = await fetch(`${BASE}${path}`, { ...init, credentials: 'include' })
+    const response = await fetch(`${BASE}${path}`, { credentials: credentials(), ...init })
     const body = await read(response)
     answered(path, init.method)
     return { response, body }
@@ -122,7 +130,8 @@ export async function fetchPage<T>(path: string, signal?: AbortSignal) {
   return { data: body.data, total: body.total, page: body.page, limit: body.limit }
 }
 
-async function request<T>(path: string, init?: RequestInit, signal = init?.signal ?? undefined) {
+/** The whole response, for the few that carry more than data. */
+export async function request<T>(path: string, init?: RequestInit, signal = init?.signal ?? undefined) {
   // A lost response does not mean the server failed to commit the write.
   const delays = (init?.method ?? 'GET').toUpperCase() === 'GET' ? [500, 1000] : []
   for (let attempt = 0; attempt <= delays.length; attempt++) {
@@ -147,7 +156,7 @@ async function request<T>(path: string, init?: RequestInit, signal = init?.signa
         expireSession(res.status, mergedHeaders.Authorization)
         try {
           const eb = JSON.parse(text) as ApiResponse<T>
-          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`)
+          throw new HttpError(res.status, eb.error || `Server returned ${res.status}: ${res.statusText}`, eb.data)
         } catch (e) {
           if (e instanceof SyntaxError) throw new HttpError(res.status, `Server returned ${res.status}: ${res.statusText}`)
           throw e

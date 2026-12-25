@@ -68,7 +68,7 @@ export function getPaymentStatus(orderId: string, sig: string) {
 }
 
 export function createReview(data: { product_id: number; rating: number; comment?: string }) {
-  return submit<Review>('/reviews', data)
+  return submit<{ id: number }>('/reviews', data)
 }
 
 export function getPaymentOrderItems(orderId: string, sig: string) {
@@ -77,5 +77,5 @@ export function getPaymentOrderItems(orderId: string, sig: string) {
 }
 
 export function createGuestReview(data: { order_id: string; sig: string; product_id: number; rating: number; comment?: string }) {
-  return submit<Review>('/reviews/guest', data)
+  return submit<{ id: number }>('/reviews/guest', data)
 }

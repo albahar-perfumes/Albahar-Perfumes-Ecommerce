@@ -1,15 +1,19 @@
 import { Router, type Response } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
+import { reviewerName } from '../lib/reviewerName.js'
 import { validateOrderSig } from './payments/core.js'
 
 const router = Router()
 
+type ReviewRow = { id: number; product_id: number; rating: number; comment: string | null; created_at: string; account_ar: string; account_en: string }
+
+// Anyone can read this list. Name each column so account details never reach it.
 router.get('/', (req, res) => {
   const { product_id } = req.query
   const db = getDb()
   let sql = `
-    SELECT r.*, u.name_ar as user_name_ar, u.name_en as user_name_en
+    SELECT r.id, r.product_id, r.rating, r.comment, r.created_at, u.name_ar AS account_ar, u.name_en AS account_en
     FROM reviews r
     JOIN users u ON u.id = r.user_id
     WHERE r.approved = 1
@@ -23,8 +27,11 @@ router.get('/', (req, res) => {
 
   sql += ' ORDER BY r.created_at DESC, r.id DESC LIMIT 20'
 
-  const reviews = db.prepare(sql).all(...params)
-  res.json({ ok: true, data: reviews })
+  const rows = db.prepare(sql).all(...params) as ReviewRow[]
+  res.json({ ok: true, data: rows.map(({ account_ar, account_en, ...review }) => {
+    const ar = reviewerName(account_ar), en = reviewerName(account_en)
+    return { ...review, name: { ar: ar ?? en, en: en ?? ar } }
+  }) })
 })
 
 router.get('/mine', requireAuth, (req, res) => {
@@ -57,14 +64,7 @@ function submit(res: Response, userId: number, product: number, rating: number, 
     return
   }
 
-  const review = db.prepare(`
-    SELECT r.*, u.name_ar as user_name_ar, u.name_en as user_name_en
-    FROM reviews r
-    JOIN users u ON u.id = r.user_id
-    WHERE r.id = ?
-  `).get(result.lastInsertRowid)
-
-  res.set('Cache-Control', 'private, no-store').status(201).json({ ok: true, data: review })
+  res.set('Cache-Control', 'private, no-store').status(201).json({ ok: true, data: { id: result.lastInsertRowid } })
 }
 
 router.post('/', requireAuth, (req, res) => {

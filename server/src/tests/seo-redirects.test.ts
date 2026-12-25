@@ -41,6 +41,7 @@ describe('seoRedirects middleware', () => {
     ['/api/health/', undefined, 200, undefined],
     ['/wp-login.php', undefined, 404, undefined],
     ['/products/trat-copy.json', undefined, 404, undefined],
+    ['/p/trat-copy.json', undefined, 200, undefined],
   ]
 
   for (const [path, host, status, location] of cases) {

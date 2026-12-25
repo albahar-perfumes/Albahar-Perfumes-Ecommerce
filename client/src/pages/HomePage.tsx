@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { getHomeSections, originalSections, type HomeProduct, type HomeViewSection } from '../lib/api/homepage'
+import { getHome, originalSections, type HomeProduct, type HomeViewSection } from '../lib/api/homepage'
 import type { HomeOpening } from '../../../server/lib/homepage'
 import { HomeSectionView } from '../components/HomeSections'
 import { HomeDepartments } from '../components/HomeDepartments'
@@ -13,6 +13,7 @@ import { HomeOils } from '../components/HomeOils'
 import { getFeaturedProducts, getProducts } from '../lib/api/products'
 import type { Product } from '../lib/types'
 import { returnedToControl } from '../lib/shopNavigation'
+import { removeServedTags } from '../lib/servedTags'
 import { Seo } from '../components/Seo'
 import { ServicesSection } from '../components/ServicesSection'
 import { WhyChooseUs } from '../components/WhyChooseUs'
@@ -123,26 +124,30 @@ export function HomeContent({ sections, target, preview, filmControls }: {
 
 export function HomePage() {
   const { i18n } = useLingui()
+  const { locale } = useLocale()
   // React replaces this element on the first render. Later visits fetch the current publication.
-  const [opening] = useState(() => {
+  const [home, setHome] = useState(() => {
     const snapshot = document.getElementById('published-home')?.textContent
     return snapshot ? JSON.parse(snapshot) as HomeOpening<HomeProduct> : undefined
   })
-  const [sections, setSections] = useState<HomeViewSection[] | undefined>(opening?.sections)
   useEffect(() => {
-    if (sections !== undefined) return
+    if (home) return
     const ac = new AbortController()
-    getHomeSections(ac.signal).catch(() => null).then(data => {
-      if (!ac.signal.aborted) setSections(data ?? originalSections())
+    getHome(ac.signal).catch(() => ({ sections: originalSections() })).then(current => {
+      if (!ac.signal.aborted) setHome(current)
     })
     return () => ac.abort()
-  }, [sections])
+  }, [home])
 
-  const hero = sections?.[0]?.type === 'hero' ? sections[0].content : null
+  useLayoutEffect(removeServedTags, [])
+  const search = home?.search
+  const opening = home?.sections[0]
+  const hero = opening?.type === 'hero' ? opening.content : null
   return <>
-    <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
+    <Seo title={search?.title[locale] ?? i18n.t('Home')} exact={!!search}
+      description={search ? search.description[locale].trim() : i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
       image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}${hero?.desk.poster?.url ?? '/g1/horizon.webp'}`} />
-    {sections ? <HomeContent sections={sections} target={opening?.target} /> :
+    {home ? <HomeContent sections={home.sections} target={home.target} /> :
       <div className="min-h-[100dvh]"><div className="home-hero" aria-busy="true" /></div>}
   </>
 }
