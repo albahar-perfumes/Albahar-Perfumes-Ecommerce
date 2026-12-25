@@ -34,6 +34,12 @@ export function RowFields({ value, change, items, retry }: {
   const [categories, products] = data ?? [[], []]
   const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
   const full = ids.length >= rowLimit
+  const catalogueFailed = source !== 'sale' && (!!error || refreshFailed)
+  const countFailed = source !== 'chosen' && !!retry
+  const failures = [
+    ...catalogueFailed ? [i18n.t('Failed to load products')] : [],
+    ...countFailed ? [source === 'sale' ? i18n.t('Could not load the number of products on Sale.') : i18n.t('Could not load the number of products in this category.')] : [],
+  ]
   function move(from: number, by: number) {
     const next = [...ids]
     next.splice(from + by, 0, ...next.splice(from, 1))
@@ -51,9 +57,7 @@ export function RowFields({ value, change, items, retry }: {
     <h3>{i18n.t('Products to show')}</h3>
     <Choice label={i18n.t('Products to show')} options={[['chosen', i18n.t('Handpicked')], ['category', i18n.t('Category')], ['sale', i18n.t('On Sale')]]}
       value={source} select={source => change({ ...value, source })} />
-    {(error || refreshFailed) && source !== 'sale' ? <LoadError message={i18n.t('Failed to load products')} retry={reload} />
-      : retry && source !== 'chosen' && <LoadError retry={retry} message={source === 'sale'
-        ? i18n.t('Could not load the number of products on Sale.') : i18n.t('Could not load the number of products in this category.')} />}
+    {failures.length > 0 && <LoadError message={failures.join('. ')} retry={() => { if (catalogueFailed) reload(); if (countFailed) retry() }} />}
     {source === 'chosen' && <>
       {data && ids.length > 0 && !ids.some(id => products.some(p => p.id === id)) && <Notice>{i18n.t('All products in this row were deleted. Add at least one product to show the row.')}</Notice>}
       <ol className="he-items">{ids.map((id, index) => {
@@ -62,7 +66,7 @@ export function RowFields({ value, change, items, retry }: {
         const image = product && shopImages(product.images)[0]
         return <li key={id}>
           <span className="he-thumb">{image ? <img src={image} alt="" loading="lazy" /> : <Icon name={data && !product ? 'issue' : 'header'} />}</span>
-          <span><strong>{name}</strong><small>{product ? product.in_stock ? <bdi dir="ltr">{formatKWD(product.price)}</bdi> : <b>{i18n.t('Sold Out')}</b>
+          <span><strong data-deleted={!product || undefined}>{name}</strong><small>{product ? product.in_stock ? <bdi dir="ltr">{formatKWD(product.price)}</bdi> : <b>{i18n.t('Sold Out')}</b>
             : data && <b>{i18n.t('Hidden from shoppers')}</b>}</small></span>
           <span className="he-item-tools">
             <button type="button" id={`row-up-${id}`} disabled={!index} aria-label={i18n.t('Move up: {name}', { name })} onClick={() => move(index, -1)}><Icon name="up" /></button>

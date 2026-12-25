@@ -59,6 +59,7 @@
 .he-items li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-block: 8px; border-bottom: 1px solid var(--he-line); }
 .he-items .he-thumb { width: 58px; }
 .he-items strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; line-height: 1.45; }
+.he-items strong[data-deleted] { display: block; }
 .he-items small { display: block; }
 .he-items b { color: #982820; font-weight: 650; }
 .he-item-tools { display: flex; color: var(--he-wine); }
@@ -103,7 +104,8 @@ html:has(.he-editor dialog[open]) { overflow: hidden; }
   .he-intro h1 { font-size: 27px; }
   .he-intro h1:dir(rtl) { font-size: 31px; }
   .he-editor .he-intro { flex-wrap: nowrap; }
-  .he-intro button, .he-warning .he-text { flex: none; font-size: 13px; min-width: min-content; max-width: 80px; overflow-wrap: normal; text-align: center; line-height: 1.45; }
+  .he-intro button, .he-warning .he-text { font-size: 13px; max-width: 80px; text-align: center; line-height: 1.45; }
+  .he-intro button { min-width: min-content; overflow-wrap: normal; }
   .he-intro p, .he-editor .he-warning { font-size: 13px; }
   .he-editor .he-warning { margin-top: 12px; padding: 10px; gap: 8px; }
   .he-panels { display: block; }
