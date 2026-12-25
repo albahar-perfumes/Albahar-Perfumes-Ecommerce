@@ -1240,28 +1240,45 @@ test('staff check a courier status and correct a cash payment without leaving th
   await page.getByRole('button', { name: 'Refresh orders' }).click()
   await expect(card.getByText(/store has received the settlement/)).toBeVisible()
   await expect(card.getByLabel('Reason for change')).toHaveCount(0)
-
-  // The order leaves a filtered list once its status changes, but staff still see the result.
-  Object.assign(order, { status: 'packed', payment_status: 'pending', settlement_status: 'pending', delivery_status: 'accepted', history: [] })
-  await page.unroute('**/api/admin/orders?*')
-  await page.route('**/api/admin/orders?*', route => {
-    const data = new URL(route.request().url()).searchParams.get('status') === 'packed' && order.status !== 'packed' ? [] : [order]
-    return route.fulfill({ json: { ok: true, data, total: data.length } })
-  })
-  await page.getByRole('button', { name: 'Packed', exact: true }).click()
-  await check.click()
-  await expect(card).toHaveCount(0)
-  await expect(page.getByRole('status').filter({ hasText: 'Order 1: Armada now shows "Delivered".' })).toBeVisible()
 })
 
-test('two courier checks at once each keep their own button disabled', async ({ page }) => {
+test('a courier result stays in view after its order leaves the filtered list', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const orders = [1, 2, 3, 4, 5, 6].map(id => ({ id, items: [], status: 'packed', payment_status: 'pending', payment_method: 'cash_on_delivery', settlement_status: 'pending',
+    history: [], total: 12, created_at: '2026-01-01', delivery_id: `D${id}`, delivery_status: 'accepted' }))
+  await page.route('**/api/admin/orders?*', route => {
+    const data = orders.filter(o => o.status === 'packed')
+    return route.fulfill({ json: { ok: true, data, total: data.length } })
+  })
+  await page.route('**/api/admin/orders/settlements', route => route.fulfill({ json: { ok: true, data: null } }))
+  await page.route('**/api/delivery/refresh', route => {
+    Object.assign(orders[5], { status: 'delivered', delivery_status: 'completed' })
+    return route.fulfill({ json: { ok: true, data: { changed: true, delivery_status: 'completed' } } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/orders')
+  await page.getByRole('button', { name: 'Packed', exact: true }).click()
+  await page.getByRole('checkbox', { name: /#1$/ }).check()
+  await page.getByLabel('Received date').fill('2026-01-02')
+  await page.getByRole('button', { name: /Mark received/ }).click()
+  await expect(page.getByText('Settlement recorded.')).toBeVisible()
+  await page.getByRole('article').last().getByRole('button', { name: 'Check with Armada' }).press('Enter')
+  await expect(page.getByRole('article')).toHaveCount(5)
+  const result = page.getByRole('status').filter({ hasText: 'Order 6: Armada now shows "Delivered".' })
+  await expect(result).toBeFocused()
+  await expect(result).toBeInViewport({ ratio: 1 })
+})
+
+test('two courier checks at once stay separate and never contradict a newer order', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
   const orders = [1, 2].map(id => ({ id, items: [], status: 'packed', payment_status: 'paid', history: [], total: 12, created_at: '2026-01-01', delivery_id: `D${id}`, delivery_status: 'accepted' }))
   await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: orders, total: 2 } }))
+  let unavailable = false
   const held = new Map<number, () => void>()
   await page.route('**/api/delivery/refresh', async route => {
     await new Promise<void>(resolve => held.set(route.request().postDataJSON().order_id, resolve))
-    await route.fulfill({ json: { ok: true, data: { changed: false, delivery_status: 'accepted' } } })
+    await route.fulfill(unavailable ? { status: 502, json: { ok: false, error: 'ARMADA_UNCONFIRMED' } }
+      : { json: { ok: true, data: { changed: false, delivery_status: 'accepted' } } })
   })
   await page.goto('/admin/orders')
   const [first, second] = [0, 1].map(i => page.getByRole('article').nth(i))
@@ -1276,12 +1293,33 @@ test('two courier checks at once each keep their own button disabled', async ({ 
   held.get(1)!()
   await expect(first.getByRole('status')).toHaveText('Order 1: Armada shows no change in delivery status.')
   await expect(first.getByRole('button', check)).toHaveAttribute('aria-disabled', 'false')
+  await expect(second.getByRole('status')).toHaveText('Order 2: Armada shows no change in delivery status.')
+
+  unavailable = true
+  held.clear()
+  await second.getByRole('button', check).click()
+  await expect.poll(() => held.size).toBe(1)
+  held.get(2)!()
+  await expect(second.getByRole('alert')).toHaveText(/Nothing changed on this order/)
+
+  // The list shows both orders delivered before the answer to an earlier check arrives.
+  unavailable = false
+  await first.getByRole('button', check).click()
+  await expect.poll(() => held.has(1)).toBe(true)
+  for (const order of orders) Object.assign(order, { status: 'delivered', delivery_status: 'completed' })
+  await page.getByRole('button', { name: 'Refresh orders' }).click()
+  await expect(first.getByRole('button', check)).toHaveCount(0)
+  await expect(second.getByRole('alert')).toHaveCount(0)
+  const read = page.waitForResponse('**/api/admin/orders?*')
+  held.get(1)!()
+  await read
+  await expect(page.getByText(/no change in delivery status/)).toHaveCount(0)
 })
 
 test('a manual order without a saved address can only be paid online', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
   await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
-  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: { products: [], variants: [],
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: { products: [{ id: 3, name_en: 'Oud', name_ar: 'عود', price: 10 }], variants: [],
     users: [2, 3].map(id => ({ id, email: `customer${id}@example.test`, name_en: 'Customer', name_ar: 'عميل', is_wholesale: 0 })) } } }))
   await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
   let fail = true
@@ -1302,6 +1340,18 @@ test('a manual order without a saved address can only be paid online', async ({ 
   await expect(online).toBeChecked()
   await expect(online).toBeFocused()
   await expect(cash).toBeDisabled()
+
+  // The customer deletes the address before staff save the order.
+  await customer.selectOption('2')
+  await expect(page.getByRole('radio', { name: /Home Default/ })).toBeChecked()
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.route('**/api/admin/orders/draft', route => route.fulfill({ status: 400, json: { ok: false, error: 'INVALID_ADDRESS' } }))
+  await page.getByRole('combobox', { name: 'Product 1' }).selectOption('3')
+  await page.setViewportSize({ width: 390, height: 420 })
+  await page.getByRole('button', { name: 'Create Order' }).press('Enter')
+  await expect(page.getByText(/no saved addresses/)).toBeAttached()
+  await expect(online).toBeFocused()
+  await expect(online).toBeInViewport({ ratio: 1 })
 })
 
 test('staff see the courier refusal and retry cancellation on the same order', async ({ page }) => {

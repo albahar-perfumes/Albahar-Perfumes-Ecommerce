@@ -13,6 +13,13 @@ import { can as hasPermission, type AdminOrder, type Permission } from '../../li
 import { OrderHistory } from './OrderHistory'
 import { OrderActions } from './OrderActions'
 
+export interface OrderResult {
+  text: string
+  failed?: boolean
+  // Whether the result still agrees with the order as last read, or with its absence from the list.
+  holds: (order?: AdminOrder) => boolean
+}
+
 interface OrderCardProps {
   order: AdminOrder
   selection?: { checked: boolean; disabled: boolean; toggle: () => void }
@@ -21,7 +28,7 @@ interface OrderCardProps {
     refresh: () => void
     reload: (message?: string) => void
     done: (message: string) => void
-    onRefreshCourier: (id: number) => void
+    onRefreshCourier: () => void
     onAdvance: (id: number, status: string) => void
     onCancel: (id: number) => void
     onMarkPaid: (id: number) => void
@@ -37,12 +44,12 @@ interface OrderCardProps {
   courierBusy: boolean
   cancellingOrderId: number | null
   dispatchError: Record<number, string>
-  notice: string
+  result?: OrderResult
 }
 
 export function OrderCard({
   order, selection, locale, actions, statusLabel, nextOrderStatus, branchDisplayName, branch, setBranch,
-  courierBusy, cancellingOrderId, dispatchError, notice,
+  courierBusy, cancellingOrderId, dispatchError, result,
 }: OrderCardProps) {
   const { user } = useAuth()
   const { i18n } = useLingui()
@@ -58,11 +65,11 @@ export function OrderCard({
   const closed = !courier || delivery === 'failed' || delivery === 'canceled'
   const next = nextOrderStatus(status)
   const canCheck = pack && !closed && ['confirmed', 'packed', 'dispatched'].includes(status)
-  const result = useRef<HTMLParagraphElement>(null)
+  const resultText = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     // A delivered order loses its check button, and keyboard focus with it.
-    if (notice && !canCheck && document.activeElement === document.body) result.current?.focus({ preventScroll: true })
-  }, [notice, canCheck])
+    if (result && !canCheck && document.activeElement === document.body) resultText.current?.focus()
+  }, [result, canCheck])
   const address = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address
   return (
     <article className="border-t border-border py-6 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -142,11 +149,12 @@ export function OrderCard({
             {order.delivery_tracking_url && <a href={order.delivery_tracking_url} target="_blank" rel="noreferrer" className="underline text-primary-text">{i18n.t('Tracking')}</a>}
             {canCheck && <div className="basis-full space-y-2">
               <p className="text-ink-muted">{i18n.t('Check with Armada for the latest delivery status on this booking.')}</p>
-              <Button variant="secondary" className="aria-disabled:opacity-60" aria-disabled={busy} onClick={() => { if (!busy) actions.onRefreshCourier(id) }}>{i18n.t('Check with Armada')}</Button>
+              <Button variant="secondary" className="aria-disabled:opacity-60" aria-disabled={busy} onClick={() => { if (!busy) actions.onRefreshCourier() }}>{i18n.t('Check with Armada')}</Button>
             </div>}
           </div>
         )}
-        <p ref={result} role="status" tabIndex={-1} className="text-sm empty:sr-only">{notice}</p>
+        <p ref={result?.failed ? undefined : resultText} role="status" tabIndex={-1} className="text-sm empty:sr-only">{!result?.failed && result?.text}</p>
+        {result?.failed && <p ref={resultText} role="alert" tabIndex={-1} className="text-sm text-destructive">{result.text}</p>}
         {dispatchError[id] && <p role="alert" className="text-sm text-destructive">{dispatchError[id]}</p>}
         <div className="flex flex-wrap gap-4 text-sm empty:hidden [&_button]:min-h-11">
           {pack && next && closed && (status !== 'placed' || !order.upi_status) && (

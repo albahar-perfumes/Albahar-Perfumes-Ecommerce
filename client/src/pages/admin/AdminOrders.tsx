@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, refreshDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAuth } from '../../contexts/AuthContext'
-import { can } from '../../lib/types'
+import { can, type AdminOrder } from '../../lib/types'
 import { getDraftAddresses, receiveSettlements, type DraftAddress, type OrderFilters } from '../../lib/api/admin'
 import { useLingui } from '@lingui/react'
 import { ORDER_STATUSES } from '../../lib/config'
@@ -15,7 +15,7 @@ import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
-import { OrderCard } from './OrderCard'
+import { OrderCard, type OrderResult } from './OrderCard'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { AdminPagination } from '../../components/AdminPagination'
 
@@ -51,31 +51,22 @@ export function AdminOrders() {
   const canView = can(user, 'view_orders')
   const canCreate = can(user, 'create_manual_orders')
   const [filters, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
-  const { data: orders, loading, error, reload: reloadPage, refresh: refreshPage, refreshFailed, pagination } = useAdminPage(
+  const { data: orders, loading, error, reload: load, refresh, refreshFailed, pagination } = useAdminPage(
     (page, signal) => canView ? getAdminOrders(page, signal, filters) : Promise.resolve({ data: [], total: 0 }),
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
   const [selected, setSelected] = useState<number[]>([])
   const [settling, setSettling] = useState(false)
   const [notice, setNotice] = useState('')
-  const [orderNotice, setOrderNotice] = useState<{ id: number; text: string }>()
-  // A filter can remove the order that just changed, and its own notice with it.
-  const removedNotice = orderNotice && !orders.some(o => o.id === orderNotice.id) ? orderNotice.text : ''
-  const pageNotice = useRef<HTMLParagraphElement>(null)
+  const [results, setResults] = useState<Record<number, OrderResult | undefined>>({})
+  const setResult = (id: number, result?: OrderResult) => setResults(previous => ({ ...previous, [id]: result }))
+  // A filter can remove the order that just changed, and its own result with it.
+  const removedResults = Object.entries(results).flatMap(([id, result]) =>
+    result?.holds() && !orders.some(o => o.id === Number(id)) ? [result.text] : []).join(' ')
+  const removedResult = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
-    if (removedNotice && document.activeElement === document.body) pageNotice.current?.focus({ preventScroll: true })
-  }, [removedNotice])
-
-  // Fresh orders can contradict the last result, so it goes unless this read follows it.
-  function load() {
-    setOrderNotice(undefined)
-    reloadPage()
-  }
-
-  function refresh(result?: typeof orderNotice) {
-    setOrderNotice(result)
-    refreshPage()
-  }
+    if (removedResults && document.activeElement === document.body) removedResult.current?.focus()
+  }, [removedResults])
   const pendingSelection = orders.filter(o => o.settlement_status === 'pending' && selected.includes(o.id))
   const selectedPendingIds = pendingSelection.map(o => o.id)
   const latestOrder = pendingSelection.map(o => o.created_at).sort().at(-1)
@@ -84,7 +75,7 @@ export function AdminOrders() {
   function changePage(page: number) {
     setSelected([])
     setNotice('')
-    setOrderNotice(undefined)
+    setResults({})
     pagination.setPage(page)
   }
 
@@ -131,7 +122,7 @@ export function AdminOrders() {
   useEffect(() => {
     // The Retry button disappears while addresses load and takes keyboard focus with it.
     if (addresses !== undefined && document.activeElement === document.body) {
-      draftForm.current?.querySelector<HTMLElement>('[role=alert] button, [name=draftAddress]:checked, [name=draftPayment]:checked')?.focus({ preventScroll: true })
+      draftForm.current?.querySelector<HTMLElement>('[role=alert] button, [name=draftAddress]:checked, [name=draftPayment]:checked')?.focus()
     }
   }, [addresses])
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
@@ -327,22 +318,26 @@ export function AdminOrders() {
     })
   }
 
-  async function refreshCourier(id: number) {
+  async function refreshCourier(order: AdminOrder) {
+    const { id } = order
+    const shows = (status?: string) => (now: AdminOrder) => now === order ||
+      (now.booking_reference === order.booking_reference && now.delivery_status === status)
     startCourier(id)
-    setOrderNotice(undefined)
-    let text = ''
+    setResult(id)
     setDispatchError(p => ({ ...p, [id]: '' }))
     try {
       const { changed, delivery_status } = await refreshDelivery(id)
-      text = changed ? i18n.t('Order {id}: Armada now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
-        : i18n.t('Order {id}: Armada shows no change in delivery status.', { id })
+      setResult(id, { holds: now => !now || shows(delivery_status)(now),
+        text: changed ? i18n.t('Order {id}: Armada now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
+          : i18n.t('Order {id}: Armada shows no change in delivery status.', { id }) })
     } catch (e) {
-      setDispatchError(p => ({ ...p, [id]: e instanceof HttpError && e.message === 'ARMADA_UNCONFIRMED'
-        ? i18n.t('Could not confirm the delivery status with Armada. Nothing changed on this order. Try again.')
-        : i18n.t('Refresh the order and check its history before trying again.') }))
+      setResult(id, e instanceof HttpError && e.message === 'ARMADA_UNCONFIRMED'
+        ? { failed: true, holds: now => !!now && shows(order.delivery_status)(now),
+          text: i18n.t('Could not confirm the delivery status with Armada. Nothing changed on this order. Try again.') }
+        : { failed: true, holds: () => true, text: i18n.t('Refresh the order and check its history before trying again.') })
     }
     endCourier(id)
-    refresh(text ? { id, text } : undefined)
+    refresh()
   }
 
   async function resolveBooking(orderId: number, request: Promise<null>) {
@@ -401,7 +396,8 @@ export function AdminOrders() {
           </select>
         </label>
       </div>}
-      <p ref={pageNotice} role="status" tabIndex={-1} className="text-sm mb-3">{notice || removedNotice}</p>
+      <p role="status" className="text-sm mb-3">{notice}</p>
+      <p ref={removedResult} role="status" tabIndex={-1} className="text-sm mb-3 empty:sr-only">{removedResults}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
         <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [html:has(.cookie-strip)_&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
           // With large text, the space kept above the cookie prompt leaves too little room below the notice, so these
@@ -502,7 +498,7 @@ export function AdminOrders() {
         {refreshFailed && <p role="alert" className="text-destructive">
           {i18n.t('Order history may be out of date. Refresh it before sending again.')}
         </p>}
-        <Button variant="ghost" className="min-h-11 underline" onClick={() => refresh()}>
+        <Button variant="ghost" className="min-h-11 underline" onClick={() => { setResults({}); refresh() }}>
           {refreshFailed ? i18n.t('Retry') : i18n.t('Refresh orders')}
         </Button>
       </div>
@@ -527,9 +523,10 @@ export function AdminOrders() {
               },
               done: text => {
                 setDispatchError(previous => ({ ...previous, [order.id]: '' }))
-                refresh({ id: order.id, text })
+                setResult(order.id, { text, holds: now => !now || now === order || now.payment_status !== order.payment_status })
+                refresh()
               },
-              onRefreshCourier: refreshCourier,
+              onRefreshCourier: () => refreshCourier(order),
               onAdvance: advanceStatus,
               onCancel: setConfirmCancelId,
               onMarkPaid: handleMarkPaid,
@@ -545,7 +542,7 @@ export function AdminOrders() {
             courierBusy={dispatching.includes(order.id)}
             cancellingOrderId={cancellingOrderId}
             dispatchError={dispatchError}
-            notice={orderNotice?.id === order.id ? orderNotice.text : ''}
+            result={results[order.id]?.holds(order) ? results[order.id] : undefined}
           />
         ))}
 
