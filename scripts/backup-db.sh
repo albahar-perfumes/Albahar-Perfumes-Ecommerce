@@ -55,7 +55,7 @@ list_documents() {
   [[ "$tables" == 0 ]] || sqlite3 "$db" "SELECT file_key || ':' || size FROM product_documents"
 }
 
-# Find the saved PDFs that still match their recorded checksums.
+# Load only saved PDFs that match their recorded checksums.
 declare -A SAVED=()
 load_saved() {
   local line key
@@ -66,8 +66,8 @@ load_saved() {
   done < <(cd "$HELD_DIR" && sha256sum --check "$SAVED_LIST" 2>/dev/null)
 }
 
-# Save each listed PDF as a hard link. If that fails, try a copy.
-# Never overwrite a file. Return an error if any PDF could not be saved.
+# Create a hard link to each listed PDF. If that fails, try to copy it.
+# Never overwrite a file. Return an error if any PDF fails to save.
 hold_documents() {
   local document key live sum failed=0
   for document; do
@@ -80,9 +80,9 @@ hold_documents() {
         { (( $(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }') > KEEP_FREE_KB )) &&
           cp -p -- "$live" "$WORK/pdf" && sync -- "$WORK/pdf"; }; } &&
       { ln -T -- "$WORK/pdf" "$HELD_DIR/$key" 2>/dev/null || [[ -f "$HELD_DIR/$key" ]]; } &&
-      # Accept a file that was already in the folder only if it matches the app's PDF.
+      # Accept an existing file only if it has the same checksum as the app's PDF.
       sum=$(sha256sum < "$WORK/pdf") && [[ "$(sha256sum < "$HELD_DIR/$key")" == "$sum" ]] &&
-      # Start a new line in case the disk filled up during the last write.
+      # Start a new line in case a full disk cut the last entry short.
       printf '\n%s  %s\n' "${sum%% *}" "$key" >> "$SAVED_LIST"; then
       SAVED[$key]=1
     else
@@ -98,8 +98,8 @@ matching() {
   timeout --foreground 10m rclone check "$1" "$2" --one-way --match - "${@:3}" 2>>"$LOG_FILE" || true
 }
 
-# Upload every saved PDF, even if its snapshot is no longer on this server.
-# Remove the mark from a snapshot only after all its PDFs match the files in B2.
+# Retry uploads until B2 has every saved PDF, even after local snapshots are deleted.
+# Remove the mark only when every PDF in the snapshot matches its copy in B2.
 upload_documents() {
   local file documents document key
   local -A in_b2=()
@@ -115,7 +115,7 @@ upload_documents() {
       if [[ -n "$key" ]]; then in_b2[$key]=1; fi
     done < <(printf '%s\n' "${!SAVED[@]}" | matching "$HELD_DIR" "$REMOTE/documents" --files-from-raw -)
     if (( ${#in_b2[@]} < ${#SAVED[@]} )); then
-      log "WARNING: could not verify $(( ${#SAVED[@]} - ${#in_b2[@]} )) of ${#SAVED[@]} saved PDFs in B2. The next backup will try again."
+      log "WARNING: Could not verify $(( ${#SAVED[@]} - ${#in_b2[@]} )) of ${#SAVED[@]} saved PDFs in B2. The next backup will retry the upload and check again."
     fi
   fi
 
