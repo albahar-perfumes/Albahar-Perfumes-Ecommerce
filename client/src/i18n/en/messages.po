@@ -4408,8 +4408,8 @@ msgstr "Choose a password different from your current one."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Shorten your password. The limit is 72 English letters or 36 Arabic letters. Arabic letters count as two each. English letters, digits 0 to 9 and common symbols count as one each."
-msgstr "Shorten your password. The limit is 72 English letters or 36 Arabic letters. Arabic letters count as two each. English letters, digits 0 to 9 and common symbols count as one each."
+msgid "Shorten your password. The limit is 72 English letters or 36 Arabic letters."
+msgstr "Shorten your password. The limit is 72 English letters or 36 Arabic letters."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx

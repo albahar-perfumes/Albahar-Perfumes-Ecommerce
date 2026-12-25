@@ -4408,8 +4408,8 @@ msgstr "اختر كلمة مرور مختلفة عن الحالية."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
-msgid "Shorten your password. The limit is 72 English letters or 36 Arabic letters. Arabic letters count as two each. English letters, digits 0 to 9 and common symbols count as one each."
-msgstr "اختر كلمة مرور أقصر. الحد الأقصى 36 حرفًا عربيًا أو 72 حرفًا إنجليزيًا. يُحسب كل حرف عربي بحرفين، وكل حرف إنجليزي أو رقم من 0 إلى 9 أو رمز شائع بحرف واحد."
+msgid "Shorten your password. The limit is 72 English letters or 36 Arabic letters."
+msgstr "اختر كلمة مرور أقصر. الحد الأقصى 36 حرفًا عربيًا أو 72 حرفًا إنجليزيًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
