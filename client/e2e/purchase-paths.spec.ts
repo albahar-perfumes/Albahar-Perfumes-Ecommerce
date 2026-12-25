@@ -1298,6 +1298,58 @@ test('a courier result stays in view after its order leaves the filtered list', 
   await expect(page.getByText('Settlement recorded.')).toBeVisible()
 })
 
+test('a courier result outlives an order list that was requested before it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const orders = [1, 2].map(id => ({ id, items: [], status: 'packed', payment_status: 'pending', payment_method: 'cash_on_delivery', settlement_status: 'pending',
+    history: [], total: 12, created_at: '2026-01-01', delivery_id: `D${id}`, delivery_status: 'accepted' }))
+  await page.route('**/api/admin/orders?*', route => {
+    const data = orders.filter(o => o.status === 'packed')
+    return route.fulfill({ json: { ok: true, data, total: data.length } })
+  })
+  await page.route('**/api/admin/orders/1/invoice-email', route => route.fulfill({ json: { ok: true, data: null } }))
+  await page.route('**/api/delivery/refresh', route => {
+    Object.assign(orders[1], { status: 'delivered', delivery_status: 'completed' })
+    return route.fulfill({ json: { ok: true, data: { changed: true, delivery_status: 'completed' } } })
+  })
+  await page.goto('/admin/orders')
+  await expect(page.getByRole('article')).toHaveCount(2)
+  // Hold the next list, then deliver it right after Armada's answer, before the page can ask for a newer one.
+  await page.evaluate(() => {
+    const real = window.fetch
+    const w = window as unknown as { held?: boolean }
+    let release = () => {}
+    window.fetch = async (input, init) => {
+      const url = String(input)
+      if (url.includes('/admin/orders?') && !w.held) {
+        w.held = true
+        const answered = new Promise<void>(resolve => { release = resolve })
+        const response = await real(input)
+        const body = await response.json()
+        body.data = body.data.filter((o: { id: number }) => o.id !== 2)
+        response.text = async () => JSON.stringify(body)
+        await answered
+        return response
+      }
+      const response = await real(input, init)
+      if (url.includes('/delivery/refresh')) {
+        const body = await response.text()
+        response.text = async () => {
+          void (async () => { for (let i = 0; i < 40; i++) await null; release() })()
+          return body
+        }
+      }
+      return response
+    }
+  })
+  await page.getByRole('article').first().getByRole('button', { name: 'Send by email' }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { held?: boolean }).held)).toBe(true)
+  const newer = page.waitForResponse('**/api/admin/orders?*')
+  await page.getByRole('article').nth(1).getByRole('button', { name: 'Check with Armada' }).press('Enter')
+  await newer
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('status').filter({ hasText: 'Order 2: Armada now shows "Delivered".' })).toBeFocused()
+})
+
 test('a courier result follows its own page of orders', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
   const orders = [1, 2].map(id => ({ id, items: [], status: 'packed', payment_status: 'pending', payment_method: 'cash_on_delivery', settlement_status: 'pending',

@@ -43,6 +43,12 @@ function endManualOrderAttempt() {
   try { sessionStorage.removeItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
 }
 
+/** WebKit can focus a control without scrolling to it when the page changes at the same time. */
+function focusInView(target?: HTMLElement | null) {
+  target?.focus()
+  target?.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
+
 export function AdminOrders() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -52,11 +58,16 @@ export function AdminOrders() {
   const canCreate = can(user, 'create_manual_orders')
   const [filters, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
   const [results, setResults] = useState<Record<number, OrderResult | undefined>>({})
-  const setResult = (id: number, result?: OrderResult) => setResults(previous => ({ ...previous, [id]: result }))
+  const reads = useRef(0)
+  const setResult = (id: number, result?: OrderResult) => {
+    const after = reads.current
+    setResults(previous => ({ ...previous, [id]: result && { ...result, after } }))
+  }
   // Each read drops the results it contradicts. A filter can remove the order that just changed, so
   // the first read after a success also keeps the result of an order that is no longer listed.
-  function checkResults(list: AdminOrder[]) {
+  function checkResults(list: AdminOrder[], started: number) {
     setResults(previous => Object.fromEntries(Object.entries(previous).flatMap(([id, result]) => {
+      if (result && started <= (result.after ?? 0)) return [[id, result]]
       const now = list.find(o => o.id === Number(id))
       const keep = result && (now ? result.agrees(now) : !result.read && !result.failed)
       return keep ? [[id, { ...result, read: true }]] : []
@@ -65,9 +76,10 @@ export function AdminOrders() {
   const { data: orders, loading, error, reload: load, refresh, refreshFailed, pagination } = useAdminPage(
     async (page, signal) => {
       if (!canView) return { data: [], total: 0 }
+      const started = ++reads.current
       const response = await getAdminOrders(page, signal, filters)
       // An empty later page is followed by a read of the last page that has orders.
-      if (!signal.aborted && (page === 1 || response.data.length)) checkResults(response.data)
+      if (!signal.aborted && (page === 1 || response.data.length)) checkResults(response.data, started)
       return response
     },
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
@@ -81,7 +93,7 @@ export function AdminOrders() {
     result?.read && !orders.some(o => o.id === Number(id)) ? [result.text] : []).join(' ')
   const removedResult = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
-    if (removedResults && document.activeElement === document.body) removedResult.current?.focus()
+    if (removedResults && document.activeElement === document.body) focusInView(removedResult.current)
   }, [removedResults])
   const pendingSelection = orders.filter(o => o.settlement_status === 'pending' && selected.includes(o.id))
   const selectedPendingIds = pendingSelection.map(o => o.id)
@@ -138,7 +150,7 @@ export function AdminOrders() {
   useEffect(() => {
     // The Retry button disappears while addresses load and takes keyboard focus with it.
     if (addresses !== undefined && document.activeElement === document.body) {
-      draftForm.current?.querySelector<HTMLElement>('[role=alert] button, [name=draftAddress]:checked, [name=draftPayment]:checked')?.focus()
+      focusInView(draftForm.current?.querySelector<HTMLElement>('[role=alert] button, [name=draftAddress]:checked, [name=draftPayment]:checked'))
     }
   }, [addresses])
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])

@@ -18,6 +18,8 @@ export interface OrderResult {
   failed?: boolean
   // Whether a newer read of the order still supports this result.
   agrees: (order: AdminOrder) => boolean
+  // The last read that had started when the result arrived. It may be older than the result.
+  after?: number
   // Set by the first read after the result.
   read?: boolean
 }
