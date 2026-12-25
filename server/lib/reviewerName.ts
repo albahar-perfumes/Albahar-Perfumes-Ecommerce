@@ -4,7 +4,7 @@ const plain = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '').rep
 const notFirst = new Set(`dr mr mrs ms miss eng prof sir sheikh shaikh al el ال ابو ام دكتور دكتوره الدكتور الدكتوره
   مهندس مهندسه المهندس المهندسه استاذ استاذه الاستاذ الاستاذه شيخ الشيخ الشيخه السيد السيده`.split(/\s+/))
 // Without this, "Smith Jr" would show the family name as a first name.
-const suffix = /^(?:jr|sr|ii|iii|iv|md|phd|esq)$/i
+const suffix = new Set('jr jnr junior sr snr senior ii iii iv vi vii viii md phd mba msc bsc esq جونيور الابن'.split(' '))
 // Letters of one script. NFC already joins Latin accents to their letters, and Arabic keeps its vowel marks.
 const latin = /^(?:(?=\p{sc=Latin})[\p{Lu}\p{Ll}]['’-]?)+$/u
 const arabic = /^(?:(?=\p{sc=Arabic})\p{Lo}[\u064b-\u0655\u0670]*['’-]?)+$/u
@@ -16,7 +16,7 @@ export function reviewerName(account: string): string | null {
   if (name !== account.normalize('NFKC') || /\p{DI}/u.test(name)) return null
   const words = name.split(' ').filter(Boolean)
   if (!words.every(word => latin.test(word)) && !words.every(word => arabic.test(word))) return null
-  while (suffix.test(words.at(-1) ?? '')) words.pop()
+  while (words.length && suffix.has(plain(words[words.length - 1]))) words.pop()
   // عبد is half of a first name, so the next word belongs to it.
   const size = words.length && plain(words[0]) === 'عبد' ? 2 : 1
   if (words.length <= size || notFirst.has(plain(words[0]))) return null
