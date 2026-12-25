@@ -542,6 +542,102 @@ test('product details follow the language and the visible photo after filtering 
   await expect(page.getByText('الإرجاع والاستبدال')).toHaveCount(0)
 })
 
+const longProduct = { ...rosewood, rating_average: 5, review_count: 3, details: {
+  top: { en: 'Lime' }, heart: { en: 'Rose' }, base: { en: 'Oud' }, ingredients: { en: 'Rose water' }, usage: { en: 'Apply to the wrists' },
+} }
+
+// The isolated client has no store server, so add what the server's embedProduct puts into the page.
+async function serveProduct(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const settings = { shipping: { en: 'Local delivery' }, returns: { en: 'Bring the receipt' } }
+  const json = JSON.stringify({ slug: 'rosewood', product: longProduct, variants: sizes, related: [musk], categories: [], settings })
+  await page.route('**/products/rosewood', async route => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const response = await route.fetch()
+    const body = (await response.text()).replace('<div id="root"></div>', () => `<div id="root"><script id="served-product" type="application/json">${json}</script></div>`)
+    await route.fulfill({ response, body })
+  })
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: settings } }))
+  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: longProduct } }))
+}
+
+function settle(page: Page) {
+  return page.evaluate(async () => {
+    const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    await frames()
+    await document.fonts.ready
+    await frames()
+  })
+}
+
+test('a served product opens at #reviews with every section in place before the API answers', async ({ page, browserName }) => {
+  await serveProduct(page)
+  const gate = Promise.withResolvers<void>()
+  await page.route(url => /^\/api\/(settings|categories|products)/.test(url.pathname), async route => { await gate.promise; await route.fallback() })
+  await page.goto('/products/rosewood#reviews')
+  await expect(page.getByRole('heading', { name: 'Customer Reviews' })).toBeInViewport()
+  for (const row of ['Shipping', 'Returns and exchanges']) await expect(page.getByText(row, { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'You May Also Like' })).toBeVisible()
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  await settle(page)
+  const footer = await page.getByRole('contentinfo').boundingBox()
+  const shifts = browserName === 'chromium' && await page.evaluateHandle(() => {
+    const values: number[] = []
+    new PerformanceObserver(list => list.getEntries().forEach(e => { if ('value' in e) values.push(Number(e.value)) })).observe({ type: 'layout-shift' })
+    return values
+  })
+  const answered = page.waitForResponse('**/api/products?*')
+  gate.resolve()
+  await (await answered).finished()
+  await settle(page)
+  expect(Math.abs((await page.getByRole('contentinfo').boundingBox())!.y - footer!.y)).toBeLessThan(100)
+  if (shifts) expect(await shifts.evaluate(values => values.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.1)
+})
+
+test('Back and reload return to the same place on a long product page', async ({ page }) => {
+  test.slow()
+  await serveProduct(page)
+  // Slow enough that the position has to be restored before the product arrives.
+  await page.route('**/api/products/rosewood', async route => { await new Promise(resolve => setTimeout(resolve, 300)); await route.fallback() })
+  await page.goto('/products/rosewood')
+  const heading = page.getByRole('heading', { name: 'Customer Reviews' })
+  await expect(heading).toBeAttached()
+  await settle(page)
+  await page.locator('#reviews').evaluate(el => scrollTo(0, scrollY + el.getBoundingClientRect().top))
+  const left = await page.evaluate(() => scrollY)
+  expect(left).toBeGreaterThan(1000)
+  const distance = () => page.evaluate(left => Math.abs(scrollY - left), left)
+  for (const how of ['Back', 'reload']) {
+    const answered = page.waitForResponse('**/api/products/rosewood', { timeout: 30_000 })
+    if (how === 'Back') {
+      await page.getByRole('banner').getByRole('link', { name: 'Cart' }).evaluate((link: HTMLElement) => link.click())
+      await expect(page).toHaveURL(/\/cart$/)
+      await page.goBack()
+    } else {
+      // Playwright's own reload can crash its Firefox tab.
+      await page.evaluate(() => { setTimeout(() => location.reload()) })
+    }
+    await expect(heading).toBeInViewport()
+    await (await answered).finished()
+    await settle(page)
+    expect(await distance(), how).toBeLessThan(100)
+  }
+})
+
+test('the rating link opens the reviews after arriving from the catalogue', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const how of ['click', 'Enter']) {
+    await page.goto('/products')
+    await page.getByRole('article').filter({ hasText: 'Rosewood' }).getByRole('link').first().click()
+    const rating = page.getByRole('link', { name: 'No ratings yet' })
+    if (how === 'click') await rating.click()
+    else await rating.press('Enter')
+    await expect(page).toHaveURL(/#reviews$/)
+    await expect(page.getByRole('heading', { name: 'Customer Reviews' })).toBeInViewport()
+    await expect(page.getByRole('heading', { name: 'Customer Reviews' })).toBeFocused()
+  }
+})
+
 test('a late category keeps the gallery in place on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: {

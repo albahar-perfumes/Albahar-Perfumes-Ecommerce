@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { fetchApi } from '../lib/api/core'
+import { served } from '../lib/loadedProducts'
 
 type Localized = { ar: string; en: string }
 export interface StoreSettings {
@@ -36,7 +37,7 @@ const SettingsContext = createContext<{
 } | null>(null)
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<StoreSettings>()
+  const [settings, setSettings] = useState(served?.settings)
   const [failed, setFailed] = useState(false)
   const [cashLimitRejected, setCashLimitRejected] = useState(false)
   const [revision, setRevision] = useState(0)

@@ -1,8 +1,9 @@
 import { createContext, useEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { getCategories, getProducts } from '../lib/api/products'
-import type { Category, Product } from '../lib/types'
+import type { Product } from '../lib/types'
 import { productUrl } from '../lib/shopNavigation'
+import { served } from '../lib/loadedProducts'
 import { matchMenuPage } from '../../../server/lib/menu'
 import { useLocale } from '../contexts/LocaleContext'
 
@@ -20,7 +21,7 @@ export const GiftContext = createContext<{
 export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   const { locale } = useLocale()
   const { i18n } = useLingui()
-  const [categories, setCategories] = useState<Category[]>()
+  const [categories, setCategories] = useState(served?.categories)
   const [requested, setRequested] = useState(false)
   const [discovery, setDiscovery] = useState<Product>()
   const [failed, setFailed] = useState(false)
