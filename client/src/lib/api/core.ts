@@ -47,9 +47,9 @@ function expireSession(status: number, authorization?: string) {
 
 const unanswered = () => window.dispatchEvent(new Event('request-unanswered'))
 
-// The browser does not cache admin or authentication responses, so each one confirms the server is reachable.
-function answered(path: string) {
-  if (/^\/(admin|auth)\//.test(path)) window.dispatchEvent(new Event('request-answered'))
+// A shop read can come from the browser's cache. Other responses confirm the server is reachable.
+function answered(path: string, method = 'GET') {
+  if (method.toUpperCase() !== 'GET' || /^\/(admin|auth)\//.test(path)) window.dispatchEvent(new Event('request-answered'))
 }
 
 /**
@@ -61,10 +61,10 @@ async function send<T>(path: string, init: RequestInit, read: (response: Respons
   try {
     const response = await fetch(`${BASE}${path}`, { ...init, credentials: 'include' })
     const body = await read(response)
-    answered(path)
+    answered(path, init.method)
     return { response, body }
   } catch (error) {
-    if (error instanceof HttpError) answered(path)
+    if (error instanceof HttpError) answered(path, init.method)
     else if (!init.signal?.aborted) unanswered()
     throw error
   } finally { clearTimeout(slow) }
@@ -92,7 +92,7 @@ export function uploadForm<T>(path: string, method: 'POST' | 'PUT', form: FormDa
     for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value)
     request.upload.onprogress = e => { if (e.lengthComputable) onProgress(Math.floor(e.loaded / e.total * 100)) }
     request.onload = () => {
-      answered(path)
+      answered(path, method)
       expireSession(request.status, headers.Authorization)
       let body: ApiResponse<T> | undefined
       try { body = JSON.parse(request.responseText) as ApiResponse<T> } catch { /* A proxy can answer with HTML. */ }

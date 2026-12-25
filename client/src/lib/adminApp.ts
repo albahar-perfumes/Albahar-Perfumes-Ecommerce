@@ -72,6 +72,15 @@ export function refetchScreenFiles() {
   files.forEach(({ href }) => { fetch(href, { cache: 'no-cache' }).catch(() => { /* Still offline. */ }) })
 }
 
+// Back can replace a pending reload, so reload the screen it leads to. The router must not see it, or an editor with
+// unsaved changes opens its own dialog above the Refresh one. Chromium runs these listeners in the order they were
+// added, so add this one while the module loads, before the router starts.
+window.addEventListener('popstate', event => {
+  if (!document.getElementById('admin-refreshing')) return
+  event.stopImmediatePropagation()
+  location.reload()
+})
+
 // The old page stays open if staff stop the reload or the server sends a download.
 const RELOAD_WAIT = 15_000
 
@@ -106,8 +115,7 @@ export function refreshAdmin() {
     // Escape would also stop the reload.
     if (event.key === 'Escape') event.preventDefault()
   }, { capture: true })
-  // Back can replace the pending reload. Reload the screen it leads to, or this one if staff return to it.
-  window.addEventListener('popstate', () => location.reload())
+  // Reload if staff leave and then return to this page.
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
   document.body.append(dialog)
 
