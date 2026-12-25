@@ -64,7 +64,22 @@ export type HomeView<P> = WrittenSection | ({ hidden: boolean } & (
   | { type: 'product-row'; content: { title: Bilingual; place: number; products: P[]; path?: string } }
   | { type: 'reviews'; content: { title: Bilingual; place: number; reviews: HomeReview[] } }
 ))
-export type HomeOpening<P> = { sections: HomeView<P>[]; target?: HeroTarget | null }
+export type HomeOpening<P> = { sections: HomeView<P>[]; target?: HeroTarget | null; search?: PageSearch }
+
+/** What search engines show for a Page. */
+export type PageSearch = { title: Bilingual; description: Bilingual }
+export type CampaignPage<P> = HomeOpening<P> & { search: PageSearch }
+/** Sent in the first response, so the client can show the page or the 404 without asking again. */
+export type CampaignSnapshot<P> = { slug: string; page: CampaignPage<P> | null }
+
+/** The picture shown when someone shares a link to the page. */
+export function pageImage<P>(sections: HomeView<P>[]) {
+  for (const { type, content } of sections) {
+    if (type === 'hero' && content.desk.poster) return content.desk.poster.url
+    if ((type === 'banner' || type === 'text-image') && content.desk) return content.desk.url
+  }
+  return '/g1/horizon.webp'
+}
 
 /** Leaves out hidden sections, and rows and reviews with nothing to show. */
 export function fillSections<P>(sections: HomeSection[], row: (source: HomeRow) => RowItems<P> | undefined, reviews: HomeReview[]): HomeView<P>[] {
@@ -121,3 +136,10 @@ export type HomepageEditor = {
   publishedBy: EditorStamp | null
   canRestore: boolean
 }
+export type PageSummary = Pick<HomepageEditor, 'revision' | 'updated' | 'publishedBy'> & {
+  slug: string
+  kind: 'home' | 'campaign'
+  live: boolean
+  search: PageSearch | null
+}
+export type PageEditor = HomepageEditor & PageSummary

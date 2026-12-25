@@ -123,6 +123,7 @@ export function HomeContent({ sections, target, preview, filmControls }: {
 
 export function HomePage() {
   const { i18n } = useLingui()
+  const { locale } = useLocale()
   // React replaces this element on the first render. Later visits fetch the current publication.
   const [opening] = useState(() => {
     const snapshot = document.getElementById('published-home')?.textContent
@@ -138,9 +139,11 @@ export function HomePage() {
     return () => ac.abort()
   }, [sections])
 
+  const search = opening?.search
   const hero = sections?.[0]?.type === 'hero' ? sections[0].content : null
   return <>
-    <Seo title={i18n.t('Home')} description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
+    <Seo title={search?.title[locale] ?? i18n.t('Home')} exact={!!search}
+      description={search?.description[locale].trim() || i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
       image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}${hero?.desk.poster?.url ?? '/g1/horizon.webp'}`} />
     {sections ? <HomeContent sections={sections} target={opening?.target} /> :
       <div className="min-h-[100dvh]"><div className="home-hero" aria-busy="true" /></div>}

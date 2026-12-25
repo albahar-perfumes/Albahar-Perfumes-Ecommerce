@@ -16,18 +16,18 @@ function getSecret(): string {
 
 const TOKEN_EXPIRY_SECONDS = 7 * 24 * 3600
 
-// The preview signature covers only this page revision and expiry. The caller
+// The preview signature covers only this page, its revision and expiry. The caller
 // must independently authenticate a staff session on every read.
-export function signHomePreview(revision: number, expires = Date.now() + 15 * 60_000) {
+export function signPagePreview(slug: string, revision: number, expires = Date.now() + 15 * 60_000) {
   const body = `${revision}.${expires}`
-  const signature = createHmac('sha256', getSecret()).update(`homepage-preview:${body}`).digest('base64url')
+  const signature = createHmac('sha256', getSecret()).update(`page-preview:${slug}:${body}`).digest('base64url')
   return `${body}.${signature}`
 }
 
-export function validHomePreview(token: string, revision: number) {
+export function validPagePreview(token: string, slug: string, revision: number) {
   const [rev, expiry] = token.split('.')
   if (Number(rev) !== revision || !Number.isSafeInteger(Number(expiry)) || Number(expiry) <= Date.now()) return false
-  const expected = Buffer.from(signHomePreview(revision, Number(expiry)))
+  const expected = Buffer.from(signPagePreview(slug, revision, Number(expiry)))
   const actual = Buffer.from(token)
   return expected.length === actual.length && timingSafeEqual(actual, expected)
 }

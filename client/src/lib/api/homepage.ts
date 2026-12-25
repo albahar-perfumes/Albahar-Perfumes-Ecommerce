@@ -1,9 +1,9 @@
-import type { HeroCrop, HomeItems, HomeSection, HomeView, HomepageEditor, RowSource } from '../../../../server/lib/homepage'
+import type { CampaignPage, HeroCrop, HomeItems, HomeSection, HomeView, HomepageEditor, RowSource } from '../../../../server/lib/homepage'
 import { fetchApi } from './core'
 import type { Product } from '../types'
 
 export type { HeroCrop, HomeHero, HomepageEditor, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
-export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections } from '../../../../server/lib/homepage'
+export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, pageImage } from '../../../../server/lib/homepage'
 
 // A Sale row names the size its price belongs to.
 export type HomeProduct = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
@@ -12,6 +12,10 @@ export type HomepageItems = HomeItems<HomeProduct>
 
 export function getHomeSections(signal?: AbortSignal) {
   return fetchApi<HomeViewSection[]>('/homepage', undefined, signal)
+}
+
+export function getCampaignPage(slug: string, signal: AbortSignal) {
+  return fetchApi<CampaignPage<HomeProduct>>(`/pages/${encodeURIComponent(slug)}`, undefined, signal)
 }
 
 export function getHomepageEditor(signal: AbortSignal) {

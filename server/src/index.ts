@@ -22,7 +22,7 @@ import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
 import { menu } from '../routes/menu.js'
 import { documents } from '../routes/documents.js'
-import { homepage, homepageWithPoster } from '../routes/homepage.js'
+import { homepage, homepageWithPoster, campaignPages } from '../routes/homepage.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
 import categoryRoutes from '../routes/categories.js'
@@ -348,6 +348,8 @@ if (isProduction) {
     manifest.blog?.forEach((r: string) => prerenderSlugs.blog.add(r.replace('/blog/', '')))
   } catch { /* manifest not found, skip prerender */ }
 
+  app.use('/p', campaignPages(() => readFileSync(join(clientDist, 'index.html'), 'utf8'), SITE_URL))
+
   app.get('/{*path}', (req, res, next) => {
     const p = req.path
     if (p.startsWith('/api/') || p.startsWith('/assets/') || p.startsWith('/fonts/') || p.startsWith('/imgs/') || p.startsWith('/instagram/')) {
@@ -371,7 +373,7 @@ if (isProduction) {
       const file = join(prerenderDir, String(lang), `${route}.html`)
       if (p === '/') {
         const html = readFileSync(existsSync(file) ? file : join(clientDist, 'index.html'), 'utf8')
-        res.set('Cache-Control', 'no-store').send(homepageWithPoster(html))
+        res.set('Cache-Control', 'no-store').send(homepageWithPoster(html, lang))
         return
       }
       if (existsSync(file)) {

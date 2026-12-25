@@ -1,0 +1,151 @@
+import { after, before, it } from 'node:test'
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+import { campaignPages, homepageWithPoster } from '../../routes/homepage.js'
+import { originalSections, type CampaignSnapshot, type HeroCrop, type HomeSection, type PageEditor, type PageSummary } from '../../lib/homepage.js'
+import { createFullTestApp, type TestApp } from './helpers.js'
+
+const shell = '<html lang="ar" dir="rtl"><head><title>Store</title><meta name="description" content="Store text" /></head><body><div id="root"></div></body></html>'
+let app: TestApp
+let staff: { token: string; userId: number }, settings: typeof staff
+before(async () => {
+  app = await createFullTestApp()
+  app.app.use('/p', campaignPages(() => shell, 'https://shop.test'))
+  staff = await app.loginAs('staff', ['manage_pages_and_content'])
+  settings = await app.loginAs('staff', ['edit_store_settings'])
+})
+after(() => app.server.close())
+
+function request(path: string, body?: object, token = staff.token) {
+  return app.fetch(`/api/admin${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) })
+}
+async function data<T = PageEditor>(response: Promise<Response>, status = 200): Promise<T> {
+  const res = await response
+  assert.equal(res.status, status)
+  return (await res.json() as { data: T }).data
+}
+const search = { title: { ar: 'عروض رمضان', en: 'Ramadan "oud" & <more>' }, description: { ar: 'عود وبخور', en: '' } }
+const create = (slug: string) => data(request('/pages', { slug, search }), 201)
+const sections: HomeSection[] = originalSections().slice(1)
+const publish = (page: PageEditor, list = sections) => data(request(`/pages/${page.slug}/publish`, { revision: page.revision, sections: list }))
+async function open(path: string) {
+  const res = await app.fetch(path)
+  const html = await res.text()
+  const json = html.split('id="published-page" type="application/json">')[1].split('</script>')[0]
+  return { status: res.status, cache: res.headers.get('cache-control'), html, snapshot: JSON.parse(json) as CampaignSnapshot<unknown> }
+}
+const statuses = async (slug: string) => [(await open(`/p/${slug}`)).status, (await app.fetch(`/api/pages/${slug}`)).status]
+
+it('answers a campaign link with 200 only while the page is published', async () => {
+  let page = await create('ramadan-2027')
+  assert.deepEqual([page.kind, page.live, page.draft, page.published], ['campaign', false, null, null])
+  assert.deepEqual(await statuses('ramadan-2027'), [404, 404])
+  page = await data(request('/pages/ramadan-2027/draft', { revision: page.revision, sections }))
+  assert.deepEqual(await statuses('ramadan-2027'), [404, 404])
+  page = await publish(page)
+  assert.equal(page.publishedBy?.id, staff.userId)
+  assert.deepEqual(await statuses('ramadan-2027'), [200, 200])
+
+  // An unfinished draft survives. Without one, the published sections become the draft.
+  page = await data(request('/pages/ramadan-2027/unpublish', { revision: page.revision }))
+  assert.deepEqual([page.live, page.published, page.publishedBy, page.draft], [false, null, null, sections])
+  const gone = await open('/p/ramadan-2027')
+  assert.deepEqual([gone.status, gone.cache, gone.snapshot], [404, 'no-store', { slug: 'ramadan-2027', page: null }])
+  assert.ok(!gone.html.includes('oud'))
+  assert.equal((await request('/pages/ramadan-2027/unpublish', { revision: page.revision })).status, 422)
+  page = await publish(page)
+  const edited = [...sections, ...sections]
+  page = await data(request('/pages/ramadan-2027/draft', { revision: page.revision, sections: edited }))
+  page = await data(request('/pages/ramadan-2027/unpublish', { revision: page.revision }))
+  assert.deepEqual(page.draft, edited)
+
+  for (const path of ['/p/unknown', '/p/home', '/p', '/p/ramadan-2027/more']) assert.equal((await open(path)).status, 404, path)
+  const actions = app.db.prepare("SELECT action FROM admin_audit WHERE target_type='page' AND json_extract(details,'$.slug')='ramadan-2027' ORDER BY id").pluck().all()
+  assert.deepEqual(actions, ['create_page', 'publish_page', 'unpublish_page', 'publish_page', 'unpublish_page'])
+})
+
+it('keeps every page action behind the pages permission', async () => {
+  const { revision } = await create('private')
+  const actions: [string, object?][] = [['/pages'], ['/pages/private'], ['/pages', { slug: 'other', search }], ['/homepage/search', { revision: 0, search }],
+    ...['draft', 'publish'].map((action): [string, object] => [`/pages/private/${action}`, { revision, sections }]),
+    ...['discard', 'restore', 'unpublish', 'preview'].map((action): [string, object] => [`/pages/private/${action}`, { revision }]),
+    ['/pages/private/search', { revision, search }], ['/pages/private/preview/read', { token: 'x' }]]
+  for (const [path, body] of actions) {
+    assert.equal((await request(path, body, settings.token)).status, 403, path)
+    assert.equal((await app.fetch(`/api/admin${path}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body) })).status, 401, path)
+  }
+  assert.equal((await data(request('/pages/private'))).revision, revision)
+  assert.ok(!(await data<PageSummary[]>(request('/pages'))).some(page => page.slug === 'other'))
+})
+
+it('accepts only a new, well-formed link and complete search titles', async () => {
+  await create('eid')
+  assert.equal((await request('/pages', { slug: 'eid', search })).status, 409)
+  assert.equal((await request('/pages', { slug: 'home', search })).status, 409)
+  for (const slug of ['', 'Eid', 'eid gifts', '-eid', 'eid--gifts', 'eid/gifts', 'عيد', 'a'.repeat(61)]) {
+    assert.equal((await request('/pages', { slug, search })).status, 422, slug)
+  }
+  for (const title of [{ ar: ' ', en: 'Eid' }, { ar: 'عيد', en: 'E'.repeat(61) }]) {
+    assert.equal((await request('/pages', { slug: 'new', search: { ...search, title } })).status, 422)
+  }
+  for (const path of ['/pages/unknown', '/pages/unknown/publish', '/pages/unknown/unpublish', '/pages/unknown/search']) {
+    const body = path.endsWith('publish') ? { revision: 0, ...!path.includes('unpublish') && { sections } } : path.endsWith('search') ? { revision: 0, search } : undefined
+    assert.equal((await request(path, body)).status, 404, path)
+  }
+})
+
+it('puts the search title and description of each language in the first response', async () => {
+  const { revision } = await publish(await create('search-text'))
+  const arabic = await open('/p/search-text'), english = await open('/p/search-text?lang=en')
+  assert.match(arabic.html, /<html lang="ar" dir="rtl">/)
+  assert.match(arabic.html, /<title>عروض رمضان<\/title><meta name="description" content="عود وبخور" \/>/)
+  assert.match(english.html, /<html lang="en" dir="ltr">/)
+  // A blank description falls back to the store's own.
+  assert.ok(english.html.includes('<title>Ramadan "oud" &amp; &lt;more&gt;</title>'.replaceAll('"', '&quot;')) && english.html.includes('content="Store text"'))
+  assert.match(english.html, /<link rel="canonical" href="https:\/\/shop\.test\/p\/search-text" \/>/)
+  assert.deepEqual(arabic.snapshot.page?.search, search)
+
+  const next = { title: { ar: 'العيد', en: 'Eid' }, description: { ar: 'هدايا', en: 'Gifts' } }
+  await data(request('/pages/search-text/search', { revision, search: next }))
+  assert.match((await open('/p/search-text?lang=en')).html, /<title>Eid<\/title><meta name="description" content="Gifts" \/>/)
+  assert.equal((await request('/pages/search-text/search', { revision, search })).status, 409)
+})
+
+it('leaves the homepage as it was until staff set its search text, and never unpublishes it', async () => {
+  const render = (lang: 'ar' | 'en') => homepageWithPoster(shell, lang)
+  const live = async () => (await app.fetch('/api/homepage')).text()
+  const before = await live()
+  assert.ok(render('en').includes('<title>Store</title>') && !render('en').includes('"search"'))
+  await publish(await create('elsewhere'))
+  assert.equal(await live(), before)
+  const { revision } = await data(request('/homepage'))
+  assert.equal((await request('/homepage/unpublish', { revision })).status, 404)
+  assert.equal((await request('/pages/home/unpublish', { revision })).status, 422)
+  assert.equal((await request('/homepage/restore', { revision })).status, 409)
+  await data(request('/homepage/search', { revision, search }))
+  assert.ok(render('ar').includes('<title>عروض رمضان</title>'))
+  assert.equal(await live(), before)
+})
+
+it('keeps drafts, previews and uploaded files of different pages apart', async () => {
+  const first = await create('first'), second = await create('second')
+  const draft = async (page: PageEditor, list: HomeSection[]) => data(request(`/pages/${page.slug}/draft`, { revision: page.revision, sections: list }))
+  const form = new FormData()
+  const bytes = await sharp({ create: { width: 300, height: 300, channels: 3, background: '#fee' } }).png().toBuffer()
+  form.set('file', new Blob([new Uint8Array(bytes)], { type: 'image/png' }), 'photo.png')
+  const upload = await app.fetch('/api/admin/homepage/upload', { method: 'POST', headers: { Authorization: `Bearer ${staff.token}` }, body: form })
+  const { poster } = (await upload.json() as { data: HeroCrop }).data
+  const title = { ar: 'هدايا', en: 'Gifts' }
+  const story: HomeSection[] = [{ type: 'text-image', hidden: false, content: { title, text: title, desk: { ...poster!, alt: title }, mobile: null } }]
+  const [a, b] = [await draft(first, story), await draft(second, sections)]
+  assert.equal(a.revision, b.revision)
+  const { token } = await data<{ token: string }>(request('/pages/first/preview', { revision: a.revision }))
+  assert.deepEqual(await data(request('/pages/first/preview/read', { token })), story)
+  assert.equal((await request('/pages/second/preview/read', { token })).status, 410)
+  assert.equal((await app.fetch(poster!.url)).status, 404)
+  const published = await publish(a, story)
+  assert.equal((await app.fetch(poster!.url)).status, 200)
+  assert.match((await open('/p/first')).html, new RegExp(`og:image" content="https://shop.test${poster!.url}"`))
+  await data(request('/pages/first/unpublish', { revision: published.revision }))
+  assert.equal((await app.fetch(poster!.url)).status, 404)
+})

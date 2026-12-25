@@ -15,6 +15,7 @@ export function NotFoundPage() {
       <Link to="/" className="bg-[var(--color-primary-button)] text-white px-8 py-3 rounded-md hover:brightness-110 active:scale-[0.98] transition-transform duration-200 ease-out inline-block">
         {i18n.t('Go Home')}
       </Link>
+      <Link to="/products" className="mt-3 mx-auto flex min-h-11 w-fit items-center underline underline-offset-4">{i18n.t('Browse products')}</Link>
     </div>
   )
 }

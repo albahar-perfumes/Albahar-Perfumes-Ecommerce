@@ -4,6 +4,7 @@ import { Suspense, useEffect } from 'react'
 import { lazy } from './adminScreen'
 import { Layout } from '../components/Layout'
 import { HomePage } from '../pages/HomePage'
+import { CampaignPage } from '../pages/CampaignPage'
 import { ProductsPage } from '../pages/ProductsPage'
 import { ProductPage } from '../pages/ProductPage'
 import { CartPage } from '../pages/CartPage'
@@ -87,6 +88,7 @@ export const router = createBrowserRouter(
     <Route element={<Providers />}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/p/:slug" element={<CampaignPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/products/:slug" element={<ProductPage />} />
         <Route path="/cart" element={<CartPage />} />

@@ -383,3 +383,29 @@ test('a separate phone poster follows its own crop and the current category slug
   await expect(hero.getByRole('link')).toHaveAttribute('href', '/products?category_slug=oud-oils')
   await expect(hero.getByRole('button')).toHaveCount(0)
 })
+
+test('a campaign link shows its own sections and search text, and an ended campaign leads back to the shop', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  const search = { title: { ar: 'عروض رمضان', en: 'Ramadan offers' }, description: { ar: 'عود وبخور', en: 'Oud and bakhoor' } }
+  let live = true
+  await page.route('**/api/pages/ramadan-2027', route => live
+    ? route.fulfill({ json: { ok: true, data: { sections: originalSections().slice(1), search } } })
+    : route.fulfill({ status: 404, json: { ok: false, error: 'Page not found' } }))
+  await page.goto('/p/ramadan-2027?lang=en')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1, name: 'Ramadan offers' })).toBeAttached()
+  await expect(page).toHaveTitle('Ramadan offers')
+  await main.getByRole('button', { name: 'Do you deliver within Kuwait?' }).click()
+  await expect(main.getByRole('region', { name: 'Do you deliver within Kuwait?' })).toBeVisible()
+  // The homepage catalogue stays on the homepage.
+  await expect(main.getByRole('heading', { name: 'The house collection' })).toHaveCount(0)
+  await page.getByRole('banner').getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(page).toHaveTitle('عروض رمضان')
+
+  live = false
+  await page.goto('/p/ramadan-2027?lang=en')
+  await expect(main.getByRole('heading', { name: 'الصفحة غير موجودة' })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'العودة للرئيسية' })).toHaveAttribute('href', '/')
+  await main.getByRole('link', { name: 'تصفح المنتجات' }).click()
+  await expect(page).toHaveURL(/\/products$/)
+})

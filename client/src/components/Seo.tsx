@@ -5,16 +5,18 @@ import { ALBAHAR_BRAND } from '../lib/config'
 
 interface SeoProps {
   title: string
+  /** Shows the title as staff wrote it, without the store name. */
+  exact?: boolean
   description?: string
   image?: string
   jsonLd?: Record<string, unknown>
 }
 
-export function Seo({ title, description, image, jsonLd }: SeoProps) {
+export function Seo({ title, exact, description, image, jsonLd }: SeoProps) {
   useLingui()
   const { pathname } = useLocation()
   const brand = ALBAHAR_BRAND
-  const fullTitle = `${title} — ${brand}`
+  const fullTitle = exact ? title : `${title} — ${brand}`
   const siteUrl = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
   return (
     <Helmet>
