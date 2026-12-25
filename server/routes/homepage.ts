@@ -173,11 +173,11 @@ function posters({ desk, mobile }: HomeHero) {
 }
 
 type Lang = 'ar' | 'en'
-// Fills the title and description tags already in the HTML. A blank description keeps the store's own.
+// Replaces the store's title and description. A blank description is left out.
 function withSearch(html: string, { title, description }: PageSearch, lang: Lang) {
-  const fill = (words: string) => (_: string, tag: string) => tag + attribute(words)
-  return html.replace(/(<title>|<meta property="og:title" content=")[^"<]*/g, fill(title[lang]))
-    .replace(/(<meta (?:name="|property="og:)description" content=")([^"]*)/g, (match, tag: string) => description[lang].trim() ? fill(description[lang])(match, tag) : match)
+  const words = attribute(description[lang].trim())
+  return html.replace(/(<title>|<meta property="og:title" content=")[^"<]*/g, (_, tag: string) => tag + attribute(title[lang]))
+    .replace(/(<meta (?:name="|property="og:)description" content=")[^"]*("[^>]*>)/g, (_, start: string, end: string) => words && start + words + end)
 }
 
 // Resolve these on each home request. Prerendered HTML can outlive a publication.
@@ -231,7 +231,8 @@ function campaign(slug: string) {
 export function campaignPages(shell: () => string, site: string) {
   // A pattern without parameters, because Express answers a malformed one such as /p/% with an error.
   return Router().get(/.*/, (req, res) => {
-    const slug = req.path.slice(1)
+    let slug = req.path.slice(1)
+    try { slug = decodeURIComponent(slug) } catch { /* No page has a malformed link. */ }
     const lang = req.query.lang === 'en' ? 'en' : 'ar'
     const page = campaign(slug)
     const html = shell().replace('<div id="root"></div>', () => `<div id="root">${embed('published-page', { slug, page })}</div>`)

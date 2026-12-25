@@ -143,7 +143,7 @@ export function HomePage() {
   const hero = sections?.[0]?.type === 'hero' ? sections[0].content : null
   return <>
     <Seo title={search?.title[locale] ?? i18n.t('Home')} exact={!!search}
-      description={search?.description[locale].trim() || i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
+      description={search ? search.description[locale].trim() : i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
       image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}${hero?.desk.poster?.url ?? '/g1/horizon.webp'}`} />
     {sections ? <HomeContent sections={sections} target={opening?.target} /> :
       <div className="min-h-[100dvh]"><div className="home-hero" aria-busy="true" /></div>}

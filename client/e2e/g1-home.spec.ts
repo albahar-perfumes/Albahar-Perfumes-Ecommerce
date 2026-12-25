@@ -387,7 +387,7 @@ test('a separate phone poster follows its own crop and the current category slug
 test('a campaign link shows its own sections and search text, and an ended campaign leads back to the shop', async ({ page, baseURL }) => {
   await storefront(page, baseURL)
   const search = { title: { ar: 'عروض رمضان', en: 'Ramadan offers' }, description: { ar: 'عود وبخور', en: 'Oud and bakhoor' } }
-  let live = true
+  let status = 200
   // The server puts search tags in the first response. They must not outlive the page.
   await page.route('**/p/ramadan-2027?lang=en', async route => {
     const response = await route.fetch()
@@ -395,9 +395,8 @@ test('a campaign link shows its own sections and search text, and an ended campa
       .replace('</head>', '<link data-served rel="canonical" href="https://shop.test/old" /></head>')
     return route.fulfill({ response, body: html })
   })
-  await page.route('**/api/pages/ramadan-2027', route => live
-    ? route.fulfill({ json: { ok: true, data: { sections: originalSections().slice(1), search } } })
-    : route.fulfill({ status: 404, json: { ok: false, error: 'Page not found' } }))
+  await page.route('**/api/pages/ramadan-2027', route => route.fulfill({ status, json: status === 200
+    ? { ok: true, data: { sections: originalSections().slice(1), search } } : { ok: false, error: 'No page' } }))
   await page.goto('/p/ramadan-2027?lang=en')
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { level: 1, name: 'Ramadan offers' })).toBeAttached()
@@ -411,10 +410,19 @@ test('a campaign link shows its own sections and search text, and an ended campa
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'عود وبخور')
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/p\/ramadan-2027$/)
 
-  live = false
+  status = 404
   await page.goto('/p/ramadan-2027?lang=en')
   await expect(main.getByRole('heading', { name: 'الصفحة غير موجودة' })).toBeVisible()
   await expect(main.getByRole('link', { name: 'العودة للرئيسية' })).toHaveAttribute('href', '/')
   await main.getByRole('link', { name: 'تصفح المنتجات' }).click()
   await expect(page).toHaveURL(/\/products$/)
+  await expect(main.getByRole('heading', { name: 'الصفحة غير موجودة' })).toHaveCount(0)
+
+  // Coming back asks the server again. A failure needs its own title and a way to retry.
+  status = 429
+  await page.goBack()
+  await expect(page).toHaveTitle(/فشل تحميل البيانات/)
+  status = 200
+  await main.getByRole('button', { name: 'إعادة المحاولة' }).press('Enter')
+  await expect(page).toHaveTitle('عروض رمضان')
 })

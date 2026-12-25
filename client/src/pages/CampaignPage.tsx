@@ -41,15 +41,18 @@ function Campaign({ slug }: { slug: string }) {
 
   if (page === null) return <NotFoundPage />
   if (!page) return <div className="min-h-[100dvh]" aria-busy={!failed}>
-    {failed && <p role="alert" className="px-4 py-24 text-center">{i18n.t('Failed to load data')}{' '}
-      <button type="button" className="min-h-11 min-w-11 underline" onClick={() => setFailed(false)}>{i18n.t('Retry')}</button></p>}
+    {failed && <>
+      <Seo title={i18n.t('Failed to load data')} />
+      <p role="alert" className="px-4 py-24 text-center">{i18n.t('Failed to load data')}{' '}
+        <button type="button" className="min-h-11 min-w-11 underline" onClick={() => setFailed(false)}>{i18n.t('Retry')}</button></p>
+    </>}
   </div>
   const { sections, target, search } = page
   const title = search.title[locale]
   const site = import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'
   const url = `${site}/p/${slug}`
   return <>
-    <Seo title={title} exact description={search.description[locale].trim() || undefined} image={site + pageImage(sections)} />
+    <Seo title={title} exact description={search.description[locale].trim()} image={site + pageImage(sections)} />
     <link rel="alternate" hrefLang="en" href={`${url}?lang=en`} />
     <link rel="alternate" hrefLang="ar" href={`${url}?lang=ar`} />
     <link rel="alternate" hrefLang="x-default" href={url} />

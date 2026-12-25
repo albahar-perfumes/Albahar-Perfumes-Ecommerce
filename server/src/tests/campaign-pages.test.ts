@@ -45,6 +45,8 @@ it('answers a campaign link with 200 only while the page is published', async ()
   page = await publish(page)
   assert.equal(page.publishedBy?.id, staff.userId)
   assert.deepEqual(await statuses('ramadan-2027'), [200, 200])
+  const encoded = await open('/p/%72amadan-2027')
+  assert.deepEqual([encoded.status, encoded.snapshot.slug], [200, 'ramadan-2027'])
 
   // An unfinished draft survives. Without one, the published sections become the draft.
   page = await data(request('/pages/ramadan-2027/unpublish', { revision: page.revision }))
@@ -59,7 +61,7 @@ it('answers a campaign link with 200 only while the page is published', async ()
   page = await data(request('/pages/ramadan-2027/unpublish', { revision: page.revision }))
   assert.deepEqual(page.draft, edited)
 
-  for (const path of ['/p/unknown', '/p/home', '/p', '/p/ramadan-2027/more', '/p/%']) assert.equal((await open(path)).status, 404, path)
+  for (const path of ['/p/unknown', '/p/home', '/p', '/p/ramadan-2027/more', '/p/ramadan-2027%2F', '/p/%']) assert.equal((await open(path)).status, 404, path)
   const actions = app.db.prepare("SELECT action FROM admin_audit WHERE target_type='page' AND json_extract(details,'$.slug')='ramadan-2027' ORDER BY id").pluck().all()
   assert.deepEqual(actions, ['create_page', 'publish_page', 'unpublish_page', 'publish_page', 'unpublish_page'])
 })
@@ -130,7 +132,8 @@ it('leaves the homepage as it was until staff set its search text, and never unp
   assert.equal((await request('/pages/home/unpublish', { revision })).status, 422)
   assert.equal((await request('/homepage/restore', { revision })).status, 409)
   await data(request('/homepage/search', { revision, search }))
-  assert.ok(render('ar').includes('<title>عروض رمضان</title>'))
+  assert.match(render('ar'), /<title>عروض رمضان<\/title><meta name="description" content="عود وبخور" \/>/)
+  assert.ok(render('en').includes('&lt;more&gt;</title>') && !/<meta[^>]*description"/.test(render('en')))
   assert.equal(await live(), before)
 })
 
