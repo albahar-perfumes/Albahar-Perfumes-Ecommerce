@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type SubmitEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
@@ -7,9 +7,8 @@ import { useSettings, type SettingsPatch, type StoreSettings } from '../../conte
 import { ShopIcon } from '../../components/shop/ShopIcon'
 
 /** After Tab, the browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
-function showField({ target, key }: KeyboardEvent<HTMLElement>) {
-  // Only the keyboard scrolls. After a press, the second click of a double-click would land on another line.
-  if (key !== 'Tab' || !(target instanceof HTMLTextAreaElement)) return
+function showField({ target }: FocusEvent<HTMLElement>) {
+  if (!(target instanceof HTMLTextAreaElement)) return
   requestAnimationFrame(() => {
     if (document.activeElement !== target) return
     const root = document.documentElement, style = getComputedStyle(root)
@@ -32,6 +31,16 @@ export default function AdminSettings() {
   const addTerm = useRef<HTMLButtonElement>(null)
   const focusAddTerm = useRef(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
+  const tabbing = useRef(false)
+
+  // Only Tab scrolls to a field. After a press, the second click of a double-click would land on another line.
+  // Waiting for keyup is too late: Firefox can undo a scroll made then.
+  useEffect(() => {
+    const track = (event: Event) => { tabbing.current = event instanceof KeyboardEvent && event.type === 'keydown' && event.key === 'Tab' }
+    const types = ['keydown', 'keyup', 'pointerdown']
+    types.forEach(type => window.addEventListener(type, track, true))
+    return () => types.forEach(type => window.removeEventListener(type, track, true))
+  }, [])
 
   // Removing term 12 enables Add. Focus it before the next keyboard action.
   useLayoutEffect(() => {
@@ -165,7 +174,7 @@ export default function AdminSettings() {
           </>}
           {section === 'delivery' && (['shipping', 'returns'] as const).map(key => {
             const title = key === 'shipping' ? i18n.t('Shipping') : i18n.t('Returns and exchanges')
-            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4" onKeyUp={showField}>
+            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4" onFocus={event => { if (tabbing.current) showField(event) }}>
               <label>{i18n.t('{field} (AR)', { field: title })}<Textarea dir="rtl" lang="ar" rows={3} maxLength={4000} {...field(`${key}_ar`, settings[key]?.ar)} /></label>
               <label>{i18n.t('{field} (EN)', { field: title })}<Textarea dir="ltr" lang="en" rows={3} maxLength={4000} {...field(`${key}_en`, settings[key]?.en)} /></label>
             </div>
