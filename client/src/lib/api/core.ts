@@ -59,15 +59,22 @@ function credentials() {
 
 function expireSession(status: number, authorization?: string) {
   if (status !== 401 || !authorization) return
+  const current = () => authorization === `Bearer ${getTokenFromStorage()}`
   const expire = () => {
-    if (authorization !== `Bearer ${getTokenFromStorage()}`) return
+    if (!current()) return
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     window.dispatchEvent(new Event('session-expired'))
   }
   // A password change in any tab ends the old token before the new one is saved. Wait for it, then check again.
   // A login or password request that is never answered must not keep an ended session open.
-  void changeSession(async () => expire(), AbortSignal.timeout(10_000)).catch(expire)
+  void changeSession(async () => {
+    if (!current()) return
+    // In Firefox, another tab's new token can become visible here only after that tab releases the lock.
+    // This wait makes removing the new token unlikely, not impossible.
+    await new Promise(resolve => setTimeout(resolve, 250))
+    expire()
+  }, AbortSignal.timeout(10_000)).catch(expire)
 }
 
 const unanswered = () => window.dispatchEvent(new Event('request-unanswered'))
