@@ -1,10 +1,25 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
 import { ShopIcon } from '../../components/shop/ShopIcon'
+
+/** The browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
+function showField({ target }: FocusEvent<HTMLElement>) {
+  // Scrolling under a pressed mouse button would select text.
+  if (target.matches(':active')) return
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target) return
+    const root = document.documentElement, style = getComputedStyle(root)
+    const size = (name: string) => parseFloat(style.getPropertyValue(name)) || 0
+    const start = size('--admin-notice-height'), end = root.clientHeight - size('--consent-height') - size('--purchase-height')
+    const { top, bottom, height } = target.getBoundingClientRect()
+    // A field taller than the free space shows from its first line.
+    if (top < start || bottom > end) scrollBy({ top: top - start - Math.max(0, (end - start - height) / 2), behavior: 'instant' })
+  })
+}
 
 export default function AdminSettings() {
   useLingui()
@@ -149,7 +164,7 @@ export default function AdminSettings() {
           </>}
           {section === 'delivery' && (['shipping', 'returns'] as const).map(key => {
             const title = key === 'shipping' ? i18n.t('Shipping') : i18n.t('Returns and exchanges')
-            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4">
+            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4" onFocus={showField}>
               <label>{i18n.t('{field} (AR)', { field: title })}<Textarea dir="rtl" lang="ar" rows={3} maxLength={4000} {...field(`${key}_ar`, settings[key]?.ar)} /></label>
               <label>{i18n.t('{field} (EN)', { field: title })}<Textarea dir="ltr" lang="en" rows={3} maxLength={4000} {...field(`${key}_en`, settings[key]?.en)} /></label>
             </div>

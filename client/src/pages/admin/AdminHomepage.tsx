@@ -5,6 +5,7 @@ import { i18n } from '@lingui/core'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { measurePurchaseBar } from '../../lib/purchaseBar'
 import { HttpError } from '../../lib/api/core'
 import { getCategories, getProducts } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
@@ -377,7 +378,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
           </InvalidField.Provider></Catalogue.Provider>
         </section>}
       </fieldset>
-    <div className="he-publish">
+    <div className="he-publish" ref={measurePurchaseBar}>
       <div className="he-status">
         <div role="status" tabIndex={-1} ref={feedback} aria-live="polite"><span key={announcement}>{label[stale ? 'conflict' : status]}</span></div>
         {stale && <button type="button" className="he-text" onClick={() => ask('reload', reload)}>{i18n.t('Reload')}</button>}

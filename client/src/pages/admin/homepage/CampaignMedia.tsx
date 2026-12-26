@@ -15,7 +15,7 @@ export type Language = 'ar' | 'en'
 export function Choice<T extends string>({ options, value, select, label }: {
   options: [T, string][]; value: T; select: (value: T) => void; label?: string
 }) {
-  return <div className="he-choice" role={label && 'group'} aria-label={label}>
+  return <div className="he-choice" role={label && 'group'} aria-label={label} tabIndex={label ? -1 : undefined}>
     {options.map(([id, text]) => <button type="button" key={id} aria-pressed={value === id}
       onClick={() => select(id)}>{text}</button>)}
   </div>

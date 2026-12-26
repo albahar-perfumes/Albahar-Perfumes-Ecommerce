@@ -8,7 +8,7 @@ import { can } from '../../../lib/types'
 import { rowLimit, type HomeReviews, type HomeRow, type HomepageItems } from '../../../lib/api/homepage'
 import { Icon } from '../menu/MenuParts'
 import { Choice } from './CampaignMedia'
-import { InvalidField, useCatalogue } from './sections'
+import { InvalidField, keepFocus, useCatalogue } from './sections'
 
 function Notice({ children }: { children: React.ReactNode }) {
   return <div className="he-warning" role="status"><Icon name="issue" /><div>{children}</div></div>
@@ -16,7 +16,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 
 function LoadError({ message, retry }: { message: string; retry: () => void }) {
   const { i18n } = useLingui()
-  return <p role="alert">{message} <button type="button" className="he-text" onClick={retry}>{i18n.t('Retry')}</button></p>
+  return <p role="alert">{message} <button ref={keepFocus} type="button" className="he-text" onClick={retry}>{i18n.t('Retry')}</button></p>
 }
 
 function focusLater(...ids: string[]) {

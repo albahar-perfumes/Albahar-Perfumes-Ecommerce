@@ -337,3 +337,126 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
   await expect(opinions.getByRole('link', { name: 'Rose' })).toBeInViewport()
   await expect(page.getByRole('region', { name: 'Picks' })).toHaveCount(0)
 })
+
+test.describe('homepage editor with a shared draft', () => {
+  const title = (en: string, ar: string) => ({ ar, en })
+  const row = (name: ReturnType<typeof title>, source: 'chosen' | 'category' | 'sale') =>
+    ({ type: 'product-row', hidden: false, content: { title: name, source, ids: source === 'chosen' ? [1] : [], category: source === 'category' ? 1 : null, count: 4 } }) satisfies HomeSection
+  const sections = [row(title('Gifts', 'هدايا'), 'category'), row(title('Offers', 'عروض'), 'sale'), row(title('Picks', 'مختارات'), 'chosen'),
+    { type: 'banner', hidden: false, content: { title: title('Banner', 'لافتة'), desk: null, mobile: null, cta: title('Shop', 'تسوق'), destination: { type: 'all' } } },
+    { type: 'reviews', hidden: false, content: { title: title('Opinions', 'آراء'), count: 3 } }] satisfies HomeSection[]
+  let failing: boolean
+  let answer: Promise<void> | undefined
+
+  test.beforeEach(async ({ page, baseURL }) => {
+    failing = false
+    answer = undefined
+    await page.addInitScript(() => {
+      localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
+      localStorage.setItem('token', JSON.stringify('fixture-staff'))
+      localStorage.setItem('cookie-consent:v1', 'rejected')
+    })
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== baseURL) return route.abort()
+      if (!url.pathname.startsWith('/api/')) return route.continue()
+      const editor = { name_en: 'Laila Al Sabah', name_ar: 'ليلى الصباح', at: '2026-12-20T09:00:00Z', id: 9 }
+      let data: unknown = []
+      if (url.pathname === '/api/categories') data = [{ id: 1, slug: 'gifts', name_en: 'Gifts', name_ar: 'هدايا' }]
+      if (url.pathname === '/api/admin/homepage') data = { revision: 1, draft: sections, published: sections, updated: editor, publishedBy: editor, canRestore: true }
+      if (url.pathname === '/api/admin/homepage/items' || url.pathname === '/api/products') {
+        await answer
+        if (failing) return route.fulfill({ status: 400, json: { ok: false } })
+        if (url.pathname === '/api/admin/homepage/items') data = { rows: (route.request().postDataJSON() as { rows: unknown[] }).rows.map(() => ({ products: [], total: 3 })), reviews: [], reviewCount: 2 }
+      }
+      return route.fulfill({ json: { ok: true, data, total: 0 } })
+    })
+  })
+
+  for (const [name, group] of [['Gifts', 'Products to show'], ['Offers', 'Products to show'], ['Picks', 'Products to show'], ['Banner', 'Button destination'], ['Opinions', 'Show up to']]) {
+    test(`Retry keeps the keyboard focus in ${name}`, async ({ page }) => {
+      failing = true
+      await page.goto('/admin/homepage?lang=en')
+      await page.getByRole('button', { name: new RegExp(`^\\d ${name}`) }).click()
+      const retry = page.getByRole('button', { name: 'Retry' }), nearby = page.getByRole('group', { name: group, exact: true })
+      const field = page.getByLabel('Title · English')
+      // Opening a section focuses its title on the next frame.
+      await expect(field).toBeFocused()
+      await retry.press('Enter')
+      await expect(retry).toBeFocused()
+      const held = Promise.withResolvers<void>()
+      answer = held.promise
+      await retry.press('Enter')
+      await expect(nearby).toBeFocused()
+      // Staff can move on while the request runs. A second failure must not pull them back.
+      await field.focus()
+      held.resolve()
+      await expect(retry).toBeVisible()
+      await expect(field).toBeFocused()
+      failing = false
+      await retry.press('Enter')
+      await expect(retry).toHaveCount(0)
+      await expect(nearby).toBeFocused()
+    })
+  }
+
+  for (const lang of ['en', 'ar']) test(`large text on a phone wraps the editor's buttons only between words in ${lang}`, async ({ page }) => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(`/admin/homepage?lang=${lang}`)
+      await page.locator('.he-row').first().click()
+      await expect(page.locator('.he-warning button')).toBeVisible()
+      const result = await page.evaluate(() => {
+        // The editor sets its text sizes in pixels, so enlarge every element as a phone's text setting does.
+        const all = [...document.querySelectorAll<HTMLElement>('.he-page, .he-page *')]
+        const sizes = all.map(element => parseFloat(getComputedStyle(element).fontSize))
+        all.forEach((element, i) => element.style.setProperty('font-size', `${sizes[i] * 2}px`, 'important'))
+        const broken: string[] = []
+        for (const element of document.querySelectorAll('.he-page :is(button, h1, .he-warning)')) {
+          const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+          while (text.nextNode()) for (const word of text.currentNode.textContent!.matchAll(/\S+/g)) {
+            const range = document.createRange()
+            range.setStart(text.currentNode, word.index)
+            range.setEnd(text.currentNode, word.index + word[0].length)
+            const lines = [...range.getClientRects()].filter(line => line.width > 1).map(line => Math.round(line.top / 6))
+            if (new Set(lines).size > 1) broken.push(word[0])
+          }
+        }
+        return { broken, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }
+      })
+      expect(result, `${width}px`).toEqual({ broken: [], overflow: false })
+    }
+  })
+
+  test('tabbing through fields on a phone keeps each one above the publish bar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/admin/homepage?lang=en')
+    await page.getByRole('button', { name: /^\d Banner/ }).click()
+    await expect(page.locator('[name=title-en]')).toBeFocused()
+    for (const name of ['title-ar', 'cta-en', 'cta-ar']) {
+      await page.keyboard.press('Tab')
+      const field = page.locator(`[name=${name}]`)
+      await expect(field).toBeFocused()
+      await expect.poll(async () => {
+        const [box, bar] = await Promise.all([field.boundingBox(), page.locator('.he-publish').boundingBox()])
+        return box!.y + box!.height <= bar!.y
+      }, name).toBe(true)
+    }
+  })
+
+  test('large text on a phone leaves every field above the publish bar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/admin/homepage?lang=en')
+    await page.getByRole('button', { name: /^\d Banner/ }).click()
+    await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('.he-page, .he-page *')]
+      const sizes = all.map(element => parseFloat(getComputedStyle(element).fontSize))
+      all.forEach((element, i) => element.style.setProperty('font-size', `${sizes[i] * 2}px`, 'important'))
+    })
+    await expect.poll(() => page.evaluate(() => {
+      scrollTo(0, document.documentElement.scrollHeight)
+      const field = document.querySelector('select[name=destination]')!.getBoundingClientRect()
+      return field.bottom <= document.querySelector('.he-publish')!.getBoundingClientRect().top
+    })).toBe(true)
+  })
+})
