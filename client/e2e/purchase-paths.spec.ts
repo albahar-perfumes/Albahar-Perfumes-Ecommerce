@@ -1386,6 +1386,47 @@ test('enlarged English cart keeps its sale rows still as fonts load and its summ
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
+for (const lang of ['en', 'ar']) test(`floating controls stay behind the enlarged cart summary in ${lang}`, async ({ page }) => {
+  const oud = { id: 1, name_en: 'Test Oud', name_ar: 'عود', price: 7.5, list_price: 10, images: '[]' }
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [oud, oud] } } }))
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000', announcement: { enabled: false } } } }))
+  await page.addInitScript(([lang, cart]) => {
+    localStorage.setItem('locale', lang)
+    localStorage.setItem('cart', cart)
+    localStorage.setItem('cookie-consent:v1', 'rejected')
+  }, [lang, JSON.stringify([oud, { ...oud, id: 2 }].map(product => ({ product, quantity: 2 })))])
+  const top = page.locator('button.store-float')
+  for (const [width, text] of [[412, '190%'], [320, '300%']] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/cart')
+    await page.evaluate(text => { document.documentElement.style.fontSize = text }, text)
+    await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('a.store-float')).toBeVisible()
+    const summary = page.getByRole('complementary')
+    await expect(summary.locator('.order-action')).toHaveCSS('position', 'static')
+    for (const part of [summary.locator('.order-breakdown bdi').nth(1), summary.locator('.order-action bdi'), summary.locator('.g1-buy')]) {
+      // Bring each part level with the floating controls, where they would cover it.
+      const covered = () => part.evaluate(async el => {
+        const float = document.querySelector('a.store-float')!.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        scrollBy({ top: box.top + box.height / 2 - float.top - float.height / 2, behavior: 'instant' })
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const { left, right, top, height } = el.getBoundingClientRect()
+        const hits = Array.from({ length: Math.floor(right - left) }, (_, x) => document.elementFromPoint(left + x, top + height / 2))
+        return hits.some(hit => hit?.closest('.store-float'))
+      })
+      expect(await covered(), `${width} ${await part.textContent()}`).toBe(false)
+    }
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    await expect(top).toBeVisible()
+    const box = await top.boundingBox()
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44)
+    await top.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  }
+})
+
 test('enlarged Arabic checkout keeps item prices within the viewport', async ({ page }) => {
   await page.goto('/checkout')
   await page.getByRole('button', { name: 'Switch to Arabic' }).click()
