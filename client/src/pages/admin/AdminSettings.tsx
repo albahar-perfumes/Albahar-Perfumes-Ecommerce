@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type SyntheticEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
@@ -6,10 +6,10 @@ import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 
-/** The browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
-function showField({ target, type }: SyntheticEvent<HTMLElement>) {
-  // A press also focuses the field, but scrolling before it ends would select text. Its click runs this again.
-  if (!(target instanceof HTMLTextAreaElement) || (type === 'focus' && target.matches(':active'))) return
+/** After Tab, the browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
+function showField({ target, key }: KeyboardEvent<HTMLElement>) {
+  // Only the keyboard scrolls. After a press, the second click of a double-click would land on another line.
+  if (key !== 'Tab' || !(target instanceof HTMLTextAreaElement)) return
   requestAnimationFrame(() => {
     if (document.activeElement !== target) return
     const root = document.documentElement, style = getComputedStyle(root)
@@ -17,10 +17,8 @@ function showField({ target, type }: SyntheticEvent<HTMLElement>) {
     const prompt = document.querySelector('.cookie-strip')?.getBoundingClientRect().top ?? root.clientHeight
     const start = size('--admin-notice-height'), end = prompt - size('--purchase-height')
     const { top, bottom, height } = target.getBoundingClientRect()
-    if (top >= start && bottom <= end) return
-    // After a click, the shortest move keeps the pressed line in view. From the keyboard, a field taller than the free space shows from its first line.
-    const nearest = top >= start ? Math.min(top - start, bottom - end) : bottom <= end ? Math.max(top - start, bottom - end) : 0
-    scrollBy({ top: type === 'click' ? nearest : top - start - Math.max(0, (end - start - height) / 2), behavior: 'instant' })
+    // A field taller than the free space shows from its first line.
+    if (top < start || bottom > end) scrollBy({ top: top - start - Math.max(0, (end - start - height) / 2), behavior: 'instant' })
   })
 }
 
@@ -167,7 +165,7 @@ export default function AdminSettings() {
           </>}
           {section === 'delivery' && (['shipping', 'returns'] as const).map(key => {
             const title = key === 'shipping' ? i18n.t('Shipping') : i18n.t('Returns and exchanges')
-            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4" onFocus={showField} onClick={showField}>
+            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4" onKeyUp={showField}>
               <label>{i18n.t('{field} (AR)', { field: title })}<Textarea dir="rtl" lang="ar" rows={3} maxLength={4000} {...field(`${key}_ar`, settings[key]?.ar)} /></label>
               <label>{i18n.t('{field} (EN)', { field: title })}<Textarea dir="ltr" lang="en" rows={3} maxLength={4000} {...field(`${key}_en`, settings[key]?.en)} /></label>
             </div>

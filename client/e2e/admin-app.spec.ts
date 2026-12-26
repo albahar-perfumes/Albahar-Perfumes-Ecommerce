@@ -246,63 +246,75 @@ test('staff can reach the settlement date by keyboard between the offline messag
   await reach(submit, tab)
 })
 
+for (const lang of ['en', 'ar']) for (const [width, height] of [[320, 590], [320, 720], [820, 720]]) test(`long settings fields stay between the notice and the cookie prompt in ${lang} at ${width} x ${height}`, async ({ page, context, browserName }) => {
+  await page.setViewportSize({ width, height })
+  const text = { ar: 'نص الشحن '.repeat(30), en: 'Shipping text '.repeat(30) }
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, freeDeliveryThreshold: 20, cashOrderLimit: 100, returnDays: 7,
+    deliveryEstimate: { ar: 'اليوم', en: 'Today' }, shipping: text, returns: text, popularSearches: [], announcement: { enabled: false, ar: '', en: '', link: '' },
+    whatsapp: '+96512345678', phone: '+96512345678', homepageVideoEnabled: true } } }))
+  await page.goto(`/admin/settings?lang=${lang}`)
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+  const estimate = page.locator('input[name=en]')
+  await expect(estimate).toBeVisible()
+  await context.setOffline(true)
+  const notice = page.locator('.sticky:has([role=status])').first()
+  await expect(notice).toBeVisible()
+  await estimate.focus()
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  for (const [name, key] of [['shipping_ar', tab], ['shipping_en', tab], ['returns_ar', tab], ['returns_en', tab], ['returns_ar', `Shift+${tab}`], ['shipping_en', `Shift+${tab}`]]) {
+    await page.keyboard.press(key)
+    const field = page.locator(`textarea[name=${name}]`)
+    await expect(field).toBeFocused()
+    await expect.poll(async () => {
+      const [bar, box, prompt] = await Promise.all([notice.boundingBox(), field.boundingBox(), page.locator('.cookie-strip').boundingBox()])
+      const start = bar!.y + bar!.height
+      // A field taller than the space between them starts at the top of it.
+      return box!.y >= start - 1 && (box!.y + box!.height <= prompt!.y + 1 || (box!.height > prompt!.y - start && box!.y <= start + 1))
+    }).toBe(true)
+  }
+})
+
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true })
 
-  for (const lang of ['en', 'ar']) for (const [width, height] of [[320, 590], [320, 720], [820, 720]]) test(`long settings fields stay between the notice and the cookie prompt in ${lang} at ${width} x ${height}`, async ({ page, context, browserName }) => {
-    await page.setViewportSize({ width, height })
-    const text = { ar: 'نص الشحن '.repeat(30), en: 'Shipping text '.repeat(30) }
+  for (const where of ['field', 'label']) for (const [width, scale] of [[320, 200], [1024, 100]]) test(`pressing the ${where} of a long settings field never scrolls to it at ${width} px`, async ({ page, context }) => {
+    await page.addInitScript(() => {
+      const scroll = window.scrollBy.bind(window) as (options: ScrollToOptions) => void
+      window.scrollBy = ((options: ScrollToOptions) => { document.documentElement.dataset.scrolled = 'true'; scroll(options) }) as typeof window.scrollBy
+    })
+    await page.setViewportSize({ width, height: 720 })
+    const lines = ['Shipping', 'Second', 'Third', 'Fourth', 'Fifth'].join(String.fromCharCode(10)), text = { ar: lines, en: lines }
     await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, freeDeliveryThreshold: 20, cashOrderLimit: 100, returnDays: 7,
       deliveryEstimate: { ar: 'اليوم', en: 'Today' }, shipping: text, returns: text, popularSearches: [], announcement: { enabled: false, ar: '', en: '', link: '' },
       whatsapp: '+96512345678', phone: '+96512345678', homepageVideoEnabled: true } } }))
-    await page.goto(`/admin/settings?lang=${lang}`)
-    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
-    const estimate = page.locator('input[name=en]')
-    await expect(estimate).toBeVisible()
+    await page.goto('/admin/settings?lang=en')
+    await page.addStyleTag({ content: `html { font-size: ${scale}% !important }` })
+    const field = page.locator('textarea[name=shipping_en]')
+    await expect(field).toBeVisible()
     await context.setOffline(true)
-    const notice = page.locator('.sticky:has([role=status])').first()
-    await expect(notice).toBeVisible()
-    await estimate.focus()
-    const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
-    for (const [name, key] of [['shipping_ar', tab], ['shipping_en', tab], ['returns_ar', tab], ['returns_en', tab], ['returns_ar', `Shift+${tab}`], ['shipping_en', `Shift+${tab}`]]) {
-      await page.keyboard.press(key)
-      const field = page.locator(`textarea[name=${name}]`)
-      await expect(field).toBeFocused()
-      await expect.poll(async () => {
-        const [bar, box, prompt] = await Promise.all([notice.boundingBox(), field.boundingBox(), page.locator('.cookie-strip').boundingBox()])
-        const start = bar!.y + bar!.height
-        // A field taller than the space between them starts at the top of it.
-        return box!.y >= start - 1 && (box!.y + box!.height <= prompt!.y + 1 || (box!.height > prompt!.y - start && box!.y <= start + 1))
-      }).toBe(true)
-    }
-    // A press shows the rest of the field after it ends, and keeps the pressed line in view.
-    for (const press of ['mouse', 'touch', 'mouse on the focused field']) {
-      const field = page.locator('textarea[name=shipping_en]')
-      const free = async () => {
-        const [bar, prompt] = await Promise.all([notice.boundingBox(), page.locator('.cookie-strip').boundingBox()])
-        return { start: bar!.y + bar!.height, end: prompt!.y }
+    await expect(page.locator('.sticky:has([role=status])').first()).toBeVisible()
+    for (const press of ['double-click', 'click', 'tap']) {
+      await field.fill(lines)
+      await page.locator('input[name=en]').focus()
+      const prompt = (await page.locator('.cookie-strip').boundingBox())!.y
+      // The prompt covers all but the first line.
+      await field.evaluate((element, top) => { element.scrollTop = 0; scrollTo({ top: scrollY + element.getBoundingClientRect().top - top, behavior: 'instant' }) }, prompt - 25 * scale / 100)
+      const before = (await field.boundingBox())!, x = before.x + 60 * scale / 100, y = before.y + (where === 'field' ? 18 : -10) * scale / 100
+      if (press === 'tap') await page.touchscreen.tap(x, y)
+      else if (press === 'click') await page.mouse.click(x, y, { delay: 80 })
+      else await page.mouse.dblclick(x, y, { delay: 80 })
+      await page.evaluate(() => new Promise(done => setTimeout(done, 200)))
+      if (where === 'field') {
+        await expect(field, press).toBeFocused()
+        const after = (await field.boundingBox())!.y
+        if (press === 'double-click') {
+          await page.keyboard.type('X')
+          await expect(field).toHaveValue(lines.replace('Shipping', 'X'))
+        }
+        expect(after, press).toBeCloseTo(before.y, 0)
       }
-      if (press === 'mouse on the focused field') await expect(field).toBeFocused()
-      else await estimate.focus()
-      const { end } = await free()
-      await field.evaluate((element, y) => scrollBy({ top: element.getBoundingClientRect().top - y, behavior: 'instant' }), end - 50)
-      const before = (await field.boundingBox())!, y = before.y + 30
-      if (press !== 'touch') {
-        await page.mouse.move(before.x + 60, y)
-        await page.mouse.down()
-        await expect(field).toBeFocused()
-        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
-        expect((await field.boundingBox())!.y).toBeCloseTo(before.y, 0)
-        await page.mouse.up()
-      } else await page.touchscreen.tap(before.x + 60, y)
-      await expect(field).toBeFocused()
-      await expect.poll(async () => {
-        const [box, { start, end }] = await Promise.all([field.boundingBox(), free()])
-        const line = y + box!.y - before.y
-        const shown = box!.y >= start - 1 && box!.y + box!.height <= end + 1
-        return line > start && line < end && (shown || (box!.height > end - start && box!.y <= start + 1))
-      }, press).toBe(true)
-      expect(await field.evaluate((element: HTMLTextAreaElement) => element.selectionEnd - element.selectionStart)).toBe(0)
+      // After a press on the label, the browser itself scrolls to the field. The page must not scroll as well.
+      await expect(page.locator('html'), press).not.toHaveAttribute('data-scrolled')
     }
   })
 })
