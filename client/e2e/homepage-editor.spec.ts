@@ -444,7 +444,7 @@ test.describe('homepage editor with a shared draft', () => {
     }
   })
 
-  for (const height of [720, 744]) test(`typing with large text keeps the field above the publish bar at ${height} px high`, async ({ page }) => {
+  for (const [action, height] of [['typing', 720], ['typing', 744], ['resizing', 744]] as const) test(`${action} with large text keeps the field above the publish bar at ${height} px high`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height })
     await page.goto('/admin/homepage?lang=en')
     await page.getByRole('button', { name: /^\d Banner/ }).click()
@@ -458,13 +458,50 @@ test.describe('homepage editor with a shared draft', () => {
     await expect(bar).toHaveCSS('position', 'static')
     for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
     await expect(field).toBeFocused()
-    // The first edit shortens the status, so the bar fits over the page again.
-    await page.keyboard.type('x')
-    await expect(bar).toHaveCSS('position', 'fixed')
-    await expect.poll(async () => {
+    const above = async () => {
       const [box, top] = await Promise.all([field.boundingBox(), bar.boundingBox()])
-      return box!.y >= 0 && box!.y + box!.height <= top!.y
-    }).toBe(true)
+      return box!.y >= 0 && box!.y + box!.height <= Math.min(top!.y, page.viewportSize()!.height)
+    }
+    // The first edit shortens the status, so the bar would fit over the page again.
+    if (action === 'typing') {
+      await page.keyboard.type('x')
+      await expect(bar).toContainText('Unsaved changes')
+      await page.evaluate(() => new Promise(done => setTimeout(done, 200)))
+      expect(await above()).toBe(true)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => new Promise(done => setTimeout(done, 200)))
+    expect(await above()).toBe(true)
+    // A resize fixes the bar again when it covers no field staff are typing in.
+    await field.blur()
+    await page.setViewportSize({ width: 390, height: 860 })
+    await expect(bar).toHaveCSS('position', 'fixed')
+  })
+
+  test('typing in an answer taller than the screen keeps the line in view', async ({ page }) => {
+    const faq = { type: 'faq', hidden: false, content: { title: title('FAQ', 'أسئلة'), items: [{ question: title('Q', 'س'), answer: title('A', 'ج') }] } }
+    const editor = { name_en: 'Laila Al Sabah', name_ar: 'ليلى الصباح', at: '2026-12-20T09:00:00Z', id: 9 }
+    await page.route('**/api/admin/homepage', route => route.fulfill({ json: { ok: true, data: { revision: 1, draft: [faq], published: [faq], updated: editor, publishedBy: editor, canRestore: true } } }))
+    await page.setViewportSize({ width: 390, height: 720 })
+    await page.goto('/admin/homepage?lang=en')
+    await page.locator('.he-row').click()
+    await expect(page.locator('[name=title-en]')).toBeFocused()
+    await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('.he-page, .he-page *')]
+      const sizes = all.map(element => parseFloat(getComputedStyle(element).fontSize))
+      all.forEach((element, i) => element.style.setProperty('font-size', `${sizes[i] * 2}px`, 'important'))
+    })
+    await expect(page.locator('.he-publish')).toHaveCSS('position', 'static')
+    const field = page.locator('[name=answer-0-en]')
+    await field.evaluate(element => { element.style.height = '680px'; scrollBy({ top: element.getBoundingClientRect().top - 90, behavior: 'instant' }) })
+    await field.click({ position: { x: 60, y: 30 } })
+    await page.keyboard.type('x')
+    await expect(page.locator('.he-publish')).toContainText('Unsaved changes')
+    await page.evaluate(() => new Promise(done => setTimeout(done, 200)))
+    // The first edit removes "Review draft" above the field, which moves the field up in WebKit.
+    const line = (await field.boundingBox())!.y + 30
+    expect(line).toBeGreaterThan(0)
+    expect(line).toBeLessThan((await page.locator('.he-publish').boundingBox())!.y)
   })
 
   test('large text on a phone leaves every field above the publish bar', async ({ page }) => {

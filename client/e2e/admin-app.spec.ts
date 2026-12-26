@@ -249,8 +249,8 @@ test('staff can reach the settlement date by keyboard between the offline messag
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true })
 
-  for (const lang of ['en', 'ar']) for (const height of [590, 720]) test(`long settings fields stay between the notice and the cookie prompt in ${lang} at ${height} px high`, async ({ page, context, browserName }) => {
-    await page.setViewportSize({ width: 320, height })
+  for (const lang of ['en', 'ar']) for (const [width, height] of [[320, 590], [320, 720], [820, 720]]) test(`long settings fields stay between the notice and the cookie prompt in ${lang} at ${width} x ${height}`, async ({ page, context, browserName }) => {
+    await page.setViewportSize({ width, height })
     const text = { ar: 'نص الشحن '.repeat(30), en: 'Shipping text '.repeat(30) }
     await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, freeDeliveryThreshold: 20, cashOrderLimit: 100, returnDays: 7,
       deliveryEstimate: { ar: 'اليوم', en: 'Today' }, shipping: text, returns: text, popularSearches: [], announcement: { enabled: false, ar: '', en: '', link: '' },
@@ -276,17 +276,18 @@ test.describe('on a touch screen', () => {
       }).toBe(true)
     }
     // A press shows the rest of the field after it ends, and keeps the pressed line in view.
-    for (const press of ['mouse', 'touch']) {
+    for (const press of ['mouse', 'touch', 'mouse on the focused field']) {
       const field = page.locator('textarea[name=shipping_en]')
       const free = async () => {
         const [bar, prompt] = await Promise.all([notice.boundingBox(), page.locator('.cookie-strip').boundingBox()])
         return { start: bar!.y + bar!.height, end: prompt!.y }
       }
-      await estimate.focus()
+      if (press === 'mouse on the focused field') await expect(field).toBeFocused()
+      else await estimate.focus()
       const { end } = await free()
       await field.evaluate((element, y) => scrollBy({ top: element.getBoundingClientRect().top - y, behavior: 'instant' }), end - 50)
       const before = (await field.boundingBox())!, y = before.y + 30
-      if (press === 'mouse') {
+      if (press !== 'touch') {
         await page.mouse.move(before.x + 60, y)
         await page.mouse.down()
         await expect(field).toBeFocused()

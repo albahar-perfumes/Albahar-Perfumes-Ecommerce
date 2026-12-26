@@ -2,7 +2,6 @@ import { createContext, useContext } from 'react'
 import type { useAdminFetch } from '../../../hooks/useAdminFetch'
 import type { Category, Product } from '../../../lib/types'
 import { houseHero, type Bilingual, type HomeSection } from '../../../lib/api/homepage'
-import { measurePurchaseBar } from '../../../lib/purchaseBar'
 import type { Slot } from './CampaignMedia'
 
 export const InvalidField = createContext<string | undefined>(undefined)
@@ -18,22 +17,33 @@ export function keepFocus(button: HTMLButtonElement) {
   return () => { if (document.activeElement === button) group.focus({ preventScroll: true }) }
 }
 
-/** A ref for the publish bar. A new status can resize the bar or fix it over the field staff are typing in, so scroll that field clear. */
+/** A ref for the publish bar. Large text can make it too tall to stay fixed over the fields, so it joins the page. */
 export function measurePublishBar(bar: HTMLDivElement) {
-  const stop = measurePurchaseBar(bar)
+  const style = document.documentElement.style
+  const measure = (resized: boolean) => {
+    const height = bar.offsetHeight, field = document.activeElement
+    const header = document.querySelector('header')?.offsetHeight ?? 0
+    if (height + 80 > window.innerHeight * 0.58 - header) bar.toggleAttribute('data-in-flow', true)
+    // A shorter status leaves the bar in the page, because fixing it again could cover the field staff are typing in.
+    else if (resized && !(field?.matches('.he-details :is(input, select, textarea)') && field.getBoundingClientRect().bottom > window.innerHeight - height)) bar.removeAttribute('data-in-flow')
+    style.setProperty('--purchase-height', `${getComputedStyle(bar).position === 'fixed' ? height : 0}px`)
+  }
+  // Moving the bar can resize it, so wait for the next frame.
   let frame = 0
-  // This observer starts after the one above, so its frame runs once the bar has its new position.
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => {
-      const field = document.activeElement
-      if (!field?.matches('.he-details :is(input, select, textarea)') || getComputedStyle(bar).position !== 'fixed') return
-      const { top, bottom } = field.getBoundingClientRect(), over = bottom - bar.getBoundingClientRect().top
-      if (over > 0 && top < window.innerHeight) window.scrollBy({ top: over + 16, behavior: 'instant' })
-    })
+    frame = requestAnimationFrame(() => measure(false))
   })
+  const resize = () => measure(true)
   observer.observe(bar)
-  return () => { stop?.(); observer.disconnect(); cancelAnimationFrame(frame) }
+  window.addEventListener('resize', resize)
+  measure(false)
+  return () => {
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+    window.removeEventListener('resize', resize)
+    style.removeProperty('--purchase-height')
+  }
 }
 
 export type IllustratedSection = Extract<HomeSection, { type: 'hero' | 'banner' | 'text-image' }>
