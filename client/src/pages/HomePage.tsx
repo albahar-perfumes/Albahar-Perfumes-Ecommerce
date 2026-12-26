@@ -13,7 +13,7 @@ import { HomeOils } from '../components/HomeOils'
 import { SteadyBlock } from '../components/SteadyBlock'
 import { getFeaturedProducts, getProducts } from '../lib/api/products'
 import type { Product } from '../lib/types'
-import { returnedToControl } from '../lib/shopNavigation'
+import { returnedToControl, watchHomeReturn } from '../lib/shopNavigation'
 import { removeServedTags } from '../lib/servedTags'
 import { Seo } from '../components/Seo'
 import { ServicesSection } from '../components/ServicesSection'
@@ -130,6 +130,8 @@ export function HomeContent({ sections, target, preview, filmControls }: {
 export function HomePage() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
+  const { key } = useLocation()
+  useEffect(() => watchHomeReturn(key), [key])
   // React replaces this element on the first render. Later visits fetch the current publication.
   const [home, setHome] = useState(() => {
     const snapshot = document.getElementById('published-home')?.textContent

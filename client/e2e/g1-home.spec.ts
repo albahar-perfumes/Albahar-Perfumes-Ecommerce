@@ -723,6 +723,219 @@ test('returning to a homepage that does not open with the hero keeps the page in
   }
 })
 
+async function returnToHome(page: Page, baseURL: string | undefined) {
+  await storefront(page, baseURL)
+  let gate = Promise.resolve()
+  const title = { ar: 'مختارات', en: 'Picks' }
+  await page.route('**/api/homepage', route => route.fulfill({ json: { ok: true, data: [
+    ...originalSections().slice(0, 1),
+    { type: 'product-row', hidden: false, content: { title, place: 1, path: '/products', products: products.slice(0, 4) } },
+    { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, place: 1, reviews: [
+      { id: 1, rating: 5, comment: 'Lovely', name: { ar: null, en: null }, at: '2026-01-01', product: products[2] },
+    ] } },
+  ] } }))
+  await page.route(url => /^\/api\/(products|instagram)/.test(url.pathname), async route => {
+    await gate
+    const [slug, list] = new URL(route.request().url()).pathname.split('/').slice(3)
+    const product = !list && products.find(p => p.slug === slug)
+    return product ? route.fulfill({ json: { ok: true, data: product } }) : route.fallback()
+  })
+  const loaded = () => expect(page.locator('main [aria-busy=true], main .home-more .animate-pulse')).toHaveCount(0)
+  return {
+    loaded,
+    // Holds the catalogue back until the returned function runs.
+    back: async (waiting = '.home-shelf[aria-busy=true]') => {
+      // The address changes before the product is drawn. Until then the homepage is still open.
+      await expect(page.locator('.home-page')).toHaveCount(0)
+      const { promise, resolve } = Promise.withResolvers<void>()
+      gate = promise
+      await page.goBack()
+      await expect(page.locator(waiting)).toBeAttached()
+      return resolve
+    },
+    // The footer keeps a shopper at the end of the page when its links arrive, which would cancel the key (#197).
+    pressHome: async () => {
+      await expect(page.locator('.shop-footer-departments').getByRole('link', { name: 'flower-oils' })).toBeVisible()
+      await page.keyboard.press('Home')
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+    },
+  }
+}
+
+for (const [name, selector, lang, width, open] of [
+  ['house card', '.home-shelf .g1-piece-link', 'ar', 390, 'click'],
+  ['house card', '.home-shelf .g1-piece-link', 'en', 390, 'click'],
+  ['house card', '.home-shelf .g1-piece-link', 'ar', 1440, 'click'],
+  ['house card', '.home-shelf .g1-piece-link', 'en', 1440, 'click'],
+  ['product row card', '.home-row .g1-piece-link', 'ar', 390, 'Enter'],
+  ['review', '.home-reviews .home-review-by a', 'en', 1440, 'click'],
+] as const) {
+  test(`Back returns to the opened ${name} in ${lang} at ${width}px`, async ({ page, baseURL }) => {
+    const { loaded, back } = await returnToHome(page, baseURL)
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/?lang=${lang}`)
+    const link = page.getByRole('main').locator(selector).last()
+    await loaded()
+    await link.scrollIntoViewIfNeeded()
+    if (open === 'click') await link.click()
+    else await link.press(open)
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: /Sample|عينة/ })).toBeVisible()
+    const answer = await back()
+    answer()
+    await loaded()
+    await expect(link).toBeFocused()
+    await expect(link).toBeInViewport({ ratio: 0.5 })
+  })
+}
+
+for (const [name, act] of [
+  ['scrolls', async (page: Page) => {
+    const y = await page.evaluate(() => scrollY)
+    await page.mouse.wheel(0, -200)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(y)
+  }],
+  ['taps', (page: Page) => page.locator('.home-page').dispatchEvent('pointerdown')],
+  ['types', (page: Page) => page.keyboard.press('Shift')],
+  // A tap on the iPhone status bar sends no other event.
+  ['only moves the page', (page: Page) => page.evaluate(() => scrollBy({ top: -200, behavior: 'instant' }))],
+] as const) {
+  test(`a shopper who ${name} after Back is not pulled to the opened card`, async ({ page, baseURL }) => {
+    const { loaded, back } = await returnToHome(page, baseURL)
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.overflowAnchor = 'none' }))
+    await page.goto('/?lang=en')
+    const card = page.locator('.home-shelf .g1-piece-link').last()
+    for (const moment of ['before', 'after']) {
+      await loaded()
+      await card.click()
+      await expect(page).toHaveURL(/\/products\//)
+      const answer = await back()
+      await page.mouse.move(200, 300)
+      if (moment === 'before') {
+        await act(page)
+        answer()
+        await loaded()
+        await expect(card).not.toBeFocused()
+      } else {
+        answer()
+        await loaded()
+        await expect(card).toBeFocused()
+        await act(page)
+      }
+      // A late block that pushes the card off the screen must not bring the shopper back to it.
+      await page.locator('.home-page > :first-child').evaluate(async (el: HTMLElement) => {
+        const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        await frames()
+        el.style.marginBottom = '1500px'
+        await frames()
+      })
+      await expect(card).not.toBeInViewport()
+      await page.locator('.home-page > :first-child').evaluate((el: HTMLElement) => { el.style.marginBottom = '' })
+    }
+  })
+}
+
+for (const [name, selector] of [
+  ['house card', '.home-shelf .g1-piece-link'],
+  ['product row card', '.home-row .g1-piece-link'],
+  ['review', '.home-reviews .home-review-by a'],
+] as const) {
+  test(`Back waits for the homepage itself before it returns to the opened ${name}`, async ({ page, baseURL }) => {
+    const { loaded, back, pressHome } = await returnToHome(page, baseURL)
+    let gate = Promise.resolve()
+    await page.route('**/api/homepage', async route => { await gate; await route.fallback() })
+    await page.goto('/?lang=en')
+    const link = page.getByRole('main').locator(selector).last()
+    for (const leaves of [false, true]) {
+      await loaded()
+      await link.click()
+      await expect(page).toHaveURL(/\/products\//)
+      const { promise, resolve } = Promise.withResolvers<void>()
+      gate = promise
+      const answer = await back('.home-hero[aria-busy=true]')
+      if (leaves) {
+        await pressHome()
+        // The key's own scroll must be over before the blocks appear.
+        await page.waitForTimeout(200)
+      }
+      resolve()
+      answer()
+      await loaded()
+      if (leaves) {
+        await expect(link).not.toBeFocused()
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+      } else {
+        await expect(link).toBeFocused()
+        await expect(link).toBeInViewport({ ratio: 0.5 })
+      }
+    }
+  })
+}
+
+test('Retry after Back does not move focus to the opened card', async ({ page, baseURL }) => {
+  const { loaded, back } = await returnToHome(page, baseURL)
+  let failing = false
+  await page.route('**/api/products/featured', route => failing ? route.fulfill({ status: 400, json: { ok: false } }) : route.fallback())
+  await page.goto('/?lang=en')
+  await loaded()
+  const card = page.locator('.home-shelf .g1-piece-link').last()
+  await card.click()
+  await expect(page).toHaveURL(/\/products\//)
+  failing = true
+  const answer = await back('.home-retry')
+  answer()
+  await loaded()
+  failing = false
+  // Screen readers can press a button with a click alone.
+  await page.locator('.home-retry button').evaluate((button: HTMLElement) => button.click())
+  await expect(card).toBeAttached()
+  await loaded()
+  await expect(card).not.toBeFocused()
+})
+
+for (const target of ['compare', 'discovery']) {
+  test(`a shopper who leaves the opened card after Back is not sent to #${target}`, async ({ page, baseURL }) => {
+    const { loaded, back, pressHome } = await returnToHome(page, baseURL)
+    await page.goto(`/?lang=en#${target}`)
+    await loaded()
+    await expect(page.locator(`#${target}`)).toBeFocused()
+    await page.locator('.home-shelf .g1-piece-link').last().click()
+    await expect(page).toHaveURL(/\/products\//)
+    const answer = await back()
+    // The blocks that decide about the section arrive after the key's scroll. Safari stops that scroll if the page grows.
+    await pressHome()
+    answer()
+    await loaded()
+    await expect(page.locator(`#${target}`)).not.toBeFocused()
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  })
+}
+
+test('a card opened without a key or tap keeps its return when the page moves before the product opens', async ({ page, baseURL }) => {
+  const { loaded, back } = await returnToHome(page, baseURL)
+  await page.goto('/?lang=en')
+  const card = page.locator('.home-shelf .g1-piece-link').last()
+  await loaded()
+  await card.evaluate(link => link.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  // The first Back starts watching for the shopper's next action.
+  for (let visit = 0; visit < 2; visit++) {
+    await loaded()
+    // Screen readers can open a link with a click alone.
+    const moved = await card.evaluate((link: HTMLElement) => {
+      const y = scrollY
+      link.click()
+      scrollBy({ top: -100, behavior: 'instant' })
+      dispatchEvent(new Event('scroll'))
+      return y - scrollY
+    })
+    expect(moved).toBe(100)
+    await expect(page).toHaveURL(/\/products\//)
+    const answer = await back()
+    answer()
+    await loaded()
+    await expect(card).toBeFocused()
+  }
+})
+
 test('changing an oil updates its unit cost, product link and saved selection', async ({ page, baseURL }) => {
   await storefront(page, baseURL)
   await page.goto('/?lang=en')

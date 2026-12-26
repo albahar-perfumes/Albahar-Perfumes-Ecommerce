@@ -35,19 +35,7 @@ function Illustration({ content, locale }: { content: Illustrated; locale: 'ar' 
 function ReturnLink({ control, ...props }: ComponentProps<typeof Link> & { control: string }) {
   const { key } = useLocation()
   const link = useRef<HTMLAnchorElement>(null)
-  useEffect(() => {
-    const node = link.current
-    restoreShopFocus(node, key, control, true)
-    const page = node?.closest('.home-page')
-    if (!node || !page || document.activeElement !== node) return
-    // Blocks above can still load and push the link away. Follow it until the shopper acts.
-    const observer = new ResizeObserver(() => node.scrollIntoView({ block: 'nearest', behavior: 'instant' }))
-    observer.observe(page)
-    const stop = () => observer.disconnect()
-    const actions = ['wheel', 'touchstart', 'pointerdown', 'keydown']
-    for (const action of actions) window.addEventListener(action, stop, { passive: true })
-    return () => { stop(); for (const action of actions) window.removeEventListener(action, stop) }
-  }, [key, control])
+  useEffect(() => restoreShopFocus(link.current, key, control, true), [key, control])
   return <Link {...props} ref={link} onClick={event => rememberShopLink(event, key, control)} />
 }
 

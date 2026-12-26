@@ -29,6 +29,8 @@ function CardPlaceholder() {
   </div>
 }
 
+const focusPrefix = 'home-collection:'
+
 export function HomeCollection({ products }: { products?: Product[] }) {
   const { i18n } = useLingui()
   const count = useCart().items.reduce((sum, item) => sum + item.quantity, 0)
@@ -54,7 +56,7 @@ export function HomeCollection({ products }: { products?: Product[] }) {
     </div>
     <SteadyBlock step={!products}>
       <div className="home-shelf" aria-busy={!products}>
-        {products ? products.map(product => <ProductCard key={product.id} product={product} heading="h3" />)
+        {products ? products.map(product => <ProductCard key={product.id} product={product} heading="h3" focusPrefix={focusPrefix} reveal />)
           : [1, 2, 3, 4].map(i => <CardPlaceholder key={i} />)}
       </div>
     </SteadyBlock>
