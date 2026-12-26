@@ -505,6 +505,7 @@ test('two sizes have separate cart totals, controls and links back to their sele
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await page.getByRole('link', { name: /Rosewood.*30 ml/ }).click()
   await expect(page).toHaveURL(/rosewood\?variant=12$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Rosewood' })).toBeVisible()
   await button(/Increase quantity.*Rosewood.*30 ml/).click()
   await expect(button(/Add to Cart.*Rosewood.*30 ml/)).toBeDisabled()
   await expect(page.getByRole('link', { name: /Buy Now/ })).toBeVisible()
