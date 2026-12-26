@@ -50,6 +50,7 @@ export function AdminNotice() {
     if (!shown || !element) return
     // Text size and language change the height. The stylesheet uses it to scroll focused fields clear of the notice.
     const style = document.documentElement.style
+    style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
     const observer = new ResizeObserver(() => {
       style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
       // The browser scrolls only when focus moves, so also clear the field already in use.
