@@ -1,7 +1,7 @@
 import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { campaignPages } from '../../routes/homepage.js'
+import { campaignPages, homepageWithPoster } from '../../routes/homepage.js'
 import { shopPages } from '../../routes/shopPages.js'
 import { seoRedirects } from '../../middleware/seo.js'
 import { originalSections, type PageEditor } from '../../lib/homepage.js'
@@ -108,11 +108,52 @@ it('answers every address the app knows, and 404 for the rest', async () => {
   assert.match((await open('/unknown?lang=en')).body, /<h1>Page Not Found<\/h1>[^]*<a href="\/products">/)
 })
 
+const built = `<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <title>Store</title>
+    <script>start()</script>
+    <script type="module" crossorigin src="/a.js"></script>
+    <link rel="modulepreload" crossorigin href="/b.js">
+    <link rel="stylesheet" crossorigin href="/1.css">
+    <link rel="stylesheet" crossorigin href="/2.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>No script</noscript>
+  </body>
+</html>`
+
 it('loads the stylesheets of a product page before the scripts, in their own order', () => {
-  const built = '<head><title>Store</title><script type="module" src="/a.js"></script>\n<link rel="stylesheet" crossorigin href="/1.css">\n<link rel="stylesheet" crossorigin href="/2.css">\n</head>'
   const html = productPage(built, { slug: 'test-oud', lang: 'en', site, path: '/products/test-oud' })
   assert.deepEqual(html?.match(/\/(?:a\.js|\d\.css)/g), ['/1.css', '/2.css', '/a.js'])
 })
+
+const [hero, faq] = originalSections()
+for (const [name, sections, images] of [
+  ['with a hero', [hero, faq], [
+    '<link rel="preload" as="image" fetchpriority="high" media="(max-width: 660px)" href="/g1/portrait.webp">',
+    '<link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="/g1/horizon.webp">',
+  ]],
+  ['without a hero', [faq], []],
+] as const) {
+  it(`loads the module script of a homepage ${name} last, after its images, stylesheets and words`, () => {
+    app.db.prepare("UPDATE pages SET published = ? WHERE slug = 'home'").run(JSON.stringify(sections))
+    assert.deepEqual(homepageWithPoster(built).match(/<link rel=.*>|<script.*?>|<\/head>|<h2>الأسئلة الشائعة|<noscript>|<\/body>/g), [
+      ...images,
+      '<script>',
+      '<link rel="stylesheet" crossorigin href="/1.css">',
+      '<link rel="stylesheet" crossorigin href="/2.css">',
+      '<link rel="modulepreload" crossorigin href="/b.js">',
+      '</head>',
+      '<h2>الأسئلة الشائعة',
+      '<script id="published-home" type="application/json">',
+      '<noscript>',
+      '<script type="module" crossorigin src="/a.js">',
+      '</body>',
+    ])
+  })
+}
 
 it('uses the wording of the app', () => {
   const messages = client('src/i18n/ar/messages.po').replaceAll('"\n"', '')

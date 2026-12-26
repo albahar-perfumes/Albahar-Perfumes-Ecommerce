@@ -207,6 +207,17 @@ const homeSearch: PageSearch = {
   },
 }
 
+/** Puts the stylesheets of the build in the place of its module script, and that script at the end of the body.
+ * On a slow connection the script otherwise delays the styles and the hero image.
+ * Only for the homepage, because blog posts painted later with their stylesheets first. */
+function scriptLast(shell: string) {
+  const stylesheet = /\s*<link rel="stylesheet"[^>]*>/g, module = /\s*<script type="module"[^>]*><\/script>/
+  const script = shell.match(module)?.[0]
+  if (!script) return shell
+  const styles = shell.match(stylesheet)?.join('') ?? ''
+  return shell.replace(stylesheet, '').replace(module, () => styles).replace(/(?=\s*<\/body>)|$/, () => script)
+}
+
 export function homepageWithPoster(shell: string, lang: Lang = 'ar', site = 'https://albaharperfumes.com') {
   const page = readHome()
   const search = readSearch(page) ?? homeSearch
@@ -220,7 +231,8 @@ export function homepageWithPoster(shell: string, lang: Lang = 'ar', site = 'htt
     lang, site, path: '/', title: search.title[lang], description: search.description[lang].trim(),
     image: `${site}${current?.desk.poster?.url ?? '/g1/horizon.webp'}`,
   }
-  if (!current) return fillShell(shell, { ...html, root: words + script })
+  const ordered = scriptLast(shell)
+  if (!current) return fillShell(ordered, { ...html, root: words + script })
   // Uploaded paths have already passed the local WebP URL schema above.
   const { desk, shade } = current
   const mobile = current.mobile ?? desk
@@ -229,7 +241,7 @@ export function homepageWithPoster(shell: string, lang: Lang = 'ar', site = 'htt
     const edited = current[lang].title !== houseHero[lang].title
     return `<h1 class="home-headline" lang="${lang}"${edited || desk.poster ? ' data-edited="true"' : ''}${edited || mobile.poster ? ' data-phone-edited="true"' : ''}>${text(current[lang].title)}</h1>`
   }).join('')
-  return fillShell(shell, { ...html, head: preloads, root: `
+  return fillShell(ordered, { ...html, head: preloads, root: `
     <main class="home-page">
     <section class="home-hero home-opening" data-house="${!desk.poster}" data-phone-house="${!mobile.poster}"
       style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100};--home-tint:${(shade - 66) / 100}">
