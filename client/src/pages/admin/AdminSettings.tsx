@@ -8,17 +8,21 @@ import { ShopIcon } from '../../components/shop/ShopIcon'
 
 /** The browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
 function showField({ target }: FocusEvent<HTMLElement>) {
-  // Scrolling under a pressed mouse button would select text.
-  if (target.matches(':active')) return
-  requestAnimationFrame(() => {
+  const pointer = target.matches(':active')
+  const show = () => requestAnimationFrame(() => {
     if (document.activeElement !== target) return
     const root = document.documentElement, style = getComputedStyle(root)
     const size = (name: string) => parseFloat(style.getPropertyValue(name)) || 0
     const start = size('--admin-notice-height'), end = root.clientHeight - size('--consent-height') - size('--purchase-height')
     const { top, bottom, height } = target.getBoundingClientRect()
-    // A field taller than the free space shows from its first line.
-    if (top < start || bottom > end) scrollBy({ top: top - start - Math.max(0, (end - start - height) / 2), behavior: 'instant' })
+    if (top >= start && bottom <= end) return
+    // The shortest move keeps the pressed line in view. From the keyboard, a field taller than the free space shows from its first line.
+    const nearest = top >= start ? Math.min(top - start, bottom - end) : bottom <= end ? Math.max(top - start, bottom - end) : 0
+    scrollBy({ top: pointer ? nearest : top - start - Math.max(0, (end - start - height) / 2), behavior: 'instant' })
   })
+  // Scrolling under a pressed mouse button would select text.
+  if (pointer) window.addEventListener('mouseup', show, { once: true })
+  else show()
 }
 
 export default function AdminSettings() {

@@ -444,6 +444,29 @@ test.describe('homepage editor with a shared draft', () => {
     }
   })
 
+  for (const height of [720, 744]) test(`typing with large text keeps the field above the publish bar at ${height} px high`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height })
+    await page.goto('/admin/homepage?lang=en')
+    await page.getByRole('button', { name: /^\d Banner/ }).click()
+    await expect(page.locator('[name=title-en]')).toBeFocused()
+    await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('.he-page, .he-page *')]
+      const sizes = all.map(element => parseFloat(getComputedStyle(element).fontSize))
+      all.forEach((element, i) => element.style.setProperty('font-size', `${sizes[i] * 2}px`, 'important'))
+    })
+    const bar = page.locator('.he-publish'), field = page.locator('[name=cta-ar]')
+    await expect(bar).toHaveCSS('position', 'static')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+    await expect(field).toBeFocused()
+    // The first edit shortens the status, so the bar fits over the page again.
+    await page.keyboard.type('x')
+    await expect(bar).toHaveCSS('position', 'fixed')
+    await expect.poll(async () => {
+      const [box, top] = await Promise.all([field.boundingBox(), bar.boundingBox()])
+      return box!.y >= 0 && box!.y + box!.height <= top!.y
+    }).toBe(true)
+  })
+
   test('large text on a phone leaves every field above the publish bar', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/admin/homepage?lang=en')
