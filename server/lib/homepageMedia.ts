@@ -14,7 +14,7 @@ const prefix = '/api/homepage/media/'
 const imageFormats = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const videoFormats = new Set(['video/mp4', 'video/webm'])
 const megabyte = 1024 * 1024
-const multipart = multer({ limits: { files: 1, fields: 0, fileSize: 40 * megabyte + 1 } }).single('file')
+const multipart = multer({ limits: { files: 1, fields: 0, fileSize: 40 * megabyte } }).single('file')
 const execute = promisify(execFile)
 
 function hasMedia(section: HomeSection) {

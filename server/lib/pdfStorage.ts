@@ -85,8 +85,7 @@ const multipart = multer({
     },
     _removeFile(_req, _file, done) { done(null) },
   },
-  // Busboy reports a file of exactly the limit as too large.
-  limits: { files: 1, fileSize: pdfLimit + 1, fields: 5, fieldSize: 4096 },
+  limits: { files: 1, fileSize: pdfLimit, fields: 5, fieldSize: 4096 },
 }).single('file')
 
 type Saved = { data: unknown; replaced?: string } | { status: number; error: string }
