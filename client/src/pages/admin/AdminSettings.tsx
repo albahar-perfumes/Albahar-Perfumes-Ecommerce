@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
+import { visibleCharacter } from '../../../../server/lib/settingTexts'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
@@ -23,7 +24,7 @@ function showField({ target }: FocusEvent<HTMLElement>) {
 
 export default function AdminSettings() {
   useLingui()
-  const { settings, save, failed, reload } = useSettings()
+  const { stored: settings, save, failed, reload } = useSettings()
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
@@ -69,6 +70,8 @@ export default function AdminSettings() {
   function field(name: string, saved: string | number | null) {
     return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft({ ...draft, [name]: event.target.value })
+      // Check only what staff change, so an older unfinished text does not block the rest of the section.
+      if (section === 'delivery') event.target.setCustomValidity(/[[\]]/.test(event.target.value) ? i18n.t('Fill in the missing details and remove the [square brackets].') : '')
     } }
   }
   async function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -169,8 +172,10 @@ export default function AdminSettings() {
             <label>{i18n.t('Link (optional)')}<Input dir="ltr" {...field('link', settings.announcement.link)} /></label>
           </>}
           {(section === 'delivery' || section === 'announcement') && <>
-            <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} required={section === 'delivery'} {...field('ar', copy.ar)} /></label>
-            <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} required={section === 'delivery'} {...field('en', copy.en)} /></label>
+            <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} required={section === 'delivery'}
+              pattern={section === 'delivery' && draft.ar !== undefined ? `.*${visibleCharacter}.*` : undefined} {...field('ar', copy.ar)} /></label>
+            <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} required={section === 'delivery'}
+              pattern={section === 'delivery' && draft.en !== undefined ? `.*${visibleCharacter}.*` : undefined} {...field('en', copy.en)} /></label>
           </>}
           {section === 'delivery' && (['shipping', 'returns'] as const).map(key => {
             const title = key === 'shipping' ? i18n.t('Shipping') : i18n.t('Returns and exchanges')

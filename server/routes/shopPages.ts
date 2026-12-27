@@ -4,7 +4,9 @@ import { firstImage, productPage } from '../lib/productMetadata.js'
 import {
   attribute, brand, breadcrumbs, categoryPath, copy, departments, fillShell, link, notFound, paragraphs, productList, readCategories, scriptJson, text, translate, type Lang,
 } from '../lib/shopHtml.js'
+import { policyDescription, policyParts, policyTitles, publicPolicies, type PolicyPage } from '../lib/policies.js'
 import { homepageWithPoster } from './homepage.js'
+import { policyPage } from './policies.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { productOrder, publicProducts, sanitizeProduct } from './products.js'
 
@@ -19,7 +21,9 @@ const appPages = /^\/(?:cart|checkout|login|signup|profile|orders\/[^/]+\/tracki
 const fixedPages = {
   '/services': ['Services', 'Professional perfume compliance and certification services in Kuwait'],
   '/contact': ['Contact Us', 'Get in touch with {brand} in Kuwait'],
+  // The app fills these two with the store's earlier texts until staff publish them.
   '/terms': ['Terms & Conditions', null],
+  '/privacy': ['Privacy policy', null],
 } as const
 
 function catalogue(shell: string, page: Page, query: URLSearchParams) {
@@ -83,6 +87,16 @@ function blogPost(shell: string, page: Page, slug: string) {
   })
 }
 
+/** A published policy. Its text is HTML that passed the check in lib/policies.ts, so it goes out as it is. */
+function policyDocument(shell: string, page: Page, { slug, html, live }: PolicyPage & { html: object }) {
+  const { lang } = page, title = policyTitles[slug][lang]
+  return fillShell(shell, {
+    ...page, title: `${title} — ${brand}`, description: policyDescription(html[lang]) || `${title} — ${brand}`,
+    root: copy(`<article><h1>${text(title)}</h1>${policyParts(html[lang]).html}</article>
+      <nav aria-label="${translate(lang, 'Store policies')}"><ul>${publicPolicies(live).map(other => `<li>${link(`/${other}`, policyTitles[other][lang])}</li>`).join('')}</ul></nav>`),
+  })
+}
+
 /** Answers every address of the shop with its current content, or with a real 404. Mount it after the API and the files. */
 export function shopPages(shell: () => string, site: string) {
   // A pattern without parameters, because Express answers a malformed one such as /products/% with an error.
@@ -114,6 +128,8 @@ export function shopPages(shell: () => string, site: string) {
       return send(html, status)
     }
     if (path === '/blog') return send(blog(shell(), page))
+    const policy = policyPage(path.slice(1))
+    if (policy?.html) return send(policyDocument(shell(), page, { ...policy, html: policy.html }))
     if (Object.hasOwn(fixedPages, path)) {
       const [title, description] = fixedPages[path as keyof typeof fixedPages]
       const heading = translate(lang, title)

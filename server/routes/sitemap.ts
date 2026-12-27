@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
+import { publicPolicies } from '../lib/policies.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
+import { livePolicies } from './policies.js'
 
 const router = Router()
 
@@ -19,7 +21,7 @@ router.get('/sitemap.xml', (_req, res) => {
     { url: '/products', priority: '0.9', changefreq: 'daily' },
     { url: '/contact', priority: '0.5', changefreq: 'monthly' },
     { url: '/services', priority: '0.5', changefreq: 'monthly' },
-    { url: '/terms', priority: '0.3', changefreq: 'monthly' },
+    ...publicPolicies(livePolicies()).map(slug => ({ url: `/${slug}`, priority: '0.3', changefreq: 'monthly' })),
     { url: '/blog', priority: '0.6', changefreq: 'weekly' },
   ]
 

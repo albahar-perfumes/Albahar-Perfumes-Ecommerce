@@ -184,7 +184,7 @@ function sectionCopy({ type, content }: ReturnType<typeof filled>[number], lang:
   const heading = `<h2>${title}</h2>`
   if (type === 'text-image') return heading + paragraphs(content.text[lang])
   if (type === 'faq') return heading + content.items.map(({ question, answer }) => `<h3>${text(question[lang])}</h3>${paragraphs(answer === 'returns'
-    ? translate(lang, 'Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store.', { days: getSettings().returnDays })
+    ? translate(lang, 'Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one.', { days: getSettings().returnDays })
     : answer[lang])}`).join('')
   if (type === 'reviews') return `${heading}<ul>${content.reviews.map(({ comment, name, product }) => `<li><blockquote dir="auto">${text(comment)}</blockquote>
     <p>${text(name[lang] ?? translate(lang, 'Customer'))}, ${link(productPath(product.slug), product[`name_${lang}`])}</p></li>`).join('')}</ul>`

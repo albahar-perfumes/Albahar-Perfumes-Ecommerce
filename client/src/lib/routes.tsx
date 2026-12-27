@@ -17,7 +17,7 @@ import { ProfilePage } from '../pages/ProfilePage'
 import { PaymentReturn } from '../pages/PaymentReturn'
 import { OrderTracking } from '../pages/OrderTracking'
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
-import { TermsPage } from '../pages/TermsPage'
+import { PolicyPage } from '../pages/PolicyPage'
 import { ComplaintsPage } from '../pages/ComplaintsPage'
 import { NdaPage } from '../pages/NdaPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -30,6 +30,7 @@ import { SettingsProvider } from '../contexts/SettingsContext'
 import { ProductWritesProvider } from '../contexts/ProductWrites'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 
+import { policySlugs } from '../../../server/lib/policies'
 import { BlogPage } from '../pages/BlogPage'
 import { BlogPostPage } from '../pages/BlogPostPage'
 import { ResetPasswordPage } from '../pages/ResetPasswordPage'
@@ -54,6 +55,7 @@ const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
 const AdminBlog = lazy(() => import('../pages/admin/AdminBlog'))
 const AdminHomepage = lazy(() => import('../pages/admin/AdminHomepage'))
 const AdminPages = lazy(() => import('../pages/admin/AdminPages'))
+const AdminPolicy = lazy(() => import('../pages/admin/AdminPolicy'))
 const AdminMenu = lazy(() => import('../pages/admin/AdminMenu'))
 const AdminDocuments = lazy(() => import('../pages/admin/AdminDocuments'))
 const AdminSettings = lazy(() => import('../pages/admin/AdminSettings'))
@@ -112,7 +114,7 @@ export const router = createBrowserRouter(
         <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/terms" element={<TermsPage />} />
+        {policySlugs.map(slug => <Route key={slug} path={`/${slug}`} element={<PolicyPage key={slug} slug={slug} />} />)}
         <Route path="/blog" element={<BlogPage />} />
         <Route path="/blog/:slug" element={<BlogPostPage />} />
         <Route path="/complaints" element={<ComplaintsPage />} />
@@ -137,6 +139,7 @@ export const router = createBrowserRouter(
           <Route path="homepage" element={<Suspense fallback={null}><AdminHomepage /></Suspense>} />
           <Route path="pages" element={<Suspense fallback={null}><AdminPages /></Suspense>} />
           <Route path="pages/:slug" element={<Suspense fallback={null}><AdminHomepage /></Suspense>} />
+          <Route path="policies/:slug" element={<Suspense fallback={null}><AdminPolicy /></Suspense>} />
           <Route path="menu" element={<Suspense fallback={null}><AdminMenu /></Suspense>} />
           <Route path="documents" element={<Suspense fallback={null}><AdminDocuments /></Suspense>} />
           <Route path="settings" element={<AdminSettings />} />

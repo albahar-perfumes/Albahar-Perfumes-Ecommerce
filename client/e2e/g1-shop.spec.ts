@@ -842,6 +842,29 @@ test('product details follow the language and the visible photo after filtering 
   await expect(page.getByText('الإرجاع والاستبدال')).toHaveCount(0)
 })
 
+test('a product never shows an unfinished store text, even after staff sign out while offline', async ({ page, context }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('opened')) return
+    sessionStorage.setItem('opened', 'yes')
+    localStorage.setItem('token', JSON.stringify('fixture-staff'))
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', name_en: 'Laila', permissions: ['edit_store_settings'] }))
+  })
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    shipping: { en: 'Within [number] days', ar: 'غداً' }, returns: { en: 'Bring the receipt', ar: '' },
+  } } }))
+  await page.goto('/products/rosewood')
+  await expect(page.getByText('Bring the receipt')).toBeVisible()
+  await expect(page.getByText('[number]')).toHaveCount(0)
+  await page.route('**/api/settings', route => route.abort())
+  const other = await context.newPage()
+  await other.goto('/contact')
+  await other.evaluate(() => { localStorage.removeItem('user'); localStorage.removeItem('token') })
+  await other.close()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await expect(page.getByRole('link', { name: 'Login' })).toBeVisible()
+  await expect(page.getByText('[number]')).toHaveCount(0)
+})
+
 const longProduct = { ...rosewood, rating_average: 5, review_count: 3, details: {
   top: { en: 'Lime' }, heart: { en: 'Rose' }, base: { en: 'Oud' }, ingredients: { en: 'Rose water' }, usage: { en: 'Apply to the wrists' },
 } }

@@ -7311,6 +7311,7 @@ msgid "Delete {name}"
 msgstr "Delete {name}"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
 #: src/pages/admin/SizeEditor.tsx
 msgid "Undo"
 msgstr "Undo"
@@ -7628,3 +7629,218 @@ msgstr "This order changed before you saved. We did not save your changes. Check
 #: src/lib/orderSteps.ts
 msgid "Could not confirm this change. Check the order history before trying again."
 msgstr "Could not confirm this change. Check the order history before trying again."
+
+#. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one."
+msgstr "Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one."
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Store policies"
+msgstr "Store policies"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "On this page"
+msgstr "On this page"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Last updated: {date}"
+msgstr "Last updated: {date}"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Have a question about your order?"
+msgstr "Have a question about your order?"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Contact us"
+msgstr "Contact us"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Homepage and campaigns"
+msgstr "Homepage and campaigns"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Policy pages"
+msgstr "Policy pages"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Edit text"
+msgstr "Edit text"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "View page"
+msgstr "View page"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Unpublished changes"
+msgstr "Unpublished changes"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Customers see the current terms until you publish this page."
+msgstr "Customers see the current terms until you publish this page."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Customers see the current privacy policy until you publish this page."
+msgstr "Customers see the current privacy policy until you publish this page."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Fill in the missing details in both languages. Remove all [square brackets] before you publish."
+msgstr "Fill in the missing details in both languages. Remove all [square brackets] before you publish."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Select text in brackets"
+msgstr "Select text in brackets"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Add text in both languages before you publish."
+msgstr "Add text in both languages before you publish."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Remove the curly brackets { } before you publish. For details like the return window, select \"Insert from Store settings\"."
+msgstr "Remove the curly brackets { } before you publish. For details like the return window, select \"Insert from Store settings\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "The linked page \"{title}\" is unpublished. Publish it first or remove the link."
+msgstr "The linked page \"{title}\" is unpublished. Publish it first or remove the link."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Shorten the text before saving."
+msgstr "Shorten the text before saving."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Could not save this text. Remove any formatting you can't apply with the toolbar, then try again."
+msgstr "Could not save this text. Remove any formatting you can't apply with the toolbar, then try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Could not confirm the change. Check your connection, then try again."
+msgstr "Could not confirm the change. Check your connection, then try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Publish \"{title}\"?"
+msgstr "Publish \"{title}\"?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Customers will see your changes in Arabic and English right away."
+msgstr "Customers will see your changes in Arabic and English right away."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Discard unsaved changes?"
+msgstr "Discard unsaved changes?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "You'll see the last saved draft again."
+msgstr "You'll see the last saved draft again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Text language"
+msgstr "Text language"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Text formatting"
+msgstr "Text formatting"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Paragraph"
+msgstr "Paragraph"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Heading"
+msgstr "Heading"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Bold"
+msgstr "Bold"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Bulleted list"
+msgstr "Bulleted list"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Insert link"
+msgstr "Insert link"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Edit link"
+msgstr "Edit link"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Insert from Store settings"
+msgstr "Insert from Store settings"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Change shaded values in Store settings."
+msgstr "Change shaded values in Store settings."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "When you change a value in Store settings, this page updates automatically."
+msgstr "When you change a value in Store settings, this page updates automatically."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Link text"
+msgstr "Link text"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Web address, email or phone number"
+msgstr "Web address, email or phone number"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "For a store page, enter a path such as /contact."
+msgstr "For a store page, enter a path such as /contact."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Enter a store path such as /contact, a web address starting with https://, an email address or a phone number."
+msgstr "Enter a store path such as /contact, a web address starting with https://, an email address or a phone number."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Fill in the missing details and remove the [square brackets]."
+msgstr "Fill in the missing details and remove the [square brackets]."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Before you publish, open Store settings. Complete the delivery estimate and remove the [square brackets]."
+msgstr "Before you publish, open Store settings. Complete the delivery estimate and remove the [square brackets]."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "We restored your unsaved changes. Save the draft to keep them."
+msgstr "We restored your unsaved changes. Save the draft to keep them."

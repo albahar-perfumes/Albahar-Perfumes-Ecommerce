@@ -192,7 +192,7 @@ describe('order invoices', () => {
 
   it('extracts Arabic product, size and payment text in logical reading order', async () => {
     const text = await extract(await app.fetch('/api/admin/orders/42/invoice?lang=ar', as(staff.token)))
-    for (const label of ['عود اختبار', 'حجم صغير', 'المبلغ المستحق', 'الدفع عند الاستلام', 'ALB-42', '15.500']) {
+    for (const label of ['عود اختبار', 'حجم صغير', 'المبلغ المستحق', 'الدفع عند الاستلام', 'ALB-42', '15.500', 'على طريقة أخرى']) {
       assert.ok(text.includes(label), text)
     }
   })
@@ -203,7 +203,7 @@ describe('order invoices', () => {
     assert.equal(update.status, 200)
     const text = await extract(await app.fetch('/api/orders/42/invoice?lang=en', as(customer)))
     for (const label of ['ALB-42', 'Test Oud', 'Small', '6.250', '12.500', 'Delivery', '3.000', '15.500',
-      'Amount due', 'Cash on delivery', '21 days', 'Al Bahar Perfumes', 'Al-Mubarakiya']) assert.ok(text.includes(label), text)
+      'Amount due', 'Cash on delivery', '21 days', 'original payment method', 'Al Bahar Perfumes', 'Al-Mubarakiya']) assert.ok(text.includes(label), text)
     const order = await app.fetch('/api/orders/42', as(customer))
     assert.equal((await order.json() as { data: { payment_status: string } }).data.payment_status, 'pending')
   })

@@ -59,8 +59,8 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
     : order.payment_status === 'refunded' ? (ar ? 'تم الاسترداد' : 'Refunded') : (ar ? 'مدفوع' : 'Paid')
   row(state, money(order.payment_status === 'refunded' ? order.total : net), 14)
   rule()
-  row(ar ? `يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال ${settings.returnDays} يوما من الاستلام. يرد المبلغ في الفرع.`
-    : `Return sealed products in their original condition within ${settings.returnDays} days of delivery. Refunds are available at the store.`)
+  row(ar ? `يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال ${settings.returnDays} يوما من الاستلام. في الفرع، نرد لك المبلغ بنفس طريقة الدفع، إلا إذا وافقت على طريقة أخرى.`
+    : `Return sealed products in their original condition within ${settings.returnDays} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one.`)
   pdf.pipe(res.attachment(`ALB-${id}.pdf`).set('Cache-Control', 'private, no-store'))
   pdf.end()
 }

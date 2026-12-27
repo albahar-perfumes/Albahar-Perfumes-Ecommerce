@@ -95,6 +95,54 @@ it('shows a blog post only while it is published', async () => {
   assert.equal((await open('/blog/oud-guide')).status, 404)
 })
 
+it('shows a policy only after staff publish it, with the current store settings', async () => {
+  const { token } = await app.loginAs('staff', ['manage_pages_and_content', 'edit_store_settings'])
+  const post = (path: string, html: string) => app.fetch(`/api/admin/policies/${path}`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ revision: revision++, content: { ar: html, en: html } }),
+  })
+  const listed = async () => [...(await (await app.fetch('/sitemap.xml')).text()).matchAll(/\.com\/(shipping|returns|privacy|terms)</g)].map(match => match[1])
+  let revision = 0
+  assert.equal((await post('shipping/draft', '<p>Private words</p>')).status, 200)
+  const hidden = await open('/shipping?lang=en')
+  assert.equal(hidden.status, 404)
+  assert.ok(!hidden.html.includes('Private words') && hidden.body.includes('<h1>Page Not Found</h1>'))
+  assert.deepEqual(await listed(), ['returns', 'privacy', 'terms'])
+
+  const returns = await open('/returns')
+  assert.match(returns.body, /<h1>الإرجاع<\/h1><p>[^<]*<bdi>١٤<\/bdi>[^]*<a href="\/privacy">سياسة الخصوصية<\/a>/)
+  assert.ok(!returns.body.includes('/shipping'))
+  // The app fills these with the store's earlier texts. The new texts are still private.
+  for (const [slug, title] of [['terms', 'Terms &amp; Conditions'], ['privacy', 'Privacy policy']]) {
+    const { status, html, body } = await open(`/${slug}?lang=en`)
+    assert.equal(status, 200, slug)
+    assert.ok(html.includes(`>${title} — AlBahar Perfumes</title>`) && body.includes(`<div class="served-copy"><h1>${title}</h1></div>`), slug)
+  }
+
+  const words = '<h2>Areas &amp; fees</h2><p>We deliver to all of <strong>Kuwait</strong>. See <a href="/returns">returns</a>.</p>'
+  assert.equal((await post('shipping/publish', words)).status, 200)
+  const { status, html, body } = await open('/shipping?lang=en')
+  assert.equal(status, 200)
+  assert.ok(body.includes('<h1>Shipping</h1><h2 id="part-1" tabindex="-1">Areas &amp; fees</h2><p>We deliver to all of <strong>Kuwait</strong>. See <a href="/returns">returns</a>.</p>'))
+  for (const tag of ['<title data-served lang="en">Shipping — AlBahar Perfumes</title>', 'name="description" content="We deliver to all of Kuwait. See returns."',
+    `rel="canonical" href="${site}/shipping"`, `hreflang="ar" href="${site}/shipping?lang=ar"`]) assert.ok(html.includes(tag), tag)
+  await post('shipping/draft', '<p>Private words</p>')
+  assert.ok(!(await open('/shipping')).html.includes('Private words'))
+  assert.deepEqual(await listed(), ['shipping', 'returns', 'privacy', 'terms'])
+
+  // An unfinished store setting from before the bracket check stays out of every page.
+  assert.equal((await post('shipping/publish', '<p>{deliveryEstimate}</p>')).status, 200)
+  const change = app.db.prepare('UPDATE store_settings SET value=? WHERE key=?')
+  for (const key of ['deliveryEstimate', 'shipping', 'returns']) change.run(JSON.stringify({ ar: 'خلال [عدد] أيام', en: 'Within [number] days' }), key)
+  const saved = await app.fetch('/api/admin/settings', { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ returnDays: 14 }) })
+  assert.equal(saved.status, 200)
+  for (const path of ['/shipping', '/products/test-oud']) for (const lang of ['ar', 'en']) {
+    const { status, html } = await open(`${path}?lang=${lang}`)
+    assert.equal(status, 200)
+    assert.doesNotMatch(html, /\[(عدد|number)\]/, `${path} ${lang}`)
+  }
+  assert.ok((await open('/shipping?lang=en')).html.includes('name="description" content="Shipping — AlBahar Perfumes"'))
+})
+
 it('answers every address the app knows, and 404 for the rest', async () => {
   for (const [, path] of client('src/lib/routes.tsx').matchAll(/<Route (?:id="admin" )?path="(\/[^":]*(?::id\/tracking)?)"/g)) {
     assert.equal((await open(path.replace(':id', '7'))).status, 200, path)

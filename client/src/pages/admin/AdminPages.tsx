@@ -5,13 +5,17 @@ import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import { createPage, getPageEditor, getPages, savePageSearch, unpublishPage, updatePage, type PageSearch, type PageSummary } from '../../lib/api/homepage'
+import { getPolicies } from '../../lib/api/policies'
+import { policyTitles, type PolicyEditor } from '../../../../server/lib/policies'
 import { Pair } from './homepage/CampaignCopy'
 import { EditorBar } from './homepage/EditorBar'
 import { InvalidField, isBlank } from './homepage/sections'
 import { Icon } from './menu/MenuParts'
+import { PageState } from './PageState'
 import './homepage/editor.css'
 import './homepage/sections.css'
 import './homepage/pages.css'
+import './policyEditor.css'
 
 /** A message about the page that was open when its action started. It is translated when shown, so it follows the language. */
 type Notice = { view: string; about?: Pick<PageSummary, 'kind' | 'search'>; text: () => string; failed?: boolean; stale?: boolean }
@@ -106,14 +110,16 @@ export default function AdminPages() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { pages, loading, error, reload, busy, notice, say, run, refresh, drafts, setDrafts } = usePages()
+  const policies = useAdminFetch(getPolicies)
   const [created, setCreated] = useState({ slug: '', search: emptySearch })
   const heading = useRef<HTMLHeadingElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
   const creating = params.has('create')
   const selected = pages?.find(page => page.slug === params.get('page'))
+  const policy = !creating && !selected ? policies.data?.find(policy => policy.slug === params.get('policy')) : undefined
   // Phones show either the list or one page. Wider screens show both.
-  const open = creating || !!selected
+  const open = creating || !!selected || !!policy
   const shown = selected ?? pages?.[0]
   const name = (page: Pick<PageSummary, 'kind' | 'search'>) => page.kind === 'home' ? i18n.t('Homepage') : page.search?.title[locale]
   const dirty = !!pages?.some(page => draftState(page, drafts.get(page.slug)).dirty) || !!created.slug || !same(created.search, emptySearch)
@@ -127,7 +133,7 @@ export default function AdminPages() {
   }, [dirty])
   useEffect(() => { if (blocker.state === 'blocked') dialog.current?.showModal() }, [blocker.state])
 
-  const view = creating ? 'create' : selected ? `page-${selected.slug}` : ''
+  const view = creating ? 'create' : selected ? `page-${selected.slug}` : policy ? `policy-${policy.slug}` : ''
   const last = useRef<string>(undefined)
   // An answer can arrive after staff open another page or leave this screen.
   const current = useRef<string>(undefined)
@@ -184,7 +190,7 @@ export default function AdminPages() {
   }
 
   // The warning beside the fields already explains a conflict on this page.
-  const conflict = !creating && !!shown && draftState(shown, drafts.get(shown.slug)).conflict
+  const conflict = !creating && !policy && !!shown && draftState(shown, drafts.get(shown.slug)).conflict
   const message = conflict && notice?.failed && !notice.stale && notice.view === view ? undefined : notice
 
   return <div className="he-page">
@@ -201,15 +207,24 @@ export default function AdminPages() {
             <Link id="create" className="he-primary" to="?create" aria-current={creating ? 'page' : undefined}><Icon name="plus" />{i18n.t('Create campaign page')}</Link>
           </div>
           <div className="cp-grid" data-open={open}>
-            <nav className="cp-list" aria-label={i18n.t('All pages')}>{pages.map(page => <Link key={page.slug} id={`page-${page.slug}`} className="he-row"
-              to={`?page=${page.slug}`} aria-current={!creating && page === shown ? 'page' : undefined}>
+            <nav className="cp-list" aria-label={i18n.t('All pages')}><h2>{i18n.t('Homepage and campaigns')}</h2>{pages.map(page => <Link key={page.slug} id={`page-${page.slug}`} className="he-row"
+              to={`?page=${page.slug}`} aria-current={!creating && !policy && page === shown ? 'page' : undefined}>
               <span className="he-thumb">{page.image ? <img src={page.image} alt="" /> : <Icon name="header" />}</span>
               <span><strong>{name(page)}</strong><PageState live={page.live} /></span><Icon name="next" />
-            </Link>)}</nav>
+            </Link>)}
+              <h2>{i18n.t('Policy pages')}</h2>
+              {policies.data ? policies.data.map(({ slug, published }) => <Link key={slug} id={`policy-${slug}`} className="he-row"
+                to={`?policy=${slug}`} aria-current={policy?.slug === slug ? 'page' : undefined}>
+                <span className="he-thumb"><Icon name="footer" /></span>
+                <span><strong>{policyTitles[slug][locale]}</strong><PageState live={!!published} /></span><Icon name="next" />
+              </Link>) : policies.error ? <p role="alert">{i18n.t('Could not load the pages.')} <button type="button" className="he-text" onClick={policies.reload}>{i18n.t('Retry')}</button></p>
+                : <p role="status" className="cp-hint">{i18n.t('Loading...')}</p>}
+            </nav>
             <section className="cp-record" aria-labelledby="cp-title">
               <Link className="he-text cp-back" to="/admin/pages"><Icon name="back" />{i18n.t('All pages')}</Link>
               {creating ? <CreateForm heading={heading} value={created} change={setCreated} pages={pages} busy={busy !== undefined} sending={busy === 'create'}
                 submit={create} cancel={() => { setCreated({ slug: '', search: emptySearch }); void navigate('/admin/pages') }} />
+                : policy ? <PolicyRecord heading={heading} policy={policy} />
                 : <PageRecord key={shown.slug} heading={heading} page={shown} title={name(shown)} busy={busy !== undefined}
                   {...draftState(shown, drafts.get(shown.slug))} say={next => say({ ...next, view, about: shown })}
                   edit={search => change(shown.slug, draft => ({ ...draft, search, base: draft && draftState(shown, draft).dirty ? draft.base : savedSearch(shown) }))}
@@ -238,9 +253,29 @@ export default function AdminPages() {
   </div>
 }
 
-function PageState({ live }: Pick<PageSummary, 'live'>) {
+function PublishedBy({ by }: { by: PageSummary['publishedBy'] }) {
   const { i18n } = useLingui()
-  return <span className="cp-state" data-live={live}>{live ? i18n.t({ id: 'page.published', message: 'Published' }) : i18n.t({ id: 'page.unpublished', message: 'Not published' })}</span>
+  const { locale } = useLocale()
+  return by && <p className="cp-hint">{i18n.t('Published by {name} on {date}', { name: by[`name_${locale}`],
+    date: new Date(by.at).toLocaleDateString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Kuwait' }) })}</p>
+}
+
+function PolicyRecord({ heading, policy: { slug, draft, published, publishedBy } }: { heading: React.Ref<HTMLHeadingElement>; policy: PolicyEditor }) {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const live = !!published
+  return <>
+    <div className="cp-line"><h2 id="cp-title" className="cp-title" ref={heading} tabIndex={-1}>{policyTitles[slug][locale]}</h2><PageState live={live} /></div>
+    <bdi dir="ltr" className="cp-link">{window.location.host}/{slug}</bdi>
+    <PublishedBy by={publishedBy} />
+    {live && draft && <p className="cp-hint">{i18n.t('Unpublished changes')}</p>}
+    {!live && <p className="cp-hint">{slug === 'terms' ? i18n.t('Customers see the current terms until you publish this page.')
+      : slug === 'privacy' ? i18n.t('Customers see the current privacy policy until you publish this page.') : i18n.t('The link shows "Page Not Found" until you publish the page.')}</p>}
+    <div className="cp-line cp-actions">
+      <Link className="he-outline" to={`/admin/policies/${slug}`}>{i18n.t('Edit text')}</Link>
+      {(live || slug === 'terms' || slug === 'privacy') && <a className="he-text" href={`/${slug}`} target="_blank" rel="noopener">{i18n.t('View page')}</a>}
+    </div>
+  </>
 }
 
 function CreateForm({ heading, value: { slug, search }, change, pages, busy, sending, submit, cancel }: {
@@ -312,8 +347,7 @@ function PageRecord({ heading, page, title, search, dirty, conflict, busy, edit,
     <div className="cp-line"><h2 id="cp-title" className="cp-title" ref={heading} tabIndex={-1}>{title}</h2><PageState live={live} /></div>
     <div className="cp-line"><bdi dir="ltr" className="cp-link">{window.location.host}{home ? '' : publicPath(page)}</bdi>
       <button type="button" className="he-text" onClick={copy}>{i18n.t('Copy link')}</button></div>
-    {publishedBy && <p className="cp-hint">{i18n.t('Published by {name} on {date}', { name: publishedBy[`name_${locale}`],
-      date: new Date(publishedBy.at).toLocaleDateString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Kuwait' }) })}</p>}
+    <PublishedBy by={publishedBy} />
     {!live && <p className="cp-hint">{page.updated ? i18n.t('The link shows "Page Not Found" until you publish the page.') : i18n.t('Add at least one section before you publish this page.')}</p>}
     <div className="cp-line cp-actions">
       <Link className="he-outline" to={home ? '/admin/homepage' : `/admin/pages/${page.slug}`}>{i18n.t('Edit sections')}</Link>

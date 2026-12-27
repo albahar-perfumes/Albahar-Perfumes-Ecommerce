@@ -21,6 +21,7 @@ import { settings } from '../routes/settings.js'
 import { menu } from '../routes/menu.js'
 import { documents } from '../routes/documents.js'
 import { homepage, campaignPages } from '../routes/homepage.js'
+import { policies } from '../routes/policies.js'
 import { shopPages } from '../routes/shopPages.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
@@ -133,7 +134,7 @@ app.use(express.json({
   },
 }))
 app.use(['/assets', '/api/products', '/api/categories'], compression())
-app.get(['/api/homepage', '/api/pages/:slug'], compression())
+app.get(['/api/homepage', '/api/pages/:slug', '/api/policies/:slug'], compression())
 // A 404 page can have any address, so this lists the private pages to leave out.
 app.get(/^\/(?!(?:api|admin|cart|checkout|login|signup|forgot-password|reset-password|profile|orders|payment|documents|complaints|nda-request)(?:\/|$))/i, compression({
   // Content-Range counts uncompressed bytes, so a partial page must stay as it is.
@@ -301,6 +302,7 @@ mountAdminRoutes(app)
 app.use('/api', settings)
 app.use('/api', menu)
 app.use('/api', homepage)
+app.use('/api', policies)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)
 app.use('/api', paymentCallbackRoutes)
