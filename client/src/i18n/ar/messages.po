@@ -1470,7 +1470,7 @@ msgstr "تصفح المنتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Unit price"
 msgstr "سعر الوحدة"
 
@@ -1507,10 +1507,14 @@ msgid "Continue Shopping"
 msgstr "متابعة التسوق"
 
 #. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+#: src/components/shop/CheckoutProgress.tsx
 #: src/hooks/useAdminFetch.ts
+#: src/pages/CampaignPage.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Failed to load data"
 msgstr "فشل تحميل البيانات"
 
@@ -1678,7 +1682,7 @@ msgstr "تصفح المنتجات"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Qty"
 msgstr "الكمية"
 
@@ -1691,6 +1695,8 @@ msgstr "موعد التوصيل المتوقع"
 #. js-lingui-explicit-id
 #: src/components/HomeFilm.tsx
 #: src/components/Price.tsx
+#: src/components/shop/CheckoutProgress.tsx
+#: src/pages/CampaignPage.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1698,12 +1704,19 @@ msgstr "موعد التوصيل المتوقع"
 #: src/pages/ProductsPage.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminMenu.tsx
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminPages.tsx
 #: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/ManualOrder.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
+#: src/pages/admin/documents/DocumentParts.tsx
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
 #: src/pages/admin/homepage/CampaignCopy.tsx
 #: src/pages/admin/homepage/CampaignMedia.tsx
 #: src/pages/admin/homepage/HeroPreview.tsx
+#: src/pages/admin/homepage/ItemFields.tsx
 msgid "Retry"
 msgstr "إعادة المحاولة"
 
@@ -1755,7 +1768,7 @@ msgstr "هل توجد ملاحظات لطلبك؟"
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Payment method"
 msgstr "طريقة الدفع"
 
@@ -1767,7 +1780,7 @@ msgstr "الدفع الإلكتروني"
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Cash on delivery"
 msgstr "الدفع عند الاستلام"
 
@@ -2115,9 +2128,11 @@ msgid "Pay the driver in cash when your order arrives."
 msgstr "ادفع للمندوب نقدًا عند استلام طلبك."
 
 #. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
 #: src/pages/PaymentReturn.tsx
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderRow.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Payment"
 msgstr "الدفع"
 
@@ -2513,6 +2528,7 @@ msgstr "تحميل المزيد"
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "Failed to load orders"
 msgstr "فشل تحميل الطلبات"
 
@@ -2605,12 +2621,13 @@ msgstr "حفظ"
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminHomepage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminMenu.tsx
+#: src/pages/admin/AdminPages.tsx
 #: src/pages/admin/AdminPartners.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminSales.tsx
 #: src/pages/admin/AdminStaff.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/documents/DocumentParts.tsx
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -2720,7 +2737,8 @@ msgstr "القطعة"
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Bldg"
 msgstr "مبنى"
 
@@ -2757,7 +2775,7 @@ msgstr "لم تقم بأي طلبات بعد. ابدأ التسوق لرؤية �
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Order"
 msgstr "طلب"
 
@@ -3050,8 +3068,8 @@ msgstr "فشل الإنشاء"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Update failed"
 msgstr "فشل التحديث"
 
@@ -3178,7 +3196,6 @@ msgstr "إضافة كود خصم"
 #. js-lingui-explicit-id
 #: src/components/CouponInput.tsx
 #: src/pages/admin/AdminCoupons.tsx
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/PartnerReport.tsx
 msgid "Discount code"
 msgstr "كود الخصم"
@@ -3224,7 +3241,7 @@ msgstr "الحد لكل رقم هاتف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/PartnerReport.tsx
 msgid "Partner"
 msgstr "الشريك"
@@ -3331,7 +3348,7 @@ msgstr "الإيرادات"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
 msgid "Placed orders"
-msgstr "الطلبات المستلمة"
+msgstr "طلبات بانتظار الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
@@ -3600,56 +3617,58 @@ msgstr "ليس لديك صلاحية لفتح هذه الصفحة. اطلب من
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Settlement recorded."
 msgstr "تم تسجيل التسوية."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/SettlementSheet.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Could not confirm the settlement. Check the orders before trying again."
 msgstr "تعذّر تأكيد التسوية. راجع الطلبات قبل المحاولة مجددًا."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Select a customer"
 msgstr "اختر عميلاً"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Fill all products and quantities"
 msgstr "املأ جميع المنتجات والكميات"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Prices changed. Review the updated amounts before saving."
 msgstr "تغيرت الأسعار. راجع المبالغ الجديدة قبل الحفظ."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Failed to create order"
 msgstr "فشل إنشاء الطلب"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Dispatch failed"
 msgstr "فشل الإرسال"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 msgid "Fahad Al Ahmad"
 msgstr "فهد الأحمد"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 msgid "Qurain"
 msgstr "القرين"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 msgid "Bneid Al Qar"
 msgstr "بنيد القار"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Could not confirm this booking with Armada."
 msgstr "تعذّر تأكيد الحجز مع أرمادا."
 
@@ -3659,13 +3678,13 @@ msgid "Manage Orders"
 msgstr "إدارة الطلبات"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Manual order"
 msgstr "طلب يدوي"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Online"
 msgstr "دفع إلكتروني"
 
@@ -3676,83 +3695,87 @@ msgstr "حالة الدفع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Settlement"
 msgstr "التسوية"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderForms.tsx
 #: src/pages/admin/OrderHistory.tsx
 msgid "Received date"
 msgstr "تاريخ الاستلام"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "Mark received"
 msgstr "تسجيل الاستلام"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Price type"
 msgstr "نوع السعر"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Retail"
 msgstr "تجزئة"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminUsers.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Wholesale"
 msgstr "جملة"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "This choice will apply to the customer’s next manual order."
 msgstr "سيُعتمد هذا الخيار في الطلب اليدوي التالي للعميل."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Product {line}"
 msgstr "المنتج {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Select product..."
 msgstr "اختر منتج..."
 
 #. js-lingui-explicit-id
 #: src/components/shop/Quantity.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Quantity {line}"
 msgstr "الكمية {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Size {line}"
 msgstr "الحجم {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Add item"
 msgstr "إضافة منتج"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Notes (optional)"
 msgstr "ملاحظات (اختياري)"
 
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CartPage.tsx
+#: src/pages/ProductPage.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Subtotal"
 msgstr "المجموع الفرعي"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Create Order"
 msgstr "إنشاء طلب"
 
@@ -3769,6 +3792,7 @@ msgstr "تحديث الطلبات"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderSourceReport.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "No orders found"
 msgstr "لا توجد طلبات"
 
@@ -3778,7 +3802,7 @@ msgid "Cancel this order and any booked delivery?"
 msgstr "هل تريد إلغاء الطلب وحجز التوصيل إن وجد؟"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Mark this order as paid?"
 msgstr "تحديد هذا الطلب كمدفوع؟"
 
@@ -4569,57 +4593,59 @@ msgid "Time"
 msgstr "الوقت"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
+#: src/pages/admin/useOrderChanges.ts
 msgid "Refund unconfirmed. Check uPayments before trying again."
 msgstr "لم يتأكد رد المبلغ. تحقّق من uPayments قبل المحاولة مجددًا."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
 msgid "This order has no verified delivery within the return window."
 msgstr "لا يمكن التحقق من تاريخ التوصيل ضمن مهلة الإرجاع."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
 msgid "Check the remaining quantities before recording this return."
 msgstr "راجع الكميات المتبقية قبل تسجيل الإرجاع."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Refresh the order and check its history before trying again."
 msgstr "حدّث الطلب وراجع سجله قبل المحاولة مجددًا."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
 msgstr "هل رفض العميل استلام الطلب؟ يُوقف الدفع عند الاستلام لهذا الرقم بعد رفضين."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Mark as refused"
 msgstr "تسجيل رفض الاستلام"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Cash on delivery blocked"
 msgstr "الدفع عند الاستلام موقوف"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Restore cash on delivery for {phone}?"
 msgstr "هل تريد إعادة تفعيل الدفع عند الاستلام للرقم {phone}؟"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Restore cash on delivery"
 msgstr "إعادة تفعيل الدفع عند الاستلام"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Record return"
 msgstr "تسجيل إرجاع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Return branch"
 msgstr "فرع الإرجاع"
 
@@ -4630,110 +4656,113 @@ msgid "Select branch"
 msgstr "اختر الفرع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "{count} remaining"
 msgstr "المتبقي: {count}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Received sealed at the branch"
 msgstr "استلمت المنتجات مغلقة في الفرع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Return all remaining items"
 msgstr "إرجاع كل المنتجات المتبقية"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Record partial return"
 msgstr "تسجيل إرجاع جزئي"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refund order ID from uPayments"
 msgstr "رقم طلب رد المبلغ من uPayments"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Check uPayments refund"
 msgstr "التحقق من رد المبلغ عبر uPayments"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Record refund"
 msgstr "تسجيل رد مبلغ"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Enter a refund note."
 msgstr "أدخل ملاحظة عن رد المبلغ."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Send a refund of {amount} through uPayments?"
 msgstr "هل تريد رد {amount} عبر uPayments؟"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refundable balance"
 msgstr "المبلغ المتبقي القابل للرد"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Amount in KWD"
 msgstr "المبلغ بالدينار الكويتي"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refund method"
 msgstr "طريقة رد المبلغ"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Select method"
 msgstr "اختر طريقة الرد"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Send through uPayments"
 msgstr "رد المبلغ عبر uPayments"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refund note"
 msgstr "ملاحظة رد المبلغ"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Record completed refund"
 msgstr "تسجيل مبلغ تم رده"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderRow.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Fulfilment"
 msgstr "حالة الطلب"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "Order source"
 msgstr "مصدر الطلب"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "No source"
 msgstr "لا يوجد مصدر"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Medium"
 msgstr "الوسيط"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "Campaign"
 msgstr "الحملة"
@@ -4744,12 +4773,12 @@ msgid "Delivery Status"
 msgstr "حالة التوصيل"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Checking booking"
 msgstr "جارٍ التحقق من الحجز"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Not booked"
 msgstr "لم يُحجز بعد"
 
@@ -4759,13 +4788,14 @@ msgid "Select for settlement"
 msgstr "تحديد للتسوية"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Payment received. Review this order for a refund."
 msgstr "تم استلام الدفعة. راجع الطلب للتحقق من استحقاق استرداد المبلغ."
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Blk"
 msgstr "قطعة"
 
@@ -4775,73 +4805,74 @@ msgid "Pickup"
 msgstr "الاستلام من"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Booking courier..."
 msgstr "جارٍ حجز المندوب..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Packed, book courier"
 msgstr "تم التغليف، احجز المندوب"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Booking unconfirmed. Check with Armada before requesting another driver."
 msgstr "لم يتأكد الحجز. تحقق من الحجز مع أرمادا قبل طلب سائق آخر."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Booking reference"
 msgstr "مرجع الحجز"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Armada delivery code"
 msgstr "كود توصيل أرمادا"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderSheet.tsx
 msgid "Check booking"
 msgstr "تحقق من الحجز"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Armada confirmed there is no booking"
 msgstr "أكدت أرمادا عدم وجود حجز"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "How did Armada confirm this?"
 msgstr "كيف أكدت أرمادا عدم وجود الحجز؟"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Release booking hold"
 msgstr "السماح بالحجز مجددًا"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
 msgstr "هل أكدت أرمادا عدم حجز سائق للمرجع {reference}؟ بعد التأكيد يمكنك حجز سائق جديد."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Fee"
 msgstr "الرسوم"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Tracking"
 msgstr "التتبع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Return to confirmed"
 msgstr "إعادة الطلب إلى مؤكد"
 
 #. js-lingui-explicit-id
 #: src/components/ConfirmDialog.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Confirm"
 msgstr "تأكيد"
 
@@ -4851,7 +4882,8 @@ msgid "Cancelling..."
 msgstr "جاري الإلغاء..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Mark Paid"
 msgstr "تحديد كمدفوع"
 
@@ -5045,7 +5077,7 @@ msgstr "غير معروف"
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
 msgid "Placed"
-msgstr "مستلم"
+msgstr "بانتظار الدفع"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -6750,17 +6782,17 @@ msgid "Save or download the PDF again, then choose the new file."
 msgstr "أعد حفظ الملف أو تنزيله، ثم اختر النسخة الجديدة."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Order #{id} was already saved. We did not create a second order."
 msgstr "الطلب رقم {id} محفوظ بالفعل. لم ننشئ طلبًا ثانيًا."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
 msgstr "قد يكون الطلب محفوظًا بالفعل. اضغط «إنشاء طلب» مرة أخرى للتحقق. لن يتكرر الطلب."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "We already saved order #{id}. Create a second order with the details now in the form?"
 msgstr "سبق أن حفظنا الطلب رقم {id}. هل تريد إنشاء طلب ثانٍ بالبيانات الحالية في النموذج؟"
 
@@ -6775,12 +6807,12 @@ msgid "Keep this page open. The last logout will finish when this device reconne
 msgstr "اترك الصفحة مفتوحة. سيكتمل تسجيل الخروج السابق تلقائيًا عند عودة الاتصال."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "These details weren't accepted."
 msgstr "لم تُقبل هذه البيانات."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
 msgstr "قد يُحفظ الطلب ببيانات المحاولة الأولى. للتحقق، استخدمها واضغط «إنشاء طلب»."
 
@@ -6789,127 +6821,131 @@ msgid "The page hasn't refreshed."
 msgstr "لم يكتمل تحديث الصفحة."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Cash not collected"
 msgstr "لم يُحصَّل المبلغ"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Cash collected"
 msgstr "تم تحصيل المبلغ"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
 msgstr "إذا لم يحصّل السائق {amount} نقدًا، غيّر حالة الدفع من «مدفوع» إلى «معلق». لن تتغيّر حالة الطلب."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
 msgstr "إذا حصّل السائق {amount} نقدًا، غيّر حالة الدفع من «معلق» إلى «مدفوع». لن تتغيّر حالة الطلب."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Reason for change"
 msgstr "سبب التغيير"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Enter a reason for the change."
 msgstr "أدخل سبب التغيير."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Your name and reason will appear in the order history."
 msgstr "سيظهر اسمك والسبب في سجل الطلب."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Set to Pending"
 msgstr "تغيير إلى «معلق»"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Set to Paid"
 msgstr "تغيير إلى «مدفوع»"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Payment status for order {id} is now Paid."
 msgstr "حالة الدفع للطلب {id} الآن «مدفوع»."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Payment status for order {id} is now Pending."
 msgstr "حالة الدفع للطلب {id} الآن «معلق»."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "You cannot change the payment status because a refund has already been recorded for this order."
 msgstr "لا يمكنك تغيير حالة الدفع بعد تسجيل رد مبلغ لهذا الطلب."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "You cannot change the payment status because the store has received the settlement for this order."
 msgstr "لا يمكنك تغيير حالة الدفع بعد استلام تسوية هذا الطلب."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Check with Armada"
 msgstr "تحقّق من حالة التوصيل مع أرمادا"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Check with Armada for the latest delivery status on this booking."
 msgstr "تحقّق من حالة التوصيل مع أرمادا لمعرفة آخر تحديث لهذا الحجز."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Order {id}: Armada now shows \"{status}\"."
 msgstr "الطلب {id}: حالة التوصيل لدى أرمادا الآن «{status}»."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Order {id}: Armada shows no change in delivery status."
 msgstr "الطلب {id}: لم تتغيّر حالة التوصيل لدى أرمادا."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
 msgstr "تعذّر تأكيد حالة التوصيل مع أرمادا. لم يتغيّر شيء في الطلب. حاول مرة أخرى."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
 msgstr "الدفع عند الاستلام موقوف لهذا الرقم بعد رفض الاستلام مرتين. اختر الدفع الإلكتروني."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Cash on delivery is unavailable for this order total. Choose online payment."
 msgstr "الدفع عند الاستلام غير متاح لهذا المبلغ. اختر الدفع الإلكتروني."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "The customer's account has no valid phone number. Choose online payment."
 msgstr "لا يوجد رقم هاتف صحيح في حساب العميل. اختر الدفع الإلكتروني."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "This address is no longer saved. Check the delivery address and try again."
 msgstr "لم يعد هذا العنوان محفوظًا. راجع عنوان التوصيل وحاول مرة أخرى."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Wait for the saved addresses to load. If they fail to load, select Retry."
 msgstr "انتظر حتى تظهر العناوين المحفوظة. إذا تعذّر تحميلها، اختر «إعادة المحاولة»."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Could not load the saved addresses."
 msgstr "تعذّر تحميل العناوين المحفوظة."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "This customer has no saved addresses. Only online payment is available."
 msgstr "لا توجد عناوين محفوظة لهذا العميل. يمكنك إنشاء الطلب بالدفع الإلكتروني فقط."
 
@@ -6941,11 +6977,13 @@ msgid "Uses: {count}"
 msgstr "عدد مرات الاستخدام: {count}"
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 #: src/pages/admin/AdminCustomer.tsx
 msgid "Paid in cash"
 msgstr "مدفوع نقدًا"
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 #: src/pages/admin/AdminCustomer.tsx
 msgid "Paid online"
 msgstr "مدفوع إلكترونيًا"
@@ -7040,6 +7078,7 @@ msgstr "إجمالي قيمة الطلبات التي تأكدت لأول مرة
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "Pending settlements"
 msgstr "تسويات معلقة"
 
@@ -7305,3 +7344,287 @@ msgstr "لم تُحفظ بعض التغييرات على {name}. افتحه لم
 #: src/pages/admin/useLogout.tsx
 msgid "Log out? You will lose your unsaved changes."
 msgstr "هل تريد تسجيل الخروج؟ ستفقد التغييرات غير المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderSheet.tsx
+msgid "Order details may be out of date. Select Retry to refresh them."
+msgstr "قد لا تظهر آخر التغييرات على الطلبات. اختر «إعادة المحاولة» لتحديثها."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "settlement.pending"
+msgstr "معلّقة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "To pack"
+msgstr "للتغليف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Refunds to complete"
+msgstr "مبالغ بانتظار ردّها"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "With the courier"
+msgstr "مع المندوب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Awaiting payment"
+msgstr "بانتظار الدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Record several"
+msgstr "تسجيل عدة تسويات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "No orders here."
+msgstr "لا توجد طلبات هنا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order number or phone"
+msgstr "رقم الطلب أو الهاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Orders to show"
+msgstr "الطلبات المعروضة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Work queue"
+msgstr "قائمة العمل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "All orders"
+msgstr "كل الطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "{count, plural, =0 {No orders match \"{q}\". Check what you entered.} one {# order found} other {# orders found}}"
+msgstr "{count, plural, =0 {لا توجد طلبات تطابق «{q}». تحقّق مما أدخلته.} one {طلب واحد مطابق} two {طلبان مطابقان} few {# طلبات مطابقة} many {# طلبًا مطابقًا} other {# طلب مطابق}}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "No orders need work right now."
+msgstr "لا توجد طلبات تحتاج إلى إجراء الآن."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Order #{id} created."
+msgstr "أُنشئ الطلب رقم {id}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Go back"
+msgstr "رجوع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Book a courier"
+msgstr "حجز مندوب"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Book courier"
+msgstr "احجز المندوب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Which branch should the courier collect from?"
+msgstr "من أي فرع يستلم المندوب؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The driver collects {amount} in cash."
+msgstr "يحصّل السائق {amount} نقدًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The order is paid. The driver collects nothing."
+msgstr "الطلب مدفوع. لا يحصّل السائق أي مبلغ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Cancel order {id}?"
+msgstr "إلغاء الطلب {id}؟"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Cancel order"
+msgstr "إلغاء الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The courier collected the items. They will not go back into stock."
+msgstr "استلم المندوب المنتجات. لن تعود إلى المخزون."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The items go back into stock."
+msgstr "تعود المنتجات إلى المخزون."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The Armada booking is cancelled."
+msgstr "يُلغى حجز المندوب لدى أرمادا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The customer has paid. Record the refund after you cancel."
+msgstr "دفع العميل قيمة الطلب. سجّل رد المبلغ بعد الإلغاء."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "You cannot undo this."
+msgstr "لا يمكن التراجع عن الإلغاء."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Confirm that the store received {amount}."
+msgstr "أكّد أن المتجر استلم {amount}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Did {amount} arrive from Armada?"
+msgstr "هل وصل مبلغ {amount} من أرمادا؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Enter the quantity of each item the customer returned."
+msgstr "أدخل الكمية المرتجعة من كل منتج."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Check refund"
+msgstr "تحقّق من رد المبلغ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderRow.tsx
+msgid "{action}, order {id}"
+msgstr "{action}، الطلب {id}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "This order changed, so you can no longer do that. Check its current details."
+msgstr "تغيّر هذا الطلب، ولم يعد هذا الإجراء متاحًا. راجع تفاصيله الحالية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Ask the owner for the \"{permission}\" permission."
+msgstr "اطلب من المالك صلاحية «{permission}»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Call customer"
+msgstr "الاتصال بالعميل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Message customer on WhatsApp"
+msgstr "مراسلة العميل عبر واتساب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Order details"
+msgstr "تفاصيل الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Order date"
+msgstr "تاريخ الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Courier booking"
+msgstr "حجز المندوب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SettlementSheet.tsx
+msgid "Select the orders this transfer covers."
+msgstr "حدّد الطلبات التي يشملها هذا التحويل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SettlementSheet.tsx
+msgid "Select all on this page"
+msgstr "تحديد كل طلبات الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SettlementSheet.tsx
+msgid "{count, plural, one {# order} other {# orders}} selected"
+msgstr "{count, plural, =0 {لم تحدّد أي طلب} one {طلب واحد محدد} two {طلبان محددان} few {# طلبات محددة} many {# طلبًا محددًا} other {# طلب محدد}}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Courier booked for order {id} from {branch}."
+msgstr "حُجز مندوب للطلب {id} من {branch}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id} is ready to pack again."
+msgstr "عاد الطلب {id} إلى التغليف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id} is now \"{status}\"."
+msgstr "حالة الطلب {id} الآن «{status}»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id} is cancelled."
+msgstr "أُلغي الطلب {id}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Return recorded."
+msgstr "سُجّل الإرجاع."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Refund recorded."
+msgstr "سُجّل رد المبلغ."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cash pending"
+msgstr "نقدي معلق"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Online pending"
+msgstr "إلكتروني معلق"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Pack again"
+msgstr "أعد التغليف"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Check"
+msgstr "تحقّق"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Mark settlement received"
+msgstr "تسجيل استلام التسوية"
+
+#. js-lingui-explicit-id
+#: src/lib/orderSteps.ts
+msgid "This order changed before you saved. We did not save your changes. Check the order history before trying again."
+msgstr "تغيّر الطلب قبل الحفظ. لم تُحفظ تعديلاتك. راجع سجل الطلب قبل المحاولة مجددًا."
+
+#. js-lingui-explicit-id
+#: src/lib/orderSteps.ts
+msgid "Could not confirm this change. Check the order history before trying again."
+msgstr "تعذّر تأكيد التغيير. راجع سجل الطلب قبل المحاولة مجددًا."

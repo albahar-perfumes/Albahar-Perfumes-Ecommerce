@@ -12,7 +12,7 @@ export function orderItemsFor<T extends Record<string, unknown> = Record<string,
 ): T[] {
   if (orderIds.length === 0) return []
   return db.prepare(`
-    SELECT oi.*, p.sku as product_sku, p.name_ar as product_name_ar, p.name_en as product_name_en,
+    SELECT oi.*, p.sku as product_sku, p.name_ar as product_name_ar, p.name_en as product_name_en, p.images as product_images,
            pv.name_ar as variant_name_ar, pv.name_en as variant_name_en
     FROM order_items oi JOIN products p ON p.id = oi.product_id
     LEFT JOIN product_variants pv ON pv.id = oi.variant_id

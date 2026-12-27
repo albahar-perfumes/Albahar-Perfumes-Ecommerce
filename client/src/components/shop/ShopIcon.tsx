@@ -10,6 +10,8 @@ const paths = {
   cash: 'M2 5h20v14H2ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M6 12h.1m11.9 0h.1',
   down: 'm6 9 6 6 6-6', close: 'm5 5 14 14M19 5 5 19',
   open: 'M13 4h7v7M20 4l-9 9M10 5H4v15h15v-6', download: 'M12 3v13m-5-5 5 5 5-5M4 21h16', upload: 'M12 17V4m-5 5 5-5 5 5M4 21h16',
+  call: 'M5 3h4l2 5-2.5 2a13 13 0 0 0 5.5 5.5l2-2.5 5 2v4c0 1-1 2-2 2C10 20.5 3.5 14 3 5c0-1 1-2 2-2Z',
+  chat: 'M4 20l1.3-4A8.5 8.5 0 1 1 9 19.3Z', lock: 'M6 11h12v9H6ZM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
   check: 'm4 12 5 5L20 6', search: 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
 }
 export function ShopIcon({ name, filled = false }: { name: keyof typeof paths; filled?: boolean }) {

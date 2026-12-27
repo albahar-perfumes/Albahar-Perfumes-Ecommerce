@@ -1,637 +1,260 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, refreshDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
-import { useLocale } from '../../contexts/LocaleContext'
-import { useAuth } from '../../contexts/AuthContext'
-import { can, type AdminOrder } from '../../lib/types'
-import { getDraftAddresses, receiveSettlements, type DraftAddress, type OrderFilters } from '../../lib/api/admin'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLingui } from '@lingui/react'
-import { ORDER_STATUSES } from '../../lib/config'
-import { deliveryLabel, statusLabel } from '../../lib/orderLabels'
-import { formatAddress } from '../../lib/formatAddress'
-import { formatKWD, lineFils } from '../../lib/pricing'
-import { Price } from '../../components/Price'
-import { Seo } from '../../components/Seo'
-import { Button } from '../../components/Button'
-import { Input } from '../../components/Input'
-import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { PageState } from '../../components/PageState'
-import { OrderCard, type OrderResult } from './OrderCard'
-import { useAdminPage } from '../../hooks/useAdminFetch'
+import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { AdminPagination } from '../../components/AdminPagination'
+import { Button } from '../../components/Button'
+import { PageState } from '../../components/PageState'
+import { Seo } from '../../components/Seo'
+import { ShopIcon } from '../../components/shop/ShopIcon'
+import { useAuth } from '../../contexts/AuthContext'
+import { useLocale } from '../../contexts/LocaleContext'
+import { useAdminPage } from '../../hooks/useAdminFetch'
+import { getAdminOrder, getAdminOrders, type OrderFilters } from '../../lib/api/admin'
+import { ORDER_STATUSES } from '../../lib/config'
+import { focusInView } from '../../lib/focusInView'
+import { settlementLabel, statusLabel } from '../../lib/orderLabels'
+import type { OrderForm, OrderStep } from '../../lib/orderSteps'
+import { can as hasPermission, type AdminOrder, type OrderQueue, type Permission } from '../../lib/types'
+import { ManualOrder } from './ManualOrder'
+import { OrderRow } from './OrderRow'
+import { OrderSheet } from './OrderSheet'
+import { SettlementSheet } from './SettlementSheet'
+import { useOrderChanges } from './useOrderChanges'
 
-// Keep the attempt ID across page reloads until we know whether the server saved the order.
-// If the response is lost, the server uses the same ID to find the order on retry.
-const ATTEMPT_KEY = 'manual-order-attempt'
-let attemptInMemory: string | null = null
-
-function manualOrderAttempt() {
-  try { attemptInMemory ??= sessionStorage.getItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
-  // An attempt that is still here has no known result.
-  const retrying = attemptInMemory !== null
-  attemptInMemory ??= crypto.randomUUID()
-  try { sessionStorage.setItem(ATTEMPT_KEY, attemptInMemory) } catch { /* Storage is optional. */ }
-  return { attempt: attemptInMemory, retrying }
+const wideScreen = window.matchMedia('(min-width: 80rem)')
+function useWideScreen() {
+  return useSyncExternalStore(changed => {
+    wideScreen.addEventListener('change', changed)
+    return () => wideScreen.removeEventListener('change', changed)
+  }, () => wideScreen.matches)
 }
 
-/** Stops waiting for the answer after ten seconds. The request itself continues, because it may still save the order. */
-function answerInTime<T>(request: Promise<T>) {
-  return Promise.race([request, new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('No answer yet')), 10_000) })])
-}
+const lanes: OrderQueue[][] = [['pack', 'placed'], ['courier'], ['failed', 'refund'], ['settlement']]
+const list: OrderQueue[][] = [['pack', 'failed', 'refund', 'courier', 'settlement', 'placed']]
 
-function endManualOrderAttempt() {
-  attemptInMemory = null
-  try { sessionStorage.removeItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
-}
+type Linked = Pick<OrderFilters, 'view' | 'q'>
 
-/** WebKit can focus a control without scrolling to it when the page changes at the same time. */
-function focusInView(target?: HTMLElement | null) {
-  target?.focus()
-  target?.scrollIntoView({ block: 'center', behavior: 'instant' })
-}
-
+/** Today and the customer screens link to the orders they are about. Following a link starts the screen again. */
 export function AdminOrders() {
+  const [params] = useSearchParams()
+  // Orders replaces its own address when staff leave a linked list. Every other change comes from a link or the browser's Back and Forward.
+  const own = useNavigationType() === 'REPLACE'
+  const view = params.get('view') === 'settlement' ? 'settlement' : 'queue', q = params.get('q')?.trim() ?? ''
+  const [arrival, setArrival] = useState({ view, q, visit: 0 })
+  if (arrival.view !== view || arrival.q !== q) setArrival({ view, q, visit: arrival.visit + (own ? 0 : 1) })
+  return <Orders key={arrival.visit} linked={{ view, q }} again={arrival.visit > 0} />
+}
+
+function Orders({ linked, again }: { linked: Linked; again: boolean }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
-  const canSettle = can(user, 'mark_settlements_received')
-  const canView = can(user, 'view_orders')
-  const canCreate = can(user, 'create_manual_orders')
-  // Today and the customer screens link to the orders they are about.
-  const [params] = useSearchParams()
-  const linked: Pick<OrderFilters, 'view' | 'q'> = { ...params.get('view') === 'settlement' && { view: 'settlement' }, ...params.get('q') && { q: params.get('q')! } }
-  const [chosen, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
-  const filters = { ...chosen, ...linked }
-  const [results, setResults] = useState<Record<number, OrderResult | undefined>>({})
-  const reads = useRef(0)
-  const setResult = (id: number, result?: OrderResult) => {
-    const after = reads.current
-    setResults(previous => ({ ...previous, [id]: result && { ...result, after } }))
-  }
-  // Each read drops the results it contradicts. A filter can remove the order that just changed, so
-  // the first read after a success also keeps the result of an order that is no longer listed.
-  function checkResults(list: AdminOrder[], started: number) {
-    setResults(previous => Object.fromEntries(Object.entries(previous).flatMap(([id, result]) => {
-      if (result && started <= (result.after ?? 0)) return [[id, result]]
-      const now = list.find(o => o.id === Number(id))
-      const keep = result && (now ? result.agrees(now) : !result.read && !result.failed)
-      return keep ? [[id, { ...result, read: true }]] : []
-    })))
-  }
-  const { data: orders, loading, error, reload: load, refresh, refreshFailed, pagination } = useAdminPage(
+  const wide = useWideScreen()
+  const can = (permission: Permission) => hasPermission(user, permission)
+  const canView = can('view_orders')
+  const canSettle = canView && can('mark_settlements_received')
+  const [filters, setFilters] = useState<OrderFilters>({ ...linked, status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
+  const [search, setSearch] = useState(linked.q)
+  const [notice, setNotice] = useState('')
+  const [settling, setSettling] = useState(false)
+  const [open, setOpen] = useState<{ order: AdminOrder; form?: OrderForm }>()
+  const openId = useRef<number>(undefined)
+  // The owner can take a permission away while this screen is open.
+  if (open && !canView) setOpen(undefined)
+  if (settling && !canSettle) setSettling(false)
+  const changes = useOrderChanges()
+  const navigate = useNavigate()
+
+  const { data: orders, response, loading, error, reload, refresh, refreshFailed, pagination } = useAdminPage(
     async (page, signal) => {
-      if (!canView) return { data: [], total: 0 }
-      const started = ++reads.current
-      const response = await getAdminOrders(page, signal, filters)
+      if (!canView) {
+        openId.current = undefined
+        return { data: [], total: 0, queues: undefined, settlements: undefined }
+      }
+      const read = changes.startRead()
+      const answer = await getAdminOrders(page, signal, filters)
+      const id = openId.current
+      // A change can move the open order out of this list. Staff still need to see what happened to it.
+      const listed = answer.data.find(o => o.id === id)
+      const current = id === undefined ? undefined : listed ?? await getAdminOrder(id, signal)
       // An empty later page is followed by a read of the last page that has orders.
-      if (!signal.aborted && (page === 1 || response.data.length)) checkResults(response.data, started)
-      return response
+      if (!signal.aborted && (page === 1 || answer.data.length)) {
+        read(current && !listed ? [...answer.data, current] : answer.data)
+        if (current) setOpen(previous => previous?.order.id === current.id ? { ...previous, order: current } : previous)
+      }
+      return answer
     },
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
-  const [selected, setSelected] = useState<number[]>([])
-  const [settling, setSettling] = useState(false)
-  const [notice, setNotice] = useState('')
-  const latestOrders = useRef(orders)
-  useEffect(() => { latestOrders.current = orders }, [orders])
-  const removedResults = Object.entries(results).flatMap(([id, result]) =>
-    result?.read && !orders.some(o => o.id === Number(id)) ? [result.text] : []).join(' ')
-  const removedResult = useRef<HTMLParagraphElement>(null)
-  useEffect(() => {
-    if (removedResults && document.activeElement === document.body) focusInView(removedResult.current)
-  }, [removedResults])
-  const pendingSelection = orders.filter(o => o.settlement_status === 'pending' && selected.includes(o.id))
-  const selectedPendingIds = pendingSelection.map(o => o.id)
-  const latestOrder = pendingSelection.map(o => o.created_at).sort().at(-1)
-  const kuwaitDate = (date: Date) => date.toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuwait' })
+  useEffect(() => { changes.refresh.current = refresh }, [changes.refresh, refresh])
 
   function changePage(page: number) {
-    setSelected([])
     setNotice('')
-    setResults({})
+    changes.clear()
     pagination.setPage(page)
   }
-
-  function filterBy(field: keyof typeof filters, value: string) {
+  function show(next: Partial<OrderFilters>) {
     changePage(1)
-    setFilters({ ...chosen, [field]: value })
+    const chosen = { ...filters, ...next }
+    setFilters(chosen)
+    // Reloading must not bring back a linked list that staff have left. The new search stays out of the browser history.
+    if (chosen.view !== linked.view || (linked.q && chosen.q !== linked.q)) void navigate('.', { replace: true, preventScrollReset: true })
   }
-
-  async function settle(date: string) {
-    if (settling || !selectedPendingIds.length) return
-    setSettling(true)
-    try {
-      await receiveSettlements(selectedPendingIds, date)
-      setNotice(i18n.t('Settlement recorded.'))
-    } catch {
-      setNotice(i18n.t('Could not confirm the settlement. Check the orders before trying again.'))
-    } finally {
-      setSelected([])
-      setSettling(false)
-      load()
-    }
-  }
-  const [showDraft, setShowDraft] = useState(false)
-  const draftInFlight = useRef(false)
-  const createButton = useRef<HTMLButtonElement>(null)
-  const open = useRef(true)
+  const typed = search.trim()
   useEffect(() => {
-    open.current = true
-    return () => { open.current = false }
-  }, [])
-  const [savingDraft, setSavingDraft] = useState(false)
-  const [options, setOptions] = useState<Awaited<ReturnType<typeof getDraftOptions>>>()
-  const { users = [], products = [], variants = [] } = options ?? {}
-  const variantOptions: Record<number, typeof variants> = {}
-  for (const variant of variants) (variantOptions[variant.product_id] ??= []).push(variant)
-  const [draftUser, setDraftUser] = useState('')
-  const [wholesale, setWholesale] = useState(false)
-  const [cash, setCash] = useState(false)
-  // Undefined while loading, null when the addresses could not be loaded.
-  const [addresses, setAddresses] = useState<DraftAddress[] | null>()
-  const [draftAddress, setDraftAddress] = useState<number>()
-  const addressRequest = useRef(0)
-  const draftForm = useRef<HTMLFieldSetElement>(null)
-  useEffect(() => {
-    // The Retry button disappears while addresses load and takes keyboard focus with it.
-    if (addresses !== undefined && document.activeElement === document.body) {
-      focusInView(draftForm.current?.querySelector<HTMLElement>('[role=alert] button, [name=draftAddress]:checked, [name=draftPayment]:checked'))
-    }
-  }, [addresses])
-  const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
-  const [draftNotes, setDraftNotes] = useState('')
-  const units = draftItems.map(item => {
-    const line = item.variant_id ? variants.find(v => v.id === Number(item.variant_id)) : products.find(p => p.id === Number(item.product_id))
-    const price = wholesale ? line?.wholesale_price : line?.price
-    const original = wholesale ? line?.wholesale_list_price : line?.list_price
-    return price == null ? null : { price, list_price: original ?? null }
+    if (typed === filters.q) return
+    const timer = setTimeout(() => show({ q: typed }), 300)
+    return () => clearTimeout(timer)
   })
-  const subtotal = units.reduce((sum, unit, i) => sum + lineFils(unit?.price ?? 0, Number(draftItems[i].quantity)), 0) / 1000
-  const [draftError, setDraftError] = useState('')
-  const [createdOrderId, setCreatedOrderId] = useState<number | null>(null)
-  const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
-  const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<number | null>(null)
-  const [dispatching, setDispatching] = useState<number[]>([])
-  const startCourier = (id: number) => setDispatching(ids => [...ids, id])
-  const endCourier = (id: number) => setDispatching(ids => ids.filter(other => other !== id))
-  const [branches, setBranches] = useState<Record<number, string>>({})
-  const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null)
-  const [dispatchError, setDispatchError] = useState<Record<number, string>>({})
-  const [advanceError, setAdvanceError] = useState('')
 
-  function advanceStatus(orderId: number, current: string) {
-    const next = nextOrderStatus(current)
-    if (next) updateOrderStatus(orderId, next).then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
-  }
-
-  function nextOrderStatus(s: string) {
-    switch (s) {
-      case 'placed': case 'delivery_failed': return 'confirmed'
-      case 'packed': return 'dispatched'
-      case 'dispatched': return 'delivered'
-      default: return null
-    }
-  }
-
-  function openDraftForm() {
-    setOptions(undefined)
-    setDraftUser('')
-    setWholesale(false)
-    setCash(false)
-    setShowDraft(true)
-    setDraftError('')
-    getDraftOptions().then(setOptions).catch(() => setDraftError(i18n.t('Failed to load data')))
-  }
-
-  function loadAddresses(userId: number) {
-    const request = ++addressRequest.current
-    setAddresses(undefined)
-    setDraftAddress(undefined)
-    if (!userId) return
-    getDraftAddresses(userId).then(list => {
-      if (request !== addressRequest.current) return
-      setAddresses(list)
-      setDraftAddress(list[0]?.id)
-      if (!list.length) setCash(false)
-    }).catch(() => { if (request === addressRequest.current) setAddresses(null) })
-  }
-
-  function draftRefusal(code: string) {
-    switch (code) {
-      case 'CASH_ADDRESS': return i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
-      case 'CASH_BLOCKED': return i18n.t('Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment.')
-      case 'CASH_LIMIT': return i18n.t('Cash on delivery is unavailable for this order total. Choose online payment.')
-      case 'CASH_PHONE': return i18n.t("The customer's account has no valid phone number. Choose online payment.")
-      case 'INVALID_ADDRESS': return i18n.t('This address is no longer saved. Check the delivery address and try again.')
-      default: return null
-    }
-  }
-
-  function addDraftItem() {
-    setDraftItems([...draftItems, { product_id: '', variant_id: '', quantity: '1' }])
-  }
-
-  // Products with sizes require a size on every line.
-  function selectDraftProduct(idx: number, productId: string) {
-    const next = [...draftItems]
-    const firstVariant = variantOptions[Number(productId)]?.[0]
-    next[idx] = { ...next[idx], product_id: productId, variant_id: firstVariant ? String(firstVariant.id) : '' }
-    setDraftItems(next)
-  }
-
-  function handleDraftSubmit() {
-    if (draftInFlight.current) return
-    if (!draftUser) { setDraftError(i18n.t('Select a customer')); return }
-    if (!addresses) { setDraftError(i18n.t('Wait for the saved addresses to load. If they fail to load, select Retry.')); return }
-    const items = draftItems.map((i) => ({
-      product_id: Number(i.product_id),
-      variant_id: i.variant_id ? Number(i.variant_id) : undefined,
-      quantity: Number(i.quantity),
-    }))
-    if (items.some((i, index) => !i.product_id || !Number.isSafeInteger(i.quantity) || i.quantity < 1 || units[index] == null)) {
-      setDraftError(i18n.t('Fill all products and quantities'))
-      return
-    }
-    setDraftError('')
+  function openOrder(order: AdminOrder, form?: OrderForm) {
+    openId.current = order.id
     setNotice('')
-    draftInFlight.current = true
-    setSavingDraft(true)
-    const { attempt, retrying } = manualOrderAttempt()
-    answerInTime(createDraftOrder({
-      attempt,
-      user_id: Number(draftUser),
-      price_type: wholesale ? 'wholesale' : 'retail', expected_subtotal: subtotal,
-      payment_method: cash ? 'cash_on_delivery' : 'online', address_id: draftAddress,
-      expected_prices: units.filter(unit => unit !== null),
-      items,
-      notes: draftNotes || undefined,
-    })).then(order => {
-      // If staff left this screen, a newer form may be using the same attempt and still not know its result.
-      if (!open.current) return
-      endManualOrderAttempt()
-      if (order.already_created) setNotice(i18n.t('Order #{id} was already saved. We did not create a second order.', { id: order.id }))
-      setShowDraft(false)
-      setDraftUser('')
-      setDraftItems([{ product_id: '', variant_id: '', quantity: '1' }])
-      setDraftNotes('')
-      load()
-    }).catch(async e => {
-      const status = e instanceof HttpError ? e.status : 500
-      const refused = status < 500 && status !== 409
-      // A refusal covers only these details. An earlier try can still be on its way to the server.
-      const earlier = retrying && status === 400 ? ` ${i18n.t('The order may still be saved with the original details. To check, use those details and tap Create Order.')}` : ''
-      if (refused && !retrying && open.current) endManualOrderAttempt()
-      const saved = e instanceof HttpError && e.message === 'ORDER_ALREADY_CREATED' ? (e.data as { id?: number } | undefined)?.id : undefined
-      const refusal = e instanceof Error ? draftRefusal(e.message) : null
-      if (refusal) {
-        setDraftError(refusal + earlier)
-        if (e.message === 'INVALID_ADDRESS') {
-          // WebKit takes focus from a disabled button only when it next draws the page, which can be after this answer.
-          // Release it here, so focus always moves to the reloaded addresses.
-          createButton.current?.blur()
-          loadAddresses(Number(draftUser))
-        }
-      } else if (e instanceof Error && e.message === 'CHECKOUT_TOTAL_CHANGED') {
-        setDraftError(i18n.t('Prices changed. Review the updated amounts before saving.') + earlier)
-        try { setOptions(await getDraftOptions()) } catch { setDraftError(i18n.t('Failed to load data')) }
-      } else if (saved) {
-        setCreatedOrderId(saved)
-        refresh()
-      } else if (earlier) {
-        setDraftError(i18n.t("These details weren't accepted.") + earlier)
-        refresh()
-      } else if (refused && !retrying) {
-        setDraftError(i18n.t('Failed to create order'))
-      } else {
-        setDraftError(i18n.t('The order may already be saved. Tap Create Order again to check. This will not create a duplicate.'))
-        refresh()
-      }
-    })
-      .finally(() => {
-        draftInFlight.current = false
-        setSavingDraft(false)
-      })
+    if (changes.results[order.id]?.failed) changes.clear(order.id)
+    setOpen({ order, form })
+  }
+  function close() {
+    openId.current = undefined
+    setOpen(undefined)
+  }
+  // An answer can arrive after staff moved on to another order or form. That one must stay open.
+  function closeForm({ order, form }: { order: AdminOrder; form?: OrderForm }) {
+    setOpen(previous => previous?.order.id === order.id && previous.form === form ? { ...previous, form: undefined } : previous)
+  }
+  function act(order: AdminOrder, step: OrderStep) {
+    if (step === 'check') void changes.checkCourier(order)
+    else if (step === 'retry' || step === 'advance') void changes.advance(order)
+    else openOrder(order, step === 'booking' ? undefined : step)
   }
 
-  function handleMarkPaid(orderId: number) {
-    setConfirmMarkPaidId(orderId)
-  }
+  // Results of orders that are no longer in this list.
+  const removed = Object.entries(changes.results).flatMap(([id, result]) =>
+    result?.read && Number(id) !== open?.order.id && !orders.some(o => o.id === Number(id)) ? [result.text] : []).join(' ')
+  const message = [notice, removed].filter(Boolean).join(' ')
+  const messageText = useRef<HTMLParagraphElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const covered = !!open || settling
+  const wasCovered = useRef(again)
+  useEffect(() => {
+    // The control staff used can leave with its order. Without this, keyboard focus would start again at the top of the page.
+    if (!covered && document.activeElement === document.body) {
+      if (message) focusInView(messageText.current)
+      else if (wasCovered.current) focusInView(heading.current)
+    }
+    wasCovered.current = covered
+  }, [covered, message])
 
-  function handleDispatch(orderId: number, branchKey: string) {
-    startCourier(orderId)
-    setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    dispatchDelivery(orderId, branchKey).then(() => {
-      endCourier(orderId)
-      setBranches(previous => {
-        const next = { ...previous }
-        delete next[orderId]
-        return next
-      })
-      load()
-    }).catch((e) => {
-      setDispatchError((p) => ({ ...p, [orderId]: e instanceof Error ? e.message : i18n.t('Dispatch failed') }))
-      endCourier(orderId)
-      load()
-    })
-  }
+  const number = filters.q.replace(/^ALB-(?=\p{Nd}+$)/iu, '')
+  const typedDigits = /\p{L}|@/u.test(number) ? '' : number.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).replace(/\D/g, '')
+  // Mark the same digits the server matched, without the international prefix.
+  const digits = typedDigits.length > 8 ? typedDigits.replace(/^00/, '') : typedDigits
+  const grouped = filters.view === 'queue' && !filters.q
+  const row = (order: AdminOrder) => <OrderRow key={order.id} order={order} locale={locale} can={can} digits={filters.q ? digits : undefined}
+    busy={changes.busy.includes(order.id)} result={open?.order.id === order.id ? undefined : changes.results[order.id]}
+    open={() => openOrder(order)} act={step => act(order, step)} />
 
-  function branchDisplayName(key: string): string {
-    switch (key) {
-      case 'fahad': return i18n.t('Fahad Al Ahmad')
-      case 'qurain': return i18n.t('Qurain')
-      case 'bneid': return i18n.t('Bneid Al Qar')
-      default: return key
+  function queueTitle(queue: OrderQueue) {
+    switch (queue) {
+      case 'pack': return i18n.t('To pack')
+      case 'failed': return i18n.t('Delivery failed')
+      case 'refund': return i18n.t('Refunds to complete')
+      case 'courier': return i18n.t('With the courier')
+      case 'settlement': return i18n.t('Pending settlements')
+      case 'placed': return i18n.t('Awaiting payment')
     }
   }
-
-  function cancelOrder(orderId: number) {
-    setCancellingOrderId(orderId)
-    setDispatchError((p) => { const n = { ...p }; delete n[orderId]; return n })
-    updateOrderStatus(orderId, 'cancelled').catch((e) => {
-      const message = e instanceof HttpError && e.status === 502 ? e.message : i18n.t('Update failed')
-      setDispatchError(p => ({ ...p, [orderId]: message }))
-    }).finally(() => {
-      setCancellingOrderId(null)
-      load()
-    })
-  }
-
-  async function refreshCourier(order: AdminOrder) {
-    const { id } = order
-    const shows = (...statuses: (string | undefined)[]) => (now: AdminOrder) =>
-      now.booking_reference === order.booking_reference && statuses.includes(now.delivery_status)
-    startCourier(id)
-    setResult(id)
-    setDispatchError(p => ({ ...p, [id]: '' }))
-    try {
-      const { changed, delivery_status } = await refreshDelivery(id)
-      // The list can move on while Armada answers. Then this answer is the older of the two.
-      const now = latestOrders.current.find(o => o.id === id)
-      if (now && shows(order.delivery_status, delivery_status)(now)) setResult(id, { agrees: shows(delivery_status),
-        text: changed ? i18n.t('Order {id}: Armada now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
-          : i18n.t('Order {id}: Armada shows no change in delivery status.', { id }) })
-    } catch (e) {
-      setResult(id, e instanceof HttpError && e.message === 'ARMADA_UNCONFIRMED'
-        ? { failed: true, agrees: shows(order.delivery_status),
-          text: i18n.t('Could not confirm the delivery status with Armada. Nothing changed on this order. Try again.') }
-        : { failed: true, agrees: () => true, text: i18n.t('Refresh the order and check its history before trying again.') })
-    }
-    endCourier(id)
-    refresh()
-  }
-
-  async function resolveBooking(orderId: number, request: Promise<null>) {
-    startCourier(orderId)
-    try {
-      await request
-      setDispatchError(p => ({ ...p, [orderId]: '' }))
-    } catch {
-      setDispatchError(p => ({ ...p, [orderId]: i18n.t('Could not confirm this booking with Armada.') }))
-    } finally { endCourier(orderId); load() }
-  }
-
-  return (
-    // Keep the settlement form in view only if the notice, cookie prompt and an order also fit.
-    // Otherwise a negative offset lets the form scroll away and removes the extra scroll margin on controls.
-    <div className="[--settlement-room:calc((100dvh-36rem-var(--admin-notice-height,0px)-var(--consent-height,0px))*99)]">
-      <Seo title={i18n.t('Manage Orders')} />
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <h1 className="text-2xl font-semibold">{i18n.t('Orders')}</h1>
-        <div className="flex flex-wrap gap-2">
-          {canView && ['all', ...ORDER_STATUSES].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => filterBy('status', s)}
-              aria-pressed={filters.status === s}
-              className={`min-h-11 px-3 py-1 text-sm rounded-sm whitespace-nowrap ${
-                filters.status === s ? 'bg-primary-dim/30 text-primary-text font-semibold' : 'hover:bg-surface'
-              }`}
-            >
-              {statusLabel(s)}
-            </button>
-          ))}
-          {canCreate && <Button disabled={savingDraft} onClick={showDraft ? () => setShowDraft(false) : openDraftForm} variant="secondary" className="max-w-full wrap-normal">
-            {showDraft ? (i18n.t('Cancel')) : (i18n.t('Manual order'))}
-          </Button>}
-        </div>
-      </div>
-
-      {canView && <div className="flex flex-wrap gap-3 text-sm mb-4 [&_label]:max-w-full [&_select]:block [&_select]:max-w-full [&_select]:min-h-11 [&_select]:mt-1 [&_select]:p-2 [&_select]:rounded-sm [&_select]:border [&_select]:border-border [&_select]:bg-surface-raised">
-        <label>{i18n.t('Payment method')}
-          <select value={filters.payment_method} onChange={e => filterBy('payment_method', e.target.value)}>
-            <option value="all">{statusLabel('all')}</option>
-            <option value="cash_on_delivery">{i18n.t('Cash on delivery')}</option>
-            <option value="online">{i18n.t('Online')}</option>
-          </select>
-        </label>
-        <label>{i18n.t('Payment status')}
-          <select value={filters.payment_status} onChange={e => filterBy('payment_status', e.target.value)}>
-            {['all', 'pending', 'paid', 'refunded'].map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}
-          </select>
-        </label>
-        <label>{i18n.t('Settlement')}
-          <select value={filters.settlement_status} onChange={e => filterBy('settlement_status', e.target.value)}>
-            {['all', 'pending', 'received'].map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}
-          </select>
-        </label>
-      </div>}
-      {canView && (linked.view || linked.q) && <p className="flex flex-wrap items-center gap-x-4 mb-3 font-semibold">
-        {linked.view ? i18n.t('Pending settlements') : i18n.t('Orders matching "{query}"', { query: linked.q })}
-        <Link to="/admin/orders" className="admin-link">{i18n.t('Clear this filter')}</Link>
-      </p>}
-      <p role="status" className="text-sm mb-3">{notice}</p>
-      <p ref={removedResult} role="status" tabIndex={-1} className="text-sm mb-3 empty:sr-only">{removedResults}</p>
-      {canSettle && !loading && !error && selectedPendingIds.length > 0 && (
-        <form className="sticky top-[min(max(4rem,var(--admin-notice-height,0px)),var(--settlement-room))] z-10 bg-surface p-[min(0.75rem,3vw)] flex flex-wrap items-end gap-3 text-sm [html:has(.cookie-strip)_&_:is(button,input)]:scroll-mb-[-80px]" onFocus={event => {
-          // With large text, the space kept above the cookie prompt leaves too little room below the notice, so these
-          // controls give it up. Scroll after the browser does: Chromium scrolls to one part of the
-          // date field, which then does not match :focus-visible. WebKit ignores a control that is partly covered.
-          const { target } = event
-          if (target.matches('[type=date], :focus-visible')) requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', behavior: 'instant' }))
-        }} onSubmit={event => {
-          event.preventDefault()
-          void settle(String(new FormData(event.currentTarget).get('date')))
-        }}>
-          <label className="min-w-0 max-w-full">{i18n.t('Received date')}
-            <input className="block max-w-full min-h-11 mt-1 p-[min(0.5rem,2vw)] rounded-sm border border-border bg-surface-raised" type="date" name="date" required
-              min={latestOrder ? kuwaitDate(new Date(latestOrder.replace(' ', 'T') + 'Z')) : undefined}
-              max={kuwaitDate(new Date())} disabled={settling} />
-          </label>
-          <Button disabled={settling} className="max-w-full wrap-normal px-[min(2rem,5vw)]! disabled:opacity-60">{i18n.t('Mark received')} ({selectedPendingIds.length})</Button>
-        </form>
-      )}
-      {advanceError && <p className="text-sm text-destructive mb-4">{advanceError}</p>}
-
-      {canCreate && showDraft && (
-        <fieldset ref={draftForm} disabled={savingDraft} className="min-w-0 p-4 mb-6 rounded-md border border-border space-y-3">
-          <h3 className="font-semibold">{i18n.t('Manual order')}</h3>
-          <select aria-label={i18n.t('Select a customer')} value={draftUser} onChange={e => {
-            setDraftUser(e.target.value)
-            setWholesale(!!users.find(u => u.id === Number(e.target.value))?.is_wholesale)
-            setCash(false)
-            loadAddresses(Number(e.target.value))
-          }} className="px-3 py-2 min-h-11 rounded-lg border border-border bg-surface-raised text-sm w-full">
-            <option value="">{i18n.t('Select a customer')}</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{locale === 'ar' ? u.name_ar : u.name_en} ({u.email})</option>)}
-          </select>
-          {draftUser && <fieldset className="min-w-0 wrap-anywhere">
-            <legend>{i18n.t('Delivery Address')}</legend>
-            {addresses === null ? <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm text-destructive">
-              {i18n.t('Could not load the saved addresses.')}
-              <Button variant="ghost" className="min-h-11 min-w-11 underline" onClick={() => loadAddresses(Number(draftUser))}>{i18n.t('Retry')}</Button>
-            </div> : !addresses ? <p role="status" className="text-sm py-3">{i18n.t('Loading...')}</p>
-            : !addresses.length ? <p className="text-sm py-3">{i18n.t('This customer has no saved addresses. Only online payment is available.')}</p>
-            : addresses.map(address => <label key={address.id} className="flex items-center min-h-11 py-1 gap-2">
-              <input type="radio" name="draftAddress" checked={draftAddress === address.id} onChange={() => setDraftAddress(address.id)} />
-              <span className="min-w-0 text-sm">
-                <span className="font-semibold">{address.label || i18n.t('Address')}</span>{!!address.is_default && <span className="text-ink-muted"> {i18n.t('Default')}</span>}
-                <span className="block text-ink-muted">{formatAddress(address, i18n.t('Blk'), i18n.t('Bldg'))}</span>
-              </span>
-            </label>)}
-          </fieldset>}
-          <fieldset className="flex flex-wrap gap-x-5 min-w-0" disabled={!draftUser}>
-            <legend>{i18n.t('Payment method')}</legend>
-            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="draftPayment" checked={!cash} onChange={() => setCash(false)} />{i18n.t('Online')}</label>
-            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="draftPayment" checked={cash} disabled={!addresses?.length} onChange={() => setCash(true)} />{i18n.t('Cash on delivery')}</label>
-          </fieldset>
-          <fieldset className="flex flex-wrap gap-x-5 min-w-0" disabled={!draftUser}>
-            <legend>{i18n.t('Price type')}</legend>
-            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="priceType" checked={!wholesale} onChange={() => setWholesale(false)} />{i18n.t('Retail')}</label>
-            <label className="flex items-center min-h-11 gap-2"><input type="radio" name="priceType" checked={wholesale} onChange={() => setWholesale(true)} />{i18n.t('Wholesale')}</label>
-          </fieldset>
-          <p className="text-sm text-ink-muted">{i18n.t('This choice will apply to the customer’s next manual order.')}</p>
-          <div className="space-y-2">
-            {draftItems.map((item, idx) => (
-              <div key={idx} className="space-y-2">
-                <div className="flex flex-wrap gap-2">
-                  <select aria-label={i18n.t('Product {line}', { line: idx + 1 })} value={item.product_id} onChange={(e) => selectDraftProduct(idx, e.target.value)} className="min-w-0 px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-[1_1_10rem]">
-                    <option value="">{i18n.t('Select product...')}</option>
-                    {products.map((p) => <option key={p.id} value={p.id}>{locale === 'ar' ? p.name_ar : p.name_en}</option>)}
-                  </select>
-                  <Input aria-label={i18n.t('Quantity {line}', { line: idx + 1 })} type="number" value={item.quantity} onChange={(e) => {
-                    const next = [...draftItems]
-                    next[idx] = { ...next[idx], quantity: e.target.value }
-                    setDraftItems(next)
-                  }} placeholder={i18n.t('Qty')} className="min-w-0 max-w-full flex-[0_0_5rem]" />
-                </div>
-                {item.product_id && (variantOptions[Number(item.product_id)]?.length ?? 0) > 0 && (
-                  <select aria-label={i18n.t('Size {line}', { line: idx + 1 })} value={item.variant_id} onChange={(e) => {
-                    const next = [...draftItems]
-                    next[idx] = { ...next[idx], variant_id: e.target.value }
-                    setDraftItems(next)
-                  }} className="max-w-full px-3 py-2 rounded-lg border border-neutral-border bg-surface-raised text-sm flex-1">
-                    {variantOptions[Number(item.product_id)]?.map((v) => (
-                      <option key={v.id} value={v.id}>{locale === 'ar' ? v.name_ar : v.name_en}</option>
-                    ))}
-                  </select>
-                )}
-                {units[idx] && <p>{i18n.t('Unit price')}: <Price item={units[idx]} /></p>}
-              </div>
-            ))}
-            <Button onClick={addDraftItem} variant="ghost" className="min-h-11">+ {i18n.t('Add item')}</Button>
-          </div>
-          <Input type="text" aria-label={i18n.t('Notes (optional)')} value={draftNotes} onChange={(e) => setDraftNotes(e.target.value)} placeholder={i18n.t('Notes (optional)')} />
-          <p className="font-semibold">{i18n.t('Subtotal')}: <bdi>{formatKWD(subtotal)}</bdi></p>
-          {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
-          <Button ref={createButton} onClick={handleDraftSubmit} className="max-w-full wrap-normal px-[min(2rem,5vw)]! disabled:opacity-60">{i18n.t('Create Order')}</Button>
-        </fieldset>
-      )}
-      {canView && <PageState loading={loading} error={error}>
-      <div className="flex items-center justify-end flex-wrap gap-x-3 text-sm">
-        {refreshFailed && <p role="alert" className="text-destructive">
-          {i18n.t('Order history may be out of date. Refresh it before sending again.')}
-        </p>}
-        <Button variant="ghost" className="min-h-11 underline" onClick={() => { setResults({}); refresh() }}>
-          {refreshFailed ? i18n.t('Retry') : i18n.t('Refresh orders')}
-        </Button>
-      </div>
-      <div className={`space-y-3${selectedPendingIds.length ? ' [&_:is(a,button,input,select,summary)]:scroll-mt-[clamp(0px,var(--settlement-room),14.5rem)]' : ''}`}>
-        {(orders || []).map((order) => (
-          <OrderCard
-            key={order.id}
-            order={order}
-            selection={canSettle && order.settlement_status === 'pending' ? {
-              checked: selected.includes(order.id), disabled: settling,
-              toggle: () => {
-                setNotice('')
-                setSelected(ids => ids.includes(order.id) ? ids.filter(id => id !== order.id) : [...ids, order.id])
-              },
-            } : undefined}
-            locale={locale}
-            actions={{
-              refresh,
-              reload: (message = '') => {
-                setDispatchError(previous => ({ ...previous, [order.id]: message }))
-                load()
-              },
-              done: (text, payment) => {
-                setDispatchError(previous => ({ ...previous, [order.id]: '' }))
-                setResult(order.id, { text, agrees: now => now.payment_status === payment })
-                refresh()
-              },
-              onRefreshCourier: () => refreshCourier(order),
-              onAdvance: advanceStatus,
-              onCancel: setConfirmCancelId,
-              onMarkPaid: handleMarkPaid,
-              onDispatch: handleDispatch,
-              onCheck: (id, code) => resolveBooking(id, checkDelivery(id, code)),
-              onAbsent: (id, reference, note) => resolveBooking(id, confirmBookingAbsent(id, reference, note)),
-            }}
-            statusLabel={statusLabel}
-            nextOrderStatus={nextOrderStatus}
-            branchDisplayName={branchDisplayName}
-            branch={branches[order.id] ?? ''}
-            setBranch={key => setBranches(previous => ({ ...previous, [order.id]: key }))}
-            courierBusy={dispatching.includes(order.id)}
-            cancellingOrderId={cancellingOrderId}
-            dispatchError={dispatchError}
-            result={results[order.id]}
-          />
-        ))}
-
-      {(orders || []).length === 0 && (
-          <p className="text-center py-12 text-ink-dim">{i18n.t('No orders found')}</p>
+  function group(queue: OrderQueue, first: boolean) {
+    const count = response?.queues?.[queue] ?? 0
+    const here = orders.filter(o => o.queue === queue)
+    // Orders that wait for a refund first can still be part of a transfer, so staff may need this without orders in the group.
+    const several = queue === 'settlement' && canSettle && (response?.settlements ?? 0) > 1
+    if (!here.length && !several && !(wide && first)) return null
+    return <section key={queue} aria-labelledby={`queue-${queue}`} className="mb-5">
+      <div className="flex flex-wrap items-center gap-x-3 min-h-11">
+        <h2 id={`queue-${queue}`} className={`flex-1 text-lg font-semibold ${queue === 'failed' && count ? 'text-destructive' : ''}`}>{queueTitle(queue)} {(count > 0 || !several) && <bdi>{count}</bdi>}</h2>
+        {several && (
+          <Button variant="ghost" className="min-h-11 text-sm font-semibold text-primary-text underline underline-offset-4" onClick={() => { setNotice(''); setSettling(true) }}>{i18n.t('Record several')}</Button>
         )}
       </div>
-      </PageState>}
-      <AdminPagination {...pagination} setPage={changePage} />
-      {createdOrderId != null && (
-        <ConfirmDialog
-          message={i18n.t('We already saved order #{id}. Create a second order with the details now in the form?', { id: createdOrderId })}
-          onConfirm={() => {
-            endManualOrderAttempt()
-            setCreatedOrderId(null)
-            handleDraftSubmit()
-          }}
-          onCancel={() => {
-            setCreatedOrderId(null)
-            // Saving disables this button, so the dialog cannot return focus to it.
-            createButton.current?.focus()
-          }}
-        />
-      )}
-      {confirmCancelId != null && (
-        <ConfirmDialog
-          message={i18n.t('Cancel this order and any booked delivery?')}
-          onConfirm={() => {
-            cancelOrder(confirmCancelId)
-            setConfirmCancelId(null)
-          }}
-          onCancel={() => setConfirmCancelId(null)}
-        />
-      )}
-      {confirmMarkPaidId != null && (
-        <ConfirmDialog
-          message={i18n.t('Mark this order as paid?')}
-          onConfirm={() => {
-            markOrderPaid(confirmMarkPaidId).then(load).catch(() => setAdvanceError(i18n.t('Update failed')))
-            setConfirmMarkPaidId(null)
-          }}
-          onCancel={() => setConfirmMarkPaidId(null)}
-        />
-      )}
-    </div>
+      {here.length > 0 ? <ul className="divide-y divide-border">{here.map(row)}</ul> : !count && !several && <p className="text-sm text-ink-muted">{i18n.t('No orders here.')}</p>}
+    </section>
+  }
+
+  const select = (label: string, field: 'status' | 'payment_method' | 'payment_status' | 'settlement_status', options: [string, string][]) => (
+    <label className="min-w-0">{label}
+      <select value={filters[field]} onChange={e => show({ [field]: e.target.value })} className="block w-full min-h-12 mt-1 p-2 border border-ink-muted bg-surface-raised">
+        {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </label>
+  )
+  const named = (values: readonly string[]) => ['all', ...values].map((value): [string, string] => [value, statusLabel(value)])
+
+  return (
+    <>
+      <Seo title={i18n.t('Manage Orders')} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
+        <h1 ref={heading} tabIndex={-1} className="flex-1 text-3xl font-display font-semibold outline-none">{i18n.t('Orders')}</h1>
+        {can('create_manual_orders') && <ManualOrder locale={locale} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
+      </div>
+
+      {canView && <>
+        <div className="grid gap-3 mb-2 xl:grid-cols-[minmax(0,26rem)_auto] xl:justify-start xl:items-center">
+          <form role="search" className="relative" onSubmit={e => { e.preventDefault(); show({ q: typed }) }}>
+            <span className="absolute start-3 inset-y-0 grid place-items-center text-ink-muted pointer-events-none"><ShopIcon name="search" /></span>
+            <input type="search" autoComplete="off" enterKeyHint="search" value={search} onChange={e => setSearch(e.target.value)}
+              aria-label={i18n.t('Order number or phone')} placeholder={i18n.t('Order number or phone')}
+              className="w-full min-h-12 ps-11 pe-3 py-2 text-base border border-ink-muted bg-surface-raised placeholder:text-ink-muted placeholder:opacity-100" />
+          </form>
+          <div role="group" aria-label={i18n.t('Orders to show')} className="flex">
+            {(['queue', 'all'] as const).map(view => <button key={view} type="button" aria-pressed={filters.view === view} onClick={() => show({ view })}
+              className="flex-1 xl:flex-none min-h-11 px-4 py-1.5 text-sm font-semibold border border-ink-muted cursor-pointer aria-pressed:bg-primary-dim/30 aria-pressed:text-primary-text [&+button]:border-s-0">
+              {view === 'queue' ? i18n.t('Work queue') : i18n.t('All orders')}
+            </button>)}
+          </div>
+        </div>
+        {filters.view === 'all' && <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-3 max-w-4xl text-sm mb-2">
+          {select(i18n.t('Fulfilment'), 'status', named(ORDER_STATUSES))}
+          {select(i18n.t('Payment method'), 'payment_method', [['all', statusLabel('all')], ['cash_on_delivery', i18n.t('Cash on delivery')], ['online', i18n.t('Online')]])}
+          {select(i18n.t('Payment status'), 'payment_status', named(['pending', 'paid', 'refunded']))}
+          {select(i18n.t('Settlement'), 'settlement_status', ['all', 'pending', 'received'].map(value => [value, settlementLabel(value)]))}
+        </div>}
+        {(filters.view === 'settlement' || linked.q) && <div className="flex flex-wrap items-center gap-x-4 font-semibold">
+          <h2>{filters.view === 'settlement' ? i18n.t('Pending settlements') : i18n.t('Orders matching "{query}"', { query: linked.q })}</h2>
+          <Link to="/admin/orders" className="admin-link">{i18n.t('Clear this filter')}</Link>
+          {filters.view === 'settlement' && canSettle && (response?.total ?? 0) > 1 && (
+            <button type="button" className="admin-link" onClick={() => { setNotice(''); setSettling(true) }}>{i18n.t('Record several')}</button>
+          )}
+        </div>}
+      </>}
+
+      <p ref={messageText} role="status" tabIndex={-1} className="text-sm font-semibold py-1 empty:sr-only outline-none">{message}</p>
+
+      {canView && <>
+        <div className="flex items-center flex-wrap gap-x-3 text-sm">
+          <p role="status" className="flex-1">{!loading && !error && filters.q && i18n.t('{count, plural, =0 {No orders match "{q}". Check what you entered.} one {# order found} other {# orders found}}', { count: response?.total ?? 0, q: filters.q })}</p>
+          {refreshFailed && <p role="alert" className="text-destructive">{i18n.t('Order details may be out of date. Select Retry to refresh them.')}</p>}
+          <Button variant="ghost" className="min-h-11 underline" onClick={() => { setNotice(''); changes.clear(); if (error) reload(); else refresh() }}>
+            {refreshFailed || error ? i18n.t('Retry') : i18n.t('Refresh orders')}
+          </Button>
+        </div>
+        <PageState loading={loading} error={error} empty={!orders.length && !filters.q} emptyMessage={grouped ? i18n.t('No orders need work right now.') : i18n.t('No orders found')}>
+          {grouped ? <div className="grid xl:grid-cols-4 xl:divide-x xl:divide-border">
+            {(wide ? lanes : list).map(queues => <div key={queues[0]} className="min-w-0 xl:px-4 xl:first:ps-0 xl:last:pe-0">{queues.map((queue, i) => group(queue, !i))}</div>)}
+          </div> : <ul className="divide-y divide-border max-w-4xl">{orders.map(row)}</ul>}
+        </PageState>
+        <AdminPagination {...pagination} setPage={changePage} />
+      </>}
+
+      {open && <OrderSheet key={open.order.id} order={open.order} form={open.form} locale={locale} can={can} changes={changes}
+        busy={changes.busy.includes(open.order.id)} result={changes.results[open.order.id]} outdated={refreshFailed || !!error}
+        closeForm={() => closeForm(open)} act={step => act(open.order, step)}
+        refresh={error ? reload : refresh} onClose={close} />}
+      {settling && <SettlementSheet locale={locale} onClose={() => { setSettling(false); refresh() }} onRecorded={() => {
+        setSettling(false)
+        setNotice(i18n.t('Settlement recorded.'))
+        refresh()
+      }} />}
+    </>
   )
 }
 

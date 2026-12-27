@@ -170,3 +170,91 @@ it('keeps the phone sent to the courier on older orders after a customer updates
   await notify('D1', 'failed', app.armada.bookings[0].reference)
   assert.equal((await read()).user_phone, '50000001')
 })
+
+// A colleague's first booking fails and the order is ready to pack again.
+let failures = 0
+async function failDelivery(code: string) {
+  app.armada.deliveries.set(code, { code, status: 'failed' })
+  await app.fetch('/api/delivery/webhook', { method: 'POST', headers: { 'x-armada-webhook-id': `failed-${++failures}`, 'x-armada-webhook-topic': 'order.updated' }, body: JSON.stringify({ code, status: 'failed' }) })
+  for (let i = 0; i < 50 && (await read()).status !== 'delivery_failed'; i++) await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal((await read()).status, 'delivery_failed')
+}
+const tag = async () => {
+  const response = await app.fetch('/api/admin/orders/1', { headers })
+  return { 'If-Match': `"${(await response.json() as { data: { history: { id: number }[] } }).data.history[0]?.id ?? 0}"` }
+}
+
+// The courier attempt and the newest event that concerns the courier.
+const courierTag = async () => {
+  const response = await app.fetch('/api/admin/orders/1', { headers })
+  const { delivery_retry_attempt: attempt, history } = (await response.json() as { data: { delivery_retry_attempt: number; history: { id: number; field: string }[] } }).data
+  return { 'If-Match': `"${attempt}-${history.find(h => !['invoice', 'settlement'].includes(h.field))?.id ?? 0}"` }
+}
+
+it('keeps an old packing request from choosing the branch of a later attempt that left no history', async () => {
+  const booked = app.armada.book
+  const opened = await courierTag()
+  app.armada.book = () => Response.json({ message: 'Branch closed' }, { status: 400 })
+  assert.equal((await pack({ branch_key: 'qurain' }, { ...headers, ...opened })).status, 502)
+  app.armada.book = booked
+  assert.equal((await pack({ branch_key: 'fahad' }, { ...headers, ...opened })).status, 412)
+  const refused = await courierTag()
+  app.armada.book = () => Response.json({}, { status: 503 })
+  assert.equal((await pack({ branch_key: 'qurain' }, { ...headers, ...refused })).status, 409)
+  const { booking_reference: reference } = app.db.prepare('SELECT booking_reference FROM orders WHERE id=1').get() as { booking_reference: string }
+  const release = await app.fetch('/api/delivery/confirm-absent', { method: 'POST', headers, body: JSON.stringify({ order_id: 1, reference, note: 'Armada confirmed by phone' }) })
+  assert.equal(release.status, 200)
+  app.armada.book = booked
+  const before = app.armada.bookings.length
+  assert.equal((await pack({ branch_key: 'fahad' }, { ...headers, ...refused })).status, 412)
+  assert.equal(app.armada.bookings.length, before)
+  assert.equal((await pack({ branch_key: 'fahad' }, { ...headers, ...await courierTag() })).status, 200)
+})
+
+it('still packs or cancels after an invoice is sent or a settlement arrives', async () => {
+  const canceller = await app.loginAs('staff', ['cancel_orders'])
+  const note = app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (1,?,?,'staff')")
+  const opened = await courierTag()
+  note.run('invoice', 'whatsapp')
+  assert.equal((await pack(undefined, { ...headers, ...opened })).status, 200)
+  await failDelivery('D1') // Without an active booking, cancelling does not need Armada.
+  const failed = await courierTag()
+  note.run('settlement', 'received')
+  const cancelled = await app.fetch('/api/admin/orders/1/status', { method: 'PATCH', headers: { Authorization: `Bearer ${canceller.token}`, ...failed }, body: '{"status":"cancelled"}' })
+  assert.equal(cancelled.status, 200)
+})
+
+it('refuses to pack or cancel an order that a colleague has booked since staff opened it', async () => {
+  const canceller = await app.loginAs('staff', ['cancel_orders'])
+  const cancel = (revision: object) => app.fetch('/api/admin/orders/1/status', { method: 'PATCH', headers: { Authorization: `Bearer ${canceller.token}`, ...revision }, body: '{"status":"cancelled"}' })
+  const opened = await courierTag()
+  assert.equal((await pack({ branch_key: 'qurain' }, { ...headers, ...opened })).status, 200)
+  assert.equal((await cancel(opened)).status, 412)
+  assert.equal((await read()).status, 'packed')
+  await failDelivery('D1')
+  assert.equal((await change('confirmed')).status, 200)
+  const late = await pack({ branch_key: 'fahad' }, { ...headers, ...opened })
+  assert.deepEqual([late.status, (await late.json() as { error: string }).error], [412, 'STALE_ORDER'])
+  assert.equal(app.armada.bookings.length, 1)
+  assert.equal((await cancel(await courierTag())).status, 200)
+})
+
+it('records a refusal only for the failed delivery and phone number staff saw', async () => {
+  const cashier = await app.loginAs('staff', ['record_payments_and_refunds'])
+  const post = (action: string, revision: object, body = {}, token = headers.Authorization) => app.fetch(`/api/admin/orders/1/${action}`, { method: 'POST', headers: { Authorization: token, ...revision }, body: JSON.stringify(body) })
+  app.db.exec('DELETE FROM delivery_refusals')
+  assert.equal((await pack()).status, 200)
+  await failDelivery('D1')
+  const first = await tag()
+  assert.equal((await post('refusal', first)).status, 200)
+  assert.equal((await change('confirmed')).status, 200)
+  app.armada.book = () => Response.json({ code: 'D2', status: 'pending' })
+  assert.equal((await pack()).status, 200)
+  await failDelivery('D2')
+  assert.equal((await post('refusal', first)).status, 412)
+  assert.equal(app.db.prepare('SELECT count(*) FROM delivery_refusals').pluck().get(), 1)
+  assert.equal((await post('refusal', await tag())).status, 200)
+  const clear = async (phone: string) => (await post('clear-cash-block', await tag(), { phone }, `Bearer ${cashier.token}`)).status
+  assert.equal(await clear('50000099'), 412)
+  assert.equal(await clear('50000002'), 200)
+})

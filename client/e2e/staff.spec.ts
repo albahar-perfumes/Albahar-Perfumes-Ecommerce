@@ -99,7 +99,7 @@ test('a wholesale editor changes only the wholesale price', async ({ page }) => 
 test('order viewers cannot create orders', async ({ page }) => {
   await new StaffSession(page).signIn(['view_orders'])
   await page.goto('/admin/orders')
-  await expect(page.getByText('No orders found')).toBeVisible()
+  await expect(page.getByText('No orders need work right now.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Manual order' })).toHaveCount(0)
 })
 
