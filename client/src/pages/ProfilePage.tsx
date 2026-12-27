@@ -6,6 +6,8 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder } from '../lib/api'
 import { updateProfile } from '../lib/api/auth'
+import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
+import { logoutUnfinished } from '../lib/logoutState'
 import type { Order, Address } from '../lib/types'
 import { STATUS_COLORS } from '../lib/config'
 import { formatKWD } from '../lib/pricing'
@@ -19,10 +21,27 @@ import { EmptyState } from '../components/EmptyState'
 
 import { customerStatusLabel } from '../lib/orderLabels'
 
+// Another tab can log in as someone else. Starting again keeps one shopper's open forms and late answers out of the
+// next shopper's account.
 export function ProfilePage() {
+  const { user } = useAuth()
+  return <Profile key={user?.id} />
+}
+
+function Profile() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { user, logout, updateUser } = useAuth()
+  const { user, token, logout, updateUser, reloadSession } = useAuth()
+  const session = token ? { Authorization: `Bearer ${token}` } : undefined
+  // Storage can already hold the next shopper's login while this page still shows the last one's forms.
+  // It holds nothing when it could not save this login, and the session above still names the right shopper.
+  const signedOut = () => {
+    if (user && !tokenMatches(token, user.id)) {
+      reloadSession()
+      return true
+    }
+    return logoutUnfinished() || ![token, null].includes(getTokenFromStorage())
+  }
   const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
   const [totalOrders, setTotalOrders] = useState(0)
@@ -36,7 +55,7 @@ export function ProfilePage() {
   const [addrForm, setAddrForm] = useState({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
   const [addrError, setAddrError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [confirmAction, setConfirmAction] = useState<{ message: string; action: () => void } | null>(null)
+  const [confirmAction, setConfirmAction] = useState<{ message: string; action: (session?: HeadersInit) => void } | null>(null)
   const [editingInfo, setEditingInfo] = useState(false)
   const [infoForm, setInfoForm] = useState({ name_ar: '', name_en: '', phone: '' })
   const [infoError, setInfoError] = useState('')
@@ -47,9 +66,12 @@ export function ProfilePage() {
       navigate('/login')
       return
     }
+    // A login in another tab can finish while this page reads the saved user and token.
+    if (!tokenMatches(token, user.id)) return reloadSession()
     const ac = new AbortController()
     const { signal } = ac
-    const history = getMyOrders(signal).then(({ data, total }) => {
+    const session = token ? { Authorization: `Bearer ${token}` } : undefined
+    const history = getMyOrders(signal, 1, 10, session).then(({ data, total }) => {
       if (signal.aborted) return
       setOrders(data)
       setTotalOrders(total)
@@ -58,19 +80,19 @@ export function ProfilePage() {
     }).catch((e) => {
       if (!signal.aborted) setError(e instanceof Error ? e.message : i18n.t('Failed to load orders'))
     })
-    const addresses = getMyAddresses(signal).then(data => {
+    const addresses = getMyAddresses(signal, session).then(data => {
       if (!signal.aborted) setAddresses(data)
     }).catch(() => {
       if (!signal.aborted) setAddrError(i18n.t('Failed to load data'))
     })
     Promise.all([history, addresses]).then(() => { if (!signal.aborted) setLoading(false) })
     return () => ac.abort()
-  }, [user?.id, navigate, i18n])
+  }, [user?.id, token, navigate, i18n, reloadSession])
 
   function loadMoreOrders() {
     const nextPage = ordersPage + 1
     setLoadingMore(true)
-    getMyOrders(undefined, nextPage, 10).then(({ data, total }) => {
+    getMyOrders(undefined, nextPage, 10, session).then(({ data, total }) => {
       setOrders((prev) => [...prev, ...data])
       setOrdersPage(nextPage)
       setTotalOrders(total)
@@ -102,6 +124,7 @@ export function ProfilePage() {
   }
 
   function saveAddress() {
+    if (signedOut()) return
     if (!addrForm.street || !addrForm.city || !addrForm.area || !addrForm.block) {
       setAddrError(i18n.t('Street, city, area and block are required'))
       return
@@ -109,14 +132,14 @@ export function ProfilePage() {
     setSaving(true)
     setAddrError('')
     const promise = editingAddressId
-      ? updateAddress(editingAddressId, addrForm)
-      : createAddress(addrForm)
+      ? updateAddress(editingAddressId, addrForm, session)
+      : createAddress(addrForm, session)
     promise.then(() => {
       setShowAddressForm(false)
       setEditingAddressId(null)
       setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
       setSaving(false)
-      getMyAddresses().then(setAddresses).catch(console.error)
+      getMyAddresses(undefined, session).then(setAddresses).catch(console.error)
     }).catch((e) => {
       setAddrError(e instanceof Error ? e.message : (i18n.t('Save failed')))
       setSaving(false)
@@ -124,14 +147,15 @@ export function ProfilePage() {
   }
 
   function setDefaultAddress(id: number) {
-    updateAddress(id, { is_default: true }).then(() => {
-      getMyAddresses().then(setAddresses).catch(console.error)
+    if (signedOut()) return
+    updateAddress(id, { is_default: true }, session).then(() => {
+      getMyAddresses(undefined, session).then(setAddresses).catch(console.error)
     }).catch(console.error)
   }
 
   function removeAddress(id: number) {
-    setConfirmAction({ message: i18n.t('Delete this address?'), action: () => {
-      deleteAddress(id).then(() => getMyAddresses().then(setAddresses)).catch(console.error)
+    setConfirmAction({ message: i18n.t('Delete this address?'), action: session => {
+      deleteAddress(id, session).then(() => getMyAddresses(undefined, session).then(setAddresses)).catch(console.error)
     }})
   }
 
@@ -146,6 +170,7 @@ export function ProfilePage() {
   }
 
   function saveInfo() {
+    if (signedOut()) return
     if (!infoForm.name_ar.trim() || !infoForm.name_en.trim()) {
       setInfoError(i18n.t('Both names are required'))
       return
@@ -156,7 +181,7 @@ export function ProfilePage() {
       name_ar: infoForm.name_ar.trim(),
       name_en: infoForm.name_en.trim(),
       phone: infoForm.phone.trim(),
-    }).then((updatedUser) => {
+    }, session).then((updatedUser) => {
       updateUser(updatedUser)
       setEditingInfo(false)
       setSavingInfo(false)
@@ -334,9 +359,11 @@ export function ProfilePage() {
                       <button
                         type="button"
                         className="mt-2 text-sm text-destructive hover:underline"
-                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: () => cancelMyOrder(o.id).then(() => {
-                          setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
-                        }).catch(e => setError(e.message)) })}
+                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: session => {
+                          cancelMyOrder(o.id, session).then(() => {
+                            setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
+                          }).catch(e => setError(e.message))
+                        } })}
                       >
                         {i18n.t('Cancel')}
                       </button>
@@ -359,7 +386,7 @@ export function ProfilePage() {
       {confirmAction && (
         <ConfirmDialog
           message={confirmAction.message}
-          onConfirm={() => { confirmAction.action(); setConfirmAction(null) }}
+          onConfirm={() => { if (!signedOut()) confirmAction.action(session); setConfirmAction(null) }}
           onCancel={() => setConfirmAction(null)}
         />
       )}

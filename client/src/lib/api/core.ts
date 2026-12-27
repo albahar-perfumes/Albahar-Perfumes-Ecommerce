@@ -32,6 +32,18 @@ export function getTokenFromStorage(): string | null {
   }
 }
 
+/**
+ * Whether a login token names this user. The server rejects a token that cannot be read, so it counts as a match.
+ * Without a token the request uses the login cookie, which can belong to someone else.
+ */
+export function tokenMatches(token: string | null, userId: number) {
+  if (!token) return false
+  try {
+    const { id } = JSON.parse(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))
+    return id === undefined || id === userId
+  } catch { return true }
+}
+
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 function authHeaders(): Record<string, string> {
@@ -124,8 +136,8 @@ export async function fetchApi<T>(path: string, init?: RequestInit, signal?: Abo
   return body.data as T
 }
 
-export async function fetchPage<T>(path: string, signal?: AbortSignal) {
-  const body = await request<T[]>(path, undefined, signal)
+export async function fetchPage<T>(path: string, signal?: AbortSignal, headers?: HeadersInit) {
+  const body = await request<T[]>(path, { headers }, signal)
   if (!Array.isArray(body.data) || typeof body.total !== 'number') throw new Error('Invalid page response')
   return { data: body.data, total: body.total, page: body.page, limit: body.limit }
 }
