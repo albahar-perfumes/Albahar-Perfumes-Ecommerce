@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { fetchApi } from '../lib/api/core'
-import { categoryPath, matchMenuPage, storePages, type MenuGroup, type MenuLink, type MenuTree } from '../../../server/lib/menu'
+import { categoryPath, matchMenuPage, policyPages, storePages, type MenuGroup, type MenuLink, type MenuTree } from '../../../server/lib/menu'
 
 export function useCurrentMenuLink() {
   const { pathname, search, hash } = useLocation()
@@ -20,7 +20,7 @@ function labeled(item: MenuGroup | MenuLink) {
   return typeof item?.ar === 'string' && item.ar.trim() && typeof item.en === 'string' && item.en.trim()
 }
 function usableLink(link: MenuLink) {
-  return labeled(link) && typeof link.url === 'string' && (storePages.some(page => page.url === link.url)
+  return labeled(link) && typeof link.url === 'string' && ([...storePages, ...policyPages].some(page => page.url === link.url)
     || categoryPath.test(link.url) || !!matchMenuPage(link.url))
 }
 function usable(menu: MenuTree | null) {

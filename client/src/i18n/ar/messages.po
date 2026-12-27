@@ -7311,6 +7311,7 @@ msgid "Delete {name}"
 msgstr "حذف {name}"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
 #: src/pages/admin/SizeEditor.tsx
 msgid "Undo"
 msgstr "تراجع"
@@ -7628,3 +7629,218 @@ msgstr "تغيّر الطلب قبل الحفظ. لم تُحفظ تعديلات�
 #: src/lib/orderSteps.ts
 msgid "Could not confirm this change. Check the order history before trying again."
 msgstr "تعذّر تأكيد التغيير. راجع سجل الطلب قبل المحاولة مجددًا."
+
+#. js-lingui-explicit-id
+#: src/components/ReturnPolicy.tsx
+msgid "Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one."
+msgstr "يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. في الفرع، نردّ لك المبلغ بنفس طريقة الدفع، إلا إذا وافقت على طريقة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Store policies"
+msgstr "سياسات المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "On this page"
+msgstr "أقسام الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Last updated: {date}"
+msgstr "آخر تحديث: {date}"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Have a question about your order?"
+msgstr "عندك سؤال عن طلبك؟"
+
+#. js-lingui-explicit-id
+#: src/pages/PolicyPage.tsx
+msgid "Contact us"
+msgstr "تواصل معنا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Homepage and campaigns"
+msgstr "الصفحة الرئيسية والحملات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Policy pages"
+msgstr "صفحات السياسات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Edit text"
+msgstr "تعديل النص"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "View page"
+msgstr "عرض الصفحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Unpublished changes"
+msgstr "تعديلات غير منشورة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Customers see the current terms until you publish this page."
+msgstr "تظهر للعملاء الشروط الحالية إلى أن تنشر هذه الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
+msgid "Customers see the current privacy policy until you publish this page."
+msgstr "تظهر للعملاء سياسة الخصوصية الحالية إلى أن تنشر هذه الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Fill in the missing details in both languages. Remove all [square brackets] before you publish."
+msgstr "أكمل المعلومات الناقصة باللغتين. احذف جميع [الأقواس المربعة] قبل النشر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Select text in brackets"
+msgstr "تحديد النص بين القوسين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Add text in both languages before you publish."
+msgstr "أضف النص باللغتين قبل النشر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Remove the curly brackets { } before you publish. For details like the return window, select \"Insert from Store settings\"."
+msgstr "احذف الأقواس المتعرجة { } قبل النشر. لإضافة قيمة مثل مهلة الإرجاع، اختر «إدراج من إعدادات المتجر»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "The linked page \"{title}\" is unpublished. Publish it first or remove the link."
+msgstr "صفحة «{title}» غير منشورة. انشرها أولًا أو احذف الرابط."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Shorten the text before saving."
+msgstr "اختصر النص قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Could not save this text. Remove any formatting you can't apply with the toolbar, then try again."
+msgstr "تعذّر حفظ النص. أزل أي تنسيق غير متاح في شريط الأدوات، ثم حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Could not confirm the change. Check your connection, then try again."
+msgstr "تعذّر تأكيد التغيير. تحقق من اتصالك ثم حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Publish \"{title}\"?"
+msgstr "نشر «{title}»؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Customers will see your changes in Arabic and English right away."
+msgstr "ستظهر التعديلات للعملاء فورًا بالعربية والإنجليزية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Discard unsaved changes?"
+msgstr "تجاهل التغييرات غير المحفوظة؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "You'll see the last saved draft again."
+msgstr "ستظهر آخر مسودة محفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Text language"
+msgstr "لغة النص"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Text formatting"
+msgstr "تنسيق النص"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Paragraph"
+msgstr "فقرة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Heading"
+msgstr "عنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Bold"
+msgstr "خط عريض"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Bulleted list"
+msgstr "قائمة نقطية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Insert link"
+msgstr "إدراج رابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Edit link"
+msgstr "تعديل الرابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Insert from Store settings"
+msgstr "إدراج من إعدادات المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Change shaded values in Store settings."
+msgstr "يمكنك تعديل القيم المظللة في إعدادات المتجر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "When you change a value in Store settings, this page updates automatically."
+msgstr "إذا غيّرت القيمة في إعدادات المتجر، تظهر القيمة الجديدة تلقائيًا على الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Link text"
+msgstr "نص الرابط"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Web address, email or phone number"
+msgstr "رابط صفحة أو بريد إلكتروني أو رقم هاتف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "For a store page, enter a path such as /contact."
+msgstr "لإضافة رابط لصفحة في المتجر، أدخل مسارها مثل ‎/contact‎."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Enter a store path such as /contact, a web address starting with https://, an email address or a phone number."
+msgstr "أدخل مسار صفحة في المتجر مثل ‎/contact‎، أو رابطًا يبدأ بـ ‎https://‎، أو عنوان بريد إلكتروني، أو رقم هاتف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Fill in the missing details and remove the [square brackets]."
+msgstr "أكمل المعلومات الناقصة واحذف [الأقواس المربعة]."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "Before you publish, open Store settings. Complete the delivery estimate and remove the [square brackets]."
+msgstr "قبل النشر، افتح إعدادات المتجر. أكمل بيانات موعد التوصيل المتوقع واحذف [الأقواس المربعة]."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
+msgid "We restored your unsaved changes. Save the draft to keep them."
+msgstr "استعدنا تغييراتك غير المحفوظة. احفظ المسودة للاحتفاظ بها."

@@ -31,8 +31,8 @@ export const arabic = {
   'You May Also Like': 'قد ينال إعجابك',
   'Browse products': 'تصفح المنتجات',
   'Customer': 'عميل',
-  'Return sealed products in their original condition within {days} days of delivery. Refunds are available at the store.':
-    'يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. يُردّ المبلغ في الفرع.',
+  'Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one.':
+    'يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. في الفرع، نردّ لك المبلغ بنفس طريقة الدفع، إلا إذا وافقت على طريقة أخرى.',
   'Shop premium perfumes, oud, incense, and musk oils in Kuwait': 'تسوق أفضل العطور والعود والبخور وزيوت المسك في الكويت',
   'Blog': 'المدونة',
   'Our Blog': 'مدونتنا',
@@ -43,6 +43,8 @@ export const arabic = {
   'Contact Us': 'اتصل بنا',
   'Get in touch with {brand} in Kuwait': 'تواصل مع {brand} في الكويت',
   'Terms & Conditions': 'الشروط والأحكام',
+  'Privacy policy': 'سياسة الخصوصية',
+  'Store policies': 'سياسات المتجر',
   'Not Found': 'غير موجود',
   'Page not found — {brand}': 'الصفحة غير موجودة — {brand}',
   'Page Not Found': 'الصفحة غير موجودة',

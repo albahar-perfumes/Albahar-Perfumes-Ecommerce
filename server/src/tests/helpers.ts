@@ -200,6 +200,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api', (await import('../../routes/settings.js')).settings)
   app.use('/api', (await import('../../routes/menu.js')).menu)
   app.use('/api', (await import('../../routes/homepage.js')).homepage)
+  app.use('/api', (await import('../../routes/policies.js')).policies)
   app.use('/api', def(paymentCheckoutRoutes))
   app.use('/api', def(paymentCallbackRoutes))
   app.use('/api', def(paymentWebhookRoutes))

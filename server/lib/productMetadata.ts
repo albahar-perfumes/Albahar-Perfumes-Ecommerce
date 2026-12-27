@@ -1,5 +1,5 @@
 import { getDb } from '../db/index.js'
-import { getSettings } from './settings.js'
+import { shopSettings } from './settings.js'
 import { publicProducts, readProduct, readVariants, sanitizeProduct } from '../routes/products.js'
 import {
   attribute, brand, breadcrumbs, copy, fillShell, paragraphs, priceText, productList, productPath, readCategories, scriptJson, text, translate, type Lang,
@@ -37,7 +37,7 @@ export function productPage(shell: string, { slug, lang, site, path, variants: r
   const related = (db.prepare(`${publicProducts()} WHERE category_id = ? AND id != ? ORDER BY id DESC LIMIT 4`)
     .all(product.category_id, product.id) as Record<string, unknown>[]).map(sanitizeProduct)
   const categories = readCategories()
-  const json = scriptJson({ slug, product, variants, related, categories, settings: getSettings() })
+  const json = scriptJson({ slug, product, variants, related, categories, settings: shopSettings() })
 
   // The same size as the client selects for this address.
   const selected = (requested.length === 1 ? variants.find(v => String(v.id) === requested[0]) : undefined) ?? variants.find(v => v.stock > 0) ?? variants[0]

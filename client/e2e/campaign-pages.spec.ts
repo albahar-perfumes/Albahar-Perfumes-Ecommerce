@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { originalSections, type HomeSection, type PageEditor, type PageSearch } from '../../server/lib/homepage'
+import type { PolicyEditor, PolicyPage, PolicySlug } from '../../server/lib/policies'
 import type { Permission } from '../src/lib/types'
 
 const stamp = { id: 7, name_ar: 'ليلى', name_en: 'Laila', at: '2026-12-22T09:00:00Z' }
@@ -246,13 +247,761 @@ test('staff without the pages permission see no page tools', async ({ page, base
   await signIn(page, ['manage_reviews'])
   await pagesApi(page, baseURL, [home])
   const requests: string[] = []
-  page.on('request', request => { if (request.url().includes('/api/admin/pages')) requests.push(request.url()) })
+  page.on('request', request => { if (/\/api\/admin\/(pages|policies)/.test(request.url())) requests.push(request.url()) })
   await page.goto('/admin/reviews')
   await expect(page.getByRole('link', { name: 'Reviews' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Pages', exact: true })).toHaveCount(0)
-  for (const path of ['/admin/pages', '/admin/pages/oud-fest']) {
+  for (const path of ['/admin/pages', '/admin/pages/oud-fest', '/admin/policies/terms']) {
     await page.goto(path)
     await expect(page.getByRole('alert')).toContainText('Ask the owner for permission.')
   }
   expect(requests).toEqual([])
+})
+
+type Sent = { action: string; revision: number; content?: { ar: string; en: string } }
+const shopSettings = { deliveryFee: 3, cashOrderLimit: 100, returnDays: 14, phone: '+965 2200 1100', popularSearches: [], announcement: { enabled: false },
+  deliveryEstimate: { ar: 'خلال ٢٤ ساعة', en: 'Within 24 hours' } }
+const policy = (slug: PolicySlug, draft: PolicyEditor['draft'], published: PolicyEditor['published'] = null): PolicyEditor =>
+  ({ slug, revision: 0, draft, published, updated: null, publishedBy: null })
+
+async function policiesApi(page: Page, baseURL: string | undefined, policies: PolicyEditor[]) {
+  await pagesApi(page, baseURL, [home])
+  const sent: Sent[] = [], answers: { status?: number; data?: unknown; saved?: boolean; wait?: Promise<void> }[] = []
+  await page.route(url => url.pathname === '/api/settings', route => route.fulfill({ json: { ok: true, data: shopSettings } }))
+  await page.route(url => url.pathname.startsWith('/api/admin/policies'), async route => {
+    const [, slug, action] = /policies\/(\w+)\/(\w+)$/.exec(route.request().url()) ?? []
+    if (!slug) return route.fulfill({ json: { ok: true, data: policies } })
+    const body = route.request().postDataJSON() as Omit<Sent, 'action'>, index = policies.findIndex(p => p.slug === slug), answer = answers.shift()
+    sent.push({ action, ...body })
+    if (!answer?.status || answer.saved) policies[index] = { ...policies[index], revision: body.revision + 1, draft: action === 'draft' ? body.content! : null,
+      updated: action === 'draft' ? stamp : null, ...(action === 'publish' && { published: body.content, publishedBy: { ...stamp, at: new Date().toISOString() } }) }
+    await answer?.wait
+    await route.fulfill(answer?.status ? { status: answer.status, json: { ok: false, data: answer.data } } : { json: { ok: true, data: policies[index] } })
+  })
+  return { sent, answers }
+}
+
+test('staff fill in the missing details of a policy, then preview, save and publish it', async ({ page, baseURL }) => {
+  await signIn(page, ['manage_pages_and_content'])
+  const { sent } = await policiesApi(page, baseURL, [policy('terms', {
+    ar: '<h2>من نحن</h2><p>تدير هذا الموقع [اسم الشركة].</p>', en: '<h2>Who we are</h2><p>[<strong>company</strong> name] runs this site. Call {phone}.</p>',
+  })])
+  await page.goto('/admin/pages')
+  await page.getByRole('link', { name: 'Terms and conditions' }).click()
+  await expect(page.getByText('Customers see the current terms until you publish this page.')).toBeVisible()
+  await page.getByRole('link', { name: 'Edit text' }).click()
+  const english = page.getByRole('textbox', { name: 'Terms and conditions, English' }), arabic = page.getByRole('textbox', { name: 'Terms and conditions, العربية' })
+  const publish = page.getByRole('button', { name: 'Publish', exact: true }), next = page.getByRole('button', { name: 'Select text in brackets' })
+  await expect(english).toContainText('Call +965 2200 1100.')
+  await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  await next.click()
+  await expect(english).toBeFocused()
+  await page.keyboard.type('Al Bahar')
+  await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  await next.click()
+  await expect(arabic).toBeFocused()
+  await page.keyboard.type('البحر')
+  await expect(next).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Who we are' })).toBeVisible()
+  await expect(page.getByRole('paragraph').filter({ hasText: 'Al Bahar runs this site. Call +965 2200 1100.' })).toBeVisible()
+  expect(sent).toEqual([])
+  await page.getByRole('button', { name: 'Back to editor' }).click()
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  await publish.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Page published in both languages.')).toBeVisible()
+  expect(sent.map(({ action, revision }) => [action, revision])).toEqual([['draft', 0], ['publish', 1]])
+  expect(sent[1].content?.ar).toBe('<h2>من نحن</h2><p>تدير هذا الموقع البحر.</p>')
+  // Browsers differ on whether typing over bold text stays bold.
+  expect(sent[1].content?.en.replace(/<\/?strong>/g, '')).toBe('<h2>Who we are</h2><p>Al Bahar runs this site. Call {phone}.</p>')
+})
+
+async function openPolicyText(page: Page, baseURL: string | undefined, en: string) {
+  await signIn(page, ['manage_pages_and_content'])
+  const { sent } = await policiesApi(page, baseURL, [policy('shipping', { ar: '<p>نص</p>', en })])
+  await page.goto('/admin/policies/shipping')
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' }), dialog = page.getByRole('dialog')
+  const tool = (name: string) => page.getByRole('button', { name, exact: true })
+  const saved = async () => {
+    await tool('Save draft').click()
+    // The button is also disabled while the draft is on its way.
+    await expect(page.getByText('Draft saved.')).toBeVisible()
+    // Most browsers move the focus to a clicked button.
+    await sheet.focus()
+    return sent.at(-1)?.content?.en
+  }
+  await sheet.click()
+  return { sheet, dialog, tool, saved }
+}
+
+test('the policy toolbar produces only the formatting that the page allows', async ({ page, baseURL }) => {
+  const { dialog, tool, saved } = await openPolicyText(page, baseURL, '<p>Start</p>')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('One')
+  await tool('Bulleted list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Two')
+  expect(await saved()).toBe('<ul><li>One</li><li>Two</li></ul>')
+  await page.keyboard.press('ControlOrMeta+a')
+  await tool('Bulleted list').click()
+  expect(await saved()).toBe('<p>One</p><p>Two</p>')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Fees')
+  await tool('Heading').click()
+  await expect(tool('Heading')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await tool('Paragraph').click()
+  await page.keyboard.type('Order by ')
+  await tool('Bold').click()
+  await page.keyboard.type('noon')
+  await tool('Bold').click()
+  await page.keyboard.type(' & pay up to ')
+  await page.getByRole('button', { name: 'Insert from Store settings' }).click()
+  await dialog.getByRole('button', { name: /Cash order limit/ }).click()
+  await page.keyboard.type(' KD.')
+  expect(await saved()).toBe('<h2>Fees</h2><p>Order by <strong>noon</strong> &amp; pay up to {cashOrderLimit} KD.</p>')
+})
+
+test('policy links and pasted text keep only the formatting that the page allows', async ({ page, baseURL }) => {
+  const { sheet, dialog, tool, saved } = await openPolicyText(page, baseURL, '<h2>Fees</h2><p>Order by <strong>noon</strong> &amp; pay up to {cashOrderLimit} KD.</p>')
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.type(' ')
+  await tool('Insert link').click()
+  await dialog.getByLabel('Link text').fill('Ask us')
+  await dialog.getByLabel('Web address, email or phone number').fill('javascript:alert(1)')
+  await dialog.getByRole('button', { name: 'Insert link' }).click()
+  await expect(dialog.getByLabel('Web address, email or phone number')).toBeFocused()
+  await dialog.getByLabel('Web address, email or phone number').fill('/contact')
+  await dialog.getByRole('button', { name: 'Insert link' }).click()
+  await expect(dialog).toBeHidden()
+  const typed = '<h2>Fees</h2><p>Order by <strong>noon</strong> &amp; pay up to {cashOrderLimit} KD. <a href="/contact">Ask us</a></p>'
+  expect(await saved()).toBe(typed)
+  await tool('Undo').click()
+  await expect(sheet).not.toContainText('Ask us')
+  await expect(sheet.locator('p')).toContainText('noon & pay up to 100 KD.')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(sheet.getByRole('link', { name: 'Ask us' })).toBeVisible()
+  await expect(tool('Save draft')).toHaveAttribute('aria-disabled', 'true')
+
+  await sheet.evaluate(node => {
+    const html = `<style>p{}</style><h1 style="color:red">Areas</h1><p class="x" onclick="alert(1)"><span style="font-weight:700">All</span> of <i>Kuwait</i><script>alert(1)</script></p>
+      <ol><li>City &lt;b&gt;</li><li><a href="javascript:alert(1)">Farms</a></li></ol><img src="x" onerror="alert(1)"><table><tr><td>Fee</td><td>3</td></tr></table>`
+    node.focus()
+    getSelection()!.selectAllChildren(node)
+    getSelection()!.collapseToEnd()
+    // Browsers differ on whether a test may fill the clipboard, so give the event its data directly.
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    node.dispatchEvent(Object.assign(event, { clipboardData: { getData: (type: string) => type === 'text/html' ? html : '' } }))
+  })
+  expect(await saved()).toBe(`${typed}<h2>Areas</h2><p><strong>All</strong> of Kuwait</p><ul><li>City &lt;b&gt;</li><li>Farms</li></ul><p>Fee</p><p>3</p>`)
+})
+
+test('a policy edit survives a refused, lost or conflicting save', async ({ page, baseURL }) => {
+  await signIn(page, ['manage_pages_and_content'])
+  const policies = [policy('shipping', null, { ar: '<p>أ</p>', en: '<p>A</p>' })]
+  const { sent, answers } = await policiesApi(page, baseURL, policies)
+  await page.goto('/admin/policies/shipping')
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' }), save = page.getByRole('button', { name: 'Save draft' })
+  const publish = page.getByRole('button', { name: 'Publish', exact: true }), dialog = page.getByRole('dialog')
+  await sheet.fill('My text')
+  const linked = page.getByText('The linked page "Returns" is unpublished.')
+  answers.push({ status: 422, data: { reason: 'link', slug: 'returns' } })
+  await publish.click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(linked).toBeVisible()
+  await expect(publish).not.toHaveAttribute('aria-disabled')
+  // A late answer says nothing about the text that replaced it.
+  let release!: () => void
+  answers.push({ status: 422, data: { reason: 'link', slug: 'returns' }, wait: new Promise(resolve => { release = resolve }) })
+  await publish.click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Saving...')).toBeVisible()
+  await sheet.fill('My newer text')
+  release()
+  await expect(publish).not.toHaveAttribute('aria-disabled')
+  await expect(linked).toHaveCount(0)
+  await sheet.fill('My text')
+  await page.getByRole('link', { name: 'All pages' }).click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toHaveText('My text')
+  answers.push({ status: 502, saved: true })
+  await save.click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  await sheet.fill('More text')
+  policies[0] = { ...policies[0], revision: 9, draft: { ar: '<p>أ</p>', en: '<p>Theirs</p>' } }
+  answers.push({ status: 409 })
+  await save.click()
+  await expect(page.getByText('Another editor saved changes.')).toBeVisible()
+  await expect(sheet).toHaveText('More text')
+  await expect(save).toHaveAttribute('aria-disabled', 'true')
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await dialog.getByRole('button', { name: 'Reload' }).click()
+  await expect(sheet).toHaveText('Theirs')
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await dialog.getByRole('button', { name: 'Discard' }).click()
+  await expect(sheet).toHaveText('A')
+  expect(sent.at(-1)).toEqual({ action: 'discard', revision: 9 })
+})
+
+test('a policy edit survives an ended sign-in, but never replaces a newer version', async ({ page, baseURL }) => {
+  test.slow()
+  const errors: string[] = []
+  // WebKit also reports requests that a navigation cancels.
+  page.on('pageerror', error => { if (!error.message.includes('access control checks')) errors.push(error.message) })
+  await signIn(page, ['manage_pages_and_content'])
+  const policies = [policy('shipping', { ar: '<p>أ</p>', en: '<p>Draft</p>' }, { ar: '<p>أ</p>', en: '<p>Public</p>' }), policy('returns', { ar: '<p>أ</p>', en: '<p>Safe</p>' })]
+  const { answers } = await policiesApi(page, baseURL, policies)
+  // Signing out opens the shop in a new document, which is slow to load without a build.
+  const signedOut = () => expect(page.getByRole('heading', { name: 'Login' })).toBeVisible({ timeout: 20000 })
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' }), save = page.getByRole('button', { name: 'Save draft' }), dialog = page.getByRole('dialog')
+  const type = async (text: string) => { await sheet.focus(); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.type(text) }
+
+  await page.goto('/admin/policies/shipping')
+  await type(' to recover')
+  answers.push({ status: 401 })
+  await save.click()
+  await signedOut()
+  // Someone else who signs in on this tab sees only what is on the server.
+  await page.addInitScript(() => { if (sessionStorage.getItem('someone-else')) localStorage.setItem('user', localStorage.getItem('user')!.replace('"id":7', '"id":8')) })
+  await page.evaluate(() => { sessionStorage.setItem('someone-else', 'yes') })
+  await page.goto('/admin/policies/shipping')
+  await expect(sheet).toHaveText('Draft')
+  // The kept text goes through the same tag check as the server's.
+  await page.evaluate(() => {
+    sessionStorage.setItem('policy-text:7:returns', JSON.stringify({ revision: 0, content: { ar: '<p>A</p>', en: '<p>Unsafe<img src="x"></p>' } }))
+    sessionStorage.removeItem('someone-else')
+  })
+  await page.goto('/admin/policies/returns')
+  await expect(page.getByRole('textbox', { name: 'Returns, English' })).toHaveText('Safe')
+  await page.goto('/admin/policies/shipping')
+  await expect(sheet).toHaveText('Draft to recover')
+  // Leaving through the browser's own question is a decision too.
+  await type(' and leave')
+  await page.goto('/admin/pages')
+  await page.goto('/admin/policies/shipping')
+  await expect(sheet).toHaveText('Draft')
+
+  // Someone else saves during the first interruption. The second one must not hide the conflict.
+  await type(' twice')
+  answers.push({ status: 401 })
+  await save.click()
+  await signedOut()
+  policies[0] = { ...policies[0], revision: 5, draft: { ar: '<p>أ</p>', en: '<p>Theirs</p>' } }
+  for (const again of [true, false]) {
+    await page.goto('/admin/policies/shipping')
+    await expect(sheet).toHaveText('Draft twice')
+    await expect(page.getByText('Another editor saved changes.')).toBeVisible()
+    await expect(save).toHaveAttribute('aria-disabled', 'true')
+    if (!again) break
+    await page.route(url => url.pathname === '/api/settings', route => route.fulfill({ status: 401, json: { ok: false } }), { times: 1 })
+    await page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+    await signedOut()
+  }
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await dialog.getByRole('button', { name: 'Reload' }).click()
+  await expect(sheet).toHaveText('Theirs')
+  expect(errors).toEqual([])
+})
+
+test('a policy edit survives a slow save and a slow discard', async ({ page, baseURL }) => {
+  test.slow()
+  await signIn(page, ['manage_pages_and_content'])
+  const { sent, answers } = await policiesApi(page, baseURL, [policy('shipping', { ar: '<p>أ</p>', en: '<p>Draft</p>' }, { ar: '<p>أ</p>', en: '<p>Public</p>' })])
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' }), save = page.getByRole('button', { name: 'Save draft' }), dialog = page.getByRole('dialog')
+  const hold = (answer: object = {}) => {
+    let release!: () => void
+    answers.push({ ...answer, wait: new Promise(resolve => { release = resolve }) })
+    return release
+  }
+  const type = async (text: string) => { await sheet.focus(); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.type(text) }
+
+  await page.goto('/admin/policies/shipping')
+  await type(' to save')
+  let release = hold()
+  await save.click()
+  await expect(page.getByText('Saving...')).toBeVisible()
+  await type(' again')
+  release()
+  await expect(page.getByText('Saving...')).toBeHidden()
+  await expect(save).not.toHaveAttribute('aria-disabled')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  await page.keyboard.type(' later')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(sheet).toHaveText(sent.at(-1)!.content!.en.replace(/<[^>]*>/g, ''))
+
+  // The page looks unchanged here, but the save on its way holds the text that staff took back.
+  await type(' extra')
+  release = hold()
+  await save.click()
+  await expect(page.getByText('Saving...')).toBeVisible()
+  await sheet.focus()
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.getByRole('link', { name: 'All pages' }).click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  release()
+  await expect(save).not.toHaveAttribute('aria-disabled')
+  await save.click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+
+  for (const lost of [false, true]) {
+    release = hold(lost ? { status: 502, saved: true } : {})
+    await page.getByRole('button', { name: 'Discard' }).click()
+    await dialog.getByRole('button', { name: 'Discard' }).click()
+    await expect(page.getByText('Saving...')).toBeVisible()
+    await type(' and more')
+    release()
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+    await expect(save).not.toHaveAttribute('aria-disabled')
+    await expect(sheet).toContainText('and more')
+    await save.click()
+    await expect(page.getByText('Draft saved.')).toBeVisible()
+  }
+})
+
+test('staff can see the line they edit, and preview the language they edit', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, ['manage_pages_and_content'])
+  const long = `<h2>First</h2>${'<p>Sample text</p>'.repeat(60)}`
+  await policiesApi(page, baseURL, [policy('shipping', { ar: long, en: long })])
+  await page.goto('/admin/policies/shipping')
+  await page.getByRole('button', { name: 'العربية', exact: true }).click()
+  const sheet = page.getByRole('textbox', { name: 'Shipping, العربية' })
+  await sheet.focus()
+  for (const [key, line] of [['End', sheet.locator('p').last()], ['Home', sheet.locator('h2')]] as const) {
+    await page.keyboard.press(`ControlOrMeta+${key}`)
+    await page.keyboard.type('س')
+    for (const online of [true, false, true]) {
+      await page.evaluate(online => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online })
+        window.dispatchEvent(new Event(online ? 'online' : 'offline'))
+      }, online)
+      await expect(page.getByText('Offline.')).toHaveCount(online ? 0 : 1)
+      await expect.poll(() => line.evaluate(node => {
+        const { top, bottom } = node.getBoundingClientRect()
+        return top >= document.querySelector('.pe-tools')!.getBoundingClientRect().bottom && bottom <= document.querySelector('.he-publish')!.getBoundingClientRect().top
+      })).toBe(true)
+    }
+  }
+  await page.getByRole('button', { name: 'Preview', exact: true }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Back to editor' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'الشحن والتوصيل' })).toBeVisible()
+})
+
+// The server refuses a change to an older version with 409. A lost answer says nothing about what happened.
+for (const status of [409, 502]) test(`a policy change that the server answers with ${status} never hides a colleague's work`, async ({ page, baseURL }) => {
+  await signIn(page, ['manage_pages_and_content'])
+  const text = (en: string) => ({ ar: '<p>أ</p>', en: `<p>${en}</p>` })
+  const policies = [policy('shipping', text('Draft'), text('Public'))]
+  const { sent, answers } = await policiesApi(page, baseURL, policies)
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' }), dialog = page.getByRole('dialog')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const conflict = page.getByText('Another editor saved changes.')
+
+  // The colleague saves a draft while the published text already matches this one.
+  await page.goto('/admin/policies/shipping')
+  await sheet.fill('Public')
+  policies[0] = { ...policies[0], revision: 1, draft: text('Theirs') }
+  answers.push({ status })
+  await button('Publish').click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(conflict).toBeVisible()
+  await expect(button('Publish')).toHaveAttribute('aria-disabled', 'true')
+  await button('Reload').click()
+  await dialog.getByRole('button', { name: 'Reload' }).click()
+  await expect(sheet).toHaveText('Theirs')
+
+  // The colleague publishes, which also removes the draft, while this editor discards it.
+  let release!: () => void
+  answers.push({ status, wait: new Promise(resolve => { release = resolve }) })
+  await button('Discard').click()
+  await dialog.getByRole('button', { name: 'Discard' }).click()
+  await expect(page.getByText('Saving...')).toBeVisible()
+  policies[0] = policy('shipping', null, text('Their page'))
+  policies[0].revision = 2
+  await sheet.fill('Typed meanwhile')
+  release()
+  await expect(conflict).toBeVisible()
+  await expect(sheet).toHaveText('Typed meanwhile')
+  for (const name of ['Publish', 'Save draft']) await expect(button(name)).toHaveAttribute('aria-disabled', 'true')
+  expect(sent.map(({ action, revision }) => [action, revision])).toEqual([['publish', 0], ['discard', 1]])
+})
+
+const policyList = (url: URL) => url.pathname === '/api/admin/policies'
+async function changePolicy(page: Page, name: string) {
+  await page.getByRole('button', { name, exact: true }).click()
+  if (name !== 'Save draft') await page.getByRole('dialog').getByRole('button', { name, exact: true }).click()
+}
+
+for (const [name, done] of [['Save draft', 'Draft saved.'], ['Publish', 'Page published in both languages.'], ['Discard', 'Draft discarded.']]) {
+  test(`staff can try again after they lose the answer to their own policy change: ${name}`, async ({ page, baseURL }) => {
+    await signIn(page, ['manage_pages_and_content'])
+    const text = (en: string) => ({ ar: '<p>أ</p>', en: `<p>${en}</p>` })
+    const { answers } = await policiesApi(page, baseURL, [policy('shipping', text('Draft'), text('Public'))])
+    await page.goto('/admin/policies/shipping')
+    await page.getByRole('textbox', { name: 'Shipping, English' }).fill('Mine')
+    await page.route(policyList, route => route.fulfill({ status: 503, json: { ok: false } }))
+    answers.push({ status: 502, saved: true }, { status: 409 })
+    await changePolicy(page, name)
+    await expect(page.getByText('Could not confirm the change.')).toBeVisible()
+    await page.unroute(policyList)
+    await changePolicy(page, name)
+    await expect(page.getByText(done)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Reload' })).toHaveCount(0)
+  })
+}
+
+// The texts match what this editor sent, so only the server's record of who wrote them tells the two apart.
+const colleague = { id: 8, name_ar: 'نورة', name_en: 'Noura', at: '2026-12-23T09:00:00Z' }
+const words = (en: string) => ({ ar: '<p>أ</p>', en: `<p>${en}</p>` })
+const sameTexts: [title: string, button: string, typed: string, theirs: Partial<PolicyEditor>][] = [
+  ['saves the same draft', 'Save draft', 'Same', { draft: words('Same'), updated: colleague }],
+  ['publishes the same text', 'Publish', 'Same', { draft: null, published: words('Same'), publishedBy: colleague }],
+  ['discards the draft, which leaves the same text public', 'Publish', 'Public', { draft: null }],
+  ['publishes the public text again', 'Discard', 'Mine', { draft: null, publishedBy: colleague }],
+]
+for (const [title, button, typed, theirs] of sameTexts) test(`a lost answer never passes off a colleague's change as this editor's: a colleague ${title}`, async ({ page, baseURL }) => {
+  await signIn(page, ['manage_pages_and_content'])
+  const start = { ...policy('shipping', words('Draft'), words('Public')), updated: stamp, publishedBy: stamp }, policies = [start]
+  const { sent, answers } = await policiesApi(page, baseURL, policies)
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' })
+  const refused = async () => {
+    await expect(page.getByText('Another editor saved changes.')).toBeVisible()
+    await expect(sheet).toHaveText(typed)
+    for (const name of ['Save draft', 'Publish']) await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-disabled', 'true')
+  }
+
+  // The first request never arrives, and the editor cannot check. The retry is refused.
+  await page.goto('/admin/policies/shipping')
+  await sheet.fill(typed)
+  await page.route(policyList, route => route.fulfill({ status: 503, json: { ok: false } }))
+  answers.push({ status: 502 }, { status: 409 })
+  await changePolicy(page, button)
+  await expect(page.getByText('Could not confirm the change.')).toBeVisible()
+  await page.unroute(policyList)
+  policies[0] = { ...start, ...theirs, revision: 1 }
+  await changePolicy(page, button)
+  await refused()
+
+  // The colleague is first, and the refusal itself is lost.
+  policies[0] = { ...start, revision: 5 }
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reload' }).click()
+  await expect(sheet).toHaveText('Draft')
+  await sheet.fill(typed)
+  policies[0] = { ...start, ...theirs, revision: 6 }
+  answers.push({ status: 502 })
+  await changePolicy(page, button)
+  await refused()
+  expect(sent.map(({ revision }) => revision)).toEqual([0, 0, 5])
+})
+
+test('staff cannot save an unfinished policy setting, and an older one does not block other changes', async ({ page, baseURL }) => {
+  await signIn(page, ['edit_store_settings'])
+  await pagesApi(page, baseURL, [])
+  const saved: object[] = [], both = (text: string) => ({ ar: text, en: text })
+  const data = { ...shopSettings, shipping: both(''), returns: both(''), deliveryEstimate: { ar: '\u200f', en: 'Within [number] days' } }
+  await page.route(url => url.pathname === '/api/settings', route => route.fulfill({ json: { ok: true, data } }))
+  await page.route(url => url.pathname === '/api/admin/settings', route => {
+    saved.push(route.request().postDataJSON() as object)
+    return route.fulfill({ json: { ok: true, data } })
+  })
+  await page.goto('/admin/settings')
+  const save = page.getByRole('button', { name: 'Save section' }), shipping = page.getByRole('textbox', { name: 'Shipping (EN)' })
+  await expect(page.getByRole('textbox', { name: 'English', exact: true })).toHaveValue('Within [number] days')
+  await page.getByRole('spinbutton', { name: 'Return window' }).fill('30')
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  await shipping.fill('Within [number] days')
+  await save.click()
+  await expect(shipping).toBeFocused()
+  expect(await shipping.evaluate((field: HTMLTextAreaElement) => field.validationMessage)).toContain('[square brackets]')
+  await shipping.fill('Within 2 days')
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  const arabic = page.getByRole('textbox', { name: 'Arabic', exact: true })
+  for (const unseen of ['\u200f\u200f', '\u034f', '\ufe0f', '\u2800', '\u0085']) {
+    await arabic.fill(unseen)
+    expect(await arabic.evaluate((field: HTMLInputElement) => field.validity.patternMismatch), JSON.stringify(unseen)).toBe(true)
+  }
+  await save.click()
+  await expect(arabic).toBeFocused()
+  expect(saved).toEqual([{ returnDays: 30 }, { shipping: { en: 'Within 2 days' } }])
+  await arabic.fill('غَدًا')
+  await save.click()
+  await expect.poll(() => saved.at(-1)).toEqual({ deliveryEstimate: { ar: 'غَدًا' } })
+})
+
+/** Someone signs in on another tab of the same browser. */
+async function signInElsewhere(context: BrowserContext, changes: object) {
+  const other = await context.newPage()
+  await other.route('**/api/**', route => route.abort())
+  await other.goto('/contact')
+  await other.evaluate(changes => {
+    const user = JSON.parse(localStorage.getItem('user')!) as object
+    localStorage.setItem('user', JSON.stringify({ ...user, ...changes }))
+    localStorage.setItem('token', JSON.stringify('signed-in-again'))
+  }, changes)
+}
+/** The owner removes the Store settings permission, and the same person signs in again in another tab. */
+const losePermission = (context: BrowserContext) => signInElsewhere(context, { permissions: ['manage_pages_and_content'] })
+const unfinishedSettings = { ...shopSettings, shipping: { ar: '', en: '' }, returns: { ar: '', en: '' }, deliveryEstimate: { ar: 'غداً', en: 'Within [number] days' } }
+
+test('staff who lose the settings permission stop seeing unfinished settings in an open policy, and keep their text', async ({ page, context, baseURL }) => {
+  await signIn(page, ['manage_pages_and_content', 'edit_store_settings'])
+  const { sent } = await policiesApi(page, baseURL, [policy('shipping', { ar: '<p>أ</p>', en: '<p>ETA {deliveryEstimate}</p>' })])
+  const settings = (url: URL) => url.pathname === '/api/settings'
+  await page.route(settings, route => route.fulfill({ json: { ok: true, data: unfinishedSettings } }))
+  await page.goto('/admin/policies/shipping')
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' })
+  await expect(sheet).toContainText('Within [number] days')
+  await sheet.focus()
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.type('Not saved yet. ')
+  await page.route(settings, route => route.abort())
+  await losePermission(context)
+  await expect(sheet).not.toContainText('[number]')
+  await expect(sheet).toContainText('Not saved yet. ETA')
+  await page.getByRole('button', { name: 'Preview' }).click()
+  await expect(page.locator('.pe-preview')).toContainText('Not saved yet. ETA')
+  await expect(page.locator('.pe-preview')).not.toContainText('[number]')
+  await page.getByRole('button', { name: 'Back to editor' }).click()
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  expect(sent[0].content?.en).toBe('<p>Not saved yet. ETA {deliveryEstimate}</p>')
+})
+
+const isSettings = (url: URL) => url.pathname === '/api/settings'
+const terms = { ar: '<p>أ</p>', en: '<p>ETA {deliveryEstimate}. Returns {returnDays} days.</p>' }
+/** Serves older settings to the first sign-in. After that, every request waits until the test answers it with the newer ones or fails it. */
+async function changingSettings(page: Page) {
+  const older = { ...shopSettings, deliveryEstimate: { ar: 'غداً', en: 'Tomorrow' } }
+  const newer = { ...shopSettings, returnDays: 3, deliveryEstimate: { ar: 'الأسبوع القادم', en: 'Next week' } }
+  let next: Promise<boolean> | undefined
+  await page.route(isSettings, async route => {
+    if (next && !await next) return route.abort()
+    return route.fulfill({ json: { ok: true, data: next ? newer : older } })
+  })
+  return () => {
+    let answer!: (ok: boolean) => void
+    next = new Promise(resolve => { answer = resolve })
+    return answer
+  }
+}
+
+for (const [who, changes] of [['another person signs in', { id: 8 }], ['the same person signs in with fewer permissions', { permissions: ['manage_pages_and_content'] }]] as const) {
+  test(`a policy waits for the current store settings after ${who}`, async ({ page, context, baseURL }) => {
+    test.slow()
+    await signIn(page, ['manage_pages_and_content', 'edit_store_settings'])
+    await policiesApi(page, baseURL, [policy('shipping', terms), policy('returns', terms)])
+    const hold = await changingSettings(page), sheet = page.locator('.pe-sheet[lang=en]'), retry = page.getByRole('button', { name: 'Retry' })
+    const open = async (name: string) => {
+      await page.getByRole('link', { name }).click()
+      await page.getByRole('link', { name: 'Edit text' }).click()
+    }
+    const loaded = page.waitForResponse(response => isSettings(new URL(response.url())), { timeout: 30000 })
+    await page.goto('/admin/pages')
+    await (await loaded).finished()
+    await expect(page.getByRole('link', { name: 'Shipping' })).toBeVisible()
+
+    let answer = hold()
+    const asked = page.waitForRequest(request => isSettings(new URL(request.url())))
+    await signInElsewhere(context, changes)
+    await asked
+    await open('Shipping')
+    await expect(page.getByRole('status', { name: 'Loading...' })).toBeVisible()
+    await expect(sheet).toHaveCount(0)
+    answer(false)
+    await expect(retry).toBeVisible()
+    await expect(sheet).toHaveCount(0)
+
+    // A slow answer opens the editor when it arrives.
+    answer = hold()
+    const listed = page.waitForResponse(response => policyList(new URL(response.url())))
+    await retry.click()
+    await (await listed).finished()
+    await page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 200) }))
+    await expect(sheet).toHaveCount(0)
+    answer(true)
+    await expect(sheet).toHaveText('ETA Next week. Returns 3 days.')
+  })
+}
+
+for (const [way, unsaved] of [['reload it', 'Mine'], ['go back to another policy', undefined]] as const) {
+  test(`an open policy keeps its text after staff lose the settings permission, but waits for the current settings when they ${way}`, async ({ page, context, baseURL }) => {
+    test.slow()
+    await signIn(page, ['manage_pages_and_content', 'edit_store_settings'])
+    const { answers } = await policiesApi(page, baseURL, [policy('shipping', terms), policy('returns', terms)])
+    const hold = await changingSettings(page), sheet = page.locator('.pe-sheet[lang=en]'), retry = page.getByRole('button', { name: 'Retry' })
+    await page.goto('/admin/policies/shipping')
+    await expect(sheet).toHaveText('ETA Tomorrow. Returns 14 days.')
+    if (!unsaved) {
+      await page.getByRole('link', { name: 'All pages' }).click()
+      await page.getByRole('link', { name: 'Returns' }).click()
+      await page.getByRole('link', { name: 'Edit text' }).click()
+      await expect(page.getByRole('textbox', { name: 'Returns, English' })).toHaveText('ETA Tomorrow. Returns 14 days.')
+    }
+    hold()(false)
+    const failed = page.waitForEvent('requestfailed', request => isSettings(new URL(request.url())))
+    await losePermission(context)
+    await failed
+    await expect(sheet).toHaveText('ETA Tomorrow. Returns 14 days.')
+
+    if (unsaved) {
+      await sheet.fill(unsaved)
+      answers.push({ status: 409 })
+      await page.getByRole('button', { name: 'Save draft' }).click()
+      await expect(page.getByText('Another editor saved changes.')).toBeVisible()
+      await expect(sheet).toHaveText(unsaved)
+      await page.getByRole('button', { name: 'Reload' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Reload' }).click()
+    } else {
+      // The browser's history list can jump from one policy to another, so the screen itself never closes.
+      await page.evaluate(() => { history.go(-3) })
+      await expect(page).toHaveURL(/policies\/shipping$/)
+    }
+    await expect(retry).toBeVisible()
+    await expect(sheet).toHaveCount(0)
+    if (!unsaved) {
+      // The policy that was open when the permission was lost has closed too.
+      await page.evaluate(() => { history.go(3) })
+      await expect(page).toHaveURL(/policies\/returns$/)
+      await expect(retry).toBeVisible()
+      await expect(sheet).toHaveCount(0)
+    }
+    const answer = hold()
+    await retry.click()
+    answer(true)
+    await expect(sheet).toHaveText('ETA Next week. Returns 3 days.')
+  })
+}
+
+test('a late settings save never brings unfinished settings back after staff lose the permission', async ({ page, context, baseURL }) => {
+  test.slow()
+  await signIn(page, ['manage_pages_and_content', 'edit_store_settings'])
+  await policiesApi(page, baseURL, [policy('shipping', { ar: '<p>أ</p>', en: '<p>ETA {deliveryEstimate}</p>' })])
+  let answer: object = unfinishedSettings, release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route(url => url.pathname === '/api/settings', route => route.fulfill({ json: { ok: true, data: answer } }))
+  await page.route(url => url.pathname === '/api/admin/settings', async route => { await held; await route.fulfill({ json: { ok: true, data: unfinishedSettings } }) })
+  await page.goto('/admin/settings')
+  await page.getByRole('spinbutton', { name: 'Return window' }).fill('30')
+  const saving = page.waitForRequest(request => new URL(request.url()).pathname === '/api/admin/settings')
+  await page.getByRole('button', { name: 'Save section' }).click()
+  await saving
+  answer = { ...unfinishedSettings, deliveryEstimate: { ar: 'غداً', en: '' } }
+  await losePermission(context)
+  await expect(page.getByRole('alert')).toContainText('Ask the owner for permission.')
+  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings')
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+  await refreshed
+  await page.getByRole('link', { name: 'Pages', exact: true }).click()
+  await page.getByRole('link', { name: 'Shipping' }).click()
+  await page.getByRole('link', { name: 'Edit text' }).click()
+  const sheet = page.getByRole('textbox', { name: 'Shipping, English' })
+  await expect(sheet).toHaveText('ETA')
+  await sheet.focus()
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.type('Not saved yet. ')
+  const answered = page.waitForResponse(response => new URL(response.url()).pathname === '/api/admin/settings')
+  release()
+  await (await answered).finished()
+  await page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 100) }))
+  await expect(sheet).toHaveText('Not saved yet. ETA')
+})
+
+test('store settings loaded for one staff account never appear for the next one', async ({ page, context, baseURL }) => {
+  await signIn(page, ['edit_store_settings'])
+  await pagesApi(page, baseURL, [])
+  const data = { ...shopSettings, shipping: { ar: '', en: '' }, returns: { ar: '', en: '' }, deliveryEstimate: { ar: 'غداً', en: 'Within [number] days' } }
+  await page.route(url => url.pathname === '/api/settings', route => route.fulfill({ json: { ok: true, data } }))
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route(url => url.pathname === '/api/admin/settings', async route => { await held; await route.fulfill({ json: { ok: true, data } }) })
+  await page.goto('/admin/settings')
+  const estimate = page.getByRole('textbox', { name: 'English', exact: true }), retry = page.getByRole('button', { name: 'Retry' })
+  await expect(estimate).toHaveValue('Within [number] days')
+  await page.getByRole('spinbutton', { name: 'Return window' }).fill('30')
+  const saving = page.waitForRequest(request => new URL(request.url()).pathname === '/api/admin/settings')
+  await page.getByRole('button', { name: 'Save section' }).click()
+  await saving
+  await page.route(url => url.pathname === '/api/settings', route => route.abort())
+  const other = await context.newPage()
+  await other.route('**/api/**', route => route.abort())
+  await other.goto('/contact')
+  await other.evaluate(() => {
+    const user = JSON.parse(localStorage.getItem('user')!) as { id: number }
+    localStorage.setItem('user', JSON.stringify({ ...user, id: user.id + 1 }))
+    localStorage.setItem('token', JSON.stringify('another-account'))
+  })
+  await expect(retry).toBeVisible()
+  const answered = page.waitForResponse(response => new URL(response.url()).pathname === '/api/admin/settings')
+  release()
+  await (await answered).finished()
+  await page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 100) }))
+  await expect(estimate).toHaveCount(0)
+  await expect(retry).toBeVisible()
+})
+
+test('shoppers read published policies, and older links still reach the privacy text', async ({ page, baseURL }) => {
+  test.slow()
+  const published: Partial<Record<PolicySlug, string>> = { returns: '<h2>Refunds</h2><p>See <a href="/terms">our terms</a>.</p>' }
+  await signIn(page, [])
+  await pagesApi(page, baseURL, [])
+  await page.route(url => url.pathname.startsWith('/api/policies/'), route => {
+    const slug = route.request().url().split('/').at(-1) as PolicySlug, html = published[slug]
+    const data: PolicyPage = { slug, live: Object.keys(published) as PolicySlug[], publishedAt: null, html: html ? { ar: html, en: html } : null }
+    return route.fulfill({ json: { ok: true, data } })
+  })
+  await page.route('**/returns', async route => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replace('<title>', '<title data-served lang="en">').replace('<meta name="description"', '<meta data-served name="description"') })
+  })
+  await page.goto('/returns')
+  const policies = page.getByRole('navigation', { name: 'Store policies' })
+  await expect(policies.getByRole('link')).toHaveText(['Returns', 'Privacy policy', 'Terms and conditions'])
+  await expect(page).toHaveTitle('Returns — AlBahar Perfumes')
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'See our terms.')
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/returns$/)
+  await expect(page.locator('link[rel=alternate][hreflang]')).toHaveCount(3)
+  await page.getByRole('link', { name: 'Refunds' }).press('Enter')
+  await expect(page.getByRole('heading', { name: 'Refunds' })).toBeFocused()
+  await page.evaluate(() => { document.body.dataset.kept = 'yes' })
+  await page.getByRole('link', { name: 'our terms' }).click()
+  await expect(page.getByRole('heading', { name: 'Terms & Conditions' })).toBeVisible()
+  await expect(page.locator('body')).toHaveAttribute('data-kept', 'yes')
+  // Other spellings open the page at its one address.
+  await page.evaluate(() => { history.pushState(null, '', '/ReTurns/'); dispatchEvent(new PopStateEvent('popstate')) })
+  await expect(page).toHaveURL(/\/returns$/)
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/returns$/)
+  await page.getByRole('link', { name: 'our terms' }).click()
+  await expect(page.getByRole('heading', { name: 'Terms & Conditions' })).toBeVisible()
+  // Never show an older text as the current policy.
+  await page.route('**/api/policies/returns', route => route.fulfill({ status: 404, json: { ok: false } }))
+  await page.goBack()
+  await expect(page.getByRole('alert')).toContainText('Failed to load data')
+  await expect(page.locator('meta[name=description]')).toHaveCount(1)
+  await expect(page.getByText('our terms')).toHaveCount(0)
+  await page.unroute('**/api/policies/returns')
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('link', { name: 'our terms' })).toBeVisible()
+  await page.goto('/shipping')
+  await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+
+  await page.goto('/terms#privacy')
+  await expect(page.locator('#privacy')).toBeInViewport()
+  published.terms = '<p>New terms</p>'
+  await page.reload()
+  await expect(page).toHaveURL(/\/privacy$/)
+  await expect(page.getByText('Microsoft Clarity records')).toBeVisible()
+  published.privacy = '<p>New privacy text</p>'
+  await page.goto('/terms#privacy')
+  await expect(page.getByText('New privacy text')).toBeVisible()
+  await expect(page.getByText('Microsoft Clarity records')).toHaveCount(0)
 })

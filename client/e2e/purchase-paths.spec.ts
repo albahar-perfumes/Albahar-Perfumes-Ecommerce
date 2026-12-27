@@ -544,6 +544,16 @@ test('checkout shows the localized delivery promise before payment and waits for
   expect(box.y + box.height).toBeLessThanOrEqual((await page.getByRole('group', { name: 'طريقة الدفع' }).boundingBox())!.y)
 })
 
+test('shoppers can pay while staff still have to finish the delivery estimate', async ({ page }) => {
+  await savedAddress(page)
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    deliveryEstimate: { en: '', ar: '' }, cashOrderLimit: 100, deliveryFee: 3,
+  } } }))
+  await page.goto('/checkout')
+  await expect(page.getByRole('button', { name: /^Pay / })).toBeEnabled()
+  await expect(page.getByRole('region', { name: 'Delivery estimate' })).toHaveCount(0)
+})
+
 test('editing a discount code that brought the order to the cash limit requires switching back to online payment', async ({ page }) => {
   await savedAddress(page)
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {

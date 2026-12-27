@@ -6,6 +6,7 @@ import { PERMISSIONS } from '../lib/permissions.js'
 import { seedSettings } from '../lib/settings.js'
 import { priceView } from '../lib/pricing.js'
 import { wishlistSchema } from './wishlist.js'
+import { firstPolicies } from './first-policies.js'
 import { ensurePerfumeOilsCatalogue, restoreMuskOilsFromPerfumeOils, simplifyIncenseCatalogue } from './variant-policy.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -719,6 +720,13 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         attempt TEXT PRIMARY KEY, request_key TEXT NOT NULL,
         order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE
       )`)
+    },
+  },
+  {
+    name: '2026-12-25-policy-pages',
+    run(db) {
+      const add = db.prepare("INSERT INTO pages (slug, kind, draft, published) VALUES (?, 'policy', ?, ?)")
+      for (const { key, draft, published } of firstPolicies) add.run(key, draft, published)
     },
   },
 ]

@@ -36,6 +36,7 @@ describe('seoRedirects middleware', () => {
     ['/product-category/incense/', undefined, 301, '/products'],
     ['/Admin/orders/?page=2', undefined, 301, '/admin/orders?page=2'],
     ['/administer', undefined, 200, undefined],
+    ['/Shipping/?lang=en', undefined, 301, '/shipping?lang=en'],
     ['/Products/Test-Oud', undefined, 301, '/products/Test-Oud'],
     ['/prod%75cts/test%2Doud?lang=en', undefined, 301, '/products/test-oud?lang=en'],
     ['/c%61rt', undefined, 301, '/cart'],

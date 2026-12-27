@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { getSettings, saveSettings, settingsPatch } from '../lib/settings.js'
+import { getSettings, saveSettings, settingsPatch, shopSettings } from '../lib/settings.js'
 import { requirePermission } from '../middleware/auth.js'
 
 export const adminSettings = Router()
@@ -11,6 +11,8 @@ adminSettings.patch('/settings', requirePermission('edit_store_settings'), (req,
 })
 
 export const settings = Router()
-settings.get('/settings', (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ ok: true, data: getSettings() })
+settings.get('/settings', (req, res) => {
+  // Staff must see an unfinished text to complete it.
+  const data = req.user?.permissions.includes('edit_store_settings') ? getSettings() : shopSettings()
+  res.set('Cache-Control', 'no-store').json({ ok: true, data })
 })

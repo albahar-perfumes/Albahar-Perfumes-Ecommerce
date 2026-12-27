@@ -19,7 +19,7 @@ const SKIP_PREFIXES = ['/api/', '/assets/', '/imgs/', '/instagram/', '/sitemap']
 function legacyPathRedirect(normalized: string): string | null {
   if (normalized.startsWith('/product/')) return `/products/${normalized.slice('/product/'.length)}`
   if (normalized.startsWith('/product-category/')) return '/products'
-  const section = normalized.match(/^\/(?:admin|products|blog|services|contact|terms)(?=\/|$)/i)?.[0] ?? ''
+  const section = normalized.match(/^\/(?:admin|products|blog|services|contact|terms|privacy|returns|shipping)(?=\/|$)/i)?.[0] ?? ''
   return section === section.toLowerCase() ? null : section.toLowerCase() + normalized.slice(section.length)
 }
 
