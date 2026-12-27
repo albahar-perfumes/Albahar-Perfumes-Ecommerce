@@ -4071,6 +4071,11 @@ msgstr "متوقف مؤقتاً"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
+msgid "Varies by product"
+msgstr "يختلف حسب المنتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
 msgid "Migrated sale"
 msgstr "التخفيض المُرحّل"
 
@@ -4365,6 +4370,66 @@ msgstr "الصلاحيات"
 #: src/pages/admin/AdminStaff.tsx
 msgid "Select View orders to use packing, cancellation, payment and settlement controls."
 msgstr "اختر «عرض الطلبات» لاستخدام أدوات التجهيز والإلغاء والدفع والتسوية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Change my password"
+msgstr "تغيير كلمة مروري"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Current password"
+msgstr "كلمة المرور الحالية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Confirm new password"
+msgstr "تأكيد كلمة المرور الجديدة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Change password"
+msgstr "تغيير كلمة المرور"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Password changed. You are now signed out on all other devices."
+msgstr "تغيّرت كلمة المرور وانتهت جلساتك على جميع الأجهزة الأخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you."
+msgstr "عند تغيير كلمة المرور، تنتهي جلساتك على جميع الأجهزة الأخرى وتبقى جلستك هنا مفتوحة. احفظ كلمة المرور الجديدة في مكان آمن. لا يمكنك إعادة تعيينها عبر البريد الإلكتروني، ولا يمكن للموظفين إعادة تعيينها لك."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Choose a password different from your current one."
+msgstr "اختر كلمة مرور مختلفة عن الحالية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Shorten your password. The limit is 72 English letters or 36 Arabic letters."
+msgstr "اختر كلمة مرور أقصر. الحد الأقصى 36 حرفًا عربيًا أو 72 حرفًا إنجليزيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Your current password is incorrect."
+msgstr "كلمة المرور الحالية غير صحيحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Too many attempts. Try again in 15 minutes."
+msgstr "بلغت الحد الأقصى للمحاولات. حاول مرة أخرى بعد 15 دقيقة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Could not change your password. Check the passwords you entered and try again."
+msgstr "تعذّر تغيير كلمة المرور. راجع كلمات المرور التي أدخلتها وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "We could not confirm whether your password changed. If you need to sign in again, try your new password first."
+msgstr "تعذّر التأكد من تغيير كلمة المرور. إذا طُلب منك تسجيل الدخول مجددًا، جرّب كلمة المرور الجديدة أولًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx

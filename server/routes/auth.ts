@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
+import { z } from 'zod'
 import { getDb } from '../db/index.js'
 import { auditStaff } from '../lib/audit.js'
 import { permissionsFor, requireAuth, type AuthUser } from '../middleware/auth.js'
@@ -43,6 +44,22 @@ function withToken(res: import('express').Response, user: SafeUser & { session_v
     user: { ...user, permissions: permissionsFor(user) },
     token,
   }
+}
+
+type Credentials = { id: number; password_hash: string; locked_until: string | null }
+
+/** Signing in and changing a password share one lockout. */
+async function checkPassword({ id, password_hash, locked_until }: Credentials, password: string) {
+  const db = getDb()
+  if (locked_until) {
+    if (locked_until > new Date().toISOString()) return 'locked'
+    db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(id)
+  }
+  if (await bcrypt.compare(password, password_hash)) return 'correct'
+  db.prepare(`UPDATE users SET failed_attempts = failed_attempts + 1,
+    locked_until = CASE WHEN failed_attempts + 1 >= ? THEN ? END WHERE id = ?`)
+    .run(LOCKOUT_THRESHOLD, new Date(Date.now() + LOCKOUT_DURATION_MS).toISOString(), id)
+  return 'wrong'
 }
 
 router.post('/signup', async (req, res) => {
@@ -90,32 +107,15 @@ router.post('/login', async (req, res) => {
   const user = db
     .prepare('SELECT * FROM users WHERE email = ? AND disabled = 0')
     .get(email) as
-    | (SafeUser & { password_hash: string; session_version: number; failed_attempts: number; locked_until: string | null })
+    | (SafeUser & Credentials & { session_version: number; failed_attempts: number })
     | undefined
 
-  if (user) {
-    const now = new Date().toISOString()
-    if (user.locked_until && user.locked_until > now) {
-      res.status(429).json({ ok: false, error: 'Account locked. Try again later.' })
-      return
-    }
-    if (user.locked_until && user.locked_until <= now) {
-      db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(user.id)
-      user.failed_attempts = 0
-      user.locked_until = null
-    }
+  const result = user ? await checkPassword(user, password) : 'wrong'
+  if (result === 'locked') {
+    res.status(429).json({ ok: false, error: 'Account locked. Try again later.' })
+    return
   }
-
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-    if (user) {
-      const attempts = user.failed_attempts + 1
-      if (attempts >= LOCKOUT_THRESHOLD) {
-        const lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS).toISOString()
-        db.prepare('UPDATE users SET failed_attempts = ?, locked_until = ? WHERE id = ?').run(attempts, lockedUntil, user.id)
-      } else {
-        db.prepare('UPDATE users SET failed_attempts = ? WHERE id = ?').run(attempts, user.id)
-      }
-    }
+  if (!user || result === 'wrong') {
     res.status(401).json({ ok: false, error: 'Invalid email or password' })
     return
   }
@@ -178,6 +178,39 @@ router.put('/me', requireAuth, (req, res) => {
     return
   }
   res.json({ ok: true, data: profile(req.user!) })
+})
+
+// bcrypt ignores everything after 72 bytes, so two longer passwords can open the same account.
+const passwordChange = z.strictObject({
+  current_password: loginFormSchema.shape.password,
+  password: signupFormSchema.shape.password.refine(password => !bcrypt.truncates(password)),
+})
+
+// The owner's password cannot be changed through the reset email or the staff screen.
+router.put('/password', requireAuth, async (req, res) => {
+  const { id, email, role, session_version } = req.user!
+  if (role !== 'owner') return res.status(403).json({ ok: false, error: 'Forbidden' })
+  const parsed = passwordChange.safeParse(req.body)
+  if (!parsed.success) return res.status(422).json({ ok: false, error: 'Choose a password with at least 8 characters and at most 72 bytes' })
+  const db = getDb()
+  const user = db.prepare('SELECT id, password_hash, locked_until FROM users WHERE id = ?').get(id) as Credentials
+  const result = await checkPassword(user, parsed.data.current_password)
+  if (result === 'locked') return res.status(429).json({ ok: false, error: 'Account locked. Try again later.' })
+  // The app treats 401 as the end of the session.
+  if (result === 'wrong') return res.status(400).json({ ok: false, error: 'Current password is wrong' })
+  if (await bcrypt.compare(parsed.data.password, user.password_hash)) return res.status(422).json({ ok: false, error: 'Choose a different password' })
+  const hash = await bcrypt.hash(parsed.data.password, BCRYPT_ROUNDS)
+  const changed = db.transaction(() => {
+    // Another change can end this session while the password is hashed.
+    const { changes } = db.prepare(`UPDATE users SET password_hash = ?, session_version = session_version + 1, failed_attempts = 0, locked_until = NULL
+      WHERE id = ? AND session_version = ?`).run(hash, id, session_version)
+    if (changes) auditStaff(id, id, 'owner_change_password')
+    return changes > 0
+  })()
+  if (!changed) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+  const token = signToken(id, email, role, session_version + 1)
+  setTokenCookie(res, token)
+  res.json({ ok: true, data: { token } })
 })
 
 router.post('/forgot-password', (req, res) => {

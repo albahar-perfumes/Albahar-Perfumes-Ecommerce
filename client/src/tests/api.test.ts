@@ -38,5 +38,5 @@ it('ends an expired session even if the rest of the invoice answer never arrives
   const stalled = new ReadableStream({ start: controller => controller.error(new TypeError('Disconnected')) })
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(stalled, { status: 401 }))
   await expect(fetchPdf('/admin/orders/21/invoice')).rejects.toMatchObject({ status: 401 })
-  expect(localStorage.getItem('token')).toBeNull()
+  await vi.waitFor(() => expect(localStorage.getItem('token')).toBeNull())
 })

@@ -1,6 +1,6 @@
 import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
-import { loginApi, signupApi, logoutApi } from '../lib/api'
+import { changePasswordApi, loginApi, signupApi, logoutApi } from '../lib/api'
 import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
 import { changeSession, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
@@ -19,6 +19,8 @@ interface AuthContextValue {
   login: (email: string, password: string, previewLogin?: boolean) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
+  /** Ends the owner's sessions on other devices. This device keeps a new token. */
+  changePassword: (current: string, password: string) => Promise<void>
   updateUser: (u: User) => void
   /** Reads the saved login again after finding one shopper's details beside another shopper's token. */
   reloadSession: () => void
@@ -128,6 +130,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(t)
   }, [setUser, setToken])
 
+  const changePassword = useCallback(async (current: string, password: string) => {
+    if (!user) return
+    const session = await startSession(async signal => ({ user, ...await changePasswordApi(current, password, signal) }))
+    // A slow answer can arrive after the old session expired here and the login form replaced the page.
+    setUser(session.user)
+    setToken(session.token)
+  }, [user])
+
   const logout = useCallback(async () => {
     setRequestedLogout(true)
     setLogoutFailed(false)
@@ -218,7 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, updateUser, reloadSession }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, changePassword, updateUser, reloadSession }}>
       {children}
     </AuthContext.Provider>
   )

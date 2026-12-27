@@ -4,7 +4,7 @@ import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter } from '../../lib/search.js'
 import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
-import { auditDocuments, auditPricing, logAdminAction } from '../../lib/audit.js'
+import { auditDocuments, auditPrices, auditPricing, logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
 
 const router = Router()
@@ -95,14 +95,18 @@ router.post('/products', editProducts, checkPrices, (req, res) => {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
   try {
-    const result = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, details)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      sku, name_ar, name_en, description_ar || '', description_en || '', typeof price === 'number' ? price : 0,
-      wholesale_price ?? null, category_id || null, tags || null, concentration || null, volume || null,
-      typeof stock === 'number' ? stock : 0, images ? JSON.stringify(images) : null, slug, featured ? 1 : 0, origin || null,
-      meta_title_ar || null, meta_title_en || null, meta_description_ar || null, meta_description_en || null, details,
-    )
-    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(result.lastInsertRowid) as ProductRow
+    const product = db.transaction(() => {
+      const result = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, wholesale_price, category_id, tags, concentration, volume, stock, images, slug, featured, origin, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, details)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        sku, name_ar, name_en, description_ar || '', description_en || '', typeof price === 'number' ? price : 0,
+        wholesale_price ?? null, category_id || null, tags || null, concentration || null, volume || null,
+        typeof stock === 'number' ? stock : 0, images ? JSON.stringify(images) : null, slug, featured ? 1 : 0, origin || null,
+        meta_title_ar || null, meta_title_en || null, meta_description_ar || null, meta_description_en || null, details,
+      )
+      const product = db.prepare('SELECT * FROM products WHERE id = ?').get(result.lastInsertRowid) as ProductRow
+      auditPrices(req.user!.id, 'product', Number(result.lastInsertRowid), null, product)
+      return product
+    })()
     indexProduct(product)
     res.status(201).json({ ok: true, data: adminProduct(product) })
   } catch (err: unknown) {
@@ -167,9 +171,14 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
   const version = editsDetails ? ', details_version = details_version + 1' : ''
   const guard = editsDetails ? ' AND details_version = ?' : ''
   if (editsDetails) values.push(body.details_version ?? existing.details_version)
-  const result = db.prepare(`UPDATE products SET ${setClause}${version}, updated_at = datetime('now') WHERE id = ?${guard}`).run(...values)
-  if (!result.changes) return void res.status(409).json({ ok: false, error: 'Product details changed' })
-  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as ProductRow
+  const product = db.transaction(() => {
+    const result = db.prepare(`UPDATE products SET ${setClause}${version}, updated_at = datetime('now') WHERE id = ?${guard}`).run(...values)
+    if (!result.changes) return null
+    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as ProductRow
+    auditPrices(req.user!.id, 'product', Number(req.params.id), existing, product)
+    return product
+  })()
+  if (!product) return void res.status(409).json({ ok: false, error: 'Product details changed' })
   indexProduct(product)
   res.json({ ok: true, data: adminProduct(product) })
 })
@@ -248,13 +257,18 @@ router.post('/products/:id/variants', editProducts, checkPrices, (req, res) => {
     return
   }
   try {
-    const result = db.prepare('INSERT INTO product_variants (product_id, name_ar, name_en, price, stock, sku, wholesale_price) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(product.id, name_ar, name_en, price ?? null, stock ?? 0, sku.trim(), req.body.wholesale_price ?? null)
-    // Keep the sitemap's lastmod honest when variant stock/price changes.
-    db.prepare("UPDATE products SET updated_at = datetime('now') WHERE id = ?").run(product.id)
-    logAdminAction((req.user!).id, 'variant_create', 'product_variant', Number(result.lastInsertRowid))
+    const variant = db.transaction(() => {
+      const result = db.prepare('INSERT INTO product_variants (product_id, name_ar, name_en, price, stock, sku, wholesale_price) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(product.id, name_ar, name_en, price ?? null, stock ?? 0, sku.trim(), req.body.wholesale_price ?? null)
+      // Keep the sitemap's lastmod honest when variant stock/price changes.
+      db.prepare("UPDATE products SET updated_at = datetime('now') WHERE id = ?").run(product.id)
+      const variant = db.prepare('SELECT * FROM product_variants WHERE id = ?').get(result.lastInsertRowid) as { id: number }
+      auditPrices(req.user!.id, 'product_variant', variant.id, null, variant)
+      return variant
+    })()
+    logAdminAction((req.user!).id, 'variant_create', 'product_variant', variant.id)
     indexProduct(product)
-    res.status(201).json({ ok: true, data: db.prepare('SELECT * FROM product_variants WHERE id = ?').get(result.lastInsertRowid) })
+    res.status(201).json({ ok: true, data: variant })
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_UNIQUE') {
       res.status(409).json({ ok: false, error: 'Duplicate variant SKU' })
@@ -287,12 +301,17 @@ router.put('/variants/:id', editFields, checkPrices, (req, res) => {
     return (req.body as Record<string, unknown>)[f]
   })
   values.push(existing.id)
-  db.prepare(`UPDATE product_variants SET ${setClause} WHERE id = ?`).run(...values)
-  db.prepare("UPDATE products SET updated_at = datetime('now') WHERE id = ?").run(existing.product_id)
+  const variant = db.transaction(() => {
+    db.prepare(`UPDATE product_variants SET ${setClause} WHERE id = ?`).run(...values)
+    db.prepare("UPDATE products SET updated_at = datetime('now') WHERE id = ?").run(existing.product_id)
+    const variant = db.prepare('SELECT * FROM product_variants WHERE id = ?').get(existing.id) as { id: number }
+    auditPrices(req.user!.id, 'product_variant', variant.id, existing, variant)
+    return variant
+  })()
   logAdminAction((req.user!).id, 'variant_update', 'product_variant', existing.id as number)
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(existing.product_id)
   indexProduct(product as Record<string, unknown>)
-  res.json({ ok: true, data: db.prepare('SELECT * FROM product_variants WHERE id = ?').get(existing.id) })
+  res.json({ ok: true, data: variant })
 })
 
 router.delete('/variants/:id', editProducts, (req, res) => {

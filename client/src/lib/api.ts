@@ -1,6 +1,6 @@
 export { HttpError, getTokenFromStorage } from './api/core'
 
-export { loginApi, signupApi, logoutApi } from './api/auth'
+export { loginApi, signupApi, logoutApi, changePasswordApi } from './api/auth'
 
 export { getProducts, getFeaturedProducts, getProduct, getCategories, getProductVariants } from './api/products'
 

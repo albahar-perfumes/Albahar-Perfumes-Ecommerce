@@ -4071,6 +4071,11 @@ msgstr "Paused"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSales.tsx
+msgid "Varies by product"
+msgstr "Varies by product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSales.tsx
 msgid "Migrated sale"
 msgstr "Migrated sale"
 
@@ -4365,6 +4370,66 @@ msgstr "Permissions"
 #: src/pages/admin/AdminStaff.tsx
 msgid "Select View orders to use packing, cancellation, payment and settlement controls."
 msgstr "Select View orders to use packing, cancellation, payment and settlement controls."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Change my password"
+msgstr "Change my password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Current password"
+msgstr "Current password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Confirm new password"
+msgstr "Confirm new password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Change password"
+msgstr "Change password"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Password changed. You are now signed out on all other devices."
+msgstr "Password changed. You are now signed out on all other devices."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you."
+msgstr "Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Choose a password different from your current one."
+msgstr "Choose a password different from your current one."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Shorten your password. The limit is 72 English letters or 36 Arabic letters."
+msgstr "Shorten your password. The limit is 72 English letters or 36 Arabic letters."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Your current password is incorrect."
+msgstr "Your current password is incorrect."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Too many attempts. Try again in 15 minutes."
+msgstr "Too many attempts. Try again in 15 minutes."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "Could not change your password. Check the passwords you entered and try again."
+msgstr "Could not change your password. Check the passwords you entered and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminStaff.tsx
+msgid "We could not confirm whether your password changed. If you need to sign in again, try your new password first."
+msgstr "We could not confirm whether your password changed. If you need to sign in again, try your new password first."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminStaff.tsx
