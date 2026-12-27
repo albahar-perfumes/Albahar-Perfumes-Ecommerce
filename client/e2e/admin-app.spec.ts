@@ -191,7 +191,7 @@ test('an offline logout keeps both admin tabs open and discards a login that was
     const form = tab.getByRole('main')
     await form.getByLabel('Email').fill('next@test.com')
     await form.getByLabel('Password', { exact: true }).fill('password123')
-    await form.getByRole('button', { name: 'Login', exact: true }).click()
+    await form.getByRole('button', { name: 'Log In', exact: true }).click()
     await expect.poll(() => logins).toBe(1)
   }
 

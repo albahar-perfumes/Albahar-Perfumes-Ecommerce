@@ -1,14 +1,15 @@
 import { Seo } from '../components/Seo'
 import { WhatsAppForm } from '../components/WhatsAppForm'
+import { SplitPage } from '../components/shop/ShopPage'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { i18n } from '@lingui/core'
 
 const FIELDS = [
-  { name: 'name', labelKey: 'Name', required: true, maxLength: 200 },
-  { name: 'email', labelKey: 'Email', type: 'email' as const, required: true, maxLength: 200 },
+  { name: 'name', labelKey: 'Name', required: true, half: true, maxLength: 200, autoComplete: 'name' },
+  { name: 'email', labelKey: 'Email', type: 'email' as const, required: true, half: true, maxLength: 200, autoComplete: 'email' },
   { name: 'subject', labelKey: 'Subject', maxLength: 200 },
-  { name: 'message', labelKey: 'Message', required: true, multiline: true, rows: 5, maxLength: 500 },
+  { name: 'message', labelKey: 'Message', required: true, rows: 4, maxLength: 500 },
 ]
 
 function template(f: Record<string, string>) {
@@ -18,13 +19,9 @@ function template(f: Record<string, string>) {
 export function ComplaintsPage() {
   useLingui()
   return (
-    <div className="max-w-3xl mx-auto px-4 py-12">
+    <SplitPage title={i18n.t('Complaints')} intro={i18n.t('Tell us what happened and we will reply as soon as possible.')}>
       <Seo title={i18n.t('Complaints')} description={`${i18n.t('Complaints')} — ${ALBAHAR_BRAND}`} />
-      <h1 className="text-3xl font-semibold font-display mb-2">{i18n.t('Complaints')}</h1>
-      <p className="text-ink-muted mb-10 max-w-2xl">
-        {i18n.t('We welcome your feedback and complaints. Please fill out the form below and we will get back to you as soon as possible.')}
-      </p>
       <WhatsAppForm fields={FIELDS} messageTemplate={template} />
-    </div>
+    </SplitPage>
   )
 }

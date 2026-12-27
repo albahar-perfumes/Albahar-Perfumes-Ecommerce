@@ -20,7 +20,7 @@ test('public pages respond without server errors', async ({ page }) => {
 
 test('unknown routes show the 404 page', async ({ page }) => {
   await page.goto('/nonexistent-route')
-  await expect(page.locator('body')).toContainText(/404/)
+  await expect(page.getByRole('heading', { name: /Page Not Found|الصفحة غير موجودة/ })).toBeVisible()
 })
 
 test('admin and profile pages redirect anonymous visitors to login', async ({ page }) => {
@@ -32,7 +32,7 @@ test('admin and profile pages redirect anonymous visitors to login', async ({ pa
 
 test('login rejects bad credentials and accepts the admin', async ({ page }) => {
   await login(page, 'wrong@example.com', 'wrongpassword')
-  await expect(page.locator('.text-destructive')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
 
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
   await expect(page).toHaveURL(/\/admin/)

@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { Seo } from '../components/Seo'
-import { Input } from '../components/Input'
-import { Button } from '../components/Button'
+import { Field, FormError, SplitPage, SubmitButton } from '../components/shop/ShopPage'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { ga4 } from '../lib/ga4'
@@ -20,9 +19,9 @@ export function SignupPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setForm({ ...form, [e.target.name]: e.target.value })
-  }
+  const field = (name: keyof typeof form) => ({
+    id: `signup-${name}`, name, value: form[name], onValue: (value: string) => setForm(form => ({ ...form, [name]: value })),
+  })
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -37,50 +36,29 @@ export function SignupPage() {
       ga4.signUp()
       navigate(redirect)
     } catch (err) {
-      setError(err instanceof Error ? err.message : i18n.t('Signup failed'))
+      setError(err instanceof Error ? i18n.t(err.message) : i18n.t('Signup failed'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 py-12">
+    <SplitPage title={i18n.t('Sign Up')} intro={i18n.t('Save your addresses and track your orders.')}>
       <Seo title={i18n.t('Sign Up')} description={i18n.t('Create an account at {brand}', { brand: ALBAHAR_BRAND })} />
-      <h1 className="text-2xl font-semibold font-display mb-6">{i18n.t('Sign Up')}</h1>
-      {error && <p className="text-destructive mb-4">{error}</p>}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label htmlFor="signup-name-ar" className="block text-sm font-medium mb-1">{i18n.t('Name (Arabic)')}</label>
-          <Input id="signup-name-ar" name="name_ar" value={form.name_ar} onChange={handleChange} required minLength={2} maxLength={200} />
-        </div>
-        <div>
-          <label htmlFor="signup-name-en" className="block text-sm font-medium mb-1">{i18n.t('Name (English)')}</label>
-          <Input id="signup-name-en" name="name_en" value={form.name_en} onChange={handleChange} required minLength={2} maxLength={200} />
-        </div>
-        <div>
-          <label htmlFor="signup-email" className="block text-sm font-medium mb-1">{i18n.t('Email')}</label>
-          <Input id="signup-email" type="email" name="email" value={form.email} onChange={handleChange} required dir="ltr" autoComplete="email" maxLength={200} />
-        </div>
-        <div>
-          <label htmlFor="signup-phone" className="block text-sm font-medium mb-1">{i18n.t('Phone')}</label>
-          <Input id="signup-phone" name="phone" value={form.phone} onChange={handleChange} dir="ltr" autoComplete="tel" />
-        </div>
-        <div>
-          <label htmlFor="signup-password" className="block text-sm font-medium mb-1">{i18n.t('Password')}</label>
-          <Input id="signup-password" type="password" name="password" value={form.password} onChange={handleChange} required minLength={8} dir="ltr" autoComplete="new-password" />
-        </div>
-        <div>
-          <label htmlFor="signup-confirm-password" className="block text-sm font-medium mb-1">{i18n.t('Confirm Password')}</label>
-          <Input id="signup-confirm-password" type="password" name="confirmPassword" value={form.confirmPassword} onChange={handleChange} required minLength={8} dir="ltr" autoComplete="new-password" />
-        </div>
-        <Button type="submit" className="w-full" disabled={loading}>
-          {i18n.t('Sign Up')}
-        </Button>
+      <form onSubmit={handleSubmit} className="shop-form">
+        <Field {...field('name_ar')} label={i18n.t('Name (Arabic)')} half required minLength={2} maxLength={200} />
+        <Field {...field('name_en')} label={i18n.t('Name (English)')} half required minLength={2} maxLength={200} />
+        <Field {...field('email')} label={i18n.t('Email')} type="email" required dir="ltr" autoComplete="email" maxLength={200} />
+        <Field {...field('phone')} label={i18n.t('Phone')} type="tel" note={i18n.t('Optional')} dir="ltr" autoComplete="tel" />
+        <Field {...field('password')} label={i18n.t('Password')} type="password" note={i18n.t('At least 8 characters')} half required minLength={8} dir="ltr" autoComplete="new-password" />
+        <Field {...field('confirmPassword')} label={i18n.t('Confirm Password')} type="password" half required minLength={8} dir="ltr" autoComplete="new-password" />
+        <FormError>{error}</FormError>
+        <SubmitButton busy={loading}>{i18n.t('Sign Up')}</SubmitButton>
       </form>
-      <p className="text-center mt-4 text-sm text-ink-muted">
+      <p className="shop-switch">
         {i18n.t('Already have an account?')}{' '}
-        <Link to={redirect !== '/' ? `/login?redirect=${encodeURIComponent(redirect)}` : '/login'} className="text-primary hover:underline">{i18n.t('Login')}</Link>
+        <Link to={redirect !== '/' ? `/login?redirect=${encodeURIComponent(redirect)}` : '/login'} className="shop-link">{i18n.t('Log In')}</Link>
       </p>
-    </div>
+    </SplitPage>
   )
 }

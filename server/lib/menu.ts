@@ -12,12 +12,12 @@ const header = [
   { ar: 'المفضلة', en: 'Favourites', url: '/products?saved=1' },
   { ar: 'الرئيسية', en: 'Home', url: '/' },
   { ar: 'الخدمات', en: 'Services', url: '/services' },
-  { ar: 'اتصل بنا', en: 'Contact Us', url: '/contact' },
+  { ar: 'تواصل معنا', en: 'Contact Us', url: '/contact' },
 ]
 const support = [
   { ar: 'المدونة', en: 'Blog', url: '/blog' },
   { ar: 'طلب اتفاقية عدم إفصاح', en: 'NDA Request', url: '/nda-request' },
-  { ar: 'صندوق الشكاوي', en: 'Complaints', url: '/complaints' },
+  { ar: 'الشكاوى', en: 'Complaints', url: '/complaints' },
   { ar: 'الشروط والأحكام', en: 'Terms & Conditions', url: '/terms' },
   { ar: 'سياسة الخصوصية', en: 'Privacy policy', url: '/terms#privacy' },
 ]

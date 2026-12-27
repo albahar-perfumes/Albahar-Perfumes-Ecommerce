@@ -457,7 +457,7 @@ test('a policy edit survives an ended sign-in, but never replaces a newer versio
   const policies = [policy('shipping', { ar: '<p>أ</p>', en: '<p>Draft</p>' }, { ar: '<p>أ</p>', en: '<p>Public</p>' }), policy('returns', { ar: '<p>أ</p>', en: '<p>Safe</p>' })]
   const { answers } = await policiesApi(page, baseURL, policies)
   // Signing out opens the shop in a new document, which is slow to load without a build.
-  const signedOut = () => expect(page.getByRole('heading', { name: 'Login' })).toBeVisible({ timeout: 20000 })
+  const signedOut = () => expect(page.getByRole('heading', { name: 'Log In' })).toBeVisible({ timeout: 20000 })
   const sheet = page.getByRole('textbox', { name: 'Shipping, English' }), save = page.getByRole('button', { name: 'Save draft' }), dialog = page.getByRole('dialog')
   const type = async (text: string) => { await sheet.focus(); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.type(text) }
 

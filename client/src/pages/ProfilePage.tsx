@@ -1,25 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { InvoiceButtons } from '../components/InvoiceButtons'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
-import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder } from '../lib/api'
+import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder, HttpError } from '../lib/api'
 import { updateProfile } from '../lib/api/auth'
 import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
 import { logoutUnfinished } from '../lib/logoutState'
 import type { Order, Address } from '../lib/types'
-import { STATUS_COLORS } from '../lib/config'
 import { formatKWD } from '../lib/pricing'
 import { formatAddress } from '../lib/formatAddress'
+import { isoTime, shopDate } from '../lib/shopDate'
 import { Seo } from '../components/Seo'
-import { PageState } from '../components/PageState'
-import { Input } from '../components/Input'
+import { Skeleton } from '../components/Skeleton'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { EmptyState } from '../components/EmptyState'
-
+import { ShopIcon } from '../components/shop/ShopIcon'
+import { ButtonLink, Field, FormError, PageHead, SubmitButton } from '../components/shop/ShopPage'
 import { customerStatusLabel } from '../lib/orderLabels'
+
+const blankAddress = { label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' }
 
 // Another tab can log in as someone else. Starting again keeps one shopper's open forms and late answers out of the
 // next shopper's account.
@@ -47,19 +48,57 @@ function Profile() {
   const [totalOrders, setTotalOrders] = useState(0)
   const [ordersPage, setOrdersPage] = useState(1)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [moreFailed, setMoreFailed] = useState(false)
   const [addresses, setAddresses] = useState<Address[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loadingOrders, setLoadingOrders] = useState(true)
+  const [loadingAddresses, setLoadingAddresses] = useState(true)
+  const [addressesFailed, setAddressesFailed] = useState(false)
+  // On phones the panel stays hidden until the orders above it have their height.
+  const [waiting, setWaiting] = useState(onPhone)
+  const [ordersLast, setOrdersLast] = useState(false)
+  // Loading orders below the panel fill a screen, but only from a moment when the footer is off screen. Growing would move it.
+  const [ordersTall, setOrdersTall] = useState(false)
+  // Turns false one frame after the orders are drawn. The browser picks what to keep still while it draws them.
+  const [ordersLate, setOrdersLate] = useState(false)
+  // The token the server last accepted. Until it accepts this one the login can be expired, so the saved details stay hidden.
+  const [accepted, setAccepted] = useState<string | null>(null)
+  const confirmed = accepted === token
+  const [attempt, setAttempt] = useState(0)
+  // Late orders keep the height of their loading shapes, so the footer stays where it is.
+  const [ordersHeight, setOrdersHeight] = useState<number>()
+  // After Retry, the addresses reach the bottom of the screen until a form opens. A long list then moves nothing on screen.
+  const [addressesHeight, setAddressesHeight] = useState<number>()
   const [error, setError] = useState<string | null>(null)
   const [showAddressForm, setShowAddressForm] = useState(false)
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null)
-  const [addrForm, setAddrForm] = useState({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
+  const [addrForm, setAddrForm] = useState(blankAddress)
   const [addrError, setAddrError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [confirmAction, setConfirmAction] = useState<{ message: string; action: (session?: HeadersInit) => void } | null>(null)
+  const [confirmAction, setConfirmAction] = useState<{ message: string; action: (session?: { Authorization: string }) => void } | null>(null)
   const [editingInfo, setEditingInfo] = useState(false)
   const [infoForm, setInfoForm] = useState({ name_ar: '', name_en: '', phone: '' })
   const [infoError, setInfoError] = useState('')
   const [savingInfo, setSavingInfo] = useState(false)
+
+  // Only the latest read counts, so a slow one cannot undo a newer save.
+  const addressRead = useRef<AbortController>(null)
+  // A save can finish after the shopper logs in again. The read after it uses the new login.
+  const currentToken = useRef<string>(null)
+  const ordersStart = useRef(0)
+  const readAddresses = useCallback(() => {
+    const token = currentToken.current
+    if (!token) return
+    addressRead.current?.abort()
+    const read = addressRead.current = new AbortController()
+    getMyAddresses(read.signal, { Authorization: `Bearer ${token}` }).then(data => {
+      if (read.signal.aborted) return
+      setAddresses(data)
+      setAddressesFailed(false)
+      setAccepted(token)
+    }).catch(() => {
+      if (!read.signal.aborted) setAddressesFailed(true)
+    }).finally(() => { if (!read.signal.aborted) setLoadingAddresses(false) })
+  }, [])
 
   useEffect(() => {
     if (!user?.id) {
@@ -68,46 +107,149 @@ function Profile() {
     }
     // A login in another tab can finish while this page reads the saved user and token.
     if (!tokenMatches(token, user.id)) return reloadSession()
+    currentToken.current = token
     const ac = new AbortController()
     const { signal } = ac
-    const session = token ? { Authorization: `Bearer ${token}` } : undefined
-    const history = getMyOrders(signal, 1, 10, session).then(({ data, total }) => {
+    ordersStart.current = performance.now()
+    getMyOrders(signal, 1, 10, { Authorization: `Bearer ${token}` }).finally(() => {
+      if (!signal.aborted) setOrdersHeight(document.getElementById('orders-title')?.closest('section')?.offsetHeight)
+    }).then(({ data, total }) => {
       if (signal.aborted) return
       setOrders(data)
       setTotalOrders(total)
       setOrdersPage(1)
+      setMoreFailed(false)
       setError(null)
+      setAccepted(token)
     }).catch((e) => {
       if (!signal.aborted) setError(e instanceof Error ? e.message : i18n.t('Failed to load orders'))
-    })
-    const addresses = getMyAddresses(signal, session).then(data => {
-      if (!signal.aborted) setAddresses(data)
-    }).catch(() => {
-      if (!signal.aborted) setAddrError(i18n.t('Failed to load data'))
-    })
-    Promise.all([history, addresses]).then(() => { if (!signal.aborted) setLoading(false) })
-    return () => ac.abort()
-  }, [user?.id, token, navigate, i18n, reloadSession])
+    }).finally(() => { if (!signal.aborted) setLoadingOrders(false) })
+    readAddresses()
+    return () => { ac.abort(); addressRead.current?.abort(); currentToken.current = null }
+  }, [user?.id, token, navigate, i18n, reloadSession, readAddresses, attempt])
+
+  const nextFocus = useRef('')
+  const moveOrders = useCallback(() => {
+    if (!onPhone()) return
+    if (document.activeElement?.id === 'orders-title') nextFocus.current = 'info-title'
+    setOrdersLast(true)
+  }, [])
+  // On phones, slow orders go below the panel, so they cannot push an open form away. They stay on top while the
+  // addresses load, because a late address list would move them, and the panel has nothing to use until then.
+  // Failed addresses wait longer, because Retry can still bring a list.
+  useEffect(() => {
+    if (!loadingOrders || loadingAddresses) return
+    const wait = ordersStart.current + (addressesFailed ? 10_000 : 5000) - performance.now()
+    const timer = setTimeout(moveOrders, Math.max(0, wait))
+    return () => clearTimeout(timer)
+  }, [loadingOrders, loadingAddresses, addressesFailed, moveOrders])
+  // A wide screen always shows the panel, so turning it into the phone layout must not hide a form that is open there.
+  useEffect(() => {
+    if (!loadingOrders && !loadingMore) return
+    const phone = matchMedia(PHONE)
+    const turned = () => {
+      if (!phone.matches) setWaiting(false)
+      else if (loadingOrders && loadingAddresses && !ordersLast && !showAddressForm) setWaiting(true)
+      else if (loadingOrders) moveOrders()
+    }
+    phone.addEventListener('change', turned)
+    return () => phone.removeEventListener('change', turned)
+  }, [loadingOrders, loadingAddresses, loadingMore, ordersLast, showAddressForm, moveOrders])
+
+  // Screen readers announce text that is added to a status already on the page, and often skip text it starts with.
+  const loading = loadingOrders || loadingAddresses
+  const [notice, setNotice] = useState<'' | 'loading' | 'info' | 'address'>('')
+  useEffect(() => {
+    if (!loading) return
+    const timer = setTimeout(() => setNotice('loading'), 500)
+    return () => { clearTimeout(timer); setNotice(notice => notice === 'loading' ? '' : notice) }
+  }, [loading])
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setOrdersLate(loadingOrders))
+    return () => cancelAnimationFrame(frame)
+  }, [loadingOrders])
+
+  useEffect(() => {
+    const footer = document.querySelector('.store-footer')
+    if (!loadingOrders || !footer) return
+    const watch = new IntersectionObserver(([{ isIntersecting }]) => setOrdersTall(tall => !isIntersecting || (ordersLast && tall)), { rootMargin: '-1px' })
+    watch.observe(footer)
+    return () => watch.disconnect()
+  }, [loadingOrders, ordersLast])
+
+  // Closing a form or loading more orders removes the button that had focus. This runs once the change is on the page.
+  const returnFocus = (id: string) => { nextFocus.current = id }
+  useEffect(() => {
+    const id = nextFocus.current
+    nextFocus.current = ''
+    // A tap in Safari does not focus a button, so the page around it can have the focus.
+    if (id && document.activeElement?.matches('body, main')) document.getElementById(id)?.focus()
+  })
 
   function loadMoreOrders() {
     const nextPage = ordersPage + 1
     setLoadingMore(true)
-    getMyOrders(undefined, nextPage, 10, session).then(({ data, total }) => {
+    setWaiting(onPhone())
+    setMoreFailed(false)
+    getMyOrders(AbortSignal.timeout(10_000), nextPage, 10, session).then(({ data, total }) => {
       setOrders((prev) => [...prev, ...data])
       setOrdersPage(nextPage)
       setTotalOrders(total)
       setLoadingMore(false)
-    }).catch(() => setLoadingMore(false))
+      if (data[0]) returnFocus(`order-${data[0].id}`)
+    }).catch(() => {
+      setLoadingMore(false)
+      setMoreFailed(true)
+      returnFocus('orders-retry')
+    })
+  }
+
+  function retryAddresses() {
+    const section = document.getElementById('addresses-title')?.closest('section')
+    if (section) setAddressesHeight(innerHeight - section.getBoundingClientRect().top)
+    setAddressesFailed(false)
+    setLoadingAddresses(true)
+    returnFocus('addresses-title')
+    readAddresses()
+  }
+
+  function retryAll() {
+    setError(null)
+    setAddressesFailed(false)
+    setLoadingOrders(true)
+    setWaiting(onPhone())
+    // An address form can be open here, and it stays on the page.
+    const ordersFirst = onPhone() && !showAddressForm
+    setOrdersLast(onPhone() && showAddressForm)
+    setLoadingAddresses(true)
+    returnFocus(ordersFirst ? 'orders-title' : 'info-title')
+    setAttempt(attempt + 1)
   }
 
   function openNewAddress() {
+    setNotice('')
+    setAddressesHeight(undefined)
     setEditingAddressId(null)
-    setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
+    setAddrForm(blankAddress)
     setAddrError('')
     setShowAddressForm(true)
   }
 
+  function closeAddress() {
+    setShowAddressForm(false)
+    setAddrError('')
+    returnFocus('addresses-title')
+  }
+
+  function closeInfo() {
+    setEditingInfo(false)
+    returnFocus('info-title')
+  }
+
   function openEditAddress(a: Address) {
+    setNotice('')
+    setAddressesHeight(undefined)
     setEditingAddressId(a.id)
     setAddrForm({
       label: a.label || '',
@@ -125,21 +267,19 @@ function Profile() {
 
   function saveAddress() {
     if (signedOut()) return
-    if (!addrForm.street || !addrForm.city || !addrForm.area || !addrForm.block) {
-      setAddrError(i18n.t('Street, city, area and block are required'))
-      return
-    }
     setSaving(true)
     setAddrError('')
     const promise = editingAddressId
       ? updateAddress(editingAddressId, addrForm, session)
       : createAddress(addrForm, session)
-    promise.then(() => {
-      setShowAddressForm(false)
-      setEditingAddressId(null)
-      setAddrForm({ label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' })
+    promise.then(saved => {
+      // The list shows the address before the read below answers, in the order the server uses.
+      setAddresses(prev => editingAddressId ? prev.map(a => a.id === editingAddressId ? { ...a, ...saved } : a)
+        : [...prev, saved].sort((a, b) => Number(b.is_default) - Number(a.is_default) || b.id - a.id))
+      closeAddress()
+      setNotice('address')
       setSaving(false)
-      getMyAddresses(undefined, session).then(setAddresses).catch(console.error)
+      readAddresses()
     }).catch((e) => {
       setAddrError(e instanceof Error ? e.message : (i18n.t('Save failed')))
       setSaving(false)
@@ -148,18 +288,17 @@ function Profile() {
 
   function setDefaultAddress(id: number) {
     if (signedOut()) return
-    updateAddress(id, { is_default: true }, session).then(() => {
-      getMyAddresses(undefined, session).then(setAddresses).catch(console.error)
-    }).catch(console.error)
+    updateAddress(id, { is_default: true }, session).then(readAddresses).catch(console.error)
   }
 
   function removeAddress(id: number) {
     setConfirmAction({ message: i18n.t('Delete this address?'), action: session => {
-      deleteAddress(id, session).then(() => getMyAddresses(undefined, session).then(setAddresses)).catch(console.error)
+      deleteAddress(id, session).then(readAddresses).catch(console.error)
     }})
   }
 
   function openEditInfo() {
+    setNotice('')
     setInfoForm({
       name_ar: user?.name_ar || '',
       name_en: user?.name_en || '',
@@ -183,7 +322,8 @@ function Profile() {
       phone: infoForm.phone.trim(),
     }, session).then((updatedUser) => {
       updateUser(updatedUser)
-      setEditingInfo(false)
+      closeInfo()
+      setNotice('info')
       setSavingInfo(false)
     }).catch((e) => {
       setInfoError(e instanceof Error ? e.message : i18n.t('Save failed'))
@@ -191,198 +331,183 @@ function Profile() {
     })
   }
 
-  return (
-    <>
-    <PageState loading={loading} error={error}>
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <Seo title={i18n.t('My Profile')} description={i18n.t('Manage your orders, addresses, and account settings')} />
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-2xl font-semibold font-display">{i18n.t('My Profile')}</h1>
-          <button
-            type="button"
-            onClick={() => { logout(); navigate('/') }}
-            className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 text-sm"
-          >
-            {i18n.t('Logout')}
-          </button>
-        </div>
+  const addressField = (name: keyof typeof addrForm) => ({
+    id: `address-${name}`, name, value: addrForm[name], onValue: (value: string) => setAddrForm(form => ({ ...form, [name]: value })),
+  })
+  const infoField = (name: keyof typeof infoForm) => ({
+    id: `info-${name}`, name, value: infoForm[name], onValue: (value: string) => setInfoForm(form => ({ ...form, [name]: value })),
+  })
 
-        <div className="mb-8 p-4 border border-border rounded-md">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold">{i18n.t('Personal Info')}</h2>
-            {user?.role !== 'owner' && !editingInfo && (
-              <button type="button" onClick={openEditInfo} className="text-sm text-ink-dim hover:text-ink">
-                ✏️ {i18n.t('Edit')}
-              </button>
-            )}
-          </div>
-          {editingInfo ? (
-            <div className="space-y-3">
-              <Input type="text" placeholder={i18n.t('Name (Arabic)')} value={infoForm.name_ar} onChange={(e) => setInfoForm({ ...infoForm, name_ar: e.target.value })} />
-              <Input type="text" placeholder={i18n.t('Name (English)')} value={infoForm.name_en} onChange={(e) => setInfoForm({ ...infoForm, name_en: e.target.value })} />
-              <Input type="tel" placeholder={i18n.t('Phone (+965 XXXXXXXX)')} value={infoForm.phone} onChange={(e) => setInfoForm({ ...infoForm, phone: e.target.value })} />
-              {infoError && <p className="text-destructive text-sm">{infoError}</p>}
-              <div className="flex gap-2">
-                <Button onClick={saveInfo} disabled={savingInfo}>{savingInfo ? i18n.t('Saving...') : i18n.t('Save')}</Button>
-                <Button variant="ghost" onClick={() => setEditingInfo(false)}>{i18n.t('Cancel')}</Button>
+  // The saved details can belong to a different shopper than the login. The first effect sorts that out.
+  if (!user || !tokenMatches(token, user.id)) return null
+
+  const ordersSection = (
+    <section aria-labelledby="orders-title" aria-busy={loadingOrders || loadingMore} style={{ minHeight: ordersLast ? ordersHeight : undefined }}>
+      <div className="shop-section-head"><h2 id="orders-title" tabIndex={-1}>{i18n.t('My Orders')}</h2></div>
+      <FormError>{error}</FormError>
+      {loadingOrders ? <ul className="shop-orders" aria-hidden="true">{[1, 2].map(i => <OrderPlaceholder key={i} />)}</ul>
+        : orders.length > 0 ? <ul className="shop-orders">
+          {orders.map(o => (
+            <li key={o.id}>
+              <div className="shop-order-top">
+                <h3 id={`order-${o.id}`} tabIndex={-1}>{i18n.t('Order')} <bdi>#{o.id}</bdi></h3>
+                <span className="shop-tag">{customerStatusLabel(o.status)}</span>
+                {o.created_at && <time dateTime={isoTime(o.created_at)}>{shopDate(o.created_at, locale)}</time>}
               </div>
-            </div>
-          ) : (
-            <>
-              <p className="text-sm text-ink-muted">
-                {locale === 'ar' ? user?.name_ar : user?.name_en}
-              </p>
-              <p className="text-sm text-ink-muted">
-                {user?.email}
-              </p>
-              {user?.phone && (
-                <p className="text-sm text-ink-muted">
-                  {user.phone}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold font-display">
-              {i18n.t('Addresses')}
-              {addresses.length > 0 && <span className="text-sm font-normal text-ink-dim ml-2">({addresses.length})</span>}
-            </h2>
-            <Button onClick={showAddressForm ? () => { setShowAddressForm(false); setAddrError('') } : openNewAddress} variant="ghost">
-              {showAddressForm ? (i18n.t('Cancel')) : (i18n.t('Add Address'))}
-            </Button>
-          </div>
-
-          {!showAddressForm && addrError && <p className="text-destructive text-sm">{addrError}</p>}
-          {showAddressForm && (
-            <div className="p-4 mb-4 border border-border rounded-md space-y-3">
-              <p className="text-sm font-semibold">
-                {editingAddressId ? i18n.t('Edit Address') : i18n.t('New Address')}
-              </p>
-              <Input type="text" placeholder={i18n.t('Label (e.g. Home)')} value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} />
-              <Input type="text" placeholder={i18n.t('Street *')} value={addrForm.street} onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })} />
-              <Input type="text" placeholder={i18n.t('City *')} value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} />
-              <Input type="text" placeholder={i18n.t('Area *')} value={addrForm.area} onChange={(e) => setAddrForm({ ...addrForm, area: e.target.value })} />
-              <Input type="text" placeholder={i18n.t('Block *')} value={addrForm.block} onChange={(e) => setAddrForm({ ...addrForm, block: e.target.value })} />
-              <p className="text-xs text-ink-dim -mt-2">{i18n.t('Block and street help us calculate your exact delivery fee')}</p>
-              <Input type="text" placeholder={i18n.t('Building')} value={addrForm.building} onChange={(e) => setAddrForm({ ...addrForm, building: e.target.value })} />
-              <Input type="text" placeholder={i18n.t('Floor (optional)')} value={addrForm.floor} onChange={(e) => setAddrForm({ ...addrForm, floor: e.target.value })} />
-              <Input type="text" placeholder={i18n.t('Apartment (optional)')} value={addrForm.apartment} onChange={(e) => setAddrForm({ ...addrForm, apartment: e.target.value })} />
-              {addrError && <p className="text-destructive text-sm">{addrError}</p>}
-              <Button onClick={saveAddress} disabled={saving}>{editingAddressId ? i18n.t('Update') : i18n.t('Save')}</Button>
-            </div>
-          )}
-
-          {addresses.length === 0 && !showAddressForm ? (
-            <EmptyState
-              icon="📍"
-              title={i18n.t('No addresses saved')}
-              description={i18n.t('Add a delivery address to speed up checkout')}
-              ctaText={i18n.t('Add Address')}
-              ctaOnClick={openNewAddress}
-            />
-          ) : addresses.length > 0 ? (
-            <div className="space-y-3">
-              {addresses.map((a) => (
-                <div key={a.id} className="p-4 border border-border rounded-md text-sm flex items-start justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-semibold">{a.label || (i18n.t('Address'))}</span>
-                      {a.is_default ? (
-                        <span className="text-xs bg-primary-dim/30 text-primary px-2 py-0.5 rounded">
-                          {i18n.t('Default')}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-ink-muted">
-                      {formatAddress(a, i18n.t('Block'), i18n.t('Bldg'))}
-                    </p>
-                    <div className="flex items-center gap-3 mt-2">
-                      {!a.is_default && (
-                        <button type="button" onClick={() => setDefaultAddress(a.id)} className="text-xs text-primary hover:underline">
-                          {i18n.t('Set as default')}
-                        </button>
-                      )}
-                      <button type="button" onClick={() => openEditAddress(a)} className="text-xs text-ink-dim hover:text-ink">
-                        {i18n.t('Edit')}
-                      </button>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => removeAddress(a.id)} className="text-destructive hover:text-destructive/80 text-xs shrink-0">
-                    {i18n.t('Delete')}
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div>
-          <h2 className="text-xl font-semibold font-display mb-4">{i18n.t('Order History')}</h2>
-          {orders.length === 0 ? (
-            <EmptyState
-              icon="📦"
-              title={i18n.t('No orders yet')}
-              description={i18n.t("You haven't placed any orders yet. Start shopping to see your order history here.")}
-              ctaText={i18n.t('Browse Products')}
-              ctaTo="/products"
-            />
-          ) : (
-            <>
-              <div className="space-y-4">
-                {orders.map((o) => (
-                  <div key={o.id} className="p-4 border border-border rounded-md">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-semibold">
-                        {i18n.t('Order')} #{o.id}
-                      </span>
-                      <span className={`text-xs px-2 py-0.5 rounded ${STATUS_COLORS[o.status] || STATUS_COLORS.placed}`}>
-                        {customerStatusLabel(o.status)}
-                      </span>
-                    </div>
-                    <p className="text-xs text-ink-dim mb-2">{new Date(o.created_at).toLocaleDateString(locale === 'ar' ? 'ar-KW' : 'en-KW')}</p>
-                    <div className="text-xs text-ink-muted space-y-1">
-                      {o.items.map((item) => (
-                        <p key={item.id}>
-                          {locale === 'ar' ? item.product_name_ar : item.product_name_en}
-                          {(locale === 'ar' ? item.variant_name_ar : item.variant_name_en) && ` — ${locale === 'ar' ? item.variant_name_ar : item.variant_name_en}`}
-                          {' '}x{item.quantity} — {formatKWD(item.unit_price)}
-                        </p>
-                      ))}
-                    </div>
-                    <p className="text-sm font-bold mt-2">{i18n.t('Total')}: {formatKWD(o.total)}</p>
-                    <Link to={`/orders/${o.id}/tracking`} className="inline-flex items-center min-h-11 me-5 text-sm text-primary-text underline">{i18n.t('Track order')}</Link>
-                    <InvoiceButtons id={o.id} />
-                    {o.status === 'placed' && (
-                      <button
-                        type="button"
-                        className="mt-2 text-sm text-destructive hover:underline"
-                        onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: session => {
-                          cancelMyOrder(o.id, session).then(() => {
-                            setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
-                          }).catch(e => setError(e.message))
-                        } })}
-                      >
-                        {i18n.t('Cancel')}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-              {orders.length < totalOrders && (
-                <div className="text-center mt-6">
-                  <Button variant="outline" onClick={loadMoreOrders} disabled={loadingMore}>
-                    {loadingMore ? i18n.t('Loading...') : i18n.t('Load More')}
+              <ul className="shop-lines">
+                {o.items.map(item => {
+                  const variant = locale === 'ar' ? item.variant_name_ar : item.variant_name_en
+                  return <li key={item.id}>
+                    <span>
+                      {locale === 'ar' ? item.product_name_ar : item.product_name_en}
+                      {variant && <> · <bdi>{variant}</bdi></>}
+                      {item.quantity > 1 && ` × ${item.quantity}`}
+                    </span>
+                    <bdi>{formatKWD(item.unit_price * item.quantity)}</bdi>
+                  </li>
+                })}
+                {o.discount > 0 && <li><span>{i18n.t('Discount')}</span><bdi dir="ltr">-{formatKWD(o.discount)}</bdi></li>}
+                <li><span>{i18n.t('Delivery')}</span><bdi>{formatKWD(o.shipping_fee)}</bdi></li>
+              </ul>
+              <p className="shop-order-total"><span>{i18n.t('Total')}</span><bdi>{formatKWD(o.total)}</bdi></p>
+              <div className="shop-links">
+                <Link to={`/orders/${o.id}/tracking`} className="shop-link">{i18n.t('Track order')}</Link>
+                <InvoiceButtons id={o.id} />
+                {o.status === 'placed' && (
+                  <Button type="button" variant="ghost"
+                    onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: session => {
+                      setError(null)
+                      cancelMyOrder(o.id, session).then(() => {
+                        setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
+                      }).catch(e => setError(e instanceof HttpError && e.status === 400 ? i18n.t(e.message) : i18n.t('Could not cancel this order. Try again.')))
+                    } })}
+                  >
+                    {i18n.t('Cancel')}
                   </Button>
+                )}
+              </div>
+            </li>
+          ))}
+          {(loadingMore || moreFailed) && <li className="shop-more">
+            {moreFailed && <div>
+              <FormError>{i18n.t('Failed to load orders')}</FormError>
+              <Button id="orders-retry" type="button" variant="secondary" onClick={loadMoreOrders}>{i18n.t('Retry')}</Button>
+            </div>}
+            <ul className="shop-orders" aria-hidden="true">
+              {Array.from({ length: Math.min(3, totalOrders - orders.length) }, (_, i) => <OrderPlaceholder key={i} />)}
+            </ul>
+          </li>}
+        </ul> : !error && <div className="shop-empty">
+          <strong>{i18n.t('No orders yet')}</strong>
+          <p>{i18n.t('Your first order will appear here.')}</p>
+          <ButtonLink to="/products">{i18n.t('Browse Products')}</ButtonLink>
+        </div>}
+      {orders.length < totalOrders && !moreFailed && (
+        <Button type="button" variant="secondary" onClick={loadMoreOrders} disabled={loadingMore}>
+          {loadingMore ? i18n.t('Loading...') : i18n.t('Load More')}
+        </Button>
+      )}
+    </section>
+  )
+
+  return (
+    <div className="shop-page">
+      <Seo title={i18n.t('My Profile')} description={i18n.t('Manage your orders, addresses, and account settings')} />
+      <PageHead title={i18n.t('My Profile')}
+        action={<Button type="button" variant="ghost" onClick={() => { logout(); navigate('/') }}>{i18n.t('Log Out')}</Button>} />
+      <p role="status" className="sr-only">{notice === 'loading' ? i18n.t('Loading...')
+        : notice === 'info' ? i18n.t('Personal info saved.')
+        : notice === 'address' && i18n.t('Address saved.')}</p>
+      <div className={`shop-columns-2${ordersLate ? ' shop-orders-late' : ''}${ordersLast ? ` shop-orders-last${ordersTall ? ' shop-orders-tall' : ''}` : waiting && (loadingOrders || loadingMore) ? ' shop-waiting' : ''}`}>
+        {!ordersLast && ordersSection}
+        <div className="shop-panel">
+          <section className="shop-section" aria-labelledby="info-title">
+            <div className="shop-section-head">
+              <h2 id="info-title" tabIndex={-1}>{i18n.t('Personal Info')}</h2>
+              {confirmed && user.role !== 'owner' && !editingInfo && <Button type="button" variant="ghost" onClick={openEditInfo}>{i18n.t('Edit')}</Button>}
+            </div>
+            {!confirmed && !editingInfo ? (error && addressesFailed ? <>
+              <FormError>{i18n.t('Failed to load data')}</FormError>
+              <Button type="button" variant="ghost" onClick={retryAll}>{i18n.t('Retry')}</Button>
+            </> : (
+              <div className="shop-details" aria-hidden="true">
+                <strong><Skeleton /></strong>
+                <span><Skeleton /></span>
+                {user.phone && <span><Skeleton /></span>}
+              </div>
+            )) : editingInfo ? (
+              <form className="shop-form" onSubmit={event => { event.preventDefault(); saveInfo() }}>
+                <Field {...infoField('name_ar')} label={i18n.t('Name (Arabic)')} required autoFocus />
+                <Field {...infoField('name_en')} label={i18n.t('Name (English)')} required />
+                <Field {...infoField('phone')} label={i18n.t('Phone')} type="tel" dir="ltr" autoComplete="tel" />
+                <FormError>{infoError}</FormError>
+                <div className="shop-form-actions">
+                  <SubmitButton busy={savingInfo}>{savingInfo ? i18n.t('Saving...') : i18n.t('Save')}</SubmitButton>
+                  <Button type="button" variant="ghost" onClick={closeInfo}>{i18n.t('Cancel')}</Button>
                 </div>
-              )}
-            </>
-          )}
+              </form>
+            ) : (
+              <div className="shop-details">
+                <strong>{locale === 'ar' ? user.name_ar : user.name_en}</strong>
+                <span><bdi>{user.email}</bdi></span>
+                {user.phone && <span><bdi dir="ltr">{user.phone}</bdi></span>}
+              </div>
+            )}
+          </section>
+
+          <section className="shop-section" aria-labelledby="addresses-title" aria-busy={loadingAddresses} style={{ minHeight: addressesHeight }}>
+            <div className="shop-section-head">
+              <h2 id="addresses-title" tabIndex={-1}>{i18n.t('Addresses')}</h2>
+              {!showAddressForm && (addresses.length > 0 || addressesFailed) && <Button type="button" variant="ghost" onClick={openNewAddress}><ShopIcon name="plus" />{i18n.t('Add Address')}</Button>}
+            </div>
+            {showAddressForm ? <>
+              <h3>{editingAddressId ? i18n.t('Edit Address') : i18n.t('New Address')}</h3>
+              <form className="shop-form shop-address-form" onSubmit={event => { event.preventDefault(); saveAddress() }}>
+                <Field {...addressField('label')} label={i18n.t('Address label')} half autoFocus />
+                <Field {...addressField('area')} label={i18n.t('Area')} half required />
+                <Field {...addressField('city')} label={i18n.t('City')} half required />
+                <Field {...addressField('block')} label={i18n.t('Block')} half required />
+                <Field {...addressField('street')} label={i18n.t('Street')} note={i18n.t('We use your block and street to calculate the delivery fee.')} required />
+                <Field {...addressField('building')} label={i18n.t('Building')} half />
+                <Field {...addressField('floor')} label={i18n.t('Floor')} half />
+                <Field {...addressField('apartment')} label={i18n.t('Apartment')} half />
+                <FormError>{addrError}</FormError>
+                <div className="shop-form-actions">
+                  <SubmitButton busy={saving}>{saving ? i18n.t('Saving...') : i18n.t('Save')}</SubmitButton>
+                  <Button type="button" variant="ghost" onClick={closeAddress}>{i18n.t('Cancel')}</Button>
+                </div>
+              </form>
+            </> : <>
+              {addressesFailed && <>
+                <FormError>{i18n.t('Failed to load data')}</FormError>
+                <Button type="button" variant="ghost" onClick={retryAddresses}>{i18n.t('Retry')}</Button>
+              </>}
+              {loadingAddresses ? <ul className="shop-addresses" aria-hidden="true"><li><strong><Skeleton /></strong><p><Skeleton /></p><div className="shop-link" /></li></ul>
+                : addresses.length > 0 ? <ul className="shop-addresses">
+                  {addresses.map(a => (
+                    <li key={a.id}>
+                      <div>
+                        <strong>{a.label || i18n.t('Address')}</strong>
+                        {!!a.is_default && <span className="shop-tag">{i18n.t('Default')}</span>}
+                      </div>
+                      <p>{formatAddress(a, i18n.t('Block'), i18n.t('Building'))}</p>
+                      <div className="shop-links">
+                        {!a.is_default && <Button type="button" variant="ghost" onClick={() => setDefaultAddress(a.id)}>{i18n.t('Set as default')}</Button>}
+                        <Button type="button" variant="ghost" onClick={() => openEditAddress(a)}>{i18n.t('Edit')}</Button>
+                        <Button type="button" variant="ghost" onClick={() => removeAddress(a.id)}>{i18n.t('Delete')}</Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul> : !addressesFailed && <div className="shop-empty">
+                  <strong>{i18n.t('No addresses saved')}</strong>
+                  <p>{i18n.t('Save a delivery address to use at checkout.')}</p>
+                  <Button type="button" variant="secondary" className="shop-button" onClick={openNewAddress}>{i18n.t('Add Address')}</Button>
+                </div>}
+            </>}
+          </section>
         </div>
+        {ordersLast && ordersSection}
       </div>
-    </PageState>
       {confirmAction && (
         <ConfirmDialog
           message={confirmAction.message}
@@ -390,6 +515,19 @@ function Profile() {
           onCancel={() => setConfirmAction(null)}
         />
       )}
-    </>
+    </div>
   )
+}
+
+// Matches the one-column layout in pages.css.
+const PHONE = '(max-width: 860px)'
+const onPhone = () => matchMedia(PHONE).matches
+
+function OrderPlaceholder() {
+  return <li>
+    <div className="shop-order-top"><h3><Skeleton /></h3><time><Skeleton /></time></div>
+    <ul className="shop-lines">{[1, 2].map(i => <li key={i}><Skeleton /></li>)}</ul>
+    <p className="shop-order-total"><Skeleton /></p>
+    <div className="shop-link" />
+  </li>
 }

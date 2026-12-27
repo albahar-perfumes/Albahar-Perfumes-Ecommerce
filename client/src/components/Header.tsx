@@ -165,8 +165,8 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
                 {admin && menuLink('/admin', i18n.t('Admin'), pathname.startsWith('/admin'))}
                 {user ? <>
                   {menuLink('/profile', (locale === 'ar' ? user.name_ar : user.name_en) || i18n.t('My Profile'), pathname === '/profile')}
-                  <button type="button" className="shop-menu-link" onClick={() => { dismiss(); setConfirmLogout(true) }}>{i18n.t('Logout')}</button>
-                </> : menuLink('/login', i18n.t('Login'), pathname === '/login')}
+                  <button type="button" className="shop-menu-link" onClick={() => { dismiss(); setConfirmLogout(true) }}>{onAdminPage ? i18n.t('Logout') : i18n.t('Log Out')}</button>
+                </> : menuLink('/login', onAdminPage ? i18n.t('Login') : i18n.t('Log In'), pathname === '/login')}
                 <LocaleToggle /><ThemeToggle />
               </div>
             </div>

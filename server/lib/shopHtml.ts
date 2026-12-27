@@ -30,6 +30,7 @@ export const arabic = {
   'Warm saffron and white musk': 'زعفران دافئ ومسك أبيض',
   'You May Also Like': 'قد ينال إعجابك',
   'Browse products': 'تصفح المنتجات',
+  'Browse Products': 'تصفح المنتجات',
   'Customer': 'عميل',
   'Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one.':
     'يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. في الفرع، نردّ لك المبلغ بنفس طريقة الدفع، إلا إذا وافقت على طريقة أخرى.',
@@ -40,7 +41,7 @@ export const arabic = {
   'Latest articles and news from Al Bahar Perfumes': 'أحدث المقالات والأخبار من البحر للعطور',
   'Services': 'الخدمات',
   'Professional perfume compliance and certification services in Kuwait': 'خدمات احترافية للامتثال والشهادات للعطور في الكويت',
-  'Contact Us': 'اتصل بنا',
+  'Contact Us': 'تواصل معنا',
   'Get in touch with {brand} in Kuwait': 'تواصل مع {brand} في الكويت',
   'Terms & Conditions': 'الشروط والأحكام',
   'Privacy policy': 'سياسة الخصوصية',
@@ -48,7 +49,7 @@ export const arabic = {
   'Not Found': 'غير موجود',
   'Page not found — {brand}': 'الصفحة غير موجودة — {brand}',
   'Page Not Found': 'الصفحة غير موجودة',
-  "The page you're looking for doesn't exist.": 'الصفحة التي تبحث عنها غير موجودة',
+  'The link may have changed or the page may have been removed.': 'ربما تغيّر الرابط أو حُذفت الصفحة.',
   'Go Home': 'العودة للرئيسية',
 }
 export const brand = 'AlBahar Perfumes'
@@ -179,7 +180,7 @@ export function notFound(shell: string, lang: Lang, site: string, root = '') {
   return fillShell(shell, {
     lang, site, title: `${translate(lang, 'Not Found')} — ${brand}`, description: translate(lang, 'Page not found — {brand}', { brand }),
     // The client then keeps this title in both languages, even on a product page that has no title of its own yet.
-    missing: true, root: copy(`<h1>${translate(lang, 'Page Not Found')}</h1><p>${translate(lang, "The page you're looking for doesn't exist.")}</p>
-      <p>${link('/', translate(lang, 'Go Home'))}</p><p>${link('/products', translate(lang, 'Browse products'))}</p>`) + root,
+    missing: true, root: copy(`<h1>${translate(lang, 'Page Not Found')}</h1><p>${translate(lang, 'The link may have changed or the page may have been removed.')}</p>
+      <p>${link('/', translate(lang, 'Go Home'))}</p><p>${link('/products', translate(lang, 'Browse Products'))}</p>`) + root,
   })
 }

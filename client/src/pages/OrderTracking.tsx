@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
-import { PageState } from '../components/PageState'
 import { InvoiceButtons } from '../components/InvoiceButtons'
 import { Seo } from '../components/Seo'
+import { Skeleton } from '../components/Skeleton'
+import { ShopIcon } from '../components/shop/ShopIcon'
+import { FormError, SplitPage } from '../components/shop/ShopPage'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { getTracking, type Tracking } from '../lib/api/orders'
 import type { OrderStatus } from '../lib/config'
 import { customerStatusLabel } from '../lib/orderLabels'
+import { shopTime } from '../lib/shopDate'
 
 const progress: OrderStatus[] = ['placed', 'confirmed', 'packed', 'dispatched', 'delivered']
 
@@ -35,30 +38,29 @@ function TrackingDetails({ id, sig }: { id: number; sig: string }) {
 
   const title = i18n.t('Track order')
   return (
-    <div className="mx-auto max-w-lg px-5 py-10 sm:py-16">
+    <SplitPage title={<>{title} {id > 0 && <bdi>#{id}</bdi>}</>} action={<div className="shop-track">
+      {order?.delivery_tracking_url && <a href={order.delivery_tracking_url} target="_blank" rel="noopener noreferrer"
+        data-variant="primary" className="shared-button shop-button">{i18n.t('Track courier')}</a>}
+      {order !== null && <div className="shop-track-invoice">{order && <InvoiceButtons id={id} sig={user ? undefined : sig} />}</div>}
+      <p className="shop-switch">{i18n.t('Need help with this order?')} <Link className="shop-link" to="/contact">{i18n.t('Contact Us')}</Link></p>
+    </div>}>
       <Seo title={title} />
-      <h1 className="text-3xl font-display mb-6">{title} {order && <bdi>#{order.id}</bdi>}</h1>
-      <PageState loading={order === undefined} error={order === null ? i18n.t('Could not load this order. Check your link or sign in to the account that placed it.') : null}>
-        {order && <>
-          <InvoiceButtons id={id} sig={user ? undefined : sig} />
-          <ol className="ms-2 mt-8">
-            {timeline(order).map(({ status, time, current, upcoming }, index) => (
-              <li key={index} aria-current={current ? 'step' : undefined}
-                className="relative border-s border-border last:border-transparent ps-6 pb-7 flex items-baseline justify-between gap-x-4 gap-y-1 flex-wrap">
-                <span aria-hidden="true" className={`absolute top-1.5 -start-1.5 size-3 rounded-full border ${upcoming ? 'bg-bg border-ink-muted' : 'bg-primary-text border-primary-text'} ${current ? 'outline-1 outline-offset-3 outline-primary-text' : ''}`} />
-                <span className={current ? 'text-primary-text font-semibold' : upcoming ? 'text-ink-muted' : ''}>{customerStatusLabel(status)}</span>
-                {time && <time className="text-sm text-ink-muted tabular-nums" dateTime={time}>
-                  {new Date(time).toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-KW', { timeZone: 'Asia/Kuwait', dateStyle: 'medium', timeStyle: 'short' })}
-                </time>}
-              </li>
-            ))}
+      {order === null ? <FormError>{i18n.t('Could not load this order. Check your link or sign in to the account that placed it.')}</FormError>
+        : order ? <ol className="shop-steps">
+          {timeline(order).map(({ status, time, current, upcoming }, index) => (
+            <li key={index} aria-current={current ? 'step' : undefined} className={current || upcoming ? undefined : 'done'}>
+              <span className="shop-dot">{!upcoming && <ShopIcon name={progress.includes(status as OrderStatus) ? 'check' : 'close'} />}</span>
+              <strong>{customerStatusLabel(status)}</strong>
+              {time && <time dateTime={time}>{shopTime(time, locale)}</time>}
+            </li>
+          ))}
+        </ol> : <>
+          <p role="status" className="sr-only">{i18n.t('Loading...')}</p>
+          <ol className="shop-steps" aria-hidden="true">
+            {progress.map(status => <li key={status}><span className="shop-dot" /><strong><Skeleton /></strong></li>)}
           </ol>
-          {order.delivery_tracking_url && <a href={order.delivery_tracking_url} target="_blank" rel="noopener noreferrer"
-            className="inline-flex items-center min-h-12 px-6 rounded-md bg-[var(--color-primary-button)] text-white hover:brightness-110">{i18n.t('Track courier')}</a>}
         </>}
-      </PageState>
-      <div className="mt-6 border-t border-border pt-3"><Link className="inline-flex items-center min-h-11 text-primary-text underline" to="/contact">{i18n.t('Contact Us')}</Link></div>
-    </div>
+    </SplitPage>
   )
 }
 

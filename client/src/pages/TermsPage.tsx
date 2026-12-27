@@ -41,8 +41,8 @@ export function TermsPage({ privacyLive }: { privacyLive?: boolean }) {
           <p><ReturnPolicy /></p>
           <h2 className="text-xl font-semibold font-display mt-6">تعديل الشروط</h2>
           <p>نحتفظ بالحق في تعديل هذه الشروط في أي وقت. سيتم نشر التعديلات على هذه الصفحة.</p>
-          <h2 className="text-xl font-semibold font-display mt-6">اتصل بنا</h2>
-          <p>للاستفسارات المتعلقة بهذه الشروط، يرجى التواصل معنا عبر صفحة اتصل بنا.</p>
+          <h2 className="text-xl font-semibold font-display mt-6">تواصل معنا</h2>
+          <p>للاستفسارات المتعلقة بهذه الشروط، يرجى مراسلتنا عبر صفحة «تواصل معنا».</p>
         </div>
       ) : (
         <div className="space-y-4 text-ink leading-relaxed">
