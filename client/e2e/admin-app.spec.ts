@@ -144,7 +144,7 @@ test('the next person can log in only after an offline logout completes', async 
     return route.fulfill({ json: { ok: true, data: path.endsWith('login') ? { user: { id: 2, role: 'owner', name_en: 'Next' }, token: 'next' } : null } })
   })
   await page.goto('/admin/orders?lang=en')
-  await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Other pages' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Logout' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   const warning = page.getByRole('status').filter({ hasText: 'The last logout will finish when this device reconnects' })
@@ -195,8 +195,7 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   }
 
   await page.bringToFront()
-  await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Logout' }).click()
+  await page.getByRole('button', { name: 'Logout' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(other.getByRole('heading', { name: 'Orders' })).toBeHidden()
   for (const tab of [shop, queued]) await expect(tab.getByRole('main').getByText('Login failed.')).toBeVisible()

@@ -101,7 +101,7 @@ test('closing a WhatsApp draft and leaving orders cancels the pending navigation
   const pending = new Promise<import('@playwright/test').Route>(resolve => page.route(path, route => resolve(route)))
   const [draft, request] = await Promise.all([page.waitForEvent('popup'), pending, page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
   await draft.close()
-  await page.locator('aside').getByRole('link', { name: 'Products', exact: true }).click()
+  await page.locator('aside').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/products$/)
   const finished = page.waitForResponse(path)
   await request.fulfill({ json: { ok: true, data: { url: 'https://store.example.test', phone: '96550000012', subject: 'Invoice' } } })
@@ -112,9 +112,9 @@ test('closing a WhatsApp draft and leaving orders cancels the pending navigation
 
 test('Back during a stuck refresh closes a pending WhatsApp draft', async ({ page }) => {
   await invoiceOrders(page)
-  await page.locator('aside').getByRole('link', { name: 'Products', exact: true }).click()
+  await page.locator('aside').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/products$/)
-  await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible() // Leaving sooner replaces this history entry.
+  await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible() // Leaving sooner replaces this history entry.
   await page.locator('aside').getByRole('link', { name: 'Orders', exact: true }).click()
   let requests = 0
   await page.route('**/api/admin/orders/731/invoice-whatsapp', () => { requests++ })
@@ -816,137 +816,353 @@ test('checkout refreshes stale prices before a second payment attempt', async ({
   await expect.poll(() => totals).toEqual([15.345, 17.5])
 })
 
-test('size changes stay with the current product and can be retried after rejection', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
-  const products = ['Oud', 'Musk'].map((name, index) => ({ id: index + 1, name_en: name, sku: name, price: 4, has_variants: true }))
-  await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: products, total: 2 } }))
-  await page.route('**/api/admin/documents', route => route.fulfill({ json: { ok: true, data: { documents: [], products: [] } } }))
-  let release!: () => void
-  const held = new Promise<void>(resolve => { release = resolve })
-  let started!: () => void
-  const requested = new Promise<void>(resolve => { started = resolve })
-  const writes: string[] = []
-  await page.route('**/api/admin/products/*/variants', async route => {
-    const oud = route.request().url().endsWith('/1/variants')
-    if (oud) { started(); await held }
-    const product_id = oud ? 1 : 2
-    const data = [{ product_id, id: product_id * 10, name_en: oud ? 'Older size' : 'Current size', sku: 'V', stock: 3, price: 4 }]
-    await route.fulfill({ json: { ok: true, data } })
-  })
-  await page.route('**/api/admin/variants/*', async route => {
-    writes.push(new URL(route.request().url()).pathname)
-    await route.fulfill({ status: 409, json: { ok: false, error: 'Save rejected' } })
-  })
-  await page.goto('/admin/products')
-  const open = async (name: string) => {
-    await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: 'Edit' }).click()
-    await page.getByRole('button', { name: 'Show more' }).click()
+test.describe('stock list', () => {
+  const size = (id: number, product_id: number, name: string, stock: number) => ({ id, product_id, name_en: name, name_ar: name, sku: `S${id}`, stock, price: 4 })
+  const product = (id: number, name: string, sizes: ReturnType<typeof size>[]) => ({ id, name_en: name, name_ar: name, sku: name, price: 4, stock: 0, has_variants: true, details_version: 1, sizes })
+  async function serve(page: Page, products: ReturnType<typeof product>[]) {
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_products_and_stock'] })))
+    await page.route('**/api/admin/products?*', route => {
+      const params = new URL(route.request().url()).searchParams, id = params.get('id'), q = params.get('q') ?? ''
+      const data = products.filter(p => (!id || p.id === Number(id)) && p.name_en.includes(q))
+      return route.fulfill({ json: { ok: true, data, total: data.length } })
+    })
   }
-  await open('Oud')
-  await requested
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await open('Musk')
-  const size = page.getByText('Current size', { exact: true })
-  await expect(size).toBeVisible()
-  release()
-  const row = size.locator('..')
-  await row.getByPlaceholder('Stock').fill('77')
-  await row.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Save rejected').first()).toBeVisible()
-  await expect(row.getByPlaceholder('Stock')).toHaveValue('77')
-  await row.getByPlaceholder('Stock').fill('7')
-  await row.getByRole('button', { name: 'Save' }).click()
-  await expect.poll(() => writes).toEqual(['/api/admin/variants/20', '/api/admin/variants/20'])
-})
+  const stock = (page: Page, name: string) => page.getByRole('group', { name, exact: true }).getByRole('spinbutton', { name: 'Stock' })
 
-test.describe('product editor', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_products_and_stock', 'edit_wholesale_prices'] })))
-    const product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, effective_stock: 3, details_version: 7 }
-    await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: [product], total: 1 } }))
+  test('drafts stay with their product, and a retry sends only the sizes that failed', async ({ page }) => {
+    await serve(page, [product(1, 'Oud', [size(10, 1, 'Oud 50', 3)]), product(2, 'Musk', [size(20, 2, 'Musk 50', 3), size(21, 2, 'Musk 100', 8)])])
+    let refuse = true
+    const writes: unknown[] = []
+    await page.route('**/api/admin/variants/*', route => {
+      const id = Number(new URL(route.request().url()).pathname.split('/').pop())
+      writes.push([id, route.request().postDataJSON()])
+      if (id === 21 && refuse) return route.fulfill({ status: 500, json: { ok: false, error: 'Save rejected' } })
+      return route.fulfill({ json: { ok: true, data: {} } })
+    })
     await page.goto('/admin/products')
-    await page.getByRole('button', { name: 'Edit' }).click()
+    const oud = page.getByRole('button', { name: /^Oud/ }), musk = page.getByRole('button', { name: /^Musk/ })
+    await oud.click()
+    await stock(page, 'Oud 50').fill('5')
+    await musk.click()
+    await expect(oud).toContainText('Unsaved changes')
+    await stock(page, 'Musk 50').fill('7')
+    await page.getByRole('group', { name: 'Musk 100' }).getByRole('button', { name: 'Increase stock' }).click()
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await expect(stock(page, 'Musk 100')).toHaveValue('9')
+    refuse = false
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Musk saved.' })).toBeVisible()
+    expect(writes).toEqual([[20, { stock: 7, stock_was: 3 }], [21, { stock: 9, stock_was: 8 }], [21, { stock: 9, stock_was: 8 }]])
+    // The unsaved draft survives a search that hides its product.
+    const search = page.getByRole('searchbox', { name: 'Product name or SKU' })
+    await search.fill('Musk')
+    await expect(oud).toHaveCount(0)
+    await expect(page).toHaveURL(/q=Musk/)
+    await search.fill('')
+    await oud.click()
+    await expect(stock(page, 'Oud 50')).toHaveValue('5')
+    await page.getByRole('link', { name: 'Categories' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(stock(page, 'Oud 50')).toHaveValue('5')
+  })
+
+  test('an order that changed the stock stops the save, and only that quantity is cleared', async ({ page }) => {
+    const [small, large] = [size(10, 1, 'Small', 9), size(11, 1, 'Large', 4)]
+    await serve(page, [product(1, 'Oud', [small, large])])
+    const writes: unknown[] = []
+    await page.route('**/api/admin/variants/*', route => {
+      const target = route.request().url().endsWith('/10') ? small : large, { stock_was, ...changes } = route.request().postDataJSON()
+      writes.push([target.id, changes])
+      if (stock_was !== undefined && stock_was !== target.stock) return route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+      Object.assign(target, changes)
+      return route.fulfill({ json: { ok: true, data: target } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await stock(page, 'Small').fill('20')
+    await page.getByRole('group', { name: 'Small' }).getByLabel('Price').fill('5.5')
+    await stock(page, 'Large').fill('6')
+    small.stock = 8
+    await page.getByRole('button', { name: 'Save 3 changes' }).click()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(stock(page, 'Small')).toHaveValue('8')
+    await expect(page.getByRole('group', { name: 'Small' }).getByLabel('Price')).toHaveValue('5.5')
+    await expect(stock(page, 'Large')).toHaveValue('6')
+    await stock(page, 'Small').fill('19')
+    await page.getByRole('button', { name: 'Save 3 changes' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Oud saved.' })).toBeVisible()
+    expect(writes).toEqual([[10, { price: 5.5, stock: 20 }], [10, { price: 5.5, stock: 19 }], [11, { stock: 6 }]])
   })
 
   test('closing a product and navigating away do not release its pending size write', async ({ page }) => {
-    const size = { product_id: 1, id: 10, name_en: 'Small', sku: 'S', stock: 3, price: 4 }
-    let finish!: () => void
-    const held = new Promise<void>(resolve => { finish = resolve })
-    await page.route('**/api/admin/products/1/variants', route => route.fulfill({ json: { ok: true, data: [size] } }))
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small])])
+    const held = Promise.withResolvers<void>()
     await page.route('**/api/admin/variants/10', async route => {
-      await held
-      size.stock = route.request().postDataJSON().stock
-      await route.fulfill({ json: { ok: true, data: size } })
+      await held.promise
+      small.stock = route.request().postDataJSON().stock
+      await route.fulfill({ json: { ok: true, data: small } })
     })
-    const sizeRow = page.getByText('Small', { exact: true }).locator('..')
-    const edit = page.getByRole('button', { name: 'Edit' })
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await sizeRow.getByPlaceholder('Stock').fill('12')
+    await page.goto('/admin/products')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('12')
     const started = page.waitForRequest('**/api/admin/variants/10')
-    await sizeRow.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: 'Save change' }).click()
     await started
-    await page.getByRole('button', { name: 'Cancel' }).click()
     try {
-      await expect(edit).toBeDisabled()
-      const nav = page.locator('aside')
+      await row.click()
+      await expect(row).toBeDisabled()
+      const nav = page.getByRole('navigation', { name: 'Admin pages' })
       await nav.getByRole('link', { name: 'Categories' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
       await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
-      await nav.getByRole('link', { name: 'Products' }).click()
-      await expect(edit).toBeVisible()
-      await expect(edit).toBeDisabled({ timeout: 1000 })
-    } finally { finish() }
-    await edit.click()
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await expect(sizeRow.getByPlaceholder('Stock')).toHaveValue('12')
-    await sizeRow.getByPlaceholder('Stock').fill('6')
-    await sizeRow.getByRole('button', { name: 'Save' }).click()
-    await expect.poll(() => size.stock).toBe(6)
-    await page.reload()
-    await edit.click()
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await expect(sizeRow.getByPlaceholder('Stock')).toHaveValue('6')
+      await nav.getByRole('link', { name: 'Stock' }).click()
+      await expect(row).toBeVisible()
+      await expect(row).toBeDisabled({ timeout: 1000 })
+    } finally { held.resolve() }
+    await expect(row).toContainText('Small: 12')
+    await row.click()
+    await stock(page, 'Small').fill('6')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect.poll(() => small.stock).toBe(6)
+  })
+
+  test('a stock conflict stays visible after staff close the product', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small])])
+    const held = Promise.withResolvers<void>()
+    await page.route('**/api/admin/variants/10', async route => {
+      await held.promise
+      small.stock = 2
+      await route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+    })
+    await page.goto('/admin/products')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('22')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await row.click()
+    held.resolve()
+    await expect(page.getByRole('alert')).toHaveText('Some changes to Oud were not saved. Open it to check.')
+    await expect(row).toContainText('Unsaved changes')
+    await row.click()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 22')
+    await expect(stock(page, 'Small')).toHaveValue('2')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('a failed save stays on screen when the product leaves the low stock list', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3), oud = product(1, 'Oud', [small])
+    await serve(page, [oud])
+    await page.route('**/api/admin/products?*low=1*', route => {
+      const data = small.stock < 5 ? [oud] : []
+      return route.fulfill({ json: { ok: true, data, total: data.length } })
+    })
+    await page.route('**/api/admin/variants/10', route => {
+      small.stock = 8
+      return route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+    })
+    await page.goto('/admin/products?low=1')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('20')
+    const listed = page.waitForResponse('**/api/admin/products?*low=1*')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await listed
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 20')
+    await expect(stock(page, 'Small')).toHaveValue('8')
+    await row.click()
+    await expect(page.getByRole('alert')).toHaveText('Some changes to Oud were not saved. Open it to check.')
+    await row.click()
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 20')
+  })
+
+  test('saving another size keeps the quantity that a conflict replaced', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small, size(11, 1, 'Large', 4)])])
+    await page.route('**/api/admin/variants/*', route => {
+      const { stock_was } = route.request().postDataJSON()
+      if (route.request().url().endsWith('/10') && stock_was === 3) {
+        small.stock = 2
+        return route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+      }
+      return route.fulfill({ json: { ok: true, data: {} } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await stock(page, 'Small').fill('24')
+    await stock(page, 'Large').fill('18')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    const lost = page.getByRole('alert').getByRole('listitem')
+    await expect(lost).toHaveText('Small, Stock: 24')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Oud saved.' })).toBeVisible()
+    await expect(lost).toHaveText('Small, Stock: 24')
+    const categories = page.getByRole('link', { name: 'Categories' })
+    await categories.press('Enter')
+    await expect(page.getByRole('dialog')).toContainText('You will lose your unsaved changes')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    // The closed question returns focus to the link. Typing before that would go to the link.
+    await expect(categories).toBeFocused()
+    // Saving that quantity again settles the conflict.
+    await stock(page, 'Small').fill('23')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(lost).toHaveCount(0)
+    await page.getByRole('link', { name: 'Categories' }).click()
+    await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
+  })
+
+  test('the typed price is shown when someone else adds the first size', async ({ page }) => {
+    const oud = { ...product(1, 'Oud', []), stock: 3, has_variants: false }
+    await serve(page, [oud])
+    await page.route('**/api/admin/products/1', route => {
+      Object.assign(oud, { stock: 0, has_variants: true, sizes: [size(10, 1, 'Small', 5)] })
+      return route.fulfill({ status: 409, json: { ok: false, error: 'Product has size variants — stock is managed per size' } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await page.getByLabel('Price', { exact: true }).fill('6.5')
+    await page.getByRole('spinbutton', { name: 'Stock' }).fill('9')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect(stock(page, 'Small')).toHaveValue('5')
+    await expect(page.getByRole('alert').getByRole('listitem')).toHaveText(['Price: 6.5', 'Stock: 9'])
+    await page.getByRole('link', { name: 'Categories' }).click()
+    await expect(page.getByRole('dialog')).toContainText('You will lose your unsaved changes')
+  })
+
+  test('undo after a partly failed save keeps the size that was saved', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small, size(11, 1, 'Large', 4)])])
+    await page.route('**/api/admin/variants/*', route => {
+      if (route.request().url().endsWith('/11')) return route.fulfill({ status: 500, json: { ok: false, error: 'Save rejected' } })
+      small.stock = route.request().postDataJSON().stock
+      return route.fulfill({ json: { ok: true, data: small } })
+    })
+    await page.goto('/admin/products')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('22')
+    await stock(page, 'Large').fill('22')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await row.click()
+    await expect(row).toContainText('Small: 22')
+    await row.click()
+    await expect(stock(page, 'Small')).toHaveValue('22')
+    await expect(stock(page, 'Large')).toHaveValue('4')
+  })
+
+  test('a login change in another tab stops the sizes that are still waiting to save', async ({ page }) => {
+    await serve(page, [product(1, 'Oud', [size(10, 1, 'Small', 3), size(11, 1, 'Large', 4)])])
+    await page.addInitScript(() => localStorage.setItem('token', JSON.stringify('first-login')))
+    const held = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/variants/*', async route => {
+      writes.push([new URL(route.request().url()).pathname, route.request().headers().authorization])
+      await held.promise
+      await route.fulfill({ json: { ok: true, data: {} } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await stock(page, 'Small').fill('5')
+    await stock(page, 'Large').fill('6')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    await page.evaluate(() => localStorage.setItem('token', JSON.stringify('second-login')))
+    held.resolve()
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await expect(stock(page, 'Large')).toHaveValue('6')
+    expect(writes).toEqual([['/api/admin/variants/10', 'Bearer first-login']])
+  })
+})
+
+test.describe('product editor', () => {
+  type Fixture = Record<string, unknown> & { sizes: Record<string, unknown>[] }
+  let product: Fixture
+  const answer = (data: unknown, status = 200) => ({ status, json: status === 200 ? { ok: true, data, total: 1 } : { ok: false, error: data } })
+  const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true })
+  const photos = (...names: string[]) => names.map(name => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from('fixture') }))
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff',
+      permissions: ['edit_products_and_stock', 'edit_wholesale_prices', 'manage_documents_and_library'] })))
+    product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, images: null, details: {}, details_version: 7, sizes: [] }
+    await page.route('**/api/admin/products?*', route => route.fulfill(answer([product])))
+    await page.route('**/api/admin/documents', route => route.fulfill(answer({ documents: [], products: [] })))
+    await page.goto('/admin/products/1')
+    await expect(field(page, 'Name (EN)')).toHaveValue('Oud')
   })
 
   test('image upload and removal are reachable by keyboard', async ({ page }) => {
     // Enable file chooser interception before the first keyboard interaction.
-    page.on('filechooser', chooser => chooser.setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('fixture') }))
-    await page.route('**/api/admin/upload', route => route.fulfill({ json: { ok: true, data: ['photo.webp'] } }))
-    await page.getByRole('button', { name: 'Show more' }).click()
-    const description = page.getByRole('textbox', { name: 'Description (AR)', exact: true })
-    await description.press('Tab')
-    const upload = page.getByRole('button', { name: 'Upload Images' })
+    page.on('filechooser', chooser => chooser.setFiles(photos('photo.jpg')))
+    await page.route('**/api/admin/upload', route => route.fulfill(answer(['photo.webp'])))
+    const featured = page.getByRole('checkbox', { name: 'Featured' }), upload = page.getByRole('button', { name: 'Upload Images' })
+    await featured.press('Tab')
     await expect(upload).toBeFocused({ timeout: 1000 })
     await page.keyboard.press('Enter')
     const remove = page.getByRole('button', { name: 'Remove photo.webp' })
     await expect(remove).toBeAttached()
-    await description.press('Tab')
+    await featured.press('Tab')
     await expect(remove).toBeFocused()
     await expect(remove).toHaveCSS('opacity', '1')
     await page.keyboard.press('Enter')
     await expect(remove).toHaveCount(0)
-    await page.getByRole('button', { name: 'Add Product' }).click()
-    await page.getByPlaceholder('Images (comma-separated filenames)').press('Tab')
-    await expect(page.getByRole('group').filter({ hasText: 'Create Product' }).getByRole('button', { name: 'Upload Images' })).toBeFocused()
-    await page.keyboard.press('Space')
-    await expect(page.getByText('1 uploaded')).toBeVisible()
+  })
+
+  test('a new product is created once with its photos and opens for its sizes', async ({ page }) => {
+    const created = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/upload', route => route.fulfill(answer(['photo.webp'])))
+    await page.route('**/api/admin/products', async route => {
+      writes.push(route.request().postDataJSON())
+      if (writes.length === 1) return route.fulfill(answer('Failed to create product', 400))
+      await created.promise
+      return route.fulfill(answer(product))
+    })
+    await page.goto('/admin/products/new')
+    await field(page, 'Name (AR)').fill('عود')
+    await field(page, 'Name (EN)').fill('Oud')
+    await field(page, 'SKU').fill('OUD')
+    await page.getByLabel('Price', { exact: true }).fill('4')
+    await page.locator('input[type=file]').setInputFiles(photos('photo.jpg'))
+    await expect(page.getByRole('button', { name: 'Remove photo.webp' })).toBeVisible()
+    const add = page.getByRole('button', { name: 'Add Product' })
+    await add.click()
+    await expect(page.getByRole('alert')).toContainText('no other product uses this SKU')
+    await add.click()
+    const saving = page.getByRole('button', { name: 'Saving...' })
+    await saving.press('Enter')
+    // The new product opens in a new form, so anything typed here now would be lost.
+    await expect(field(page, 'Name (EN)')).toBeDisabled()
+    created.resolve()
+    await expect(page).toHaveURL(/\/admin\/products\/1$/)
+    await expect(page.getByText('Product added. You can now add sizes.')).toBeFocused()
+    const body = { name_ar: 'عود', name_en: 'Oud', sku: 'OUD', price: 4, images: ['photo.webp'] }
+    expect(writes).toEqual([body, body])
   })
 
   test('reordering photos keeps both translations and saves the edited notes with the product', async ({ page }) => {
-    await page.route('**/api/admin/upload', route => route.fulfill({ json: { ok: true, data: ['box.webp', 'cap.webp'] } }))
-    await page.route('**/api/admin/products/1', route => route.fulfill({ json: { ok: true, data: {} } }))
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await page.locator('tbody input[type=file]').setInputFiles(['box.jpg', 'cap.jpg'].map(name => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from('fixture') })))
-    const field = (name: string) => page.getByRole('textbox', { name, exact: true })
-    await field('Alt text for photo 2 (EN)').fill('Gold cap')
-    await field('Alt text for photo 2 (AR)').fill('غطاء ذهبي')
+    await page.route('**/api/admin/upload', route => route.fulfill(answer(['box.webp', 'cap.webp'])))
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer({})))
+    await page.locator('input[type=file]').setInputFiles(photos('box.jpg', 'cap.jpg'))
+    await field(page, 'Alt text for photo 2 (EN)').fill('Gold cap')
+    await field(page, 'Alt text for photo 2 (AR)').fill('غطاء ذهبي')
     await page.getByRole('button', { name: 'Move photo 2 up' }).press('Enter')
     await expect(page.getByRole('button', { name: 'Move photo 1 down' })).toBeFocused()
-    await expect(field('Alt text for photo 1 (AR)')).toHaveValue('غطاء ذهبي')
-    await field('Heart (EN)').fill('Rose')
+    await expect(field(page, 'Alt text for photo 1 (AR)')).toHaveValue('غطاء ذهبي')
+    await page.getByText('Fragrance notes and FAQ').click()
+    await field(page, 'Heart (EN)').fill('Rose')
     await page.getByRole('button', { name: 'Add question' }).press('Enter')
-    await expect(field('Question 1 (AR)')).toBeFocused()
-    await field('Question 1 (AR)').fill('الحجم؟')
-    await field('Answer 1 (AR)').fill('صغير')
+    await expect(field(page, 'Question 1 (AR)')).toBeFocused()
+    await field(page, 'Question 1 (AR)').fill('الحجم؟')
+    await field(page, 'Answer 1 (AR)').fill('صغير')
     const saved = page.waitForRequest('**/api/admin/products/1')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     expect((await saved).postDataJSON()).toEqual({ images: '["cap.webp","box.webp"]', details_version: 7, details: {
@@ -955,95 +1171,349 @@ test.describe('product editor', () => {
     } })
   })
 
-  test('a conflicting save shows the recovery message and keeps the last row draft', async ({ page }) => {
+  test('a conflicting save shows the recovery message and keeps the draft', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    const data = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, sku: `OUD-${i}`, name_en: 'Oud', price: 4, details_version: 3 }))
-    await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data, total: data.length } }))
-    await page.route('**/api/admin/products/20', route => route.fulfill({ status: 409, json: { ok: false, error: 'Product details changed' } }))
-    await page.reload()
-    await page.getByRole('row').filter({ hasText: 'OUD-19' }).getByRole('button', { name: 'Edit' }).click()
-    await page.getByRole('button', { name: 'Show more' }).click()
-    const usage = page.getByRole('textbox', { name: 'How to use (EN)' })
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer('Product details changed', 409)))
+    await page.getByText('Fragrance notes and FAQ').click()
+    const usage = field(page, 'How to use (EN)')
     await usage.fill('Shake once')
+    await usage.press('Enter')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     const conflict = page.getByRole('alert').filter({ hasText: 'Copy your changes' })
     await expect(conflict).toBeInViewport({ ratio: 1 })
     await expect(conflict).toBeFocused()
-    await expect(usage).toHaveValue('Shake once')
+    await expect(usage).toHaveValue('Shake once\n')
   })
 
-  test('saving a size alone does not write computed stock to the product', async ({ page }) => {
-    const size = { product_id: 1, id: 10, name_en: 'Small', sku: 'S', stock: 3, price: 4 }
+  test('a late conflict message leaves staff in the field they are typing in', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    const held = Promise.withResolvers<void>()
+    await page.route('**/api/admin/products/1', async route => {
+      await held.promise
+      await route.fulfill(answer('Product details changed', 409))
+    })
+    await page.getByText('Fragrance notes and FAQ').click()
+    await field(page, 'How to use (EN)').fill('Shake once')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    const sku = field(page, 'SKU')
+    await sku.fill('NEW')
+    const before = await sku.boundingBox()
+    held.resolve()
+    await expect(page.getByRole('alert').filter({ hasText: 'Copy your changes' })).toBeVisible()
+    await expect(sku).toBeFocused()
+    expect(await sku.boundingBox()).toEqual(before)
+    await expect(sku).toHaveValue('NEW')
+  })
+
+  for (const [label, role, before, after, writes] of [
+    ['Stock', 'spinbutton', '3', '20', [{ stock: 20, stock_was: 3 }, { stock: 3, stock_was: 20 }]],
+    ['Name (EN)', 'textbox', 'Oud', 'New Oud', [{ name_en: 'New Oud' }, { name_en: 'Oud' }]],
+  ] as const) {
+    test(`the earlier ${label} typed again during a save is still unsaved`, async ({ page }) => {
+      const held = Promise.withResolvers<void>()
+      const sent: unknown[] = []
+      await page.route('**/api/admin/products/1', async route => {
+        sent.push(route.request().postDataJSON())
+        await held.promise
+        await route.fulfill(answer({}))
+      })
+      const input = page.getByRole(role, { name: label, exact: true }).first(), save = page.getByRole('button', { name: 'Save', exact: true })
+      await input.fill(after)
+      await save.click()
+      await expect.poll(() => sent.length).toBe(1)
+      await input.fill(before)
+      await page.getByRole('link', { name: 'Back', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+      held.resolve()
+      await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+      await expect(input).toHaveValue(before)
+      await save.click()
+      await expect.poll(() => sent).toEqual(writes)
+      await expect(save).toHaveAttribute('aria-disabled', 'true')
+      await page.getByRole('link', { name: 'Back', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible()
+    })
+  }
+
+  test('the product stock cannot be typed while its first size is being added', async ({ page }) => {
+    const adding = Promise.withResolvers<void>()
+    await page.route('**/api/admin/products/1/variants', async route => {
+      await adding.promise
+      await route.fulfill(answer('Duplicate variant SKU', 409))
+    })
+    await page.getByText('Add a size').click()
+    const form = page.locator('details').filter({ hasText: 'Add a size' })
+    await form.getByLabel('Name (AR)').fill('صغير')
+    await form.getByLabel('Name (EN)').fill('Small')
+    await form.getByLabel('SKU').fill('S')
+    await form.getByRole('button', { name: 'Add size' }).click()
+    const stock = page.getByRole('spinbutton', { name: 'Stock' }).first()
+    await expect(form.getByLabel('Stock')).toBeDisabled()
+    await expect(stock).toBeDisabled()
+    // The product keeps its own stock when the size could not be added.
+    adding.resolve()
+    await expect(page.getByRole('alert')).toContainText('Another size already uses this SKU.')
+    await expect(stock).toBeEnabled()
+  })
+
+  test('a first size added by someone else stops a stock save and takes over the stock', async ({ page }) => {
+    const small = { product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer('Product has size variants — stock is managed per size', 409)))
+    await page.route('**/api/admin/products?id=1', route => route.fulfill({ json: { ok: true, total: 1, data: [{ id: 1, stock: 0, has_variants: true, sizes: [small] }] } }))
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('spinbutton', { name: 'Stock' }).first().fill('50')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(page.getByRole('group', { name: 'Small' }).getByRole('spinbutton', { name: 'Stock' })).toHaveValue('3')
+    await expect(field(page, 'Name (EN)')).toHaveValue('New Oud')
+  })
+
+  test('sizes are added, saved and deleted without writing stock to the product', async ({ page }) => {
     const writes: unknown[] = []
-    await page.route('**/api/admin/products/1', route => {
-      writes.push(route.request().postDataJSON())
-      return route.fulfill({ json: { ok: true, data: {} } })
+    const small = { product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }
+    const adding = Promise.withResolvers<void>()
+    await page.route(/\/api\/admin\/(variants\/|products\/1)/, async route => {
+      const request = route.request(), body = request.postDataJSON()
+      writes.push([request.method(), new URL(request.url()).pathname, body])
+      if (request.method() === 'POST') await adding.promise
+      return route.fulfill(answer(request.method() === 'POST' ? small : {}))
     })
-    await page.route('**/api/admin/products/1/variants', route => route.fulfill({ json: { ok: true, data: [size] } }))
-    await page.route('**/api/admin/variants/10', route => {
-      size.stock = route.request().postDataJSON().stock
-      return route.fulfill({ json: { ok: true, data: size } })
-    })
-    await page.getByRole('button', { name: 'Show more' }).click()
-    const row = page.getByText('Small', { exact: true }).locator('..')
-    await row.getByPlaceholder('Stock').fill('7')
-    await row.getByRole('button', { name: 'Save' }).click()
-    await expect.poll(() => size.stock).toBe(7)
-    await page.getByRole('button', { name: 'Show less' }).click()
-    await page.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
-    expect(writes).toEqual([])
+    await page.getByText('Add a size').click()
+    const form = page.locator('details').filter({ hasText: 'Add a size' })
+    await form.getByLabel('Name (AR)').fill('صغير')
+    // Nothing else has changed, so only the size that is not added yet can cause this question.
+    const back = page.getByRole('link', { name: 'Back', exact: true })
+    await back.press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(back).toBeFocused()
+    await expect(form.getByLabel('Name (AR)')).toHaveValue('صغير')
+    // An unsaved product quantity no longer applies once the product has sizes.
+    await page.getByRole('spinbutton', { name: 'Stock' }).first().fill('50')
+    await form.getByLabel('Name (EN)').fill('Small')
+    await form.getByLabel('SKU').fill('S')
+    await form.getByLabel('Stock').fill('3')
+    await form.getByRole('button', { name: 'Add size' }).click()
+    // The form empties once the size is added, so anything typed now would be lost.
+    await form.getByRole('button', { name: 'Add size' }).press('Enter')
+    await expect(form.getByLabel('Stock')).toBeDisabled()
+    adding.resolve()
+    await expect(page.getByRole('status').filter({ hasText: 'Size added.' })).toBeVisible()
+    await expect(form.getByLabel('Stock')).toBeEnabled()
+    const sizes = page.getByRole('group', { name: 'Small' })
+    await expect(sizes.getByLabel('Price', { exact: true })).toHaveAttribute('placeholder', '4.000')
+    await sizes.getByRole('spinbutton', { name: 'Stock' }).fill('7')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Sizes saved.' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('button', { name: 'Delete Small' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+    await expect(page.getByText('Size deleted.')).toBeFocused()
+    await expect(sizes).toHaveCount(0)
+    expect(writes).toEqual([
+      ['POST', '/api/admin/products/1/variants', { name_ar: 'صغير', name_en: 'Small', sku: 'S', stock: 3 }],
+      ['PUT', '/api/admin/variants/10', { stock: 7, stock_was: 3 }],
+      ['DELETE', '/api/admin/variants/10', null],
+    ])
   })
 
-  test('waits for uploads and allows only one save until the server replies', async ({ page }) => {
-    let upload!: () => void
-    let save!: () => void
-    const uploading = new Promise<void>(resolve => { upload = resolve })
-    const saving = new Promise<void>(resolve => { save = resolve })
+  test('waits for uploads, allows only one save until the server replies and keeps later typing', async ({ page }) => {
+    const uploading = Promise.withResolvers<void>(), saving = Promise.withResolvers<void>()
+    const writes: unknown[] = []
     await page.route('**/api/admin/upload', async route => {
-      await uploading
-      await route.fulfill({ json: { ok: true, data: ['photo.webp'] } })
+      await uploading.promise
+      await route.fulfill(answer(['photo.webp']))
     })
     await page.route('**/api/admin/products/1', async route => {
-      await saving
-      await route.fulfill({ json: { ok: true, data: {} } })
+      writes.push(route.request().postDataJSON())
+      await saving.promise
+      await route.fulfill(answer({ name_en: 'New Oud', images: '["photo.webp"]', details_version: 8 }))
     })
-    const submit = page.getByRole('button', { name: 'Save', exact: true })
-    await page.locator('tbody input[value="Oud"]').fill('New Oud')
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await expect(submit).toBeEnabled()
-    try {
-      await page.locator('tbody input[type=file]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('fixture') })
-      await expect.soft(submit).toBeDisabled({ timeout: 1000 })
-      upload()
-      await expect(page.locator('tbody img[src="/imgs/photo.webp"]')).toBeAttached()
-      const request = page.waitForRequest('**/api/admin/products/1')
-      await submit.click()
-      expect((await request).postDataJSON()).toEqual({ name_en: 'New Oud', images: '["photo.webp"]', details_version: 7 })
-      await expect(submit).toBeDisabled({ timeout: 1000 })
-    } finally { upload(); save() }
-    await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
+    const name = field(page, 'Name (EN)'), submit = page.getByRole('button', { name: 'Save', exact: true })
+    await name.fill('New Oud')
+    await page.locator('input[type=file]').setInputFiles(photos('photo.jpg'))
+    await expect(submit).toHaveAttribute('aria-disabled', 'true')
+    await name.press('Enter')
+    uploading.resolve()
+    await expect(page.locator('img[src="/imgs/photo.webp"]')).toBeAttached()
+    await submit.click()
+    await name.press('Enter')
+    await field(page, 'SKU').fill('OUD-2')
+    saving.resolve()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+    expect(writes).toEqual([{ name_en: 'New Oud', images: '["photo.webp"]', details_version: 7 }])
+    await expect(field(page, 'SKU')).toHaveValue('OUD-2')
+    await submit.click()
+    await expect.poll(() => writes[1]).toEqual({ sku: 'OUD-2' })
   })
 
-  test('names the inline controls in both languages and contains the table on mobile', async ({ page }) => {
-    const row = page.locator('tbody tr').first()
-    await expect.soft(row.getByRole('textbox', { name: 'Name (EN)' })).toBeVisible({ timeout: 1000 })
+  test('a name save does not hide the stock and notes that other people changed', async ({ page }) => {
+    const saving = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/products/1', async route => {
+      writes.push(route.request().postDataJSON())
+      await saving.promise
+      // Meanwhile an order took one bottle, and someone else saved a heart note.
+      await route.fulfill(answer({ ...product, name_en: 'New Oud', stock: 2, details: { heart: { en: 'Rose' } }, details_version: 8 }))
+    })
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('spinbutton', { name: 'Stock' }).first().fill('22')
+    await page.getByText('Fragrance notes and FAQ').click()
+    await field(page, 'Top (EN)').fill('Lemon')
+    saving.resolve()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeAttached()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => writes[1]).toEqual({ stock: 22, stock_was: 3, details: { top: { en: 'Lemon' } }, details_version: 7 })
+  })
+
+  test('a late product save keeps the focused control on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    const saving = Promise.withResolvers<void>()
+    await page.route('**/api/admin/products/1', async route => {
+      await saving.promise
+      await route.fulfill(answer({ name_en: 'New Oud' }))
+    })
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await field(page, 'SKU').focus()
+    await page.keyboard.press('Tab')
+    const category = page.getByLabel('Category')
+    await expect(category).toBeFocused()
+    saving.resolve()
+    await expect(page.getByText('Product saved.')).toBeAttached()
+    await expect(category).toBeInViewport({ ratio: 1 })
+  })
+
+  test('the typed quantity is shown when someone else deletes the last size', async ({ page }) => {
+    product.sizes = [{ product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }]
+    await page.goto('/admin/products/1')
+    await page.route('**/api/admin/variants/10', route => {
+      product.sizes = []
+      return route.fulfill(answer('Variant not found', 404))
+    })
+    const small = page.getByRole('group', { name: 'Small' })
+    await small.getByRole('spinbutton', { name: 'Stock' }).fill('22')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 22')
+    await expect(page.getByRole('alert')).toBeFocused()
+    await expect(small).toHaveCount(0)
+    // Saving something else must not drop it.
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer({ name_en: 'New Oud' })))
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 22')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeFocused()
+  })
+
+  test('a quantity typed during a conflicting save stays on screen until it is saved', async ({ page }) => {
+    const held = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/products/1', async route => {
+      writes.push(route.request().postDataJSON())
+      if (writes.length > 1) return route.fulfill(answer({}))
+      await held.promise
+      product.stock = 2
+      await route.fulfill(answer('STOCK_CHANGED', 409))
+    })
+    const quantity = page.getByRole('spinbutton', { name: 'Stock' }).first(), save = page.getByRole('button', { name: 'Save', exact: true })
+    await quantity.fill('20')
+    await save.click()
+    await quantity.fill('27')
+    held.resolve()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(page.getByRole('alert').getByRole('listitem')).toHaveText('Stock: 27')
+    await expect(quantity).toHaveValue('2')
+    const back = page.getByRole('link', { name: 'Back', exact: true })
+    await back.press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    // The closed question returns focus to the link. Typing before that would go to the link.
+    await expect(back).toBeFocused()
+    await quantity.fill('26')
+    await save.click()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(writes).toEqual([{ stock: 20, stock_was: 3 }, { stock: 26, stock_was: 2 }])
+  })
+
+  test('staff who edit only wholesale prices see the price they typed when the last size is deleted', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_wholesale_prices'] })))
+    product.sizes = [{ product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null, wholesale_price: 2 }]
+    await page.goto('/admin/products/1')
+    await page.route('**/api/admin/variants/10', route => {
+      product.sizes = []
+      return route.fulfill(answer('Variant not found', 404))
+    })
+    await page.getByRole('group', { name: 'Small' }).getByLabel('Wholesale').fill('1.750')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('alert')).toContainText('Small, Wholesale: 1.750')
+    await expect(page.getByRole('alert')).toBeFocused()
+  })
+
+  test('Enter in a field shows the result and keeps the focused control on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer({ name_en: 'New Oud' })))
+    await field(page, 'Name (EN)').fill('New Oud')
+    await field(page, 'Name (EN)').press('Enter')
+    await expect(page.getByText('Product saved.')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator(':focus')).toHaveText('Save')
+    await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 })
+  })
+
+  for (const lang of ['en', 'ar']) test(`the focused control stays visible when a document save finishes late in ${lang}`, async ({ page }) => {
+    const saving = Promise.withResolvers<void>()
+    const documents = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title_en: `Care guide ${i + 1}`, title_ar: `دليل العناية ${i + 1}`, size: 1000, published: true }))
+    await page.route('**/api/admin/documents', route => route.fulfill(answer({ documents, products: [] })))
+    await page.route('**/api/admin/products/1/documents', async route => {
+      await saving.promise
+      await route.fulfill(answer({ documents, products: [{ id: 1, documents: documents.map(d => d.id) }] }))
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(locale => localStorage.setItem('locale', JSON.stringify(locale)), lang)
+    await page.goto('/admin/products/1')
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    const add = page.getByRole('button', { name: lang === 'ar' ? 'إضافة مستندات' : 'Add documents' })
+    await add.click()
+    const dialog = page.getByRole('dialog')
+    for (const box of await dialog.getByRole('checkbox').all()) await box.check()
+    const started = page.waitForRequest('**/api/admin/products/1/documents')
+    await dialog.locator('button[type=submit]').click()
+    await started
+    const remove = page.getByRole('button', { name: lang === 'ar' ? 'حذف المنتج' : 'Delete product' })
+    // The page still shows the old list, so the next control is right below this button.
+    await expect(add).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(remove).toBeFocused()
+    saving.resolve()
+    await expect(page.locator('main ol > li')).toHaveCount(6)
+    await expect(remove).toBeFocused()
+    await expect(remove).toBeInViewport({ ratio: 1 })
+    // The result message, the tabs and the cookie prompt all stay at the bottom of the screen.
+    await expect.poll(() => remove.evaluate(button => {
+      const { left, right, top, bottom } = button.getBoundingClientRect()
+      return [top + 2, bottom - 2].every(y => button.contains(document.elementFromPoint((left + right) / 2, y)))
+    })).toBe(true)
+  })
+
+  test('the fields fit a phone with enlarged text in both languages', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
     for (const lang of ['en', 'ar']) {
-      if (lang === 'ar') {
-        await page.setViewportSize({ width: 1440, height: 900 })
-        await page.getByRole('button', { name: 'Switch to Arabic' }).click()
-        await expect(row.getByRole('checkbox', { name: 'مميز' })).toBeVisible()
-      }
-      await page.setViewportSize({ width: 390, height: 844 })
-      const style = await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
-      const widths = await row.locator('input:not([type=checkbox])').evaluateAll(fields => fields.map(field => {
-        const css = getComputedStyle(field)
-        return (field.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) / parseFloat(css.fontSize)
+      await page.evaluate(locale => localStorage.setItem('locale', JSON.stringify(locale)), lang)
+      await page.goto('/admin/products/1')
+      await expect(page.getByRole('checkbox', { name: lang === 'ar' ? 'مميز' : 'Featured' })).toBeVisible()
+      await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+      const widths = await page.locator('main form').first().locator('.shared-input:visible').evaluateAll(fields => fields.map(input => {
+        const css = getComputedStyle(input)
+        return (input.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) / parseFloat(css.fontSize)
       }))
-      expect(widths).toHaveLength(6)
-      expect.soft(Math.min(...widths)).toBeGreaterThanOrEqual(4)
+      expect(widths.length).toBeGreaterThanOrEqual(6)
+      expect(Math.min(...widths)).toBeGreaterThanOrEqual(4)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-      await style.evaluate(el => el.parentNode?.removeChild(el))
     }
   })
 })

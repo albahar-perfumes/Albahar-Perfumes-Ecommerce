@@ -43,7 +43,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - Order management with real-time delivery dispatch via Armada (3 Kuwait branches) and live per-order fee estimates
 - Customer accounts — order history, saved addresses
 - Product reviews and ratings
-- Admin CMS dashboard — products, orders, coupons, categories, users, reviews
+- Admin for phones and desktop with today's sales, orders, stock per size, customers, offers and shop content
 - Staff can enter wholesale orders and record payment separately.
 - Blog with public listing and per-post pages (slug-based) plus full admin CRUD
 - Instagram feed integration (admin-managed, locally cached thumbnails)
@@ -503,6 +503,15 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 ---
 
 For branch returns and manual refunds, send `If-Match` with the latest order history event ID in double quotes, or `"0"` for an empty history. If the server returns 412, refresh the order and review the last action before retrying.
+
+## Admin on a phone
+
+The five main pages are at the bottom of the screen: Today, Orders, Stock, Customers and Offers. The menu button at the top opens the other pages. Staff see only the pages their permissions allow.
+
+- **Today** totals the orders first confirmed today in Kuwait time, after discounts and including delivery fees. It leaves out cancelled orders and does not subtract refunds. "Pending settlements" is cash that Armada collected and has not transferred yet. It includes cash for orders that customers returned later.
+- **Stock** changes the price and quantity of each size. If an order changes the stock during an edit, the save stops and shows the new quantity. Open a product to change its text, photos, sizes and documents.
+- **Customers** finds a customer by name, email or part of a phone number. It needs the "View orders" permission. Staff need "Edit wholesale prices" to change the "Wholesale customer" setting. It applies only to manual orders.
+- **Offers** holds sales and discount codes.
 
 ## Campaign pages
 

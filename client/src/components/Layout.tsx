@@ -29,9 +29,11 @@ export function Layout() {
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const admin = path === '/admin' || path.startsWith('/admin/')
   const editor = pageScreen.test(path) || path === '/admin/menu'
-  const menu = useShopMenu(!editor)
-  const { categories, departments, footer, requestGift, gift } = useShopDepartments(!editor, pathname === '/')
+  const menu = useShopMenu(!admin)
+  const { categories, departments, footer, requestGift, gift } = useShopDepartments(!admin, pathname === '/')
   const announcement = useSettings().settings?.announcement
+  // AdminLayout has its own main element, so the skip link passes the sidebar.
+  const Content = admin ? 'div' : 'main'
   // A new route can start a fresh document before the shopper edits it.
   // PaymentReturn waits for confirmation and any open review instead.
   useLayoutEffect(() => {
@@ -43,7 +45,7 @@ export function Layout() {
     }
   }, [admin, pathname, retry, waitingForReview])
   return (
-    <div id="store-top" className={`min-h-[100dvh] flex flex-col bg-bg${admin ? '' : ' storefront'}`}>
+    <div id="store-top" className={`min-h-[100dvh] flex flex-col bg-bg${editor ? '' : ' storefront'}`}>
       <Helmet>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Helmet>
@@ -63,14 +65,14 @@ export function Layout() {
       {!admin && path !== '/cart' && path !== '/checkout' && announcement?.enabled && <div className="bg-surface text-center break-words">
         {announcement.link ? <a className="block p-3 underline" href={announcement.link}>{announcement[locale]}</a> : <p className="p-3">{announcement[locale]}</p>}
       </div>}
-      {!editor && <Header key={key} home={pathname === '/'} departments={departments} menu={menu} onOpen={requestGift} />}
-      <main id="main-content" tabIndex={-1} className="flex-1 bg-bg">
+      {!admin && <Header key={key} home={pathname === '/'} departments={departments} menu={menu} onOpen={requestGift} />}
+      <Content {...admin ? {} : { id: 'main-content', tabIndex: -1 }} className={`flex-1 bg-bg${admin ? ' flex flex-col' : ''}`}>
         <GiftContext.Provider value={gift}><Outlet context={categories ?? undefined} /></GiftContext.Provider>
         <ScrollRestoration />
-      </main>
-      {!editor && <Footer footerRef={footer} departments={departments} waiting={categories === undefined} groups={menu?.footer} home={pathname === '/'} />}
+      </Content>
+      {!admin && <Footer footerRef={footer} departments={departments} waiting={categories === undefined} groups={menu?.footer} home={pathname === '/'} />}
       {!admin && pathname !== '/' && !productPage && <WhatsAppButton />}
-      {!editor && pathname !== '/' && <BackToTop />}
+      {!admin && pathname !== '/' && <BackToTop />}
     </div>
   )
 }

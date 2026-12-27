@@ -9,7 +9,7 @@ import { staffInvoiceLink } from '../../lib/invoiceLinks.js'
 import { sendInvoiceEmail } from '../../lib/email.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { cancelOrder } from '../../lib/cancelOrder.js'
-import { changeOrder, correctCashPayment, historyFor, isFulfilment, isValidTransition, receiveSettlements, record } from '../../lib/orderState.js'
+import { changeOrder, correctCashPayment, historyFor, isFulfilment, isValidTransition, OWED_SQL, receiveSettlements, record } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 import { blockedPhones, deliveryPhone, orderPhone, updateRefusals, validPhone } from '../../lib/refusals.js'
 import { receiveReturn, returnRequest } from '../../lib/returns.js'
@@ -50,13 +50,16 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
     sql += ` AND o.${field} = ?`
     params.push(value)
   }
+  if (req.query.view === 'settlement') sql += ` AND ${OWED_SQL}`
   if (q) {
     sql += ' AND (u.name_ar LIKE ? OR u.name_en LIKE ? OR u.email LIKE ? OR CAST(o.id AS TEXT) LIKE ?)'
     const like = `%${q}%`
     params.push(like, like, like, like)
   }
   const countRow = db.prepare(`SELECT COUNT(*) as total FROM (${sql})`).get(...params) as { total: number }
-  sql += ' ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?'
+  // A full order number comes before other matches.
+  sql += ' ORDER BY o.id = ? DESC, o.created_at DESC, o.id DESC LIMIT ? OFFSET ?'
+  params.push(Number(q))
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
   params.push(limit, (page - 1) * limit)

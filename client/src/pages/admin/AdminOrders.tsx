@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getAdminOrders, updateOrderStatus, markOrderPaid, createDraftOrder, getDraftOptions, dispatchDelivery, checkDelivery, refreshDelivery, confirmBookingAbsent, HttpError } from '../../lib/api'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -56,7 +57,11 @@ export function AdminOrders() {
   const canSettle = can(user, 'mark_settlements_received')
   const canView = can(user, 'view_orders')
   const canCreate = can(user, 'create_manual_orders')
-  const [filters, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
+  // Today and the customer screens link to the orders they are about.
+  const [params] = useSearchParams()
+  const linked: Pick<OrderFilters, 'view' | 'q'> = { ...params.get('view') === 'settlement' && { view: 'settlement' }, ...params.get('q') && { q: params.get('q')! } }
+  const [chosen, setFilters] = useState<OrderFilters>({ status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
+  const filters = { ...chosen, ...linked }
   const [results, setResults] = useState<Record<number, OrderResult | undefined>>({})
   const reads = useRef(0)
   const setResult = (id: number, result?: OrderResult) => {
@@ -109,7 +114,7 @@ export function AdminOrders() {
 
   function filterBy(field: keyof typeof filters, value: string) {
     changePage(1)
-    setFilters({ ...filters, [field]: value })
+    setFilters({ ...chosen, [field]: value })
   }
 
   async function settle(date: string) {
@@ -431,6 +436,10 @@ export function AdminOrders() {
           </select>
         </label>
       </div>}
+      {canView && (linked.view || linked.q) && <p className="flex flex-wrap items-center gap-x-4 mb-3 font-semibold">
+        {linked.view ? i18n.t('Pending settlements') : i18n.t('Orders matching "{query}"', { query: linked.q })}
+        <Link to="/admin/orders" className="admin-link">{i18n.t('Clear this filter')}</Link>
+      </p>}
       <p role="status" className="text-sm mb-3">{notice}</p>
       <p ref={removedResult} role="status" tabIndex={-1} className="text-sm mb-3 empty:sr-only">{removedResults}</p>
       {canSettle && !loading && !error && selectedPendingIds.length > 0 && (

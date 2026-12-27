@@ -1,9 +1,12 @@
 import { getDb } from '../db/index.js'
 import { record } from './orderState.js'
 
+export function phoneDigits(value: unknown) {
+  return String(value ?? '').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).replace(/\D/g, '')
+}
+
 export function deliveryPhone(value: unknown) {
-  const digits = String(value ?? '').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15))
-    .replace(/\D/g, '').replace(/^00/, '')
+  const digits = phoneDigits(value).replace(/^00/, '')
   return digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
 }
 

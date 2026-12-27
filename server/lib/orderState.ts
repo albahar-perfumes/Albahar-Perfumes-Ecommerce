@@ -81,6 +81,9 @@ export function correctCashPayment(id: number, payment: 'pending' | 'paid', staf
   }).immediate()
 }
 
+/** Armada has the cash of an order `o` once it delivers it, even if the customer returns it later. */
+export const OWED_SQL = "o.settlement_status='pending' AND (o.status='delivered' OR (o.status='returned' AND o.payment_status<>'pending'))"
+
 export function receiveSettlements(ids: number[], receivedOn: string, staffId: number) {
   const db = getDb()
   return db.transaction(() => {
