@@ -1470,7 +1470,7 @@ msgstr "Browse Products"
 
 #. js-lingui-explicit-id
 #: src/pages/CartPage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Unit price"
 msgstr "Unit price"
 
@@ -1507,10 +1507,14 @@ msgid "Continue Shopping"
 msgstr "Continue Shopping"
 
 #. js-lingui-explicit-id
+#: src/components/NominatimAreaInput.tsx
+#: src/components/shop/CheckoutProgress.tsx
 #: src/hooks/useAdminFetch.ts
+#: src/pages/CampaignPage.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Failed to load data"
 msgstr "Failed to load data"
 
@@ -1678,7 +1682,7 @@ msgstr "Browse products"
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Qty"
 msgstr "Qty"
 
@@ -1691,6 +1695,8 @@ msgstr "Delivery estimate"
 #. js-lingui-explicit-id
 #: src/components/HomeFilm.tsx
 #: src/components/Price.tsx
+#: src/components/shop/CheckoutProgress.tsx
+#: src/pages/CampaignPage.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/HomePage.tsx
 #: src/pages/PaymentReturn.tsx
@@ -1698,12 +1704,19 @@ msgstr "Delivery estimate"
 #: src/pages/ProductsPage.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminHomepage.tsx
+#: src/pages/admin/AdminMenu.tsx
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminPages.tsx
 #: src/pages/admin/AdminSettings.tsx
+#: src/pages/admin/ManualOrder.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
+#: src/pages/admin/documents/DocumentParts.tsx
+#: src/pages/admin/documents/ProductDocumentsEditor.tsx
 #: src/pages/admin/homepage/CampaignCopy.tsx
 #: src/pages/admin/homepage/CampaignMedia.tsx
 #: src/pages/admin/homepage/HeroPreview.tsx
+#: src/pages/admin/homepage/ItemFields.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -1755,7 +1768,7 @@ msgstr "Any notes for your order?"
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Payment method"
 msgstr "Payment method"
 
@@ -1767,7 +1780,7 @@ msgstr "Pay online"
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Cash on delivery"
 msgstr "Cash on delivery"
 
@@ -2115,9 +2128,11 @@ msgid "Pay the driver in cash when your order arrives."
 msgstr "Pay the driver in cash when your order arrives."
 
 #. js-lingui-explicit-id
+#: src/components/shop/CheckoutProgress.tsx
 #: src/pages/PaymentReturn.tsx
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderRow.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Payment"
 msgstr "Payment"
 
@@ -2513,6 +2528,7 @@ msgstr "Load More"
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "Failed to load orders"
 msgstr "Failed to load orders"
 
@@ -2605,12 +2621,13 @@ msgstr "Save"
 #: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminHomepage.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminMenu.tsx
+#: src/pages/admin/AdminPages.tsx
 #: src/pages/admin/AdminPartners.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminSales.tsx
 #: src/pages/admin/AdminStaff.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/documents/DocumentParts.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -2720,7 +2737,8 @@ msgstr "Block"
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Bldg"
 msgstr "Bldg"
 
@@ -2757,7 +2775,7 @@ msgstr "You haven't placed any orders yet. Start shopping to see your order hist
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Order"
 msgstr "Order"
 
@@ -3050,8 +3068,8 @@ msgstr "Creation failed"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Update failed"
 msgstr "Update failed"
 
@@ -3178,7 +3196,6 @@ msgstr "Add discount code"
 #. js-lingui-explicit-id
 #: src/components/CouponInput.tsx
 #: src/pages/admin/AdminCoupons.tsx
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/PartnerReport.tsx
 msgid "Discount code"
 msgstr "Discount code"
@@ -3224,7 +3241,7 @@ msgstr "Uses per phone"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/PartnerReport.tsx
 msgid "Partner"
 msgstr "Partner"
@@ -3600,56 +3617,58 @@ msgstr "You do not have access to this page. Ask the owner for permission."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Settlement recorded."
 msgstr "Settlement recorded."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/SettlementSheet.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Could not confirm the settlement. Check the orders before trying again."
 msgstr "Could not confirm the settlement. Check the orders before trying again."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Select a customer"
 msgstr "Select a customer"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Fill all products and quantities"
 msgstr "Fill all products and quantities"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Prices changed. Review the updated amounts before saving."
 msgstr "Prices changed. Review the updated amounts before saving."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Failed to create order"
 msgstr "Failed to create order"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Dispatch failed"
 msgstr "Dispatch failed"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 msgid "Fahad Al Ahmad"
 msgstr "Fahad Al Ahmad"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 msgid "Qurain"
 msgstr "Qurain"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
 msgid "Bneid Al Qar"
 msgstr "Bneid Al Qar"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Could not confirm this booking with Armada."
 msgstr "Could not confirm this booking with Armada."
 
@@ -3659,13 +3678,13 @@ msgid "Manage Orders"
 msgstr "Manage Orders"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Manual order"
 msgstr "Manual order"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Online"
 msgstr "Online"
 
@@ -3676,83 +3695,87 @@ msgstr "Payment status"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-#: src/pages/admin/OrderCard.tsx
 #: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Settlement"
 msgstr "Settlement"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderForms.tsx
 #: src/pages/admin/OrderHistory.tsx
 msgid "Received date"
 msgstr "Received date"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "Mark received"
 msgstr "Mark received"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Price type"
 msgstr "Price type"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Retail"
 msgstr "Retail"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminUsers.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Wholesale"
 msgstr "Wholesale"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "This choice will apply to the customer’s next manual order."
 msgstr "This choice will apply to the customer’s next manual order."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Product {line}"
 msgstr "Product {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Select product..."
 msgstr "Select product..."
 
 #. js-lingui-explicit-id
 #: src/components/shop/Quantity.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Quantity {line}"
 msgstr "Quantity {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Size {line}"
 msgstr "Size {line}"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Add item"
 msgstr "Add item"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Notes (optional)"
 msgstr "Notes (optional)"
 
 #. js-lingui-explicit-id
 #: src/components/OrderSummary.tsx
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/CartPage.tsx
+#: src/pages/ProductPage.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Subtotal"
 msgstr "Subtotal"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Create Order"
 msgstr "Create Order"
 
@@ -3769,6 +3792,7 @@ msgstr "Refresh orders"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderSourceReport.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "No orders found"
 msgstr "No orders found"
 
@@ -3778,7 +3802,7 @@ msgid "Cancel this order and any booked delivery?"
 msgstr "Cancel this order and any booked delivery?"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Mark this order as paid?"
 msgstr "Mark this order as paid?"
 
@@ -4569,57 +4593,59 @@ msgid "Time"
 msgstr "Time"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
+#: src/pages/admin/useOrderChanges.ts
 msgid "Refund unconfirmed. Check uPayments before trying again."
 msgstr "Refund unconfirmed. Check uPayments before trying again."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
 msgid "This order has no verified delivery within the return window."
 msgstr "This order has no verified delivery within the return window."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
 msgid "Check the remaining quantities before recording this return."
 msgstr "Check the remaining quantities before recording this return."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Refresh the order and check its history before trying again."
 msgstr "Refresh the order and check its history before trying again."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
 msgstr "Did the customer refuse delivery? Two refusals block cash on delivery for this number."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Mark as refused"
 msgstr "Mark as refused"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Cash on delivery blocked"
 msgstr "Cash on delivery blocked"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Restore cash on delivery for {phone}?"
 msgstr "Restore cash on delivery for {phone}?"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Restore cash on delivery"
 msgstr "Restore cash on delivery"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Record return"
 msgstr "Record return"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Return branch"
 msgstr "Return branch"
 
@@ -4630,110 +4656,113 @@ msgid "Select branch"
 msgstr "Select branch"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "{count} remaining"
 msgstr "{count} remaining"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Received sealed at the branch"
 msgstr "Received sealed at the branch"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Return all remaining items"
 msgstr "Return all remaining items"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Record partial return"
 msgstr "Record partial return"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refund order ID from uPayments"
 msgstr "Refund order ID from uPayments"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Check uPayments refund"
 msgstr "Check uPayments refund"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Record refund"
 msgstr "Record refund"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Enter a refund note."
 msgstr "Enter a refund note."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Send a refund of {amount} through uPayments?"
 msgstr "Send a refund of {amount} through uPayments?"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refundable balance"
 msgstr "Refundable balance"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Amount in KWD"
 msgstr "Amount in KWD"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refund method"
 msgstr "Refund method"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Select method"
 msgstr "Select method"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Send through uPayments"
 msgstr "Send through uPayments"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Refund note"
 msgstr "Refund note"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Record completed refund"
 msgstr "Record completed refund"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderRow.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Fulfilment"
 msgstr "Fulfilment"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "Order source"
 msgstr "Order source"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "No source"
 msgstr "No source"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Medium"
 msgstr "Medium"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 #: src/pages/admin/OrderSourceReport.tsx
 msgid "Campaign"
 msgstr "Campaign"
@@ -4744,12 +4773,12 @@ msgid "Delivery Status"
 msgstr "Delivery Status"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Checking booking"
 msgstr "Checking booking"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Not booked"
 msgstr "Not booked"
 
@@ -4759,13 +4788,14 @@ msgid "Select for settlement"
 msgstr "Select for settlement"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Payment received. Review this order for a refund."
 msgstr "Payment received. Review this order for a refund."
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/ManualOrder.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Blk"
 msgstr "Blk"
 
@@ -4775,73 +4805,74 @@ msgid "Pickup"
 msgstr "Pickup"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Booking courier..."
 msgstr "Booking courier..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Packed, book courier"
 msgstr "Packed, book courier"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Booking unconfirmed. Check with Armada before requesting another driver."
 msgstr "Booking unconfirmed. Check with Armada before requesting another driver."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Booking reference"
 msgstr "Booking reference"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Armada delivery code"
 msgstr "Armada delivery code"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderSheet.tsx
 msgid "Check booking"
 msgstr "Check booking"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Armada confirmed there is no booking"
 msgstr "Armada confirmed there is no booking"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "How did Armada confirm this?"
 msgstr "How did Armada confirm this?"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Release booking hold"
 msgstr "Release booking hold"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
 msgstr "Did Armada confirm that no driver was booked for {reference}? Releasing the hold allows a new booking."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Fee"
 msgstr "Fee"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Tracking"
 msgstr "Tracking"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Return to confirmed"
 msgstr "Return to confirmed"
 
 #. js-lingui-explicit-id
 #: src/components/ConfirmDialog.tsx
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Confirm"
 msgstr "Confirm"
 
@@ -4851,7 +4882,8 @@ msgid "Cancelling..."
 msgstr "Cancelling..."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Mark Paid"
 msgstr "Mark Paid"
 
@@ -6750,17 +6782,17 @@ msgid "Save or download the PDF again, then choose the new file."
 msgstr "Save or download the PDF again, then choose the new file."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Order #{id} was already saved. We did not create a second order."
 msgstr "Order #{id} was already saved. We did not create a second order."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
 msgstr "The order may already be saved. Tap Create Order again to check. This will not create a duplicate."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "We already saved order #{id}. Create a second order with the details now in the form?"
 msgstr "We already saved order #{id}. Create a second order with the details now in the form?"
 
@@ -6775,12 +6807,12 @@ msgid "Keep this page open. The last logout will finish when this device reconne
 msgstr "Keep this page open. The last logout will finish when this device reconnects."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "These details weren't accepted."
 msgstr "These details weren't accepted."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
 msgstr "The order may still be saved with the original details. To check, use those details and tap Create Order."
 
@@ -6789,127 +6821,131 @@ msgid "The page hasn't refreshed."
 msgstr "The page hasn't refreshed."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Cash not collected"
 msgstr "Cash not collected"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "Cash collected"
 msgstr "Cash collected"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
 msgstr "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
 msgstr "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Reason for change"
 msgstr "Reason for change"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Enter a reason for the change."
 msgstr "Enter a reason for the change."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Your name and reason will appear in the order history."
 msgstr "Your name and reason will appear in the order history."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Set to Pending"
 msgstr "Set to Pending"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderForms.tsx
 msgid "Set to Paid"
 msgstr "Set to Paid"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Payment status for order {id} is now Paid."
 msgstr "Payment status for order {id} is now Paid."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Payment status for order {id} is now Pending."
 msgstr "Payment status for order {id} is now Pending."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "You cannot change the payment status because a refund has already been recorded for this order."
 msgstr "You cannot change the payment status because a refund has already been recorded for this order."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
+#: src/lib/orderSteps.ts
+#: src/pages/admin/OrderForms.tsx
 msgid "You cannot change the payment status because the store has received the settlement for this order."
 msgstr "You cannot change the payment status because the store has received the settlement for this order."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/lib/orderLabels.ts
 msgid "Check with Armada"
 msgstr "Check with Armada"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
+#: src/pages/admin/OrderSheet.tsx
 msgid "Check with Armada for the latest delivery status on this booking."
 msgstr "Check with Armada for the latest delivery status on this booking."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Order {id}: Armada now shows \"{status}\"."
 msgstr "Order {id}: Armada now shows \"{status}\"."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Order {id}: Armada shows no change in delivery status."
 msgstr "Order {id}: Armada shows no change in delivery status."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/useOrderChanges.ts
 msgid "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
 msgstr "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
 msgstr "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Cash on delivery is unavailable for this order total. Choose online payment."
 msgstr "Cash on delivery is unavailable for this order total. Choose online payment."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "The customer's account has no valid phone number. Choose online payment."
 msgstr "The customer's account has no valid phone number. Choose online payment."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "This address is no longer saved. Check the delivery address and try again."
 msgstr "This address is no longer saved. Check the delivery address and try again."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Wait for the saved addresses to load. If they fail to load, select Retry."
 msgstr "Wait for the saved addresses to load. If they fail to load, select Retry."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "Could not load the saved addresses."
 msgstr "Could not load the saved addresses."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "This customer has no saved addresses. Only online payment is available."
 msgstr "This customer has no saved addresses. Only online payment is available."
 
@@ -6941,11 +6977,13 @@ msgid "Uses: {count}"
 msgstr "Uses: {count}"
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 #: src/pages/admin/AdminCustomer.tsx
 msgid "Paid in cash"
 msgstr "Paid in cash"
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
 #: src/pages/admin/AdminCustomer.tsx
 msgid "Paid online"
 msgstr "Paid online"
@@ -7040,6 +7078,7 @@ msgstr "Total for orders first confirmed today in Kuwait time, after discounts a
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
 #: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/SettlementSheet.tsx
 msgid "Pending settlements"
 msgstr "Pending settlements"
 
@@ -7305,3 +7344,287 @@ msgstr "Some changes to {name} were not saved. Open it to check."
 #: src/pages/admin/useLogout.tsx
 msgid "Log out? You will lose your unsaved changes."
 msgstr "Log out? You will lose your unsaved changes."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/OrderSheet.tsx
+msgid "Order details may be out of date. Select Retry to refresh them."
+msgstr "Order details may be out of date. Select Retry to refresh them."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "settlement.pending"
+msgstr "Pending"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "To pack"
+msgstr "To pack"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Refunds to complete"
+msgstr "Refunds to complete"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "With the courier"
+msgstr "With the courier"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Awaiting payment"
+msgstr "Awaiting payment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Record several"
+msgstr "Record several"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "No orders here."
+msgstr "No orders here."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order number or phone"
+msgstr "Order number or phone"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Orders to show"
+msgstr "Orders to show"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Work queue"
+msgstr "Work queue"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "All orders"
+msgstr "All orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "{count, plural, =0 {No orders match \"{q}\". Check what you entered.} one {# order found} other {# orders found}}"
+msgstr "{count, plural, =0 {No orders match \"{q}\". Check what you entered.} one {# order found} other {# orders found}}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "No orders need work right now."
+msgstr "No orders need work right now."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Order #{id} created."
+msgstr "Order #{id} created."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Go back"
+msgstr "Go back"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Book a courier"
+msgstr "Book a courier"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Book courier"
+msgstr "Book courier"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Which branch should the courier collect from?"
+msgstr "Which branch should the courier collect from?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The driver collects {amount} in cash."
+msgstr "The driver collects {amount} in cash."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The order is paid. The driver collects nothing."
+msgstr "The order is paid. The driver collects nothing."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Cancel order {id}?"
+msgstr "Cancel order {id}?"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Cancel order"
+msgstr "Cancel order"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The courier collected the items. They will not go back into stock."
+msgstr "The courier collected the items. They will not go back into stock."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The items go back into stock."
+msgstr "The items go back into stock."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The Armada booking is cancelled."
+msgstr "The Armada booking is cancelled."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "The customer has paid. Record the refund after you cancel."
+msgstr "The customer has paid. Record the refund after you cancel."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "You cannot undo this."
+msgstr "You cannot undo this."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Confirm that the store received {amount}."
+msgstr "Confirm that the store received {amount}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Did {amount} arrive from Armada?"
+msgstr "Did {amount} arrive from Armada?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Enter the quantity of each item the customer returned."
+msgstr "Enter the quantity of each item the customer returned."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Check refund"
+msgstr "Check refund"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderRow.tsx
+msgid "{action}, order {id}"
+msgstr "{action}, order {id}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "This order changed, so you can no longer do that. Check its current details."
+msgstr "This order changed, so you can no longer do that. Check its current details."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Ask the owner for the \"{permission}\" permission."
+msgstr "Ask the owner for the \"{permission}\" permission."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Call customer"
+msgstr "Call customer"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Message customer on WhatsApp"
+msgstr "Message customer on WhatsApp"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Order details"
+msgstr "Order details"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Order date"
+msgstr "Order date"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Courier booking"
+msgstr "Courier booking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SettlementSheet.tsx
+msgid "Select the orders this transfer covers."
+msgstr "Select the orders this transfer covers."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SettlementSheet.tsx
+msgid "Select all on this page"
+msgstr "Select all on this page"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SettlementSheet.tsx
+msgid "{count, plural, one {# order} other {# orders}} selected"
+msgstr "{count, plural, one {# order} other {# orders}} selected"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Courier booked for order {id} from {branch}."
+msgstr "Courier booked for order {id} from {branch}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id} is ready to pack again."
+msgstr "Order {id} is ready to pack again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id} is now \"{status}\"."
+msgstr "Order {id} is now \"{status}\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id} is cancelled."
+msgstr "Order {id} is cancelled."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Return recorded."
+msgstr "Return recorded."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Refund recorded."
+msgstr "Refund recorded."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cash pending"
+msgstr "Cash pending"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Online pending"
+msgstr "Online pending"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Pack again"
+msgstr "Pack again"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Check"
+msgstr "Check"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Mark settlement received"
+msgstr "Mark settlement received"
+
+#. js-lingui-explicit-id
+#: src/lib/orderSteps.ts
+msgid "This order changed before you saved. We did not save your changes. Check the order history before trying again."
+msgstr "This order changed before you saved. We did not save your changes. Check the order history before trying again."
+
+#. js-lingui-explicit-id
+#: src/lib/orderSteps.ts
+msgid "Could not confirm this change. Check the order history before trying again."
+msgstr "Could not confirm this change. Check the order history before trying again."

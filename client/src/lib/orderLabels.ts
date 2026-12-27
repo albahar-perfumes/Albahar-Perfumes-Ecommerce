@@ -1,5 +1,6 @@
 import { i18n } from '@lingui/core'
-import type { RefundMethod } from './types'
+import { nextStatus, type OrderStep } from './orderSteps'
+import type { AdminOrder, RefundMethod } from './types'
 
 export function refundMethods(): Record<RefundMethod, string> {
   return { cash: i18n.t('Cash'), bank_transfer: i18n.t('Bank transfer'), original_card: i18n.t('Original card'), other: i18n.t('Other') }
@@ -16,6 +17,60 @@ export function deliveryLabel(status?: string) {
     case 'canceled': return i18n.t('Cancelled')
     default: return status || i18n.t('Unknown')
   }
+}
+
+export function courierLabel({ delivery_id: courier, delivery_status: delivery }: AdminOrder) {
+  return courier === 'reserving' ? i18n.t('Checking booking') : courier ? deliveryLabel(delivery) : i18n.t('Not booked')
+}
+
+export function paymentLabel({ payment_method: method, payment_status: payment, upi_status: gateway }: AdminOrder) {
+  if (gateway === 'refund_pending') return i18n.t('Refund pending')
+  if (method === 'cash_on_delivery') {
+    if (payment === 'paid') return i18n.t('Paid in cash')
+    if (payment === 'pending') return i18n.t('Cash pending')
+  } else {
+    if (payment === 'paid') return i18n.t('Paid online')
+    if (payment === 'pending') return i18n.t('Online pending')
+  }
+  return statusLabel(payment)
+}
+
+export function branchLabel(key: string) {
+  switch (key) {
+    case 'fahad': return i18n.t('Fahad Al Ahmad')
+    case 'qurain': return i18n.t('Qurain')
+    case 'bneid': return i18n.t('Bneid Al Qar')
+    default: return key
+  }
+}
+
+/** The list has room for only a short label beside each order. */
+export function stepLabel(step: OrderStep, order: AdminOrder, short = false) {
+  switch (step) {
+    case 'booking': return i18n.t('Check booking')
+    case 'pack': return short ? i18n.t('Book courier') : i18n.t('Packed, book courier')
+    case 'retry': return short ? i18n.t('Pack again') : i18n.t('Return to confirmed')
+    case 'advance': return order.status === 'placed' ? i18n.t('Confirm') : statusLabel(nextStatus(order.status))
+    case 'check': return short ? i18n.t('Check') : i18n.t('Check with Armada')
+    case 'cash': return order.payment_status === 'pending' ? i18n.t('Cash collected') : i18n.t('Cash not collected')
+    case 'markPaid': return i18n.t('Mark Paid')
+    case 'checkRefund': return short ? i18n.t('Check refund') : i18n.t('Check uPayments refund')
+    case 'refund': return i18n.t('Refund')
+    case 'return': return i18n.t('Record return')
+    case 'settle': return short ? i18n.t('Mark received') : i18n.t('Mark settlement received')
+    case 'cancel': return i18n.t('Cancel order')
+  }
+}
+
+/** Kuwait time. Orders from today show only the time. */
+export function orderTime(value: string, locale: string, full = false) {
+  const date = new Date(value.replace(' ', 'T') + 'Z')
+  const language = locale === 'ar' ? 'ar-KW-u-nu-latn' : 'en-KW'
+  const day = (time: Date) => time.toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuwait' })
+  const today = day(new Date()), then = day(date)
+  if (!full && today === then) return date.toLocaleString(language, { timeZone: 'Asia/Kuwait', timeStyle: 'short' })
+  return date.toLocaleString(language, { timeZone: 'Asia/Kuwait', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+    year: full || today.slice(0, 4) !== then.slice(0, 4) ? 'numeric' : undefined })
 }
 
 export function customerStatusLabel(status: string) {
@@ -46,4 +101,12 @@ export function statusLabel(s: string): string {
     case 'refunded': return i18n.t('Refunded')
     default: return s
   }
+}
+
+export function settlementLabel(status: string) {
+  return status === 'pending' ? i18n.t({ id: 'settlement.pending', message: 'Pending' }) : statusLabel(status)
+}
+
+export function statusTone(status: string) {
+  return ['delivery_failed', 'cancelled'].includes(status) ? 'text-destructive' : status === 'delivered' ? 'text-success' : 'text-primary-text'
 }

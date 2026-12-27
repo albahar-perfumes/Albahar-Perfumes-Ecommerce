@@ -64,6 +64,9 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
   })()
 }
 
+/** Armada has the cash of an order `o` once it delivers it, even if the customer returns it later. */
+export const OWED_SQL = "o.settlement_status='pending' AND (o.status='delivered' OR (o.status='returned' AND o.payment_status<>'pending'))"
+
 // Armada marks cash as paid when it reports a delivery. Staff can correct that until money has moved on.
 export function correctCashPayment(id: number, payment: 'pending' | 'paid', staffId: number, note: string, revision: string | undefined) {
   const db = getDb()
@@ -80,9 +83,6 @@ export function correctCashPayment(id: number, payment: 'pending' | 'paid', staf
     record(id, 'payment', order.payment_status, payment, { staffId }, note)
   }).immediate()
 }
-
-/** Armada has the cash of an order `o` once it delivers it, even if the customer returns it later. */
-export const OWED_SQL = "o.settlement_status='pending' AND (o.status='delivered' OR (o.status='returned' AND o.payment_status<>'pending'))"
 
 export function receiveSettlements(ids: number[], receivedOn: string, staffId: number) {
   const db = getDb()
@@ -102,6 +102,13 @@ export function receiveSettlements(ids: number[], receivedOn: string, staffId: n
 export function matchesRevision(id: number, tag: string | undefined) {
   const revision = getDb().prepare('SELECT coalesce(max(id),0) FROM order_history WHERE order_id=?').pluck().get(id)
   return tag === `"${revision}"`
+}
+
+// Identifies the courier attempt staff saw. A refused or released booking adds no event, so the attempt number
+// counts too. Invoices and settlements do not concern the courier.
+export function matchesCourierRevision(order: Record<string, unknown>, tag: string | undefined) {
+  const event = getDb().prepare("SELECT coalesce(max(id),0) FROM order_history WHERE order_id=? AND field NOT IN ('invoice','settlement')").pluck().get(order.id)
+  return tag === `"${order.delivery_retry_attempt}-${event}"`
 }
 
 export function historyFor(ids: number[]) {

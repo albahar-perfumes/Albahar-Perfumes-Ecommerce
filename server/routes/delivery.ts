@@ -6,6 +6,7 @@ import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
 import { getAreaNames, getAreaData, isKuwaitAddress } from '../lib/kuwaitAddressData.js'
+import { matchesCourierRevision } from '../lib/orderState.js'
 import { bookDelivery, deliveryAddress, currentStep, reconcileDelivery, DELIVERY_STEPS, TERMINAL } from '../lib/booking.js'
 
 const router = Router()
@@ -109,6 +110,13 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
 
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
+    return
+  }
+
+  // The branch was chosen for the attempt staff saw. A later attempt needs its own choice.
+  const revision = req.get('If-Match')
+  if (revision !== undefined && !matchesCourierRevision(order, revision)) {
+    res.status(412).json({ ok: false, error: 'STALE_ORDER' })
     return
   }
 

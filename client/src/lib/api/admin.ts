@@ -1,6 +1,6 @@
-import { fetchApi, fetchPage } from './core'
+import { fetchApi, fetchPage, request } from './core'
 import type { OrderStatus } from '../config'
-import type { RefundMethod, ReturnedItem } from '../types'
+import type { ApiResponse, OrderQueue, RefundMethod, ReturnedItem } from '../types'
 import type { Address, Product, AdminOrder, Order, Coupon, AdminCustomer, CustomerOrder, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
 export function createAdminVariant(productId: number, data: { name_ar: string; name_en: string; sku: string; price?: number; stock?: number; wholesale_price?: number }, signal?: AbortSignal) {
@@ -55,31 +55,55 @@ export function deleteAdminProduct(id: number, signal?: AbortSignal) {
 }
 
 export type OrderFilters = {
+  // The work queue, every order with the filters below, or the cash orders whose money Armada still holds.
+  view: 'queue' | 'all' | 'settlement'
+  q: string
   status: OrderStatus | 'all'
   payment_method: Order['payment_method'] | 'all'
   payment_status: Order['payment_status'] | 'all'
   settlement_status: NonNullable<AdminOrder['settlement_status']> | 'all'
-  /** Delivered or returned cash orders whose money Armada still holds. */
-  view?: 'settlement'
-  q?: string
 }
 
-export function getAdminOrders(page: number, signal: AbortSignal, filters: OrderFilters) {
+/** A search from the work queue looks through every order, including the ones no longer in the queue. */
+export async function getAdminOrders(page: number, signal: AbortSignal, { view, q, ...filters }: OrderFilters) {
   const params = new URLSearchParams({ page: String(page) })
-  for (const [key, value] of Object.entries(filters)) if (value !== 'all') params.set(key, value)
-  return fetchPage<AdminOrder>(`/admin/orders?${params}`, signal)
+  if (q) params.set('q', q)
+  if (view === 'all') {
+    for (const [key, value] of Object.entries(filters)) if (value !== 'all') params.set(key, value)
+  } else if (view === 'settlement' || !q) {
+    params.set('view', view)
+    params.set('limit', '100')
+  }
+  const { data, total, limit, queues, settlements }: ApiResponse<AdminOrder[]> & { queues?: Partial<Record<OrderQueue, number>>; settlements?: number } =
+    await request<AdminOrder[]>(`/admin/orders?${params}`, undefined, signal)
+  if (!Array.isArray(data) || typeof total !== 'number') throw new Error('Invalid page response')
+  return { data, total, limit, queues, settlements }
+}
+
+/** Cash orders waiting for a transfer from Armada. One request can record up to 100 of them. */
+export function getPendingSettlements(page: number, signal: AbortSignal) {
+  return fetchPage<AdminOrder>(`/admin/orders?view=settlement&limit=100&page=${page}`, signal)
 }
 
 export function receiveSettlements(order_ids: number[], received_on: string) {
   return fetchApi<null>('/admin/orders/settlements', { method: 'POST', body: JSON.stringify({ order_ids, received_on }) })
 }
 
-export function getAdminOrder(id: number) {
-  return fetchApi<AdminOrder>(`/admin/orders/${id}`)
+export function getAdminOrder(id: number, signal?: AbortSignal) {
+  return fetchApi<AdminOrder>(`/admin/orders/${id}`, undefined, signal)
 }
 
-export function updateOrderStatus(id: number, status: string, signal?: AbortSignal) {
-  return fetchApi<Order>(`/admin/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, signal)
+/** Identifies the order as staff saw it. The server refuses a change to a newer one. */
+const seen = ({ history }: AdminOrder) => ({ 'If-Match': `"${history?.[0]?.id ?? 0}"` })
+
+/** The newest event that concerns the courier. */
+export const courierEvent = ({ history }: AdminOrder) => history?.find(h => h.field !== 'invoice' && h.field !== 'settlement')?.id ?? 0
+
+/** Identifies the courier attempt staff saw. A refused booking adds no event, so the attempt number counts too. */
+export const seenCourier = (order: AdminOrder) => ({ 'If-Match': `"${order.delivery_retry_attempt ?? 0}-${courierEvent(order)}"` })
+
+export function updateOrderStatus(order: AdminOrder, status: string, signal?: AbortSignal) {
+  return fetchApi<Order>(`/admin/orders/${order.id}/status`, { method: 'PATCH', headers: seenCourier(order), body: JSON.stringify({ status }) }, signal)
 }
 
 export function getAdminCoupons(page: number, signal: AbortSignal) {
@@ -143,7 +167,7 @@ export function markOrderPaid(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/orders/${id}/pay`, { method: 'PATCH' }, signal)
 }
 
-type OrderAction = { action: 'refusal' | 'clear-cash-block' }
+type OrderAction = { action: 'refusal' } | { action: 'clear-cash-block'; phone?: string | null }
   | { action: 'check-refund'; reference?: string }
   | { action: 'returns'; branch: string; sealed: true } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
   | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
@@ -151,10 +175,10 @@ type OrderAction = { action: 'refusal' | 'clear-cash-block' }
   | { action: 'cash-payment'; payment_status: 'pending' | 'paid'; note: string }
 
 export function submitOrderAction(order: AdminOrder, { action, ...data }: OrderAction) {
-  const { id, history } = order
+  const { id } = order
   const gateway = action === 'gateway'
   return fetchApi(gateway ? '/payment/refund' : `/admin/orders/${id}/${action}`, {
-    method: 'POST', headers: { 'If-Match': `"${history?.[0]?.id ?? 0}"` },
+    method: 'POST', headers: seen(order),
     body: JSON.stringify(gateway ? { ...data, order_id: id } : data),
   })
 }

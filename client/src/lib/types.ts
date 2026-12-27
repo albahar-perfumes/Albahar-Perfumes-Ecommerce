@@ -112,6 +112,7 @@ export interface OrderItem {
   unit_price: number
   product_name_ar: string
   product_name_en: string
+  product_images?: string | null
   variant_name_ar: string | null
   variant_name_en: string | null
 }
@@ -191,7 +192,11 @@ export interface AdminStats {
 export type RefundMethod = 'cash' | 'bank_transfer' | 'original_card' | 'other'
 export type ReturnedItem = { item_id: number; quantity: number }
 
+/** The next job staff have for an order. Finished orders have none. */
+export type OrderQueue = 'pack' | 'failed' | 'refund' | 'courier' | 'settlement' | 'placed'
+
 export interface AdminOrder extends Order {
+  queue: OrderQueue | null
   utm_source: string | null
   utm_medium: string | null
   utm_campaign: string | null
@@ -220,9 +225,12 @@ export interface AdminOrder extends Order {
   user_name_en: string
   user_email: string
   user_phone: string | null
+  /** The phone number with its country code, or null when it cannot be called. */
+  contact_phone: string | null
   upi_status?: string
   delivery_branch?: string
   booking_reference?: string | null
+  delivery_retry_attempt?: number
   delivery_fee?: number
 }
 

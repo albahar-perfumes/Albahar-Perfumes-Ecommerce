@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerOrders } from './orders'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Sam' })))
@@ -212,37 +213,39 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   expect(logins).toBe(1)
 })
 
-test('staff can reach the settlement date by keyboard between the offline message and the cookie prompt', async ({ page, context, browserName }) => {
+test('staff can reach the settlement date by keyboard below the offline message, with the cookie prompt still open', async ({ page, context, browserName }) => {
   await page.setViewportSize({ width: 320, height: 533 })
-  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, total: 1, data: [{ id: 21, items: [], status: 'delivered', history: [], total: 12,
-    created_at: '2026-01-01 22:00:00', payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: 'pending' }] } }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [21, 22].map(id => ({ id, items: [], status: 'delivered', history: [], total: 12,
+    created_at: '2026-01-01 22:00:00', payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: 'pending' }))))
   await page.goto('/admin/orders?lang=en')
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
-  const order = page.getByRole('checkbox')
+  await page.getByRole('button', { name: 'Record several' }).press('Enter')
+  const sheet = page.getByRole('dialog', { name: 'Pending settlements' })
+  const order = sheet.getByRole('checkbox', { name: /22/ })
   await order.check()
   await context.setOffline(true)
-  const notice = page.getByRole('status').filter({ hasText: 'Offline.' })
+  const notice = sheet.getByRole('status').filter({ hasText: 'Offline.' })
   await expect(notice).toBeVisible()
   await order.focus()
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
-  const submit = page.getByRole('button', { name: 'Mark received' }), date = page.getByLabel('Received date')
+  const submit = sheet.getByRole('button', { name: 'Mark received' }), date = page.getByLabel('Received date')
   async function reach(control: typeof submit, key: string) {
     await expect(async () => {
       if (!await control.evaluate(el => el === document.activeElement)) await page.keyboard.press(key)
       await expect(control).toBeFocused({ timeout: 100 })
     }).toPass()
-    await expect.poll(async () => {
-      const [bar, box] = await Promise.all([notice.boundingBox(), control.boundingBox()])
-      const prompt = await page.locator('.cookie-strip').count() ? await page.locator('.cookie-strip').boundingBox() : null
-      return box!.y >= bar!.y + bar!.height && box!.y + box!.height <= (prompt?.y ?? 533)
-    }).toBe(true)
+    // Nothing may cover any part of the control.
+    await expect.poll(() => control.evaluate(el => {
+      const { left, right, top, bottom } = el.getBoundingClientRect()
+      return [[left + 3, top + 3], [right - 3, top + 3], [left + 3, bottom - 3], [right - 3, bottom - 3]].every(([x, y]) => el.contains(document.elementFromPoint(x, y)))
+    })).toBe(true)
   }
-  await reach(submit, `Shift+${tab}`)
-  await reach(date, `Shift+${tab}`)
-  await page.getByRole('button', { name: 'Reject' }).click()
-  await order.focus()
-  await reach(date, `Shift+${tab}`)
+  await reach(date, tab)
   await reach(submit, tab)
+  await reach(date, `Shift+${tab}`)
+  await sheet.getByRole('button', { name: 'Close' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Record several' })).toBeFocused()
+  await page.getByRole('button', { name: 'Reject' }).click()
 })
 
 for (const lang of ['en', 'ar']) for (const [width, height] of [[320, 590], [320, 720], [820, 720]]) test(`long settings fields stay between the notice and the cookie prompt in ${lang} at ${width} x ${height}`, async ({ page, context, browserName }) => {
@@ -321,11 +324,13 @@ test.describe('on a touch screen', () => {
 test('staff see "Offline" when an invoice download fails or "Mark Paid" stalls, and the app sends "Mark Paid" only once', async ({ page }) => {
   test.slow() // The connection check can take up to eight seconds.
   const order = { id: 21, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01 22:00:00', payment_method: 'online', payment_status: 'pending' }
-  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [order]))
   await page.goto('/admin/orders?lang=en')
+  await page.getByRole('button', { name: /^#21/ }).click()
+  const sheet = page.getByRole('dialog')
   await expect(page.getByRole('button', { name: 'Download invoice' })).toBeVisible()
   await page.waitForLoadState('networkidle') // The page checks the connection when it opens.
-  const offline = page.getByRole('status').filter({ hasText: 'Offline.' }), back = page.getByRole('status').filter({ hasText: 'Back online.' })
+  const offline = sheet.getByRole('status').filter({ hasText: 'Offline.' }), back = page.getByRole('status').filter({ hasText: 'Back online.' })
   const server = (url: URL) => url.pathname === '/admin'
   await page.route(server, route => route.abort())
   await page.route('**/api/admin/orders/21/invoice?*', route => route.abort())
@@ -333,12 +338,13 @@ test('staff see "Offline" when an invoice download fails or "Mark Paid" stalls, 
   await expect(offline).toBeVisible()
   await page.unroute(server)
   await expect(back).toBeVisible({ timeout: 15000 })
+  await expect(offline).toHaveCount(0)
 
   let saves = 0
   await page.route(server, () => { /* Leave the connection check unanswered. */ })
   await page.route('**/api/admin/orders/21/pay', () => { saves++ })
-  await page.getByRole('button', { name: 'Mark Paid' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await sheet.getByRole('button', { name: 'Mark Paid' }).click()
+  await sheet.locator('form').getByRole('button', { name: 'Mark Paid' }).click()
   await expect(offline).toBeVisible({ timeout: 15000 })
   expect(saves).toBe(1)
 })
@@ -417,9 +423,10 @@ test('staff can retry a refresh after 15 seconds while the old page stays blocke
 
 test('a courier booking that was answered is not followed by an offline message from an older check', async ({ page }) => {
   const order = { id: 21, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01 22:00:00', payment_method: 'online', payment_status: 'paid' }
-  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [order]))
   await page.goto('/admin/orders?lang=en')
-  await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
+  await page.getByRole('button', { name: 'Book courier, order 21' }).click()
+  await page.getByRole('radio', { name: 'Fahad Al Ahmad' }).check()
   await page.waitForLoadState('networkidle') // The page checks the connection when it opens.
   const check = Promise.withResolvers<void>(), booking = Promise.withResolvers<void>()
   let bookings = 0
@@ -430,7 +437,7 @@ test('a courier booking that was answered is not followed by an offline message 
     await route.fulfill({ json: { ok: true, data: {} } })
   })
   const slow = page.waitForRequest(request => new URL(request.url()).pathname === '/admin')
-  await page.getByRole('button', { name: 'Packed, book courier' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Book courier' }).click()
   const failed = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === '/admin')
   await slow
   // The order list that loads next stays unanswered, so only the booking shows that the connection works.

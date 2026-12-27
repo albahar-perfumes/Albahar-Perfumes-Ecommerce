@@ -1,3 +1,5 @@
+import type { AdminOrder } from '../types'
+import { seenCourier } from './admin'
 import { fetchApi } from './core'
 
 export function estimateDeliveryFee(
@@ -11,10 +13,10 @@ export function estimateDeliveryFee(
   return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean; kuwait_address: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify(body) }, signal)
 }
 
-export function dispatchDelivery(orderId: number, branchKey: string) {
+export function dispatchDelivery(order: AdminOrder, branchKey: string) {
   return fetchApi<{ delivery_id: string; tracking_url: string | null; fee: number | null; code: string }>(
     '/delivery/dispatch',
-    { method: 'POST', body: JSON.stringify({ order_id: orderId, branch_key: branchKey }) }
+    { method: 'POST', headers: seenCourier(order), body: JSON.stringify({ order_id: order.id, branch_key: branchKey }) }
   )
 }
 

@@ -35,7 +35,7 @@ test('staff visits leave shopper tracking and guest favourites untouched', async
     localStorage.setItem('wishlist', '[17]')
   })
   await page.goto('/admin/orders')
-  await expect(page.getByText('No orders found')).toBeVisible()
+  await expect(page.getByText('No orders need work right now.')).toBeVisible()
   expect(requests).toEqual([])
   expect(wishlist).toEqual([])
   expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[17]')
