@@ -29,7 +29,8 @@ function selectOils(groups: Oil[][], saved: number[], requested: number) {
   return selected
 }
 
-export function HomeOils({ groups, saved, setSaved }: { groups: Product[][]; saved: number[]; setSaved: (ids: number[]) => void }) {
+/** Without `groups` it reserves the space of three oils. */
+export function HomeOils({ groups, saved, setSaved }: { groups?: Product[][]; saved: number[]; setSaved: (ids: number[]) => void }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const location = useLocation()
@@ -38,7 +39,7 @@ export function HomeOils({ groups, saved, setSaved }: { groups: Product[][]; sav
   const dialog = useRef<HTMLDialogElement>(null)
   const params = new URLSearchParams(location.search)
   const requested = Number(params.get('compare'))
-  const collections = groups.map(group => group.flatMap(wearableOil))
+  const collections = (groups ?? []).map(group => group.flatMap(wearableOil))
   const oils = collections.flat()
   const selected = selectOils(collections, saved, requested)
   const canChange = oils.length > selected.length
@@ -58,8 +59,8 @@ export function HomeOils({ groups, saved, setSaved }: { groups: Product[][]; sav
     }
   }
 
-  if (!selected.length) return null
-  return <section id="compare" tabIndex={-1} className="home-oils" aria-labelledby="home-oil-title">
+  if (groups && !selected.length) return null
+  return <section id="compare" tabIndex={-1} className="home-oils" aria-labelledby="home-oil-title" aria-busy={!groups}>
     <div className="home-wood"><img src="/g1/wood.webp" width="1240" height="698" alt="" loading="lazy" /></div>
     <div className="home-oil-copy">
       <h2 id="home-oil-title">{i18n.t('Oud, musk or rose?')}</h2>
@@ -68,8 +69,17 @@ export function HomeOils({ groups, saved, setSaved }: { groups: Product[][]; sav
         event.currentTarget.focus({ preventScroll: true })
         setEditing({ draft: selected, index: null })
       }}>{i18n.t('Change oils')} <HomeChevron /></button>}
+      {!groups && <span aria-hidden="true" className="home-line invisible">{i18n.t('Change oils')} <HomeChevron /></span>}
     </div>
-    <div aria-live="polite" className="home-specimens">
+    {!groups ? <div aria-hidden="true" className="home-specimens">
+      {[1, 2, 3].map(i => <article key={i}>
+        <div className="home-oil-row">
+          <div className="home-oil-photo" />
+          <div><h3>&nbsp;<br />&nbsp;</h3><p>&nbsp;<br />&nbsp;</p></div>
+        </div>
+        <div className="home-unit invisible"><span>&nbsp;</span><button type="button" tabIndex={-1}>&nbsp;</button></div>
+      </article>)}
+    </div> : <div key="oils" aria-live="polite" className="home-specimens">
       {selected.map(({ product, ml }, index) => {
         const image = shopImages(product.images)[0]
         const unitPrice = Math.round(lineFils(product.price, 1) / ml) / 1000
@@ -90,7 +100,7 @@ export function HomeOils({ groups, saved, setSaved }: { groups: Product[][]; sav
           </div>
         </article>
       })}
-    </div>
+    </div>}
     {editing && <dialog ref={dialog} aria-labelledby="home-dialog-title" className="home-dialog" onClose={() => setEditing(undefined)}>
       <div className="home-dialog-title">
         <h3 id="home-dialog-title">{editing.index === null ? i18n.t('Compare oils') : i18n.t('Choose an oil')}</h3>

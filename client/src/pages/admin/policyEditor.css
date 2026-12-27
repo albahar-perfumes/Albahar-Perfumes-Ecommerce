@@ -1,0 +1,75 @@
+/* The two groups in the page list */
+.he-editor .cp-list:has(> h2) { border-top: 0; }
+.he-editor .cp-list > h2 { padding-block: 14px 8px; border-bottom: 1px solid var(--he-line); font-size: 15px; }
+
+/* Keeps the cursor between the toolbar and the buttons while staff type and move through a long text. */
+html:has(.pe-main:not([hidden])) { overflow-anchor: none; scroll-padding-block: calc(var(--admin-notice-height, 0px) + var(--pe-top, 0px) + 12px) calc(var(--pe-bottom, 0px) + 12px); }
+.he-editor .pe-main { padding-bottom: 170px; }
+.he-editor :is(.pe-main > .he-text, .pe-preview .he-text) { gap: 8px; }
+.pe-title h1 { font: 600 36px/1.25 var(--g1-display); }
+.pe-title h1:dir(rtl) { font: 600 41px/1.25 var(--g1-naskh); }
+.pe-tools { position: sticky; top: var(--admin-notice-height, 0px); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 18px; padding-block: 8px; border-block: 1px solid var(--he-line); background: var(--he-sheet); }
+.pe-tools > [aria-pressed=true] { background: var(--he-deep); color: var(--he-pale); }
+.pe-tools .he-action { margin-inline-start: auto; }
+:is(.pe-main, .pe-preview) .he-choice button, .pe-tools .he-action { flex: 1 0 auto; white-space: nowrap; }
+.pe-tools .he-action { flex: 0 1 auto; white-space: normal; }
+.pe-main .pe-language { display: none; }
+.pe-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.pe-two > section { display: flex; flex-direction: column; min-width: 0; }
+.he-editor .pe-two > section > h2 { padding-block: 14px 8px; font-size: 16px; }
+/* Firefox counts the heavier text of the admin as bold already, so its bold command would do nothing. */
+.pe-sheet {
+  font-weight: 400;
+  --color-primary-text: var(--he-wine);
+  flex: 1; min-height: 420px; padding: 26px 30px; font-size: 16px; line-height: 1.75; white-space: normal; cursor: text;
+  border: 1px solid color-mix(in srgb, var(--he-muted) 64%, var(--he-sheet)); background: color-mix(in srgb, var(--he-sheet) 45%, white);
+}
+/* These rules must win over the headings of the admin editors. */
+.he-editor .pe-sheet h2 { font: 600 23px/1.35 var(--g1-display); }
+.he-editor .pe-sheet:dir(rtl) h2 { font: 600 26px/1.45 var(--g1-naskh); }
+.he-editor .pe-sheet a { display: inline; min-width: 0; min-height: 0; }
+.pe-sheet h2 :is(a, b, strong) { font-weight: inherit; color: inherit; text-decoration: none; }
+.pe-setting { unicode-bidi: isolate; padding: 1px 5px; background: var(--g1-light); }
+.pe-setting::selection { background: Highlight; }
+::highlight(policy-gap) { background-color: #fbe3dc; color: #982820; }
+.pe-main .he-buttons button { gap: 8px; }
+.pe-main .he-buttons { display: flex; align-items: center; }
+.pe-main .he-status { flex: 1; max-width: none; }
+.he-editor dialog .cp-hint { margin-block: 6px 20px; }
+.he-editor dialog .he-type .cp-hint { margin: 0; }
+.he-editor dialog .he-type { text-align: start; }
+.he-editor dialog .he-type + .he-buttons { margin-top: 16px; }
+.he-editor dialog [aria-invalid=true] { border-color: #982820; }
+.pe-preview > .cp-line { padding: 10px var(--he-edge); }
+.pe-preview .he-choice { margin-inline-start: auto; }
+.pe-preview .storefront { background: var(--color-bg); }
+.pe-preview .storefront :is(a, h2) { transition: none; }
+.he-editor .pe-preview .storefront a { justify-content: start; }
+.he-editor .pe-preview .policy-words a { display: inline; min-width: 0; min-height: 0; }
+.he-editor .pe-preview .policy-words h2 { font: 600 23px/1.35 var(--g1-display); }
+.he-editor .pe-preview .policy-words:dir(rtl) h2 { font: 600 26px/1.45 var(--g1-naskh); }
+.he-editor .pe-preview :is(aside, .pp-narrow) h2 { font-size: 16px; font-weight: 700; }
+@media (max-width: 810px) {
+  .pe-title h1 { font-size: 27px; }
+  .pe-title h1:dir(rtl) { font-size: 31px; }
+  .pe-main .pe-language { display: flex; margin-top: 14px; }
+  /* The buttons must not grow over the text when Discard appears. */
+  .pe-main .he-status { min-height: 44px; }
+  .pe-tools { gap: 2px; margin-top: 12px; }
+  .pe-tools > button:not(.he-action) { padding-inline: 8px; }
+  .pe-tools .he-choice button { padding-inline: 9px; }
+  .pe-tools .he-action { margin-inline-start: 0; }
+  .pe-two { grid-template-columns: minmax(0, 1fr); }
+  .pe-two > section { padding-top: 12px; }
+  .pe-two > [data-shown=false], .he-editor .pe-two > section > h2 { display: none; }
+  .pe-sheet { padding: 18px 16px; }
+  .he-editor .pe-main .he-buttons button { flex: 1; padding-inline: 6px; }
+  .pe-main .he-buttons svg { display: none; }
+}
+@media (max-height: 580px) {
+  html:has(.pe-main:not([hidden])) { scroll-padding-block: calc(var(--admin-notice-height, 0px) + 12px) 12px; }
+  .pe-tools { position: static; }
+  .pe-main .he-publish { position: static; margin-top: 24px; padding-inline: 0; }
+  .he-editor .pe-main { padding-bottom: 12px; }
+}
+@media (forced-colors: active) { .pe-setting { outline: 1px solid CanvasText; } }

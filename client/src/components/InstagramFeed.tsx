@@ -30,22 +30,6 @@ export function InstagramFeed() {
     return () => { ac.abort(); mounted = false }
   }, [])
 
-  if (loading) return (
-    <section className="py-12 sm:py-20 px-4 max-w-7xl mx-auto">
-      <div className="flex items-center justify-center gap-2 mb-8">
-        <InstagramIcon className="text-ink-dim" />
-        <h2 className="text-2xl font-semibold font-display text-center">
-          <span className="hover:text-primary transition-colors">{i18n.t('Follow Us on Instagram')}</span>
-        </h2>
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="aspect-square bg-surface rounded-lg animate-pulse" />
-        ))}
-      </div>
-    </section>
-  )
-
   return (
     <section className="py-12 sm:py-20 px-4 max-w-7xl mx-auto">
       <div className="flex items-center justify-center gap-2 mb-8">
@@ -62,7 +46,18 @@ export function InstagramFeed() {
         </h2>
       </div>
 
-      {posts.length === 0 ? (
+      {loading ? (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="aspect-square bg-surface rounded-lg animate-pulse" />
+            ))}
+          </div>
+          <div aria-hidden="true" className="text-center mt-6 invisible">
+            <span className="inline-flex min-h-11 items-center text-sm">{i18n.t('View all on Instagram')}</span>
+          </div>
+        </>
+      ) : posts.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-12 text-ink-dim">
           <InstagramIcon className="text-ink-dim" />
           <p className="text-lg">

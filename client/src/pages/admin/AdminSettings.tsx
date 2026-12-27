@@ -1,14 +1,30 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type SubmitEvent } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
+import { visibleCharacter } from '../../../../server/lib/settingTexts'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 
+/** After Tab, the browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
+function showField({ target }: FocusEvent<HTMLElement>) {
+  if (!(target instanceof HTMLTextAreaElement)) return
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target) return
+    const root = document.documentElement, style = getComputedStyle(root)
+    const size = (name: string) => parseFloat(style.getPropertyValue(name)) || 0
+    const prompt = document.querySelector('.cookie-strip')?.getBoundingClientRect().top ?? root.clientHeight
+    const start = size('--admin-notice-height'), end = prompt - size('--purchase-height')
+    const { top, bottom, height } = target.getBoundingClientRect()
+    // A field taller than the free space shows from its first line.
+    if (top < start || bottom > end) scrollBy({ top: top - start - Math.max(0, (end - start - height) / 2), behavior: 'instant' })
+  })
+}
+
 export default function AdminSettings() {
   useLingui()
-  const { settings, save, failed, reload } = useSettings()
+  const { stored: settings, save, failed, reload } = useSettings()
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
@@ -16,6 +32,16 @@ export default function AdminSettings() {
   const addTerm = useRef<HTMLButtonElement>(null)
   const focusAddTerm = useRef(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
+  const tabbing = useRef(false)
+
+  // Only Tab scrolls to a field. After a press, the second click of a double-click would land on another line.
+  // Waiting for keyup is too late: Firefox can undo a scroll made then.
+  useEffect(() => {
+    const track = (event: Event) => { tabbing.current = event instanceof KeyboardEvent && event.type === 'keydown' && event.key === 'Tab' }
+    const types = ['keydown', 'keyup', 'pointerdown']
+    types.forEach(type => window.addEventListener(type, track, true))
+    return () => types.forEach(type => window.removeEventListener(type, track, true))
+  }, [])
 
   // Removing term 12 enables Add. Focus it before the next keyboard action.
   useLayoutEffect(() => {
@@ -44,6 +70,8 @@ export default function AdminSettings() {
   function field(name: string, saved: string | number | null) {
     return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft({ ...draft, [name]: event.target.value })
+      // Check only what staff change, so an older unfinished text does not block the rest of the section.
+      if (section === 'delivery') event.target.setCustomValidity(/[[\]]/.test(event.target.value) ? i18n.t('Fill in the missing details and remove the [square brackets].') : '')
     } }
   }
   async function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -144,12 +172,14 @@ export default function AdminSettings() {
             <label>{i18n.t('Link (optional)')}<Input dir="ltr" {...field('link', settings.announcement.link)} /></label>
           </>}
           {(section === 'delivery' || section === 'announcement') && <>
-            <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} required={section === 'delivery'} {...field('ar', copy.ar)} /></label>
-            <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} required={section === 'delivery'} {...field('en', copy.en)} /></label>
+            <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} required={section === 'delivery'}
+              pattern={section === 'delivery' && draft.ar !== undefined ? `.*${visibleCharacter}.*` : undefined} {...field('ar', copy.ar)} /></label>
+            <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} required={section === 'delivery'}
+              pattern={section === 'delivery' && draft.en !== undefined ? `.*${visibleCharacter}.*` : undefined} {...field('en', copy.en)} /></label>
           </>}
           {section === 'delivery' && (['shipping', 'returns'] as const).map(key => {
             const title = key === 'shipping' ? i18n.t('Shipping') : i18n.t('Returns and exchanges')
-            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4">
+            return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4" onFocus={event => { if (tabbing.current) showField(event) }}>
               <label>{i18n.t('{field} (AR)', { field: title })}<Textarea dir="rtl" lang="ar" rows={3} maxLength={4000} {...field(`${key}_ar`, settings[key]?.ar)} /></label>
               <label>{i18n.t('{field} (EN)', { field: title })}<Textarea dir="ltr" lang="en" rows={3} maxLength={4000} {...field(`${key}_en`, settings[key]?.en)} /></label>
             </div>

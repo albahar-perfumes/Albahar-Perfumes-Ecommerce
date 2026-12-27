@@ -110,8 +110,6 @@
 .g1-empty-cart { max-width: 28rem; padding-block: 24px 48px; }
 .g1-empty-cart h2 { font: 600 1.75rem/1.45 var(--shop-heading); margin: 16px 0 8px; }
 .g1-empty-cart p { color: var(--shop-muted); margin-bottom: 24px; }
-/* Leave the first screen to the message about JavaScript. */
-@media (scripting: none) { #root:has(#served-product) { display: none; } }
 @media (hover: hover) {
   .g1-sizes button:hover, .g1-purchase-actions a:hover, .g1-zoom:hover svg { background: var(--shop-sand); }
   .g1-information summary:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -194,6 +192,14 @@
     .g1-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   .g1-shop .g1-quantity button { padding-inline: 0; }
+}
+/* With enlarged text the whole summary is in the page. The floating controls pass behind it, not over its amounts. */
+@media (width < 48rem) {
+  main:has(.g1-cart-items) ~ .store-float:not(:focus-visible) { z-index: 0; }
+  :has(> .g1-cart-items) + .order-summary:has([data-in-flow]) { position: relative; z-index: 1; }
+  @container (width < 19rem) {
+    :has(> .g1-cart-items) + .order-summary { position: relative; z-index: 1; }
+  }
 }
 @media (max-width: 360px) {
   .g1-cart-items { --cart-thumb: 46px; }

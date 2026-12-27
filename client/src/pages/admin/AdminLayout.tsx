@@ -1,16 +1,19 @@
-import { Outlet, Link, useLocation, Navigate } from 'react-router-dom'
+import { Outlet, useLocation, useMatches, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { can, hasAdminNavigation, type Permission } from '../../lib/types'
 import { useLingui } from '@lingui/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { fetchApi } from '../../lib/api/core'
 import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { LoginPage } from '../LoginPage'
 import { isInstalledApp } from '../../lib/adminApp'
 import { AdminNotice } from './AdminNotice'
-import { InstallApp } from './InstallApp'
+import { AdminSidebar, AdminTabs, AdminTools, OtherPages, type AdminNav } from './AdminNavigation'
+import { useLogout } from './useLogout'
+import { CookieConsent } from '../../components/CookieConsent'
 import { isStaffPreview, pageScreen } from '../../lib/pageScreens'
+import './admin.css'
 
 function RefreshLegacyProfile() {
   const { updateUser } = useAuth()
@@ -24,10 +27,18 @@ export function AdminLayout() {
   return <><AdminNotice /><AdminContent /></>
 }
 
+/** Only the skip link in a staff preview focuses this area. Elsewhere, WebKit would focus it when staff click a button, so a form could not tell that focus was lost. */
+function useMain() {
+  const { pathname, hash } = useLocation()
+  return { id: 'main-content', tabIndex: isStaffPreview(pathname.toLowerCase().replace(/\/+$/, ''), hash) ? -1 : undefined }
+}
+
 function AdminContent() {
+  const main = useMain()
   const { user, requestedLogout, logoutPending, logoutFailed } = useAuth()
   const { i18n } = useLingui()
   const { pathname, hash } = useLocation()
+  const missing = useMatches().some(match => match.id === 'admin-missing')
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const preview = isStaffPreview(path, hash)
   // The shop's login page is outside the installed app, so staff sign in here.
@@ -35,64 +46,93 @@ function AdminContent() {
   // The shop cannot load offline. Keep the login form here so a delayed logout cannot interrupt the next login.
   const [stay, setStay] = useState(false)
   if (logoutFailed && !stay) setStay(true)
+  const logout = useLogout()
+  const denied = <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
 
-  if (!user && (installed || stay || (preview && !requestedLogout))) return <LoginPage staffPreview />
+  if (!user && (installed || stay || (preview && !requestedLogout))) return <PlainPage><LoginPage staffPreview /></PlainPage>
   // Leaving before the server answers could end on a browser error page, which cannot finish the logout.
   if (!user && logoutPending) return null
   if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
   if (requestedLogout) return null
-  if ((preview || installed) && !hasAdminNavigation(user.role)) return <p className="p-6" role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
+  if ((preview || installed) && !hasAdminNavigation(user.role)) return <PlainPage>{denied}</PlainPage>
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
   if (user.role !== 'staff' && user.role !== 'owner') return <RefreshLegacyProfile />
-  const nav: { path: string; label: string; any: Permission[] }[] = [
-    { path: '/admin', label: i18n.t('Dashboard'), any: ['view_orders'] },
-    { path: '/admin/products', label: i18n.t('Products'), any: ['edit_products_and_stock', 'edit_wholesale_prices'] },
-    { path: '/admin/documents', label: i18n.t({ id: 'admin.documents', message: 'Product documents' }), any: ['manage_documents_and_library'] },
-    { path: '/admin/categories', label: i18n.t('Categories'), any: ['edit_products_and_stock'] },
-    { path: '/admin/orders', label: i18n.t('Orders'), any: ['view_orders', 'create_manual_orders'] },
-    { path: '/admin/order-source-report', label: i18n.t('Order source report'), any: ['view_orders'] },
-    { path: '/admin/sales', label: i18n.t('Sales'), any: ['manage_sales_and_discount_codes'] },
-    { path: '/admin/coupons', label: i18n.t('Discount codes'), any: ['manage_sales_and_discount_codes'] },
-    { path: '/admin/partners', label: i18n.t('Partners'), any: ['manage_sales_and_discount_codes'] },
-    { path: '/admin/partner-report', label: i18n.t('Partner report'), any: ['view_partner_reports'] },
-    { path: '/admin/staff', label: i18n.t('Staff'), any: ['manage_staff'] },
-    { path: '/admin/users', label: i18n.t('Users'), any: ['manage_staff'] },
-    { path: '/admin/reviews', label: i18n.t('Reviews'), any: ['manage_reviews'] },
-    { path: '/admin/instagram', label: i18n.t('Instagram Feed'), any: ['manage_pages_and_content'] },
-    { path: '/admin/blog', label: i18n.t('Blog'), any: ['manage_pages_and_content'] },
-    { path: '/admin/homepage', label: i18n.t('Homepage editor'), any: ['manage_pages_and_content'] },
-    { path: '/admin/pages', label: i18n.t('Pages'), any: ['manage_pages_and_content'] },
-    { path: '/admin/menu', label: i18n.t('Menu editor'), any: ['manage_pages_and_content'] },
-    { path: '/admin/settings', label: i18n.t('Store settings'), any: ['edit_store_settings'] },
+
+  const allowed = <T extends { any: Permission[] }>(pages: T[]) => pages.filter(page => page.any.some(permission => can(user, permission)))
+  const areas = allowed<AdminNav['areas'][number] & { any: Permission[] }>([
+    { path: '/admin', icon: 'today', label: i18n.t('Today'), any: ['view_orders'] },
+    { path: '/admin/orders', icon: 'orders', label: i18n.t('Orders'), any: ['view_orders', 'create_manual_orders'] },
+    { path: '/admin/products', icon: 'stock', label: i18n.t('Stock'), any: ['edit_products_and_stock', 'edit_wholesale_prices'] },
+    { path: '/admin/customers', icon: 'customers', label: i18n.t('Customers'), any: ['view_orders'] },
+    { path: '/admin/sales', icon: 'offers', label: i18n.t('Offers'), any: ['manage_sales_and_discount_codes'] },
+  ])
+  const content: Permission[] = ['manage_pages_and_content']
+  const groups: { label: string; pages: { path: string; label: string; any: Permission[] }[] }[] = [
+    { label: i18n.t('Shop'), pages: [
+      { path: '/admin/categories', label: i18n.t('Categories'), any: ['edit_products_and_stock'] },
+      { path: '/admin/documents', label: i18n.t({ id: 'admin.documents', message: 'Product documents' }), any: ['manage_documents_and_library'] },
+      { path: '/admin/reviews', label: i18n.t('Reviews'), any: ['manage_reviews'] },
+    ] },
+    { label: i18n.t('Content'), pages: [
+      { path: '/admin/homepage', label: i18n.t('Homepage editor'), any: content },
+      { path: '/admin/pages', label: i18n.t('Pages'), any: content },
+      { path: '/admin/menu', label: i18n.t('Menu editor'), any: content },
+      { path: '/admin/blog', label: i18n.t('Blog'), any: content },
+      { path: '/admin/instagram', label: i18n.t('Instagram Feed'), any: content },
+    ] },
+    { label: i18n.t('Reports'), pages: [
+      { path: '/admin/order-source-report', label: i18n.t('Order source report'), any: ['view_orders'] },
+      { path: '/admin/partners', label: i18n.t('Partners'), any: ['manage_sales_and_discount_codes'] },
+      { path: '/admin/partner-report', label: i18n.t('Partner report'), any: ['view_partner_reports'] },
+    ] },
+    { label: i18n.t({ id: 'admin.management', message: 'Admin' }), pages: [
+      { path: '/admin/staff', label: i18n.t('Staff'), any: ['manage_staff'] },
+      { path: '/admin/settings', label: i18n.t('Store settings'), any: ['edit_store_settings'] },
+    ] },
   ]
-  const visible = nav.filter(item => item.any.some(permission => can(user, permission)))
-  if (path === '/admin' && visible.length && visible[0].path !== path) return <Navigate to={visible[0].path} replace />
-  if (path === '/admin/menu') return <Outlet key={user.id} />
-  if (pageScreen.test(path)) return can(user, 'manage_pages_and_content') ? <Outlet key={user.id} /> : (
-    <div className="p-6">
-      <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
+  const nav: AdminNav = { areas, groups: groups.map(group => ({ ...group, pages: allowed(group.pages) })).filter(group => group.pages.length) }
+  const visible = [...areas, ...nav.groups.flatMap(group => group.pages)].map(page => page.path)
+  if (visible.includes('/admin/sales')) visible.push('/admin/coupons')
+  // The full-screen editors have no menu or logout, and their way back leads here.
+  const landing = visible.find(page => page !== '/admin/menu' && !pageScreen.test(page))
+  if (path === '/admin' && landing && landing !== path) return <Navigate to={landing} replace />
+  // Staff can still have the earlier address of this screen saved.
+  if (path === '/admin/users') return <Navigate to="/admin/customers" replace />
+  if (path === '/admin/menu') return <main {...main} className="flex-1 min-w-0"><Outlet key={user.id} /></main>
+  if (pageScreen.test(path)) return can(user, 'manage_pages_and_content') ? <main {...main} className="flex-1 min-w-0"><Outlet key={user.id} /></main> : (
+    <main {...main} className="flex-1 p-6">
+      {denied}
       <a className="inline-flex items-center min-h-11 underline" href="/admin">{i18n.t('Back to admin')}</a>
-    </div>
+    </main>
   )
 
+  const open = visible.some(page => page === path || (page !== '/admin' && path.startsWith(`${page}/`)))
   return (
-    <div className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)]">
-      <aside className="flex flex-wrap md:block w-full md:w-56 shrink-0 p-4 md:space-y-1 md:border-e border-border">
-        {visible.map(item => (
-          <Link key={item.path} to={item.path} aria-current={item.path === path ? 'page' : undefined}
-            className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm aria-[current=page]:bg-primary-dim/30 aria-[current=page]:text-primary-text aria-[current=page]:font-semibold hover:bg-surface">
-            {item.label}
-          </Link>
-        ))}
-        <InstallApp />
-      </aside>
-      <main className="min-w-0 flex-1 p-4 sm:p-6 [overflow-wrap:anywhere]">
-        {visible.some(item => item.path === path) ? <Outlet key={user.id} /> : (
-          <p role="alert">{i18n.t('You do not have access to this page. Ask the owner for permission.')}</p>
-        )}
-      </main>
+    <div className="admin-app">
+      <AdminSidebar nav={nav} onLogout={logout.ask} />
+      <div className="flex flex-1 flex-col min-w-0">
+        <main {...main} className="admin-main">
+          <OtherPages nav={nav} onLogout={logout.ask} />
+          {open || missing ? <Outlet key={user.id} /> : denied}
+        </main>
+        <div className="px-4 md:px-6 text-sm text-ink-muted"><CookieConsent /></div>
+      </div>
+      <AdminTabs areas={areas} />
+      {logout.dialog}
     </div>
   )
+}
+
+/** A screen without the admin links, such as the login form in the installed app. */
+function PlainPage({ children }: { children: ReactNode }) {
+  const main = useMain()
+  const logout = useLogout()
+  return <div className="admin-app admin-plain">
+    <div className="flex flex-wrap items-center justify-end gap-x-5 px-4 text-sm [&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11"><AdminTools onLogout={logout.ask} /></div>
+    <main {...main} className="admin-main">{children}</main>
+    <div className="px-4 text-sm text-ink-muted"><CookieConsent /></div>
+    {logout.dialog}
+  </div>
 }
 
 export default AdminLayout

@@ -6,6 +6,7 @@ import type { MenuGroup } from '../../../server/lib/menu'
 import { CookieConsent } from './CookieConsent'
 import { LocaleToggle } from './LocaleToggle'
 import { SocialIcons } from './SocialIcons'
+import { SteadyBlock } from './SteadyBlock'
 import { StoreIcon } from './StoreIcon'
 import { StoreLink } from './StoreLink'
 import type { ShopDepartments } from './useShopDepartments'
@@ -14,12 +15,14 @@ import { WhatsAppButton } from './WhatsAppButton'
 
 interface FooterProps {
   departments: ShopDepartments
+  /** Until the list arrives or fails. */
+  waiting: boolean
   groups?: MenuGroup[]
   home: boolean
   footerRef: React.RefObject<HTMLElement | null>
 }
 
-type DepartmentLinksProps = { departments: ShopDepartments; allProducts: string; gifts: string }
+type DepartmentLinksProps = { departments: ShopDepartments; waiting: boolean; usual: string[]; allProducts: string; gifts: string }
 type FooterPosition = { active: Element | null; visible: boolean }
 
 // Read the scroll position just before inserting the links. The shopper may have left the footer.
@@ -41,17 +44,20 @@ class DepartmentLinks extends Component<DepartmentLinksProps, unknown, FooterPos
   }
 
   render() {
-    const { departments, allProducts } = this.props
-    return <nav aria-labelledby="footer-shop-title">
+    const { departments, waiting, usual, allProducts } = this.props
+    const spare = usual.slice(departments.filter(d => d.slug !== 'gifts').length)
+    return <SteadyBlock step={!waiting && spare.length > 0}><nav aria-labelledby="footer-shop-title">
       {departments.map(({ to, label }) => <StoreLink to={to} key={to}>{label}</StoreLink>)}
+      {/* Hold the usual six departments' rows until the list arrives. A shorter or missing list leaves some of them spare. */}
+      {spare.map(label => <span key={label} aria-hidden="true" className={`invisible min-h-[44px] min-w-[44px]${waiting ? '' : ' steady-spare'}`}>{label}</span>)}
       {/* Reserve the fallback's grid cell while Discovery loads near the viewport. */}
       {!departments.some(d => d.slug === 'gifts') && <span aria-hidden="true" className="invisible min-h-[44px] min-w-[44px]">{this.props.gifts}</span>}
       <StoreLink to="/products">{allProducts}</StoreLink>
-    </nav>
+    </nav></SteadyBlock>
   }
 }
 
-export function Footer({ departments, groups: published, home, footerRef }: FooterProps) {
+export function Footer({ departments, waiting, groups: published, home, footerRef }: FooterProps) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { key } = useLocation()
@@ -66,7 +72,7 @@ export function Footer({ departments, groups: published, home, footerRef }: Foot
   return (
     <footer ref={footerRef} className={`store-footer relative mt-auto${home ? '' : ' shop-footer-with-floats'}`}
       onFocus={() => { if (!published) setFocusedKey(key) }}
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocusedKey(undefined) }}>
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !e.relatedTarget?.closest('.cookie-strip')) setFocusedKey(undefined) }}>
       <div key={key} className="shop-footer-grid">
         <StoreLink to="/" className="shop-stamp">
           <img src="/g1/rider.webp" width="320" height="400" loading="lazy" alt={i18n.t('Al Bahar Perfumes')} />
@@ -77,7 +83,8 @@ export function Footer({ departments, groups: published, home, footerRef }: Foot
             <nav aria-labelledby="footer-shop-title">{links(shop)}</nav>
           </> : <>
             <h2 id="footer-shop-title">{i18n.t('Shop')}</h2>
-            <DepartmentLinks departments={departments} allProducts={i18n.t('All products')} gifts={i18n.t('Gifts')} />
+            <DepartmentLinks departments={departments} waiting={waiting} allProducts={i18n.t('All products')} gifts={i18n.t('Gifts')}
+              usual={[i18n.t('Perfumes'), i18n.t('Oud oils'), i18n.t('Bakhoor'), i18n.t('Musk oils'), i18n.t('Rose oils'), '\u00a0']} />
           </>}
         </div>
         <div className="shop-visit">

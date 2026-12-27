@@ -64,6 +64,26 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
   })()
 }
 
+/** Armada has the cash of an order `o` once it delivers it, even if the customer returns it later. */
+export const OWED_SQL = "o.settlement_status='pending' AND (o.status='delivered' OR (o.status='returned' AND o.payment_status<>'pending'))"
+
+// Armada marks cash as paid when it reports a delivery. Staff can correct that until money has moved on.
+export function correctCashPayment(id: number, payment: 'pending' | 'paid', staffId: number, note: string, revision: string | undefined) {
+  const db = getDb()
+  return db.transaction(() => {
+    if (!matchesRevision(id, revision)) return 'STALE_ORDER'
+    const order = db.prepare(`SELECT status, payment_method, payment_status, settlement_status,
+      EXISTS(SELECT 1 FROM refund_audit WHERE order_id=orders.id AND state<>'rejected') AS refunded
+      FROM orders WHERE id=?`).get(id) as State & { payment_method: string; settlement_status: string | null; refunded: number } | undefined
+    if (order?.payment_method !== 'cash_on_delivery') return 'NOT_CASH'
+    if (order.refunded) return 'REFUND_RECORDED'
+    if (order.settlement_status === 'received') return 'SETTLEMENT_RECEIVED'
+    if (!['delivered', 'returned'].includes(order.status) || order.payment_status !== (payment === 'paid' ? 'pending' : 'paid')) return 'CORRECTION_UNAVAILABLE'
+    db.prepare('UPDATE orders SET payment_status=? WHERE id=?').run(payment, id)
+    record(id, 'payment', order.payment_status, payment, { staffId }, note)
+  }).immediate()
+}
+
 export function receiveSettlements(ids: number[], receivedOn: string, staffId: number) {
   const db = getDb()
   return db.transaction(() => {
@@ -82,6 +102,13 @@ export function receiveSettlements(ids: number[], receivedOn: string, staffId: n
 export function matchesRevision(id: number, tag: string | undefined) {
   const revision = getDb().prepare('SELECT coalesce(max(id),0) FROM order_history WHERE order_id=?').pluck().get(id)
   return tag === `"${revision}"`
+}
+
+// Identifies the courier attempt staff saw. A refused or released booking adds no event, so the attempt number
+// counts too. Invoices and settlements do not concern the courier.
+export function matchesCourierRevision(order: Record<string, unknown>, tag: string | undefined) {
+  const event = getDb().prepare("SELECT coalesce(max(id),0) FROM order_history WHERE order_id=? AND field NOT IN ('invoice','settlement')").pluck().get(order.id)
+  return tag === `"${order.delivery_retry_attempt}-${event}"`
 }
 
 export function historyFor(ids: number[]) {

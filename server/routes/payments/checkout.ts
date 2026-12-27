@@ -8,7 +8,7 @@ import { restoreStock } from '../../lib/inventory.js'
 import { changeOrder } from '../../lib/orderState.js'
 import { estimateFee } from '../../lib/armada.js'
 import { getSettings } from '../../lib/settings.js'
-import { deliveryPhone } from '../../lib/refusals.js'
+import { deliveryPhone, validPhone } from '../../lib/refusals.js'
 import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
 import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 
@@ -126,7 +126,7 @@ router.post('/checkout', async (req, res) => {
     const user = db.prepare(`SELECT id, name_ar, name_en, email, phone, locale FROM users WHERE ${isGuest ? 'email' : 'id'}=?`)
       .get(isGuest ? guest_email : req.user!.id) as { id: number; name_ar: string; name_en: string; email: string; phone: string | null; locale: string }
     const customerPhone = deliveryPhone(req.body.phone || user.phone)
-    if (cash && !/^\+[1-9]\d{7,14}$/.test(customerPhone)) throw new Error('CASH_PHONE')
+    if (cash && !validPhone(customerPhone)) throw new Error('CASH_PHONE')
     let addressId = address_id
     if (!addressId) {
       const coords = typeof fullAddr.latitude === 'number' && typeof fullAddr.longitude === 'number'

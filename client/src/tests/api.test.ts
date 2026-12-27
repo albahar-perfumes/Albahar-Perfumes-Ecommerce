@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { initiatePayment } from '../lib/api/checkout'
 import { getMyOrders } from '../lib/api/orders'
-import { getAdminProductsWithTotal } from '../lib/api/admin'
+import { getAdminStock } from '../lib/api/admin'
 import { getProducts } from '../lib/api/products'
 import { fetchPdf } from '../lib/api/core'
 
@@ -30,7 +30,7 @@ it('keeps the full order count for Load More, including after a transient read f
 
 it('reports a failed admin catalogue request instead of rendering undefined products', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: false, error: 'Unavailable' }, { status: 400 }))
-  await expect(getAdminProductsWithTotal()).rejects.toThrow('Unavailable')
+  await expect(getAdminStock(1, new AbortController().signal, '', false)).rejects.toThrow('Unavailable')
 })
 
 it('ends an expired session even if the rest of the invoice answer never arrives', async () => {
@@ -38,5 +38,5 @@ it('ends an expired session even if the rest of the invoice answer never arrives
   const stalled = new ReadableStream({ start: controller => controller.error(new TypeError('Disconnected')) })
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(stalled, { status: 401 }))
   await expect(fetchPdf('/admin/orders/21/invoice')).rejects.toMatchObject({ status: 401 })
-  expect(localStorage.getItem('token')).toBeNull()
+  await vi.waitFor(() => expect(localStorage.getItem('token')).toBeNull())
 })

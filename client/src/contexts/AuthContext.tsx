@@ -1,7 +1,7 @@
 import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
-import { loginApi, signupApi, logoutApi } from '../lib/api'
-import { getTokenFromStorage } from '../lib/api/core'
+import { changePasswordApi, loginApi, signupApi, logoutApi } from '../lib/api'
+import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
 import { changeSession, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
@@ -19,7 +19,11 @@ interface AuthContextValue {
   login: (email: string, password: string, previewLogin?: boolean) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
+  /** Ends the owner's sessions on other devices. This device keeps a new token. */
+  changePassword: (current: string, password: string) => Promise<void>
   updateUser: (u: User) => void
+  /** Reads the saved login again after finding one shopper's details beside another shopper's token. */
+  reloadSession: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -40,7 +44,10 @@ function saveSession({ user, token }: { user: SessionUser; token: string }) {
   try {
     localStorage.setItem('user', JSON.stringify(user))
     localStorage.setItem('token', JSON.stringify(token))
-  } catch { /* Storage is optional. */ }
+  } catch {
+    // Storage can be full or blocked. This user must not stay saved next to the previous user's token.
+    forgetSession()
+  }
 }
 
 function forgetSession() {
@@ -123,6 +130,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(t)
   }, [setUser, setToken])
 
+  const changePassword = useCallback(async (current: string, password: string) => {
+    if (!user) return
+    const session = await startSession(async signal => ({ user, ...await changePasswordApi(current, password, signal) }))
+    // A slow answer can arrive after the old session expired here and the login form replaced the page.
+    setUser(session.user)
+    setToken(session.token)
+  }, [user])
+
   const logout = useCallback(async () => {
     setRequestedLogout(true)
     setLogoutFailed(false)
@@ -156,6 +171,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { if (savedUser()?.id === u.id) localStorage.setItem('user', JSON.stringify(update(savedUser()))) } catch { /* Storage is optional. */ }
   }, [setUser])
 
+  const reloadSession = useCallback(() => {
+    const saved = savedUser()
+    const savedToken = getTokenFromStorage()
+    const session = saved && savedToken && tokenMatches(savedToken, saved.id) ? { user: saved, token: savedToken } : null
+    knownToken = session?.token ?? null
+    setUser(session?.user ?? null)
+    setToken(knownToken)
+  }, [setUser, setToken])
+
   useEffect(() => {
     function clearSession() {
       forgetSession()
@@ -169,22 +193,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Another tab's logout can become visible here just after this tab saved a login that it should have ended.
       // A different token belongs to someone who logged in after that logout.
       if (e.key === LATEST_KEY && getTokenFromStorage() === knownToken) return clearSession()
-      knownToken = getTokenFromStorage()
+      readSession()
+      if (e.key === 'token' && !knownToken) {
+        setUser(null)
+        setToken(null)
+      }
+    }
+    function readSession() {
+      const saved = savedUser()
+      const savedToken = getTokenFromStorage()
+      if (savedToken === knownToken) {
+        // A login saves its user before its token. Until the token arrives, only accept changes to the same user.
+        setUser(previous => saved && saved.id === previous?.id ? saved : previous)
+        return
+      }
+      knownToken = savedToken
       // Someone logged in from another tab after this one logged out.
       if (knownToken) setRequestedLogout(false)
       setToken(knownToken)
-      setUser(e.key === 'token' && !knownToken ? null : savedUser())
+      setUser(knownToken ? saved : null)
     }
+    // The Back button can restore a page that missed a login or logout in another tab.
+    function handlePageShow(e: PageTransitionEvent) {
+      if (e.persisted && getTokenFromStorage() !== knownToken) readSession()
+    }
+    window.addEventListener('pageshow', handlePageShow)
     window.addEventListener('storage', handleStorage)
     window.addEventListener('session-expired', clearSession)
     return () => {
+      window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener('session-expired', clearSession)
     }
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, changePassword, updateUser, reloadSession }}>
       {children}
     </AuthContext.Provider>
   )

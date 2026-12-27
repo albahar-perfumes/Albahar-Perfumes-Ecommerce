@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { houseScent, questionLimit, type Bilingual, type HeroDestination, type WrittenSection } from '../../../lib/api/homepage'
 import type { Language } from './CampaignMedia'
-import { InvalidField, useCatalogue } from './sections'
+import { InvalidField, keepFocus, useCatalogue } from './sections'
 
 function Destination({ value: d, change }: { value: HeroDestination; change: (value: HeroDestination) => void }) {
   const { i18n } = useLingui()
@@ -18,7 +18,7 @@ function Destination({ value: d, change }: { value: HeroDestination; change: (va
   }
   const [categories, products] = data ?? [[], []]
   const missing = 'id' in d && !(d.type === 'category' ? categories : products).some(item => item.id === d.id)
-  return <>
+  return <div role="group" aria-label={i18n.t('Button destination')} tabIndex={-1}>
     <label className="he-copy">{i18n.t('Button destination')}
       <select name="destination" value={selected} disabled={!data} onChange={e => target(e.target.value)}>
         {missing && <option disabled value={selected}>{data ? i18n.t('Choose a new destination') : i18n.t('Loading...')}</option>}
@@ -32,8 +32,8 @@ function Destination({ value: d, change }: { value: HeroDestination; change: (va
         </optgroup>
       </select>
     </label>
-    {error && <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button>}
-  </>
+    {error && <button ref={keepFocus} type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button>}
+  </div>
 }
 
 export function Pair({ name, label, value, limit, change, multiline, optional, counter }: {

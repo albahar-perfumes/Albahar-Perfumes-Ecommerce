@@ -23,6 +23,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     const fixtures: Record<string, unknown> = {
       '/api/settings': { announcement: { enabled: false } },
       '/api/homepage': null,
+      '/api/admin/stats': { online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, settlements: { orders: 0, total: 0 }, lowSizes: 0 },
       '/api/categories': [{ id: 17, slug: 'test-oils', name_en: 'Test oils', name_ar: 'زيوت الاختبار' }],
     }
     return route.fulfill({ json: { ok: true, data: url.pathname in fixtures ? fixtures[url.pathname] : [], total: 0 } })
@@ -36,7 +37,7 @@ test('only the homepage starts under the masthead and its menu follows the live 
   await expect(main).toBeVisible()
   expect((await main.boundingBox())?.y).toBe(0)
   await store.menu.click()
-  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await expect(store.drawer.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login')
   await expect(store.drawer.getByRole('navigation').getByRole('link', { name: 'Favourites' })).toHaveAttribute('href', '/products?saved=1')
   await store.drawer.getByRole('link', { name: 'Test oils' }).click()
   await expect(page).toHaveURL(/\/products\?category_slug=test-oils$/)
@@ -67,7 +68,7 @@ test('the drawer and footer share bilingual menu edits without replacing account
   await expect(footer.getByRole('link', { name: 'Our oils' })).toHaveAttribute('href', link.url)
   await expect(footer.getByRole('button', { name: 'Find a fragrance' })).toBeVisible()
   await store.menu.click()
-  await expect(store.drawer.getByRole('link', { name: 'Login' })).toBeVisible()
+  await expect(store.drawer.getByRole('link', { name: 'Log In' })).toBeVisible()
   await expect(store.drawer.getByRole('link', { name: 'Our journal' })).toHaveAttribute('href', '/blog')
   await store.drawer.getByRole('button', { name: /Switch to Arabic/ }).click()
   await expect(store.drawer.getByRole('link', { name: 'مجلتنا' })).toBeVisible()
@@ -284,8 +285,8 @@ test('staff enter and leave admin in separate documents', async ({ page }) => {
   await expect(page).toHaveURL(/\/admin$/)
   const admin = await page.evaluate(() => performance.timeOrigin)
   expect(admin).not.toBe(original)
-  await store.header.getByRole('link', { name: 'Cart', exact: true }).click({ timeout: 20000 })
-  await expect(page).toHaveURL(/\/cart$/)
+  await page.getByRole('link', { name: 'View shop' }).click({ timeout: 20000 })
+  await expect(page).toHaveURL(/\/$/)
   expect(await page.evaluate(() => performance.timeOrigin)).not.toBe(admin)
 })
 
@@ -298,18 +299,32 @@ test('cancelling logout keeps staff signed in and confirming it clears the sessi
     localStorage.setItem('token', JSON.stringify('fixture'))
   })
   await page.goto('/admin')
-  await store.menu.click()
-  await store.drawer.getByRole('button', { name: 'Logout' }).click()
-  await store.drawer.getByRole('button', { name: 'Cancel' }).click()
-  await store.menu.click()
-  await store.drawer.getByRole('button', { name: 'Logout' }).click()
-  await store.drawer.getByRole('button', { name: 'Confirm' }).click()
+  const logout = page.getByRole('button', { name: 'Logout' }), dialog = page.getByRole('dialog')
+  await logout.click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(logout).toBeFocused()
+  await logout.click()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
   await expect(page).toHaveURL(/\/$/)
   await store.menu.click({ timeout: 20000 })
-  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await expect(store.drawer.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login')
   await page.reload()
   await store.menu.click()
-  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await expect(store.drawer.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login')
+})
+
+test('cancelling logout on a phone returns focus to the button that opened the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 19, role: 'owner', name_en: 'Test owner' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.goto('/admin')
+  const more = page.getByRole('button', { name: 'Other pages' }), dialog = page.getByRole('dialog')
+  await more.click()
+  await dialog.getByRole('button', { name: 'Logout' }).click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(more).toBeFocused()
 })
 
 test('signing out also signs out a second open shop tab', async ({ page, context }) => {
@@ -328,11 +343,11 @@ test('signing out also signs out a second open shop tab', async ({ page, context
   await expect(other.drawer).toBeHidden()
   await page.bringToFront()
   await store.menu.click()
-  await store.drawer.getByRole('button', { name: 'Logout' }).click()
+  await store.drawer.getByRole('button', { name: 'Log Out' }).click()
   await store.drawer.getByRole('button', { name: 'Confirm' }).click()
   await other.page.bringToFront()
   await other.menu.click()
-  await expect(other.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await expect(other.drawer.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login')
   await other.page.close()
 })
 
@@ -343,14 +358,14 @@ test('sign-out still clears the open shop if the browser denies storage', async 
   })
   await page.goto('/cart')
   await store.menu.click()
-  await store.drawer.getByRole('button', { name: 'Logout' }).click()
+  await store.drawer.getByRole('button', { name: 'Log Out' }).click()
   await page.evaluate(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Storage disabled', 'SecurityError') } })
   })
   await store.drawer.getByRole('button', { name: 'Confirm' }).click()
   await expect(page).toHaveURL(/\/$/)
   await store.menu.click()
-  await expect(store.drawer.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
+  await expect(store.drawer.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login')
 })
 
 test('the homepage editor owns its navigation but retains the skip link', async ({ page }) => {

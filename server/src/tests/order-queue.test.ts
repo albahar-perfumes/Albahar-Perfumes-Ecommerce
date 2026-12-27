@@ -1,0 +1,95 @@
+import { after, before, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { createFullTestApp, type TestApp } from './helpers.js'
+
+let app: TestApp
+let staff: { token: string }
+const ids: Record<string, number> = {}
+
+type Listed = { total: number; queues?: Record<string, number>; settlements?: number; data: { id: number; queue: string | null; contact_phone: string | null }[] }
+async function list(query: Record<string, string>) {
+  const response = await app.fetch(`/api/admin/orders?${new URLSearchParams(query)}`, { headers: { Authorization: `Bearer ${staff.token}` } })
+  assert.equal(response.status, 200)
+  return await response.json() as Listed
+}
+const found = async (q: string, filters = {}) => (await list({ q, ...filters })).data.map(o => o.id)
+
+type Fixture = { status: string; method?: string; paid?: string; phone?: string; booked?: string; received?: string; upi?: string }
+function order(name: string, { status, method = 'online', paid = 'pending', phone, booked, received, upi }: Fixture) {
+  ids[name] = Number(app.db.prepare(`INSERT INTO orders(user_id,total,status,payment_method,payment_status,shipping_address,booking_phone,settlement_received_on,upi_status)
+    VALUES (1,10,?,?,?,?,?,?,?)`).run(status, method, paid, JSON.stringify({ phone }), booked ?? null, received ?? null, upi ?? null).lastInsertRowid)
+}
+
+before(async () => {
+  app = await createFullTestApp()
+  staff = await app.loginAs('staff', ['view_orders'])
+  // Order 701 is the first one.
+  app.db.exec(`UPDATE users SET phone='66660001' WHERE id=1; INSERT INTO orders(id,user_id,total) VALUES (700,1,1); DELETE FROM orders`)
+  const cash = 'cash_on_delivery'
+  order('placed', { status: 'placed', upi: 'pending', phone: '٥٠٠٠ ٠١٤٢' })
+  order('settlement', { status: 'delivered', method: cash, paid: 'paid', phone: '+965 5000-0318' })
+  order('settled', { status: 'delivered', method: cash, paid: 'paid', received: '2026-12-01' })
+  order('onlineDone', { status: 'delivered', paid: 'paid' })
+  order('courier', { status: 'dispatched', paid: 'paid', phone: '50000999', booked: '+96555554321' })
+  order('latePayment', { status: 'cancelled', paid: 'paid', upi: 'paid' })
+  order('refunded', { status: 'returned', paid: 'paid', upi: 'paid' })
+  order('refundPending', { status: 'delivered', paid: 'paid', upi: 'refund_pending' })
+  order('returnedCash', { status: 'returned', method: cash, paid: 'refunded' })
+  order('returnedUnpaid', { status: 'returned', method: cash })
+  order('cancelled', { status: 'cancelled' })
+  order('failed', { status: 'delivery_failed', method: cash })
+  order('partialReturn', { status: 'delivered', method: cash, paid: 'paid' })
+  app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'fulfilment','partial_return','staff')").run(ids.partialReturn)
+  order('pack', { status: 'confirmed', paid: 'paid', phone: '55550701' })
+  const event = app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'payment','refund','staff')").run(ids.refunded).lastInsertRowid
+  app.db.prepare(`INSERT INTO refund_audit(order_id,admin_id,amount,method,history_id,state) VALUES (?,1,4,'cash',?,'completed')`).run(ids.refunded, event)
+})
+after(() => app.server.close())
+
+it('gives staff every order that still needs work, grouped by the next job, across pages', async () => {
+  const { data, total, queues, settlements } = await list({ view: 'queue' })
+  const names = Object.fromEntries(Object.entries(ids).map(([name, id]) => [id, name]))
+  assert.deepEqual(data.map(o => [o.queue, names[o.id]]), [
+    ['pack', 'pack'], ['failed', 'failed'], ['refund', 'partialReturn'], ['refund', 'refundPending'], ['refund', 'latePayment'], ['courier', 'courier'],
+    ['settlement', 'returnedCash'], ['settlement', 'settlement'], ['placed', 'placed'],
+  ])
+  assert.equal(total, 9)
+  assert.deepEqual(queues, { pack: 1, failed: 1, refund: 3, courier: 1, settlement: 2, placed: 1 })
+  const second = await list({ view: 'queue', limit: '3', page: '2' })
+  assert.deepEqual(second.data.map(o => names[o.id]), ['refundPending', 'latePayment', 'courier'])
+  assert.deepEqual(second.queues, queues)
+  assert.equal((await list({})).total, 14)
+  // A second return after a refund puts the order back.
+  const returnAgain = app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'fulfilment','partial_return','staff')")
+  assert.equal((await list({ q: String(ids.refunded) })).data[0].queue, null)
+  const event = returnAgain.run(ids.refunded).lastInsertRowid
+  assert.equal((await list({ q: String(ids.refunded) })).data[0].queue, 'refund')
+  app.db.prepare('DELETE FROM order_history WHERE id=?').run(event)
+  // One transfer can also cover an order that still needs a refund.
+  assert.equal(settlements, 3)
+  assert.deepEqual((await list({ view: 'settlement' })).data.map(o => names[o.id]), ['partialReturn', 'returnedCash', 'settlement'])
+})
+
+it('finds an order by its number or by the phone number on the order', async () => {
+  for (const q of ['50000142', '0142', '٠١٤٢', '+965 5000 0142', '0096550000142']) assert.deepEqual(await found(q), [ids.placed], q)
+  assert.deepEqual(await found('5000 0318'), [ids.settlement])
+  // The courier has the booking phone. The earlier number is no longer on the order.
+  assert.deepEqual(await found('5555-4321'), [ids.courier])
+  assert.deepEqual(await found('50000999'), [])
+  for (const q of ['714', '#714', '٧١٤', 'ALB-714', 'alb-٧١٤']) assert.deepEqual(await found(q), [ids.pack], q)
+  assert.equal((await list({ q: '50000142' })).data[0].contact_phone, '+96550000142')
+  // The middle of a number can start with 00, which is not a country prefix there.
+  assert.deepEqual(await found('000142'), [ids.placed])
+  assert.deepEqual(await found('00999'), [])
+  for (const q of ['%', '_', '50%42', 'ALB-', 'ALB-714x']) assert.deepEqual(await found(q), [], q)
+})
+
+it('puts a full order number first and combines search with filters', async () => {
+  app.db.prepare("UPDATE orders SET created_at='2020-01-01 00:00:00' WHERE id=701").run()
+  assert.deepEqual(await found('701'), [ids.placed, ids.pack])
+  assert.deepEqual(await found('70', { status: 'delivered', payment_method: 'cash_on_delivery' }), [ids.settled, ids.settlement])
+  assert.equal((await found('customer@test.com')).length, 14)
+  assert.deepEqual(await found('customer701@test.com'), [])
+  const packer = await app.loginAs('staff', ['pack_and_book_courier'])
+  assert.equal((await app.fetch('/api/admin/orders?q=0142', { headers: { Authorization: `Bearer ${packer.token}` } })).status, 403)
+})

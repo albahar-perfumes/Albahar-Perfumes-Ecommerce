@@ -1,10 +1,24 @@
 import { ReturnPolicy } from '../components/ReturnPolicy'
 import { useLocale } from '../contexts/LocaleContext'
 import { Seo } from '../components/Seo'
+import { Link } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
 
-export function TermsPage() {
+/** The privacy text that shoppers see until staff publish a privacy page. */
+export function CurrentPrivacy() {
+  const { i18n } = useLingui()
+  return <>
+    <p>{i18n.t('We use essential storage for sign-in, your cart, language, payment and cookie choice. You can shop without optional cookies.')}</p>
+    <p>{i18n.t('If you accept, Google Analytics measures visits, purchases and page speed. Microsoft Clarity records how visitors click and scroll to help us find problems.')}</p>
+    <p>{i18n.t('Google Ads, Meta Pixel and TikTok Pixel help us show relevant ads and measure which ads lead to visits, cart additions, WhatsApp clicks and purchases.')}</p>
+    <p>{i18n.t('To withdraw consent, open Cookie settings in the footer and select Reject.')}</p>
+    <p>{i18n.t('We keep the source, medium and campaign of the last tagged link you used to visit our store in your browser for 30 days. When you place an order, we save these details with it to see which links lead to orders. We keep this first-party record even if you reject tracking.')}</p>
+  </>
+}
+
+/** The terms that shoppers see until staff publish a terms page. */
+export function TermsPage({ privacyLive }: { privacyLive?: boolean }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
 
@@ -27,8 +41,8 @@ export function TermsPage() {
           <p><ReturnPolicy /></p>
           <h2 className="text-xl font-semibold font-display mt-6">تعديل الشروط</h2>
           <p>نحتفظ بالحق في تعديل هذه الشروط في أي وقت. سيتم نشر التعديلات على هذه الصفحة.</p>
-          <h2 className="text-xl font-semibold font-display mt-6">اتصل بنا</h2>
-          <p>للاستفسارات المتعلقة بهذه الشروط، يرجى التواصل معنا عبر صفحة اتصل بنا.</p>
+          <h2 className="text-xl font-semibold font-display mt-6">تواصل معنا</h2>
+          <p>للاستفسارات المتعلقة بهذه الشروط، يرجى مراسلتنا عبر صفحة «تواصل معنا».</p>
         </div>
       ) : (
         <div className="space-y-4 text-ink leading-relaxed">
@@ -50,12 +64,10 @@ export function TermsPage() {
         </div>
       )}
       <section id="privacy" className="scroll-mt-24 mt-6 space-y-4 leading-relaxed">
-        <h2 className="text-xl font-semibold font-display">{i18n.t('Privacy policy')}</h2>
-        <p>{i18n.t('We use essential storage for sign-in, your cart, language, payment and cookie choice. You can shop without optional cookies.')}</p>
-        <p>{i18n.t('If you accept, Google Analytics measures visits, purchases and page speed. Microsoft Clarity records how visitors click and scroll to help us find problems.')}</p>
-        <p>{i18n.t('Google Ads, Meta Pixel and TikTok Pixel help us show relevant ads and measure which ads lead to visits, cart additions, WhatsApp clicks and purchases.')}</p>
-        <p>{i18n.t('To withdraw consent, open Cookie settings in the footer and select Reject.')}</p>
-        <p>{i18n.t('We keep the source, medium and campaign of the last tagged link you used to visit our store in your browser for 30 days. When you place an order, we save these details with it to see which links lead to orders. We keep this first-party record even if you reject tracking.')}</p>
+        {privacyLive ? <Link to="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4">{i18n.t('Privacy policy')}</Link> : <>
+          <h2 className="text-xl font-semibold font-display">{i18n.t('Privacy policy')}</h2>
+          <CurrentPrivacy />
+        </>}
       </section>
     </div>
   )

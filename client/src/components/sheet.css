@@ -1,0 +1,1 @@
+html:has(.admin-sheet[open]) { overflow: hidden; }

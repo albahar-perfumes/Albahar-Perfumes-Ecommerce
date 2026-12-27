@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerOrders } from './orders'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Sam' })))
@@ -144,7 +145,7 @@ test('the next person can log in only after an offline logout completes', async 
     return route.fulfill({ json: { ok: true, data: path.endsWith('login') ? { user: { id: 2, role: 'owner', name_en: 'Next' }, token: 'next' } : null } })
   })
   await page.goto('/admin/orders?lang=en')
-  await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Other pages' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Logout' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   const warning = page.getByRole('status').filter({ hasText: 'The last logout will finish when this device reconnects' })
@@ -190,13 +191,12 @@ test('an offline logout keeps both admin tabs open and discards a login that was
     const form = tab.getByRole('main')
     await form.getByLabel('Email').fill('next@test.com')
     await form.getByLabel('Password', { exact: true }).fill('password123')
-    await form.getByRole('button', { name: 'Login', exact: true }).click()
+    await form.getByRole('button', { name: 'Log In', exact: true }).click()
     await expect.poll(() => logins).toBe(1)
   }
 
   await page.bringToFront()
-  await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Logout' }).click()
+  await page.getByRole('button', { name: 'Logout' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(other.getByRole('heading', { name: 'Orders' })).toBeHidden()
   for (const tab of [shop, queued]) await expect(tab.getByRole('main').getByText('Login failed.')).toBeVisible()
@@ -213,47 +213,124 @@ test('an offline logout keeps both admin tabs open and discards a login that was
   expect(logins).toBe(1)
 })
 
-test('staff can reach the settlement date by keyboard between the offline message and the cookie prompt', async ({ page, context, browserName }) => {
+test('staff can reach the settlement date by keyboard below the offline message, with the cookie prompt still open', async ({ page, context, browserName }) => {
   await page.setViewportSize({ width: 320, height: 533 })
-  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, total: 1, data: [{ id: 21, items: [], status: 'delivered', history: [], total: 12,
-    created_at: '2026-01-01 22:00:00', payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: 'pending' }] } }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [21, 22].map(id => ({ id, items: [], status: 'delivered', history: [], total: 12,
+    created_at: '2026-01-01 22:00:00', payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: 'pending' }))))
   await page.goto('/admin/orders?lang=en')
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
-  const order = page.getByRole('checkbox')
+  await page.getByRole('button', { name: 'Record several' }).press('Enter')
+  const sheet = page.getByRole('dialog', { name: 'Pending settlements' })
+  const order = sheet.getByRole('checkbox', { name: /22/ })
   await order.check()
   await context.setOffline(true)
-  const notice = page.getByRole('status').filter({ hasText: 'Offline.' })
+  const notice = sheet.getByRole('status').filter({ hasText: 'Offline.' })
   await expect(notice).toBeVisible()
   await order.focus()
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
-  const submit = page.getByRole('button', { name: 'Mark received' }), date = page.getByLabel('Received date')
+  const submit = sheet.getByRole('button', { name: 'Mark received' }), date = page.getByLabel('Received date')
   async function reach(control: typeof submit, key: string) {
     await expect(async () => {
       if (!await control.evaluate(el => el === document.activeElement)) await page.keyboard.press(key)
       await expect(control).toBeFocused({ timeout: 100 })
     }).toPass()
+    // Nothing may cover any part of the control.
+    await expect.poll(() => control.evaluate(el => {
+      const { left, right, top, bottom } = el.getBoundingClientRect()
+      return [[left + 3, top + 3], [right - 3, top + 3], [left + 3, bottom - 3], [right - 3, bottom - 3]].every(([x, y]) => el.contains(document.elementFromPoint(x, y)))
+    })).toBe(true)
+  }
+  await reach(date, tab)
+  await reach(submit, tab)
+  await reach(date, `Shift+${tab}`)
+  await sheet.getByRole('button', { name: 'Close' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Record several' })).toBeFocused()
+  await page.getByRole('button', { name: 'Reject' }).click()
+})
+
+for (const lang of ['en', 'ar']) for (const [width, height] of [[320, 590], [320, 720], [820, 720]]) test(`long settings fields stay between the notice and the cookie prompt in ${lang} at ${width} x ${height}`, async ({ page, context, browserName }) => {
+  await page.setViewportSize({ width, height })
+  const text = { ar: 'نص الشحن '.repeat(30), en: 'Shipping text '.repeat(30) }
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, freeDeliveryThreshold: 20, cashOrderLimit: 100, returnDays: 7,
+    deliveryEstimate: { ar: 'اليوم', en: 'Today' }, shipping: text, returns: text, popularSearches: [], announcement: { enabled: false, ar: '', en: '', link: '' },
+    whatsapp: '+96512345678', phone: '+96512345678', homepageVideoEnabled: true } } }))
+  await page.goto(`/admin/settings?lang=${lang}`)
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+  const estimate = page.locator('input[name=en]')
+  await expect(estimate).toBeVisible()
+  await context.setOffline(true)
+  const notice = page.locator('.sticky:has([role=status])').first()
+  await expect(notice).toBeVisible()
+  await estimate.focus()
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  for (const [name, key] of [['shipping_ar', tab], ['shipping_en', tab], ['returns_ar', tab], ['returns_en', tab], ['returns_ar', `Shift+${tab}`], ['shipping_en', `Shift+${tab}`]]) {
+    await page.keyboard.press(key)
+    const field = page.locator(`textarea[name=${name}]`)
+    await expect(field).toBeFocused()
     await expect.poll(async () => {
-      const [bar, box] = await Promise.all([notice.boundingBox(), control.boundingBox()])
-      const prompt = await page.locator('.cookie-strip').count() ? await page.locator('.cookie-strip').boundingBox() : null
-      return box!.y >= bar!.y + bar!.height && box!.y + box!.height <= (prompt?.y ?? 533)
+      const [bar, box, prompt] = await Promise.all([notice.boundingBox(), field.boundingBox(), page.locator('.cookie-strip').boundingBox()])
+      const start = bar!.y + bar!.height
+      // A field taller than the space between them starts at the top of it.
+      return box!.y >= start - 1 && (box!.y + box!.height <= prompt!.y + 1 || (box!.height > prompt!.y - start && box!.y <= start + 1))
     }).toBe(true)
   }
-  await reach(submit, `Shift+${tab}`)
-  await reach(date, `Shift+${tab}`)
-  await page.getByRole('button', { name: 'Reject' }).click()
-  await order.focus()
-  await reach(date, `Shift+${tab}`)
-  await reach(submit, tab)
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true })
+
+  for (const where of ['field', 'label']) for (const [width, scale] of [[320, 200], [1024, 100]]) test(`pressing the ${where} of a long settings field never scrolls to it at ${width} px`, async ({ page, context }) => {
+    await page.addInitScript(() => {
+      const scroll = window.scrollBy.bind(window) as (options: ScrollToOptions) => void
+      window.scrollBy = ((options: ScrollToOptions) => { document.documentElement.dataset.scrolled = 'true'; scroll(options) }) as typeof window.scrollBy
+    })
+    await page.setViewportSize({ width, height: 720 })
+    const lines = ['Shipping', 'Second', 'Third', 'Fourth', 'Fifth'].join(String.fromCharCode(10)), text = { ar: lines, en: lines }
+    await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, freeDeliveryThreshold: 20, cashOrderLimit: 100, returnDays: 7,
+      deliveryEstimate: { ar: 'اليوم', en: 'Today' }, shipping: text, returns: text, popularSearches: [], announcement: { enabled: false, ar: '', en: '', link: '' },
+      whatsapp: '+96512345678', phone: '+96512345678', homepageVideoEnabled: true } } }))
+    await page.goto('/admin/settings?lang=en')
+    await page.addStyleTag({ content: `html { font-size: ${scale}% !important }` })
+    const field = page.locator('textarea[name=shipping_en]')
+    await expect(field).toBeVisible()
+    await context.setOffline(true)
+    await expect(page.locator('.sticky:has([role=status])').first()).toBeVisible()
+    for (const press of ['double-click', 'click', 'tap']) {
+      await field.fill(lines)
+      await page.locator('input[name=en]').focus()
+      const prompt = (await page.locator('.cookie-strip').boundingBox())!.y
+      // The prompt covers all but the first line.
+      await field.evaluate((element, top) => { element.scrollTop = 0; scrollTo({ top: scrollY + element.getBoundingClientRect().top - top, behavior: 'instant' }) }, prompt - 25 * scale / 100)
+      const before = (await field.boundingBox())!, x = before.x + 60 * scale / 100, y = before.y + (where === 'field' ? 18 : -10) * scale / 100
+      if (press === 'tap') await page.touchscreen.tap(x, y)
+      else if (press === 'click') await page.mouse.click(x, y, { delay: 80 })
+      else await page.mouse.dblclick(x, y, { delay: 80 })
+      await page.evaluate(() => new Promise(done => setTimeout(done, 200)))
+      if (where === 'field') {
+        await expect(field, press).toBeFocused()
+        const after = (await field.boundingBox())!.y
+        if (press === 'double-click') {
+          await page.keyboard.type('X')
+          await expect(field).toHaveValue(lines.replace('Shipping', 'X'))
+        }
+        expect(after, press).toBeCloseTo(before.y, 0)
+      }
+      // After a press on the label, the browser itself scrolls to the field. The page must not scroll as well.
+      await expect(page.locator('html'), press).not.toHaveAttribute('data-scrolled')
+    }
+  })
 })
 
 test('staff see "Offline" when an invoice download fails or "Mark Paid" stalls, and the app sends "Mark Paid" only once', async ({ page }) => {
   test.slow() // The connection check can take up to eight seconds.
   const order = { id: 21, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01 22:00:00', payment_method: 'online', payment_status: 'pending' }
-  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [order]))
   await page.goto('/admin/orders?lang=en')
+  await page.getByRole('button', { name: /^#21/ }).click()
+  const sheet = page.getByRole('dialog')
   await expect(page.getByRole('button', { name: 'Download invoice' })).toBeVisible()
   await page.waitForLoadState('networkidle') // The page checks the connection when it opens.
-  const offline = page.getByRole('status').filter({ hasText: 'Offline.' }), back = page.getByRole('status').filter({ hasText: 'Back online.' })
+  const offline = sheet.getByRole('status').filter({ hasText: 'Offline.' }), back = page.getByRole('status').filter({ hasText: 'Back online.' })
   const server = (url: URL) => url.pathname === '/admin'
   await page.route(server, route => route.abort())
   await page.route('**/api/admin/orders/21/invoice?*', route => route.abort())
@@ -261,12 +338,13 @@ test('staff see "Offline" when an invoice download fails or "Mark Paid" stalls, 
   await expect(offline).toBeVisible()
   await page.unroute(server)
   await expect(back).toBeVisible({ timeout: 15000 })
+  await expect(offline).toHaveCount(0)
 
   let saves = 0
   await page.route(server, () => { /* Leave the connection check unanswered. */ })
   await page.route('**/api/admin/orders/21/pay', () => { saves++ })
-  await page.getByRole('button', { name: 'Mark Paid' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await sheet.getByRole('button', { name: 'Mark Paid' }).click()
+  await sheet.locator('form').getByRole('button', { name: 'Mark Paid' }).click()
   await expect(offline).toBeVisible({ timeout: 15000 })
   expect(saves).toBe(1)
 })
@@ -345,9 +423,10 @@ test('staff can retry a refresh after 15 seconds while the old page stays blocke
 
 test('a courier booking that was answered is not followed by an offline message from an older check', async ({ page }) => {
   const order = { id: 21, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01 22:00:00', payment_method: 'online', payment_status: 'paid' }
-  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [order]))
   await page.goto('/admin/orders?lang=en')
-  await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
+  await page.getByRole('button', { name: 'Book courier, order 21' }).click()
+  await page.getByRole('radio', { name: 'Fahad Al Ahmad' }).check()
   await page.waitForLoadState('networkidle') // The page checks the connection when it opens.
   const check = Promise.withResolvers<void>(), booking = Promise.withResolvers<void>()
   let bookings = 0
@@ -358,7 +437,7 @@ test('a courier booking that was answered is not followed by an offline message 
     await route.fulfill({ json: { ok: true, data: {} } })
   })
   const slow = page.waitForRequest(request => new URL(request.url()).pathname === '/admin')
-  await page.getByRole('button', { name: 'Packed, book courier' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Book courier' }).click()
   const failed = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === '/admin')
   await slow
   // The order list that loads next stays unanswered, so only the booking shows that the connection works.
@@ -373,13 +452,17 @@ test('a courier booking that was answered is not followed by an offline message 
   expect(bookings).toBe(1)
 })
 
-test('Back during a stuck refresh keeps the retry within reach in an editor with unsaved changes', async ({ page }) => {
+for (const [editor, path] of [['Menu editor', '/admin/menu'], ['Homepage editor', '/admin/homepage']]) test(`Back during a stuck refresh keeps the retry within reach in the ${editor} with unsaved changes`, async ({ page }) => {
   const link = { ar: 'الكل', en: 'Shop all', url: '/products' }
   const group = { ar: 'المتجر', en: 'Collections', items: [link] }
   await page.route('**/api/admin/menu', route => route.fulfill({ json: { ok: true, data: { revision: 1, menu: { header: [group], mega: [group], footer: [group] }, pages: [link] } } }))
+  const reviews = { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, count: 3 } }
+  await page.route('**/api/admin/homepage', route => route.fulfill({ json: { ok: true, data: { revision: 1, draft: null, published: [reviews], updated: null, publishedBy: null, canRestore: false } } }))
+  await page.route('**/api/admin/homepage/items', route => route.fulfill({ json: { ok: true, data: { rows: [], reviews: [], reviewCount: 2 } } }))
   await page.goto('/admin/orders?lang=en')
-  await page.getByRole('link', { name: 'Menu editor' }).click()
-  await page.getByLabel('English label').fill('Changed')
+  await page.getByRole('link', { name: editor }).click()
+  if (path === '/admin/homepage') await page.getByRole('button', { name: /Opinions/ }).click()
+  await page.getByLabel(path === '/admin/homepage' ? 'Title · English' : 'English label').fill('Changed')
   await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   const asked: string[] = []
@@ -391,9 +474,9 @@ test('Back during a stuck refresh keeps the retry within reach in an editor with
   await page.clock.install()
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Refresh', exact: true }).click({ noWaitAfter: true })
-  await expect.poll(() => asked).toEqual(['/admin/menu'])
+  await expect.poll(() => asked).toEqual([path])
   await page.evaluate(() => history.back())
-  await expect.poll(() => asked).toEqual(['/admin/menu', '/admin/orders'])
+  await expect.poll(() => asked).toEqual([path, '/admin/orders'])
   await page.clock.runFor(15000)
   await expect(page.locator('dialog[open]')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Refresh Page' })).toBeFocused()

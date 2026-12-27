@@ -8,6 +8,7 @@ const shapes = {
   close: <path d="m5 5 14 14M19 5 5 19" />,
   arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
   up: <path d="M12 21V3m-7 7 7-7 7 7" />,
+  down: <path d="m6 9 6 6 6-6" />,
 } satisfies Record<string, ReactNode>
 
 export function StoreIcon({ name }: { name: keyof typeof shapes }) {

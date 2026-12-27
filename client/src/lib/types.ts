@@ -55,6 +55,8 @@ export interface Product {
   /** Derived (variant stock when variants exist) — admin list only. */
   effective_stock?: number
   has_variants?: boolean
+  /** Admin list only. */
+  sizes?: AdminVariant[]
   single_variant?: Pick<Variant, 'id' | 'name_ar' | 'name_en'>
   images: string | null
   details?: ProductDetails
@@ -110,6 +112,7 @@ export interface OrderItem {
   unit_price: number
   product_name_ar: string
   product_name_en: string
+  product_images?: string | null
   variant_name_ar: string | null
   variant_name_en: string | null
 }
@@ -178,21 +181,22 @@ export interface Coupon {
   created_at: string
 }
 
+type OrderSum = { orders: number; total: number }
 export interface AdminStats {
-  productCount: number
-  orderCount: number
-  userCount: number
-  revenue: number
-  averageOrderValue: number | null
-  pendingOrders: number
-  lowStock: number
-  outOfStock: number
+  online: OrderSum
+  cash: OrderSum
+  settlements: OrderSum
+  lowSizes: number
 }
 
 export type RefundMethod = 'cash' | 'bank_transfer' | 'original_card' | 'other'
 export type ReturnedItem = { item_id: number; quantity: number }
 
+/** The next job staff have for an order. Finished orders have none. */
+export type OrderQueue = 'pack' | 'failed' | 'refund' | 'courier' | 'settlement' | 'placed'
+
 export interface AdminOrder extends Order {
+  queue: OrderQueue | null
   utm_source: string | null
   utm_medium: string | null
   utm_campaign: string | null
@@ -221,23 +225,25 @@ export interface AdminOrder extends Order {
   user_name_en: string
   user_email: string
   user_phone: string | null
+  /** The phone number with its country code, or null when it cannot be called. */
+  contact_phone: string | null
   upi_status?: string
   delivery_branch?: string
   booking_reference?: string | null
+  delivery_retry_attempt?: number
   delivery_fee?: number
 }
 
-export interface AdminUser {
+export interface AdminCustomer {
   id: number
   email: string
-  name_ar: string
-  name_en: string
+  name_ar: string | null
+  name_en: string | null
   phone: string | null
-  role: User['role']
   is_wholesale: number
-  created_at: string
   order_count: number
 }
+export type CustomerOrder = Pick<Order, 'id' | 'created_at' | 'status' | 'payment_method' | 'payment_status' | 'total'>
 
 export interface AdminReview extends Omit<Review, 'name'> {
   approved: 0 | 1

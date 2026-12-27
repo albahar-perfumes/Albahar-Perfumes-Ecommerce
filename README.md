@@ -43,7 +43,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 - Order management with real-time delivery dispatch via Armada (3 Kuwait branches) and live per-order fee estimates
 - Customer accounts — order history, saved addresses
 - Product reviews and ratings
-- Admin CMS dashboard — products, orders, coupons, categories, users, reviews
+- Admin for phones and desktop with today's sales, orders, stock per size, customers, offers and shop content
 - Staff can enter wholesale orders and record payment separately.
 - Blog with public listing and per-post pages (slug-based) plus full admin CRUD
 - Instagram feed integration (admin-managed, locally cached thumbnails)
@@ -185,7 +185,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `TOKEN_SECRET`              | JWT signing secret — generate with `openssl rand -hex 32`. Required in production.          |
 | `ADMIN_EMAIL`               | Owner email. On upgrade this must match an existing admin's email exactly.                   |
-| `ADMIN_PASSWORD`            | Required to create a new owner. Upgrades keep the existing password.                         |
+| `ADMIN_PASSWORD`            | Sets the initial password for a new owner. The owner can change it on the Staff page.       |
 | `ALLOWED_ORIGIN`            | CORS allowed origin (`http://localhost:5173` in dev, `https://albaharperfumes.com` in prod) |
 | `SERVER_URL`                | Public server URL used for payment callback URLs                                            |
 | `DELIVERY_FEE`              | Initial fallback fee in KWD if `VITE_DELIVERY_FEE` is unset. Edit it in Store settings after setup. |
@@ -504,6 +504,15 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 
 For branch returns and manual refunds, send `If-Match` with the latest order history event ID in double quotes, or `"0"` for an empty history. If the server returns 412, refresh the order and review the last action before retrying.
 
+## Admin on a phone
+
+The five main pages are at the bottom of the screen: Today, Orders, Stock, Customers and Offers. The menu button at the top opens the other pages. Staff see only the pages their permissions allow.
+
+- **Today** totals the orders first confirmed today in Kuwait time, after discounts and including delivery fees. It leaves out cancelled orders and does not subtract refunds. "Pending settlements" is cash that Armada collected and has not transferred yet. It includes cash for orders that customers returned later.
+- **Stock** changes the price and quantity of each size. If an order changes the stock during an edit, the save stops and shows the new quantity. Open a product to change its text, photos, sizes and documents.
+- **Customers** finds a customer by name, email or part of a phone number. It needs the "View orders" permission. Staff need "Edit wholesale prices" to change the "Wholesale customer" setting. It applies only to manual orders.
+- **Offers** holds sales and discount codes.
+
 ## Campaign pages
 
 Staff with the "Manage pages and content" permission open **Pages** in the admin. The list shows the homepage and every campaign page.
@@ -612,9 +621,11 @@ Use Node 22.19 or newer. Run `npm ci`, `npm ci --prefix client` and `npm ci --pr
 npm run perf:mobile
 ```
 
-The command builds an isolated production client in `client/dist/mobile-lab` and serves it on `127.0.0.1:53137`. Set `MOBILE_LAB_PORT` to choose another free port. The lab uses local images, a synthetic catalogue, one review and a one-item guest cart. It delays API replies by 300 ms and fonts by 150 ms so the first layout can paint. It needs no credentials or database.
+The command builds an isolated production client in `client/dist/mobile-lab` and serves it on `127.0.0.1:53137`. Set `MOBILE_LAB_PORT` to choose another free port. The lab uses local images, a synthetic catalogue without Instagram posts, one review and a one-item guest cart. It delays API replies by 300 ms and fonts by 150 ms so the first layout can paint. It needs no credentials or database.
 
 Lighthouse runs the mobile performance profile three times per page and language with fresh browser storage. The lab checks the route, language, page content and product image before accepting a run. It writes `mobile-<UTC timestamp>.md` at the root with the individual values and medians. A median CLS of 0.1 or higher fails the command after it saves the report. Compare runs on the same machine with the same fixtures and browser.
+
+The lab then scrolls once to the bottom of the homepage, and of a product opened from the listing, three times per language with slower replies. Chromium's scroll anchoring is off for these visits, because it hides movement that shoppers on older iPhones see. The same limit applies.
 
 See the [December 18 baseline](performance/2026-12-18-baseline.md) and [before and after comparison](performance/2026-12-18-comparison.md). To reproduce the baseline after a squash merge, use a separate checkout of `0e43cec`. Copy `package.json`, `package-lock.json`, `scripts/mobile-lab.mjs` and `scripts/mobile-fixtures.mjs` from the merge into that checkout before following the setup steps above.
 
@@ -645,6 +656,7 @@ Keep provider tests separate from local staging. Use a disposable database and a
 - [ ] `SERVER_URL=https://albaharperfumes.com`
 - [ ] `ALLOWED_ORIGIN=https://albaharperfumes.com`
 - [ ] `ADMIN_PASSWORD` set to a strong password
+- [ ] The owner has changed the initial password under **Staff > Change my password**
 - [ ] Armada Test mode flipped OFF in dashboard
 - [ ] Armada webhook URL registered in dashboard and wallet topped up (prepaid, minimum 1.500 KWD per delivery)
 - [ ] If configured, `ARMADA_WEBHOOK_SECRET` matches the header sent by the provider

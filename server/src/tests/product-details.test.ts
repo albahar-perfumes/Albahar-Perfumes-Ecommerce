@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { embedProduct } from '../../lib/productMetadata.js'
+import { productPage } from '../../lib/productMetadata.js'
 import { createFullTestApp } from './helpers.js'
 
 it('serves a product page with the same public data as the API and leaves unknown products alone', async t => {
@@ -8,7 +8,9 @@ it('serves a product page with the same public data as the API and leaves unknow
   t.after(() => { app.server.close(); app.db.close() })
   const name = '</script><script>alert(1)</script>'
   app.db.prepare('UPDATE products SET name_en = ?, wholesale_price = 777 WHERE id = 1').run(name)
-  const html = embedProduct('<div id="root"></div>', 'test-oud')!
+  const page = { lang: 'en', site: 'https://shop.test', path: '/products/test-oud' } as const
+  const html = productPage('<div id="root"></div>', { ...page, slug: 'test-oud' })!
+  assert.ok(!html.includes(name))
   const json = html.match(/<script id="served-product" type="application\/json">([^<>&]*)<\/script><\/div>$/)?.[1]
   assert.ok(json)
   assert.doesNotMatch(json, /wholesale|details_version|matched_stock/)
@@ -20,7 +22,7 @@ it('serves a product page with the same public data as the API and leaves unknow
     slug: 'test-oud', product: await read('/products/test-oud'), variants: await read('/products/test-oud/variants'),
     related: related.filter(product => product.id !== 1), categories: await read('/categories'), settings: await read('/settings'),
   })
-  assert.equal(embedProduct('<div id="root"></div>', 'unknown'), null)
+  assert.equal(productPage('<div id="root"></div>', { ...page, slug: 'unknown' }), null)
 })
 
 it('publishes bilingual product details and keeps photo descriptions with the original files', async t => {

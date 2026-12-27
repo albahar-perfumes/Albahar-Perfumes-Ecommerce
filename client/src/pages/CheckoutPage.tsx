@@ -272,7 +272,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
     : grandTotal > limit ? cashLimitError
     : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
-  const hasEstimate = !!settings?.deliveryEstimate?.[locale]
+  // An empty estimate has loaded too. Shoppers can still buy without one.
+  const hasEstimate = settings?.deliveryEstimate?.[locale] !== undefined
   const cashRefusal = payError === 'CASH_LIMIT' || payError === 'CASH_BLOCKED'
   const disabled = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = cash ? i18n.t('Place order') : i18n.t('Pay')

@@ -7,6 +7,8 @@ import {
 } from '../lib/homepage.js'
 import { reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
 import { catalog } from '../lib/pricing.js'
+import { getSettings } from '../lib/settings.js'
+import { copy, departments, fillShell, link, notFound, paragraphs, productList, productPath, scriptJson, text, translate, type Lang } from '../lib/shopHtml.js'
 import { requirePermission } from '../middleware/auth.js'
 import { signPagePreview, validPagePreview } from '../lib/token.js'
 import { mediaUrls, receiveMedia, serveMedia, validMedia } from '../lib/homepageMedia.js'
@@ -155,16 +157,40 @@ function shoppingTarget(destination: HeroDestination): HeroTarget | null {
   return { path: `/products/${encodeURIComponent(slug)}`, product }
 }
 
-function text(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+function embed(id: string, data: object) { return `<script id="${id}" type="application/json">${scriptJson(data)}</script>` }
+
+/** The text, size and price under the title of a hero, as the client shows them. */
+function heroCopy({ text: words, desk, destination }: HomeHero, target: HeroTarget | null, lang: Lang) {
+  const scent = words === undefined && !desk.poster && destination.type === 'house' && target ? translate(lang, 'Warm saffron and white musk') : words?.[lang]
+  const { product } = target ?? {}
+  if (!product) return paragraphs(scent)
+  const numbers = lang === 'ar' ? 'ar-KW-u-nu-arab' : 'en'
+  const money = (value: number) => `<bdi>${value.toLocaleString(numbers, { minimumFractionDigits: 3, useGrouping: lang === 'ar' })} ${translate(lang, 'KWD')}</bdi>`
+  const volume = product.volume === 'set' ? '' : product.volume ?? ''
+  const amount = volume.match(/^((?:\d+\s*[×x]\s*)?\d+(?:\.\d+)?)\s*ml$/i)?.[1].split(/\s*[×x]\s*/i).map(value => Number(value).toLocaleString(numbers)).join(' × ')
+  const size = amount ? `${amount} ${translate(lang, 'ml')}` : volume
+  return `${paragraphs(scent)}<p>${size && `<bdi>${text(size)}</bdi> `}${product.list_price != null && product.list_price > product.price ? `<del>${money(product.list_price)}</del> ` : ''}${money(product.price)}</p>`
 }
 
-function attribute(value: string) { return text(value).replaceAll('"', '&quot;') }
-
-function embed(id: string, data: object) {
-  const json = JSON.stringify(data).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
-  return `<script id="${id}" type="application/json">${json}</script>`
+/** The words and links of one section, as the client shows them. */
+function sectionCopy({ type, content }: ReturnType<typeof filled>[number], lang: Lang): string {
+  const title = text('title' in content ? content.title[lang] : content[lang].title)
+  if (type === 'hero' || type === 'banner') {
+    const target = shoppingTarget(content.destination)
+    const cta = type === 'hero' ? content[lang].cta : content.cta[lang]
+    const tag = type === 'hero' ? 'h1' : 'h2'
+    return `<${tag}>${title}</${tag}>${type === 'hero' ? heroCopy(content, target, lang) : ''}<p>${link(target?.path ?? '/products', target ? cta : translate(lang, 'Browse products'))}</p>`
+  }
+  const heading = `<h2>${title}</h2>`
+  if (type === 'text-image') return heading + paragraphs(content.text[lang])
+  if (type === 'faq') return heading + content.items.map(({ question, answer }) => `<h3>${text(question[lang])}</h3>${paragraphs(answer === 'returns'
+    ? translate(lang, 'Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one.', { days: getSettings().returnDays })
+    : answer[lang])}`).join('')
+  if (type === 'reviews') return `${heading}<ul>${content.reviews.map(({ comment, name, product }) => `<li><blockquote dir="auto">${text(comment)}</blockquote>
+    <p>${text(name[lang] ?? translate(lang, 'Customer'))}, ${link(productPath(product.slug), product[`name_${lang}`])}</p></li>`).join('')}</ul>`
+  return `<h2>${content.path ? link(content.path, content.title[lang]) : title}</h2>${productList(content.products, lang, 'h3')}`
 }
+
 function posters({ desk, mobile }: HomeHero) {
   const phone = (mobile ?? desk).poster?.url ?? '/g1/portrait.webp'
   const desktop = desk.poster?.url ?? '/g1/horizon.webp'
@@ -172,26 +198,41 @@ function posters({ desk, mobile }: HomeHero) {
     <link rel="preload" as="image" fetchpriority="high" media="(width > 660px)" href="${desktop}">` }
 }
 
-type Lang = 'ar' | 'en'
-// Replaces the store's title and description. A blank description is left out.
-// The client removes the data-served tags once it has added its own, so they never outlive a language or a page.
-function withSearch(html: string, { title, description }: PageSearch, lang: Lang) {
-  const words = attribute(description[lang].trim())
-  return html.replace(/<title>[^<]*/, () => `<title data-served>${attribute(title[lang])}`)
-    .replace(/<meta (property="og:title" content=")[^"]*/, (_, start: string) => `<meta data-served ${start}${attribute(title[lang])}`)
-    .replace(/<meta ((?:name="|property="og:)description" content=")[^"]*("[^>]*>)/g, (_, start: string, end: string) => words && `<meta data-served ${start}${words}${end}`)
+// Search results show this text until staff write their own.
+const homeSearch: PageSearch = {
+  title: { ar: 'البحر للعطور — أفخر أنواع العود والبخور والعطور في الكويت', en: 'Al Bahar Perfumes — Premium Oud, Bakhoor & Perfume Oils in Kuwait' },
+  description: {
+    ar: 'اكتشف أفخر أنواع العود والبخور والمسك والعطور الفاخرة في الكويت. تسوق العطور العربية الأصيلة مع توصيل سريع وخصومات حصرية.',
+    en: 'Discover premium oud oils, bakhoor, musk, and luxury perfumes in Kuwait. Shop authentic Arabian fragrances with fast delivery and exclusive discounts.',
+  },
 }
 
-// Resolve these on each home request. Prerendered HTML can outlive a publication.
-export function homepageWithPoster(prerendered: string, lang: Lang = 'ar') {
+/** Puts the stylesheets of the build in the place of its module script, and that script at the end of the body.
+ * On a slow connection the script otherwise delays the styles and the hero image.
+ * Only for the homepage, because blog posts painted later with their stylesheets first. */
+function scriptLast(shell: string) {
+  const stylesheet = /\s*<link rel="stylesheet"[^>]*>/g, module = /\s*<script type="module"[^>]*><\/script>/
+  const script = shell.match(module)?.[0]
+  if (!script) return shell
+  const styles = shell.match(stylesheet)?.join('') ?? ''
+  return shell.replace(stylesheet, '').replace(module, () => styles).replace(/(?=\s*<\/body>)|$/, () => script)
+}
+
+export function homepageWithPoster(shell: string, lang: Lang = 'ar', site = 'https://albaharperfumes.com') {
   const page = readHome()
-  const search = readSearch(page) ?? undefined
-  const html = search ? withSearch(prerendered, search, lang) : prerendered
+  const search = readSearch(page) ?? homeSearch
   const sections = storefront(page)!
   const current = sections[0]?.type === 'hero' ? sections[0].content : null
   const target = current ? shoppingTarget(current.destination) : undefined
   const script = embed('published-home', { sections, target, search })
-  if (!current) return html.replace('<div id="root"></div>', () => `<div id="root">${script}</div>`)
+  // The painted opening below already holds the title and link of the first section.
+  const words = copy((current ? heroCopy(current, target ?? null, lang) : '') + sections.slice(current ? 1 : 0).map(section => sectionCopy(section, lang)).join('') + departments(lang, true))
+  const html = {
+    lang, site, path: '/', title: search.title[lang], description: search.description[lang].trim(),
+    image: `${site}${current?.desk.poster?.url ?? '/g1/horizon.webp'}`,
+  }
+  const ordered = scriptLast(shell)
+  if (!current) return fillShell(ordered, { ...html, root: words + script })
   // Uploaded paths have already passed the local WebP URL schema above.
   const { desk, shade } = current
   const mobile = current.mobile ?? desk
@@ -200,7 +241,7 @@ export function homepageWithPoster(prerendered: string, lang: Lang = 'ar') {
     const edited = current[lang].title !== houseHero[lang].title
     return `<h1 class="home-headline" lang="${lang}"${edited || desk.poster ? ' data-edited="true"' : ''}${edited || mobile.poster ? ' data-phone-edited="true"' : ''}>${text(current[lang].title)}</h1>`
   }).join('')
-  return html.replace('<!--published-poster-->', preloads).replace('<div id="root"></div>', () => `<div id="root">
+  return fillShell(ordered, { ...html, head: preloads, root: `
     <main class="home-page">
     <section class="home-hero home-opening" data-house="${!desk.poster}" data-phone-house="${!mobile.poster}"
       style="--home-focus:${desk.x}% ${desk.y}%;--phone-focus:${mobile.x}% ${mobile.y}%;--home-shade:${shade / 100};--home-tint:${(shade - 66) / 100}">
@@ -217,8 +258,8 @@ export function homepageWithPoster(prerendered: string, lang: Lang = 'ar') {
       </div>
     </section>
     </main>
-    ${script}
-  </div>`)
+    ${words}${script}
+  ` })
 }
 
 function campaign(slug: string) {
@@ -237,24 +278,20 @@ export function campaignPages(shell: () => string, site: string) {
     let slug = req.path.slice(1).replace(/\/$/, '')
     try { slug = decodeURIComponent(slug) } catch { /* No page has a malformed link. */ }
     slug = slug.toLowerCase()
-    const lang = req.query.lang === 'en' ? 'en' : 'ar'
+    // Reads a repeated value as the app does.
+    const lang = new URL(req.originalUrl, site).searchParams.get('lang') === 'en' ? 'en' : 'ar'
     const page = campaign(slug)
-    const html = shell().replace('<div id="root"></div>', () => `<div id="root">${embed('published-page', { slug, page })}</div>`)
-      .replace('<html lang="ar" dir="rtl">', `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
+    const data = embed('published-page', { slug, page })
     res.set('Cache-Control', 'no-store')
-    if (!page) return void res.status(404).send(html.replace('<title>', '<title data-served>').replace('<meta name="description"', '<meta data-served name="description"'))
-    const url = `${site}/p/${slug}`
-    const [first] = page.sections
-    const title = attribute(page.search.title[lang]), description = attribute(page.search.description[lang].trim())
-    const tags = [
-      `<title data-served>${title}</title>`, `<meta data-served property="og:title" content="${title}" />`,
-      ...description ? [`<meta data-served name="description" content="${description}" />`, `<meta data-served property="og:description" content="${description}" />`] : [],
-      '<meta data-served property="og:type" content="website" />', `<meta data-served property="og:url" content="${url}" />`,
-      `<meta data-served property="og:image" content="${site}${pageImage(page.sections)}" />`, `<link data-served rel="canonical" href="${url}" />`,
-      ...[['en', '?lang=en'], ['ar', '?lang=ar'], ['x-default', '']].map(([language, query]) => `<link data-served rel="alternate" hreflang="${language}" href="${url}${query}" />`),
-      ...first?.type === 'hero' ? [posters(first.content).preloads] : [],
-    ]
-    res.send(html.replace(/<title>[^<]*<\/title>|<meta name="description"[^>]*>/g, '').replace('</head>', () => `${tags.join('\n    ')}\n  </head>`))
+    if (!page) return void res.status(404).send(notFound(shell(), lang, site, data))
+    const { sections, search } = page
+    const [first] = sections, title = search.title[lang]
+    const heading = sections.some(section => section.type === 'hero') ? '' : `<h1>${text(title)}</h1>`
+    const words = sections.map(section => sectionCopy(section, lang)).join('') || `<p>${link('/products', translate(lang, 'Browse products'))}</p>`
+    res.send(fillShell(shell(), {
+      lang, site, path: `/p/${slug}`, title, description: search.description[lang].trim(), image: site + pageImage(sections),
+      head: first?.type === 'hero' ? posters(first.content).preloads : '', root: copy(heading + words) + data,
+    }))
   })
 }
 
@@ -292,7 +329,7 @@ homepage.get('/homepage/media/:filename', serveMedia(() => readPages().flatMap(p
 homepage.get('/homepage', (_req, res) => {
   const page = readHome()
   // The search text sits beside the sections, because a tab opened before this change expects only sections in data.
-  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront(page), search: readSearch(page) ?? undefined })
+  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront(page), search: readSearch(page) ?? homeSearch })
 })
 homepage.get('/pages/:slug', (req, res) => {
   const data = campaign(req.params.slug.toLowerCase())

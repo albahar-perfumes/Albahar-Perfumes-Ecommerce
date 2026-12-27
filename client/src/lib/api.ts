@@ -1,6 +1,6 @@
 export { HttpError, getTokenFromStorage } from './api/core'
 
-export { loginApi, signupApi, logoutApi } from './api/auth'
+export { loginApi, signupApi, logoutApi, changePasswordApi } from './api/auth'
 
 export { getProducts, getFeaturedProducts, getProduct, getCategories, getProductVariants } from './api/products'
 
@@ -8,18 +8,18 @@ export { getMyOrders, createOrder, cancelMyOrder, getMyAddresses, createAddress,
 
 export { getReviews, getMyReviewStatus, validateCoupon, initiatePayment, getPaymentStatus, createReview, getPaymentOrderItems, createGuestReview } from './api/checkout'
 
-export { estimateDeliveryFee, dispatchDelivery, checkDelivery, confirmBookingAbsent, getKuwaitAreas, getKuwaitAreaData } from './api/delivery'
+export { estimateDeliveryFee, dispatchDelivery, checkDelivery, refreshDelivery, confirmBookingAbsent, getKuwaitAreas, getKuwaitAreaData } from './api/delivery'
 
 export { uploadImages } from './api/upload'
 
 export {
   getAdminStats,
   getAdminProducts,
-  getAdminProductsWithTotal,
+  getAdminStock,
+  getAdminProduct,
   createAdminProduct,
   updateAdminProduct,
   deleteAdminProduct,
-  getAdminProductVariants,
   createAdminVariant,
   updateAdminVariant,
   deleteAdminVariant,
@@ -30,7 +30,8 @@ export {
   createAdminCoupon,
   updateAdminCoupon,
   deleteAdminCoupon,
-  getAdminUsers,
+  getAdminCustomers,
+  getAdminCustomer,
   getDraftOptions,
   updateUserWholesale,
   createDraftOrder,

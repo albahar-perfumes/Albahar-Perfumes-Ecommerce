@@ -35,7 +35,7 @@ test('staff visits leave shopper tracking and guest favourites untouched', async
     localStorage.setItem('wishlist', '[17]')
   })
   await page.goto('/admin/orders')
-  await expect(page.getByText('No orders found')).toBeVisible()
+  await expect(page.getByText('No orders need work right now.')).toBeVisible()
   expect(requests).toEqual([])
   expect(wishlist).toEqual([])
   expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[17]')
@@ -43,6 +43,26 @@ test('staff visits leave shopper tracking and guest favourites untouched', async
   await expect.poll(() => requests.slice().sort()).toEqual([
     'analytics.tiktok.com', 'connect.facebook.net', 'www.clarity.ms', 'www.googletagmanager.com',
   ])
+})
+
+test('unknown and retired admin addresses never start shopper tracking', async ({ page, baseURL }) => {
+  const { requests } = await storefront(page, baseURL, 'en')
+  await page.addInitScript(() => {
+    localStorage.setItem('cookie-consent:v1', 'accepted')
+    localStorage.setItem('user', JSON.stringify({ role: 'staff', id: 1, permissions: ['view_orders'] }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  for (const path of ['/admin/nothing', '/admin/orders/nothing']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+    expect(requests).toEqual([])
+    await expect(page.getByRole('main')).toHaveCount(1)
+    await expect(page.getByRole('navigation', { name: 'Admin pages' })).toBeVisible()
+  }
+  await page.goto('/admin/users')
+  await expect(page).toHaveURL(/\/admin\/customers$/)
+  await expect(page.getByRole('heading', { name: 'Customers' })).toBeVisible()
+  expect(requests).toEqual([])
 })
 
 for (const lang of ['ar', 'en']) {
@@ -355,13 +375,13 @@ test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, bro
     return layer.map(args => Array.from(args)).filter(args => args[0] === 'event' && ['LCP', 'CLS', 'INP'].includes(String(args[1])))
   })
   await page.goto('/reset-password?token=private-reset')
-  await expect(page.getByPlaceholder('New Password')).toBeVisible()
+  await expect(page.getByLabel('New Password')).toBeVisible()
   expect(await vitals()).toEqual([])
   // web-vitals skips LCP and CLS for pages it sees as hidden when it starts.
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }))
   await accept.click()
   await page.waitForLoadState('networkidle')
-  await page.getByPlaceholder('New Password').click()
+  await page.getByLabel('New Password').click()
   await page.keyboard.type('fixture-password')
   await expect.poll(async () => (await vitals()).map(args => args[1])).toEqual(expect.arrayContaining(browserName === 'chromium' ? ['CLS', 'LCP', 'INP'] : ['LCP']))
   const [, , params] = (await vitals()).find(args => args[1] === 'LCP')!
@@ -372,7 +392,7 @@ test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, bro
   expect(page.url()).not.toContain('private-reset')
   expect(await page.evaluate(() => performance.getEntriesByType('navigation')[0].name)).not.toContain('private-reset')
   await reloadEntry(page)
-  await expect(page.getByPlaceholder('New Password')).toBeVisible()
+  await expect(page.getByLabel('New Password')).toBeVisible()
 })
 
 // A real reload keeps history state. Playwright's Firefox page.reload() can
@@ -449,14 +469,17 @@ for (const destination of ['stay', 'Track order', 'View Orders']) test(`renewing
   test.slow()
   await storefront(page, baseURL, 'en')
   const signedIn = destination === 'View Orders'
-  if (signedIn) await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer' })))
+  if (signedIn) await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
   await page.route('**/api/orders/731/tracking?sig=fixture', route => route.fulfill({ json: { ok: true, data: { id: 731, status: 'placed', steps: [] } } }))
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
   await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: {
     order_id: 731, total: 12, items: [{ product_id: 1, name_en: 'Oud', sku: 'TEST', quantity: 1, unit_price: 12 }],
   } } }))
   await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
-  const comment = page.getByPlaceholder('Share your experience')
+  const comment = page.getByLabel('Your comment (optional)')
   await comment.fill('Gift for a friend')
   const other = await context.newPage()
   await other.goto('/cart')
@@ -481,7 +504,7 @@ for (const destination of ['stay', 'Track order', 'View Orders']) test(`renewing
   expect(post.request().postDataJSON()).toMatchObject({ comment: 'Gift for a friend', rating: 5 })
   await page.getByRole('button', { name: 'Close', exact: true }).first().click()
   await expect(comment).toBeHidden()
-  const countdown = page.getByText(/Opening order tracking in|Redirecting to orders page in/)
+  const countdown = page.getByText(/Opening order tracking in|Opening your orders in/)
   if (destination === 'stay') {
     await expect(countdown).toBeHidden()
   } else {
@@ -531,7 +554,7 @@ test('a guest can open order tracking in a new tab', async ({ page, baseURL, bro
     page.context().waitForEvent('page'),
     link.click(browserName === 'chromium' ? { button: 'middle' } : { modifiers: ['Control'] }),
   ])
-  await expect(tab.getByRole('heading', { name: /#731/ })).toBeVisible({ timeout: 15000 })
+  await expect(tab.locator('[aria-current="step"]')).toHaveText(/Dispatched/, { timeout: 15000 })
   expect(tab.url()).not.toContain('fixture')
 })
 
@@ -579,6 +602,24 @@ for (const status of ['cash_on_delivery', 'cash_paid', 'success']) {
     expect(await purchases(page)).toEqual({ google: [], meta: [], tiktok: [] })
   })
 }
+
+test('the cookie prompt stays at the bottom of the screen when the footer contains fixed elements', async ({ page, baseURL }) => {
+  const { reject, settings } = await storefront(page, baseURL, 'en')
+  await page.goto('/cart')
+  // Safari before 18.4 lays out every size container this way.
+  await page.addStyleTag({ content: '.store-footer { contain: layout }' })
+  const prompt = page.getByRole('region', { name: 'Cookie settings' })
+  const gap = () => prompt.evaluate(el => innerHeight - el.getBoundingClientRect().bottom)
+  await expect.poll(gap).toBe(24)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(gap).toBe(0)
+  await reject.click()
+  await settings.press('Enter')
+  await expect(prompt).toBeFocused()
+  expect(await gap()).toBe(0)
+  await reject.press('Enter')
+  await expect(settings).toBeFocused()
+})
 
 for (const lang of ['ar', 'en']) {
   test(`both consent choices fit with enlarged text in ${lang}`, async ({ page, baseURL }) => {

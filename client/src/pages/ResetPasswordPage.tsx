@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import { useLocation, Link, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { Seo } from '../components/Seo'
-import { Input } from '../components/Input'
-import { Button } from '../components/Button'
+import { ButtonLink, Field, FormError, SplitPage, SubmitButton } from '../components/shop/ShopPage'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 
 export function ResetPasswordPage() {
   useLingui()
   const token = useLocation().state?.token || ''
-  const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -27,7 +25,7 @@ export function ResetPasswordPage() {
         body: JSON.stringify({ token, password }),
       })
       const data = await res.json()
-      if (!data.ok) setError(data.error || i18n.t('Invalid or expired token'))
+      if (!data.ok) setError(i18n.t(data.error || 'Invalid or expired token'))
       else setSuccess(true)
     } catch {
       setError(i18n.t('Network error. Please try again.'))
@@ -38,37 +36,32 @@ export function ResetPasswordPage() {
 
   if (success) {
     return (
-      <div className="max-w-md mx-auto px-4 py-12 text-center">
+      <SplitPage title={<span role="status">{i18n.t('Password Reset')}</span>} intro={i18n.t('You can now log in with your new password.')}>
         <Seo title={i18n.t('Reset Password')} />
-        <h1 className="text-2xl font-semibold font-display mb-4">{i18n.t('Password Reset')}</h1>
-        <p className="text-ink-muted mb-6">{i18n.t('Your password has been reset successfully.')}</p>
-        <Button onClick={() => navigate('/login')}>{i18n.t('Go to Login')}</Button>
-      </div>
+        <ButtonLink to="/login">{i18n.t('Log In')}</ButtonLink>
+      </SplitPage>
     )
   }
 
   if (!token) {
     return (
-      <div className="max-w-md mx-auto px-4 py-12 text-center">
+      <SplitPage title={i18n.t('Invalid Link')} intro={i18n.t('Request a new link to reset your password.')}>
         <Seo title={i18n.t('Reset Password')} />
-        <h1 className="text-2xl font-semibold font-display mb-4">{i18n.t('Invalid Link')}</h1>
-        <p className="text-ink-muted mb-6">{i18n.t('This password reset link is invalid.')}</p>
-        <Link to="/forgot-password" className="text-primary hover:underline">{i18n.t('Request a new link')}</Link>
-      </div>
+        <ButtonLink to="/forgot-password">{i18n.t('Request a new link')}</ButtonLink>
+      </SplitPage>
     )
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 py-12">
+    <SplitPage title={i18n.t('Reset Password')} intro={i18n.t('Enter your new password.')}>
       <Seo title={i18n.t('Reset Password')} />
-      <h1 className="text-2xl font-semibold font-display mb-4 text-center">{i18n.t('Reset Password')}</h1>
-      <p className="text-ink-muted mb-6 text-center">{i18n.t('Enter your new password.')}</p>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Input type="password" placeholder={i18n.t('New Password')} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" disabled={loading} className="w-full">{loading ? i18n.t('Resetting...') : i18n.t('Reset Password')}</Button>
+      <form onSubmit={handleSubmit} className="shop-form">
+        <Field id="reset-password" label={i18n.t('New Password')} type="password" note={i18n.t('At least 8 characters')}
+          value={password} onValue={setPassword} required minLength={8} dir="ltr" autoComplete="new-password" />
+        <FormError>{error}</FormError>
+        <SubmitButton busy={loading}>{loading ? i18n.t('Resetting...') : i18n.t('Reset Password')}</SubmitButton>
       </form>
-    </div>
+    </SplitPage>
   )
 }
 

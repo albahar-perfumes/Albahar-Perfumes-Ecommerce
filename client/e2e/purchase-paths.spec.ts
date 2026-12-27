@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { answerOrders } from './orders'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.context().route(url => url.protocol.startsWith('http') && url.origin !== baseURL, route => route.abort())
@@ -54,9 +55,10 @@ async function invoiceOrders(page: Page) {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 2, role: 'staff', permissions: ['view_orders', 'edit_products_and_stock'] })))
   const order = { id: 731, created_at: '2026-12-01 11:20:00', payment_method: 'cash_on_delivery', payment_status: 'pending',
     status: 'confirmed', total: 14, user_phone: '50000012', items: [], history: [] }
-  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [order]))
   await page.context().route('https://wa.me/**', route => route.fulfill({ body: 'Local WhatsApp fake' }))
   await page.goto('/admin/orders')
+  await page.getByRole('button', { name: /^#731/ }).click()
 }
 
 test('staff keep keyboard focus when email delivery refreshes the order history', async ({ page }) => {
@@ -74,13 +76,14 @@ test('staff keep keyboard focus when email delivery refreshes the order history'
   await expect(send).toBeFocused()
   offline = true
   await send.press('Enter')
-  const retry = page.getByRole('button', { name: 'Retry' })
+  const sheet = page.getByRole('dialog')
+  const retry = sheet.getByRole('button', { name: 'Retry' })
   await expect(retry).toBeVisible()
   await expect(send).toBeFocused()
   offline = false
   await retry.press('Enter')
   await expect(retry).not.toBeVisible()
-  await expect(page.getByRole('button', { name: 'Refresh orders' })).toBeFocused()
+  await expect(sheet.getByRole('heading', { name: 'Order #731' })).toBeFocused()
   await expect(send).toBeVisible()
 })
 
@@ -101,7 +104,8 @@ test('closing a WhatsApp draft and leaving orders cancels the pending navigation
   const pending = new Promise<import('@playwright/test').Route>(resolve => page.route(path, route => resolve(route)))
   const [draft, request] = await Promise.all([page.waitForEvent('popup'), pending, page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
   await draft.close()
-  await page.locator('aside').getByRole('link', { name: 'Products', exact: true }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('aside').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/products$/)
   const finished = page.waitForResponse(path)
   await request.fulfill({ json: { ok: true, data: { url: 'https://store.example.test', phone: '96550000012', subject: 'Invoice' } } })
@@ -110,20 +114,25 @@ test('closing a WhatsApp draft and leaving orders cancels the pending navigation
   await expect(page).toHaveURL(/\/admin\/products$/)
 })
 
-test('Back during a stuck refresh closes a pending WhatsApp draft', async ({ page }) => {
+test('Back during a stuck refresh closes a pending WhatsApp draft', async ({ page, browserName }) => {
   await invoiceOrders(page)
-  await page.locator('aside').getByRole('link', { name: 'Products', exact: true }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('aside').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/products$/)
-  await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible() // Leaving sooner replaces this history entry.
+  await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible() // Leaving sooner replaces this history entry.
   await page.locator('aside').getByRole('link', { name: 'Orders', exact: true }).click()
+  await page.getByRole('button', { name: /^#731/ }).click()
   let requests = 0
   await page.route('**/api/admin/orders/731/invoice-whatsapp', () => { requests++ })
   const [draft] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
   await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await page.route(url => url.pathname.startsWith('/admin/'), route => route.request().isNavigationRequest() ? route.fulfill({ status: 204 }) : route.fallback())
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click({ noWaitAfter: true })
+  // Covers the handler only. Staff cannot reach this button behind an open order, and closing the order already cancels the draft.
+  await page.locator('button', { hasText: /^Refresh$/ }).dispatchEvent('click')
   await expect(page.locator('dialog#admin-refreshing')).toBeVisible()
+  // Firefox and WebKit cancel the invoice request when the reload starts, which already closes the draft.
+  if (browserName === 'chromium') expect(draft.isClosed()).toBe(false)
   await page.evaluate(() => history.back())
   await expect.poll(() => draft.isClosed()).toBe(true)
   expect(requests).toBe(1)
@@ -134,7 +143,8 @@ test('staff open a WhatsApp draft in the customer language with the private invo
   const url = 'https://store.example.test/api/orders/731/guest-invoice?lang=ar&token=fixture'
   const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/admin/orders/731/invoice-whatsapp', route => resolve(route)))
   const [draft, request] = await Promise.all([page.waitForEvent('popup'), pending, page.getByRole('button', { name: 'Send on WhatsApp' }).click()])
-  await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  // A link within the page must not cancel the draft. The open order covers the skip link itself.
+  await page.evaluate(() => { location.hash = 'main-content' })
   await expect(page).toHaveURL(/#main-content$/)
   await request.fulfill({ json: { ok: true, data: {
     url, phone: '96550000012', subject: 'فاتورة البحر للعطور ALB-731',
@@ -534,6 +544,16 @@ test('checkout shows the localized delivery promise before payment and waits for
   expect(box.y + box.height).toBeLessThanOrEqual((await page.getByRole('group', { name: 'طريقة الدفع' }).boundingBox())!.y)
 })
 
+test('shoppers can pay while staff still have to finish the delivery estimate', async ({ page }) => {
+  await savedAddress(page)
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
+    deliveryEstimate: { en: '', ar: '' }, cashOrderLimit: 100, deliveryFee: 3,
+  } } }))
+  await page.goto('/checkout')
+  await expect(page.getByRole('button', { name: /^Pay / })).toBeEnabled()
+  await expect(page.getByRole('region', { name: 'Delivery estimate' })).toHaveCount(0)
+})
+
 test('editing a discount code that brought the order to the cash limit requires switching back to online payment', async ({ page }) => {
   await savedAddress(page)
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
@@ -816,137 +836,353 @@ test('checkout refreshes stale prices before a second payment attempt', async ({
   await expect.poll(() => totals).toEqual([15.345, 17.5])
 })
 
-test('size changes stay with the current product and can be retried after rejection', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
-  const products = ['Oud', 'Musk'].map((name, index) => ({ id: index + 1, name_en: name, sku: name, price: 4, has_variants: true }))
-  await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: products, total: 2 } }))
-  await page.route('**/api/admin/documents', route => route.fulfill({ json: { ok: true, data: { documents: [], products: [] } } }))
-  let release!: () => void
-  const held = new Promise<void>(resolve => { release = resolve })
-  let started!: () => void
-  const requested = new Promise<void>(resolve => { started = resolve })
-  const writes: string[] = []
-  await page.route('**/api/admin/products/*/variants', async route => {
-    const oud = route.request().url().endsWith('/1/variants')
-    if (oud) { started(); await held }
-    const product_id = oud ? 1 : 2
-    const data = [{ product_id, id: product_id * 10, name_en: oud ? 'Older size' : 'Current size', sku: 'V', stock: 3, price: 4 }]
-    await route.fulfill({ json: { ok: true, data } })
-  })
-  await page.route('**/api/admin/variants/*', async route => {
-    writes.push(new URL(route.request().url()).pathname)
-    await route.fulfill({ status: 409, json: { ok: false, error: 'Save rejected' } })
-  })
-  await page.goto('/admin/products')
-  const open = async (name: string) => {
-    await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: 'Edit' }).click()
-    await page.getByRole('button', { name: 'Show more' }).click()
+test.describe('stock list', () => {
+  const size = (id: number, product_id: number, name: string, stock: number) => ({ id, product_id, name_en: name, name_ar: name, sku: `S${id}`, stock, price: 4 })
+  const product = (id: number, name: string, sizes: ReturnType<typeof size>[]) => ({ id, name_en: name, name_ar: name, sku: name, price: 4, stock: 0, has_variants: true, details_version: 1, sizes })
+  async function serve(page: Page, products: ReturnType<typeof product>[]) {
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_products_and_stock'] })))
+    await page.route('**/api/admin/products?*', route => {
+      const params = new URL(route.request().url()).searchParams, id = params.get('id'), q = params.get('q') ?? ''
+      const data = products.filter(p => (!id || p.id === Number(id)) && p.name_en.includes(q))
+      return route.fulfill({ json: { ok: true, data, total: data.length } })
+    })
   }
-  await open('Oud')
-  await requested
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await open('Musk')
-  const size = page.getByText('Current size', { exact: true })
-  await expect(size).toBeVisible()
-  release()
-  const row = size.locator('..')
-  await row.getByPlaceholder('Stock').fill('77')
-  await row.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Save rejected').first()).toBeVisible()
-  await expect(row.getByPlaceholder('Stock')).toHaveValue('77')
-  await row.getByPlaceholder('Stock').fill('7')
-  await row.getByRole('button', { name: 'Save' }).click()
-  await expect.poll(() => writes).toEqual(['/api/admin/variants/20', '/api/admin/variants/20'])
-})
+  const stock = (page: Page, name: string) => page.getByRole('group', { name, exact: true }).getByRole('spinbutton', { name: 'Stock' })
 
-test.describe('product editor', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_products_and_stock', 'edit_wholesale_prices'] })))
-    const product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, effective_stock: 3, details_version: 7 }
-    await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data: [product], total: 1 } }))
+  test('drafts stay with their product, and a retry sends only the sizes that failed', async ({ page }) => {
+    await serve(page, [product(1, 'Oud', [size(10, 1, 'Oud 50', 3)]), product(2, 'Musk', [size(20, 2, 'Musk 50', 3), size(21, 2, 'Musk 100', 8)])])
+    let refuse = true
+    const writes: unknown[] = []
+    await page.route('**/api/admin/variants/*', route => {
+      const id = Number(new URL(route.request().url()).pathname.split('/').pop())
+      writes.push([id, route.request().postDataJSON()])
+      if (id === 21 && refuse) return route.fulfill({ status: 500, json: { ok: false, error: 'Save rejected' } })
+      return route.fulfill({ json: { ok: true, data: {} } })
+    })
     await page.goto('/admin/products')
-    await page.getByRole('button', { name: 'Edit' }).click()
+    const oud = page.getByRole('button', { name: /^Oud/ }), musk = page.getByRole('button', { name: /^Musk/ })
+    await oud.click()
+    await stock(page, 'Oud 50').fill('5')
+    await musk.click()
+    await expect(oud).toContainText('Unsaved changes')
+    await stock(page, 'Musk 50').fill('7')
+    await page.getByRole('group', { name: 'Musk 100' }).getByRole('button', { name: 'Increase stock' }).click()
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await expect(stock(page, 'Musk 100')).toHaveValue('9')
+    refuse = false
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Musk saved.' })).toBeVisible()
+    expect(writes).toEqual([[20, { stock: 7, stock_was: 3 }], [21, { stock: 9, stock_was: 8 }], [21, { stock: 9, stock_was: 8 }]])
+    // The unsaved draft survives a search that hides its product.
+    const search = page.getByRole('searchbox', { name: 'Product name or SKU' })
+    await search.fill('Musk')
+    await expect(oud).toHaveCount(0)
+    await expect(page).toHaveURL(/q=Musk/)
+    await search.fill('')
+    await oud.click()
+    await expect(stock(page, 'Oud 50')).toHaveValue('5')
+    await page.getByRole('link', { name: 'Categories' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(stock(page, 'Oud 50')).toHaveValue('5')
+  })
+
+  test('an order that changed the stock stops the save, and only that quantity is cleared', async ({ page }) => {
+    const [small, large] = [size(10, 1, 'Small', 9), size(11, 1, 'Large', 4)]
+    await serve(page, [product(1, 'Oud', [small, large])])
+    const writes: unknown[] = []
+    await page.route('**/api/admin/variants/*', route => {
+      const target = route.request().url().endsWith('/10') ? small : large, { stock_was, ...changes } = route.request().postDataJSON()
+      writes.push([target.id, changes])
+      if (stock_was !== undefined && stock_was !== target.stock) return route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+      Object.assign(target, changes)
+      return route.fulfill({ json: { ok: true, data: target } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await stock(page, 'Small').fill('20')
+    await page.getByRole('group', { name: 'Small' }).getByLabel('Price').fill('5.5')
+    await stock(page, 'Large').fill('6')
+    small.stock = 8
+    await page.getByRole('button', { name: 'Save 3 changes' }).click()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(stock(page, 'Small')).toHaveValue('8')
+    await expect(page.getByRole('group', { name: 'Small' }).getByLabel('Price')).toHaveValue('5.5')
+    await expect(stock(page, 'Large')).toHaveValue('6')
+    await stock(page, 'Small').fill('19')
+    await page.getByRole('button', { name: 'Save 3 changes' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Oud saved.' })).toBeVisible()
+    expect(writes).toEqual([[10, { price: 5.5, stock: 20 }], [10, { price: 5.5, stock: 19 }], [11, { stock: 6 }]])
   })
 
   test('closing a product and navigating away do not release its pending size write', async ({ page }) => {
-    const size = { product_id: 1, id: 10, name_en: 'Small', sku: 'S', stock: 3, price: 4 }
-    let finish!: () => void
-    const held = new Promise<void>(resolve => { finish = resolve })
-    await page.route('**/api/admin/products/1/variants', route => route.fulfill({ json: { ok: true, data: [size] } }))
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small])])
+    const held = Promise.withResolvers<void>()
     await page.route('**/api/admin/variants/10', async route => {
-      await held
-      size.stock = route.request().postDataJSON().stock
-      await route.fulfill({ json: { ok: true, data: size } })
+      await held.promise
+      small.stock = route.request().postDataJSON().stock
+      await route.fulfill({ json: { ok: true, data: small } })
     })
-    const sizeRow = page.getByText('Small', { exact: true }).locator('..')
-    const edit = page.getByRole('button', { name: 'Edit' })
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await sizeRow.getByPlaceholder('Stock').fill('12')
+    await page.goto('/admin/products')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('12')
     const started = page.waitForRequest('**/api/admin/variants/10')
-    await sizeRow.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: 'Save change' }).click()
     await started
-    await page.getByRole('button', { name: 'Cancel' }).click()
     try {
-      await expect(edit).toBeDisabled()
-      const nav = page.locator('aside')
+      await row.click()
+      await expect(row).toBeDisabled()
+      const nav = page.getByRole('navigation', { name: 'Admin pages' })
       await nav.getByRole('link', { name: 'Categories' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
       await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
-      await nav.getByRole('link', { name: 'Products' }).click()
-      await expect(edit).toBeVisible()
-      await expect(edit).toBeDisabled({ timeout: 1000 })
-    } finally { finish() }
-    await edit.click()
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await expect(sizeRow.getByPlaceholder('Stock')).toHaveValue('12')
-    await sizeRow.getByPlaceholder('Stock').fill('6')
-    await sizeRow.getByRole('button', { name: 'Save' }).click()
-    await expect.poll(() => size.stock).toBe(6)
-    await page.reload()
-    await edit.click()
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await expect(sizeRow.getByPlaceholder('Stock')).toHaveValue('6')
+      await nav.getByRole('link', { name: 'Stock' }).click()
+      await expect(row).toBeVisible()
+      await expect(row).toBeDisabled({ timeout: 1000 })
+    } finally { held.resolve() }
+    await expect(row).toContainText('Small: 12')
+    await row.click()
+    await stock(page, 'Small').fill('6')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect.poll(() => small.stock).toBe(6)
+  })
+
+  test('a stock conflict stays visible after staff close the product', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small])])
+    const held = Promise.withResolvers<void>()
+    await page.route('**/api/admin/variants/10', async route => {
+      await held.promise
+      small.stock = 2
+      await route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+    })
+    await page.goto('/admin/products')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('22')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await row.click()
+    held.resolve()
+    await expect(page.getByRole('alert')).toHaveText('Some changes to Oud were not saved. Open it to check.')
+    await expect(row).toContainText('Unsaved changes')
+    await row.click()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 22')
+    await expect(stock(page, 'Small')).toHaveValue('2')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('a failed save stays on screen when the product leaves the low stock list', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3), oud = product(1, 'Oud', [small])
+    await serve(page, [oud])
+    await page.route('**/api/admin/products?*low=1*', route => {
+      const data = small.stock < 5 ? [oud] : []
+      return route.fulfill({ json: { ok: true, data, total: data.length } })
+    })
+    await page.route('**/api/admin/variants/10', route => {
+      small.stock = 8
+      return route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+    })
+    await page.goto('/admin/products?low=1')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('20')
+    const listed = page.waitForResponse('**/api/admin/products?*low=1*')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await listed
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 20')
+    await expect(stock(page, 'Small')).toHaveValue('8')
+    await row.click()
+    await expect(page.getByRole('alert')).toHaveText('Some changes to Oud were not saved. Open it to check.')
+    await row.click()
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 20')
+  })
+
+  test('saving another size keeps the quantity that a conflict replaced', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small, size(11, 1, 'Large', 4)])])
+    await page.route('**/api/admin/variants/*', route => {
+      const { stock_was } = route.request().postDataJSON()
+      if (route.request().url().endsWith('/10') && stock_was === 3) {
+        small.stock = 2
+        return route.fulfill({ status: 409, json: { ok: false, error: 'STOCK_CHANGED' } })
+      }
+      return route.fulfill({ json: { ok: true, data: {} } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await stock(page, 'Small').fill('24')
+    await stock(page, 'Large').fill('18')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    const lost = page.getByRole('alert').getByRole('listitem')
+    await expect(lost).toHaveText('Small, Stock: 24')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Oud saved.' })).toBeVisible()
+    await expect(lost).toHaveText('Small, Stock: 24')
+    const categories = page.getByRole('link', { name: 'Categories' })
+    await categories.press('Enter')
+    await expect(page.getByRole('dialog')).toContainText('You will lose your unsaved changes')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    // The closed question returns focus to the link. Typing before that would go to the link.
+    await expect(categories).toBeFocused()
+    // Saving that quantity again settles the conflict.
+    await stock(page, 'Small').fill('23')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(lost).toHaveCount(0)
+    await page.getByRole('link', { name: 'Categories' }).click()
+    await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
+  })
+
+  test('the typed price is shown when someone else adds the first size', async ({ page }) => {
+    const oud = { ...product(1, 'Oud', []), stock: 3, has_variants: false }
+    await serve(page, [oud])
+    await page.route('**/api/admin/products/1', route => {
+      Object.assign(oud, { stock: 0, has_variants: true, sizes: [size(10, 1, 'Small', 5)] })
+      return route.fulfill({ status: 409, json: { ok: false, error: 'Product has size variants — stock is managed per size' } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await page.getByLabel('Price', { exact: true }).fill('6.5')
+    await page.getByRole('spinbutton', { name: 'Stock' }).fill('9')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect(stock(page, 'Small')).toHaveValue('5')
+    await expect(page.getByRole('alert').getByRole('listitem')).toHaveText(['Price: 6.5', 'Stock: 9'])
+    await page.getByRole('link', { name: 'Categories' }).click()
+    await expect(page.getByRole('dialog')).toContainText('You will lose your unsaved changes')
+  })
+
+  test('undo after a partly failed save keeps the size that was saved', async ({ page }) => {
+    const small = size(10, 1, 'Small', 3)
+    await serve(page, [product(1, 'Oud', [small, size(11, 1, 'Large', 4)])])
+    await page.route('**/api/admin/variants/*', route => {
+      if (route.request().url().endsWith('/11')) return route.fulfill({ status: 500, json: { ok: false, error: 'Save rejected' } })
+      small.stock = route.request().postDataJSON().stock
+      return route.fulfill({ json: { ok: true, data: small } })
+    })
+    await page.goto('/admin/products')
+    const row = page.getByRole('button', { name: /^Oud/ })
+    await row.click()
+    await stock(page, 'Small').fill('22')
+    await stock(page, 'Large').fill('22')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await row.click()
+    await expect(row).toContainText('Small: 22')
+    await row.click()
+    await expect(stock(page, 'Small')).toHaveValue('22')
+    await expect(stock(page, 'Large')).toHaveValue('4')
+  })
+
+  test('a login change in another tab stops the sizes that are still waiting to save', async ({ page }) => {
+    await serve(page, [product(1, 'Oud', [size(10, 1, 'Small', 3), size(11, 1, 'Large', 4)])])
+    await page.addInitScript(() => localStorage.setItem('token', JSON.stringify('first-login')))
+    const held = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/variants/*', async route => {
+      writes.push([new URL(route.request().url()).pathname, route.request().headers().authorization])
+      await held.promise
+      await route.fulfill({ json: { ok: true, data: {} } })
+    })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: /^Oud/ }).click()
+    await stock(page, 'Small').fill('5')
+    await stock(page, 'Large').fill('6')
+    await page.getByRole('button', { name: 'Save 2 changes' }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    await page.evaluate(() => localStorage.setItem('token', JSON.stringify('second-login')))
+    held.resolve()
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await expect(stock(page, 'Large')).toHaveValue('6')
+    expect(writes).toEqual([['/api/admin/variants/10', 'Bearer first-login']])
+  })
+})
+
+test.describe('product editor', () => {
+  type Fixture = Record<string, unknown> & { sizes: Record<string, unknown>[] }
+  let product: Fixture
+  const answer = (data: unknown, status = 200) => ({ status, json: status === 200 ? { ok: true, data, total: 1 } : { ok: false, error: data } })
+  const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true })
+  const photos = (...names: string[]) => names.map(name => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from('fixture') }))
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff',
+      permissions: ['edit_products_and_stock', 'edit_wholesale_prices', 'manage_documents_and_library'] })))
+    product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, images: null, details: {}, details_version: 7, sizes: [] }
+    await page.route('**/api/admin/products?*', route => route.fulfill(answer([product])))
+    await page.route('**/api/admin/documents', route => route.fulfill(answer({ documents: [], products: [] })))
+    await page.goto('/admin/products/1')
+    await expect(field(page, 'Name (EN)')).toHaveValue('Oud')
   })
 
   test('image upload and removal are reachable by keyboard', async ({ page }) => {
     // Enable file chooser interception before the first keyboard interaction.
-    page.on('filechooser', chooser => chooser.setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('fixture') }))
-    await page.route('**/api/admin/upload', route => route.fulfill({ json: { ok: true, data: ['photo.webp'] } }))
-    await page.getByRole('button', { name: 'Show more' }).click()
-    const description = page.getByRole('textbox', { name: 'Description (AR)', exact: true })
-    await description.press('Tab')
-    const upload = page.getByRole('button', { name: 'Upload Images' })
+    page.on('filechooser', chooser => chooser.setFiles(photos('photo.jpg')))
+    await page.route('**/api/admin/upload', route => route.fulfill(answer(['photo.webp'])))
+    const featured = page.getByRole('checkbox', { name: 'Featured' }), upload = page.getByRole('button', { name: 'Upload Images' })
+    await featured.press('Tab')
     await expect(upload).toBeFocused({ timeout: 1000 })
     await page.keyboard.press('Enter')
     const remove = page.getByRole('button', { name: 'Remove photo.webp' })
     await expect(remove).toBeAttached()
-    await description.press('Tab')
+    await featured.press('Tab')
     await expect(remove).toBeFocused()
     await expect(remove).toHaveCSS('opacity', '1')
     await page.keyboard.press('Enter')
     await expect(remove).toHaveCount(0)
-    await page.getByRole('button', { name: 'Add Product' }).click()
-    await page.getByPlaceholder('Images (comma-separated filenames)').press('Tab')
-    await expect(page.getByRole('group').filter({ hasText: 'Create Product' }).getByRole('button', { name: 'Upload Images' })).toBeFocused()
-    await page.keyboard.press('Space')
-    await expect(page.getByText('1 uploaded')).toBeVisible()
+  })
+
+  test('a new product is created once with its photos and opens for its sizes', async ({ page }) => {
+    const created = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/upload', route => route.fulfill(answer(['photo.webp'])))
+    await page.route('**/api/admin/products', async route => {
+      writes.push(route.request().postDataJSON())
+      if (writes.length === 1) return route.fulfill(answer('Failed to create product', 400))
+      await created.promise
+      return route.fulfill(answer(product))
+    })
+    await page.goto('/admin/products/new')
+    await field(page, 'Name (AR)').fill('عود')
+    await field(page, 'Name (EN)').fill('Oud')
+    await field(page, 'SKU').fill('OUD')
+    await page.getByLabel('Price', { exact: true }).fill('4')
+    await page.locator('input[type=file]').setInputFiles(photos('photo.jpg'))
+    await expect(page.getByRole('button', { name: 'Remove photo.webp' })).toBeVisible()
+    const add = page.getByRole('button', { name: 'Add Product' })
+    await add.click()
+    await expect(page.getByRole('alert')).toContainText('no other product uses this SKU')
+    await add.click()
+    const saving = page.getByRole('button', { name: 'Saving...' })
+    await saving.press('Enter')
+    // The new product opens in a new form, so anything typed here now would be lost.
+    await expect(field(page, 'Name (EN)')).toBeDisabled()
+    created.resolve()
+    await expect(page).toHaveURL(/\/admin\/products\/1$/)
+    await expect(page.getByText('Product added. You can now add sizes.')).toBeFocused()
+    const body = { name_ar: 'عود', name_en: 'Oud', sku: 'OUD', price: 4, images: ['photo.webp'] }
+    expect(writes).toEqual([body, body])
   })
 
   test('reordering photos keeps both translations and saves the edited notes with the product', async ({ page }) => {
-    await page.route('**/api/admin/upload', route => route.fulfill({ json: { ok: true, data: ['box.webp', 'cap.webp'] } }))
-    await page.route('**/api/admin/products/1', route => route.fulfill({ json: { ok: true, data: {} } }))
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await page.locator('tbody input[type=file]').setInputFiles(['box.jpg', 'cap.jpg'].map(name => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from('fixture') })))
-    const field = (name: string) => page.getByRole('textbox', { name, exact: true })
-    await field('Alt text for photo 2 (EN)').fill('Gold cap')
-    await field('Alt text for photo 2 (AR)').fill('غطاء ذهبي')
+    await page.route('**/api/admin/upload', route => route.fulfill(answer(['box.webp', 'cap.webp'])))
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer({})))
+    await page.locator('input[type=file]').setInputFiles(photos('box.jpg', 'cap.jpg'))
+    await field(page, 'Alt text for photo 2 (EN)').fill('Gold cap')
+    await field(page, 'Alt text for photo 2 (AR)').fill('غطاء ذهبي')
     await page.getByRole('button', { name: 'Move photo 2 up' }).press('Enter')
     await expect(page.getByRole('button', { name: 'Move photo 1 down' })).toBeFocused()
-    await expect(field('Alt text for photo 1 (AR)')).toHaveValue('غطاء ذهبي')
-    await field('Heart (EN)').fill('Rose')
+    await expect(field(page, 'Alt text for photo 1 (AR)')).toHaveValue('غطاء ذهبي')
+    await page.getByText('Fragrance notes and FAQ').click()
+    await field(page, 'Heart (EN)').fill('Rose')
     await page.getByRole('button', { name: 'Add question' }).press('Enter')
-    await expect(field('Question 1 (AR)')).toBeFocused()
-    await field('Question 1 (AR)').fill('الحجم؟')
-    await field('Answer 1 (AR)').fill('صغير')
+    await expect(field(page, 'Question 1 (AR)')).toBeFocused()
+    await field(page, 'Question 1 (AR)').fill('الحجم؟')
+    await field(page, 'Answer 1 (AR)').fill('صغير')
     const saved = page.waitForRequest('**/api/admin/products/1')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     expect((await saved).postDataJSON()).toEqual({ images: '["cap.webp","box.webp"]', details_version: 7, details: {
@@ -955,100 +1191,360 @@ test.describe('product editor', () => {
     } })
   })
 
-  test('a conflicting save shows the recovery message and keeps the last row draft', async ({ page }) => {
+  test('a conflicting save shows the recovery message and keeps the draft', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    const data = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, sku: `OUD-${i}`, name_en: 'Oud', price: 4, details_version: 3 }))
-    await page.route('**/api/admin/products?*', route => route.fulfill({ json: { ok: true, data, total: data.length } }))
-    await page.route('**/api/admin/products/20', route => route.fulfill({ status: 409, json: { ok: false, error: 'Product details changed' } }))
-    await page.reload()
-    await page.getByRole('row').filter({ hasText: 'OUD-19' }).getByRole('button', { name: 'Edit' }).click()
-    await page.getByRole('button', { name: 'Show more' }).click()
-    const usage = page.getByRole('textbox', { name: 'How to use (EN)' })
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer('Product details changed', 409)))
+    await page.getByText('Fragrance notes and FAQ').click()
+    const usage = field(page, 'How to use (EN)')
     await usage.fill('Shake once')
+    await usage.press('Enter')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     const conflict = page.getByRole('alert').filter({ hasText: 'Copy your changes' })
     await expect(conflict).toBeInViewport({ ratio: 1 })
     await expect(conflict).toBeFocused()
-    await expect(usage).toHaveValue('Shake once')
+    await expect(usage).toHaveValue('Shake once\n')
   })
 
-  test('saving a size alone does not write computed stock to the product', async ({ page }) => {
-    const size = { product_id: 1, id: 10, name_en: 'Small', sku: 'S', stock: 3, price: 4 }
+  test('a late conflict message leaves staff in the field they are typing in', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    const held = Promise.withResolvers<void>()
+    await page.route('**/api/admin/products/1', async route => {
+      await held.promise
+      await route.fulfill(answer('Product details changed', 409))
+    })
+    await page.getByText('Fragrance notes and FAQ').click()
+    await field(page, 'How to use (EN)').fill('Shake once')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    const sku = field(page, 'SKU')
+    await sku.fill('NEW')
+    const before = await sku.boundingBox()
+    held.resolve()
+    await expect(page.getByRole('alert').filter({ hasText: 'Copy your changes' })).toBeVisible()
+    await expect(sku).toBeFocused()
+    expect(await sku.boundingBox()).toEqual(before)
+    await expect(sku).toHaveValue('NEW')
+  })
+
+  for (const [label, role, before, after, writes] of [
+    ['Stock', 'spinbutton', '3', '20', [{ stock: 20, stock_was: 3 }, { stock: 3, stock_was: 20 }]],
+    ['Name (EN)', 'textbox', 'Oud', 'New Oud', [{ name_en: 'New Oud' }, { name_en: 'Oud' }]],
+  ] as const) {
+    test(`the earlier ${label} typed again during a save is still unsaved`, async ({ page }) => {
+      const held = Promise.withResolvers<void>()
+      const sent: unknown[] = []
+      await page.route('**/api/admin/products/1', async route => {
+        sent.push(route.request().postDataJSON())
+        await held.promise
+        await route.fulfill(answer({}))
+      })
+      const input = page.getByRole(role, { name: label, exact: true }).first(), save = page.getByRole('button', { name: 'Save', exact: true })
+      await input.fill(after)
+      await save.click()
+      await expect.poll(() => sent.length).toBe(1)
+      await input.fill(before)
+      await page.getByRole('link', { name: 'Back', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+      held.resolve()
+      await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+      await expect(input).toHaveValue(before)
+      await save.click()
+      await expect.poll(() => sent).toEqual(writes)
+      await expect(save).toHaveAttribute('aria-disabled', 'true')
+      await page.getByRole('link', { name: 'Back', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible()
+    })
+  }
+
+  test('the product stock cannot be typed while its first size is being added', async ({ page }) => {
+    const adding = Promise.withResolvers<void>()
+    await page.route('**/api/admin/products/1/variants', async route => {
+      await adding.promise
+      await route.fulfill(answer('Duplicate variant SKU', 409))
+    })
+    await page.getByText('Add a size').click()
+    const form = page.locator('details').filter({ hasText: 'Add a size' })
+    await form.getByLabel('Name (AR)').fill('صغير')
+    await form.getByLabel('Name (EN)').fill('Small')
+    await form.getByLabel('SKU').fill('S')
+    await form.getByRole('button', { name: 'Add size' }).click()
+    const stock = page.getByRole('spinbutton', { name: 'Stock' }).first()
+    await expect(form.getByLabel('Stock')).toBeDisabled()
+    await expect(stock).toBeDisabled()
+    // The product keeps its own stock when the size could not be added.
+    adding.resolve()
+    await expect(page.getByRole('alert')).toContainText('Another size already uses this SKU.')
+    await expect(stock).toBeEnabled()
+  })
+
+  test('a first size added by someone else stops a stock save and takes over the stock', async ({ page }) => {
+    const small = { product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer('Product has size variants — stock is managed per size', 409)))
+    await page.route('**/api/admin/products?id=1', route => route.fulfill({ json: { ok: true, total: 1, data: [{ id: 1, stock: 0, has_variants: true, sizes: [small] }] } }))
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('spinbutton', { name: 'Stock' }).first().fill('50')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(page.getByRole('group', { name: 'Small' }).getByRole('spinbutton', { name: 'Stock' })).toHaveValue('3')
+    await expect(field(page, 'Name (EN)')).toHaveValue('New Oud')
+  })
+
+  test('sizes are added, saved and deleted without writing stock to the product', async ({ page }) => {
     const writes: unknown[] = []
-    await page.route('**/api/admin/products/1', route => {
-      writes.push(route.request().postDataJSON())
-      return route.fulfill({ json: { ok: true, data: {} } })
+    const small = { product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }
+    const adding = Promise.withResolvers<void>()
+    await page.route(/\/api\/admin\/(variants\/|products\/1)/, async route => {
+      const request = route.request(), body = request.postDataJSON()
+      writes.push([request.method(), new URL(request.url()).pathname, body])
+      if (request.method() === 'POST') await adding.promise
+      return route.fulfill(answer(request.method() === 'POST' ? small : {}))
     })
-    await page.route('**/api/admin/products/1/variants', route => route.fulfill({ json: { ok: true, data: [size] } }))
-    await page.route('**/api/admin/variants/10', route => {
-      size.stock = route.request().postDataJSON().stock
-      return route.fulfill({ json: { ok: true, data: size } })
-    })
-    await page.getByRole('button', { name: 'Show more' }).click()
-    const row = page.getByText('Small', { exact: true }).locator('..')
-    await row.getByPlaceholder('Stock').fill('7')
-    await row.getByRole('button', { name: 'Save' }).click()
-    await expect.poll(() => size.stock).toBe(7)
-    await page.getByRole('button', { name: 'Show less' }).click()
-    await page.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
-    expect(writes).toEqual([])
+    await page.getByText('Add a size').click()
+    const form = page.locator('details').filter({ hasText: 'Add a size' })
+    await form.getByLabel('Name (AR)').fill('صغير')
+    // Nothing else has changed, so only the size that is not added yet can cause this question.
+    const back = page.getByRole('link', { name: 'Back', exact: true })
+    await back.press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(back).toBeFocused()
+    await expect(form.getByLabel('Name (AR)')).toHaveValue('صغير')
+    // An unsaved product quantity no longer applies once the product has sizes.
+    await page.getByRole('spinbutton', { name: 'Stock' }).first().fill('50')
+    await form.getByLabel('Name (EN)').fill('Small')
+    await form.getByLabel('SKU').fill('S')
+    await form.getByLabel('Stock').fill('3')
+    await form.getByRole('button', { name: 'Add size' }).click()
+    // The form empties once the size is added, so anything typed now would be lost.
+    await form.getByRole('button', { name: 'Add size' }).press('Enter')
+    await expect(form.getByLabel('Stock')).toBeDisabled()
+    adding.resolve()
+    await expect(page.getByRole('status').filter({ hasText: 'Size added.' })).toBeVisible()
+    await expect(form.getByLabel('Stock')).toBeEnabled()
+    const sizes = page.getByRole('group', { name: 'Small' })
+    await expect(sizes.getByLabel('Price', { exact: true })).toHaveAttribute('placeholder', '4.000')
+    await sizes.getByRole('spinbutton', { name: 'Stock' }).fill('7')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Sizes saved.' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('button', { name: 'Delete Small' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+    await expect(page.getByText('Size deleted.')).toBeFocused()
+    await expect(sizes).toHaveCount(0)
+    expect(writes).toEqual([
+      ['POST', '/api/admin/products/1/variants', { name_ar: 'صغير', name_en: 'Small', sku: 'S', stock: 3 }],
+      ['PUT', '/api/admin/variants/10', { stock: 7, stock_was: 3 }],
+      ['DELETE', '/api/admin/variants/10', null],
+    ])
   })
 
-  test('waits for uploads and allows only one save until the server replies', async ({ page }) => {
-    let upload!: () => void
-    let save!: () => void
-    const uploading = new Promise<void>(resolve => { upload = resolve })
-    const saving = new Promise<void>(resolve => { save = resolve })
+  test('waits for uploads, allows only one save until the server replies and keeps later typing', async ({ page }) => {
+    const uploading = Promise.withResolvers<void>(), saving = Promise.withResolvers<void>()
+    const writes: unknown[] = []
     await page.route('**/api/admin/upload', async route => {
-      await uploading
-      await route.fulfill({ json: { ok: true, data: ['photo.webp'] } })
+      await uploading.promise
+      await route.fulfill(answer(['photo.webp']))
     })
     await page.route('**/api/admin/products/1', async route => {
-      await saving
-      await route.fulfill({ json: { ok: true, data: {} } })
+      writes.push(route.request().postDataJSON())
+      await saving.promise
+      await route.fulfill(answer({ name_en: 'New Oud', images: '["photo.webp"]', details_version: 8 }))
     })
-    const submit = page.getByRole('button', { name: 'Save', exact: true })
-    await page.locator('tbody input[value="Oud"]').fill('New Oud')
-    await page.getByRole('button', { name: 'Show more' }).click()
-    await expect(submit).toBeEnabled()
-    try {
-      await page.locator('tbody input[type=file]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('fixture') })
-      await expect.soft(submit).toBeDisabled({ timeout: 1000 })
-      upload()
-      await expect(page.locator('tbody img[src="/imgs/photo.webp"]')).toBeAttached()
-      const request = page.waitForRequest('**/api/admin/products/1')
-      await submit.click()
-      expect((await request).postDataJSON()).toEqual({ name_en: 'New Oud', images: '["photo.webp"]', details_version: 7 })
-      await expect(submit).toBeDisabled({ timeout: 1000 })
-    } finally { upload(); save() }
-    await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
+    const name = field(page, 'Name (EN)'), submit = page.getByRole('button', { name: 'Save', exact: true })
+    await name.fill('New Oud')
+    await page.locator('input[type=file]').setInputFiles(photos('photo.jpg'))
+    await expect(submit).toHaveAttribute('aria-disabled', 'true')
+    await name.press('Enter')
+    uploading.resolve()
+    await expect(page.locator('img[src="/imgs/photo.webp"]')).toBeAttached()
+    await submit.click()
+    await name.press('Enter')
+    await field(page, 'SKU').fill('OUD-2')
+    saving.resolve()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+    expect(writes).toEqual([{ name_en: 'New Oud', images: '["photo.webp"]', details_version: 7 }])
+    await expect(field(page, 'SKU')).toHaveValue('OUD-2')
+    await submit.click()
+    await expect.poll(() => writes[1]).toEqual({ sku: 'OUD-2' })
   })
 
-  test('names the inline controls in both languages and contains the table on mobile', async ({ page }) => {
-    const row = page.locator('tbody tr').first()
-    await expect.soft(row.getByRole('textbox', { name: 'Name (EN)' })).toBeVisible({ timeout: 1000 })
+  test('a name save does not hide the stock and notes that other people changed', async ({ page }) => {
+    const saving = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/products/1', async route => {
+      writes.push(route.request().postDataJSON())
+      await saving.promise
+      // Meanwhile an order took one bottle, and someone else saved a heart note.
+      await route.fulfill(answer({ ...product, name_en: 'New Oud', stock: 2, details: { heart: { en: 'Rose' } }, details_version: 8 }))
+    })
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('spinbutton', { name: 'Stock' }).first().fill('22')
+    await page.getByText('Fragrance notes and FAQ').click()
+    await field(page, 'Top (EN)').fill('Lemon')
+    saving.resolve()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeAttached()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => writes[1]).toEqual({ stock: 22, stock_was: 3, details: { top: { en: 'Lemon' } }, details_version: 7 })
+  })
+
+  test('a late product save keeps the focused control on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    const saving = Promise.withResolvers<void>()
+    await page.route('**/api/admin/products/1', async route => {
+      await saving.promise
+      await route.fulfill(answer({ name_en: 'New Oud' }))
+    })
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await field(page, 'SKU').focus()
+    await page.keyboard.press('Tab')
+    const category = page.getByLabel('Category')
+    await expect(category).toBeFocused()
+    saving.resolve()
+    await expect(page.getByText('Product saved.')).toBeAttached()
+    await expect(category).toBeInViewport({ ratio: 1 })
+  })
+
+  test('the typed quantity is shown when someone else deletes the last size', async ({ page }) => {
+    product.sizes = [{ product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }]
+    await page.goto('/admin/products/1')
+    await page.route('**/api/admin/variants/10', route => {
+      product.sizes = []
+      return route.fulfill(answer('Variant not found', 404))
+    })
+    const small = page.getByRole('group', { name: 'Small' })
+    await small.getByRole('spinbutton', { name: 'Stock' }).fill('22')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 22')
+    await expect(page.getByRole('alert')).toBeFocused()
+    await expect(small).toHaveCount(0)
+    // Saving something else must not drop it.
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer({ name_en: 'New Oud' })))
+    await field(page, 'Name (EN)').fill('New Oud')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText('Small, Stock: 22')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeFocused()
+  })
+
+  test('a quantity typed during a conflicting save stays on screen until it is saved', async ({ page }) => {
+    const held = Promise.withResolvers<void>()
+    const writes: unknown[] = []
+    await page.route('**/api/admin/products/1', async route => {
+      writes.push(route.request().postDataJSON())
+      if (writes.length > 1) return route.fulfill(answer({}))
+      await held.promise
+      product.stock = 2
+      await route.fulfill(answer('STOCK_CHANGED', 409))
+    })
+    const quantity = page.getByRole('spinbutton', { name: 'Stock' }).first(), save = page.getByRole('button', { name: 'Save', exact: true })
+    await quantity.fill('20')
+    await save.click()
+    await quantity.fill('27')
+    held.resolve()
+    await expect(page.getByRole('alert')).toContainText('The stock changed while you were editing')
+    await expect(page.getByRole('alert').getByRole('listitem')).toHaveText('Stock: 27')
+    await expect(quantity).toHaveValue('2')
+    const back = page.getByRole('link', { name: 'Back', exact: true })
+    await back.press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    // The closed question returns focus to the link. Typing before that would go to the link.
+    await expect(back).toBeFocused()
+    await quantity.fill('26')
+    await save.click()
+    await expect(page.getByRole('status').filter({ hasText: 'Product saved.' })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(writes).toEqual([{ stock: 20, stock_was: 3 }, { stock: 26, stock_was: 2 }])
+  })
+
+  test('staff who edit only wholesale prices see the price they typed when the last size is deleted', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['edit_wholesale_prices'] })))
+    product.sizes = [{ product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null, wholesale_price: 2 }]
+    await page.goto('/admin/products/1')
+    await page.route('**/api/admin/variants/10', route => {
+      product.sizes = []
+      return route.fulfill(answer('Variant not found', 404))
+    })
+    await page.getByRole('group', { name: 'Small' }).getByLabel('Wholesale').fill('1.750')
+    await page.getByRole('button', { name: 'Save change' }).click()
+    await expect(page.getByRole('alert')).toContainText('Small, Wholesale: 1.750')
+    await expect(page.getByRole('alert')).toBeFocused()
+  })
+
+  test('Enter in a field shows the result and keeps the focused control on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    await page.route('**/api/admin/products/1', route => route.fulfill(answer({ name_en: 'New Oud' })))
+    await field(page, 'Name (EN)').fill('New Oud')
+    await field(page, 'Name (EN)').press('Enter')
+    await expect(page.getByText('Product saved.')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator(':focus')).toHaveText('Save')
+    await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 })
+  })
+
+  for (const lang of ['en', 'ar']) test(`the focused control stays visible when a document save finishes late in ${lang}`, async ({ page }) => {
+    const saving = Promise.withResolvers<void>()
+    const documents = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title_en: `Care guide ${i + 1}`, title_ar: `دليل العناية ${i + 1}`, size: 1000, published: true }))
+    await page.route('**/api/admin/documents', route => route.fulfill(answer({ documents, products: [] })))
+    await page.route('**/api/admin/products/1/documents', async route => {
+      await saving.promise
+      await route.fulfill(answer({ documents, products: [{ id: 1, documents: documents.map(d => d.id) }] }))
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(locale => localStorage.setItem('locale', JSON.stringify(locale)), lang)
+    await page.goto('/admin/products/1')
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+    const add = page.getByRole('button', { name: lang === 'ar' ? 'إضافة مستندات' : 'Add documents' })
+    await add.click()
+    const dialog = page.getByRole('dialog')
+    for (const box of await dialog.getByRole('checkbox').all()) await box.check()
+    const started = page.waitForRequest('**/api/admin/products/1/documents')
+    await dialog.locator('button[type=submit]').click()
+    await started
+    const remove = page.getByRole('button', { name: lang === 'ar' ? 'حذف المنتج' : 'Delete product' })
+    // The page still shows the old list, so the next control is right below this button.
+    await expect(add).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(remove).toBeFocused()
+    saving.resolve()
+    await expect(page.locator('main ol > li')).toHaveCount(6)
+    await expect(remove).toBeFocused()
+    await expect(remove).toBeInViewport({ ratio: 1 })
+    // The result message, the tabs and the cookie prompt all stay at the bottom of the screen.
+    await expect.poll(() => remove.evaluate(button => {
+      const { left, right, top, bottom } = button.getBoundingClientRect()
+      return [top + 2, bottom - 2].every(y => button.contains(document.elementFromPoint((left + right) / 2, y)))
+    })).toBe(true)
+  })
+
+  test('the fields fit a phone with enlarged text in both languages', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
     for (const lang of ['en', 'ar']) {
-      if (lang === 'ar') {
-        await page.setViewportSize({ width: 1440, height: 900 })
-        await page.getByRole('button', { name: 'Switch to Arabic' }).click()
-        await expect(row.getByRole('checkbox', { name: 'مميز' })).toBeVisible()
-      }
-      await page.setViewportSize({ width: 390, height: 844 })
-      const style = await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
-      const widths = await row.locator('input:not([type=checkbox])').evaluateAll(fields => fields.map(field => {
-        const css = getComputedStyle(field)
-        return (field.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) / parseFloat(css.fontSize)
+      await page.evaluate(locale => localStorage.setItem('locale', JSON.stringify(locale)), lang)
+      await page.goto('/admin/products/1')
+      await expect(page.getByRole('checkbox', { name: lang === 'ar' ? 'مميز' : 'Featured' })).toBeVisible()
+      await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+      const widths = await page.locator('main form').first().locator('.shared-input:visible').evaluateAll(fields => fields.map(input => {
+        const css = getComputedStyle(input)
+        return (input.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) / parseFloat(css.fontSize)
       }))
-      expect(widths).toHaveLength(6)
-      expect.soft(Math.min(...widths)).toBeGreaterThanOrEqual(4)
+      expect(widths.length).toBeGreaterThanOrEqual(6)
+      expect(Math.min(...widths)).toBeGreaterThanOrEqual(4)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-      await style.evaluate(el => el.parentNode?.removeChild(el))
     }
   })
 })
 
+const manualAddresses = [
+  { id: 7, label: 'Home', street: 'Sample Street', city: 'Kuwait', area: 'Salmiya', block: '1', is_default: 1 },
+  { id: 8, label: 'Work', street: 'Work Street', city: 'Kuwait', area: 'Sharq', block: '2', is_default: 0 },
+]
+
 test('a double-click submits one manual order with the selected size', async ({ page }) => {
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
   const lists: string[] = []
   page.on('request', request => { if (new URL(request.url()).pathname === '/api/admin/orders') lists.push(request.url()) })
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['create_manual_orders'] })))
@@ -1072,17 +1568,21 @@ test('a double-click submits one manual order with the selected size', async ({ 
   await product.selectOption('3')
   expect(await product.evaluate(el => el.clientWidth)).toBeGreaterThan(100)
   await page.getByRole('combobox', { name: 'Size 1' }).selectOption('5')
+  await expect(page.getByRole('radio', { name: /Home Default/ })).toBeChecked()
+  await page.getByRole('radio', { name: /Work/ }).check()
+  await page.getByRole('radio', { name: 'Cash on delivery' }).check()
   const save = page.getByRole('button', { name: 'Create Order' })
   try {
     await save.dblclick()
     await expect(save).toBeDisabled()
   } finally { release() }
   await expect(save).toBeHidden()
-  expect(orders).toEqual([{ attempt: expect.any(String), user_id: 2, price_type: 'retail', expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
+  expect(orders).toEqual([{ attempt: expect.any(String), user_id: 2, price_type: 'retail', payment_method: 'cash_on_delivery', address_id: 8, expected_subtotal: 20, expected_prices: [{ price: 20, list_price: null }], items: [{ product_id: 3, variant_id: 5, quantity: 1 }] }])
   expect(lists).toEqual([])
 })
 
 test('manual order retries reuse the same attempt ID even after a page reload', async ({ page }) => {
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Staff', permissions: ['create_manual_orders'] })))
   await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
     users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', price: 10 }], variants: [],
@@ -1125,6 +1625,7 @@ test('manual order retries reuse the same attempt ID even after a page reload', 
 })
 
 test('a late answer to an earlier manual order form does not end the attempt a newer form is using', async ({ page }) => {
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
   await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
     users: [{ id: 2, email: 'buyer@test.com', name_en: 'Buyer', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', price: 10 }], variants: [],
@@ -1145,12 +1646,14 @@ test('a late answer to an earlier manual order form does not end the attempt a n
     await page.getByRole('combobox', { name: 'Product 1' }).selectOption('3')
     await create.click()
   }
-  await page.goto('/admin/orders')
+  await page.goto('/admin/reviews')
+  const orders = page.getByRole('link', { name: 'Orders', exact: true })
+  await orders.click()
   await submit()
   await expect.poll(() => attempts.length).toBe(1)
-  await page.getByRole('link', { name: 'Reviews', exact: true }).click()
+  await page.goBack() // The form covers the menu while it saves.
   await expect(create).toBeHidden() // The old screen stays until the next one has loaded.
-  await page.getByRole('link', { name: 'Orders', exact: true }).click()
+  await orders.click()
   await submit()
   await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
   const answered = page.waitForResponse('**/api/admin/orders/draft')
@@ -1180,33 +1683,345 @@ test('a settings refresh keeps edits by both staff members', async ({ page }) =>
   expect(settings).toMatchObject({ deliveryFee: 8.765, returnDays: 21 })
 })
 
+test('staff check a courier status and correct a cash payment without leaving the order', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const event = { id: 5, field: 'payment', actor: 'armada', old_value: 'pending', new_value: 'paid', created_at: '2026-01-01 10:00:00', items: [] }
+  const order = { id: 1, items: [], status: 'packed', payment_status: 'pending', payment_method: 'cash_on_delivery', settlement_status: 'pending',
+    history: [] as object[], total: 12, created_at: '2026-01-01', delivery_id: 'D1', delivery_status: 'accepted' }
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [order]))
+  let checks = 0
+  await page.route('**/api/admin/orders/1', route => answerOrders(route, [order]))
+  await page.route('**/api/delivery/refresh', route => {
+    if (++checks === 1) return route.fulfill({ status: 502, json: { ok: false, error: 'ARMADA_UNCONFIRMED' } })
+    Object.assign(order, { status: 'delivered', payment_status: 'paid', delivery_status: 'completed', history: [event] })
+    return route.fulfill({ json: { ok: true, data: { changed: true, delivery_status: 'completed' } } })
+  })
+  await page.route('**/api/admin/orders/1/cash-payment', route => {
+    expect(route.request().headers()['if-match']).toBe('"5"')
+    const { payment_status, note } = route.request().postDataJSON()
+    Object.assign(order, { payment_status, history: [{ ...event, id: 6, actor: 'staff', name_en: 'Huda', old_value: 'paid', new_value: payment_status, note }, event] })
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/orders')
+  await page.getByRole('button', { name: /^#1/ }).click()
+  const card = page.getByRole('dialog'), result = card.locator('[data-result]').getByRole('status')
+  const check = card.getByRole('button', { name: 'Check with Armada' })
+  await check.click()
+  await expect(card.getByRole('alert')).toHaveText(/Nothing changed on this order/)
+  await expect(check).toBeFocused()
+  await check.click()
+  await expect(result).toHaveText('Order 1: Armada now shows "Delivered".')
+  await expect(check).toBeHidden()
+  await expect(result).toBeFocused()
+  await card.getByRole('button', { name: 'Cash not collected' }).click()
+  await card.getByLabel('Reason for change').fill('migration')
+  await card.getByRole('button', { name: 'Set to Pending' }).click()
+  await expect(result).toHaveText('Payment status for order 1 is now Pending.')
+  await expect(card.getByRole('listitem').filter({ hasText: 'Huda' })).toContainText(/Paid → Pending.*migration$/)
+  await expect(result).toBeFocused()
+  await expect(card.getByRole('button', { name: 'Cash collected' })).toBeVisible()
+  await expect(card.getByLabel('Reason for change')).toBeHidden()
+
+  // A later refund must not leave the earlier result beside the new payment status.
+  await page.route('**/api/admin/orders/1/invoice-email', route => route.fulfill({ json: { ok: true, data: null } }))
+  Object.assign(order, { payment_status: 'refunded' })
+  // Sending an invoice reads the order again.
+  const readAgain = () => card.getByRole('button', { name: 'Send by email' }).click()
+  await readAgain()
+  await expect(card.getByText('Refunded', { exact: true })).toBeVisible()
+  await expect(result).toBeEmpty()
+  Object.assign(order, { payment_status: 'pending' })
+  await readAgain()
+
+  // Another cashier marks it paid while this form is open. The reason must not be sent with the opposite change.
+  await card.getByRole('button', { name: 'Cash collected' }).click()
+  await card.getByLabel('Reason for change').fill('Money found in the van')
+  Object.assign(order, { payment_status: 'paid', history: [{ ...event, id: 7, actor: 'staff', name_en: 'Mona', note: 'Paid' }, ...order.history] })
+  await readAgain()
+  await expect(card.getByRole('button', { name: 'Set to Pending' })).toBeVisible()
+  await expect(card.getByLabel('Reason for change')).toHaveValue('')
+  await expect(card.getByText(/is now (Paid|Pending)/)).toHaveCount(0)
+  await expect(card.getByRole('alert')).toHaveCount(0)
+  Object.assign(order, { settlement_status: 'received' })
+  await readAgain()
+  await expect(card.getByText(/store has received the settlement/)).toBeVisible()
+  await expect(card.getByLabel('Reason for change')).toHaveCount(0)
+})
+
+test('a courier result stays in view after its order leaves the filtered list', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const orders = [1, 2, 3, 4, 5, 6].map(id => ({ id, items: [], status: 'packed', payment_status: 'paid', payment_method: 'online',
+    history: [], total: 12, created_at: '2026-01-01', delivery_id: `D${id}`, delivery_status: 'accepted' }))
+  const cash = [7, 8].map(id => ({ id, items: [], status: 'delivered', payment_status: 'paid', payment_method: 'cash_on_delivery', settlement_status: 'pending',
+    history: [], total: 12, created_at: '2026-01-01' }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, [...orders, ...cash]))
+  await page.route('**/api/admin/orders/settlements', route => {
+    for (const order of cash) order.settlement_status = 'received'
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  let release: (() => void) | undefined
+  await page.route('**/api/delivery/refresh', async route => {
+    const id = route.request().postDataJSON().order_id
+    if (id === 4) await new Promise<void>(resolve => { release = resolve })
+    const delivery_status = id === 6 ? 'completed' : 'waiting_pack'
+    if (id === 6) Object.assign(orders[5], { status: 'delivered', delivery_status })
+    if (id === 5) Object.assign(orders[4], { delivery_status })
+    return route.fulfill({ json: { ok: true, data: { changed: true, delivery_status } } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/orders')
+  await page.getByRole('button', { name: 'Record several' }).click()
+  await page.getByRole('button', { name: 'Select all on this page' }).click()
+  await page.getByLabel('Received date').fill('2026-01-02')
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark received' }).click()
+  await expect(page.getByText('Settlement recorded.')).toBeVisible()
+  const check = (id: number) => page.getByRole('button', { name: `Check, order ${id}` })
+  const rows = page.getByRole('button', { name: /^#\d/ })
+  // Orders 4 and 5 are delivered after Armada reported the driver at the shop, so neither result may outlive them.
+  await check(4).click()
+  await expect.poll(() => !!release).toBe(true)
+  await check(5).click()
+  await expect(page.getByText('Order 5: Armada now shows "Driver at shop".')).toBeVisible()
+  for (const order of orders.slice(3, 5)) Object.assign(order, { status: 'delivered', delivery_status: 'completed' })
+  await check(1).click()
+  await expect(rows).toHaveCount(4)
+  const read = page.waitForResponse('**/api/admin/orders?*')
+  release!()
+  await read
+  await check(6).press('Enter')
+  await expect(rows).toHaveCount(3)
+  const result = page.getByRole('status').filter({ hasText: 'Order 6: Armada now shows "Delivered".' })
+  await expect(result).toBeFocused()
+  await expect(result).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText(/Driver at shop/)).toHaveCount(0)
+  await expect(page.getByText('Settlement recorded.')).toBeVisible()
+})
+
+test('a courier result outlives an order list that was requested before it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const orders = [1, 2].map(id => ({ id, items: [], status: 'packed', payment_status: 'paid', payment_method: 'online',
+    history: [], total: 12, created_at: '2026-01-01', delivery_id: `D${id}`, delivery_status: 'accepted' }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, orders))
+  await page.route('**/api/delivery/refresh', route => {
+    Object.assign(orders[1], { status: 'delivered', delivery_status: 'completed' })
+    return route.fulfill({ json: { ok: true, data: { changed: true, delivery_status: 'completed' } } })
+  })
+  await page.goto('/admin/orders')
+  const rows = page.getByRole('button', { name: /^#\d/ })
+  await expect(rows).toHaveCount(2)
+  // Hold the next list, then deliver it right after Armada's answer, before the page can ask for a newer one.
+  await page.evaluate(() => {
+    const real = window.fetch
+    const w = window as unknown as { held?: boolean }
+    let release = () => {}
+    window.fetch = async (input, init) => {
+      const url = String(input)
+      if (url.includes('/admin/orders?') && !w.held) {
+        w.held = true
+        const answered = new Promise<void>(resolve => { release = resolve })
+        const response = await real(input)
+        const body = await response.json()
+        body.data = body.data.filter((o: { id: number }) => o.id !== 2)
+        response.text = async () => JSON.stringify(body)
+        await answered
+        return response
+      }
+      const response = await real(input, init)
+      if (url.includes('/delivery/refresh')) {
+        const body = await response.text()
+        response.text = async () => {
+          void (async () => { for (let i = 0; i < 40; i++) await null; release() })()
+          return body
+        }
+      }
+      return response
+    }
+  })
+  await page.getByRole('button', { name: 'Refresh orders' }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { held?: boolean }).held)).toBe(true)
+  const newer = page.waitForResponse('**/api/admin/orders?*')
+  await page.getByRole('button', { name: 'Check, order 2' }).press('Enter')
+  await newer
+  await expect(rows).toHaveCount(1)
+  await expect(page.getByRole('status').filter({ hasText: 'Order 2: Armada now shows "Delivered".' })).toBeFocused()
+})
+
+test('a courier result follows its own page of orders', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const orders = [1, 2].map(id => ({ id, items: [], status: 'packed', payment_status: 'paid', payment_method: 'online',
+    history: [], total: 12, created_at: '2026-01-01', delivery_id: `D${id}`, delivery_status: 'accepted' }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, orders, 1))
+  let release: (() => void) | undefined
+  await page.route('**/api/delivery/refresh', async route => {
+    const id = route.request().postDataJSON().order_id
+    if (id === 1) await new Promise<void>(resolve => { release = resolve })
+    else Object.assign(orders[1], { status: 'delivered', delivery_status: 'completed' })
+    return route.fulfill({ json: { ok: true, data: { changed: id === 2, delivery_status: id === 2 ? 'completed' : 'accepted' } } })
+  })
+  await page.goto('/admin/orders')
+  const card = page.getByRole('button', { name: /^#\d/ })
+  const check = page.getByRole('button', { name: /^Check, order/ })
+  await expect(card).toContainText('#1')
+  await check.click()
+  await expect.poll(() => !!release).toBe(true)
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(card).toContainText('#2')
+  const read = page.waitForResponse('**/api/admin/orders?*')
+  release!()
+  await read
+  await expect(page.getByText(/no change in delivery status/)).toHaveCount(0)
+
+  // Order 2 was the only one on the last page, so the list steps back to page 1.
+  await check.press('Enter')
+  await expect(card).toContainText('#1')
+  await expect(page.getByRole('status').filter({ hasText: 'Order 2: Armada now shows "Delivered".' })).toBeFocused()
+})
+
+test('a slow cash correction leaves keyboard focus on the order staff moved to', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const orders = [1, 2].map(id => ({ id, items: [], status: 'delivered', payment_status: 'paid', payment_method: 'cash_on_delivery', settlement_status: 'pending',
+    history: [], total: 12, created_at: '2026-01-01' }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, orders))
+  let release: (() => void) | undefined
+  await page.route('**/api/admin/orders/1/cash-payment', async route => {
+    await new Promise<void>(resolve => { release = resolve })
+    Object.assign(orders[0], { payment_status: 'pending' })
+    await route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.goto('/admin/orders')
+  const [first, second] = [1, 2].map(id => page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `#${id}` }) }))
+  await first.getByRole('button', { name: '#1' }).click()
+  await page.getByRole('button', { name: 'Cash not collected' }).click()
+  await page.getByLabel('Reason for change').fill('Not collected')
+  await page.getByRole('button', { name: 'Set to Pending' }).click()
+  await expect.poll(() => !!release).toBe(true)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await second.getByRole('button', { name: '#2' }).focus()
+  release!()
+  await expect(first.getByRole('status')).toHaveText('Payment status for order 1 is now Pending.')
+  await expect(first.getByRole('button', { name: 'Cash collected, order 1' })).toBeVisible()
+  await expect(second.getByRole('button', { name: '#2' })).toBeFocused()
+})
+
+test('two courier checks at once stay separate and never contradict a newer order', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  const orders = [1, 2].map(id => ({ id, items: [], status: 'packed', payment_status: 'paid', history: [], total: 12, created_at: '2026-01-01', delivery_id: `D${id}`, delivery_status: 'accepted' }))
+  await page.route('**/api/admin/orders?*', route => answerOrders(route, orders))
+  let unavailable = false
+  const held = new Map<number, () => void>()
+  await page.route('**/api/delivery/refresh', async route => {
+    await new Promise<void>(resolve => held.set(route.request().postDataJSON().order_id, resolve))
+    await route.fulfill(unavailable ? { status: 502, json: { ok: false, error: 'ARMADA_UNCONFIRMED' } }
+      : { json: { ok: true, data: { changed: false, delivery_status: 'accepted' } } })
+  })
+  await page.goto('/admin/orders')
+  // Delivered orders stay in this list.
+  await page.getByRole('button', { name: 'All orders' }).click()
+  const [first, second] = [1, 2].map(id => page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `#${id}` }) }))
+  const check = { name: /^Check, order/ }
+  await first.getByRole('button', check).click()
+  await second.getByRole('button', check).click()
+  await expect.poll(() => held.size).toBe(2)
+  await expect(first.getByRole('button', check)).toHaveAttribute('aria-disabled', 'true')
+  held.get(2)!()
+  await expect(second.getByRole('status')).toHaveText('Order 2: Armada shows no change in delivery status.')
+  await expect(first.getByRole('button', check)).toHaveAttribute('aria-disabled', 'true')
+  held.get(1)!()
+  await expect(first.getByRole('status')).toHaveText('Order 1: Armada shows no change in delivery status.')
+  await expect(first.getByRole('button', check)).toHaveAttribute('aria-disabled', 'false')
+  await expect(second.getByRole('status')).toHaveText('Order 2: Armada shows no change in delivery status.')
+
+  unavailable = true
+  held.clear()
+  await second.getByRole('button', check).click()
+  await expect.poll(() => held.size).toBe(1)
+  held.get(2)!()
+  await expect(second.getByRole('alert')).toHaveText(/Nothing changed on this order/)
+
+  // The list shows both orders delivered before the answer to an earlier check arrives.
+  unavailable = false
+  await first.getByRole('button', check).click()
+  await expect.poll(() => held.has(1)).toBe(true)
+  for (const order of orders) Object.assign(order, { status: 'delivered', delivery_status: 'completed' })
+  await page.getByRole('button', { name: 'Refresh orders' }).click()
+  await expect(first.getByRole('button', check)).toHaveCount(0)
+  await expect(second.getByRole('alert')).toHaveCount(0)
+  for (const row of [first, second]) await expect(row).toContainText('Fulfilment: Delivered')
+  const read = page.waitForResponse('**/api/admin/orders?*')
+  held.get(1)!()
+  await read
+  await expect(first.getByRole('button', { name: '#1' })).toBeVisible()
+  await expect(page.getByText(/no change in delivery status/)).toHaveCount(0)
+})
+
+test('a manual order without a saved address can only be paid online', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
+  await page.route('**/api/admin/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: { products: [{ id: 3, name_en: 'Oud', name_ar: 'عود', price: 10 }], variants: [],
+    users: [2, 3].map(id => ({ id, email: `customer${id}@example.test`, name_en: 'Customer', name_ar: 'عميل', is_wholesale: 0 })) } } }))
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: manualAddresses } }))
+  let fail = true
+  await page.route('**/api/admin/orders/draft/addresses/3', route => fail ? route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+    : route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goto('/admin/orders')
+  await page.getByRole('button', { name: 'Manual order' }).click()
+  const customer = page.getByRole('combobox', { name: 'Select a customer' })
+  const [online, cash] = ['Online', 'Cash on delivery'].map(name => page.getByRole('radio', { name }))
+  await customer.selectOption('2')
+  await expect(page.getByRole('radio', { name: /Home Default/ })).toBeChecked()
+  await cash.check()
+  await customer.selectOption('3')
+  await page.getByRole('button', { name: 'Retry' }).focus()
+  fail = false
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(/no saved addresses/)).toBeVisible()
+  await expect(online).toBeChecked()
+  await expect(online).toBeFocused()
+  await expect(cash).toBeDisabled()
+
+  // The customer deletes the address before staff save the order.
+  await customer.selectOption('2')
+  await expect(page.getByRole('radio', { name: /Home Default/ })).toBeChecked()
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.route('**/api/admin/orders/draft', route => route.fulfill({ status: 400, json: { ok: false, error: 'INVALID_ADDRESS' } }))
+  await page.getByRole('combobox', { name: 'Product 1' }).selectOption('3')
+  await page.setViewportSize({ width: 390, height: 420 })
+  await page.getByRole('button', { name: 'Create Order' }).press('Enter')
+  await expect(page.getByText(/no saved addresses/)).toBeAttached()
+  await expect(online).toBeFocused()
+  await expect(online).toBeInViewport({ ratio: 1 })
+})
+
 test('staff see the courier refusal and retry cancellation on the same order', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
   const order = { id: 1, items: [], status: 'packed', payment_status: 'paid', history: [], total: 12, created_at: '2026-01-01', delivery_id: 'D1', delivery_status: 'accepted' }
   let attempts = 0
   await page.route('**/api/admin/orders**', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { ok: true, data: [order], total: 1 } })
+    if (route.request().method() === 'GET') return answerOrders(route, [order])
     expect(route.request().postDataJSON()).toEqual({ status: 'cancelled' })
     if (++attempts === 1) return route.fulfill({ status: 502, json: { ok: false, error: 'Driver already collecting' } })
     Object.assign(order, { status: 'cancelled', delivery_status: 'canceled' })
     return route.fulfill({ json: { ok: true, data: order } })
   })
   await page.goto('/admin/orders')
-  const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
-  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm' })
+  await page.getByRole('button', { name: /^#1/ }).click()
+  const sheet = page.getByRole('dialog'), form = sheet.locator('form')
+  const cancel = sheet.locator('[data-step=cancel]')
+  const confirm = form.getByRole('button', { name: 'Cancel order' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ forcedColors: 'active' })
   await page.addStyleTag({ content: 'html {font-size:200% !important}' })
   await cancel.click()
   await expect(confirm).toBeVisible()
-  const lines = await page.getByRole('dialog').getByRole('button').evaluateAll(buttons => buttons.map(button => {
+  const lines = await form.getByRole('button').evaluateAll(buttons => buttons.map(button => {
     const range = document.createRange()
     range.selectNodeContents(button)
     return range.getClientRects().length
   }))
   expect(lines).toEqual([1, 1])
   await confirm.click()
-  await expect(page.getByRole('alert')).toHaveText('Driver already collecting')
+  await expect(sheet.getByRole('alert')).toHaveText('Driver already collecting')
   await cancel.click()
   await confirm.click()
   await expect(page.getByText('Payment received. Review this order for a refund.')).toBeVisible()
@@ -1217,7 +2032,7 @@ test('courier recovery distinguishes an existing delivery from confirmed absence
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner' })))
   const order = { id: 1, items: [], status: 'confirmed', payment_status: 'paid', history: [], total: 12, created_at: '2026-01-01',
     delivery_id: 'reserving', delivery_status: 'booking_unknown', booking_reference: 'ALB-1-2' }
-  await page.route('**/api/admin/orders**', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.route('**/api/admin/orders**', route => answerOrders(route, [order]))
   const releases: unknown[] = []
   await page.route('**/api/delivery/confirm-absent', route => {
     releases.push(route.request().postDataJSON())
@@ -1230,13 +2045,17 @@ test('courier recovery distinguishes an existing delivery from confirmed absence
     return route.fulfill({ json: { ok: true, data: null } })
   })
   await page.goto('/admin/orders')
+  const open = () => page.getByRole('button', { name: 'Check booking, order 1' }).click()
+  await open()
+  const sheet = page.getByRole('dialog')
   const code = page.getByLabel('Armada delivery code')
-  const check = page.getByRole('button', { name: 'Check booking' })
+  const check = sheet.getByRole('button', { name: 'Check booking' })
   await code.fill('D1')
   await check.click()
-  await expect(page.getByText('Driver coming to shop')).toBeVisible()
+  await expect(sheet.getByText('Driver coming to shop')).toBeVisible()
   Object.assign(order, { status: 'confirmed', delivery_id: 'reserving', delivery_status: 'booking_unknown', booking_reference: 'ALB-1-3' })
   await page.reload()
+  await open()
   await code.fill('MISSING')
   await check.click()
   await expect(page.getByRole('alert')).toContainText('Could not confirm')
@@ -1249,7 +2068,7 @@ test('courier recovery distinguishes an existing delivery from confirmed absence
   expect(releases).toEqual([])
   await release.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
-  await expect(page.getByRole('combobox', { name: 'Pickup' })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Packed, book courier' })).toBeVisible()
   expect(releases).toEqual([{ order_id: 1, reference: 'ALB-1-3', note: 'Support case 123' }])
 })
 
@@ -1264,30 +2083,40 @@ test('staff settle only the visible cash selection with one transfer date', asyn
     }
     const history = [{ id: 1, field: 'settlement', new_value: 'pending', actor: 'system', note: 'migration', created_at: '2026-01-02 10:00:00' }]
     if (changes.length) history.unshift({ id: 2, field: 'settlement', new_value: 'received', actor: 'staff', note: '2026-01-03', created_at: '2026-01-04 10:00:00' })
-    const data = [21, 22].map(id => ({ id, items: [], status: 'delivered', history, total: 12, created_at: '2026-01-01 22:00:00',
-      payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: changes.length ? 'received' : 'pending' }))
-    return route.fulfill({ json: { ok: true, data, total: data.length } })
+    const orders = [21, 22, 23].map(id => ({ id, items: [], status: 'delivered', history, total: 12, created_at: '2026-01-01 22:00:00',
+      payment_method: 'cash_on_delivery', payment_status: 'paid', settlement_status: changes.length && id < 23 ? 'received' : 'pending' }))
+    return answerOrders(route, orders, 2)
   })
   await page.goto('/admin/orders')
-  const events = page.getByRole('article').getByRole('listitem')
-  await expect(events.getByText('Status at migration')).toHaveCount(2)
+  const sheet = page.getByRole('dialog'), events = sheet.getByRole('listitem')
+  const close = () => page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: /^#21/ }).click()
+  await expect(events.getByText('Status at migration')).toHaveCount(1)
   await expect(events.getByText(/Received date/)).toHaveCount(0)
-  await page.getByRole('checkbox', { name: /21/ }).check()
-  const filtered = page.waitForResponse('**/api/admin/orders?*payment_method=cash_on_delivery*')
-  await page.getByRole('combobox', { name: 'Payment method' }).selectOption('cash_on_delivery')
-  await filtered
-  await expect(page.getByRole('checkbox', { name: /21/ })).not.toBeChecked()
-  for (const id of [21, 22]) await page.getByRole('checkbox', { name: new RegExp(String(id)) }).check()
+  await close()
+  await page.getByRole('button', { name: 'Record several' }).click()
+  await sheet.getByRole('checkbox', { name: /21/ }).check()
+  await sheet.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(sheet.getByRole('checkbox', { name: /23/ })).not.toBeChecked()
+  await sheet.getByRole('button', { name: 'Previous', exact: true }).click()
+  await expect(sheet.getByRole('checkbox', { name: /21/ })).not.toBeChecked()
+  for (const id of [21, 22]) await sheet.getByRole('checkbox', { name: new RegExp(String(id)) }).check()
   await expect(page.getByLabel('Received date')).toHaveAttribute('min', '2026-01-02')
   // WebKit sets a minimum width on the date field that can cause horizontal scrolling.
   await page.setViewportSize({ width: 320, height: 550 })
   const style = await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('dialog, dialog > div')].filter(el => el.scrollWidth > el.clientWidth + 1).length)).toBe(0)
   await style.evaluate(el => el.parentNode?.removeChild(el))
   await page.getByLabel('Received date').fill('2026-01-03')
-  await page.getByRole('button', { name: 'Mark received' }).click()
-  await expect(page.getByRole('checkbox')).toHaveCount(0)
-  await expect(events.getByText('Received date: 2026-01-03')).toHaveCount(2)
+  await sheet.getByRole('button', { name: 'Mark received' }).click()
+  await expect(page.getByText('Settlement recorded.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^#/ })).toHaveCount(1)
+  await page.getByRole('button', { name: 'All orders' }).click()
+  for (const id of [21, 22]) {
+    await page.getByRole('button', { name: new RegExp(`^#${id}`) }).click()
+    await expect(events.getByText('Received date: 2026-01-03')).toHaveCount(1)
+    await close()
+  }
   expect(changes).toEqual([{ order_ids: [21, 22], received_on: '2026-01-03' }])
 })
 
@@ -1300,22 +2129,22 @@ test('staff select a pickup branch before dispatch and can reach older orders', 
     await route.fulfill({ json: { ok: true, data: {} } })
   })
   await page.route('**/api/admin/orders**', async route => {
-    const params = new URL(route.request().url()).searchParams
-    const p = Number(params.get('page') || 1)
-    const data = [{ id: p, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01',
-      ...(p === 1 ? { payment_status: 'paid', upi_status: 'paid' } : { payment_status: 'pending', payment_method: 'cash_on_delivery' }) }]
-    await route.fulfill({ json: { ok: true, data, total: 2, page: p, limit: 1 } })
+    await answerOrders(route, [1, 2].map(id => ({ id, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01',
+      ...(id === 1 ? { payment_status: 'paid', upi_status: 'paid' } : { payment_status: 'pending', payment_method: 'cash_on_delivery' }) })), 1)
   })
   await page.goto('/admin/orders')
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('article').getByText('Cash on delivery')).toBeVisible()
+  await expect(page.getByText('Cash pending')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mark Paid' })).toHaveCount(0)
-  await page.getByRole('combobox', { name: 'Pickup' }).selectOption('fahad')
+  await page.getByRole('button', { name: 'Book courier, order 2' }).click()
+  const sheet = page.getByRole('dialog'), fahad = sheet.getByRole('radio', { name: 'Fahad Al Ahmad' })
+  await expect(sheet.getByText(/The driver collects .*12\.000.* in cash/)).toBeVisible()
+  await fahad.check()
   expect(bookings).toEqual([])
-  await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Book courier' }).click()
   await expect(page.getByText('Dispatch rejected')).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Pickup' })).toHaveValue('fahad')
-  await page.getByRole('button', { name: 'Packed, book courier', exact: true }).click()
+  await expect(fahad).toBeChecked()
+  await sheet.getByRole('button', { name: 'Book courier' }).click()
   await expect.poll(() => bookings).toEqual([{ order_id: 2, branch_key: 'fahad' }, { order_id: 2, branch_key: 'fahad' }])
 })
 
@@ -1384,6 +2213,47 @@ test('enlarged English cart keeps its sale rows still as fonts load and its summ
   const panel = await page.getByRole('complementary', { name: 'Order summary' }).evaluate(right)
   expect(await page.getByRole('heading', { name: 'Order summary' }).evaluate(right)).toBeLessThanOrEqual(panel)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
+for (const lang of ['en', 'ar']) test(`floating controls stay behind the enlarged cart summary in ${lang}`, async ({ page }) => {
+  const oud = { id: 1, name_en: 'Test Oud', name_ar: 'عود', price: 7.5, list_price: 10, images: '[]' }
+  await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [oud, oud] } } }))
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000', announcement: { enabled: false } } } }))
+  await page.addInitScript(([lang, cart]) => {
+    localStorage.setItem('locale', lang)
+    localStorage.setItem('cart', cart)
+    localStorage.setItem('cookie-consent:v1', 'rejected')
+  }, [lang, JSON.stringify([oud, { ...oud, id: 2 }].map(product => ({ product, quantity: 2 })))])
+  const top = page.locator('button.store-float')
+  for (const [width, text] of [[412, '190%'], [320, '300%']] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/cart')
+    await page.evaluate(text => { document.documentElement.style.fontSize = text }, text)
+    await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('a.store-float')).toBeVisible()
+    const summary = page.getByRole('complementary')
+    await expect(summary.locator('.order-action')).toHaveCSS('position', 'static')
+    for (const part of [summary.locator('.order-breakdown bdi').nth(1), summary.locator('.order-action bdi'), summary.locator('.g1-buy')]) {
+      // Bring each part level with the floating controls, where they would cover it.
+      const covered = () => part.evaluate(async el => {
+        const float = document.querySelector('a.store-float')!.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        scrollBy({ top: box.top + box.height / 2 - float.top - float.height / 2, behavior: 'instant' })
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const { left, right, top, height } = el.getBoundingClientRect()
+        const hits = Array.from({ length: Math.floor(right - left) }, (_, x) => document.elementFromPoint(left + x, top + height / 2))
+        return hits.some(hit => hit?.closest('.store-float'))
+      })
+      expect(await covered(), `${width} ${await part.textContent()}`).toBe(false)
+    }
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    await expect(top).toBeVisible()
+    const box = await top.boundingBox()
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44)
+    await top.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  }
 })
 
 test('enlarged Arabic checkout keeps item prices within the viewport', async ({ page }) => {
@@ -1564,18 +2434,443 @@ test('a cancelled order cannot clear the cart on a stale success return', async 
   await expect(page.getByRole('button', { name: /Pay 12.345/ })).toBeVisible()
 })
 
-test('orders remain accessible after loading page two and cancelling the address form', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' })))
+test('Personal Info opens on a phone while the saved addresses are still loading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/addresses', () => { /* Never answers. */ })
+  await page.goto('/profile')
+  await page.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Name (English)')).toHaveValue('Test')
+})
+
+test('orders that arrive late on a phone leave an open form where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/orders?*', async route => {
+    await ready
+    await route.fulfill({ json: { ok: true, data: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, status: 'confirmed', total: 10, items: [] })), total: 10 } })
+  })
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goto('/profile')
+  const name = page.getByLabel('Name (Arabic)')
+  await page.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Edit' }).click()
+  await expect(name).toBeFocused()
+  const before = await name.boundingBox()
+  release()
+  await expect(page.getByRole('heading', { name: 'Order #10', exact: true })).toBeAttached()
+  expect(await name.boundingBox()).toEqual(before)
+  // The page order matches the screen, so the keyboard reaches the form first.
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Personal Info', 'Addresses', 'My Orders'])
+})
+
+test('late orders leave the footer where it is on a tablet', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Safari does not keep content still when the page above it grows')
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/orders?*', async route => {
+    await ready
+    const data = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, total: 10, items: [], status: 'confirmed', shipping_fee: 0 }))
+    await route.fulfill({ json: { ok: true, data, total: 10 } })
+  })
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goto('/profile')
+  const headings = page.getByRole('main').getByRole('heading', { level: 2 }), footer = page.getByRole('contentinfo')
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'], { timeout: 15_000 })
+  await headings.last().evaluate(node => node.scrollIntoView({ block: 'start' }))
+  await expect(footer).not.toBeInViewport()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(footer).toBeInViewport()
+  const top = () => footer.evaluate(node => Math.round(node.getBoundingClientRect().y))
+  const before = await top()
+  release()
+  await expect(page.getByRole('heading', { name: 'Order #10', exact: true })).toBeVisible()
+  await expect.poll(async () => Math.abs(await top() - before)).toBeLessThanOrEqual(1)
+})
+
+// Each size gets its own tab. A second load in one tab restores the saved scroll position, sometimes after the test has scrolled.
+for (const [width, height] of [[390, 844], [820, 1180]]) test(`orders that move below the addresses leave a visible footer where it is at ${width}px`, async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', () => {})
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  const main = page.getByRole('main'), headings = main.getByRole('heading', { level: 2 }), footer = page.getByRole('contentinfo')
+  const top = () => footer.evaluate(node => Math.round(node.getBoundingClientRect().y))
+  await page.setViewportSize({ width, height })
+  await page.goto('/profile')
+  await expect(main.getByText('No addresses saved')).toBeAttached()
+  await page.evaluate(() => scrollBy(0, document.querySelector('footer')!.getBoundingClientRect().y - innerHeight * .6))
+  await expect(footer).toBeInViewport()
+  const before = await top()
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'], { timeout: 15_000 })
+  // Safari can move the page a moment later.
+  await page.waitForTimeout(1500)
+  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(1)
+  // Once the footer is off screen, the loading orders fill a screen again.
+  await page.evaluate(() => scrollTo(0, 0))
+  await expect.poll(async () => Math.round((await main.getByRole('region', { name: 'My Orders' }).boundingBox())!.height)).toBeGreaterThanOrEqual(height)
+})
+
+test('My Orders stays on the page while late orders and addresses load on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let orders: Route | undefined, addresses: Route | undefined, failAddresses = false
+  const failed = { status: 400, json: { ok: false, error: 'Failed' } }
+  await page.route('**/api/orders?*', route => { orders = route })
+  await page.route('**/api/addresses', route => failAddresses ? route.fulfill(failed) : void (addresses = route))
+  const one = { json: { ok: true, data: [{ id: 1, total: 10, items: [], status: 'confirmed', shipping_fee: 0 }], total: 1 } }
+  const main = page.getByRole('main'), headings = main.getByRole('heading', { level: 2 })
+  const section = main.getByRole('region', { name: 'My Orders' }), loading = main.getByRole('status')
+  await page.goto('/profile')
+  await expect.poll(() => !!orders && !!addresses).toBe(true)
+  await page.waitForTimeout(6000)
+  await expect(section).toBeInViewport()
+  await expect(section).toHaveAttribute('aria-busy', 'true')
+  await expect(section.locator('.shop-orders > li').first()).toBeInViewport()
+  await expect(loading).toHaveText('Loading...')
+  await expect(main.getByText('No orders yet')).toHaveCount(0)
+  await orders!.fulfill(one)
+  await expect(main.getByRole('heading', { name: 'Order #1', exact: true })).toBeInViewport()
+  await expect(headings).toHaveText(['My Orders', 'Personal Info', 'Addresses'])
+  await addresses!.fulfill(failed)
+  await expect(main.getByRole('region', { name: 'Addresses' }).getByRole('button', { name: 'Retry' })).toBeVisible()
+  await expect(loading).toHaveText('')
+
+  // Turning to portrait while both load keeps the orders first, so late addresses cannot move them.
+  orders = addresses = undefined
+  await page.setViewportSize({ width: 915, height: 412 })
+  await page.reload()
+  await expect.poll(() => !!orders && !!addresses).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(500)
+  await expect(headings.first()).toHaveText('My Orders')
+  await orders!.fulfill(one)
+  await expect(main.getByRole('heading', { name: 'Order #1', exact: true })).toBeVisible()
+  await addresses!.fulfill({ json: { ok: true, data: [] } })
+  await expect(main.getByText('No addresses saved')).toBeVisible()
+  await expect(headings.first()).toHaveText('My Orders')
+
+  // The addresses fail and the orders never answer. Retry has to become reachable.
+  failAddresses = true
+  await page.reload()
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'], { timeout: 20_000 })
+  await expect(main.getByRole('button', { name: 'Retry' })).toBeVisible()
+  await expect(section).toBeVisible()
+  await expect(section).toHaveAttribute('aria-busy', 'true')
+})
+
+test('a long address list after Retry leaves the footer off the screen on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let answer: Route | undefined, fail = true
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/addresses', route => fail ? route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } }) : void (answer = route))
+  await page.goto('/profile')
+  const main = page.getByRole('main'), footer = page.getByRole('contentinfo'), addresses = main.getByRole('region', { name: 'Addresses' })
+  await addresses.getByRole('button', { name: 'Retry' }).scrollIntoViewIfNeeded()
+  fail = false
+  await addresses.getByRole('button', { name: 'Retry' }).click()
+  await expect.poll(() => !!answer).toBe(true)
+  await expect(footer).not.toBeInViewport()
+  await answer!.fulfill({ json: { ok: true, data: [1, 2, 3, 4, 5].map(id => ({ id, label: `Address ${id}`, street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 0 })) } })
+  await expect(addresses.getByText('Address 5', { exact: true })).toBeAttached()
+  await expect(footer).not.toBeInViewport()
+  // Opening a form gives the space back.
+  await addresses.getByRole('button', { name: 'Edit' }).first().click()
+  await expect(addresses).toHaveCSS('min-height', /^(0px|auto)$/)
+})
+
+test('Retry on My Profile keeps an open address form on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let fail = true
+  for (const path of ['**/api/orders?*', '**/api/addresses']) {
+    await page.route(path, route => fail ? route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } }) : undefined)
+  }
+  await page.goto('/profile')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Add Address' }).click()
+  const area = main.getByLabel('Area', { exact: true })
+  await area.fill('Salmiya')
+  fail = false
+  await main.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Retry' }).click()
+  await expect(main.getByRole('status')).toHaveText('Loading...')
+  await expect(area).toBeVisible()
+  await expect(area).toHaveValue('Salmiya')
+})
+
+test('Retry for the shop details on Contact keeps the keyboard focus', async ({ page }) => {
+  let fail = true
+  await page.route('**/api/settings', route => fail ? route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+    : route.fulfill({ json: { ok: true, data: { phone: '+96550000001' } } }))
+  await page.goto('/contact')
+  const main = page.getByRole('main'), retry = main.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  fail = false
+  await retry.press('Enter')
+  await expect(main.getByRole('link', { name: '+96550000001' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'Our Location' })).toBeFocused()
+
+  // Coming back to the tab reads the details again. That must not take the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  const again = page.waitForResponse('**/api/settings')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await again
+  await page.waitForTimeout(300)
+  await expect(main.getByRole('heading', { name: 'Our Location' })).not.toBeFocused()
+})
+
+test('turning a phone while the orders load keeps an open form and its focus', async ({ page }) => {
+  await page.setViewportSize({ width: 915, height: 412 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', () => {})
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goto('/profile')
+  const name = page.getByLabel('Name (English)'), headings = page.getByRole('main').getByRole('heading', { level: 2 })
+  await page.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Edit' }).click()
+  await name.fill('Draft')
+  await page.setViewportSize({ width: 412, height: 915 })
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'])
+  await expect(name).toBeVisible()
+  await expect(name).toBeFocused()
+  await page.setViewportSize({ width: 915, height: 412 })
+  await expect(name).toBeFocused()
+  await expect(name).toHaveValue('Draft')
+  // The keyboard order still matches the screen, where the panel now comes first.
+  const [panel, orders] = await Promise.all([headings.first().boundingBox(), headings.last().boundingBox()])
+  expect(panel!.x).toBeLessThan(orders!.x)
+})
+
+test('My Profile keeps the saved details hidden while the orders and addresses are both unanswered', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', () => {})
+  let answer = false
+  await page.route('**/api/addresses', route => answer ? route.fulfill({ json: { ok: true, data: [] } }) : undefined)
+  await page.goto('/profile')
+  const main = page.getByRole('main'), info = main.getByRole('region', { name: 'Personal Info' })
+  await expect(main.getByRole('region', { name: 'My Orders' })).toBeVisible({ timeout: 15000 })
+  await page.waitForTimeout(6000)
+  await expect(main.getByText('Test', { exact: true })).toHaveCount(0)
+  await expect(main.locator('.shop-panel').getByText('Edit', { exact: true })).toHaveCount(0)
+  answer = true
+  await page.reload()
+  await expect(info.getByText('Test', { exact: true })).toBeVisible({ timeout: 15000 })
+})
+
+for (const lang of ['en', 'ar'] as const) test(`saving on a phone closes the form, keeps the focus on screen and announces the result in ${lang}`, async ({ page }) => {
+  const text = lang === 'en'
+    ? { info: 'Personal Info', addresses: 'Addresses', edit: 'Edit', add: 'Add Address', save: 'Save', infoSaved: 'Personal info saved.', addressSaved: 'Address saved.', none: 'No addresses saved' }
+    : { info: 'المعلومات الشخصية', addresses: 'العناوين', edit: 'تعديل', add: 'إضافة عنوان', save: 'حفظ', infoSaved: 'حُفظت المعلومات الشخصية.', addressSaved: 'حُفظ العنوان.', none: 'لا توجد عناوين محفوظة' }
+  await page.setViewportSize({ width: 390, height: 667 })
+  await page.addInitScript(lang => {
+    localStorage.setItem('locale', JSON.stringify(lang))
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_ar: 'Test', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  }, lang)
+  const saved: Record<string, unknown>[] = []
+  let fail = true, hold = false, held: Route | undefined
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/auth/me', route => route.fulfill(fail ? { status: 400, json: { ok: false, error: 'Failed' } }
+    : { json: { ok: true, data: { id: 1, role: 'customer', name_ar: 'Saved', name_en: 'Saved' } } }))
+  await page.route(/\/api\/addresses/, route => {
+    if (route.request().method() === 'GET') {
+      if (hold) { held = route; return }
+      return route.fulfill({ json: { ok: true, data: saved } })
+    }
+    if (fail) return route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+    saved[0] = { id: 1, is_default: 1, ...route.request().postDataJSON() }
+    return route.fulfill({ json: { ok: true, data: saved[0] } })
+  })
+  await page.goto('/profile')
+  const main = page.getByRole('main'), status = main.getByRole('status')
+  const info = main.getByRole('region', { name: text.info }), addresses = main.getByRole('region', { name: text.addresses })
+  const height = (section: typeof info) => section.evaluate(node => (node as HTMLElement).offsetHeight)
+  const closed = async (section: typeof info, name: string, message: string) => {
+    await expect(section.locator('form')).toHaveCount(0)
+    await expect(section.getByRole('heading', { name, exact: true })).toBeFocused()
+    await expect(section.getByRole('heading', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(status).toHaveText(message)
+    // The section is only as tall as what it shows.
+    expect(await section.evaluate(node => node.getBoundingClientRect().bottom - node.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1)
+  }
+
+  await info.getByRole('button', { name: text.edit }).click()
+  const infoForm = await height(info)
+  await info.locator('#info-name_en').fill('Typed')
+  await info.getByRole('button', { name: text.save }).click()
+  await expect(info.getByRole('alert')).toBeVisible()
+  await expect(info.locator('#info-name_en')).toHaveValue('Typed')
+  await expect(status).toHaveText('')
+  fail = false
+  await info.getByRole('button', { name: text.save }).click()
+  await closed(info, text.info, text.infoSaved)
+  await expect(info.getByText('Saved', { exact: true })).toBeVisible()
+  expect(await height(info)).toBeLessThan(infoForm - 100)
+
+  await addresses.getByRole('button', { name: text.add }).click()
+  await expect(status).toHaveText('')
+  const addressForm = await height(addresses)
+  for (const name of ['label', 'area', 'city', 'block', 'street']) await addresses.locator(`#address-${name}`).fill(name === 'label' ? 'First' : '4')
+  fail = true
+  await addresses.getByRole('button', { name: text.save }).click()
+  await expect(addresses.getByRole('alert')).toBeVisible()
+  await expect(addresses.locator('#address-label')).toHaveValue('First')
+  fail = false
+  hold = true
+  await addresses.getByRole('button', { name: text.save }).click()
+  await closed(addresses, text.addresses, text.addressSaved)
+  await expect.poll(() => !!held).toBe(true)
+  await expect(addresses.getByText('First', { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(addresses.getByText(text.none)).toHaveCount(0)
+  expect(await height(addresses)).toBeLessThan(addressForm - 100)
+  hold = false
+  await held!.fulfill({ json: { ok: true, data: saved } })
+
+  await addresses.getByRole('button', { name: text.edit }).click()
+  await expect(addresses.locator('#address-label')).toBeInViewport({ ratio: 1 })
+  await addresses.locator('#address-label').fill('Edited')
+  await addresses.getByRole('button', { name: text.save }).click()
+  await closed(addresses, text.addresses, text.addressSaved)
+  await expect(addresses.getByText('Edited', { exact: true })).toBeInViewport({ ratio: 1 })
+})
+
+test('a sent message shows its confirmation on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 667 })
+  await page.route('**/api/contact', route => route.fulfill({ json: { ok: true } }))
+  await page.goto('/contact')
+  for (const [label, value] of [['Name', 'Test'], ['Phone', '50000001'], ['Email', 'test@example.test'], ['Subject', 'Test'], ['Message', 'Test']]) {
+    await page.getByRole('main').getByLabel(label, { exact: true }).fill(value)
+  }
+  await page.getByRole('button', { name: 'Send Message' }).click()
+  const confirmation = page.getByRole('main').getByRole('status')
+  await expect(confirmation).toBeFocused()
+  // Safari can scroll again after the form is gone.
+  await page.waitForTimeout(500)
+  await expect(confirmation).toBeInViewport({ ratio: 0.99 })
+})
+
+test('My Profile offers Retry and Add Address when the saved addresses fail to load', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let fail = true
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/addresses', route => route.fulfill(fail ? { status: 400, json: { ok: false, error: 'Fixture failure' } }
+    : { json: { ok: true, data: [{ id: 1, label: 'Test home', street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 1 }] } }))
+  await page.goto('/profile')
+  const addresses = page.getByRole('region', { name: 'Addresses' })
+  await expect(addresses.getByRole('alert')).toHaveText('Failed to load data')
+  await addresses.getByRole('button', { name: 'Add Address' }).press('Enter')
+  await addresses.getByRole('button', { name: 'Cancel' }).press('Enter')
+  await expect(addresses.getByRole('alert')).toHaveText('Failed to load data')
+  await expect(addresses.getByText('No addresses saved')).toHaveCount(0)
+  fail = false
+  await addresses.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(addresses.getByText('Test home')).toBeVisible()
+  await expect(addresses.getByRole('alert')).toHaveCount(0)
+  const heading = addresses.getByRole('heading', { name: 'Addresses' })
+  await expect(heading).toBeFocused()
+  await expect(heading).toHaveCSS('outline-style', 'solid')
+})
+
+test('a slow Retry does not hide an address saved after it', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  const saved = [{ id: 1, label: 'Home', street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 0 }]
+  let next: 'answer' | 'fail' | 'hold' = 'answer', late: Route | undefined
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route(/\/api\/addresses/, route => {
+    const request = route.request()
+    if (request.method() === 'POST') { saved.push({ ...request.postDataJSON(), id: 2, is_default: 0 }); next = 'answer' }
+    if (request.method() === 'PUT' || request.method() === 'PATCH') next = 'fail'
+    if (request.method() !== 'GET') return route.fulfill({ json: { ok: true, data: {} } })
+    if (next === 'hold') { late = route; return }
+    return route.fulfill(next === 'fail' ? { status: 400, json: { ok: false, error: 'Fixture failure' } } : { json: { ok: true, data: saved } })
+  })
+  await page.goto('/profile')
+  const addresses = page.getByRole('region', { name: 'Addresses' })
+  await addresses.getByRole('button', { name: 'Set as default' }).click()
+  await expect(addresses.getByRole('alert')).toBeVisible()
+  next = 'hold'
+  await addresses.getByRole('button', { name: 'Retry' }).click()
+  await expect.poll(() => !!late).toBe(true)
+  await addresses.getByRole('button', { name: 'Add Address' }).click()
+  for (const [label, value] of [['Address label', 'Work'], ['Area', 'Salmiya'], ['City', 'Hawalli'], ['Block', '4'], ['Street', '2']]) {
+    await addresses.getByLabel(label, { exact: true }).fill(value)
+  }
+  await addresses.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(addresses.getByText('Work', { exact: true })).toBeVisible()
+  // The newer read can have cancelled this one.
+  await late!.fulfill({ json: { ok: true, data: saved.slice(0, 1) } }).catch(() => {})
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(addresses.getByText('Work', { exact: true })).toBeVisible()
+})
+
+test('orders remain accessible after a failed page two loads on Retry and the address form is cancelled', async ({ page }) => {
+  let failed = false
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
   await page.route('**/api/orders?*', async route => {
     const next = new URL(route.request().url()).searchParams.get('page') === '2'
+    if (next && !failed) {
+      failed = true
+      await ready
+      return route.fulfill({ status: 400, json: { ok: false, error: 'Fixture failure' } })
+    }
     const data = Array.from({ length: next ? 1 : 10 }, (_, i) => ({ id: next ? 11 : i + 1, status: 'confirmed', total: 10, items: [] }))
     await route.fulfill({ json: { ok: true, data, total: 11 } })
   })
+  await page.setViewportSize({ width: 390, height: 480 })
   await page.goto('/profile')
-  await page.getByRole('button', { name: 'Load More' }).click()
-  await expect(page.getByText('Order #11', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Load More' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Loading...' })).toBeVisible()
+  // The shopper scrolls on while waiting.
+  await page.evaluate(() => scrollTo(0, 0))
+  release()
+  await expect(page.getByRole('alert')).toHaveText('Failed to load orders')
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeInViewport({ ratio: 0.99 })
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Order #11', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Order #11', exact: true })).toBeInViewport({ ratio: 0.99 })
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'Add Address' }).first().click()
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(page.getByPlaceholder('Street *')).toBeHidden()
+  await expect(page.getByLabel('Street', { exact: true })).toBeHidden()
   await expect(page.getByText('Order #11', { exact: true })).toBeVisible()
 })

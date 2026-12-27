@@ -50,11 +50,25 @@ export function AdminNotice() {
     if (!shown || !element) return
     // Text size and language change the height. The stylesheet uses it to scroll focused fields clear of the notice.
     const style = document.documentElement.style
+    style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
     const observer = new ResizeObserver(() => {
       style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
       // The browser scrolls only when focus moves, so also clear the field already in use.
       const field = document.activeElement
       if (!field?.matches(':focus-visible') || field.contains(element) || element.contains(field) || field.closest('dialog, [role=dialog]')) return
+      if (field instanceof HTMLElement && field.isContentEditable) {
+        // In a long text, only the line with the cursor matters. The editor's toolbar covers more than the notice.
+        const { focusNode, focusOffset } = getSelection()!
+        if (!focusNode || !field.contains(focusNode)) return
+        const range = document.createRange()
+        range.setStart(focusNode, focusOffset)
+        // A cursor in an empty line has no size.
+        const node = focusNode.childNodes[focusOffset] ?? focusNode.lastChild ?? focusNode
+        const line = range.getBoundingClientRect().height ? range : node instanceof Element ? node : node.parentElement!
+        const covered = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), { top, bottom } = line.getBoundingClientRect()
+        if (top < covered && bottom > 0) window.scrollBy({ top: top - covered, behavior: 'instant' })
+        return
+      }
       const notice = element.getBoundingClientRect(), { top, bottom } = field.getBoundingClientRect()
       if (top < notice.bottom && bottom > notice.top) window.scrollBy({ top: top - notice.bottom - 16, behavior: 'instant' })
     })

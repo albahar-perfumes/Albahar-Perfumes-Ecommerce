@@ -40,6 +40,8 @@ export function DeliveryEstimate() {
   const text = settings?.deliveryEstimate?.[locale]
   // A new promise starts at the first line, even during a keyboard scroll.
   const restoreFocus = useRef(false)
+  // The server sends an empty text while staff still have to finish it.
+  if (text === '') return null
   return <div key={text} className="order-estimate" role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={text ? 0 : undefined}
     ref={node => {
       if (!node) return

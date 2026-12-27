@@ -122,7 +122,7 @@ export function originalSections(content: HomeHero = houseHero): WrittenSection[
       { question: { ar: 'هل لديكم خدمة تصميم عطور خاصة؟', en: 'Do you offer custom perfume design?' },
         answer: { ar: 'نعم، نقدم خدمة تصميم عطور خاصة للأفراد والشركات. يرجى التواصل معنا عبر صفحة الخدمات للمزيد من التفاصيل.', en: 'Yes, we offer custom perfume design services for individuals and businesses. Please contact us via our Services page for more details.' } },
       { question: { ar: 'كيف أتواصل مع خدمة العملاء؟', en: 'How can I contact customer service?' },
-        answer: { ar: 'يمكنك التواصل معنا عبر صفحة اتصل بنا، أو عبر الواتساب، أو من خلال حساباتنا على وسائل التواصل الاجتماعي.', en: 'You can contact us through our Contact page, via WhatsApp, or through our social media channels.' } },
+        answer: { ar: 'يمكنك مراسلتنا عبر صفحة «تواصل معنا»، أو عبر الواتساب، أو من خلال حساباتنا على وسائل التواصل الاجتماعي.', en: 'You can contact us through our Contact page, via WhatsApp, or through our social media channels.' } },
     ],
   } }]
 }

@@ -1,10 +1,17 @@
 import { getDb } from '../db/index.js'
-import { record } from './orderState.js'
+import { matchesRevision, record } from './orderState.js'
+
+export function phoneDigits(value: unknown) {
+  return String(value ?? '').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).replace(/\D/g, '')
+}
 
 export function deliveryPhone(value: unknown) {
-  const digits = String(value ?? '').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15))
-    .replace(/\D/g, '').replace(/^00/, '')
+  const digits = phoneDigits(value).replace(/^00/, '')
   return digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
+}
+
+export function validPhone(phone: string | undefined) {
+  return /^\+[1-9]\d{7,14}$/.test(phone ?? '')
 }
 
 export const orderPhone = `COALESCE(o.booking_phone, CASE WHEN json_valid(o.shipping_address)
@@ -18,14 +25,17 @@ export function blockedPhones(phones: string[]) {
   return new Set(rows)
 }
 
-export function updateRefusals(id: number, staffId: number, action: 'refuse' | 'clear') {
+export function updateRefusals(id: number, staffId: number, action: 'refuse' | 'clear', revision?: string, shownPhone?: unknown) {
   const db = getDb()
   return db.transaction(() => {
+    if (revision !== undefined && !matchesRevision(id, revision)) return 'STALE_ORDER'
     const order = db.prepare(`SELECT o.status, ${orderPhone} AS phone FROM orders o JOIN users u ON u.id=o.user_id
       WHERE o.id=?`).get(id) as { status: string; phone: string | null } | undefined
     if (!order) return false
     const phone = deliveryPhone(order.phone)
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) return false
+    if (!validPhone(phone)) return false
+    // Customers can change their number, which leaves no event on the order.
+    if (shownPhone !== undefined && deliveryPhone(shownPhone) !== phone) return 'STALE_ORDER'
     if (action === 'clear') {
       if (!blockedPhones([phone]).has(phone)) return false
       db.prepare('UPDATE delivery_refusals SET cleared=1 WHERE phone=? AND cleared=0').run(phone)

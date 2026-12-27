@@ -60,7 +60,7 @@ it('answers a campaign link with 200 only while the page is published', async ()
   assert.deepEqual([gone.status, gone.cache, gone.snapshot], [404, 'no-store', { slug: 'ramadan-2027', page: null }])
   assert.ok(!gone.html.includes('oud'))
   // The page can be published again before the shopper returns, so the store's own tags must be removable too.
-  assert.ok(gone.html.includes('<title data-served>Store') && gone.html.includes('<meta data-served name="description"'))
+  assert.ok(gone.html.includes('<title data-served="missing" lang="ar">غير موجود') && gone.html.includes('<meta data-served name="description"'))
   assert.equal((await request('/pages/ramadan-2027/unpublish', { revision: page.revision })).status, 422)
   page = await publish(page)
   const edited = [...sections, ...sections]
@@ -113,7 +113,7 @@ it('puts the search title and description of each language in the first response
   const { revision } = await publish(await create('search-text'))
   const arabic = await open('/p/search-text'), english = await open('/p/search-text?lang=en')
   assert.match(arabic.html, /<html lang="ar" dir="rtl">/)
-  assert.match(arabic.html, /<title data-served>عروض رمضان<\/title>[^]*name="description" content="عود وبخور"/)
+  assert.match(arabic.html, /<title data-served lang="ar">عروض رمضان<\/title>[^]*name="description" content="عود وبخور"/)
   assert.match(english.html, /<html lang="en" dir="ltr">/)
   assert.ok(english.html.includes('>Ramadan &quot;oud&quot; &amp; &lt;more&gt;</title>'))
   // The shell's description is in one language, so a blank description must not bring it back.
@@ -123,15 +123,17 @@ it('puts the search title and description of each language in the first response
 
   const next = { title: { ar: 'العيد', en: 'Eid' }, description: { ar: 'هدايا', en: 'Gifts' } }
   await data(request('/pages/search-text/search', { revision, search: next }))
-  assert.match((await open('/p/search-text?lang=en')).html, /<title data-served>Eid<\/title>[^]*name="description" content="Gifts"/)
+  assert.match((await open('/p/search-text?lang=en')).html, /<title data-served lang="en">Eid<\/title>[^]*name="description" content="Gifts"/)
   assert.equal((await request('/pages/search-text/search', { revision, search })).status, 409)
 })
 
-it('leaves the homepage as it was until staff set its search text, and never unpublishes it', async () => {
+it('gives the homepage the store title until staff set its search text, and never unpublishes it', async () => {
   const render = (lang: 'ar' | 'en') => homepageWithPoster(shell, lang)
   const live = async () => (await app.fetch('/api/homepage')).text()
   const before = await live()
-  assert.ok(render('en').includes('<title>Store</title>') && !render('en').includes('"search"'))
+  // The app shows the same title as the first response.
+  const { title } = (JSON.parse(before) as { search: typeof search }).search
+  assert.ok(render('ar').includes(`<title data-served lang="ar">${title.ar}</title>`) && !render('ar').includes('<title>Store'))
   await publish(await create('elsewhere'))
   assert.equal(await live(), before)
   const { revision } = await data(request('/homepage'))
@@ -139,7 +141,7 @@ it('leaves the homepage as it was until staff set its search text, and never unp
   assert.equal((await request('/pages/home/unpublish', { revision })).status, 422)
   assert.equal((await request('/homepage/restore', { revision })).status, 409)
   await data(request('/homepage/search', { revision, search }))
-  assert.match(render('ar'), /<title data-served>عروض رمضان<\/title><meta data-served name="description" content="عود وبخور" \/>/)
+  assert.match(render('ar'), /<title data-served lang="ar">عروض رمضان<\/title>[^]*<meta data-served name="description" content="عود وبخور" \/>/)
   assert.ok(render('en').includes('&lt;more&gt;</title>') && !/<meta[^>]*description"/.test(render('en')))
   // Later visits read the search text here. The sections stay where an open tab with the earlier code looks for them.
   assert.deepEqual(JSON.parse(await live()), { ...JSON.parse(before), search })

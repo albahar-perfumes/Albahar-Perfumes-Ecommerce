@@ -1,5 +1,5 @@
 import type { ApiResponse } from '../types'
-import { logoutUnfinished } from '../logoutState'
+import { changeSession, logoutUnfinished } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
@@ -32,6 +32,18 @@ export function getTokenFromStorage(): string | null {
   }
 }
 
+/**
+ * Whether a login token names this user. The server rejects a token that cannot be read, so it counts as a match.
+ * Without a token the request uses the login cookie, which can belong to someone else.
+ */
+export function tokenMatches(token: string | null, userId: number) {
+  if (!token) return false
+  try {
+    const { id } = JSON.parse(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))
+    return id === undefined || id === userId
+  } catch { return true }
+}
+
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 function authHeaders(): Record<string, string> {
@@ -46,11 +58,23 @@ function credentials() {
 }
 
 function expireSession(status: number, authorization?: string) {
-  if (status === 401 && authorization && authorization === `Bearer ${getTokenFromStorage()}`) {
+  if (status !== 401 || !authorization) return
+  const current = () => authorization === `Bearer ${getTokenFromStorage()}`
+  const expire = () => {
+    if (!current()) return
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     window.dispatchEvent(new Event('session-expired'))
   }
+  // A password change in any tab ends the old token before the new one is saved. Wait for it, then check again.
+  // A login or password request that is never answered must not keep an ended session open.
+  void changeSession(async () => {
+    if (!current()) return
+    // In Firefox, another tab's new token can become visible here only after that tab releases the lock.
+    // This wait makes removing the new token unlikely, not impossible.
+    await new Promise(resolve => setTimeout(resolve, 250))
+    expire()
+  }, AbortSignal.timeout(10_000)).catch(expire)
 }
 
 const unanswered = () => window.dispatchEvent(new Event('request-unanswered'))
@@ -124,8 +148,8 @@ export async function fetchApi<T>(path: string, init?: RequestInit, signal?: Abo
   return body.data as T
 }
 
-export async function fetchPage<T>(path: string, signal?: AbortSignal) {
-  const body = await request<T[]>(path, undefined, signal)
+export async function fetchPage<T>(path: string, signal?: AbortSignal, headers?: HeadersInit) {
+  const body = await request<T[]>(path, { headers }, signal)
   if (!Array.isArray(body.data) || typeof body.total !== 'number') throw new Error('Invalid page response')
   return { data: body.data, total: body.total, page: body.page, limit: body.limit }
 }

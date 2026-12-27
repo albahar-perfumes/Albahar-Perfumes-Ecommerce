@@ -1,8 +1,9 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { categoryPath, defaultMenu, matchMenuPage, storePages, type MenuLink, type MenuTree } from '../lib/menu.js'
+import { categoryPath, defaultMenu, matchMenuPage, policyPages, storePages, type MenuLink, type MenuTree } from '../lib/menu.js'
 import { requirePermission } from '../middleware/auth.js'
+import { livePolicies } from './policies.js'
 
 const label = z.string().trim().min(1).max(90).regex(/[^\s\p{Cf}]/u)
 const link = z.object({ ar: label, en: label, url: z.string().max(512) }).strict()
@@ -10,6 +11,10 @@ const group = z.object({ ar: label, en: label, items: z.array(link).max(100) }).
 const tree = z.object({ header: z.array(group).length(1), mega: z.array(group).max(20), footer: z.array(group).max(20) }).strict() satisfies z.ZodType<MenuTree>
 const change = z.object({ revision: z.number().int().nonnegative(), menu: tree }).strict()
 
+function publishedPolicies() {
+  const live = livePolicies()
+  return policyPages.filter(page => live.some(slug => page.url === `/${slug}`))
+}
 function destinations() {
   const db = getDb()
   const departments = db.prepare(`SELECT name_ar ar, name_en en, slug FROM categories
@@ -24,7 +29,7 @@ function destinations() {
     if (gift && !departments.some(c => c.slug === 'gifts')) links.push({ ar: 'الهدايا', en: 'Gifts', url: page.url })
     else publicPages.push(page)
   }
-  return { departments: links, pages: [...storePages, ...links, ...publicPages] }
+  return { departments: links, pages: [...storePages, ...publishedPolicies(), ...links, ...publicPages] }
 }
 
 // Check only the published links on storefront requests, without loading the entire catalogue.
@@ -33,8 +38,9 @@ function pageExists() {
   const category = db.prepare("SELECT 1 FROM categories WHERE slug = ? AND slug != 'services'")
   const product = db.prepare('SELECT 1 FROM products WHERE slug = ?')
   const post = db.prepare('SELECT 1 FROM blog_posts WHERE slug = ? AND published = 1')
+  const pages = [...storePages, ...publishedPolicies()]
   return ({ url }: MenuLink) => {
-    if (storePages.some(page => page.url === url)) return true
+    if (pages.some(page => page.url === url)) return true
     if (categoryPath.test(url)) {
       const params = new URLSearchParams(url.split('?')[1])
       return url === `/products?${params}` && !!category.get(params.get('category_slug'))

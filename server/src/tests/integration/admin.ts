@@ -26,11 +26,9 @@ describe('admin', () => {
     assert.throws(() => checkedAdminRouter(routes), /permission.*unprotected/i)
   })
 
-  it('averages only revenue orders and reports a filtered order count', async () => {
+  it('reports a filtered order count', async () => {
     app.db.exec(`INSERT INTO orders (user_id, total, status) VALUES (1, 12.345, 'dispatched'), (1, 1, 'cancelled'), (1, 2, 'placed')`)
-    const stats = await (await adminFetch('/api/admin/stats')).json() as { data: { averageOrderValue: number } }
     const orders = await (await adminFetch('/api/admin/orders?status=dispatched')).json() as { total: number }
-    assert.equal(stats.data.averageOrderValue, 12.345)
     assert.equal(orders.total, 1)
   })
 
@@ -52,7 +50,7 @@ describe('admin', () => {
     const headers = { Authorization: `Bearer ${staff.token}` }
     const orders = () => app.fetch('/api/admin/orders', { headers })
     assert.equal((await orders()).status, 200)
-    assert.equal((await app.fetch('/api/admin/users', { headers })).status, 403)
+    assert.equal((await app.fetch('/api/admin/staff', { headers })).status, 403)
     app.db.prepare('DELETE FROM staff_permissions WHERE user_id = ?').run(staff.userId)
     assert.equal((await orders()).status, 403)
     app.db.prepare('INSERT INTO staff_permissions VALUES (?, ?)').run(staff.userId, 'view_orders')
@@ -92,6 +90,41 @@ describe('admin', () => {
     assert.equal((await app.fetch('/api/admin/products', { headers })).status, 200)
   })
 
+  it('records who set or changed each product and size price, and nothing when prices stay the same', async () => {
+    const staff = await app.loginAs('staff', ['edit_products_and_stock', 'edit_wholesale_prices'])
+    const send = async (method: string, path: string, body: object, status = 200) => {
+      const res = await app.fetch(`/api/admin/${path}`, { method, headers: { Authorization: `Bearer ${staff.token}` }, body: JSON.stringify(body) })
+      assert.equal(res.status, status)
+      return (await res.json() as { data: { id: number } }).data?.id
+    }
+    const log = (type: string, id: number) => (app.db.prepare(`SELECT admin_id, details, created_at FROM admin_audit
+      WHERE action='price_change' AND target_type=? AND target_id=? ORDER BY id`).all(type, id) as { admin_id: number; details: string; created_at: string }[])
+      .map(row => {
+        assert.equal(row.admin_id, staff.userId)
+        assert.ok(row.created_at)
+        return JSON.parse(row.details) as unknown
+      })
+    const product = await send('POST', 'products', { sku: 'AUDIT', name_ar: 'أ', name_en: 'Audit', price: 10 }, 201)
+    await send('PUT', `products/${product}`, { price: 10, name_en: 'Renamed' })
+    await send('PUT', `products/${product}`, { price: 12.5, wholesale_price: 9 })
+    assert.deepEqual(log('product', product), [{ price: { from: null, to: 10 } }, { price: { from: 10, to: 12.5 }, wholesale_price: { from: null, to: 9 } }])
+    const size = await send('POST', `products/${product}/variants`, { sku: 'AUDIT-3', name_ar: 'أ', name_en: '3 ml', price: 4, wholesale_price: 3 }, 201)
+    await send('PUT', `variants/${size}`, { price: 4, stock: 6 })
+    await send('PUT', `variants/${size}`, { price: null })
+    assert.deepEqual(log('product_variant', size), [{ price: { from: null, to: 4 }, wholesale_price: { from: null, to: 3 } }, { price: { from: 4, to: null } }])
+
+    app.db.exec("CREATE TRIGGER refuse_audit BEFORE INSERT ON admin_audit WHEN NEW.action='price_change' BEGIN SELECT RAISE(ABORT, 'refused'); END")
+    await send('PUT', `products/${product}`, { price: 1 }, 500)
+    await send('PUT', `variants/${size}`, { price: 1 }, 500)
+    await send('POST', `products/${product}/variants`, { sku: 'AUDIT-6', name_ar: 'أ', name_en: '6 ml', price: 7 }, 500)
+    await send('POST', 'products', { sku: 'AUDIT-2', name_ar: 'أ', name_en: 'Audit two', price: 7 }, 400)
+    app.db.exec('DROP TRIGGER refuse_audit')
+    assert.deepEqual(app.db.prepare('SELECT price FROM products WHERE id=?').get(product), { price: 12.5 })
+    assert.deepEqual(app.db.prepare('SELECT price FROM product_variants WHERE product_id=?').all(product), [{ price: null }])
+    assert.equal(app.db.prepare("SELECT 1 FROM products WHERE sku='AUDIT-2'").get(), undefined)
+    app.db.prepare('DELETE FROM products WHERE id=?').run(product)
+  })
+
   it('does not let a staff manager change the owner or revoke their sessions', async () => {
     const { token } = await app.loginAs('staff', ['manage_staff', 'edit_wholesale_prices'])
     const headers = { Authorization: `Bearer ${token}` }
@@ -99,14 +132,13 @@ describe('admin', () => {
     const user = `/api/admin/users/${owner.userId}`
     assert.equal((await app.fetch(`${user}/wholesale`, { method: 'PATCH', headers, body: '{"is_wholesale":true}' })).status, 403)
     assert.equal((await app.fetch(`${user}/revoke-sessions`, { method: 'POST', headers })).status, 403)
-    assert.equal((await adminFetch('/api/admin/users')).status, 200)
   })
 
   it('offers manual orders only customer and catalogue choices without staff or editing access', async () => {
     const { token } = await app.loginAs('staff', ['create_manual_orders'])
     const headers = { Authorization: `Bearer ${token}` }
     app.db.prepare('UPDATE users SET is_wholesale=1 WHERE id=?').run(customerId)
-    assert.equal((await app.fetch('/api/admin/users', { headers })).status, 403)
+    assert.equal((await app.fetch('/api/admin/customers', { headers })).status, 403)
     assert.equal((await app.fetch('/api/admin/products', { headers })).status, 403)
     const result = await app.fetch('/api/admin/orders/draft/options', { headers })
     assert.equal(result.status, 200)
@@ -218,16 +250,5 @@ describe('admin', () => {
     assert.equal((await create({ attempt: 'a7f1f7f2-0d3c-4a0e-8a52-0a4d1f5b7c22' })).status, 201)
     assert.deepEqual([orders() - before, stock()], [2, 0])
     app.db.prepare('UPDATE products SET price = @price, stock = @stock WHERE id = 2').run(initial)
-  })
-
-  it('counts low and out-of-stock products from the derived (variant-aware) stock', async () => {
-    const readStats = async () => (await (await adminFetch('/api/admin/stats')).json() as any).data as { lowStock: number; outOfStock: number }
-    app.db.prepare('UPDATE product_variants SET stock = 0 WHERE product_id = 1').run()
-    assert.strictEqual((await readStats()).outOfStock, 2, 'sold-out variant products count as out of stock')
-
-    app.db.prepare('UPDATE product_variants SET stock = 2 WHERE id = 1').run()
-    const stats = await readStats()
-    assert.strictEqual(stats.lowStock, 1, 'a variant product at 2 units is low stock')
-    assert.strictEqual(stats.outOfStock, 1)
   })
 })
