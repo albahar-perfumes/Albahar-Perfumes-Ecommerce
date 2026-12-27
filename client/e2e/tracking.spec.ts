@@ -45,6 +45,26 @@ test('staff visits leave shopper tracking and guest favourites untouched', async
   ])
 })
 
+test('unknown and retired admin addresses never start shopper tracking', async ({ page, baseURL }) => {
+  const { requests } = await storefront(page, baseURL, 'en')
+  await page.addInitScript(() => {
+    localStorage.setItem('cookie-consent:v1', 'accepted')
+    localStorage.setItem('user', JSON.stringify({ role: 'staff', id: 1, permissions: ['view_orders'] }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  for (const path of ['/admin/nothing', '/admin/orders/nothing']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+    expect(requests).toEqual([])
+    await expect(page.getByRole('main')).toHaveCount(1)
+    await expect(page.getByRole('navigation', { name: 'Admin pages' })).toBeVisible()
+  }
+  await page.goto('/admin/users')
+  await expect(page).toHaveURL(/\/admin\/customers$/)
+  await expect(page.getByRole('heading', { name: 'Customers' })).toBeVisible()
+  expect(requests).toEqual([])
+})
+
 for (const lang of ['ar', 'en']) {
   test(`optional trackers wait for consent and stop on withdrawal in ${lang}`, async ({ page, baseURL }) => {
     // Multiple full loads of the uncompiled dev build.

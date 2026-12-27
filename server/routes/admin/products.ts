@@ -1,11 +1,11 @@
-import { Router } from 'express'
+import { Router, type Request } from 'express'
 import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter } from '../../lib/search.js'
 import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
 import { auditDocuments, auditPrices, auditPricing, logAdminAction } from '../../lib/audit.js'
-import { EFFECTIVE_STOCK_SQL } from '../../lib/stock.js'
+import { EFFECTIVE_STOCK_SQL, LOW_SIZES_SQL } from '../../lib/stock.js'
 
 const router = Router()
 const editProducts = requirePermission('edit_products_and_stock')
@@ -24,8 +24,15 @@ const productDetails = z.object({
 
 type ProductRow = { images: string | null; details: string; details_version: number; [key: string]: unknown }
 
-function adminProduct(row: ProductRow) {
-  return { ...row, details: JSON.parse(row.details) }
+/** Staff who cannot edit wholesale prices do not see them either. */
+function visible<T extends object>(req: Request, row: T) {
+  if (req.user!.permissions.includes('edit_wholesale_prices')) return row
+  const { wholesale_price: _wholesale, ...rest } = row as T & { wholesale_price?: unknown }
+  return rest
+}
+
+function adminProduct(req: Request, row: ProductRow) {
+  return visible(req, { ...row, details: JSON.parse(row.details) })
 }
 
 function serializeDetails(value: unknown, images: unknown) {
@@ -56,6 +63,11 @@ function validateAmounts({ price, wholesale_price, stock }: Record<string, unkno
   return null
 }
 
+/** Orders can change the stock while staff edit it, so an editor also sends the quantity it showed them. */
+function stockChanged(body: { stock?: number; stock_was?: number }, current: unknown) {
+  return body.stock !== undefined && body.stock_was !== undefined && body.stock_was !== current
+}
+
 router.get('/products', readProducts, async (req, res) => {
   const db = getDb()
   const { q } = req.query
@@ -65,13 +77,21 @@ router.get('/products', readProducts, async (req, res) => {
     EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id) AS has_variants
     FROM products LEFT JOIN categories c ON c.id = products.category_id`
   const filter = q ? await productSearchFilter(String(q)) : { sql: '1', params: [] }
-  sql += ` WHERE ${filter.sql}`
+  const params: unknown[] = [...filter.params]
+  let where = `(${filter.sql})`
+  if (req.query.low === '1') where += ` AND ${LOW_SIZES_SQL}`
+  if (req.query.id) {
+    where += ' AND products.id = ?'
+    params.push(Number(req.query.id))
+  }
+  sql += ` WHERE ${where}`
   sql += ' ORDER BY products.id DESC LIMIT ? OFFSET ?'
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
-  const products = db.prepare<unknown[], ProductRow>(sql).all(...filter.params, limit, (page - 1) * limit)
-  const countRow = db.prepare(`SELECT COUNT(*) as total FROM products WHERE ${filter.sql}`).get(...filter.params) as { total: number }
-  res.json({ ok: true, data: products.map(adminProduct), total: countRow.total, page, limit })
+  const products = db.prepare<unknown[], ProductRow>(sql).all(...params, limit, (page - 1) * limit)
+  const sizes = db.prepare<unknown[], { id: number }>('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC')
+  const countRow = db.prepare(`SELECT COUNT(*) as total FROM products WHERE ${where}`).get(...params) as { total: number }
+  res.json({ ok: true, data: products.map(row => ({ ...adminProduct(req, row), sizes: sizes.all(row.id).map(size => visible(req, size)) })), total: countRow.total, page, limit })
 })
 
 router.post('/products', editProducts, checkPrices, (req, res) => {
@@ -108,7 +128,7 @@ router.post('/products', editProducts, checkPrices, (req, res) => {
       return product
     })()
     indexProduct(product)
-    res.status(201).json({ ok: true, data: adminProduct(product) })
+    res.status(201).json({ ok: true, data: adminProduct(req, product) })
   } catch (err: unknown) {
     console.error('Failed to create product:', err)
     res.status(400).json({ ok: false, error: 'Failed to create product. Check for duplicate SKU or invalid data.' })
@@ -148,6 +168,7 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
       res.status(409).json({ ok: false, error: 'Product has size variants — stock is managed per size' })
       return
     }
+    if (stockChanged(body, existing.stock)) return void res.status(409).json({ ok: false, error: 'STOCK_CHANGED' })
   }
 
   const fields = ['sku', 'name_ar', 'name_en', 'description_ar', 'description_en', 'price', 'wholesale_price', 'category_id', 'tags', 'concentration', 'volume', 'stock', 'images', 'slug', 'featured', 'origin', 'meta_title_ar', 'meta_title_en', 'meta_description_ar', 'meta_description_en', 'details']
@@ -180,7 +201,7 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
   })()
   if (!product) return void res.status(409).json({ ok: false, error: 'Product details changed' })
   indexProduct(product)
-  res.json({ ok: true, data: adminProduct(product) })
+  res.json({ ok: true, data: adminProduct(req, product) })
 })
 
 function deleteWithTargets(actor: number, id: number, variant: boolean) {
@@ -225,8 +246,8 @@ router.get('/products/:id/variants', readProducts, (req, res) => {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
   }
-  const variants = db.prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC').all(product.id)
-  res.json({ ok: true, data: variants })
+  const variants = db.prepare<unknown[], { id: number }>('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC').all(product.id)
+  res.json({ ok: true, data: variants.map(size => visible(req, size)) })
 })
 
 function validateVariantInput(body: Record<string, unknown>, { partial = false } = {}): string | null {
@@ -268,7 +289,7 @@ router.post('/products/:id/variants', editProducts, checkPrices, (req, res) => {
     })()
     logAdminAction((req.user!).id, 'variant_create', 'product_variant', variant.id)
     indexProduct(product)
-    res.status(201).json({ ok: true, data: variant })
+    res.status(201).json({ ok: true, data: visible(req, variant) })
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_UNIQUE') {
       res.status(409).json({ ok: false, error: 'Duplicate variant SKU' })
@@ -290,6 +311,7 @@ router.put('/variants/:id', editFields, checkPrices, (req, res) => {
     res.status(400).json({ ok: false, error: invalid })
     return
   }
+  if (stockChanged(req.body, existing.stock)) return void res.status(409).json({ ok: false, error: 'STOCK_CHANGED' })
   const fields = ['name_ar', 'name_en', 'price', 'stock', 'wholesale_price'].filter((f) => (req.body as Record<string, unknown>)[f] !== undefined)
   if (fields.length === 0) {
     res.status(400).json({ ok: false, error: 'No fields to update' })
@@ -311,7 +333,7 @@ router.put('/variants/:id', editFields, checkPrices, (req, res) => {
   logAdminAction((req.user!).id, 'variant_update', 'product_variant', existing.id as number)
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(existing.product_id)
   indexProduct(product as Record<string, unknown>)
-  res.json({ ok: true, data: variant })
+  res.json({ ok: true, data: visible(req, variant) })
 })
 
 router.delete('/variants/:id', editProducts, (req, res) => {

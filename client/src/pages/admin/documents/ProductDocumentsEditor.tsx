@@ -21,9 +21,14 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
   const returnToAdd = () => setChanges(n => n + 1)
   useEffect(() => {
     const active = document.activeElement
-    if (!changes || (active !== document.body && active !== add.current)) return
-    add.current?.focus({ preventScroll: true })
-    add.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    if (!changes || !add.current || !active) return
+    if (active !== document.body && active !== add.current) {
+      // Staff moved on while the document was saving. The new list pushed their field down, so keep it on screen.
+      if (add.current.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING) active.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      return
+    }
+    add.current.focus({ preventScroll: true })
+    add.current.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [changes])
   const heading = i18n.t('Product documents')
   if (!library) return <section>

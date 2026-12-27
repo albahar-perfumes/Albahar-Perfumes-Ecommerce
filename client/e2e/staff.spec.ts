@@ -17,7 +17,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     const url = new URL(route.request().url())
     if (url.origin !== baseURL) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
-    const data = url.pathname === '/api/admin/products' ? [{ id: 1, name_en: 'Oud', price: 10, wholesale_price: 8 }] : []
+    const data = url.pathname === '/api/admin/products' ? [{ id: 1, name_en: 'Oud', price: 10, wholesale_price: 8, stock: 7 }] : []
     return route.fulfill({ json: { ok: true, data, total: data.length } })
   })
 })
@@ -25,33 +25,75 @@ test.beforeEach(async ({ page, baseURL }) => {
 test('catalogue staff land on products and cannot open the staff screen', async ({ page }) => {
   await new StaffSession(page).signIn(['edit_products_and_stock'])
   await page.goto('/admin')
-  await expect(page.getByRole('heading', { name: 'Products' })).toBeVisible()
-  await expect(page.getByRole('complementary').getByRole('link')).toHaveText(['Products', 'Categories'])
+  await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Admin pages' }).getByRole('link')).toHaveText(['Stock', 'Categories'])
   await page.goto('/admin/staff')
   await expect(page.getByRole('alert')).toContainText('Ask the owner')
   await expect(page.getByRole('button', { name: 'Add staff member' })).toHaveCount(0)
 })
 
+async function expectAdminMenu(page: Page) {
+  const menu = page.getByRole('button', { name: 'Other pages' })
+  // Each way here opens the admin in a new document, which is slow to load without a build.
+  await expect(menu).toBeVisible({ timeout: 15000 })
+  await menu.click()
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible()
+}
+
+for (const permissions of [['manage_pages_and_content'], ['manage_pages_and_content', 'manage_staff']] satisfies Permission[][]) {
+  test.describe(`staff with ${permissions.join(' and ')}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await new StaffSession(page).signIn(permissions)
+    })
+
+    test('land on a page with the admin menu', async ({ page }) => {
+      await page.goto('/admin')
+      await expectAdminMenu(page)
+    })
+
+    // The full-screen editors have no menu, so their way back must not lead to another one.
+    for (const path of ['homepage', 'pages', 'menu']) {
+      test(`go back from /admin/${path} to a page with the admin menu`, async ({ page }) => {
+        const link = { ar: 'الكل', en: 'Shop all', url: '/products' }, group = { ar: 'المتجر', en: 'Collections', items: [link] }
+        await page.route('**/api/admin/menu', route => route.fulfill({ json: { ok: true, data: { revision: 1, menu: { header: [group], mega: [group], footer: [group] }, pages: [link] } } }))
+        await page.goto(`/admin/${path}`)
+        await page.getByRole('link', { name: 'Back to admin' }).click()
+        await expectAdminMenu(page)
+      })
+    }
+  })
+}
+
 test('catalogue staff cannot see wholesale prices when editing or adding products', async ({ page }) => {
   await new StaffSession(page).signIn(['edit_products_and_stock'])
   await page.goto('/admin/products')
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(page.getByLabel('Price', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Wholesale Price')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Add Product' }).click()
-  await expect(page.getByPlaceholder('Wholesale Price')).toHaveCount(0)
+  await page.getByRole('button', { name: /^Oud/ }).click()
+  await expect(page.getByLabel('Price', { exact: true })).toHaveValue('10.000')
+  await expect(page.getByLabel(/Wholesale/)).toHaveCount(0)
+  for (const path of ['1', 'new']) {
+    await page.goto(`/admin/products/${path}`)
+    await expect(page.getByLabel('Price', { exact: true }).first()).toBeVisible()
+    await expect(page.getByLabel(/Wholesale/)).toHaveCount(0)
+  }
 })
 
 test('a wholesale editor changes only the wholesale price', async ({ page }) => {
   await new StaffSession(page).signIn(['edit_wholesale_prices'])
   await page.goto('/admin/products')
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByLabel('Wholesale Price').fill('5')
+  await page.getByRole('button', { name: /^Oud/ }).click()
+  await page.getByLabel('Wholesale').fill('5')
   await expect(page.getByRole('spinbutton')).toHaveCount(1)
-  await expect(page.getByRole('button', { name: /Add Product|Delete|Show more/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Add Product|Edit name/ })).toHaveCount(0)
   const saved = page.waitForRequest('**/api/admin/products/1')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save change' }).click()
   expect((await saved).postDataJSON()).toEqual({ wholesale_price: 5 })
+  await page.goto('/admin/products/1')
+  await expect(page.getByLabel('Wholesale Price')).toBeVisible()
+  await expect(page.getByRole('spinbutton')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /Delete|Upload/ })).toHaveCount(0)
+  await page.goto('/admin/products/new')
+  await expect(page.getByRole('alert')).toContainText('Ask the owner')
 })
 
 test('order viewers cannot create orders', async ({ page }) => {
@@ -77,9 +119,8 @@ test('a migrated admin opens the screens in the current session', async ({ page 
   await expect(page.getByRole('button', { name: 'Add staff member' })).toBeVisible()
 })
 
-test('a manager can assign only their permissions and cannot change wholesale status', async ({ page }) => {
+test('a manager can assign only their permissions and cannot see customers', async ({ page }) => {
   await new StaffSession(page).signIn(['manage_staff', 'manage_reviews'])
-  await page.route('**/api/admin/users?*', route => route.fulfill({ json: { ok: true, data: [{ id: 3, email: 'buyer@example.test', role: 'customer' }], total: 1 } }))
   await page.goto('/admin/staff')
   await expect(page.getByRole('button', { name: 'Add staff member' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Change my password' })).toHaveCount(0)
@@ -93,9 +134,9 @@ test('a manager can assign only their permissions and cannot change wholesale st
   const sent = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/admin/staff'))
   await page.getByRole('button', { name: 'Save' }).click()
   expect((await sent).postDataJSON().permissions).toEqual(['manage_reviews'])
-  await page.getByRole('link', { name: 'Users', exact: true }).click()
-  await expect(page.getByText('buyer@example.test')).toBeVisible()
-  await expect(page.getByRole('columnheader', { name: 'Wholesale' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Customers' })).toHaveCount(0)
+  await page.goto('/admin/customers')
+  await expect(page.getByRole('alert')).toContainText('Ask the owner')
 })
 
 test('an owner edits access in Arabic and confirms disabling a staff login', async ({ page }) => {
@@ -228,4 +269,216 @@ test('documents staff keep their titles after a rejected file, then upload, publ
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(page.getByRole('heading', { name: 'No documents yet' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Product documents' })).toBeFocused()
+})
+
+test('the phone menu lists only the pages staff can open and gives focus back when it closes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await new StaffSession(page).signIn(['view_orders', 'manage_reviews'])
+  await page.goto('/admin/orders')
+  const open = page.getByRole('button', { name: 'Other pages' }), menu = page.getByRole('dialog', { name: 'Other pages' })
+  await expect(page.getByRole('navigation', { name: 'Main pages' }).getByRole('link')).toHaveText(['Today', 'Orders', 'Customers'])
+  await open.press('Enter')
+  await expect(menu.getByRole('heading', { name: 'Other pages' })).toBeFocused()
+  await expect(menu.getByRole('navigation').getByRole('link')).toHaveText(['Reviews', 'Order source report'])
+  // The install steps have their own dialog inside the menu.
+  await menu.getByRole('button', { name: 'Install app' }).click()
+  const steps = page.getByRole('dialog', { name: 'Install the admin app' })
+  await steps.getByRole('button', { name: 'Close' }).click()
+  await expect(steps).toBeHidden()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(open).toBeFocused()
+  await open.press('Enter')
+  await menu.getByRole('button', { name: 'Logout' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(open).toBeFocused()
+  await open.press('Enter')
+  await menu.getByRole('link', { name: 'Reviews' }).click()
+  await expect(page).toHaveURL(/\/admin\/reviews$/)
+  await expect(menu).toBeHidden()
+})
+
+test('Today adds up the sales and opens the orders whose cash Armada still holds', async ({ page }) => {
+  await new StaffSession(page).signIn(['view_orders'])
+  await page.route('**/api/admin/stats', route => route.fulfill({ json: { ok: true, data: {
+    online: { orders: 2, total: 30.5 }, cash: { orders: 1, total: 12.25 }, settlements: { orders: 3, total: 41 }, lowSizes: 6 } } }))
+  await page.goto('/admin')
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('42.750')
+  await expect(page.getByText('3 confirmed orders')).toBeVisible()
+  // This login cannot open the stock screen, so the count is not a link.
+  await expect(page.getByText('Sizes with fewer than 5 bottles left')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Sizes with fewer/ })).toHaveCount(0)
+  const listed = page.waitForRequest(request => new URL(request.url()).pathname === '/api/admin/orders')
+  await page.getByRole('link', { name: /Pending settlements/ }).click()
+  expect(new URL((await listed).url()).searchParams.get('view')).toBe('settlement')
+  await expect(page.getByRole('link', { name: 'Clear this filter' })).toBeVisible()
+})
+
+test('staff find a customer by phone, open an order and return to the same search', async ({ page }) => {
+  await new StaffSession(page).signIn(['view_orders'])
+  const customer = { id: 4, email: 'noura@example.test', name_en: 'Noura', name_ar: 'نورة', phone: '+96530000142', is_wholesale: 0, order_count: 1 }
+  await page.route('**/api/admin/customers?*', route => {
+    const found = route.request().headers()['x-customer-search'] === '0142' ? [customer] : []
+    expect(route.request().url()).not.toContain('0142')
+    return route.fulfill({ json: { ok: true, data: found, total: found.length } })
+  })
+  await page.route('**/api/admin/customers/4', route => route.fulfill({ json: { ok: true, data: { ...customer,
+    orders: [{ id: 21, created_at: '2026-01-01 22:00:00', status: 'delivered', payment_method: 'cash_on_delivery', payment_status: 'paid', total: 12 }] } } }))
+  await page.goto('/admin/customers')
+  await page.getByRole('searchbox', { name: 'Name, phone or email' }).fill('0142')
+  await expect(page.getByRole('link', { name: /Noura/ })).toBeVisible()
+  // The address stays on screen after logout, so it must not hold the search.
+  await expect(page).toHaveURL(/\/admin\/customers$/)
+  await page.getByRole('link', { name: /Noura/ }).click()
+  await expect(page.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:+96530000142')
+  // The browser history keeps the tab title after logout.
+  await expect(page).toHaveTitle(/^Customer /)
+  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/96530000142')
+  await expect(page.getByRole('switch', { name: 'Wholesale customer' })).toBeDisabled()
+  // 22:00 UTC is already the next day in Kuwait.
+  const order = page.getByRole('link', { name: /21.*2 Jan 2026/ })
+  await expect(order).toContainText('Paid in cash')
+  const listed = page.waitForRequest(request => new URL(request.url()).pathname === '/api/admin/orders')
+  await order.click()
+  expect(new URL((await listed).url()).searchParams.get('q')).toBe('21')
+  await page.goBack()
+  await page.getByLabel('Back', { exact: true }).click()
+  await expect(page.getByRole('searchbox')).toHaveValue('0142')
+  await expect(page.getByRole('link', { name: /Noura/ })).toBeVisible()
+})
+
+test('staff schedule a sale in Kuwait time, see the overlap and pause it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await new StaffSession(page).signIn(['manage_sales_and_discount_codes'])
+  const running = { id: 5, name: 'Rose week', type: 'percentage', value: 10, starts_at: '2026-01-01T00:00:00.000Z', ends_at: null, active: 1, status: 'running', overlaps: [] as string[] }
+  const writes: unknown[] = []
+  await page.route('**/api/admin/sales**', route => {
+    const request = route.request()
+    if (request.method() !== 'GET') {
+      writes.push([request.method(), new URL(request.url()).pathname, request.postDataJSON()])
+      return route.fulfill({ json: { ok: true, data: null } })
+    }
+    return route.fulfill({ json: { ok: true, data: {
+      products: [{ product_id: 1, variant_id: 10, category_id: 1, name_en: 'Oud', name_ar: 'عود', size_en: '50 ml', size_ar: '50 مل' },
+        { product_id: 1, variant_id: 11, category_id: 1, name_en: 'Oud', name_ar: 'عود', size_en: '100 ml', size_ar: '100 مل' }],
+      sales: [running], targets: [{ sale_id: 5, product_id: 1, variant_id: null, migrated_value: null }] } } })
+  })
+  await page.goto('/admin/sales')
+  await expect(page.getByRole('navigation', { name: 'Offers' }).getByRole('link', { name: 'Sales' })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'Add sale' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Large bottles')
+  await page.getByLabel('Type').selectOption('fixed')
+  await page.getByLabel('Value').fill('2.5')
+  for (const [group, day] of [['Starts in Kuwait', '2026-02-01'], ['Ends in Kuwait', '2026-02-02']]) {
+    await page.getByRole('group', { name: group }).getByLabel('Date').fill(day)
+    await page.getByRole('group', { name: group }).getByLabel('Time').fill('00:00')
+  }
+  await page.getByRole('checkbox', { name: 'Oud 100 ml' }).check()
+  // Leaving the unsaved sale asks first, whichever way staff leave.
+  const more = page.getByRole('button', { name: 'Other pages' }), dialog = page.getByRole('dialog')
+  const keep = async (question: string) => {
+    await expect(dialog).toContainText(question)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+  }
+  await page.getByRole('button', { name: 'Back' }).click()
+  await keep('You will lose your unsaved changes')
+  await more.click()
+  await dialog.getByRole('link', { name: 'Partners' }).click()
+  await keep('You will lose your unsaved changes')
+  await more.click()
+  await dialog.getByRole('button', { name: 'Logout' }).click()
+  await keep('Log out? You will lose your unsaved changes.')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Large bottles')
+  await expect(page.getByRole('status').filter({ hasText: 'Rose week' })).toBeVisible()
+  await page.getByRole('button', { name: 'Schedule sale' }).click()
+  await page.getByRole('button', { name: 'Pause Rose week' }).click()
+  await expect.poll(() => writes).toEqual([
+    ['POST', '/api/admin/sales', { name: 'Large bottles', type: 'fixed', value: 2.5, starts_at: '2026-01-31T21:00:00.000Z', ends_at: '2026-02-01T21:00:00.000Z', targets: [{ product_id: 1, variant_id: 11 }] }],
+    ['PATCH', '/api/admin/sales/5', { active: false }],
+  ])
+})
+
+test('a failed wholesale change shows the saved setting and can be retried', async ({ page }) => {
+  await new StaffSession(page).signIn(['view_orders', 'edit_wholesale_prices'])
+  await page.route('**/api/admin/customers/4', route => route.fulfill({ json: { ok: true, data: {
+    id: 4, email: 'noura@example.test', name_en: 'Noura', name_ar: 'نورة', phone: null, is_wholesale: 0, order_count: 0, orders: [] } } }))
+  const writes: unknown[] = []
+  await page.route('**/api/admin/users/4/wholesale', route => {
+    writes.push(route.request().postDataJSON())
+    return writes.length === 1 ? route.fulfill({ status: 500, json: { ok: false, error: 'Failed' } }) : route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.goto('/admin/customers/4')
+  const wholesale = page.getByRole('switch', { name: 'Wholesale customer' })
+  await wholesale.click()
+  await expect(page.getByRole('alert')).toHaveText('Could not save. Check your connection and try again.')
+  await expect(wholesale).not.toBeChecked()
+  await wholesale.click()
+  await expect(wholesale).toBeChecked()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(writes).toEqual([{ is_wholesale: true }, { is_wholesale: true }])
+})
+
+test('staff add a discount code after a duplicate, edit it and deactivate it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await new StaffSession(page).signIn(['manage_sales_and_discount_codes'])
+  const coupon = { id: 8, code: 'OUD5', type: 'fixed', value: 5, min_order: 0, usage_limit: null, used_count: 0, active: 1 }
+  const listed: unknown[] = [], writes: unknown[] = []
+  await page.route('**/api/admin/partners', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.route(/\/api\/admin\/coupons/, async route => {
+    const request = route.request()
+    if (request.method() === 'GET') return route.fulfill({ json: { ok: true, data: listed, total: listed.length } })
+    const { code, value, active } = request.postDataJSON()
+    writes.push([request.method(), new URL(request.url()).pathname, { code, value, active }])
+    if (writes.length === 1) {
+      // WebKit takes focus from a disabled button a moment later. A faster answer leaves it on Save, where staff keep their place.
+      await page.waitForFunction(() => !document.activeElement?.matches('button'))
+      return route.fulfill({ status: 409, json: { ok: false, error: 'DUPLICATE_CODE' } })
+    }
+    listed.splice(0, 1, { ...coupon, ...writes.length > 2 && { value: 6 } })
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.goto('/admin/coupons')
+  await page.getByRole('button', { name: 'Add discount code' }).click()
+  const code = page.getByLabel('Discount code', { exact: true }), save = page.getByRole('button', { name: 'Save discount code' })
+  await code.fill('OUD')
+  await page.getByLabel('Type').selectOption('fixed')
+  await page.getByLabel('Value').fill('5')
+  await save.click()
+  await expect(page.getByRole('alert')).toHaveText('This discount code already exists.')
+  await expect(code).toBeFocused()
+  await code.fill('OUD5')
+  await save.click()
+  await page.getByRole('button', { name: /^Edit/ }).click()
+  await expect(code).toHaveValue('OUD5')
+  await page.getByLabel('Value').fill('6')
+  await save.click()
+  await expect(page.getByText('6.000 KWD off')).toBeVisible()
+  await page.getByRole('button', { name: 'Deactivate OUD5' }).click()
+  await expect.poll(() => writes).toEqual([
+    ['POST', '/api/admin/coupons', { code: 'OUD', value: 5 }],
+    ['POST', '/api/admin/coupons', { code: 'OUD5', value: 5 }],
+    ['PATCH', '/api/admin/coupons/8', { code: 'OUD5', value: 6 }],
+    ['PATCH', '/api/admin/coupons/8', { active: 0 }],
+  ])
+})
+
+test('the customer search keeps every letter typed while earlier searches load, and the tab clears it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await new StaffSession(page).signIn(['view_orders'])
+  let searched: string | undefined
+  await page.route('**/api/admin/customers?*', route => {
+    searched = route.request().headers()['x-customer-search']
+    return route.fulfill({ json: { ok: true, data: [], total: 0 } })
+  })
+  await page.goto('/admin/customers')
+  const search = page.getByRole('searchbox')
+  // A pause just longer than the search delay sends a search between letters.
+  await search.pressSequentially('noura', { delay: 315 })
+  await expect.poll(() => searched).toBe('noura')
+  await expect(search).toHaveValue('noura')
+  await page.getByRole('navigation', { name: 'Main pages' }).getByRole('link', { name: 'Customers' }).click()
+  await expect(search).toHaveValue('')
+  await expect.poll(() => searched).toBeUndefined()
 })

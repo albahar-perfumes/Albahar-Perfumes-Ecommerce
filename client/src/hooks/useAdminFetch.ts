@@ -50,7 +50,7 @@ interface AdminPage<T> {
   limit?: number
 }
 
-export function useAdminPage<T>(fetchPage: (page: number, signal: AbortSignal) => Promise<AdminPage<T>>, errorMsg: string, filter = '') {
+export function useAdminPage<P extends AdminPage<unknown>>(fetchPage: (page: number, signal: AbortSignal) => Promise<P>, errorMsg: string, filter = '') {
   const [page, setPage] = useState(1)
   const result = useAdminFetch(async signal => {
     const response = await fetchPage(page, signal)
@@ -60,7 +60,7 @@ export function useAdminPage<T>(fetchPage: (page: number, signal: AbortSignal) =
   }, [page, filter], errorMsg)
   const current = result.data?.filter === filter && result.data.page === page ? result.data : null
   return {
-    ...result, data: current?.data ?? [], loading: result.loading || (!current && !result.error),
+    ...result, response: current, data: (current?.data ?? []) as P['data'], loading: result.loading || (!current && !result.error),
     pagination: { page, pages: current?.pages ?? 1, setPage },
   }
 }

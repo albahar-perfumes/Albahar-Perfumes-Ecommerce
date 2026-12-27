@@ -55,6 +55,8 @@ export interface Product {
   /** Derived (variant stock when variants exist) — admin list only. */
   effective_stock?: number
   has_variants?: boolean
+  /** Admin list only. */
+  sizes?: AdminVariant[]
   single_variant?: Pick<Variant, 'id' | 'name_ar' | 'name_en'>
   images: string | null
   details?: ProductDetails
@@ -178,15 +180,12 @@ export interface Coupon {
   created_at: string
 }
 
+type OrderSum = { orders: number; total: number }
 export interface AdminStats {
-  productCount: number
-  orderCount: number
-  userCount: number
-  revenue: number
-  averageOrderValue: number | null
-  pendingOrders: number
-  lowStock: number
-  outOfStock: number
+  online: OrderSum
+  cash: OrderSum
+  settlements: OrderSum
+  lowSizes: number
 }
 
 export type RefundMethod = 'cash' | 'bank_transfer' | 'original_card' | 'other'
@@ -227,17 +226,16 @@ export interface AdminOrder extends Order {
   delivery_fee?: number
 }
 
-export interface AdminUser {
+export interface AdminCustomer {
   id: number
   email: string
-  name_ar: string
-  name_en: string
+  name_ar: string | null
+  name_en: string | null
   phone: string | null
-  role: User['role']
   is_wholesale: number
-  created_at: string
   order_count: number
 }
+export type CustomerOrder = Pick<Order, 'id' | 'created_at' | 'status' | 'payment_method' | 'payment_status' | 'total'>
 
 export interface AdminReview extends Omit<Review, 'name'> {
   approved: 0 | 1

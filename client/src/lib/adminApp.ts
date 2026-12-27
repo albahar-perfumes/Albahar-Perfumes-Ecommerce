@@ -86,6 +86,11 @@ window.addEventListener('popstate', event => {
 // The old page stays open if staff stop the reload or the server sends a download.
 const RELOAD_WAIT = 15_000
 
+/** The editors object to this event while they hold unsaved changes. */
+export function hasUnsavedChanges() {
+  return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+}
+
 /**
  * Reloads the admin when staff choose Refresh. A modal dialog blocks the page until the new one arrives, so
  * staff cannot make an edit that the reload would discard. There is no way to cancel: browsers drop requests
@@ -94,9 +99,8 @@ const RELOAD_WAIT = 15_000
  */
 export function refreshAdmin() {
   if (document.getElementById('admin-refreshing')) return
-  // The editors object to this event while they hold unsaved changes. Ask before blocking the page.
-  const unsaved = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
-  if (unsaved && !confirm(i18n.t('Refresh the page? Unsaved changes will be lost.'))) return
+  // Ask before blocking the page.
+  if (hasUnsavedChanges() && !confirm(i18n.t('Refresh the page? Unsaved changes will be lost.'))) return
 
   const dialog = document.createElement('dialog')
   dialog.id = 'admin-refreshing'

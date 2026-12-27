@@ -8,3 +8,7 @@
 // `FROM products` without a table alias.
 export const EFFECTIVE_STOCK_SQL =
   'COALESCE((SELECT SUM(pv.stock) FROM product_variants pv WHERE pv.product_id = products.id), products.stock)'
+
+/** Counts the sizes of one `products` row with fewer than 5 bottles left. A product without sizes counts as one size. */
+export const LOW_SIZES_SQL = `CASE WHEN EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id)
+  THEN (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = products.id AND pv.stock < 5) ELSE products.stock < 5 END`

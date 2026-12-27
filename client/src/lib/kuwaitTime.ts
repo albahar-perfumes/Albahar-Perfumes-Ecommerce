@@ -7,7 +7,7 @@ export function utcTime(local: string) {
 }
 
 export function kuwaitTime(utc: string, locale: string) {
-  return new Date(utc).toLocaleString(locale === 'ar' ? 'ar-KW' : 'en-GB', {
-    timeZone: 'Asia/Kuwait', dateStyle: 'medium', timeStyle: 'short',
+  return new Date(utc).toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-latn' : 'en-GB', {
+    timeZone: 'Asia/Kuwait', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
   })
 }

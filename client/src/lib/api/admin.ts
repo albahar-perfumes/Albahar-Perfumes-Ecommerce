@@ -1,17 +1,13 @@
 import { fetchApi, fetchPage } from './core'
 import type { OrderStatus } from '../config'
 import type { RefundMethod, ReturnedItem } from '../types'
-import type { Address, Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
-
-export function getAdminProductVariants(productId: number, signal?: AbortSignal) {
-  return fetchApi<AdminVariant[]>(`/admin/products/${productId}/variants`, undefined, signal)
-}
+import type { Address, Product, AdminOrder, Order, Coupon, AdminCustomer, CustomerOrder, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
 export function createAdminVariant(productId: number, data: { name_ar: string; name_en: string; sku: string; price?: number; stock?: number; wholesale_price?: number }, signal?: AbortSignal) {
   return fetchApi<AdminVariant>(`/admin/products/${productId}/variants`, { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminVariant(id: number, data: Partial<Pick<AdminVariant, 'name_ar' | 'name_en' | 'price' | 'stock' | 'wholesale_price'>>, signal?: AbortSignal) {
+export function updateAdminVariant(id: number, data: Partial<Pick<AdminVariant, 'name_ar' | 'name_en' | 'price' | 'stock' | 'wholesale_price'>> & { stock_was?: number }, signal?: AbortSignal) {
   return fetchApi<AdminVariant>(`/admin/variants/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
@@ -32,21 +28,25 @@ export function getAdminProducts(q?: string, page?: number, limit?: number, sign
   return fetchApi<Product[]>(`/admin/products${qs}`, undefined, signal)
 }
 
-export async function getAdminProductsWithTotal(q?: string, page?: number, limit?: number, signal?: AbortSignal) {
-  const params = new URLSearchParams()
+/** The stock screen. A product counts as low when any of its sizes has fewer than 5 bottles left. */
+export function getAdminStock(page: number, signal: AbortSignal, q: string, low: boolean) {
+  const params = new URLSearchParams({ page: String(page), limit: '20' })
   if (q) params.set('q', q)
-  if (page) params.set('page', String(page))
-  if (limit) params.set('limit', String(limit))
-  const qs = params.toString() ? `?${params}` : ''
-  const { data, ...pagination } = await fetchPage<Product>(`/admin/products${qs}`, signal)
-  return { products: data, ...pagination }
+  if (low) params.set('low', '1')
+  return fetchPage<Product>(`/admin/products?${params}`, signal)
 }
 
-export function createAdminProduct(data: Partial<Product>, signal?: AbortSignal) {
+export async function getAdminProduct(id: number, signal?: AbortSignal) {
+  const { data: [product] } = await fetchPage<Product>(`/admin/products?id=${id}`, signal)
+  if (product?.id !== id) throw new Error('Product not found')
+  return product
+}
+
+export function createAdminProduct(data: Partial<Omit<Product, 'images'>> & { images?: string[] }, signal?: AbortSignal) {
   return fetchApi<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminProduct(id: number, data: Partial<Product>, signal?: AbortSignal) {
+export function updateAdminProduct(id: number, data: Partial<Product> & { stock_was?: number }, signal?: AbortSignal) {
   return fetchApi<Product>(`/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
@@ -59,6 +59,9 @@ export type OrderFilters = {
   payment_method: Order['payment_method'] | 'all'
   payment_status: Order['payment_status'] | 'all'
   settlement_status: NonNullable<AdminOrder['settlement_status']> | 'all'
+  /** Delivered or returned cash orders whose money Armada still holds. */
+  view?: 'settlement'
+  q?: string
 }
 
 export function getAdminOrders(page: number, signal: AbortSignal, filters: OrderFilters) {
@@ -95,8 +98,13 @@ export function deleteAdminCoupon(id: number, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/coupons/${id}`, { method: 'DELETE' }, signal)
 }
 
-export function getAdminUsers(page: number, signal: AbortSignal) {
-  return fetchPage<AdminUser>(`/admin/users?page=${page}`, signal)
+export function getAdminCustomers(page: number, signal: AbortSignal, q: string) {
+  // Access logs keep the address, and a search can be a name or a phone number.
+  return fetchPage<AdminCustomer>(`/admin/customers?page=${page}`, signal, q ? { 'X-Customer-Search': encodeURIComponent(q) } : undefined)
+}
+
+export function getAdminCustomer(id: number, signal?: AbortSignal) {
+  return fetchApi<AdminCustomer & { orders: CustomerOrder[] }>(`/admin/customers/${id}`, undefined, signal)
 }
 
 type ManualOption = Pick<Product, 'id' | 'name_ar' | 'name_en'> & {
@@ -105,7 +113,7 @@ type ManualOption = Pick<Product, 'id' | 'name_ar' | 'name_en'> & {
 
 export function getDraftOptions() {
   return fetchApi<{
-    users: Pick<AdminUser, 'id' | 'name_en' | 'name_ar' | 'email' | 'is_wholesale'>[]
+    users: Pick<AdminCustomer, 'id' | 'name_en' | 'name_ar' | 'email' | 'is_wholesale'>[]
     products: ManualOption[]
     variants: (ManualOption & { product_id: number })[]
   }>('/admin/orders/draft/options')

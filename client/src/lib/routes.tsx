@@ -36,7 +36,8 @@ import { ResetPasswordPage } from '../pages/ResetPasswordPage'
 
 const AdminLayout = lazy(() => import('../pages/admin/AdminLayout'))
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'))
-const AdminProducts = lazy(() => import('../pages/admin/AdminProducts'))
+const AdminStock = lazy(() => import('../pages/admin/AdminStock'))
+const AdminProduct = lazy(() => import('../pages/admin/AdminProduct'))
 const AdminOrders = lazy(() => import('../pages/admin/AdminOrders'))
 const OrderSourceReport = lazy(() => import('../pages/admin/OrderSourceReport'))
 const AdminCoupons = lazy(() => import('../pages/admin/AdminCoupons'))
@@ -44,7 +45,9 @@ const AdminSales = lazy(() => import('../pages/admin/AdminSales'))
 const AdminPartners = lazy(() => import('../pages/admin/AdminPartners'))
 const PartnerReport = lazy(() => import('../pages/admin/PartnerReport'))
 const AdminCategories = lazy(() => import('../pages/admin/AdminCategories'))
-const AdminUsers = lazy(() => import('../pages/admin/AdminUsers'))
+const AdminCustomers = lazy(() => import('../pages/admin/AdminCustomers'))
+const AdminNotFound = lazy(() => import('../pages/admin/AdminNotFound'))
+const AdminCustomer = lazy(() => import('../pages/admin/AdminCustomer'))
 const AdminStaff = lazy(() => import('../pages/admin/AdminStaff'))
 const AdminReviews = lazy(() => import('../pages/admin/AdminReviews'))
 const AdminInstagram = lazy(() => import('../pages/admin/AdminInstagram'))
@@ -116,7 +119,8 @@ export const router = createBrowserRouter(
         <Route path="/nda-request" element={<NdaPage />} />
         <Route id="admin" path="/admin" element={<Suspense fallback={null}><AdminLayout /></Suspense>}>
           <Route index element={<Suspense fallback={null}><AdminDashboard /></Suspense>} />
-          <Route path="products" element={<Suspense fallback={null}><AdminProducts /></Suspense>} />
+          <Route path="products" element={<Suspense fallback={null}><AdminStock /></Suspense>} />
+          <Route path="products/:id" element={<Suspense fallback={null}><AdminProduct /></Suspense>} />
           <Route path="orders" element={<Suspense fallback={null}><AdminOrders /></Suspense>} />
           <Route path="order-source-report" element={<Suspense fallback={null}><OrderSourceReport /></Suspense>} />
           <Route path="categories" element={<Suspense fallback={null}><AdminCategories /></Suspense>} />
@@ -124,7 +128,8 @@ export const router = createBrowserRouter(
           <Route path="sales" element={<Suspense fallback={null}><AdminSales /></Suspense>} />
           <Route path="partners" element={<Suspense fallback={null}><AdminPartners /></Suspense>} />
           <Route path="partner-report" element={<Suspense fallback={null}><PartnerReport /></Suspense>} />
-          <Route path="users" element={<Suspense fallback={null}><AdminUsers /></Suspense>} />
+          <Route path="customers" element={<Suspense fallback={null}><AdminCustomers /></Suspense>} />
+          <Route path="customers/:id" element={<Suspense fallback={null}><AdminCustomer /></Suspense>} />
           <Route path="staff" element={<Suspense fallback={null}><AdminStaff /></Suspense>} />
           <Route path="reviews" element={<Suspense fallback={null}><AdminReviews /></Suspense>} />
           <Route path="instagram" element={<Suspense fallback={null}><AdminInstagram /></Suspense>} />
@@ -135,6 +140,8 @@ export const router = createBrowserRouter(
           <Route path="menu" element={<Suspense fallback={null}><AdminMenu /></Suspense>} />
           <Route path="documents" element={<Suspense fallback={null}><AdminDocuments /></Suspense>} />
           <Route path="settings" element={<AdminSettings />} />
+          {/* Without this, an unknown admin address opens as a shop page and starts shopper tracking. */}
+          <Route id="admin-missing" path="*" element={<Suspense fallback={null}><AdminNotFound /></Suspense>} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
