@@ -191,8 +191,10 @@ test('the product page uses approved totals and keeps a pending review private a
   await page.route('**/products/rosewood', async route => {
     if (route.request().resourceType() !== 'document') return route.fallback()
     const response = await route.fetch()
-    const metadata = '<script type="application/ld+json" data-prerendered-product>{"@type":"Product","name":"Old"}</script>'
-    await route.fulfill({ response, body: (await response.text()).replace('</head>', `${metadata}</head>`) })
+    const metadata = `<script data-served type="application/ld+json">{"@type":"Product","name":"Old"}</script>
+      <link data-served rel="canonical" href="https://shop.test/old" /><link data-served rel="alternate" hreflang="en" href="https://shop.test/en" />`
+    const html = (await response.text()).replace('<title>', '<title data-served>').replace('<meta name="description"', '<meta data-served name="description"')
+    await route.fulfill({ response, body: html.replace('</head>', `${metadata}</head>`) })
   })
   await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, rating_average: 4.8, review_count: 32 } } }))
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: pending ? 'pending' : null } }))
@@ -202,6 +204,12 @@ test('the product page uses approved totals and keeps a pending review private a
   const products = () => page.locator('script[type="application/ld+json"]').evaluateAll(scripts =>
     scripts.map(s => JSON.parse(s.textContent || '{}')).filter(row => row['@type'] === 'Product'))
   await expect.poll(products).toEqual([expect.objectContaining({ aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.8, reviewCount: 32 } })])
+  const canonical = page.locator('link[rel=canonical]'), alternate = page.locator('link[rel=alternate]')
+  await expect(canonical).toHaveAttribute('href', /\/products\/rosewood$/)
+  await expect(page.locator('head title')).toHaveCount(1)
+  await expect(alternate).toHaveCount(3)
+  // This product has no description, so the server's must not stay.
+  await expect(page.locator('meta[name=description]')).toHaveCount(0)
   await page.getByRole('button', { name: '5 out of 5 stars', disabled: false }).click()
   await page.getByRole('button', { name: 'Submit Review' }).click()
   await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
@@ -211,6 +219,34 @@ test('the product page uses approved totals and keeps a pending review private a
   await expect(page.getByRole('link', { name: '32 reviews' })).toBeVisible()
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'All products' }).click()
   await expect.poll(products).toEqual([])
+  await expect(canonical).toHaveAttribute('href', /\/products$/)
+  await expect(alternate.first()).toHaveAttribute('href', /\/products\?lang=en$/)
+  await expect(alternate).toHaveCount(3)
+
+  // A product that fails to load must not leave the page without search tags.
+  await page.route(/\/api\/products\/amber/, route => route.fulfill({ status: 503, json: { ok: false } }))
+  await page.evaluate(() => { history.pushState(null, '', '/products/amber'); dispatchEvent(new PopStateEvent('popstate')) })
+  await expect(canonical).toHaveAttribute('href', /\/products\/amber$/)
+  await expect(page).toHaveTitle('Al Bahar Perfumes')
+  for (const tag of ['head title', 'meta[name=description]', 'link[rel=canonical]']) await expect(page.locator(tag)).toHaveCount(1)
+})
+
+test('a page never holds two sets of search tags while it starts in another language than the server sent', async ({ page }) => {
+  await page.route('**/products', async route => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replace('<title>', '<title data-served lang="ar">').replace('<meta name="description"', '<meta data-served name="description"') })
+  })
+  await page.addInitScript(() => {
+    const counts = Object.assign(window, { most: 0 })
+    new MutationObserver(() => {
+      for (const tag of ['head title', 'meta[name=description]', 'link[rel=canonical]']) counts.most = Math.max(counts.most, document.querySelectorAll(tag).length)
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('/products')
+  await expect(page).toHaveTitle('Products — AlBahar Perfumes')
+  await expect(page.getByRole('article').first()).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1)
 })
 
 test.describe('a shopper with a German browser in Los Angeles', () => {
@@ -483,6 +519,7 @@ test('two sizes have separate cart totals, controls and links back to their sele
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await page.getByRole('link', { name: /Rosewood.*30 ml/ }).click()
   await expect(page).toHaveURL(/rosewood\?variant=12$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Rosewood' })).toBeVisible()
   await button(/Increase quantity.*Rosewood.*30 ml/).click()
   await expect(button(/Add to Cart.*Rosewood.*30 ml/)).toBeDisabled()
   await expect(page.getByRole('link', { name: /Buy Now/ })).toBeVisible()

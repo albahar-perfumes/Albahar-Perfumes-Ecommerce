@@ -110,8 +110,6 @@
 .g1-empty-cart { max-width: 28rem; padding-block: 24px 48px; }
 .g1-empty-cart h2 { font: 600 1.75rem/1.45 var(--shop-heading); margin: 16px 0 8px; }
 .g1-empty-cart p { color: var(--shop-muted); margin-bottom: 24px; }
-/* Leave the first screen to the message about JavaScript. */
-@media (scripting: none) { #root:has(#served-product) { display: none; } }
 @media (hover: hover) {
   .g1-sizes button:hover, .g1-purchase-actions a:hover, .g1-zoom:hover svg { background: var(--shop-sand); }
   .g1-information summary:hover { text-decoration: underline; text-underline-offset: 4px; }

@@ -1,0 +1,129 @@
+import { Router } from 'express'
+import { getDb } from '../db/index.js'
+import { firstImage, productPage } from '../lib/productMetadata.js'
+import {
+  attribute, brand, breadcrumbs, categoryPath, copy, departments, fillShell, link, notFound, paragraphs, productList, readCategories, scriptJson, text, translate, type Lang,
+} from '../lib/shopHtml.js'
+import { homepageWithPoster } from './homepage.js'
+import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
+import { productOrder, publicProducts, sanitizeProduct } from './products.js'
+
+type Page = { lang: Lang; site: string; path: string }
+type Post = Record<'title_ar' | 'title_en' | 'slug' | 'created_at', string> & Record<
+  'excerpt_ar' | 'excerpt_en' | 'body_ar' | 'body_en' | 'image_url' | 'updated_at' |
+  'meta_title_ar' | 'meta_title_en' | 'meta_description_ar' | 'meta_description_en', string | null>
+
+// These pages show private or changing content, so only the app fills them. It also answers unknown staff addresses.
+const appPages = /^\/(?:cart|checkout|login|signup|profile|orders\/[^/]+\/tracking|payment\/return|(?:forgot|reset)-password|complaints|nda-request|admin(?:\/.*)?)$/i
+
+const fixedPages = {
+  '/services': ['Services', 'Professional perfume compliance and certification services in Kuwait'],
+  '/contact': ['Contact Us', 'Get in touch with {brand} in Kuwait'],
+  '/terms': ['Terms & Conditions', null],
+} as const
+
+function catalogue(shell: string, page: Page, query: URLSearchParams) {
+  const { lang, site } = page
+  const slug = query.get('category_slug')
+  const category = slug ? readCategories().find(c => c.slug === slug) : undefined
+  // The app shows an unknown category as an empty catalogue.
+  const unknown = !category && !!(slug || query.get('category'))
+  const saved = query.get('saved') === '1'
+  const search = query.get('q'), sku = query.get('sku'), min = query.get('min_price'), max = query.get('max_price'), show = Number(query.get('show'))
+  const filters: [string, string | number][] = []
+  if (category) filters.push(['category_id = ?', category.id])
+  if (sku) filters.push(['sku = ?', sku])
+  if (min) filters.push(['current_price >= ?', Number(min)])
+  if (max) filters.push(['current_price <= ?', Number(max)])
+  if (query.get('in_stock') === '1') filters.push([`(${EFFECTIVE_STOCK_SQL}) > ?`, 0])
+  // Only the app answers a search or a saved list. The search service has a request limit there.
+  const products = !saved && !search && !unknown
+    ? (getDb().prepare(`${publicProducts()} WHERE ${filters.map(([sql]) => sql).join(' AND ') || '1'}${productOrder(query.get('sort'))} LIMIT ?`)
+        .all(...filters.map(([, value]) => value), Number.isSafeInteger(show) && show > 12 ? Math.min(show, 100) : 12) as Record<string, unknown>[]).map(sanitizeProduct)
+    : []
+  const title = saved ? translate(lang, 'Saved products') : category?.[`name_${lang}`] ?? translate(lang, 'Products')
+  const crumb = saved || search ? { name: saved ? title : translate(lang, 'Search results'), to: `/products?${query}` } : undefined
+  // The first row of the catalogue as it opens from the menu.
+  const images = query.size ? [] : products.slice(0, 2).flatMap(({ images }) => firstImage(images) ?? [])
+  const html = fillShell(shell, {
+    ...page, path: slug ? categoryPath(slug) : page.path, title: `${title} — ${brand}`,
+    description: translate(lang, 'Shop premium perfumes, oud, incense, and musk oils in Kuwait'),
+    head: images.flatMap(image => [[400, '(width < 768px)'], [800, '(min-width: 768px)']].map(([width, media]) =>
+      `<link rel="preload" as="image" fetchpriority="high" media="${media}" href="${attribute(image)}?w=${width}" />`)).join('\n    '),
+    root: copy(`${breadcrumbs(lang, site, category, crumb)}<h1>${text(title)}</h1>${departments(lang)}
+      ${productList(products, lang, 'h2')}`),
+  })
+  return { html, status: unknown ? 404 : 200 }
+}
+
+function blog(shell: string, page: Page) {
+  const { lang } = page
+  const posts = getDb().prepare('SELECT * FROM blog_posts WHERE published = 1 ORDER BY created_at DESC LIMIT 20').all() as Post[]
+  return fillShell(shell, {
+    ...page, title: `${translate(lang, 'Blog')} — ${brand}`, description: translate(lang, 'Latest articles and news from Al Bahar Perfumes'),
+    root: copy(`<h1>${translate(lang, 'Our Blog')}</h1>${posts.map(post =>
+      `<h2>${link(`/blog/${post.slug}`, post[`title_${lang}`])}</h2>${paragraphs(post[`excerpt_${lang}`])}`).join('')}`),
+  })
+}
+
+function blogPost(shell: string, page: Page, slug: string) {
+  const { lang, path } = page
+  const post = getDb().prepare('SELECT * FROM blog_posts WHERE slug = ? AND published = 1').get(slug) as Post | undefined
+  if (!post) return null
+  const title = post[`title_${lang}`], excerpt = post[`excerpt_${lang}`]
+  const article = {
+    '@context': 'https://schema.org', '@type': 'Article', headline: title, description: excerpt?.slice(0, 300),
+    datePublished: post.created_at, dateModified: post.updated_at || post.created_at, publisher: { '@type': 'Organization', name: 'Al Bahar Perfumes' },
+  }
+  return fillShell(shell, {
+    ...page, image: post.image_url, title: `${post[`meta_title_${lang}`] || title} — ${brand}`,
+    description: (post[`meta_description_${lang}`] || excerpt)?.slice(0, 160),
+    head: `<script data-served="${attribute(path)}" lang="${lang}" type="application/ld+json">${scriptJson(article)}</script>`,
+    root: copy(`<p>${link('/blog', translate(lang, 'Back to Blog'))}</p><article><h1>${text(title)}</h1>${paragraphs(excerpt)}${paragraphs(post[`body_${lang}`])}</article>`),
+  })
+}
+
+/** Answers every address of the shop with its current content, or with a real 404. Mount it after the API and the files. */
+export function shopPages(shell: () => string, site: string) {
+  // A pattern without parameters, because Express answers a malformed one such as /products/% with an error.
+  return Router().get(/.*/, (req, res) => {
+    // Reads a repeated value as the app does.
+    const query = new URL(req.originalUrl, site).searchParams
+    const { path } = req
+    const lang = query.get('lang') === 'en' ? 'en' : 'ar'
+    const page = { lang, site, path } as const
+    const send = (html: string | null, status = 200) => {
+      // An unpublished document continues here with its own instruction.
+      if (!res.hasHeader('Cache-Control')) res.set('Cache-Control', 'no-cache')
+      if (html) res.status(status).send(html)
+      else res.status(404).send(notFound(shell(), lang, site))
+    }
+    if (path === '/') return void res.set('Cache-Control', 'no-store').send(homepageWithPoster(shell(), lang, site))
+    if (appPages.test(path)) {
+      return send(shell().replace('<title>', '<title data-served>').replace('<meta name="description"', '<meta data-served name="description"'))
+    }
+    if (path === '/products') {
+      const id = query.get('category')
+      const named = id && !query.get('category_slug') ? readCategories().find(category => category.id === Number(id)) : undefined
+      if (named) {
+        query.delete('category')
+        query.set('category_slug', named.slug)
+        return void res.redirect(`/products?${query}`)
+      }
+      const { html, status } = catalogue(shell(), page, query)
+      return send(html, status)
+    }
+    if (path === '/blog') return send(blog(shell(), page))
+    if (Object.hasOwn(fixedPages, path)) {
+      const [title, description] = fixedPages[path as keyof typeof fixedPages]
+      const heading = translate(lang, title)
+      return send(fillShell(shell(), { ...page, title: `${heading} — ${brand}`, root: copy(`<h1>${text(heading)}</h1>`),
+        description: description ? translate(lang, description, { brand }) : `${heading} — ${brand}` }))
+    }
+    const [, kind, encoded] = path.match(/^\/(products|blog)\/([^/]+)$/) ?? []
+    if (!kind) return send(null)
+    let slug: string
+    try { slug = decodeURIComponent(encoded) } catch { return send(null) }
+    send(kind === 'blog' ? blogPost(shell(), page, slug) : productPage(shell(), { ...page, slug, variants: query.getAll('variant') }))
+  })
+}

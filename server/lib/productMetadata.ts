@@ -1,11 +1,15 @@
 import { getDb } from '../db/index.js'
-import { catalog } from './pricing.js'
 import { getSettings } from './settings.js'
 import { publicProducts, readProduct, readVariants, sanitizeProduct } from '../routes/products.js'
+import {
+  attribute, brand, breadcrumbs, copy, fillShell, paragraphs, priceText, productList, productPath, readCategories, scriptJson, text, translate, type Lang,
+} from './shopHtml.js'
+
+type Variant = { id: number; name_ar: string; name_en: string; stock: number; price: number | null; list_price: number | null }
 
 // The client's loading state. It paints as soon as the styles arrive, and React replaces it with the product.
 // It fits the screen, so that nobody can scroll before the router takes control of the position.
-const loadingState = `<div class="storefront" style="height:100svh;overflow:hidden" aria-hidden="true">
+const loadingState = `<div class="storefront served-loading" style="height:100svh;overflow:hidden" aria-hidden="true">
     <div class="shop-masthead"><div class="shop-masthead-row"></div></div>
     <div class="g1-shop g1-product-loading"><div class="g1-detail">
       <div class="shop-trail"></div>
@@ -13,35 +17,58 @@ const loadingState = `<div class="storefront" style="height:100svh;overflow:hidd
     </div></div>
   </div>`
 
-/** Puts what a product page needs for its full height into the HTML. The client then refreshes it from the API.
- * Returns null for an unknown product. */
-export function embedProduct(html: string, slug: string) {
+export function firstImage(images: string | null) {
+  try {
+    const first: unknown = JSON.parse(images ?? '')?.[0]
+    return typeof first === 'string' && first ? `/imgs/${encodeURIComponent(first.replace(/\.[^.]+$/, '.webp'))}` : null
+  } catch { return null }
+}
+
+/** A product page with its words, prices and links, and the data that gives the client its full height at once.
+ * The client then refreshes it from the API. Returns null for an unknown product. */
+export function productPage(shell: string, { slug, lang, site, path, variants: requested = [] }: {
+  slug: string; lang: Lang; site: string; path: string; variants?: string[]
+}) {
   const product = readProduct(slug)
   if (!product) return null
   const db = getDb()
+  const variants = readVariants(product.id) as Variant[]
   // The same products as the client's own request, so that its answer moves nothing.
-  const related = db.prepare(`${publicProducts()} WHERE category_id = ? AND id != ? ORDER BY id DESC LIMIT 4`)
-    .all(product.category_id, product.id) as Record<string, unknown>[]
-  const json = JSON.stringify({
-    slug, product, variants: readVariants(product.id), related: related.map(sanitizeProduct),
-    categories: db.prepare('SELECT * FROM categories ORDER BY name_ar').all(), settings: getSettings(),
-  }).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
-  return html.replace('<div id="root"></div>', () => `<div id="root">${loadingState}<script id="served-product" type="application/json">${json}</script></div>`)
-}
+  const related = (db.prepare(`${publicProducts()} WHERE category_id = ? AND id != ? ORDER BY id DESC LIMIT 4`)
+    .all(product.category_id, product.id) as Record<string, unknown>[]).map(sanitizeProduct)
+  const categories = readCategories()
+  const json = scriptJson({ slug, product, variants, related, categories, settings: getSettings() })
 
-// A sale, approval or deletion can change the product after prerendering.
-export function refreshProductMetadata(html: string, slug: string) {
-  const row = getDb().prepare(`SELECT current_price, rating_average, review_count FROM ${catalog}
-    LEFT JOIN review_totals ON review_totals.product_id = products.id WHERE slug = ?`).get(slug) as
-    { current_price: number; rating_average: number | null; review_count: number | null } | undefined
-  return html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (script, json: string) => {
-    const product = JSON.parse(json)
-    if (product['@type'] !== 'Product') return script
-    if (!row) return ''
-    product.offers.price = row.current_price.toFixed(3)
-    product.aggregateRating = row.review_count
-      ? { '@type': 'AggregateRating', ratingValue: row.rating_average, reviewCount: row.review_count }
-      : undefined
-    return `<script type="application/ld+json" data-prerendered-product>${JSON.stringify(product).replaceAll('<', '\\u003c')}</script>`
+  // The same size as the client selects for this address.
+  const selected = (requested.length === 1 ? variants.find(v => String(v.id) === requested[0]) : undefined) ?? variants.find(v => v.stock > 0) ?? variants[0]
+  const offer = selected?.price != null ? selected : product
+  const soldOut = !product.in_stock || (selected?.stock ?? product.available_quantity ?? 1) <= 0
+  const name = product[`name_${lang}`], description = product[`description_${lang}`]
+  const image = firstImage(product.images)
+  const metadata = {
+    '@context': 'https://schema.org', '@type': 'Product', name, sku: product.sku, description: description?.slice(0, 300), image: image ? site + image : undefined,
+    aggregateRating: product.review_count ? { '@type': 'AggregateRating', ratingValue: product.rating_average, reviewCount: product.review_count } : undefined,
+    brand: { '@type': 'Brand', name: 'Al Bahar Perfumes' },
+    offers: offer.price === null ? undefined : { '@type': 'Offer', price: offer.price.toFixed(3), priceCurrency: 'KWD',
+      availability: `https://schema.org/${soldOut ? 'OutOfStock' : 'InStock'}`, url: site + productPath(product.slug, selected?.id) },
+  }
+  const sizes = variants.map(v => `<li>${text(v[`name_${lang}`])} ${priceText(v)}${v.stock > 0 ? '' : ` ${translate(lang, 'Sold out')}`}</li>`)
+  // The build puts the stylesheets after the scripts, where a slow connection delays the loading state.
+  const stylesheet = /<link rel="stylesheet"[^>]*>\s*/g
+  return fillShell(shell.replace(stylesheet, ''), {
+    lang, site, path, image: image && site + image,
+    title: `${product[`meta_title_${lang}`] || name} — ${brand}`,
+    description: (product[`meta_description_${lang}`] || description)?.slice(0, 160),
+    head: [
+      ...shell.match(stylesheet)?.map(tag => tag.trim()) ?? [],
+      ...image ? [[800, '(width < 768px)'], [1600, '(min-width: 768px)']].map(([width, media]) =>
+        `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${media}" href="${attribute(image)}?w=${width}" />`) : [],
+      `<script data-served type="application/ld+json">${scriptJson(metadata)}</script>`,
+    ].join('\n    '),
+    root: loadingState + copy(`${breadcrumbs(lang, site, categories.find(c => c.id === product.category_id), { name, to: productPath(product.slug) })}
+      <h1>${text(name)}</h1><p>${priceText(offer)}${soldOut ? ` ${translate(lang, 'Sold out')}` : ''}</p>
+      ${sizes.length ? `<h2>${translate(lang, 'Choose size')}</h2><ul>${sizes.join('')}</ul>` : ''}${paragraphs(description)}
+      ${related.length ? `<h2>${translate(lang, 'You May Also Like')}</h2>${productList(related, lang, 'h3')}` : ''}`)
+      + `<script id="served-product" type="application/json">${json}</script>`,
   })
 }

@@ -2,7 +2,7 @@ import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
 import { createFullTestApp, createTestDb, seedBasicTestData, seedTestUsers, type TestApp } from '../helpers.js'
 import { initializeDb } from '../../../db/index.js'
-import { refreshProductMetadata } from '../../../lib/productMetadata.js'
+import { productPage } from '../../../lib/productMetadata.js'
 
 it('grandfathers existing reviews once and leaves later submissions pending on restart', async t => {
   const db = createTestDb()
@@ -130,7 +130,7 @@ describe('reviews and coupons', () => {
       const { data } = await (await app.fetch('/api/products/1')).json() as { data: { review_count: number; rating_average: number | null } }
       return [data.review_count, data.rating_average]
     }
-    const metadata = () => refreshProductMetadata('<script type="application/ld+json">{"@type":"Product","offers":{"price":"1.000"},"aggregateRating":{"reviewCount":30}}</script>', 'test-oud')
+    const metadata = () => productPage('<title></title>', { slug: 'test-oud', lang: 'en', site: 'https://shop.test', path: '/products/test-oud' })!
     assert.doesNotMatch(metadata(), /aggregateRating/)
     assert.deepStrictEqual(await summary(), [0, null])
     const approve = (bearer: string) => app.fetch(`/api/admin/reviews/${id}/approve`, { method: 'POST', headers: headers(bearer) })
