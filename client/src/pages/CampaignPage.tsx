@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import type { CampaignSnapshot, HomeOpening } from '../../../server/lib/homepage'
 import { HomeSectionView } from '../components/HomeSections'
 import { Seo } from '../components/Seo'
 import { removeServedTags } from '../lib/servedTags'
+import { watchHomeReturn } from '../lib/shopNavigation'
 import { useLocale } from '../contexts/LocaleContext'
 import { HttpError } from '../lib/api/core'
 import { getCampaignPage, pageImage, type HomeProduct, type HomeViewSection } from '../lib/api/homepage'
@@ -36,6 +37,8 @@ export function CampaignPage() {
 function Campaign({ slug }: { slug: string }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
+  const { key } = useLocation()
+  useEffect(() => watchHomeReturn(key), [key])
   // React replaces this element on the first render. Later visits ask the server. Null means the page does not exist.
   const [page, setPage] = useState(() => {
     const json = document.getElementById('published-page')?.textContent

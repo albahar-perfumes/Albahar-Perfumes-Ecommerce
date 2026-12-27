@@ -580,6 +580,24 @@ for (const status of ['cash_on_delivery', 'cash_paid', 'success']) {
   })
 }
 
+test('the cookie prompt stays at the bottom of the screen when the footer contains fixed elements', async ({ page, baseURL }) => {
+  const { reject, settings } = await storefront(page, baseURL, 'en')
+  await page.goto('/cart')
+  // Safari before 18.4 lays out every size container this way.
+  await page.addStyleTag({ content: '.store-footer { contain: layout }' })
+  const prompt = page.getByRole('region', { name: 'Cookie settings' })
+  const gap = () => prompt.evaluate(el => innerHeight - el.getBoundingClientRect().bottom)
+  await expect.poll(gap).toBe(24)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(gap).toBe(0)
+  await reject.click()
+  await settings.press('Enter')
+  await expect(prompt).toBeFocused()
+  expect(await gap()).toBe(0)
+  await reject.press('Enter')
+  await expect(settings).toBeFocused()
+})
+
 for (const lang of ['ar', 'en']) {
   test(`both consent choices fit with enlarged text in ${lang}`, async ({ page, baseURL }) => {
     const { accept, reject } = await storefront(page, baseURL, lang)
