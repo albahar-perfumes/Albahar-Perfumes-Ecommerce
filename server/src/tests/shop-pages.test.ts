@@ -203,7 +203,9 @@ for (const [name, sections, images] of [
   })
 }
 
-it('uses the wording of the app', () => {
+it('uses the wording of the app', async () => {
   const messages = client('src/i18n/ar/messages.po').replaceAll('"\n"', '')
   for (const [english, translation] of Object.entries(arabic)) assert.ok(messages.includes(`msgid "${english}"\nmsgstr "${translation}"`), english)
+  const { html } = await open('/unknown?lang=en')
+  for (const [, words] of client('src/pages/NotFoundPage.tsx').matchAll(/i18n\.t\('([^']+)'\)/g)) assert.ok(html.includes(words), words)
 })

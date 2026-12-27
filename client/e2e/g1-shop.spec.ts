@@ -471,7 +471,7 @@ test('two open shop tabs merge the guest list once when a shopper signs in', asy
   await login.goto('/login?lang=en&redirect=/products%3Fsaved%3D1')
   await login.getByLabel('Email', { exact: true }).fill('shopper@example.test')
   await login.getByLabel('Password', { exact: true }).fill('synthetic-test')
-  await login.getByRole('button', { name: 'Login', exact: true }).press('Enter')
+  await login.getByRole('button', { name: 'Log In', exact: true }).press('Enter')
   await expect(login.getByRole('heading', { name: 'Rosewood' })).toBeVisible()
   await page.bringToFront()
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
@@ -571,11 +571,10 @@ for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile s
   const main = page.getByRole('main')
   await expect(main.getByText('Noura home')).toBeVisible()
   await main.getByRole('button', { name: 'Edit' }).nth(1).click()
-  await main.getByPlaceholder('Label (e.g. Home)').fill('Private label')
+  await main.getByLabel('Address label').fill('Private label')
   await main.getByRole('button', { name: 'Edit' }).first().click()
-  await main.getByPlaceholder('Name (English)').fill('Noura draft')
-  await main.getByRole('button', { name: 'Save', exact: true }).click()
-  await main.getByRole('button', { name: 'Update' }).click()
+  await main.getByLabel('Name (English)').fill('Noura draft')
+  for (const name of ['Personal Info', 'Addresses']) await main.getByRole('region', { name }).getByRole('button', { name: 'Save' }).click()
   await expect.poll(() => writes).toEqual(['PUT Bearer shopper-7', 'PUT Bearer shopper-7'])
 
   const other = await context.newPage()
@@ -586,9 +585,9 @@ for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile s
   await expect(main.getByRole('textbox')).toHaveCount(0)
 
   await main.getByRole('button', { name: 'Edit' }).nth(1).click()
-  await expect(main.getByPlaceholder('Label (e.g. Home)')).toHaveValue('Huda home')
+  await expect(main.getByLabel('Address label')).toHaveValue('Huda home')
   await main.getByRole('button', { name: 'Edit' }).first().click()
-  await expect(main.getByPlaceholder('Name (English)')).toHaveValue('Huda')
+  await expect(main.getByLabel('Name (English)')).toHaveValue('Huda')
   // The client sends this event after it reads a saved change's whole response.
   await page.evaluate(() => {
     let left = 2
@@ -596,8 +595,8 @@ for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile s
   })
   await Promise.all(held.map(release => release()))
   await page.evaluate(() => (window as Window & { answered?: Promise<void> }).answered)
-  await expect(main.getByPlaceholder('Label (e.g. Home)')).toHaveValue('Huda home')
-  await expect(main.getByPlaceholder('Name (English)')).toHaveValue('Huda')
+  await expect(main.getByLabel('Address label')).toHaveValue('Huda home')
+  await expect(main.getByLabel('Name (English)')).toHaveValue('Huda')
   await expect(main.getByText('Late failure')).toHaveCount(0)
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('user')!).name_en)).toBe('Huda')
 })
@@ -618,12 +617,13 @@ test('My Profile saves nothing once another shopper has logged in, even before t
   await logIn(shopper(7, 'Noura'))
   await page.goto('/profile')
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'Edit' }).nth(1).click()
   await main.getByRole('button', { name: 'Edit' }).first().click()
   await main.getByRole('button', { name: 'Delete' }).first().click()
   await logIn(shopper(8, 'Huda'))
   await page.getByRole('button', { name: 'Confirm' }).click()
-  for (const name of ['Save', 'Update', 'Set as default']) await main.getByRole('button', { name, exact: true }).click()
+  await main.getByRole('button', { name: 'Set as default' }).click()
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  for (const name of ['Personal Info', 'Addresses']) await main.getByRole('region', { name }).getByRole('button', { name: 'Save' }).click()
   await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token' })))
   await expect(main.getByText('Huda', { exact: true })).toBeVisible()
   await expect(main.getByRole('textbox')).toHaveCount(0)
@@ -670,11 +670,11 @@ for (const storage of ['full', 'blocked']) test(`a login that ${storage} storage
   const main = other.getByRole('main')
   await main.getByLabel('Email', { exact: true }).fill('8@example.test')
   await main.getByLabel('Password', { exact: true }).fill('fixture')
-  await main.getByRole('button', { name: 'Login', exact: true }).click()
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
   await expect(main.getByText('Huda home')).toBeVisible()
   await other.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
   await main.getByRole('button', { name: 'Edit' }).first().click()
-  await main.getByPlaceholder('Name (English)').fill('Huda saved')
+  await main.getByLabel('Name (English)').fill('Huda saved')
   await main.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(main.getByText('Huda saved', { exact: true })).toHaveCount(1)
   expect(saved).toEqual(['Bearer shopper-8 Huda saved'])
@@ -705,7 +705,7 @@ test('My Profile ignores a new user until their token arrives', async ({ page, c
 test('My Profile keeps a draft when the same shopper logs in again, and closes when Back finds the login gone', async ({ page, context }) => {
   const saved = await serveAccounts(context)
   await openProfile(page)
-  const name = page.getByRole('main').getByPlaceholder('Name (English)')
+  const name = page.getByRole('main').getByLabel('Name (English)')
   await page.getByRole('main').getByRole('button', { name: 'Edit' }).first().click()
   await name.fill('Noura draft')
   const reread = page.waitForRequest(request => request.headers().authorization === 'Bearer shopper-7-again')
@@ -726,6 +726,91 @@ test('My Profile keeps a draft when the same shopper logs in again, and closes w
   await expect(page).toHaveURL(/\/login/)
 })
 
+test('a cancellation that fails late leaves the rest of My Profile open', async ({ page, context }) => {
+  await serveAccounts(context)
+  const order = { id: 5, status: 'placed', total: 12, shipping_fee: 0, items: [], created_at: '2026-12-01 09:00:00' }
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  const cancelled = new Promise<Route>(resolve => page.route('**/api/orders/5/cancel', resolve))
+  await openProfile(page)
+  const main = page.getByRole('main'), name = main.getByLabel('Name (English)')
+  await main.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  const late = await cancelled
+  const reread = page.waitForResponse(response => response.request().headers().authorization === 'Bearer shopper-7-again')
+  await page.evaluate(() => {
+    localStorage.setItem('token', JSON.stringify('shopper-7-again'))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'token' }))
+  })
+  await reread
+  await main.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Edit' }).click()
+  await name.fill('Noura draft')
+  await late.fulfill({ status: 401, json: { ok: false, error: 'Unauthorized' } })
+  await expect(main.getByRole('alert')).toHaveText('Could not cancel this order. Try again.')
+  await expect(name).toHaveValue('Noura draft')
+  await expect(main.getByText('Noura home')).toBeVisible()
+})
+
+test('the review popup works from the keyboard and returns focus to the result', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 410 })
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { items: [
+    { product_id: 1, quantity: 1, name_en: 'Rosewood' }, { product_id: 2, quantity: 1, name_en: 'Musk' },
+  ] } } }))
+  const sent: number[] = []
+  await page.route('**/api/reviews/guest', route => {
+    sent.push(route.request().postDataJSON().product_id)
+    return route.fulfill(sent.length === 1 ? { status: 400, json: { ok: false } } : { json: { ok: true, data: {} } })
+  })
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  const popup = page.getByRole('dialog', { name: 'Rate this product' }), title = popup.getByRole('heading')
+  await expect(title).toBeFocused()
+  await expect(popup.getByText('Product 1 of 2')).toBeVisible()
+  const submit = popup.getByRole('button', { name: 'Submit Review' })
+  await popup.getByRole('button', { name: '4 out of 5 stars' }).press('Enter')
+  await submit.focus()
+  await page.keyboard.down('Enter')
+  await expect(popup.getByRole('alert')).toHaveText('Failed to submit review')
+  await expect(submit).toBeFocused()
+  await expect(submit).toBeInViewport({ ratio: 0.99 })
+  // The key is still held, so it repeats.
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect(sent).toEqual([1])
+  await page.keyboard.press('Enter')
+  await expect(popup.getByRole('status')).toContainText('We received your review')
+  await expect(popup.getByText('Product 2 of 2')).toBeVisible()
+  await expect(title).toBeFocused()
+  // Tab may visit the browser's own controls, but never the page behind the popup.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('dialog[open]'))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(popup).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeFocused()
+  expect(sent).toEqual([1, 1])
+})
+
+test('closing a review popup that opened late shows the result again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 })
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/payment/order-items?*', async route => {
+    await ready
+    await route.fulfill({ json: { ok: true, data: { items: [{ product_id: 1, quantity: 1, name_en: 'Rosewood' }] } } })
+  })
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  const result = page.getByRole('heading', { name: 'Payment Successful!' })
+  await expect(result).toBeVisible()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(result).not.toBeInViewport()
+  release()
+  await expect(page.getByRole('dialog', { name: 'Rate this product' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(result).toBeFocused()
+  await expect(result).toBeInViewport({ ratio: 1 })
+})
+
 // Shaped like the server's tokens, which name their user in the first part.
 const tokenFor = (id: number) => `${Buffer.from(JSON.stringify({ id })).toString('base64url')}.signature`
 
@@ -739,8 +824,20 @@ async function serveTokens(page: Page) {
   return writes
 }
 
+/** Records every saved detail that reaches the page, even for one frame. */
+async function watchDetails(page: Page) {
+  await page.addInitScript(() => {
+    const seen = new Set<string>()
+    Object.assign(window, { seen })
+    new MutationObserver(() => {
+      for (const text of document.querySelector('main')?.textContent?.match(/Noura|Huda|@example\.test/g) ?? []) seen.add(text)
+    }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
+  return () => page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])
+}
+
 test('My Profile opened halfway through another login does not mix the two shoppers', async ({ page }) => {
-  const writes = await serveTokens(page)
+  const writes = await serveTokens(page), details = await watchDetails(page)
   await page.goto('/')
   await page.evaluate(([user, token]) => {
     localStorage.setItem('user', user)
@@ -748,15 +845,104 @@ test('My Profile opened halfway through another login does not mix the two shopp
   }, [shopper(8, 'Huda'), tokenFor(7)].map(value => JSON.stringify(value)))
   await page.goto('/profile')
   await expect(page).toHaveURL(/\/login/)
+  expect(await details()).toEqual([])
   await page.evaluate(token => localStorage.setItem('token', token), JSON.stringify(tokenFor(8)))
   await page.goto('/profile')
   await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+  expect(await details()).toContain('Huda')
   expect(writes).toEqual([])
+})
+
+test('a login press that starts while the form is being sent does not send it again', async ({ page }) => {
+  const sent: Route[] = []
+  await page.route('**/api/auth/login', route => { sent.push(route) })
+  await page.goto('/login')
+  const main = page.getByRole('main'), submit = main.locator('[type=submit]')
+  await main.getByLabel('Email').fill('noura@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture-password')
+  await submit.press('Enter')
+  await expect.poll(() => sent.length).toBe(1)
+  await expect(submit).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Enter')
+  await page.keyboard.down('Space')
+  await submit.hover()
+  await page.mouse.down()
+  await sent[0].fulfill({ status: 401, json: { ok: false, error: 'Invalid email or password' } })
+  await expect(main.getByRole('alert')).toBeVisible()
+  await page.keyboard.up('Space')
+  await submit.hover()
+  await page.mouse.up()
+  await expect(submit).not.toHaveAttribute('aria-disabled')
+  expect(sent).toHaveLength(1)
+  await submit.click()
+  await expect.poll(() => sent.length).toBe(2)
+})
+
+test('an address saved before the same shopper logs in again keeps Personal Info on the page', async ({ page, context }) => {
+  await serveAccounts(context)
+  const reads: string[] = []
+  page.on('request', request => { if (request.method() === 'GET' && request.url().endsWith('/api/addresses')) reads.push(request.headers().authorization) })
+  const saved = new Promise<Route>(resolve => page.route('**/api/addresses/*', resolve))
+  await openProfile(page)
+  const main = page.getByRole('main'), info = main.getByRole('region', { name: 'Personal Info' }), addresses = main.getByRole('region', { name: 'Addresses' })
+  await addresses.getByRole('button', { name: 'Edit' }).click()
+  await addresses.getByRole('button', { name: 'Save' }).click()
+  const late = await saved
+  await page.evaluate(() => {
+    localStorage.setItem('token', JSON.stringify('shopper-7-again'))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'token' }))
+  })
+  await expect.poll(() => reads.at(-1)).toBe('Bearer shopper-7-again')
+  await expect(info.getByRole('button', { name: 'Edit' })).toBeVisible()
+  const count = reads.length
+  await late.fulfill({ json: { ok: true, data: {} } })
+  await expect.poll(() => reads.length).toBe(count + 1)
+  expect(reads.at(-1)).toBe('Bearer shopper-7-again')
+  await expect(addresses.getByText('Noura home')).toBeVisible()
+  await expect(info.getByRole('button', { name: 'Edit' })).toBeVisible()
+})
+
+test('My Profile shows no saved details for a login the server rejects', async ({ page }) => {
+  const details = await watchDetails(page), held: Route[] = []
+  await page.route(/\/api\/(orders\?|addresses)/, route => { held.push(route) })
+  await page.goto('/')
+  await page.evaluate(([user, token]) => {
+    localStorage.setItem('user', user)
+    localStorage.setItem('token', token)
+  }, [shopper(7, 'Noura'), tokenFor(7)].map(value => JSON.stringify(value)))
+  await page.goto('/profile')
+  await expect(page.getByRole('heading', { name: 'Personal Info' })).toBeVisible()
+  await expect.poll(() => new Set(held.map(route => new URL(route.request().url()).pathname)).size).toBe(2)
+  expect(await details()).toEqual([])
+  for (const route of held) await route.fulfill({ status: 401, json: { ok: false, error: 'Unauthorized' } }).catch(() => {})
+  await expect(page).toHaveURL(/\/login/)
+  expect(await details()).toEqual([])
+})
+
+test('My Profile opens on Retry after the orders and addresses both fail', async ({ page }) => {
+  const details = await watchDetails(page)
+  let fail = true
+  await page.route(/\/api\/(orders\?|addresses)/, route => route.fulfill(fail ? { status: 400, json: { ok: false, error: 'Fixture failure' } }
+    : { json: { ok: true, data: [], total: 0 } }))
+  await page.goto('/')
+  await page.evaluate(([user, token]) => {
+    localStorage.setItem('user', user)
+    localStorage.setItem('token', token)
+  }, [shopper(7, 'Noura'), tokenFor(7)].map(value => JSON.stringify(value)))
+  await page.goto('/profile')
+  const info = page.getByRole('region', { name: 'Personal Info' })
+  await expect(info.getByRole('alert')).toHaveText('Failed to load data')
+  expect(await details()).toEqual([])
+  fail = false
+  await info.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(info.getByText('Noura', { exact: true })).toBeVisible()
+  await expect(info.getByRole('heading')).toBeFocused()
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
 })
 
 test('My Profile does not open on saved details without a token, when the cookie can belong to someone else', async ({ page, context }) => {
   // Requests without a token get Huda's account, as the server would answer her cookie.
-  const writes = await serveTokens(page)
+  const writes = await serveTokens(page), details = await watchDetails(page)
   await page.goto('/')
   await context.addCookies([{ name: 'token', value: tokenFor(8), url: page.url(), httpOnly: true }])
   await page.evaluate(user => localStorage.setItem('user', user), JSON.stringify(shopper(7, 'Noura')))
@@ -764,6 +950,7 @@ test('My Profile does not open on saved details without a token, when the cookie
   page.on('request', request => { if (/^\/api\/(orders|addresses)/.test(new URL(request.url()).pathname)) reads.push(request.url()) })
   await page.goto('/profile')
   await expect(page).toHaveURL(/\/login/)
+  expect(await details()).toEqual([])
   expect(reads).toEqual([])
   expect(writes).toEqual([])
 })
@@ -777,7 +964,7 @@ test('My Profile drops a draft when another login finishes while the page reads 
   const main = page.getByRole('main')
   await expect(main.getByText('Noura home')).toBeVisible()
   await main.getByRole('button', { name: 'Edit' }).first().click()
-  await main.getByPlaceholder('Name (English)').fill('Noura draft')
+  await main.getByLabel('Name (English)').fill('Noura draft')
   await page.evaluate(saved => {
     const read = Storage.prototype.getItem
     Storage.prototype.getItem = function (key) {
@@ -861,7 +1048,7 @@ test('a product never shows an unfinished store text, even after staff sign out 
   await other.evaluate(() => { localStorage.removeItem('user'); localStorage.removeItem('token') })
   await other.close()
   await page.getByRole('button', { name: 'Menu' }).click()
-  await expect(page.getByRole('link', { name: 'Login' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Log In' })).toBeVisible()
   await expect(page.getByText('[number]')).toHaveCount(0)
 })
 

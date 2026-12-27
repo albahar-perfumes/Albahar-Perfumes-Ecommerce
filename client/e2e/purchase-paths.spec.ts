@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { answerOrders } from './orders'
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -2434,21 +2434,443 @@ test('a cancelled order cannot clear the cart on a stale success return', async 
   await expect(page.getByRole('button', { name: /Pay 12.345/ })).toBeVisible()
 })
 
-test('orders remain accessible after loading page two and cancelling the address form', async ({ page }) => {
+test('Personal Info opens on a phone while the saved addresses are still loading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/addresses', () => { /* Never answers. */ })
+  await page.goto('/profile')
+  await page.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Name (English)')).toHaveValue('Test')
+})
+
+test('orders that arrive late on a phone leave an open form where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/orders?*', async route => {
+    await ready
+    await route.fulfill({ json: { ok: true, data: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, status: 'confirmed', total: 10, items: [] })), total: 10 } })
+  })
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goto('/profile')
+  const name = page.getByLabel('Name (Arabic)')
+  await page.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Edit' }).click()
+  await expect(name).toBeFocused()
+  const before = await name.boundingBox()
+  release()
+  await expect(page.getByRole('heading', { name: 'Order #10', exact: true })).toBeAttached()
+  expect(await name.boundingBox()).toEqual(before)
+  // The page order matches the screen, so the keyboard reaches the form first.
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Personal Info', 'Addresses', 'My Orders'])
+})
+
+test('late orders leave the footer where it is on a tablet', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Safari does not keep content still when the page above it grows')
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/orders?*', async route => {
+    await ready
+    const data = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, total: 10, items: [], status: 'confirmed', shipping_fee: 0 }))
+    await route.fulfill({ json: { ok: true, data, total: 10 } })
+  })
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goto('/profile')
+  const headings = page.getByRole('main').getByRole('heading', { level: 2 }), footer = page.getByRole('contentinfo')
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'], { timeout: 15_000 })
+  await headings.last().evaluate(node => node.scrollIntoView({ block: 'start' }))
+  await expect(footer).not.toBeInViewport()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(footer).toBeInViewport()
+  const top = () => footer.evaluate(node => Math.round(node.getBoundingClientRect().y))
+  const before = await top()
+  release()
+  await expect(page.getByRole('heading', { name: 'Order #10', exact: true })).toBeVisible()
+  await expect.poll(async () => Math.abs(await top() - before)).toBeLessThanOrEqual(1)
+})
+
+// Each size gets its own tab. A second load in one tab restores the saved scroll position, sometimes after the test has scrolled.
+for (const [width, height] of [[390, 844], [820, 1180]]) test(`orders that move below the addresses leave a visible footer where it is at ${width}px`, async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', () => {})
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  const main = page.getByRole('main'), headings = main.getByRole('heading', { level: 2 }), footer = page.getByRole('contentinfo')
+  const top = () => footer.evaluate(node => Math.round(node.getBoundingClientRect().y))
+  await page.setViewportSize({ width, height })
+  await page.goto('/profile')
+  await expect(main.getByText('No addresses saved')).toBeAttached()
+  await page.evaluate(() => scrollBy(0, document.querySelector('footer')!.getBoundingClientRect().y - innerHeight * .6))
+  await expect(footer).toBeInViewport()
+  const before = await top()
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'], { timeout: 15_000 })
+  // Safari can move the page a moment later.
+  await page.waitForTimeout(1500)
+  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(1)
+  // Once the footer is off screen, the loading orders fill a screen again.
+  await page.evaluate(() => scrollTo(0, 0))
+  await expect.poll(async () => Math.round((await main.getByRole('region', { name: 'My Orders' }).boundingBox())!.height)).toBeGreaterThanOrEqual(height)
+})
+
+test('My Orders stays on the page while late orders and addresses load on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let orders: Route | undefined, addresses: Route | undefined, failAddresses = false
+  const failed = { status: 400, json: { ok: false, error: 'Failed' } }
+  await page.route('**/api/orders?*', route => { orders = route })
+  await page.route('**/api/addresses', route => failAddresses ? route.fulfill(failed) : void (addresses = route))
+  const one = { json: { ok: true, data: [{ id: 1, total: 10, items: [], status: 'confirmed', shipping_fee: 0 }], total: 1 } }
+  const main = page.getByRole('main'), headings = main.getByRole('heading', { level: 2 })
+  const section = main.getByRole('region', { name: 'My Orders' }), loading = main.getByRole('status')
+  await page.goto('/profile')
+  await expect.poll(() => !!orders && !!addresses).toBe(true)
+  await page.waitForTimeout(6000)
+  await expect(section).toBeInViewport()
+  await expect(section).toHaveAttribute('aria-busy', 'true')
+  await expect(section.locator('.shop-orders > li').first()).toBeInViewport()
+  await expect(loading).toHaveText('Loading...')
+  await expect(main.getByText('No orders yet')).toHaveCount(0)
+  await orders!.fulfill(one)
+  await expect(main.getByRole('heading', { name: 'Order #1', exact: true })).toBeInViewport()
+  await expect(headings).toHaveText(['My Orders', 'Personal Info', 'Addresses'])
+  await addresses!.fulfill(failed)
+  await expect(main.getByRole('region', { name: 'Addresses' }).getByRole('button', { name: 'Retry' })).toBeVisible()
+  await expect(loading).toHaveText('')
+
+  // Turning to portrait while both load keeps the orders first, so late addresses cannot move them.
+  orders = addresses = undefined
+  await page.setViewportSize({ width: 915, height: 412 })
+  await page.reload()
+  await expect.poll(() => !!orders && !!addresses).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(500)
+  await expect(headings.first()).toHaveText('My Orders')
+  await orders!.fulfill(one)
+  await expect(main.getByRole('heading', { name: 'Order #1', exact: true })).toBeVisible()
+  await addresses!.fulfill({ json: { ok: true, data: [] } })
+  await expect(main.getByText('No addresses saved')).toBeVisible()
+  await expect(headings.first()).toHaveText('My Orders')
+
+  // The addresses fail and the orders never answer. Retry has to become reachable.
+  failAddresses = true
+  await page.reload()
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'], { timeout: 20_000 })
+  await expect(main.getByRole('button', { name: 'Retry' })).toBeVisible()
+  await expect(section).toBeVisible()
+  await expect(section).toHaveAttribute('aria-busy', 'true')
+})
+
+test('a long address list after Retry leaves the footer off the screen on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let answer: Route | undefined, fail = true
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/addresses', route => fail ? route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } }) : void (answer = route))
+  await page.goto('/profile')
+  const main = page.getByRole('main'), footer = page.getByRole('contentinfo'), addresses = main.getByRole('region', { name: 'Addresses' })
+  await addresses.getByRole('button', { name: 'Retry' }).scrollIntoViewIfNeeded()
+  fail = false
+  await addresses.getByRole('button', { name: 'Retry' }).click()
+  await expect.poll(() => !!answer).toBe(true)
+  await expect(footer).not.toBeInViewport()
+  await answer!.fulfill({ json: { ok: true, data: [1, 2, 3, 4, 5].map(id => ({ id, label: `Address ${id}`, street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 0 })) } })
+  await expect(addresses.getByText('Address 5', { exact: true })).toBeAttached()
+  await expect(footer).not.toBeInViewport()
+  // Opening a form gives the space back.
+  await addresses.getByRole('button', { name: 'Edit' }).first().click()
+  await expect(addresses).toHaveCSS('min-height', /^(0px|auto)$/)
+})
+
+test('Retry on My Profile keeps an open address form on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let fail = true
+  for (const path of ['**/api/orders?*', '**/api/addresses']) {
+    await page.route(path, route => fail ? route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } }) : undefined)
+  }
+  await page.goto('/profile')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Add Address' }).click()
+  const area = main.getByLabel('Area', { exact: true })
+  await area.fill('Salmiya')
+  fail = false
+  await main.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Retry' }).click()
+  await expect(main.getByRole('status')).toHaveText('Loading...')
+  await expect(area).toBeVisible()
+  await expect(area).toHaveValue('Salmiya')
+})
+
+test('Retry for the shop details on Contact keeps the keyboard focus', async ({ page }) => {
+  let fail = true
+  await page.route('**/api/settings', route => fail ? route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+    : route.fulfill({ json: { ok: true, data: { phone: '+96550000001' } } }))
+  await page.goto('/contact')
+  const main = page.getByRole('main'), retry = main.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  fail = false
+  await retry.press('Enter')
+  await expect(main.getByRole('link', { name: '+96550000001' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'Our Location' })).toBeFocused()
+
+  // Coming back to the tab reads the details again. That must not take the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  const again = page.waitForResponse('**/api/settings')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await again
+  await page.waitForTimeout(300)
+  await expect(main.getByRole('heading', { name: 'Our Location' })).not.toBeFocused()
+})
+
+test('turning a phone while the orders load keeps an open form and its focus', async ({ page }) => {
+  await page.setViewportSize({ width: 915, height: 412 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', () => {})
+  await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goto('/profile')
+  const name = page.getByLabel('Name (English)'), headings = page.getByRole('main').getByRole('heading', { level: 2 })
+  await page.getByRole('region', { name: 'Personal Info' }).getByRole('button', { name: 'Edit' }).click()
+  await name.fill('Draft')
+  await page.setViewportSize({ width: 412, height: 915 })
+  await expect(headings).toHaveText(['Personal Info', 'Addresses', 'My Orders'])
+  await expect(name).toBeVisible()
+  await expect(name).toBeFocused()
+  await page.setViewportSize({ width: 915, height: 412 })
+  await expect(name).toBeFocused()
+  await expect(name).toHaveValue('Draft')
+  // The keyboard order still matches the screen, where the panel now comes first.
+  const [panel, orders] = await Promise.all([headings.first().boundingBox(), headings.last().boundingBox()])
+  expect(panel!.x).toBeLessThan(orders!.x)
+})
+
+test('My Profile keeps the saved details hidden while the orders and addresses are both unanswered', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  await page.route('**/api/orders?*', () => {})
+  let answer = false
+  await page.route('**/api/addresses', route => answer ? route.fulfill({ json: { ok: true, data: [] } }) : undefined)
+  await page.goto('/profile')
+  const main = page.getByRole('main'), info = main.getByRole('region', { name: 'Personal Info' })
+  await expect(main.getByRole('region', { name: 'My Orders' })).toBeVisible({ timeout: 15000 })
+  await page.waitForTimeout(6000)
+  await expect(main.getByText('Test', { exact: true })).toHaveCount(0)
+  await expect(main.locator('.shop-panel').getByText('Edit', { exact: true })).toHaveCount(0)
+  answer = true
+  await page.reload()
+  await expect(info.getByText('Test', { exact: true })).toBeVisible({ timeout: 15000 })
+})
+
+for (const lang of ['en', 'ar'] as const) test(`saving on a phone closes the form, keeps the focus on screen and announces the result in ${lang}`, async ({ page }) => {
+  const text = lang === 'en'
+    ? { info: 'Personal Info', addresses: 'Addresses', edit: 'Edit', add: 'Add Address', save: 'Save', infoSaved: 'Personal info saved.', addressSaved: 'Address saved.', none: 'No addresses saved' }
+    : { info: 'المعلومات الشخصية', addresses: 'العناوين', edit: 'تعديل', add: 'إضافة عنوان', save: 'حفظ', infoSaved: 'حُفظت المعلومات الشخصية.', addressSaved: 'حُفظ العنوان.', none: 'لا توجد عناوين محفوظة' }
+  await page.setViewportSize({ width: 390, height: 667 })
+  await page.addInitScript(lang => {
+    localStorage.setItem('locale', JSON.stringify(lang))
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_ar: 'Test', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  }, lang)
+  const saved: Record<string, unknown>[] = []
+  let fail = true, hold = false, held: Route | undefined
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/auth/me', route => route.fulfill(fail ? { status: 400, json: { ok: false, error: 'Failed' } }
+    : { json: { ok: true, data: { id: 1, role: 'customer', name_ar: 'Saved', name_en: 'Saved' } } }))
+  await page.route(/\/api\/addresses/, route => {
+    if (route.request().method() === 'GET') {
+      if (hold) { held = route; return }
+      return route.fulfill({ json: { ok: true, data: saved } })
+    }
+    if (fail) return route.fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+    saved[0] = { id: 1, is_default: 1, ...route.request().postDataJSON() }
+    return route.fulfill({ json: { ok: true, data: saved[0] } })
+  })
+  await page.goto('/profile')
+  const main = page.getByRole('main'), status = main.getByRole('status')
+  const info = main.getByRole('region', { name: text.info }), addresses = main.getByRole('region', { name: text.addresses })
+  const height = (section: typeof info) => section.evaluate(node => (node as HTMLElement).offsetHeight)
+  const closed = async (section: typeof info, name: string, message: string) => {
+    await expect(section.locator('form')).toHaveCount(0)
+    await expect(section.getByRole('heading', { name, exact: true })).toBeFocused()
+    await expect(section.getByRole('heading', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(status).toHaveText(message)
+    // The section is only as tall as what it shows.
+    expect(await section.evaluate(node => node.getBoundingClientRect().bottom - node.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1)
+  }
+
+  await info.getByRole('button', { name: text.edit }).click()
+  const infoForm = await height(info)
+  await info.locator('#info-name_en').fill('Typed')
+  await info.getByRole('button', { name: text.save }).click()
+  await expect(info.getByRole('alert')).toBeVisible()
+  await expect(info.locator('#info-name_en')).toHaveValue('Typed')
+  await expect(status).toHaveText('')
+  fail = false
+  await info.getByRole('button', { name: text.save }).click()
+  await closed(info, text.info, text.infoSaved)
+  await expect(info.getByText('Saved', { exact: true })).toBeVisible()
+  expect(await height(info)).toBeLessThan(infoForm - 100)
+
+  await addresses.getByRole('button', { name: text.add }).click()
+  await expect(status).toHaveText('')
+  const addressForm = await height(addresses)
+  for (const name of ['label', 'area', 'city', 'block', 'street']) await addresses.locator(`#address-${name}`).fill(name === 'label' ? 'First' : '4')
+  fail = true
+  await addresses.getByRole('button', { name: text.save }).click()
+  await expect(addresses.getByRole('alert')).toBeVisible()
+  await expect(addresses.locator('#address-label')).toHaveValue('First')
+  fail = false
+  hold = true
+  await addresses.getByRole('button', { name: text.save }).click()
+  await closed(addresses, text.addresses, text.addressSaved)
+  await expect.poll(() => !!held).toBe(true)
+  await expect(addresses.getByText('First', { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(addresses.getByText(text.none)).toHaveCount(0)
+  expect(await height(addresses)).toBeLessThan(addressForm - 100)
+  hold = false
+  await held!.fulfill({ json: { ok: true, data: saved } })
+
+  await addresses.getByRole('button', { name: text.edit }).click()
+  await expect(addresses.locator('#address-label')).toBeInViewport({ ratio: 1 })
+  await addresses.locator('#address-label').fill('Edited')
+  await addresses.getByRole('button', { name: text.save }).click()
+  await closed(addresses, text.addresses, text.addressSaved)
+  await expect(addresses.getByText('Edited', { exact: true })).toBeInViewport({ ratio: 1 })
+})
+
+test('a sent message shows its confirmation on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 667 })
+  await page.route('**/api/contact', route => route.fulfill({ json: { ok: true } }))
+  await page.goto('/contact')
+  for (const [label, value] of [['Name', 'Test'], ['Phone', '50000001'], ['Email', 'test@example.test'], ['Subject', 'Test'], ['Message', 'Test']]) {
+    await page.getByRole('main').getByLabel(label, { exact: true }).fill(value)
+  }
+  await page.getByRole('button', { name: 'Send Message' }).click()
+  const confirmation = page.getByRole('main').getByRole('status')
+  await expect(confirmation).toBeFocused()
+  // Safari can scroll again after the form is gone.
+  await page.waitForTimeout(500)
+  await expect(confirmation).toBeInViewport({ ratio: 0.99 })
+})
+
+test('My Profile offers Retry and Add Address when the saved addresses fail to load', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  let fail = true
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route('**/api/addresses', route => route.fulfill(fail ? { status: 400, json: { ok: false, error: 'Fixture failure' } }
+    : { json: { ok: true, data: [{ id: 1, label: 'Test home', street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 1 }] } }))
+  await page.goto('/profile')
+  const addresses = page.getByRole('region', { name: 'Addresses' })
+  await expect(addresses.getByRole('alert')).toHaveText('Failed to load data')
+  await addresses.getByRole('button', { name: 'Add Address' }).press('Enter')
+  await addresses.getByRole('button', { name: 'Cancel' }).press('Enter')
+  await expect(addresses.getByRole('alert')).toHaveText('Failed to load data')
+  await expect(addresses.getByText('No addresses saved')).toHaveCount(0)
+  fail = false
+  await addresses.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(addresses.getByText('Test home')).toBeVisible()
+  await expect(addresses.getByRole('alert')).toHaveCount(0)
+  const heading = addresses.getByRole('heading', { name: 'Addresses' })
+  await expect(heading).toBeFocused()
+  await expect(heading).toHaveCSS('outline-style', 'solid')
+})
+
+test('a slow Retry does not hide an address saved after it', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
+  })
+  const saved = [{ id: 1, label: 'Home', street: '1', city: 'Hawalli', area: 'Salmiya', block: '4', is_default: 0 }]
+  let next: 'answer' | 'fail' | 'hold' = 'answer', late: Route | undefined
+  await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [], total: 0 } }))
+  await page.route(/\/api\/addresses/, route => {
+    const request = route.request()
+    if (request.method() === 'POST') { saved.push({ ...request.postDataJSON(), id: 2, is_default: 0 }); next = 'answer' }
+    if (request.method() === 'PUT' || request.method() === 'PATCH') next = 'fail'
+    if (request.method() !== 'GET') return route.fulfill({ json: { ok: true, data: {} } })
+    if (next === 'hold') { late = route; return }
+    return route.fulfill(next === 'fail' ? { status: 400, json: { ok: false, error: 'Fixture failure' } } : { json: { ok: true, data: saved } })
+  })
+  await page.goto('/profile')
+  const addresses = page.getByRole('region', { name: 'Addresses' })
+  await addresses.getByRole('button', { name: 'Set as default' }).click()
+  await expect(addresses.getByRole('alert')).toBeVisible()
+  next = 'hold'
+  await addresses.getByRole('button', { name: 'Retry' }).click()
+  await expect.poll(() => !!late).toBe(true)
+  await addresses.getByRole('button', { name: 'Add Address' }).click()
+  for (const [label, value] of [['Address label', 'Work'], ['Area', 'Salmiya'], ['City', 'Hawalli'], ['Block', '4'], ['Street', '2']]) {
+    await addresses.getByLabel(label, { exact: true }).fill(value)
+  }
+  await addresses.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(addresses.getByText('Work', { exact: true })).toBeVisible()
+  // The newer read can have cancelled this one.
+  await late!.fulfill({ json: { ok: true, data: saved.slice(0, 1) } }).catch(() => {})
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(addresses.getByText('Work', { exact: true })).toBeVisible()
+})
+
+test('orders remain accessible after a failed page two loads on Retry and the address form is cancelled', async ({ page }) => {
+  let failed = false
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', name_en: 'Test' }))
     localStorage.setItem('token', JSON.stringify('fixture'))
   })
   await page.route('**/api/orders?*', async route => {
     const next = new URL(route.request().url()).searchParams.get('page') === '2'
+    if (next && !failed) {
+      failed = true
+      await ready
+      return route.fulfill({ status: 400, json: { ok: false, error: 'Fixture failure' } })
+    }
     const data = Array.from({ length: next ? 1 : 10 }, (_, i) => ({ id: next ? 11 : i + 1, status: 'confirmed', total: 10, items: [] }))
     await route.fulfill({ json: { ok: true, data, total: 11 } })
   })
+  await page.setViewportSize({ width: 390, height: 480 })
   await page.goto('/profile')
-  await page.getByRole('button', { name: 'Load More' }).click()
-  await expect(page.getByText('Order #11', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Load More' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Loading...' })).toBeVisible()
+  // The shopper scrolls on while waiting.
+  await page.evaluate(() => scrollTo(0, 0))
+  release()
+  await expect(page.getByRole('alert')).toHaveText('Failed to load orders')
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeInViewport({ ratio: 0.99 })
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Order #11', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Order #11', exact: true })).toBeInViewport({ ratio: 0.99 })
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'Add Address' }).first().click()
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(page.getByPlaceholder('Street *')).toBeHidden()
+  await expect(page.getByLabel('Street', { exact: true })).toBeHidden()
   await expect(page.getByText('Order #11', { exact: true })).toBeVisible()
 })

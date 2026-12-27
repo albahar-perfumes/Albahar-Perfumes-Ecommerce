@@ -1806,7 +1806,7 @@ msgstr ""
 #: src/components/Footer.tsx
 #: src/pages/ComplaintsPage.tsx
 msgid "Complaints"
-msgstr "صندوق الشكاوي"
+msgstr "الشكاوى"
 
 #. js-lingui-explicit-id
 #: src/pages/ComplaintsPage.tsx
@@ -1825,7 +1825,7 @@ msgstr "فشل إرسال الرسالة"
 #: src/pages/OrderTracking.tsx
 #: src/pages/PaymentReturn.tsx
 msgid "Contact Us"
-msgstr "اتصل بنا"
+msgstr "تواصل معنا"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -1845,12 +1845,12 @@ msgstr "موقعنا"
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
 msgid "Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7"
-msgstr "مدينة الكويت - القبلة - المباركية - قطعة ٧"
+msgstr "مدينة الكويت، القبلة، المباركية، قطعة 7"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
 msgid "Abdulla Al Salem Street, Commercial Building 96 (Al-Hafeez Building)"
-msgstr "شارع عبدالله السالم - قسيمة تجارية رقم ٩٦ (مجمع الحفيز)"
+msgstr "شارع عبدالله السالم، قسيمة تجارية رقم 96 (مجمع الحفيز)"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
@@ -1953,7 +1953,7 @@ msgstr "أدخل بريدك الإلكتروني وسنرسل لك رابط إع
 #. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
 msgid "Send Reset Link"
-msgstr "إرسال رابط التعيين"
+msgstr "إرسال رابط إعادة التعيين"
 
 #. js-lingui-explicit-id
 #: src/components/Header.tsx
@@ -2125,7 +2125,7 @@ msgstr "رقم الطلب"
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "Pay the driver in cash when your order arrives."
-msgstr "ادفع للمندوب نقدًا عند استلام طلبك."
+msgstr "ادفع للمندوب نقداً عند وصول طلبك."
 
 #. js-lingui-explicit-id
 #: src/components/shop/CheckoutProgress.tsx
@@ -2202,12 +2202,12 @@ msgstr "لم يتأكد الدفع بعد"
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "Confirming your payment…"
-msgstr "جاري تأكيد الدفع…"
+msgstr "جارٍ تأكيد الدفع…"
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "This page will update when we receive confirmation."
-msgstr "ستتحدث هذه الصفحة تلقائياً عند تأكيد الدفع."
+msgstr "ستُحدَّث الصفحة تلقائياً عند تأكيد الدفع."
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -2232,7 +2232,7 @@ msgstr "تم إلغاء الدفع"
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
 msgid "Payment was not completed. You can try again."
-msgstr "لم يتم إتمام الدفع. يمكنك المحاولة مرة أخرى"
+msgstr "لم يتم إتمام الدفع. يمكنك المحاولة مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/PaymentReturn.tsx
@@ -2695,7 +2695,7 @@ msgstr "المبنى"
 #: src/components/AddressSelector.tsx
 #: src/pages/ProfilePage.tsx
 msgid "Floor (optional)"
-msgstr "الطابق (اختياري)"
+msgstr "الدور (اختياري)"
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2802,7 +2802,7 @@ msgstr "إعادة تعيين كلمة المرور"
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
 msgid "Password Reset"
-msgstr "تم إعادة تعيين كلمة المرور"
+msgstr "تم تغيير كلمة المرور"
 
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
@@ -2817,7 +2817,7 @@ msgstr "الذهاب لتسجيل الدخول"
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
 msgid "Invalid Link"
-msgstr "رابط غير صالح"
+msgstr "الرابط غير صالح"
 
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
@@ -2827,7 +2827,7 @@ msgstr "رابط إعادة تعيين كلمة المرور غير صالح."
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
 msgid "Request a new link"
-msgstr "طلب رابط جديد"
+msgstr "اطلب رابطاً جديداً"
 
 #. js-lingui-explicit-id
 #: src/pages/ResetPasswordPage.tsx
@@ -3287,11 +3287,6 @@ msgstr "غير نشط"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
-msgid "Used"
-msgstr "المستخدم"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCoupons.tsx
 msgid "Min Order"
 msgstr "الحد الأدنى للطلب"
 
@@ -3317,16 +3312,6 @@ msgstr "فشل تحميل الإحصائيات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDashboard.tsx
-msgid "Admin Dashboard"
-msgstr "لوحة تحكم المشرف"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-msgid "Welcome"
-msgstr "مرحباً"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
 #: src/pages/admin/AdminLayout.tsx
 #: src/pages/admin/AdminOrders.tsx
 #: src/pages/admin/AdminUsers.tsx
@@ -3339,26 +3324,6 @@ msgstr "الطلبات"
 #: src/pages/admin/AdminDashboard.tsx
 msgid "Customers"
 msgstr "العملاء"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-msgid "Revenue"
-msgstr "الإيرادات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-msgid "Placed orders"
-msgstr "طلبات بانتظار الدفع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-msgid "Low Stock (<5)"
-msgstr "مخزون منخفض (<5)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminDashboard.tsx
-msgid "Avg Order Value"
-msgstr "متوسط قيمة الطلب"
 
 #. js-lingui-explicit-id
 #: src/components/LocaleToggle.tsx
@@ -3446,11 +3411,6 @@ msgstr "لم يتم إعداد أي منشورات إنستغرام. أضف رو
 #: src/pages/admin/AdminInstagram.tsx
 msgid "View on Instagram"
 msgstr "عرض على إنستغرام"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminLayout.tsx
-msgid "Dashboard"
-msgstr "لوحة التحكم"
 
 #. js-lingui-explicit-id
 #: src/lib/adminApp.ts
@@ -3591,12 +3551,6 @@ msgstr "تقرير الشركاء"
 #: src/pages/admin/AdminStaff.tsx
 msgid "Staff"
 msgstr "الموظفون"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminLayout.tsx
-#: src/pages/admin/AdminUsers.tsx
-msgid "Users"
-msgstr "المستخدمين"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLayout.tsx
@@ -3781,11 +3735,6 @@ msgstr "إنشاء طلب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
-msgid "Order history may be out of date. Refresh it before sending again."
-msgstr "قد لا يظهر آخر تحديث في سجل الطلب. حدّث السجل قبل إعادة الإرسال."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
 msgid "Refresh orders"
 msgstr "تحديث الطلبات"
 
@@ -3795,11 +3744,6 @@ msgstr "تحديث الطلبات"
 #: src/pages/admin/SettlementSheet.tsx
 msgid "No orders found"
 msgstr "لا توجد طلبات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
-msgid "Cancel this order and any booked delivery?"
-msgstr "هل تريد إلغاء الطلب وحجز التوصيل إن وجد؟"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderForms.tsx
@@ -3823,43 +3767,13 @@ msgstr "سعر الجملة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
-msgid "Failed to load variants"
-msgstr "فشل تحميل الخيارات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Enter non-negative prices and whole stock quantities."
-msgstr "أدخل أسعاراً لا تقل عن صفر وكميات مخزون بأعداد صحيحة غير سالبة."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Variant name (EN) and SKU are required"
-msgstr "اسم الخيار (EN) ورمز SKU مطلوبان"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SKU, Name (EN), and Name (AR) are required"
-msgstr "SKU، الاسم (إنجليزي)، والاسم (عربي) مطلوبون"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
 msgid "Upload failed"
 msgstr "فشل الرفع"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
-msgid "Manage Products"
-msgstr "إدارة المنتجات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
 msgid "Add Product"
 msgstr "إضافة منتج"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SKU *"
-msgstr "SKU *"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -3903,11 +3817,6 @@ msgstr "الحجم"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
-msgid "Images (comma-separated filenames)"
-msgstr "الصور (أسماء الملفات مفصولة بفواصل)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
 msgid "Uploading..."
 msgstr "جاري الرفع..."
 
@@ -3918,23 +3827,8 @@ msgstr "رفع الصور"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
-msgid "uploaded"
-msgstr "تم الرفع"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
 msgid "Featured"
 msgstr "مميز"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SEO Fields (optional)"
-msgstr "حقول SEO (اختياري)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Create Product"
-msgstr "إنشاء منتج"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -3943,63 +3837,8 @@ msgstr "SKU"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
-msgid "Managed per size"
-msgstr "تُدار لكل حجم"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Show less"
-msgstr "عرض أقل"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Show more"
-msgstr "عرض المزيد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
 msgid "Images"
 msgstr "صور"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Extra Fields"
-msgstr "حقول إضافية"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Tags"
-msgstr "الوسوم"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Variants"
-msgstr "الخيارات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "No variants"
-msgstr "لا توجد خيارات"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Variant name (EN)"
-msgstr "اسم الخيار (EN)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Variant name (AR)"
-msgstr "اسم الخيار (AR)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "Add Variant"
-msgstr "إضافة خيار"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminProducts.tsx
-msgid "SEO Fields"
-msgstr "حقول SEO"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
@@ -4502,31 +4341,6 @@ msgstr "هل تريد تعطيل حساب {name} وإنهاء جميع جلسا�
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminUsers.tsx
-msgid "Failed to load users"
-msgstr "فشل تحميل المستخدمين"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Manage Users"
-msgstr "إدارة المستخدمين"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "No users found"
-msgstr "لا يوجد مستخدمين"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Role"
-msgstr "الصلاحية"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
-msgid "Joined"
-msgstr "تاريخ الانضمام"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminUsers.tsx
 msgid "Owner"
 msgstr "المالك"
 
@@ -4650,12 +4464,6 @@ msgid "Return branch"
 msgstr "فرع الإرجاع"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderActions.tsx
-#: src/pages/admin/OrderCard.tsx
-msgid "Select branch"
-msgstr "اختر الفرع"
-
-#. js-lingui-explicit-id
 #: src/pages/admin/OrderForms.tsx
 msgid "{count} remaining"
 msgstr "المتبقي: {count}"
@@ -4768,11 +4576,6 @@ msgid "Campaign"
 msgstr "الحملة"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Delivery Status"
-msgstr "حالة التوصيل"
-
-#. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
 msgid "Checking booking"
 msgstr "جارٍ التحقق من الحجز"
@@ -4781,11 +4584,6 @@ msgstr "جارٍ التحقق من الحجز"
 #: src/lib/orderLabels.ts
 msgid "Not booked"
 msgstr "لم يُحجز بعد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Select for settlement"
-msgstr "تحديد للتسوية"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderSheet.tsx
@@ -4798,11 +4596,6 @@ msgstr "تم استلام الدفعة. راجع الطلب للتحقق من ا
 #: src/pages/admin/OrderSheet.tsx
 msgid "Blk"
 msgstr "قطعة"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Pickup"
-msgstr "الاستلام من"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderForms.tsx
@@ -4875,11 +4668,6 @@ msgstr "إعادة الطلب إلى مؤكد"
 #: src/lib/orderLabels.ts
 msgid "Confirm"
 msgstr "تأكيد"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderCard.tsx
-msgid "Cancelling..."
-msgstr "جاري الإلغاء..."
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -5012,7 +4800,7 @@ msgstr "كل المنتجات"
 #. js-lingui-explicit-id
 #: src/lib/formatAddress.ts
 msgid "Floor"
-msgstr "الطابق"
+msgstr "الدور"
 
 #. js-lingui-explicit-id
 #: src/lib/formatAddress.ts
@@ -6821,135 +6609,6 @@ msgid "The page hasn't refreshed."
 msgstr "لم يكتمل تحديث الصفحة."
 
 #. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/OrderForms.tsx
-msgid "Cash not collected"
-msgstr "لم يُحصَّل المبلغ"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/OrderForms.tsx
-msgid "Cash collected"
-msgstr "تم تحصيل المبلغ"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderForms.tsx
-msgid "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
-msgstr "إذا لم يحصّل السائق {amount} نقدًا، غيّر حالة الدفع من «مدفوع» إلى «معلق». لن تتغيّر حالة الطلب."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderForms.tsx
-msgid "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
-msgstr "إذا حصّل السائق {amount} نقدًا، غيّر حالة الدفع من «معلق» إلى «مدفوع». لن تتغيّر حالة الطلب."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderForms.tsx
-msgid "Reason for change"
-msgstr "سبب التغيير"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderForms.tsx
-msgid "Enter a reason for the change."
-msgstr "أدخل سبب التغيير."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderForms.tsx
-msgid "Your name and reason will appear in the order history."
-msgstr "سيظهر اسمك والسبب في سجل الطلب."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderForms.tsx
-msgid "Set to Pending"
-msgstr "تغيير إلى «معلق»"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderForms.tsx
-msgid "Set to Paid"
-msgstr "تغيير إلى «مدفوع»"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/useOrderChanges.ts
-msgid "Payment status for order {id} is now Paid."
-msgstr "حالة الدفع للطلب {id} الآن «مدفوع»."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/useOrderChanges.ts
-msgid "Payment status for order {id} is now Pending."
-msgstr "حالة الدفع للطلب {id} الآن «معلق»."
-
-#. js-lingui-explicit-id
-#: src/lib/orderSteps.ts
-#: src/pages/admin/OrderForms.tsx
-msgid "You cannot change the payment status because a refund has already been recorded for this order."
-msgstr "لا يمكنك تغيير حالة الدفع بعد تسجيل رد مبلغ لهذا الطلب."
-
-#. js-lingui-explicit-id
-#: src/lib/orderSteps.ts
-#: src/pages/admin/OrderForms.tsx
-msgid "You cannot change the payment status because the store has received the settlement for this order."
-msgstr "لا يمكنك تغيير حالة الدفع بعد استلام تسوية هذا الطلب."
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-msgid "Check with Armada"
-msgstr "تحقّق من حالة التوصيل مع أرمادا"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/OrderSheet.tsx
-msgid "Check with Armada for the latest delivery status on this booking."
-msgstr "تحقّق من حالة التوصيل مع أرمادا لمعرفة آخر تحديث لهذا الحجز."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/useOrderChanges.ts
-msgid "Order {id}: Armada now shows \"{status}\"."
-msgstr "الطلب {id}: حالة التوصيل لدى أرمادا الآن «{status}»."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/useOrderChanges.ts
-msgid "Order {id}: Armada shows no change in delivery status."
-msgstr "الطلب {id}: لم تتغيّر حالة التوصيل لدى أرمادا."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/useOrderChanges.ts
-msgid "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
-msgstr "تعذّر تأكيد حالة التوصيل مع أرمادا. لم يتغيّر شيء في الطلب. حاول مرة أخرى."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ManualOrder.tsx
-msgid "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
-msgstr "الدفع عند الاستلام موقوف لهذا الرقم بعد رفض الاستلام مرتين. اختر الدفع الإلكتروني."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ManualOrder.tsx
-msgid "Cash on delivery is unavailable for this order total. Choose online payment."
-msgstr "الدفع عند الاستلام غير متاح لهذا المبلغ. اختر الدفع الإلكتروني."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ManualOrder.tsx
-msgid "The customer's account has no valid phone number. Choose online payment."
-msgstr "لا يوجد رقم هاتف صحيح في حساب العميل. اختر الدفع الإلكتروني."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ManualOrder.tsx
-msgid "This address is no longer saved. Check the delivery address and try again."
-msgstr "لم يعد هذا العنوان محفوظًا. راجع عنوان التوصيل وحاول مرة أخرى."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ManualOrder.tsx
-msgid "Wait for the saved addresses to load. If they fail to load, select Retry."
-msgstr "انتظر حتى تظهر العناوين المحفوظة. إذا تعذّر تحميلها، اختر «إعادة المحاولة»."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ManualOrder.tsx
-msgid "Could not load the saved addresses."
-msgstr "تعذّر تحميل العناوين المحفوظة."
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ManualOrder.tsx
-msgid "This customer has no saved addresses. Only online payment is available."
-msgstr "لا توجد عناوين محفوظة لهذا العميل. يمكنك إنشاء الطلب بالدفع الإلكتروني فقط."
-
-#. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
 msgid "New discount code"
 msgstr "كود خصم جديد"
@@ -7358,6 +7017,135 @@ msgid "settlement.pending"
 msgstr "معلّقة"
 
 #. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Cash not collected"
+msgstr "لم يُحصَّل المبلغ"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "Cash collected"
+msgstr "تم تحصيل المبلغ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
+msgstr "إذا لم يحصّل السائق {amount} نقدًا، غيّر حالة الدفع من «مدفوع» إلى «معلق». لن تتغيّر حالة الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
+msgstr "إذا حصّل السائق {amount} نقدًا، غيّر حالة الدفع من «معلق» إلى «مدفوع». لن تتغيّر حالة الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Reason for change"
+msgstr "سبب التغيير"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Enter a reason for the change."
+msgstr "أدخل سبب التغيير."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Your name and reason will appear in the order history."
+msgstr "سيظهر اسمك والسبب في سجل الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Set to Pending"
+msgstr "تغيير إلى «معلق»"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Set to Paid"
+msgstr "تغيير إلى «مدفوع»"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Payment status for order {id} is now Paid."
+msgstr "حالة الدفع للطلب {id} الآن «مدفوع»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Payment status for order {id} is now Pending."
+msgstr "حالة الدفع للطلب {id} الآن «معلق»."
+
+#. js-lingui-explicit-id
+#: src/lib/orderSteps.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "You cannot change the payment status because a refund has already been recorded for this order."
+msgstr "لا يمكنك تغيير حالة الدفع بعد تسجيل رد مبلغ لهذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/lib/orderSteps.ts
+#: src/pages/admin/OrderForms.tsx
+msgid "You cannot change the payment status because the store has received the settlement for this order."
+msgstr "لا يمكنك تغيير حالة الدفع بعد استلام تسوية هذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Check with Armada"
+msgstr "تحقّق من حالة التوصيل مع أرمادا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderSheet.tsx
+msgid "Check with Armada for the latest delivery status on this booking."
+msgstr "تحقّق من حالة التوصيل مع أرمادا لمعرفة آخر تحديث لهذا الحجز."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: Armada now shows \"{status}\"."
+msgstr "الطلب {id}: حالة التوصيل لدى أرمادا الآن «{status}»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: Armada shows no change in delivery status."
+msgstr "الطلب {id}: لم تتغيّر حالة التوصيل لدى أرمادا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
+msgstr "تعذّر تأكيد حالة التوصيل مع أرمادا. لم يتغيّر شيء في الطلب. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
+msgstr "الدفع عند الاستلام موقوف لهذا الرقم بعد رفض الاستلام مرتين. اختر الدفع الإلكتروني."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Cash on delivery is unavailable for this order total. Choose online payment."
+msgstr "الدفع عند الاستلام غير متاح لهذا المبلغ. اختر الدفع الإلكتروني."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "The customer's account has no valid phone number. Choose online payment."
+msgstr "لا يوجد رقم هاتف صحيح في حساب العميل. اختر الدفع الإلكتروني."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "This address is no longer saved. Check the delivery address and try again."
+msgstr "لم يعد هذا العنوان محفوظًا. راجع عنوان التوصيل وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Wait for the saved addresses to load. If they fail to load, select Retry."
+msgstr "انتظر حتى تظهر العناوين المحفوظة. إذا تعذّر تحميلها، اختر «إعادة المحاولة»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Could not load the saved addresses."
+msgstr "تعذّر تحميل العناوين المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "This customer has no saved addresses. Only online payment is available."
+msgstr "لا توجد عناوين محفوظة لهذا العميل. يمكنك إنشاء الطلب بالدفع الإلكتروني فقط."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 msgid "To pack"
 msgstr "للتغليف"
@@ -7631,6 +7419,218 @@ msgid "Could not confirm this change. Check the order history before trying agai
 msgstr "تعذّر تأكيد التغيير. راجع سجل الطلب قبل المحاولة مجددًا."
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminCoupons.tsx
+msgid "Used"
+msgstr "المستخدم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Admin Dashboard"
+msgstr "لوحة تحكم المشرف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Welcome"
+msgstr "مرحباً"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Revenue"
+msgstr "الإيرادات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Placed orders"
+msgstr "الطلبات المستلمة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Low Stock (<5)"
+msgstr "مخزون منخفض (<5)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+msgid "Avg Order Value"
+msgstr "متوسط قيمة الطلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+msgid "Dashboard"
+msgstr "لوحة التحكم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminUsers.tsx
+msgid "Users"
+msgstr "المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order history may be out of date. Refresh it before sending again."
+msgstr "قد لا يظهر آخر تحديث في سجل الطلب. حدّث السجل قبل إعادة الإرسال."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cancel this order and any booked delivery?"
+msgstr "هل تريد إلغاء الطلب وحجز التوصيل إن وجد؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Failed to load variants"
+msgstr "فشل تحميل الخيارات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Enter non-negative prices and whole stock quantities."
+msgstr "أدخل أسعاراً لا تقل عن صفر وكميات مخزون بأعداد صحيحة غير سالبة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (EN) and SKU are required"
+msgstr "اسم الخيار (EN) ورمز SKU مطلوبان"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU, Name (EN), and Name (AR) are required"
+msgstr "SKU، الاسم (إنجليزي)، والاسم (عربي) مطلوبون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Manage Products"
+msgstr "إدارة المنتجات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SKU *"
+msgstr "SKU *"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Images (comma-separated filenames)"
+msgstr "الصور (أسماء الملفات مفصولة بفواصل)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "uploaded"
+msgstr "تم الرفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields (optional)"
+msgstr "حقول SEO (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Create Product"
+msgstr "إنشاء منتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Managed per size"
+msgstr "تُدار لكل حجم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Show less"
+msgstr "عرض أقل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Show more"
+msgstr "عرض المزيد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Extra Fields"
+msgstr "حقول إضافية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Tags"
+msgstr "الوسوم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variants"
+msgstr "الخيارات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "No variants"
+msgstr "لا توجد خيارات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (EN)"
+msgstr "اسم الخيار (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Variant name (AR)"
+msgstr "اسم الخيار (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "Add Variant"
+msgstr "إضافة خيار"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProducts.tsx
+msgid "SEO Fields"
+msgstr "حقول SEO"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Failed to load users"
+msgstr "فشل تحميل المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Manage Users"
+msgstr "إدارة المستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "No users found"
+msgstr "لا يوجد مستخدمين"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Role"
+msgstr "الصلاحية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminUsers.tsx
+msgid "Joined"
+msgstr "تاريخ الانضمام"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+#: src/pages/admin/OrderCard.tsx
+msgid "Select branch"
+msgstr "اختر الفرع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Delivery Status"
+msgstr "حالة التوصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Select for settlement"
+msgstr "تحديد للتسوية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Pickup"
+msgstr "الاستلام من"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Cancelling..."
+msgstr "جاري الإلغاء..."
+
+#. js-lingui-explicit-id
 #: src/components/ReturnPolicy.tsx
 msgid "Return sealed products in their original condition within {days} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one."
 msgstr "يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال {days} يومًا من الاستلام. في الفرع، نردّ لك المبلغ بنفس طريقة الدفع، إلا إذا وافقت على طريقة أخرى."
@@ -7844,3 +7844,213 @@ msgstr "قبل النشر، افتح إعدادات المتجر. أكمل بي�
 #: src/pages/admin/AdminPolicy.tsx
 msgid "We restored your unsaved changes. Save the draft to keep them."
 msgstr "استعدنا تغييراتك غير المحفوظة. احفظ المسودة للاحتفاظ بها."
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Log In"
+msgstr "تسجيل الدخول"
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Track your orders and use your saved addresses."
+msgstr "تتبّع طلباتك واستخدم عناوينك المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Incorrect email or password."
+msgstr "خطأ في البريد الإلكتروني أو كلمة المرور."
+
+#. js-lingui-explicit-id
+#: src/pages/LoginPage.tsx
+msgid "Account locked. Try again later."
+msgstr "تم إيقاف الدخول مؤقتاً. حاول لاحقاً."
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Save your addresses and track your orders."
+msgstr "احفظ عناوينك وتتبّع طلباتك."
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "At least 8 characters"
+msgstr "8 أحرف على الأقل"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Optional"
+msgstr "حقل اختياري"
+
+#. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Email already registered"
+msgstr "يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول أو استخدم بريداً إلكترونياً آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/ForgotPasswordPage.tsx
+msgid "Enter your email to request a reset link."
+msgstr "أدخل بريدك الإلكتروني لطلب رابط إعادة التعيين."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "You can now log in with your new password."
+msgstr "يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة."
+
+#. js-lingui-explicit-id
+#: src/pages/ResetPasswordPage.tsx
+msgid "Request a new link to reset your password."
+msgstr "اطلب رابطاً جديداً لإعادة تعيين كلمة المرور."
+
+#. js-lingui-explicit-id
+#: src/pages/NotFoundPage.tsx
+msgid "The link may have changed or the page may have been removed."
+msgstr "ربما تغيّر الرابط أو حُذفت الصفحة."
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Continue to WhatsApp"
+msgstr "المتابعة إلى واتساب"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Review your message in WhatsApp, then press Send."
+msgstr "راجع رسالتك في واتساب، ثم اضغط على زر الإرسال."
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Company"
+msgstr "الشركة"
+
+#. js-lingui-explicit-id
+#: src/components/WhatsAppForm.tsx
+msgid "Details"
+msgstr "التفاصيل"
+
+#. js-lingui-explicit-id
+#: src/pages/ComplaintsPage.tsx
+msgid "Tell us what happened and we will reply as soon as possible."
+msgstr "اكتب لنا ما حدث وسنرد عليك في أقرب وقت."
+
+#. js-lingui-explicit-id
+#: src/pages/NdaPage.tsx
+msgid "If you need a Non-Disclosure Agreement before you share sensitive information, fill in this form."
+msgstr "إذا كنت تحتاج إلى اتفاقية عدم إفصاح قبل مشاركة معلومات حساسة، فاملأ هذا النموذج."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Visit us in Al-Mubarakiya or send a message."
+msgstr "زُرنا في المباركية أو أرسل لنا رسالة."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Ground Floor, Shop 2, Automated Address Number 20746184"
+msgstr "الدور الأرضي، محل 2، الرقم الآلي للعنوان 20746184"
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Sunday to Thursday, 9 AM to 6 PM"
+msgstr "الأحد إلى الخميس، 9 صباحاً إلى 6 مساءً"
+
+#. js-lingui-explicit-id
+#: src/pages/ServicesPage.tsx
+msgid "Safety reports, certificates and labels for perfume brands."
+msgstr "تقارير وشهادات وملصقات سلامة لعلامات العطور التجارية."
+
+#. js-lingui-explicit-id
+#: src/pages/OrderTracking.tsx
+msgid "Need help with this order?"
+msgstr "هل تحتاج إلى مساعدة بشأن طلبك؟"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Opening your orders in {count, plural, one {# second} other {# seconds}}"
+msgstr "سيتم فتح صفحة الطلبات خلال {count, plural, one {ثانية واحدة} two {ثانيتين} few {# ثوانٍ} many {# ثانية} other {# ثانية}}"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Opening order tracking in {count, plural, one {# second} other {# seconds}}"
+msgstr "ستفتح صفحة تتبّع الطلب خلال {count, plural, one {ثانية واحدة} two {ثانيتين} few {# ثوانٍ} many {# ثانية} other {# ثانية}}"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Payment not confirmed"
+msgstr "تعذّر تأكيد الدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/PaymentReturn.tsx
+msgid "Your card may have been charged. Contact us and do not pay again until we check your order."
+msgstr "ربما خُصم المبلغ من بطاقتك. تواصل معنا ولا تدفع مرة أخرى حتى نتحقق من طلبك."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Rate this product"
+msgstr "ما رأيك في هذا المنتج؟"
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Your comment (optional)"
+msgstr "تعليقك (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Log Out"
+msgstr "تسجيل الخروج"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "My Orders"
+msgstr "طلباتي"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Your first order will appear here."
+msgstr "سيظهر طلبك الأول هنا."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Save a delivery address to use at checkout."
+msgstr "احفظ عنوان التوصيل لاستخدامه عند إتمام الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "We use your block and street to calculate the delivery fee."
+msgstr "نستخدم القطعة والشارع لحساب رسوم التوصيل."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Address label"
+msgstr "اسم العنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Street"
+msgstr "الشارع"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "City"
+msgstr "المدينة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Area"
+msgstr "المنطقة"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Could not cancel this order. Try again."
+msgstr "تعذّر إلغاء الطلب. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Only placed orders can be cancelled"
+msgstr "لم يعد بإمكانك إلغاء هذا الطلب. حدّث الصفحة للاطّلاع على حالته الحالية."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Personal info saved."
+msgstr "حُفظت المعلومات الشخصية."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Address saved."
+msgstr "حُفظ العنوان."

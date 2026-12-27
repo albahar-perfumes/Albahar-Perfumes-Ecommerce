@@ -375,13 +375,13 @@ test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, bro
     return layer.map(args => Array.from(args)).filter(args => args[0] === 'event' && ['LCP', 'CLS', 'INP'].includes(String(args[1])))
   })
   await page.goto('/reset-password?token=private-reset')
-  await expect(page.getByPlaceholder('New Password')).toBeVisible()
+  await expect(page.getByLabel('New Password')).toBeVisible()
   expect(await vitals()).toEqual([])
   // web-vitals skips LCP and CLS for pages it sees as hidden when it starts.
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }))
   await accept.click()
   await page.waitForLoadState('networkidle')
-  await page.getByPlaceholder('New Password').click()
+  await page.getByLabel('New Password').click()
   await page.keyboard.type('fixture-password')
   await expect.poll(async () => (await vitals()).map(args => args[1])).toEqual(expect.arrayContaining(browserName === 'chromium' ? ['CLS', 'LCP', 'INP'] : ['LCP']))
   const [, , params] = (await vitals()).find(args => args[1] === 'LCP')!
@@ -392,7 +392,7 @@ test('page speed reaches GA4 only after acceptance', async ({ page, baseURL, bro
   expect(page.url()).not.toContain('private-reset')
   expect(await page.evaluate(() => performance.getEntriesByType('navigation')[0].name)).not.toContain('private-reset')
   await reloadEntry(page)
-  await expect(page.getByPlaceholder('New Password')).toBeVisible()
+  await expect(page.getByLabel('New Password')).toBeVisible()
 })
 
 // A real reload keeps history state. Playwright's Firefox page.reload() can
@@ -479,7 +479,7 @@ for (const destination of ['stay', 'Track order', 'View Orders']) test(`renewing
     order_id: 731, total: 12, items: [{ product_id: 1, name_en: 'Oud', sku: 'TEST', quantity: 1, unit_price: 12 }],
   } } }))
   await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
-  const comment = page.getByPlaceholder('Share your experience')
+  const comment = page.getByLabel('Your comment (optional)')
   await comment.fill('Gift for a friend')
   const other = await context.newPage()
   await other.goto('/cart')
@@ -504,7 +504,7 @@ for (const destination of ['stay', 'Track order', 'View Orders']) test(`renewing
   expect(post.request().postDataJSON()).toMatchObject({ comment: 'Gift for a friend', rating: 5 })
   await page.getByRole('button', { name: 'Close', exact: true }).first().click()
   await expect(comment).toBeHidden()
-  const countdown = page.getByText(/Opening order tracking in|Redirecting to orders page in/)
+  const countdown = page.getByText(/Opening order tracking in|Opening your orders in/)
   if (destination === 'stay') {
     await expect(countdown).toBeHidden()
   } else {
@@ -554,7 +554,7 @@ test('a guest can open order tracking in a new tab', async ({ page, baseURL, bro
     page.context().waitForEvent('page'),
     link.click(browserName === 'chromium' ? { button: 'middle' } : { modifiers: ['Control'] }),
   ])
-  await expect(tab.getByRole('heading', { name: /#731/ })).toBeVisible({ timeout: 15000 })
+  await expect(tab.locator('[aria-current="step"]')).toHaveText(/Dispatched/, { timeout: 15000 })
   expect(tab.url()).not.toContain('fixture')
 })
 

@@ -3,16 +3,17 @@ import { Link } from 'react-router-dom'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { getBlogPosts } from '../lib/api'
+import { isoTime, shopDate } from '../lib/shopDate'
 import { useLocale } from '../contexts/LocaleContext'
 import { Seo } from '../components/Seo'
-import { PageState } from '../components/PageState'
+import { Skeleton } from '../components/Skeleton'
+import { FormError, PageHead } from '../components/shop/ShopPage'
 import type { BlogPost } from '../lib/types'
 
 export function BlogPage() {
   useLingui()
   const { locale } = useLocale()
-  const [posts, setPosts] = useState<BlogPost[]>([])
-  const [loading, setLoading] = useState(true)
+  const [posts, setPosts] = useState<BlogPost[]>()
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -21,46 +22,42 @@ export function BlogPage() {
       if (!ac.signal.aborted) setPosts(d)
     }).catch(() => {
       if (!ac.signal.aborted) setError(i18n.t('Failed to load posts'))
-    }).finally(() => {
-      if (!ac.signal.aborted) setLoading(false)
     })
     return () => ac.abort()
   }, [])
 
+  const summary = (post: BlogPost) => <>
+    <time dateTime={isoTime(post.created_at)}>{shopDate(post.created_at, locale)}</time>
+    <h2>{locale === 'ar' ? post.title_ar : post.title_en}</h2>
+    <p>{(locale === 'ar' ? post.excerpt_ar : post.excerpt_en) || (locale === 'ar' ? post.body_ar : post.body_en)?.slice(0, 200)}</p>
+  </>
+  const [lead, ...rest] = posts ?? []
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8 sm:py-16">
+    <div className="shop-page">
       <Seo title={i18n.t('Blog')} description={i18n.t('Latest articles and news from Al Bahar Perfumes')} />
-      <h1 className="text-2xl sm:text-3xl font-semibold font-display mb-8 text-center">{i18n.t('Our Blog')}</h1>
-      {/* Reserved height keeps the page from collapsing when posts load (or when there are none). */}
-      <div className="min-h-[420px]">
-        {loading ? (
-          <div className="space-y-6" aria-hidden="true">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="border border-border rounded-lg p-4 sm:p-6">
-                <div className="h-7 w-3/4 rounded animate-pulse bg-border/60 mb-2" />
-                <div className="h-7 w-1/2 rounded animate-pulse bg-border/60 mb-2" />
-                <div className="h-4 rounded animate-pulse bg-border/60 mb-1" />
-                <div className="h-4 w-2/3 rounded animate-pulse bg-border/60 mb-3" />
-                <div className="h-3 w-1/4 rounded animate-pulse bg-border/60" />
-              </div>
-            ))}
+      <PageHead title={i18n.t('Our Blog')} />
+      <div className="shop-list">
+        {error ? <FormError>{error}</FormError> : !posts ? <>
+          <p role="status" className="sr-only">{i18n.t('Loading...')}</p>
+          <div className="shop-posts" aria-hidden="true">
+            <div className="shop-lead"><span className="shop-photo" />{placeholder}</div>
+            <ul>{[1, 2].map(i => <li key={i}><div>{placeholder}</div></li>)}</ul>
           </div>
-        ) : (
-          <PageState error={error} empty={posts.length === 0} emptyMessage={i18n.t('No posts yet')}>
-            <div className="space-y-6">
-              {posts.map((p) => (
-                <Link key={p.id} to={`/blog/${p.slug}`} className="block border border-neutral-border rounded-lg p-4 sm:p-6 hover:border-primary transition-colors">
-                  <h2 className="text-lg sm:text-xl font-semibold mb-2">{locale === 'ar' ? p.title_ar : p.title_en}</h2>
-                  <p className="text-sm text-ink-dim line-clamp-2">{(locale === 'ar' ? p.excerpt_ar : p.excerpt_en) || (locale === 'ar' ? p.body_ar : p.body_en)?.slice(0, 200)}</p>
-                  <p className="text-xs text-ink-dim mt-3">{new Date(p.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                </Link>
-              ))}
-            </div>
-          </PageState>
+        </> : !lead ? <p role="status">{i18n.t('No posts yet')}</p> : (
+          <div className="shop-posts">
+            <Link to={`/blog/${lead.slug}`} className="shop-lead">
+              {lead.image_url && <span className="shop-photo"><img src={lead.image_url} alt="" fetchPriority="high" /></span>}
+              {summary(lead)}
+            </Link>
+            {rest.length > 0 && <ul>{rest.map(post => <li key={post.id}><Link to={`/blog/${post.slug}`}>{summary(post)}</Link></li>)}</ul>}
+          </div>
         )}
       </div>
     </div>
   )
 }
+
+const placeholder = <><time><Skeleton /></time><h2><Skeleton /></h2><p><Skeleton /></p></>
 
 export default BlogPage
