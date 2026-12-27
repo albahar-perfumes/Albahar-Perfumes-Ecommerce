@@ -6,9 +6,11 @@ import { Stars } from './ReviewForm'
 import { EmptyState } from './EmptyState'
 import { useLocale } from '../contexts/LocaleContext'
 
-function formatReviewDate(iso: string) {
-  const d = new Date(iso)
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+// The API sends UTC as "YYYY-MM-DD HH:MM:SS", which browsers read as local time without a zone.
+function formatReviewDate(utc: string, locale: string) {
+  return new Date(`${utc.replace(' ', 'T')}Z`).toLocaleDateString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en-GB', {
+    timeZone: 'Asia/Kuwait', year: 'numeric', month: 'short', day: 'numeric',
+  })
 }
 
 export function ReviewList({ productId }: { productId: number }) {
@@ -89,7 +91,7 @@ function Reviews({ productId, onRetry }: { productId: number; onRetry: () => voi
                 <p className="text-sm font-medium"><bdi>{name}</bdi></p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Stars rating={review.rating} />
-                  <span className="text-xs text-ink-dim">{formatReviewDate(review.created_at)}</span>
+                  <span className="text-xs text-ink-dim">{formatReviewDate(review.created_at, locale)}</span>
                 </div>
               </div>
             </div>

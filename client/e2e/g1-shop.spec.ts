@@ -213,6 +213,20 @@ test('the product page uses approved totals and keeps a pending review private a
   await expect.poll(products).toEqual([])
 })
 
+test.describe('a shopper with a German browser in Los Angeles', () => {
+  test.use({ locale: 'de-DE', timezoneId: 'America/Los_Angeles' })
+  test('sees review dates in the shop language and on the day in Kuwait', async ({ page }) => {
+    await page.route('**/api/reviews?*', route => route.fulfill({ json: { ok: true, data: ['20:59:59', '21:30:00'].map((time, id) => (
+      { id, rating: 5, comment: `At ${time}`, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: `2026-01-05 ${time}` })) } }))
+    await page.goto('/products/rosewood')
+    const review = (time: string) => page.locator('#reviews .bg-surface').filter({ hasText: time })
+    await expect(review('20:59:59')).toContainText('5 Jan 2026')
+    await expect(review('21:30:00')).toContainText('6 Jan 2026')
+    await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+    await expect(review('21:30:00')).toContainText('٦ يناير ٢٠٢٦')
+  })
+})
+
 test('a failed review preserves the draft and a duplicate cannot be submitted again', async ({ page }) => {
   await signInShopper(page)
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
