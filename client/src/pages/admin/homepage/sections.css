@@ -101,12 +101,13 @@ html:has(.he-editor dialog[open]) { overflow: hidden; }
 }
 @media (max-width: 810px) {
   .he-brand { font-size: 18px; gap: 6px; }
-  .he-editor .he-sections { padding-block: 16px 190px; }
+  .he-editor .he-sections { padding-block: 16px max(190px, var(--purchase-height, 0px) + 24px); }
   .he-intro h1 { font-size: 27px; }
   .he-intro h1:dir(rtl) { font-size: 31px; }
-  .he-editor .he-intro { flex-wrap: nowrap; }
-  .he-intro button, .he-warning .he-text { font-size: 13px; max-width: 80px; text-align: center; line-height: 1.45; }
-  .he-intro button { min-width: min-content; overflow-wrap: normal; }
+  /* Both rows start from their longest word, so the button moves below only when large text leaves no room beside it. */
+  .he-editor .he-warning { flex-wrap: wrap; }
+  .he-intro > div, .he-warning > span { flex: 1; max-width: 100%; overflow-wrap: break-word; }
+  .he-editor :is(.he-intro > button, .he-warning .he-text) { font-size: 13px; max-width: 80px; min-width: min-content; text-align: center; line-height: 1.45; }
   .he-intro p, .he-editor .he-warning { font-size: 13px; }
   .he-editor .he-warning { margin-top: 12px; padding: 10px; gap: 8px; }
   .he-panels { display: block; }
@@ -117,8 +118,8 @@ html:has(.he-editor dialog[open]) { overflow: hidden; }
   .he-editor .he-head h2 { font-size: 17px; }
   .he-editor .he-row { padding: 11px 8px; }
   .he-editor .he-buttons { flex-wrap: wrap; }
-  .he-sections .he-buttons button, .he-sections .he-buttons .he-primary { min-width: 44px; flex: 1; gap: 4px; padding-inline: 4px; }
-  .he-sections .he-buttons .he-outline { flex: 1.25; }
+  .he-sections .he-buttons button, .he-sections .he-buttons .he-primary { min-width: min-content; flex: 1 0 44px; gap: 4px; padding-inline: 4px; }
+  .he-sections .he-buttons .he-outline { flex-grow: 1.25; }
   .he-sections .he-buttons svg { display: none; }
   .he-sections .he-status { margin-bottom: 4px; }
   .he-sections .he-publish { padding-top: 0; }
@@ -127,6 +128,11 @@ html:has(.he-editor dialog[open]) { overflow: hidden; }
   .he-intro .he-action svg, .he-panels-nav svg { display: none; }
   .he-brand { font-size: 16px; }
 }
+/* Safari scrolls only an input's line of text clear of the bar, so leave room for its lower edge. */
+html:has(.he-editor) { scroll-padding-bottom: calc(var(--fixed-bottom) + 16px); }
+/* Large text can make the bar too tall to stay fixed over the fields. */
+.he-sections .he-publish[data-in-flow] { position: static; padding-inline: 0; margin-top: 24px; }
+.he-editor .he-sections:has(> .he-publish[data-in-flow]) { padding-bottom: 12px; }
 @media (max-height: 580px) {
   .he-sections .he-publish { position: static; padding-inline: 0; margin-top: 24px; }
   .he-editor .he-sections { padding-bottom: 12px; }

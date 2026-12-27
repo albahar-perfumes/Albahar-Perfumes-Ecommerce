@@ -10,6 +10,42 @@ export const InvalidField = createContext<string | undefined>(undefined)
 export const Catalogue = createContext<ReturnType<typeof useAdminFetch<[Category[], Product[]]>> | null>(null)
 export function useCatalogue() { return useContext(Catalogue)! }
 
+/** A ref for Retry, which disappears while its request runs. The nearest group holds the keyboard focus until Retry returns. */
+export function keepFocus(button: HTMLButtonElement) {
+  const group = button.closest<HTMLElement>('[role=group]') ?? button.closest('.he-group')!.querySelector<HTMLElement>('[role=group]')!
+  if (document.activeElement === group) button.focus({ preventScroll: true })
+  return () => { if (document.activeElement === button) group.focus({ preventScroll: true }) }
+}
+
+/** A ref for the publish bar. Large text can make it too tall to stay fixed over the fields, so it joins the page. */
+export function measurePublishBar(bar: HTMLDivElement) {
+  const style = document.documentElement.style
+  const measure = (resized: boolean) => {
+    const height = bar.offsetHeight, field = document.activeElement
+    const header = document.querySelector('header')?.offsetHeight ?? 0
+    if (height + 80 > window.innerHeight * 0.58 - header) bar.toggleAttribute('data-in-flow', true)
+    // A shorter status leaves the bar in the page, because fixing it again could cover the field staff are typing in.
+    else if (resized && !(field?.matches('.he-details :is(input, select, textarea)') && field.getBoundingClientRect().bottom > window.innerHeight - height)) bar.removeAttribute('data-in-flow')
+    style.setProperty('--purchase-height', `${getComputedStyle(bar).position === 'fixed' ? height : 0}px`)
+  }
+  // Moving the bar can resize it, so wait for the next frame.
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => measure(false))
+  })
+  const resize = () => measure(true)
+  observer.observe(bar)
+  window.addEventListener('resize', resize)
+  measure(false)
+  return () => {
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+    window.removeEventListener('resize', resize)
+    style.removeProperty('--purchase-height')
+  }
+}
+
 export type IllustratedSection = Extract<HomeSection, { type: 'hero' | 'banner' | 'text-image' }>
 export function hasImages(section: HomeSection): section is IllustratedSection {
   return section.type === 'hero' || section.type === 'banner' || section.type === 'text-image'

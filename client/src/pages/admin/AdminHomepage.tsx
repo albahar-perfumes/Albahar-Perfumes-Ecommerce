@@ -13,7 +13,7 @@ import {
   type HomeHero, type HomeRow, type PageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
-import { Catalogue, hasImages, InvalidField, missingField, newSection } from './homepage/sections'
+import { Catalogue, hasImages, InvalidField, measurePublishBar, missingField, newSection } from './homepage/sections'
 import { Icon } from './menu/MenuParts'
 import { CampaignCopy, Pair } from './homepage/CampaignCopy'
 import { ReviewFields, RowFields } from './homepage/ItemFields'
@@ -377,7 +377,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
           </InvalidField.Provider></Catalogue.Provider>
         </section>}
       </fieldset>
-    <div className="he-publish">
+    <div className="he-publish" ref={measurePublishBar}>
       <div className="he-status">
         <div role="status" tabIndex={-1} ref={feedback} aria-live="polite"><span key={announcement}>{label[stale ? 'conflict' : status]}</span></div>
         {stale && <button type="button" className="he-text" onClick={() => ask('reload', reload)}>{i18n.t('Reload')}</button>}

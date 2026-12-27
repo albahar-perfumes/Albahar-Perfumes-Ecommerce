@@ -29,6 +29,8 @@
   touch-action: manipulation;
   transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .16s;
 }
+/* Without this, a button can shrink to less than one word and break inside it. */
+.he-editor :is(button, h1):not(.he-row, .me-row) { overflow-wrap: break-word; }
 .he-editor :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .he-editor button:disabled { cursor: default; opacity: .48; }
 .he-editor :is(button:enabled, a):active { transform: scale(.97); }
@@ -49,6 +51,7 @@
 }
 .he-bar, .he-publish { padding: 12px var(--he-edge); }
 .he-bar { gap: 28px; color: var(--he-pale); background: var(--he-deep); }
+.he-editor .he-bar button { flex: none; }
 .he-bar img { width: 30px; height: 40px; object-fit: contain; }
 .he-back svg { display: none; }
 .he-back:dir(rtl) svg { transform: scaleX(-1); }
@@ -85,8 +88,9 @@ body.he-frame { overflow: auto; background: #faf6ee; }
 .he-group :is(p, small), .he-note { font-size: 14px; line-height: 1.7; color: var(--he-muted); }
 .he-group p { margin-top: 10px; }
 .he-links { gap: 12px; flex-wrap: wrap; }
-.he-choice { display: flex; border: 1px solid var(--he-muted); flex: none; }
-.he-choice button { flex: 1; line-height: 1.3; padding: 6px 14px; font-size: 14px; }
+.he-choice { display: flex; flex-wrap: wrap; border: 1px solid var(--he-muted); flex: none; }
+.he-editor .he-choice button { flex: 1 0 44px; min-width: min-content; max-width: 100%; }
+.he-choice button { line-height: 1.3; padding: 6px 14px; font-size: 14px; }
 .he-heading button { flex: auto; }
 .he-choice [aria-pressed=true] { background: var(--he-deep); color: var(--he-pale); }
 .he-setting { min-height: 52px; font-weight: 650; cursor: pointer; }

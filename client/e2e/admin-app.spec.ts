@@ -246,6 +246,79 @@ test('staff can reach the settlement date by keyboard between the offline messag
   await reach(submit, tab)
 })
 
+for (const lang of ['en', 'ar']) for (const [width, height] of [[320, 590], [320, 720], [820, 720]]) test(`long settings fields stay between the notice and the cookie prompt in ${lang} at ${width} x ${height}`, async ({ page, context, browserName }) => {
+  await page.setViewportSize({ width, height })
+  const text = { ar: 'نص الشحن '.repeat(30), en: 'Shipping text '.repeat(30) }
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, freeDeliveryThreshold: 20, cashOrderLimit: 100, returnDays: 7,
+    deliveryEstimate: { ar: 'اليوم', en: 'Today' }, shipping: text, returns: text, popularSearches: [], announcement: { enabled: false, ar: '', en: '', link: '' },
+    whatsapp: '+96512345678', phone: '+96512345678', homepageVideoEnabled: true } } }))
+  await page.goto(`/admin/settings?lang=${lang}`)
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' })
+  const estimate = page.locator('input[name=en]')
+  await expect(estimate).toBeVisible()
+  await context.setOffline(true)
+  const notice = page.locator('.sticky:has([role=status])').first()
+  await expect(notice).toBeVisible()
+  await estimate.focus()
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  for (const [name, key] of [['shipping_ar', tab], ['shipping_en', tab], ['returns_ar', tab], ['returns_en', tab], ['returns_ar', `Shift+${tab}`], ['shipping_en', `Shift+${tab}`]]) {
+    await page.keyboard.press(key)
+    const field = page.locator(`textarea[name=${name}]`)
+    await expect(field).toBeFocused()
+    await expect.poll(async () => {
+      const [bar, box, prompt] = await Promise.all([notice.boundingBox(), field.boundingBox(), page.locator('.cookie-strip').boundingBox()])
+      const start = bar!.y + bar!.height
+      // A field taller than the space between them starts at the top of it.
+      return box!.y >= start - 1 && (box!.y + box!.height <= prompt!.y + 1 || (box!.height > prompt!.y - start && box!.y <= start + 1))
+    }).toBe(true)
+  }
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true })
+
+  for (const where of ['field', 'label']) for (const [width, scale] of [[320, 200], [1024, 100]]) test(`pressing the ${where} of a long settings field never scrolls to it at ${width} px`, async ({ page, context }) => {
+    await page.addInitScript(() => {
+      const scroll = window.scrollBy.bind(window) as (options: ScrollToOptions) => void
+      window.scrollBy = ((options: ScrollToOptions) => { document.documentElement.dataset.scrolled = 'true'; scroll(options) }) as typeof window.scrollBy
+    })
+    await page.setViewportSize({ width, height: 720 })
+    const lines = ['Shipping', 'Second', 'Third', 'Fourth', 'Fifth'].join(String.fromCharCode(10)), text = { ar: lines, en: lines }
+    await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, freeDeliveryThreshold: 20, cashOrderLimit: 100, returnDays: 7,
+      deliveryEstimate: { ar: 'اليوم', en: 'Today' }, shipping: text, returns: text, popularSearches: [], announcement: { enabled: false, ar: '', en: '', link: '' },
+      whatsapp: '+96512345678', phone: '+96512345678', homepageVideoEnabled: true } } }))
+    await page.goto('/admin/settings?lang=en')
+    await page.addStyleTag({ content: `html { font-size: ${scale}% !important }` })
+    const field = page.locator('textarea[name=shipping_en]')
+    await expect(field).toBeVisible()
+    await context.setOffline(true)
+    await expect(page.locator('.sticky:has([role=status])').first()).toBeVisible()
+    for (const press of ['double-click', 'click', 'tap']) {
+      await field.fill(lines)
+      await page.locator('input[name=en]').focus()
+      const prompt = (await page.locator('.cookie-strip').boundingBox())!.y
+      // The prompt covers all but the first line.
+      await field.evaluate((element, top) => { element.scrollTop = 0; scrollTo({ top: scrollY + element.getBoundingClientRect().top - top, behavior: 'instant' }) }, prompt - 25 * scale / 100)
+      const before = (await field.boundingBox())!, x = before.x + 60 * scale / 100, y = before.y + (where === 'field' ? 18 : -10) * scale / 100
+      if (press === 'tap') await page.touchscreen.tap(x, y)
+      else if (press === 'click') await page.mouse.click(x, y, { delay: 80 })
+      else await page.mouse.dblclick(x, y, { delay: 80 })
+      await page.evaluate(() => new Promise(done => setTimeout(done, 200)))
+      if (where === 'field') {
+        await expect(field, press).toBeFocused()
+        const after = (await field.boundingBox())!.y
+        if (press === 'double-click') {
+          await page.keyboard.type('X')
+          await expect(field).toHaveValue(lines.replace('Shipping', 'X'))
+        }
+        expect(after, press).toBeCloseTo(before.y, 0)
+      }
+      // After a press on the label, the browser itself scrolls to the field. The page must not scroll as well.
+      await expect(page.locator('html'), press).not.toHaveAttribute('data-scrolled')
+    }
+  })
+})
+
 test('staff see "Offline" when an invoice download fails or "Mark Paid" stalls, and the app sends "Mark Paid" only once', async ({ page }) => {
   test.slow() // The connection check can take up to eight seconds.
   const order = { id: 21, items: [], status: 'confirmed', history: [], total: 12, created_at: '2026-01-01 22:00:00', payment_method: 'online', payment_status: 'pending' }
@@ -373,13 +446,17 @@ test('a courier booking that was answered is not followed by an offline message 
   expect(bookings).toBe(1)
 })
 
-test('Back during a stuck refresh keeps the retry within reach in an editor with unsaved changes', async ({ page }) => {
+for (const [editor, path] of [['Menu editor', '/admin/menu'], ['Homepage editor', '/admin/homepage']]) test(`Back during a stuck refresh keeps the retry within reach in the ${editor} with unsaved changes`, async ({ page }) => {
   const link = { ar: 'الكل', en: 'Shop all', url: '/products' }
   const group = { ar: 'المتجر', en: 'Collections', items: [link] }
   await page.route('**/api/admin/menu', route => route.fulfill({ json: { ok: true, data: { revision: 1, menu: { header: [group], mega: [group], footer: [group] }, pages: [link] } } }))
+  const reviews = { type: 'reviews', hidden: false, content: { title: { ar: 'آراء', en: 'Opinions' }, count: 3 } }
+  await page.route('**/api/admin/homepage', route => route.fulfill({ json: { ok: true, data: { revision: 1, draft: null, published: [reviews], updated: null, publishedBy: null, canRestore: false } } }))
+  await page.route('**/api/admin/homepage/items', route => route.fulfill({ json: { ok: true, data: { rows: [], reviews: [], reviewCount: 2 } } }))
   await page.goto('/admin/orders?lang=en')
-  await page.getByRole('link', { name: 'Menu editor' }).click()
-  await page.getByLabel('English label').fill('Changed')
+  await page.getByRole('link', { name: editor }).click()
+  if (path === '/admin/homepage') await page.getByRole('button', { name: /Opinions/ }).click()
+  await page.getByLabel(path === '/admin/homepage' ? 'Title · English' : 'English label').fill('Changed')
   await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   const asked: string[] = []
@@ -391,9 +468,9 @@ test('Back during a stuck refresh keeps the retry within reach in an editor with
   await page.clock.install()
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Refresh', exact: true }).click({ noWaitAfter: true })
-  await expect.poll(() => asked).toEqual(['/admin/menu'])
+  await expect.poll(() => asked).toEqual([path])
   await page.evaluate(() => history.back())
-  await expect.poll(() => asked).toEqual(['/admin/menu', '/admin/orders'])
+  await expect.poll(() => asked).toEqual([path, '/admin/orders'])
   await page.clock.runFor(15000)
   await expect(page.locator('dialog[open]')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Refresh Page' })).toBeFocused()
