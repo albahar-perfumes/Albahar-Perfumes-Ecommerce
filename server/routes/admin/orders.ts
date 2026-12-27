@@ -9,9 +9,9 @@ import { staffInvoiceLink } from '../../lib/invoiceLinks.js'
 import { sendInvoiceEmail } from '../../lib/email.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
 import { cancelOrder } from '../../lib/cancelOrder.js'
-import { changeOrder, historyFor, isFulfilment, isValidTransition, receiveSettlements, record } from '../../lib/orderState.js'
+import { changeOrder, correctCashPayment, historyFor, isFulfilment, isValidTransition, receiveSettlements, record } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
-import { blockedPhones, deliveryPhone, orderPhone, updateRefusals } from '../../lib/refusals.js'
+import { blockedPhones, deliveryPhone, orderPhone, updateRefusals, validPhone } from '../../lib/refusals.js'
 import { receiveReturn, returnRequest } from '../../lib/returns.js'
 import { recordRefund, refundableBalance, refundRequest } from '../../lib/refunds.js'
 
@@ -148,6 +148,16 @@ router.post('/orders/:id/refunds', requirePermission('record_payments_and_refund
   res.json({ ok: true, data: null })
 })
 
+const cashCorrection = z.object({ payment_status: z.enum(['pending', 'paid']), note: z.string().trim().min(1).max(500) }).strict()
+router.post('/orders/:id/cash-payment', requirePermission('record_payments_and_refunds'), (req, res) => {
+  const parsed = cashCorrection.safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid correction' })
+  const { payment_status, note } = parsed.data
+  const error = correctCashPayment(Number(req.params.id), payment_status, req.user!.id, note, req.get('If-Match'))
+  if (error) return void res.status(error === 'STALE_ORDER' ? 412 : 409).json({ ok: false, error })
+  res.json({ ok: true, data: null })
+})
+
 const changeStatus = requirePermission(req => req.body?.status === 'cancelled' ? 'cancel_orders' : 'pack_and_book_courier')
 router.patch('/orders/:id/status', changeStatus, async (req, res) => {
   const db = getDb()
@@ -196,10 +206,20 @@ router.get('/orders/draft/options', createManualOrders, (_req, res) => {
   res.json({ ok: true, data: { users, products, variants } })
 })
 
+router.get('/orders/draft/addresses/:userId', createManualOrders, (req, res) => {
+  const addresses = getDb().prepare(`SELECT a.id, a.label, a.street, a.city, a.area, a.block, a.building, a.floor, a.apartment, a.is_default
+    FROM addresses a JOIN users u ON u.id=a.user_id WHERE u.id=? AND u.role='customer'
+    ORDER BY a.is_default DESC, a.id DESC`).all(Number(req.params.userId))
+  res.set('Cache-Control', 'private, no-store')
+  res.json({ ok: true, data: addresses })
+})
+
 router.post('/orders/draft', createManualOrders, (req, res) => {
   const db = getDb()
-  const { user_id, items, notes, price_type = 'retail' } = req.body
+  const { user_id, items, notes, price_type = 'retail', payment_method = 'online', address_id } = req.body
   if (price_type !== 'retail' && price_type !== 'wholesale') return void res.status(400).json({ ok: false, error: 'Invalid price type' })
+  if (payment_method !== 'online' && payment_method !== 'cash_on_delivery') return void res.status(400).json({ ok: false, error: 'Invalid payment method' })
+  if (address_id !== undefined && !Number.isSafeInteger(address_id)) return void res.status(400).json({ ok: false, error: 'Invalid delivery address' })
 
   if (!user_id || !items || !Array.isArray(items) || items.length === 0) {
     res.status(400).json({ ok: false, error: 'user_id and items array required' })
@@ -218,8 +238,12 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
   // The form reuses the attempt ID after a lost response. Check for a saved order before creating another.
   const attempt = z.uuid().optional().safeParse(req.body.attempt)
   if (!attempt.success) return void res.status(400).json({ ok: false, error: 'Invalid attempt' })
+  // Customers can edit a saved address in place, so its ID alone does not identify the destination.
+  const address = db.prepare(`SELECT id, street, city, area, block, building, floor, apartment, latitude, longitude
+    FROM addresses WHERE user_id=? AND ${address_id === undefined ? 'is_default=1' : 'id=?'} LIMIT 1`)
+    .get(...(address_id === undefined ? [user_id] : [user_id, address_id])) as { id: number } | undefined
   const requestKey = createHash('sha256').update(JSON.stringify([
-    req.user!.id, user_id, price_type, notes, req.body.expected_subtotal, req.body.expected_prices,
+    req.user!.id, user_id, price_type, payment_method, address, notes, req.body.expected_subtotal, req.body.expected_prices,
     validated.items.map(item => [item.product_id, item.variant_id, item.quantity]),
   ])).digest('hex')
 
@@ -233,16 +257,20 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
     }
     // Same order-intake module as customer checkout: variant price, variant
     // stock, and the atomic decrement all come from one implementation.
-    const addressId = db.prepare('SELECT id FROM addresses WHERE user_id=? AND is_default=1 LIMIT 1').pluck().get(user_id) as number | undefined
+    if (address_id !== undefined && !address) throw new Error('INVALID_ADDRESS')
+    const cash = payment_method === 'cash_on_delivery'
+    const phone = cash ? deliveryPhone(db.prepare('SELECT phone FROM users WHERE id=?').pluck().get(user_id)) : undefined
+    if (cash && !validPhone(phone)) throw new Error('CASH_PHONE')
     const { orderId } = createOrder({
       userId: user_id,
-      addressId,
+      addressId: address?.id,
       items: validated.items,
       notes,
       wholesale: price_type === 'wholesale',
       expectedSubtotal: req.body.expected_subtotal,
       expectedPrices: req.body.expected_prices,
       staffId: req.user!.id,
+      checkout: cash ? { method: 'cash_on_delivery', phone } : undefined,
     })
     if (attempt.data) db.prepare('INSERT INTO manual_order_attempts (attempt, request_key, order_id) VALUES (?, ?, ?)').run(attempt.data, requestKey, orderId)
     return { orderId, prior: null }

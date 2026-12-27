@@ -1,7 +1,7 @@
 import { fetchApi, fetchPage } from './core'
 import type { OrderStatus } from '../config'
 import type { RefundMethod, ReturnedItem } from '../types'
-import type { Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
+import type { Address, Product, AdminOrder, Order, Coupon, AdminUser, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
 export function getAdminProductVariants(productId: number, signal?: AbortSignal) {
   return fetchApi<AdminVariant[]>(`/admin/products/${productId}/variants`, undefined, signal)
@@ -111,6 +111,12 @@ export function getDraftOptions() {
   }>('/admin/orders/draft/options')
 }
 
+export type DraftAddress = Omit<Address, 'user_id' | 'latitude' | 'longitude'>
+
+export function getDraftAddresses(userId: number) {
+  return fetchApi<DraftAddress[]>(`/admin/orders/draft/addresses/${userId}`)
+}
+
 export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: AbortSignal) {
   return fetchApi<null>(`/admin/users/${id}/wholesale`, { method: 'PATCH', body: JSON.stringify({ is_wholesale }) }, signal)
 }
@@ -118,6 +124,7 @@ export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: 
 export function createDraftOrder(data: {
   attempt: string
   user_id: number; price_type: 'retail' | 'wholesale'; expected_subtotal: number
+  payment_method: 'online' | 'cash_on_delivery'; address_id?: number
   expected_prices: { price: number; list_price: number | null }[]
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>; notes?: string
 }, signal?: AbortSignal) {
@@ -133,6 +140,7 @@ type OrderAction = { action: 'refusal' | 'clear-cash-block' }
   | { action: 'returns'; branch: string; sealed: true } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
   | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
   | { action: 'gateway'; amount: number; note: string }
+  | { action: 'cash-payment'; payment_status: 'pending' | 'paid'; note: string }
 
 export function submitOrderAction(order: AdminOrder, { action, ...data }: OrderAction) {
   const { id, history } = order

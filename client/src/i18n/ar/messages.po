@@ -6722,3 +6722,128 @@ msgstr "قد يُحفظ الطلب ببيانات المحاولة الأولى.
 #: src/lib/adminApp.ts
 msgid "The page hasn't refreshed."
 msgstr "لم يكتمل تحديث الصفحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Cash not collected"
+msgstr "لم يُحصَّل المبلغ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Cash collected"
+msgstr "تم تحصيل المبلغ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "If the driver did not collect {amount} in cash, change the payment status from Paid to Pending. The fulfilment status does not change."
+msgstr "إذا لم يحصّل السائق {amount} نقدًا، غيّر حالة الدفع من «مدفوع» إلى «معلق». لن تتغيّر حالة الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "If the driver collected {amount} in cash, change the payment status from Pending to Paid. The fulfilment status does not change."
+msgstr "إذا حصّل السائق {amount} نقدًا، غيّر حالة الدفع من «معلق» إلى «مدفوع». لن تتغيّر حالة الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Reason for change"
+msgstr "سبب التغيير"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Enter a reason for the change."
+msgstr "أدخل سبب التغيير."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Your name and reason will appear in the order history."
+msgstr "سيظهر اسمك والسبب في سجل الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Set to Pending"
+msgstr "تغيير إلى «معلق»"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Set to Paid"
+msgstr "تغيير إلى «مدفوع»"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Payment status for order {id} is now Paid."
+msgstr "حالة الدفع للطلب {id} الآن «مدفوع»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "Payment status for order {id} is now Pending."
+msgstr "حالة الدفع للطلب {id} الآن «معلق»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "You cannot change the payment status because a refund has already been recorded for this order."
+msgstr "لا يمكنك تغيير حالة الدفع بعد تسجيل رد مبلغ لهذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderActions.tsx
+msgid "You cannot change the payment status because the store has received the settlement for this order."
+msgstr "لا يمكنك تغيير حالة الدفع بعد استلام تسوية هذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Check with Armada"
+msgstr "تحقّق من حالة التوصيل مع أرمادا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderCard.tsx
+msgid "Check with Armada for the latest delivery status on this booking."
+msgstr "تحقّق من حالة التوصيل مع أرمادا لمعرفة آخر تحديث لهذا الحجز."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {id}: Armada now shows \"{status}\"."
+msgstr "الطلب {id}: حالة التوصيل لدى أرمادا الآن «{status}»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {id}: Armada shows no change in delivery status."
+msgstr "الطلب {id}: لم تتغيّر حالة التوصيل لدى أرمادا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Could not confirm the delivery status with Armada. Nothing changed on this order. Try again."
+msgstr "تعذّر تأكيد حالة التوصيل مع أرمادا. لم يتغيّر شيء في الطلب. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cash on delivery is blocked for this phone number after two refused deliveries. Choose online payment."
+msgstr "الدفع عند الاستلام موقوف لهذا الرقم بعد رفض الاستلام مرتين. اختر الدفع الإلكتروني."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Cash on delivery is unavailable for this order total. Choose online payment."
+msgstr "الدفع عند الاستلام غير متاح لهذا المبلغ. اختر الدفع الإلكتروني."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "The customer's account has no valid phone number. Choose online payment."
+msgstr "لا يوجد رقم هاتف صحيح في حساب العميل. اختر الدفع الإلكتروني."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "This address is no longer saved. Check the delivery address and try again."
+msgstr "لم يعد هذا العنوان محفوظًا. راجع عنوان التوصيل وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Wait for the saved addresses to load. If they fail to load, select Retry."
+msgstr "انتظر حتى تظهر العناوين المحفوظة. إذا تعذّر تحميلها، اختر «إعادة المحاولة»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Could not load the saved addresses."
+msgstr "تعذّر تحميل العناوين المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "This customer has no saved addresses. Only online payment is available."
+msgstr "لا توجد عناوين محفوظة لهذا العميل. يمكنك إنشاء الطلب بالدفع الإلكتروني فقط."

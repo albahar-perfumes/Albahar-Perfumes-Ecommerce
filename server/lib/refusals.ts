@@ -7,6 +7,10 @@ export function deliveryPhone(value: unknown) {
   return digits.length === 8 ? `+965${digits}` : digits ? `+${digits}` : ''
 }
 
+export function validPhone(phone: string | undefined) {
+  return /^\+[1-9]\d{7,14}$/.test(phone ?? '')
+}
+
 export const orderPhone = `COALESCE(o.booking_phone, CASE WHEN json_valid(o.shipping_address)
   THEN nullif(json_extract(o.shipping_address, '$.phone'),'') END,
   CASE WHEN o.status <> 'delivery_failed' THEN u.phone END)`
@@ -25,7 +29,7 @@ export function updateRefusals(id: number, staffId: number, action: 'refuse' | '
       WHERE o.id=?`).get(id) as { status: string; phone: string | null } | undefined
     if (!order) return false
     const phone = deliveryPhone(order.phone)
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) return false
+    if (!validPhone(phone)) return false
     if (action === 'clear') {
       if (!blockedPhones([phone]).has(phone)) return false
       db.prepare('UPDATE delivery_refusals SET cleared=1 WHERE phone=? AND cleared=0').run(phone)

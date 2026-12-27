@@ -8,7 +8,7 @@ export { getMyOrders, createOrder, cancelMyOrder, getMyAddresses, createAddress,
 
 export { getReviews, getMyReviewStatus, validateCoupon, initiatePayment, getPaymentStatus, createReview, getPaymentOrderItems, createGuestReview } from './api/checkout'
 
-export { estimateDeliveryFee, dispatchDelivery, checkDelivery, confirmBookingAbsent, getKuwaitAreas, getKuwaitAreaData } from './api/delivery'
+export { estimateDeliveryFee, dispatchDelivery, checkDelivery, refreshDelivery, confirmBookingAbsent, getKuwaitAreas, getKuwaitAreaData } from './api/delivery'
 
 export { uploadImages } from './api/upload'
 
