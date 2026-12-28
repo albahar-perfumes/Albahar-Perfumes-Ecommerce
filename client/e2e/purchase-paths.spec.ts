@@ -1222,7 +1222,10 @@ test.describe('product editor', () => {
     held.resolve()
     await expect(page.getByRole('alert').filter({ hasText: 'Copy your changes' })).toBeVisible()
     await expect(sku).toBeFocused()
-    expect(await sku.boundingBox()).toEqual(before)
+    // Firefox can move a field that sits partly above the screen by one pixel while it lays out the message.
+    const after = (await sku.boundingBox())!
+    expect(Math.abs(after.y - before!.y)).toBeLessThan(2)
+    expect({ ...after, y: 0 }).toEqual({ ...before!, y: 0 })
     await expect(sku).toHaveValue('NEW')
   })
 
