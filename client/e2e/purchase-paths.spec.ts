@@ -1222,7 +1222,7 @@ test.describe('product editor', () => {
     held.resolve()
     await expect(page.getByRole('alert').filter({ hasText: 'Copy your changes' })).toBeVisible()
     await expect(sku).toBeFocused()
-    // Firefox can move a field that sits partly above the screen by one pixel while it lays out the message.
+    // One Firefox run on GitHub measured this field 1 px higher after the message. The cause is not known.
     const after = (await sku.boundingBox())!
     expect(Math.abs(after.y - before!.y)).toBeLessThan(2)
     expect({ ...after, y: 0 }).toEqual({ ...before!, y: 0 })
