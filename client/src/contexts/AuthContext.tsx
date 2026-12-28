@@ -150,18 +150,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Wait for a failed attempt before showing the logout warning.
   const [logoutFailed, setLogoutFailed] = useState(logoutUnfinished)
   if (!unfinished && logoutFailed) setLogoutFailed(false)
-  const [otherTabsOpen, setOtherTabsOpen] = useState(false)
+  // An admin logout reloads the page and leaves this in its history entry.
+  const [otherTabsOpen, setOtherTabsOpen] = useState(() => !!history.state?.usr?.otherTabsOpen)
+  // A screen reader announces only a change, so the message has to come after the page.
+  const [messageWaits, setMessageWaits] = useState(otherTabsOpen)
 
   useEffect(() => {
-    // An admin logout reloads the page. Add the message late, because a screen reader announces only a change.
-    if (!history.state?.usr?.otherTabsOpen) return
-    const timer = setTimeout(() => {
-      setOtherTabsOpen(true)
-      // Do not repeat it when the shopper reloads this page later.
-      history.replaceState({ ...history.state, usr: { ...history.state?.usr, otherTabsOpen: undefined } }, '')
-    }, 500)
+    if (!messageWaits) return
+    // Do not repeat the message when the shopper reloads or returns to this entry later.
+    history.replaceState({ ...history.state, usr: { ...history.state?.usr, otherTabsOpen: undefined } }, '')
+    const timer = setTimeout(() => setMessageWaits(false), 500)
     return () => clearTimeout(timer)
-  }, [])
+  }, [messageWaits])
 
   const login = useCallback(async (email: string, password: string, previewLogin = false) => {
     const { user: u, token: t } = await startSession(async signal => {
@@ -227,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const reloadSession = useCallback(() => {
     const session = currentSession()
     know(session && getTokenFromStorage())
+    if (session) setOtherTabsOpen(false)
     setUser(session?.user ?? null)
     setToken(session?.token ?? null)
   }, [setUser, setToken])
@@ -276,7 +277,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         keepUnsavedLogin(null)
       }
       // Someone logged in from another tab after this one logged out.
-      if (knownToken) setRequestedLogout(false)
+      if (knownToken) {
+        setRequestedLogout(false)
+        setOtherTabsOpen(false)
+      }
       setToken(knownToken)
       setUser(knownToken ? saved : null)
     }
@@ -304,7 +308,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken, reloadSession])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, otherTabsOpen, login, signup, logout, changePassword, updateUser, reloadSession, checkSession }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, otherTabsOpen: otherTabsOpen && !messageWaits, login, signup, logout, changePassword, updateUser, reloadSession, checkSession }}>
       {children}
     </AuthContext.Provider>
   )
