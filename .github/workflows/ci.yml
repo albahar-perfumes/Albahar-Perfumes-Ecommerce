@@ -6,9 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to the same branch or PR cancels the older run, so the free minutes go to the latest code.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   server:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     env:
       FFMPEG_PATH: /usr/bin/ffmpeg
     defaults:
@@ -34,7 +39,7 @@ jobs:
       - run: npm test
 
   client:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     defaults:
       run:
         working-directory: client
@@ -53,7 +58,7 @@ jobs:
       - run: npm run build
 
   browsers:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     strategy:
       fail-fast: false
