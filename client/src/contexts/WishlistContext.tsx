@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useAuth } from './AuthContext'
-import { fetchApi, getTokenFromStorage } from '../lib/api/core'
+import { fetchApi, loginCurrent } from '../lib/api/core'
 import { guestWishlist } from '../lib/guestWishlist'
 
 interface Wishlist {
@@ -31,12 +31,12 @@ async function syncWishlist(token: string, signal: AbortSignal) {
   const pending = guest.filter(id => !saved.has(id))
   // Oldest batch first. A failed response leaves the full guest list for a safe retry.
   for (let end = pending.length; end > 0; end -= 100) {
-    if (signal.aborted || getTokenFromStorage() !== token) return
+    if (signal.aborted || !loginCurrent(token)) return
     const product_ids = pending.slice(Math.max(0, end - 100), end)
     ids = await fetchApi<number[]>('/wishlist/merge', { method: 'POST', headers, body: JSON.stringify({ product_ids }) }, signal)
     if (!Array.isArray(ids)) throw new Error('Invalid wishlist response')
   }
-  if (signal.aborted || getTokenFromStorage() !== token) return
+  if (signal.aborted || !loginCurrent(token)) return
   if (guest.length) {
     const merged = new Set(guest)
     guestWishlist.set(guestWishlist.latest().filter(id => !merged.has(id)))
@@ -45,7 +45,7 @@ async function syncWishlist(token: string, signal: AbortSignal) {
 }
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
-  const { user, token } = useAuth()
+  const { user, token, checkSession } = useAuth()
   const session = user && !user.previewLogin ? token : null
   const guest = useSyncExternalStore(guestWishlist.subscribe, guestWishlist.get)
   const [account, setAccount] = useState<{ session: string; ids: number[]; error: boolean } | null>(null)
@@ -56,21 +56,26 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   if (previousSession !== session) { setPreviousSession(session); setAccount(null); setWriting(null) }
 
   useEffect(() => {
-    if (!session) return
+    // Another tab can log in or out before this page hears about it. The shopper and the token must match too.
+    if (!session || !checkSession()) return
     const ac = new AbortController()
-    const current = () => !ac.signal.aborted && getTokenFromStorage() === session
+    const current = () => !ac.signal.aborted && loginCurrent(session)
     const load = async () => {
-      if (!current()) return
-      const ids = await syncWishlist(session, ac.signal)
+      const ids = current() ? await syncWishlist(session, ac.signal) : undefined
       if (ids && current()) setAccount({ session, ids, error: false })
+      // The page changes to the current login, which loads its own list.
+      else if (!ac.signal.aborted) checkSession()
     }
     // Other shop tabs also see sign-in. Only one should submit the guest list.
     const synced = navigator.locks
       ? navigator.locks.request('guest-wishlist-merge', { signal: ac.signal }, load)
       : Promise.resolve().then(load)
-    synced.catch(() => { if (current()) setAccount({ session, ids: [], error: true }) })
+    synced.catch(() => {
+      if (current()) setAccount({ session, ids: [], error: true })
+      else if (!ac.signal.aborted) checkSession()
+    })
     return () => { ac.abort(); write.current?.abort(); write.current = null }
-  }, [session, refresh])
+  }, [session, refresh, checkSession])
 
   const active = session && account?.session === session ? account : null
   const retry = () => { setAccount(null); setWriting(null); setRefresh(n => n + 1) }
@@ -80,17 +85,18 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       guestWishlist.set(current.includes(id) ? current.filter(i => i !== id) : [id, ...current])
       return
     }
-    if (!active || active.error || write.current || getTokenFromStorage() !== session) return
+    if (!active || active.error || write.current || !checkSession()) return
     const ac = new AbortController()
     write.current = ac
     setWriting(session)
     fetchApi<number[]>(`/wishlist/${id}`, { method: active.ids.includes(id) ? 'DELETE' : 'PUT',
       headers: { Authorization: `Bearer ${session}` } }, ac.signal).then(ids => {
-      if (!ac.signal.aborted && getTokenFromStorage() === session) setAccount({ session, ids, error: false })
+      if (!ac.signal.aborted && loginCurrent(session)) setAccount({ session, ids, error: false })
     }).catch(() => {
-      if (!ac.signal.aborted && getTokenFromStorage() === session) setAccount({ ...active, error: true })
+      if (!ac.signal.aborted && loginCurrent(session)) setAccount({ ...active, error: true })
     }).finally(() => {
-      if (write.current === ac) { write.current = null; setWriting(null) }
+      // A write stopped by a change of login has no newer write to wait for.
+      if (write.current === ac || !write.current) { write.current = null; setWriting(null) }
     })
   }
 

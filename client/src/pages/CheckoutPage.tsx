@@ -23,6 +23,7 @@ import { OrderAction, OrderSummary } from '../components/OrderSummary'
 import { CouponInput } from '../components/CouponInput'
 import { AddressSelector, type AddressForm } from '../components/AddressSelector'
 import type { Address, CartItem } from '../lib/types'
+import { asLogin } from '../lib/api/core'
 import { i18n } from '@lingui/core'
 import '../components/shop/purchase.css'
 
@@ -60,7 +61,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
   useLingui()
   const { locale } = useLocale()
   const { settings, failed: settingsFailed, cashLimitRejected, refreshCashLimit, reload: reloadSettings } = useSettings()
-  const { user } = useAuth()
+  const { user, token, checkSession } = useAuth()
+  // Another tab can log in or out before this page hears about it. Requests keep to this page's login.
+  const pageToken = user && token
+  const login = asLogin(pageToken)
   const cart = useCart()
   const snapshot = selection ? `cash:${user?.id ?? 'guest'}:${selection.url}` : cartSnapshot(cart.items)
   const [attempt] = useState(() => selection ? cashAttempt(snapshot) : undefined)
@@ -178,6 +182,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
       if (!stillHere()) return
       setSubmission(undefined)
       if (submission.userId !== user?.id) return
+      // The page has already changed to the current login.
+      if (error instanceof Error && error.message === 'LOGIN_CHANGED') return
       const raw = error instanceof TypeError ? 'NETWORK' : error instanceof Error ? error.message : 'FAILED'
       if (raw === 'CASH_STORAGE') {
         setCash(false)
@@ -226,24 +232,26 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }, [payError, phoneError])
 
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id || !checkSession()) return
     const ac = new AbortController()
-    getMyAddresses(ac.signal).then(a => {
+    getMyAddresses(ac.signal, { Authorization: `Bearer ${token}` }).then(a => {
       if (ac.signal.aborted) return
       setAddresses(a)
-      setSelectedAddress(a[0]?.id ?? null)
+      setSelectedAddress(selected => a.some(address => address.id === selected) ? selected : a[0]?.id ?? null)
     }).catch(() => {
       if (!ac.signal.aborted) setPayError('LOAD')
     }).finally(() => { if (!ac.signal.aborted) setLoadingAddr(false) })
     return () => ac.abort()
-  }, [user?.id])
+  }, [user?.id, token, checkSession])
 
   useEffect(() => {
     if (!destination) return
     const ac = new AbortController()
     const timer = setTimeout(async () => {
+      // A saved address belongs to this page's shopper. The page starts again for a new login.
+      if (!checkSession()) return
       try {
-        const result = await estimateDeliveryFee(destination, undefined, ac.signal)
+        const result = await estimateDeliveryFee(destination, undefined, ac.signal, asLogin(pageToken))
         if (!ac.signal.aborted) {
           setQuote({ address: destination, ...result })
           setQuoteError(null)
@@ -253,7 +261,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       }
     }, 500)
     return () => { clearTimeout(timer); ac.abort() }
-  }, [destination, retry])
+  }, [destination, retry, pageToken, checkSession])
 
   const couponApplied = applied?.items === items ? applied.code : ''
   const discount = couponApplied && applied ? applied.discount : 0
@@ -359,11 +367,12 @@ function Checkout({ selection }: { selection: Selection | null }) {
       document.getElementById(`checkout-${missing}`)?.focus()
       return
     }
+    if (!checkSession()) return
     setSavingAddr(true)
     setAddrError('')
     try {
       if (user) {
-        const addr = await createAddress(addrForm)
+        const addr = await createAddress(addrForm, { Authorization: `Bearer ${token}` })
         setAddresses([...addresses, addr])
         setSelectedAddress(addr.id)
       } else {
@@ -381,7 +390,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   function handlePay() {
-    if (pendingCash.has(snapshot)) return
+    if (pendingCash.has(snapshot) || !checkSession()) return
     if (!user) {
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
         setGuestEmailError(true)
@@ -419,8 +428,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
       notes: notes || undefined,
       phone: trimmedPhone,
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
-    })
-    const request = attempt ? attempt.submit(cash, send) : send()
+    }, login)
+    const request = attempt ? attempt.submit(cash, checkSession, send) : send()
     const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
     // Finish cart bookkeeping even when the shopper leaves the route.
     if (cash) pendingCash.set(snapshot, pending)
@@ -443,17 +452,18 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   async function checkCash() {
-    if (!attempt || checking) return
+    if (!attempt || checking || !checkSession()) return
     const path = window.location.href
     setChecking(true)
     try {
-      const receipt = await attempt.recover(guestEmail.trim(), phone.trim())
+      const receipt = await attempt.recover(guestEmail.trim(), phone.trim(), checkSession, login)
       if (!checkoutRef.current || path !== window.location.href) return
       if (receipt) {
         attempt.acknowledge()
         navigate(`/payment/return?status=cash_on_delivery&order_id=${receipt.order_id}`, { replace: true, state: { sig: receipt.sig } })
       } else startOver()
     } catch (error) {
+      if (error instanceof Error && error.message === 'LOGIN_CHANGED') return
       setPayError(error instanceof HttpError && error.status === 410 ? 'CASH_ATTEMPT_EXPIRED'
         : error instanceof Error && error.message === 'CASH_PENDING' ? 'CASH_PENDING' : 'CASH_ATTEMPT_CONFLICT')
     } finally { setChecking(false) }

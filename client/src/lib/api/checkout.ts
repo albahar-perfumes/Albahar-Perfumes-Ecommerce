@@ -13,11 +13,11 @@ export function subscribeSubmissions(listener: () => void) {
 }
 export function hasPendingSubmission() { return submissions > 0 }
 
-async function submit<T>(path: string, data: unknown) {
+async function submit<T>(path: string, data: unknown, init?: RequestInit) {
   submissions++
   if (submissions === 1) listeners.forEach(listener => listener())
   try {
-    return await fetchApi<T>(path, { method: 'POST', body: JSON.stringify(data) })
+    return await fetchApi<T>(path, { ...init, method: 'POST', body: JSON.stringify(data) })
   } finally {
     submissions--
     if (!submissions) listeners.forEach(listener => listener())
@@ -29,8 +29,8 @@ export function getReviews(productId?: number, signal?: AbortSignal) {
   return fetchApi<Review[]>(`/reviews${qs}`, undefined, signal)
 }
 
-export function getMyReviewStatus(productId: number, signal: AbortSignal) {
-  return fetchApi<'pending' | 'approved' | null>(`/reviews/mine?product_id=${productId}`, { cache: 'no-store' }, signal)
+export function getMyReviewStatus(productId: number, signal: AbortSignal, headers?: HeadersInit) {
+  return fetchApi<'pending' | 'approved' | null>(`/reviews/mine?product_id=${productId}`, { cache: 'no-store', headers }, signal)
 }
 
 export function validateCoupon(code: string, items: CartItem[], phone: string) {
@@ -54,9 +54,9 @@ export function initiatePayment(data: {
   guest_email?: string
   guest_name?: string
   phone?: string
-}) {
+}, login?: RequestInit) {
   return submit<{ url: string | null; order_id: number; payment_method?: 'online' } |
-    { order_id: number; payment_method: 'cash_on_delivery'; sig: string }>('/checkout', { ...data, ...browserOrderSource() })
+    { order_id: number; payment_method: 'cash_on_delivery'; sig: string }>('/checkout', { ...data, ...browserOrderSource() }, login)
 }
 
 export function getPaymentStatus(orderId: string, sig: string) {
@@ -67,8 +67,8 @@ export function getPaymentStatus(orderId: string, sig: string) {
   }>(`/payment/status?${params}`)
 }
 
-export function createReview(data: { product_id: number; rating: number; comment?: string }) {
-  return submit<{ id: number }>('/reviews', data)
+export function createReview(data: { product_id: number; rating: number; comment?: string }, headers?: HeadersInit) {
+  return submit<{ id: number }>('/reviews', data, { headers })
 }
 
 export function getPaymentOrderItems(orderId: string, sig: string) {
@@ -77,5 +77,5 @@ export function getPaymentOrderItems(orderId: string, sig: string) {
 }
 
 export function createGuestReview(data: { order_id: string; sig: string; product_id: number; rating: number; comment?: string }) {
-  return submit<{ id: number }>('/reviews/guest', data)
+  return submit<{ id: number }>('/reviews/guest', data, { credentials: 'omit' })
 }

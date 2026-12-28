@@ -179,7 +179,7 @@ test('Enter activates the focused dialog button and never deletes on Cancel', as
 })
 
 async function savedAddress(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
 }
 
@@ -701,7 +701,7 @@ test('renewing consent keeps guest checkout fields', async ({ page }) => {
 
 test('renewing consent in another tab preserves a pending cash checkout', async ({ page, context }) => {
   test.slow()
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
   const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
@@ -735,7 +735,7 @@ for (const [edit, outcome] of [
   ['other tab', 'preserves a second tab edit made during a price refresh'],
   ['none', 'clears a cart after a price refresh'],
 ] as const) test(`a late cash confirmation ${outcome}`, async ({ page, context }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
@@ -786,6 +786,7 @@ for (const [edit, outcome] of [
 test('cash confirmation cannot redirect a Cart click before the cart renders', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
     const fetch = window.fetch.bind(window)
     window.fetch = (input, init) => {
       if (input !== '/api/checkout') return fetch(input, init)
@@ -2404,7 +2405,7 @@ for (const [change, quantity] of [
   ['preserves an edited cart', 2],
   ['preserves a replacement cart with the same items', 1],
 ] as const) test(`an online return ${change}`, async ({ page, baseURL, context }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   await page.route('**/api/checkout', route => route.fulfill({ json: { ok: true, data: { order_id: 731, url: `${baseURL}/gateway` } } }))
   await page.route('**/gateway', route => route.fulfill({ contentType: 'text/html', body: 'Fake gateway' }))
@@ -2878,4 +2879,192 @@ test('orders remain accessible after a failed page two loads on Retry and the ad
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByLabel('Street', { exact: true })).toBeHidden()
   await expect(page.getByText('Order #11', { exact: true })).toBeVisible()
+})
+
+test('checkout saves no address and sends no payment once another tab has logged in or out', async ({ page }) => {
+  const sent: string[] = []
+  await page.route(/\/api\/(addresses|checkout)$/, route => {
+    const request = route.request()
+    if (request.method() === 'GET') return route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } })
+    const { address_id, guest_email } = request.postDataJSON()
+    sent.push(`${request.url().split('/api/')[1]} ${request.headers().authorization} ${address_id} ${guest_email}`)
+    return route.fulfill({ json: { ok: true, data: { id: 2, area: 'Salmiya', street: '3', block: '1', order_id: 1, url: null } } })
+  })
+  const logIn = (id: number) => page.evaluate(id => {
+    // No storage event reaches this page, as when another tab's login arrives late.
+    localStorage.setItem('user', JSON.stringify({ id, role: 'customer', name_en: `Shopper ${id}`, phone: '50000000' }))
+    localStorage.setItem('token', JSON.stringify(`shopper-${id}`))
+  }, id)
+  await page.goto('/')
+  await logIn(1)
+  await page.goto('/checkout')
+  const pay = page.getByRole('button', { name: /^Pay/ })
+  await expect(pay).toBeEnabled()
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await page.getByPlaceholder(/Search area/).fill('Salmiya')
+  await page.getByPlaceholder('Block number').fill('1')
+  await page.getByPlaceholder('Street name').fill('3')
+  await logIn(2)
+  await page.getByRole('button', { name: 'Save Address' }).click()
+  // The page starts again for the second shopper, without the first one's draft.
+  await expect(page.getByPlaceholder('Street name')).toHaveCount(0)
+  await expect(pay).toBeEnabled()
+  await page.evaluate(() => { localStorage.removeItem('token'); localStorage.removeItem('user') })
+  await pay.click()
+  await expect(page.getByPlaceholder('Email *')).toBeVisible()
+  expect(sent).toEqual([])
+  await page.getByPlaceholder('Email *').fill('guest@example.test')
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await page.getByPlaceholder(/Search area/).fill('Salmiya')
+  await page.getByPlaceholder('Block number').fill('1')
+  await page.getByPlaceholder('Street name').fill('3')
+  await page.getByRole('button', { name: 'Save Address' }).click()
+  await page.locator('input[type=tel]').fill('50000000')
+  // The delivery estimate checks the login too. Wait for it, so that Pay is the first to meet the new login.
+  await expect(pay).toBeEnabled()
+  await logIn(3)
+  await page.getByRole('button', { name: /^Pay/ }).click()
+  await expect(page.getByPlaceholder('Email *')).toHaveCount(0)
+  expect(sent).toEqual([])
+  await page.getByRole('button', { name: /^Pay/ }).click()
+  await expect.poll(() => sent).toEqual(['checkout Bearer shopper-3 1 undefined'])
+})
+
+/** Holds each Buy Now request until logOutAndGrant, as when its browser lock is granted late. */
+async function holdBuyNow(page: Page) {
+  await page.addInitScript(() => {
+    // WebKit can drop a change made to navigator.locks itself, so change its prototype.
+    const request = LockManager.prototype.request as (...args: unknown[]) => Promise<unknown>
+    LockManager.prototype.request = async function (this: LockManager, name: string, ...args: unknown[]) {
+      if (name.startsWith('cash:')) await new Promise(resolve => Object.assign(window, { grant: resolve }))
+      return request.call(this, name, ...args)
+    } as typeof LockManager.prototype.request
+  })
+}
+
+async function logOutAndGrant(page: Page) {
+  await page.waitForFunction(() => 'grant' in window)
+  await page.evaluate(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    ;(window as unknown as { grant: () => void }).grant()
+  })
+  await expect(page.getByPlaceholder('Email *')).toBeVisible()
+}
+
+for (const method of ['Cash on delivery', 'Pay online']) test(`Buy Now sends nothing with ${method} if the shopper logs out before the order's turn`, async ({ page }) => {
+  await savedAddress(page)
+  await holdBuyNow(page)
+  const sent: string[] = []
+  await page.route('**/api/checkout', route => {
+    sent.push(route.request().postData()!)
+    return route.fulfill({ json: { ok: true, data: { order_id: 1, url: null } } })
+  })
+  await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await page.getByRole('radio', { name: method }).check()
+  await page.getByRole('button', { name: /(Pay|Place order) 33\.000/ }).click()
+  await logOutAndGrant(page)
+  expect(sent).toEqual([])
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('cash:')))).toEqual([])
+})
+
+test('Buy Now does not look up a cash order if the shopper logs out before its turn', async ({ page }) => {
+  await savedAddress(page)
+  await holdBuyNow(page)
+  const sent: string[] = []
+  await page.route('**/api/checkout/cash-attempt', route => {
+    sent.push(route.request().postData()!)
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await buyNowProduct(page)
+  const buy = page.getByRole('link', { name: /Buy Now/ })
+  const key = `cash:1:${await buy.getAttribute('href')}`
+  await page.evaluate(key => localStorage.setItem(key, crypto.randomUUID()), key)
+  await buy.click()
+  await page.getByRole('button', { name: 'Check payment status' }).click()
+  await logOutAndGrant(page)
+  expect(sent).toEqual([])
+  // The shopper can still look up the order after logging in again.
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBeTruthy()
+})
+
+test('checkout keeps the chosen address when the shopper edits their profile in another tab', async ({ page }) => {
+  await savedAddress(page)
+  let loads = 0
+  await page.route('**/api/addresses', route => {
+    loads++
+    return route.fulfill({ json: { ok: true, data: [71, 72].map(id => ({ id, label: `Home ${id}`, area: 'Salmiya', street: '3', block: '1' })) } })
+  })
+  await page.goto('/checkout')
+  await page.getByRole('radio', { name: /Home 72/ }).check()
+  const before = loads
+  await page.evaluate(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000', name_en: 'Renamed' }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'user', newValue: 'changed' }))
+  })
+  const request = page.waitForRequest(request => request.url().endsWith('/api/checkout'))
+  await page.getByRole('button', { name: /^Pay/ }).click()
+  expect((await request).postDataJSON().address_id).toBe(72)
+  expect(loads).toBe(before)
+})
+
+test("the delivery estimate never sends one shopper's address with another's login", async ({ page }) => {
+  await savedAddress(page)
+  const logins: (string | undefined)[] = []
+  await page.route('**/api/delivery/estimate', route => {
+    logins.push(route.request().headers().authorization)
+    return route.fulfill(logins.at(-1) === 'Bearer second' ? { json: { ok: true, data: { fee: 3, is_fallback: true, kuwait_address: true } } }
+      : { status: 503, json: { ok: false } })
+  })
+  await page.goto('/checkout')
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  const before = logins.length
+  await page.evaluate(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 2, role: 'customer', phone: '50000000' }))
+    localStorage.setItem('token', JSON.stringify('second'))
+  })
+  await retry.click()
+  await expect(page.getByRole('button', { name: /^Pay/ })).toBeEnabled()
+  expect(new Set(logins.slice(0, before))).toEqual(new Set(['Bearer fixture']))
+  expect(new Set(logins.slice(before))).toEqual(new Set(['Bearer second']))
+})
+
+for (const storage of ['full', 'blocked']) test(`checkout closes a login that ${storage} storage could not save once another shopper logs in the same way`, async ({ page, context }) => {
+  const sent: string[] = []
+  await context.route('**/api/auth/login', route => {
+    const id = parseInt(route.request().postDataJSON().email)
+    return route.fulfill({ json: { ok: true, data: { user: { id, role: 'customer', name_en: `Shopper ${id}`, phone: '50000000' }, token: `shopper-${id}` } } })
+  })
+  await context.route(/\/api\/(addresses|checkout)$/, route => {
+    if (route.request().method() !== 'GET') sent.push(route.request().url())
+    return route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } })
+  })
+  await context.addInitScript(storage => {
+    if (storage === 'blocked') return Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token') throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  }, storage)
+  await context.route('**/api/products/1', route => route.fulfill({ json: { ok: true, data: { id: 1, slug: 'test-oud', name_en: 'Test Oud', price: 12.345, images: '[]', in_stock: true } } }))
+  await context.route('**/api/products/1/variants', route => route.fulfill({ json: { ok: true, data: [] } }))
+  const logIn = async (tab: Page, id: number) => {
+    const main = tab.getByRole('main')
+    // Buy Now needs no saved cart, which blocked storage cannot keep.
+    await tab.goto(`/login?redirect=${encodeURIComponent('/checkout?buy=1&quantity=1')}&lang=en`)
+    await main.getByLabel('Email', { exact: true }).fill(`${id}@example.test`)
+    await main.getByLabel('Password', { exact: true }).fill('fixture')
+    await main.getByRole('button', { name: 'Log In', exact: true }).click()
+    await expect(tab.getByRole('button', { name: /^Pay/ })).toBeEnabled()
+    await expect(tab.getByPlaceholder('Email *')).toHaveCount(0)
+  }
+  await logIn(page, 7)
+  const other = await context.newPage()
+  await logIn(other, 8)
+  await expect(page.getByPlaceholder('Email *')).toBeVisible()
+  await expect(other.getByPlaceholder('Email *')).toHaveCount(0)
+  expect(sent).toEqual([])
 })

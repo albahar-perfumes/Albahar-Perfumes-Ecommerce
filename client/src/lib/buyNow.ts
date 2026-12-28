@@ -34,14 +34,19 @@ export function cashAttempt(key: string) {
     try { if (id && localStorage.getItem(key) === id) localStorage.removeItem(key) } catch { /* Storage unavailable. */ }
     id = null
   }
-  function exclusive<T>(run: () => Promise<T>) {
-    if (!navigator.locks) return run()
+  // The lock can be granted after another tab has logged in or out. Check the login again before anything is sent.
+  function exclusive<T>(still: () => boolean, run: () => Promise<T>) {
+    const checked = () => {
+      if (!still()) throw new Error('LOGIN_CHANGED')
+      return run()
+    }
+    if (!navigator.locks) return checked()
     return navigator.locks.request(key, { ifAvailable: true }, lock => {
       if (!lock) {
         current()
         throw new Error('CASH_PENDING')
       }
-      return run()
+      return checked()
     })
   }
   return {
@@ -55,8 +60,8 @@ export function cashAttempt(key: string) {
       window.addEventListener('storage', changed)
       return () => window.removeEventListener('storage', changed)
     },
-    submit<T>(cash: boolean, send: (attempt?: string) => Promise<T>) {
-      return exclusive(async () => {
+    submit<T>(cash: boolean, still: () => boolean, send: (attempt?: string) => Promise<T>) {
+      return exclusive(still, async () => {
         if (current()) throw new Error('CASH_PENDING')
         if (!cash) return send()
         // A reload must be able to recover this attempt even if its response is lost.
@@ -75,12 +80,12 @@ export function cashAttempt(key: string) {
         }
       })
     },
-    recover(guest_email: string, phone: string) {
-      return exclusive(async () => {
+    recover(guest_email: string, phone: string, still: () => boolean, login?: RequestInit) {
+      return exclusive(still, async () => {
         const cash_attempt = current()
         if (!cash_attempt) return null
         return fetchApi<{ order_id: number; sig: string } | null>('/checkout/cash-attempt', {
-          method: 'POST', body: JSON.stringify({ cash_attempt, guest_email, phone }),
+          ...login, method: 'POST', body: JSON.stringify({ cash_attempt, guest_email, phone }),
         })
       })
     },

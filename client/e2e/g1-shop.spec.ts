@@ -604,7 +604,7 @@ for (const answer of ['the save succeeds', 'the save fails']) test(`My Profile s
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('user')!).name_en)).toBe('Huda')
 })
 
-test('My Profile saves nothing once another shopper has logged in, even before the page shows it', async ({ page }) => {
+test('My Profile saves nothing once another shopper has logged in, even before the page shows it, and changes to them', async ({ page }) => {
   // A page gets no storage event for its own changes, so this is the moment before the second tab's login arrives.
   const logIn = (user: ReturnType<typeof shopper>) => page.evaluate(user => {
     localStorage.setItem('user', JSON.stringify(user))
@@ -620,17 +620,44 @@ test('My Profile saves nothing once another shopper has logged in, even before t
   await logIn(shopper(7, 'Noura'))
   await page.goto('/profile')
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'Edit' }).first().click()
-  await main.getByRole('button', { name: 'Delete' }).first().click()
-  await logIn(shopper(8, 'Huda'))
-  await page.getByRole('button', { name: 'Confirm' }).click()
-  await main.getByRole('button', { name: 'Set as default' }).click()
-  await main.getByRole('button', { name: 'Edit' }).first().click()
-  for (const name of ['Personal Info', 'Addresses']) await main.getByRole('region', { name }).getByRole('button', { name: 'Save' }).click()
-  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token' })))
-  await expect(main.getByText('Huda', { exact: true })).toBeVisible()
-  await expect(main.getByRole('textbox')).toHaveCount(0)
+  // Each action meets a new login that this page has not heard about.
+  const actions = [
+    async () => {
+      await main.getByRole('button', { name: 'Delete' }).first().click()
+      await logIn(shopper(8, 'Huda'))
+      await page.getByRole('button', { name: 'Confirm' }).click()
+    },
+    async () => {
+      await logIn(shopper(9, 'Maha'))
+      await main.getByRole('button', { name: 'Set as default' }).click()
+    },
+    ...['Personal Info', 'Addresses'].map((name, i) => async () => {
+      await main.getByRole('region', { name }).getByRole('button', { name: 'Edit' }).first().click()
+      await logIn(shopper(10 + i, `Shopper ${10 + i}`))
+      await main.getByRole('region', { name }).getByRole('button', { name: 'Save' }).click()
+    }),
+  ]
+  for (const [i, act] of actions.entries()) {
+    await expect(main.getByRole('heading', { name: 'Personal Info' })).toBeVisible()
+    await act()
+    await expect(main.getByText(['Huda', 'Maha', 'Shopper 10', 'Shopper 11'][i], { exact: true })).toBeVisible()
+    await expect(main.getByRole('textbox')).toHaveCount(0)
+  }
   expect(writes).toEqual([])
+})
+
+test('My Profile saves nothing once another tab has logged out, even before the page shows it', async ({ page, context }) => {
+  const saved = await serveAccounts(context)
+  await page.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await openProfile(page)
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByLabel('Name (English)').fill('Noura draft')
+  // The other tab's logout, without the storage events that would reach this page.
+  await page.evaluate(() => { localStorage.removeItem('token'); localStorage.removeItem('user') })
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL(/\/login/)
+  expect(saved).toEqual([])
 })
 
 // The answers belong to whoever the request's own login names, as on the server.
@@ -685,6 +712,40 @@ for (const storage of ['full', 'blocked']) test(`a login that ${storage} storage
   if (storage === 'full') await expect(page).toHaveURL(/\/login/)
   else await expect(page.getByRole('main').getByText('Noura home')).toBeVisible()
   await expect(page.getByRole('main').getByText('Huda')).toHaveCount(0)
+})
+
+for (const storage of ['full', 'blocked']) test(`favourites and reviews work after a login that ${storage} storage cannot save`, async ({ page }) => {
+  await page.addInitScript(storage => {
+    if (storage === 'blocked') return Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token') throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  }, storage)
+  const sent: string[] = []
+  await page.route('**/api/auth/login', route => route.fulfill({ json: { ok: true, data: { user: shopper(7, 'Noura'), token: 'shopper-7' } } }))
+  await page.route(/\/api\/(wishlist|reviews)/, route => {
+    const request = route.request(), path = new URL(request.url()).pathname
+    sent.push(`${request.method()} ${path} ${request.headers().authorization}`)
+    const data = path === '/api/reviews/mine' ? null : path === '/api/wishlist/1' ? [1] : request.method() === 'POST' ? { id: 1 } : []
+    return route.fulfill({ json: { ok: true, data } })
+  })
+  await page.goto('/login?redirect=/products&lang=en')
+  const main = page.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('7@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  const save = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  await save.click()
+  await expect.poll(() => sent).toContain('PUT /api/wishlist/1 Bearer shopper-7')
+  await page.getByRole('link', { name: /Rosewood/ }).first().click()
+  await page.getByRole('button', { name: '4 out of 5 stars', disabled: false }).click()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+  expect(sent.filter(line => !line.startsWith('GET'))).toEqual(['PUT /api/wishlist/1 Bearer shopper-7', 'POST /api/reviews Bearer shopper-7'])
+  expect(sent.filter(line => !line.endsWith('Bearer shopper-7'))).toEqual([])
 })
 
 test('My Profile ignores a new user until their token arrives', async ({ page, context }) => {
@@ -1287,4 +1348,240 @@ test('a long category path arriving after the products keeps mobile layout shift
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     expect(await shifts.evaluate(values => values.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.1)
   }
+})
+
+/** Saves another login in this tab. A page gets no storage event for its own changes, so it has not heard about it. */
+const logInUnheard = (page: Page, user: ReturnType<typeof shopper>) => page.evaluate(user => {
+  localStorage.setItem('user', JSON.stringify(user))
+  localStorage.setItem('token', JSON.stringify(`shopper-${user.id}`))
+}, user)
+
+test('a logout in another tab ends a login that blocked storage could not save', async ({ page, context }) => {
+  const saved = await serveAccounts(context)
+  await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await context.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } }))
+  const other = await context.newPage()
+  for (const tab of [page, other]) {
+    const main = tab.getByRole('main')
+    await tab.goto('/login?redirect=/profile&lang=en')
+    await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+    await main.getByLabel('Password', { exact: true }).fill('fixture')
+    await main.getByRole('button', { name: 'Log In', exact: true }).click()
+    await expect(main.getByText('Huda home')).toBeVisible()
+  }
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByLabel('Name (English)').fill('Huda draft')
+  await other.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(other).not.toHaveURL(/\/profile/)
+  await expect(page).toHaveURL(/\/login/)
+  expect(saved).toEqual([])
+})
+
+test('a login that storage could not save does not return after the login that replaced it ends', async ({ page, context }) => {
+  await serveAccounts(context)
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token' && value.includes('shopper-8')) throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  })
+  await page.goto('/login?redirect=/profile&lang=en')
+  const main = page.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: 'changed' })))
+  await expect(main.getByText('Noura home')).toBeVisible()
+  const late: string[] = []
+  page.on('request', request => { if (request.headers().authorization === 'Bearer shopper-8') late.push(request.url()) })
+  // The other tab's login expires.
+  await page.evaluate(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: null }))
+  })
+  await expect(page).toHaveURL(/\/login/)
+  await page.evaluate(() => { history.pushState(null, '', '/products'); dispatchEvent(new PopStateEvent('popstate')) })
+  await expect(page.getByRole('button', { name: 'Save Rosewood', exact: true })).toHaveAttribute('aria-disabled', 'false')
+  expect(late).toEqual([])
+})
+
+test("favourites and reviews wait while one shopper is saved beside another's token", async ({ page }) => {
+  const sent: string[] = []
+  await page.route(/\/api\/(wishlist|reviews\/mine)/, route => {
+    sent.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
+    return route.fulfill({ json: { ok: true, data: [] } })
+  })
+  await page.goto('/')
+  await page.evaluate(([user, token]) => {
+    localStorage.setItem('user', user)
+    localStorage.setItem('token', token)
+    localStorage.setItem('wishlist', '[1]')
+  }, [shopper(8, 'Huda'), tokenFor(7)].map(value => JSON.stringify(value)))
+  await page.goto('/products/rosewood')
+  await expect(page.getByText('Please log in to leave a review')).toBeVisible()
+  expect(sent).toEqual([])
+  expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[1]')
+})
+
+test('the review popup drops a draft when another shopper has logged in', async ({ page }) => {
+  const sent: (string | undefined)[] = []
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { items: [{ product_id: 1, quantity: 1, name_en: 'Rosewood' }] } } }))
+  await page.route('**/api/reviews', route => {
+    sent.push(route.request().headers().authorization)
+    return route.fulfill({ json: { ok: true, data: { id: 1 } } })
+  })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  const popup = page.getByRole('dialog', { name: 'Rate this product' }), submit = popup.getByRole('button', { name: 'Submit Review' })
+  await popup.getByRole('button', { name: '4 out of 5 stars' }).click()
+  await popup.getByRole('textbox').fill('Noura draft')
+  await logInUnheard(page, shopper(8, 'Huda'))
+  await submit.click()
+  await expect(popup.getByRole('textbox')).toHaveValue('')
+  await expect(submit).toBeDisabled()
+  expect(sent).toEqual([])
+  await popup.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await submit.click()
+  await expect.poll(() => sent).toEqual(['Bearer shopper-8'])
+})
+
+test('a logout heard late does not end the login that came after it', async ({ page, context }) => {
+  await serveAccounts(context)
+  await openProfile(page)
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await page.evaluate(() => localStorage.setItem('latest-logout', 'earlier'))
+  await logInUnheard(page, shopper(8, 'Huda'))
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'latest-logout', newValue: 'earlier' })))
+  await expect(main.getByText('Huda home')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('token'))).toBe('"shopper-8"')
+})
+
+test('favourites load for the new shopper when the login changes during the first load', async ({ page }) => {
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  const asked: (string | undefined)[] = []
+  await page.route('**/api/wishlist', async route => {
+    const login = route.request().headers().authorization
+    asked.push(login)
+    if (login === 'Bearer shopper-7') await ready
+    await route.fulfill({ json: { ok: true, data: login === 'Bearer shopper-8' ? [1] : [] } })
+  })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/products')
+  await expect.poll(() => asked).toContain('Bearer shopper-7')
+  await logInUnheard(page, shopper(8, 'Huda'))
+  release()
+  const save = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(save).toHaveAttribute('aria-pressed', 'true')
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+})
+
+test('a profile edit in another tab leaves a favourite being saved alone', async ({ page }) => {
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  const sent: string[] = []
+  await page.route(/\/api\/wishlist/, async route => {
+    const method = route.request().method()
+    sent.push(method)
+    if (method === 'PUT') await ready
+    await route.fulfill({ json: { ok: true, data: method === 'PUT' ? [1] : [] } })
+  })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/products')
+  const save = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  await save.click()
+  await expect.poll(() => sent).toContain('PUT')
+  await logInUnheard(page, shopper(7, 'Renamed'))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'user', newValue: 'changed' })))
+  release()
+  await expect(save).toHaveAttribute('aria-pressed', 'true')
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  expect(sent.filter(method => method === 'PUT')).toHaveLength(1)
+})
+
+test('a logout in another tab ends a login still on its way when storage is blocked', async ({ page, context }) => {
+  const saved = await serveAccounts(context)
+  await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await context.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } }))
+  const other = await context.newPage()
+  const logIn = async (tab: Page) => {
+    const main = tab.getByRole('main')
+    await tab.goto('/login?redirect=/profile&lang=en')
+    await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+    await main.getByLabel('Password', { exact: true }).fill('fixture')
+    await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  }
+  await logIn(page)
+  await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+  // The server never answers this login.
+  await other.route('**/api/auth/login', () => {})
+  const asked = other.waitForRequest('**/api/auth/login')
+  await logIn(other)
+  await asked
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(other.getByRole('alert').filter({ hasText: 'The previous logout on this device must finish first' })).toBeVisible()
+  await expect(other).toHaveURL(/\/login/)
+  // A login that starts after the logout works.
+  await other.unroute('**/api/auth/login')
+  await logIn(other)
+  await expect(other.getByRole('main').getByText('Huda home')).toBeVisible()
+  expect(saved).toEqual([])
+})
+
+test('a token removed before a login that storage could not save does not end that login', async ({ page, context }) => {
+  await serveAccounts(context)
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token') throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  })
+  const main = page.getByRole('main')
+  await page.goto('/login?redirect=/profile&lang=en')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByLabel('Name (English)').fill('Huda draft')
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: null })))
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByText('Huda draft', { exact: true })).toBeVisible()
+})
+
+test("a review answered late leaves the next shopper's draft alone", async ({ page }) => {
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { items: [{ product_id: 1, quantity: 1, name_en: 'Rosewood' }] } } }))
+  await page.route('**/api/reviews', async route => { await ready; await route.fulfill({ json: { ok: true, data: { id: 1 } } }) })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  const popup = page.getByRole('dialog', { name: 'Rate this product' })
+  await popup.getByRole('button', { name: '4 out of 5 stars' }).click()
+  const answered = page.waitForResponse('**/api/reviews')
+  await popup.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(popup.getByRole('button', { name: 'Submitting...' })).toBeVisible()
+  await logInUnheard(page, shopper(8, 'Huda'))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: 'changed' })))
+  await expect(popup.getByRole('button', { name: 'Submit Review' })).toBeVisible()
+  await popup.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await popup.getByRole('textbox').fill('Huda draft')
+  release()
+  await (await answered).finished()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(popup.getByRole('textbox')).toHaveValue('Huda draft')
+  await expect(popup.getByText('We received your review')).toHaveCount(0)
 })

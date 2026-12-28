@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
-import { getMyReviewStatus, getTokenFromStorage } from '../lib/api'
+import { getMyReviewStatus } from '../lib/api'
 import { getReviewSubmission, reconcileReview, submitReview, subscribeReviewSubmissions } from '../lib/reviewSubmission'
 import { Button } from './Button'
 import { Textarea } from './Input'
@@ -79,7 +79,7 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
 }
 
 export function ReviewForm({ productId, productName }: ReviewFormProps) {
-  const { user, token } = useAuth()
+  const { user, token, checkSession } = useAuth()
   const userId = user?.id
   const key = `${userId}:${productId}`
   const submission = useSyncExternalStore(subscribeReviewSubmissions, () => getReviewSubmission(key))
@@ -108,9 +108,10 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   }, [result, submission])
 
   useEffect(() => {
-    if (!userId || token !== getTokenFromStorage()) return
+    // Another tab can log in or out before this page hears about it. The shopper and the token must match too.
+    if (!userId || !checkSession()) return
     const ac = new AbortController()
-    getMyReviewStatus(productId, ac.signal).then(value => {
+    getMyReviewStatus(productId, ac.signal, { Authorization: `Bearer ${token}` }).then(value => {
       if (ac.signal.aborted) return
       setStatus(value)
       reconcileReview(key, value)
@@ -119,7 +120,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
       if (!ac.signal.aborted) setStatus(null)
     })
     return () => ac.abort()
-  }, [key, productId, userId, token])
+  }, [key, productId, userId, token, checkSession])
 
   if (!userId) {
     return (
@@ -173,10 +174,10 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
         <Button
           onPointerDown={() => { pointerReady.current = !busy; keyboardScroll.current = false }}
           onClick={event => {
-            if (busy || (event.detail && !pointerReady.current) || token !== getTokenFromStorage()) return
+            if (busy || (event.detail && !pointerReady.current) || !checkSession()) return
             // An overlapping press must not become a retry when released after an error.
             pointerReady.current = spaceReady.current = false
-            void submitReview(key, productId, { rating, comment })
+            void submitReview(key, productId, { rating, comment }, { Authorization: `Bearer ${token}` })
           }}
           onKeyDown={event => {
             if (!event.repeat && event.key === ' ') spaceReady.current = !busy

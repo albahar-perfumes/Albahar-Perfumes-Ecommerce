@@ -6,11 +6,12 @@ export function estimateDeliveryFee(
   addressOrId: number | { area: string; block?: string; street: string; building?: string; city?: string; latitude?: number; longitude?: number },
   branchKey?: string,
   signal?: AbortSignal,
+  login?: RequestInit,
 ) {
   const body = typeof addressOrId === 'number'
     ? { address_id: addressOrId, branch_key: branchKey }
     : { address: addressOrId, branch_key: branchKey }
-  return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean; kuwait_address: boolean }>('/delivery/estimate', { method: 'POST', body: JSON.stringify(body) }, signal)
+  return fetchApi<{ fee: number; is_estimate: boolean; is_fallback: boolean; kuwait_address: boolean }>('/delivery/estimate', { ...login, method: 'POST', body: JSON.stringify(body) }, signal)
 }
 
 export function dispatchDelivery(order: AdminOrder, branchKey: string) {
