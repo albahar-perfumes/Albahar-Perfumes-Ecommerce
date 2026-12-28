@@ -12,10 +12,15 @@ import { fileSize } from '../lib/fileSize'
 import { NotFoundPage } from './NotFoundPage'
 
 export function BookPage() {
+  const { slug = '' } = useParams()
+  // Each visit loads the list again, so a book that staff unpublished since then does not show.
+  return <Book key={slug} slug={slug} />
+}
+
+function Book({ slug }: { slug: string }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { slug = '' } = useParams()
-  const books = useLibrary(slug)
+  const books = useLibrary()
   const book = books?.find(b => b.slug === slug)
   const back = <Link to="/library" className="shop-link shop-back"><ShopIcon name="arrow" />{i18n.t('All books')}</Link>
 

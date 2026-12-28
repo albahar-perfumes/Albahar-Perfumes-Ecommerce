@@ -42,7 +42,7 @@ export function PdfPicker({ label, busy = false, required = false, onPick }: {
 }
 
 /** Upload progress, or the reason the last file was not accepted. */
-export function UploadStatus({ documents: { upload, rejected, missing, cancelUpload }, target, live = false }: {
+export function UploadStatus({ documents: { upload, rejected, cancelUpload }, target, live = false }: {
   documents: PdfList; target: UploadTarget; live?: boolean
 }) {
   const { i18n } = useLingui()
@@ -60,12 +60,12 @@ export function UploadStatus({ documents: { upload, rejected, missing, cancelUpl
     </div>
   }
   if (rejected?.target !== target) return null
-  const { problem, name } = rejected
+  const { problem, name, advice: invalid } = rejected
   const [heading, advice] = {
     type: [i18n.t('This file is not a PDF'), i18n.t('Save the document as a PDF, then choose that file. Changing the file name alone does not convert it.')],
     incomplete: [i18n.t('This PDF is incomplete'), i18n.t('Save or download the PDF again, then choose the new file.')],
     size: [i18n.t('The file is larger than {limit}', { limit: fileSize(i18n, pdfLimit) }), i18n.t('Reduce the PDF size, then choose it again.')],
-    titles: [i18n.t('The file was not uploaded'), missing],
+    titles: [i18n.t('The file was not uploaded'), invalid],
     failed: [i18n.t('Could not confirm the upload'), i18n.t('Check your connection and the document list before trying again.')],
   }[problem]
   return <div role="alert" className="rounded-md bg-error-subtle px-4 py-3 text-destructive">

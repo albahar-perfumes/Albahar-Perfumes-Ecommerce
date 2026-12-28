@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -8,18 +8,22 @@ import { BookCover } from '../../components/shop/BookCover'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 import { useLocale } from '../../contexts/LocaleContext'
 import { pdfLimit } from '../../lib/api/documents'
-import { bookPath, changeBook, deleteBook, getBooks, orderBooks, uploadBook, type AdminBook, type BookChange, type BookLanguage } from '../../lib/api/library'
+import { bookPath, changeBook, coverMissing, deleteBook, getBooks, orderBooks, uploadBook, type AdminBook, type BookChange, type BookLanguage } from '../../lib/api/library'
 import { fileSize } from '../../lib/fileSize'
 import { Notice, PdfPicker, PublishState, UploadStatus } from './documents/DocumentParts'
 import { usePdfList } from './documents/useDocuments'
 import { BookFields, CoverPicker, LanguageChoice, type BookWords } from './library/LibraryParts'
+import { useCovers } from './library/useCovers'
 
 type Draft = Omit<BookChange, 'published'>
 type Books = ReturnType<typeof useBooks>
+type Covers = ReturnType<typeof useCovers>
 
 function useBooks() {
   const { i18n } = useLingui()
-  return usePdfList(getBooks, uploadBook, i18n.t('Enter the title and description in both Arabic and English. Choose the language of the PDF.'))
+  return usePdfList(getBooks, uploadBook, reason => reason === coverMissing
+    ? i18n.t('The cover image is no longer available. Select "Replace cover" to choose the image again or "Remove cover" to continue without a cover.')
+    : i18n.t('Enter the title and description in both Arabic and English. Choose the language of the PDF.'))
 }
 
 export default function AdminLibrary() {
@@ -34,6 +38,7 @@ export default function AdminLibrary() {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({})
   // Kept here too, so a phone can show the list and come back to the same new book.
   const [newBook, setNewBook] = useState(blank)
+  const covers = useCovers((target, cover) => target === 'new' ? editNew({ cover }) : editBook(target, { cover }))
   const [deleting, setDeleting] = useState<AdminBook>()
   const heading = useRef<HTMLHeadingElement>(null)
   const detail = useRef<HTMLHeadingElement>(null)
@@ -44,6 +49,17 @@ export default function AdminLibrary() {
     if (focus) ({ detail, row, heading })[focus.target].current?.focus()
   }, [focus])
 
+  // Both change the latest draft, because a cover can finish uploading while staff type.
+  function editNew(change: Partial<NewBook>) {
+    setNewBook(current => ({ ...current, ...change }))
+  }
+  function editBook(id: number, change?: Draft) {
+    setDrafts(current => ({ ...current, [id]: change ? { ...current[id], ...change } : {} }))
+  }
+  function clearNew() {
+    setNewBook(blank)
+    covers.forget('new')
+  }
   function show(next: typeof open, target: 'detail' | 'row' | 'heading') {
     books.clearRejected()
     setFocus({ target })
@@ -119,10 +135,10 @@ export default function AdminLibrary() {
           </Button>
           {!shown ? <>
             <h2 ref={detail} tabIndex={-1} className="text-lg font-semibold">{i18n.t('Add a book')}</h2>
-            <AddBook books={books} draft={newBook} edit={change => setNewBook(current => ({ ...current, ...change }))}
-              onDone={id => { setNewBook(blank); show(id, 'detail') }} onCancel={() => { setNewBook(blank); show(null, 'heading') }} />
-          </> : <BookEditor key={shown.id} heading={detail} book={shown} title={title(shown)} books={books}
-            draft={drafts[shown.id] ?? {}} edit={change => setDrafts(current => ({ ...current, [shown.id]: change ? { ...current[shown.id], ...change } : {} }))}
+            <AddBook books={books} covers={covers} draft={newBook} edit={editNew}
+              onDone={id => { clearNew(); show(id, 'detail') }} onCancel={() => { clearNew(); show(null, 'heading') }} />
+          </> : <BookEditor key={shown.id} heading={detail} book={shown} title={title(shown)} books={books} covers={covers}
+            draft={drafts[shown.id] ?? {}} edit={change => editBook(shown.id, change)}
             onDelete={() => setDeleting(shown)} />}
         </section>
       </div>}
@@ -132,7 +148,9 @@ export default function AdminLibrary() {
       message={i18n.t('Delete "{title}"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin.', { title: title(deleting) })}
       onConfirm={async () => {
         setDeleting(undefined)
-        if (await run(() => deleteBook(deleting.id), i18n.t('Book deleted.'))) show(null, 'heading')
+        if (!await run(() => deleteBook(deleting.id), i18n.t('Book deleted.'))) return
+        covers.forget(deleting.id)
+        show(null, 'heading')
       }} />}
   </div>
 }
@@ -140,38 +158,23 @@ export default function AdminLibrary() {
 type NewBook = BookWords & { language?: BookLanguage; cover: string | null; file?: File }
 const blank: NewBook = { title_ar: '', title_en: '', description_ar: '', description_en: '', cover: null }
 
-/** Lets a save wait for a cover that is still uploading, so the book gets the cover staff chose. */
-function useCoverUpload() {
-  const running = useRef<Promise<string | undefined>>(undefined)
-  const [waiting, setWaiting] = useState(false)
-  const track = useCallback((upload: Promise<string | undefined> | undefined) => { running.current = upload }, [])
-  /** The finished cover, null when none was uploading, or undefined when it failed and the picker shows why. */
-  async function finished() {
-    if (!running.current) return null
-    setWaiting(true)
-    try { return await running.current } finally { setWaiting(false) }
-  }
-  return { track, finished, waiting }
-}
-
-function AddBook({ books, draft, edit, onDone, onCancel }: {
-  books: Books; draft: NewBook; edit: (change: Partial<NewBook>) => void; onDone: (id: number) => void; onCancel: () => void
+function AddBook({ books, covers, draft, edit, onDone, onCancel }: {
+  books: Books; covers: Covers; draft: NewBook; edit: (change: Partial<NewBook>) => void; onDone: (id: number) => void; onCancel: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { upload, send } = books
-  const cover = useCoverUpload()
-  const busy = books.busy || cover.waiting
+  const { upload, send, busy } = books
   const { cover: chosen, language, file, ...words } = draft
   return <form className="space-y-5" onSubmit={async e => {
     e.preventDefault()
     if (!file || !language || busy) return
-    const uploaded = await cover.finished()
+    const uploaded = await books.hold(covers.finished('new'))
     if (uploaded === undefined) return
     const id = await send({ ...words, language, cover: (uploaded ?? chosen) ?? undefined }, file, i18n.t('Book uploaded. Publish it to show it in the Perfume library.'))
     if (id) onDone(id)
   }}>
-    <CoverPicker cover={chosen} title={draft[`title_${locale}`]} lang={locale} busy={busy} onChange={next => edit({ cover: next })} onUploading={cover.track} />
+    <CoverPicker cover={chosen} title={draft[`title_${locale}`]} lang={locale} busy={busy} {...covers.uploads.new}
+      onPick={image => covers.pick('new', image)} onRemove={() => edit({ cover: null })} />
     <LanguageChoice value={language} readOnly={busy} onChange={next => edit({ language: next })} />
     <BookFields value={draft} readOnly={busy} onChange={edit} />
     <UploadStatus documents={books} target="new" />
@@ -190,16 +193,14 @@ function AddBook({ books, draft, edit, onDone, onCancel }: {
   </form>
 }
 
-function BookEditor({ heading, book: b, title, books, draft, edit, onDelete }: {
-  heading: React.Ref<HTMLHeadingElement>; book: AdminBook; title: string; books: Books; draft: Draft
+function BookEditor({ heading, book: b, title, books, covers, draft, edit, onDelete }: {
+  heading: React.Ref<HTMLHeadingElement>; book: AdminBook; title: string; books: Books; covers: Covers; draft: Draft
   /** Adds a change to the latest draft, or clears the draft when given undefined. */
   edit: (change: Draft | undefined) => void; onDelete: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { run, send, say, upload } = books
-  const cover = useCoverUpload()
-  const busy = books.busy || cover.waiting
+  const { run, send, say, upload, busy } = books
   // A save clears the draft, so edits made while it runs would be lost.
   const locked = busy && !upload
   const next = { ...b, ...draft }
@@ -227,13 +228,16 @@ function BookEditor({ heading, book: b, title, books, draft, edit, onDelete }: {
     <form className="space-y-5" onSubmit={async e => {
       e.preventDefault()
       if (busy) return
-      const uploaded = await cover.finished()
+      const uploaded = await books.hold(covers.finished(b.id))
       if (uploaded === undefined) return
       const change = uploaded === null ? draft : { ...draft, cover: uploaded }
       if (!dirty && uploaded === null) return say({ text: i18n.t('No unsaved changes') })
-      if (await run(() => changeBook(b.id, change), i18n.t('Book saved.'))) edit(undefined)
+      if (!await run(() => changeBook(b.id, change), i18n.t('Book saved.'))) return
+      edit(undefined)
+      covers.forget(b.id)
     }}>
-      <CoverPicker cover={next.cover} title={next[`title_${locale}`]} lang={locale} busy={locked} onChange={next => edit({ cover: next })} onUploading={cover.track} />
+      <CoverPicker cover={next.cover} title={next[`title_${locale}`]} lang={locale} busy={locked} {...covers.uploads[b.id]}
+        onPick={image => covers.pick(b.id, image)} onRemove={() => edit({ cover: null })} />
       {upload?.target !== b.id && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md bg-surface-raised px-4 py-3">
         <span className="me-auto"><bdi>PDF</bdi> · {fileSize(i18n, b.size)}</span>
         <a className="inline-flex min-h-11 min-w-11 items-center gap-2 hover:underline" target="_blank" rel="noopener" href={`/api/admin/library/${b.id}/file?lang=${locale}`}>

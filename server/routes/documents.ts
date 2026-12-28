@@ -10,7 +10,7 @@ import { currentPermissions, requirePermission } from '../middleware/auth.js'
 type DocumentRow = { id: number; public_id: string; title_ar: string; title_en: string; file_key: string; size: number; published: number }
 
 export const documentTitle = z.string().trim().max(documentTitleLimit).regex(/[^\s\p{Cf}]/u)
-export const idList = z.array(z.number().int().positive()).max(1000).refine(list => new Set(list).size === list.length)
+const idList = z.array(z.number().int().positive()).max(1000).refine(list => new Set(list).size === list.length)
 const creation = z.object({ title_ar: documentTitle, title_en: documentTitle, product_id: z.coerce.number().int().positive().optional() })
 const change = z.object({ title_ar: documentTitle, title_en: documentTitle, published: z.boolean(), add: idList, remove: idList }).strict().partial()
 const productOrder = z.object({ from: idList, to: idList }).strict()

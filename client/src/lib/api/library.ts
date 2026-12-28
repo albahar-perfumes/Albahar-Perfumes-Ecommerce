@@ -1,7 +1,7 @@
 import type { AdminBook, BookChange, LibraryBook } from '../../../../server/lib/library'
 import { fetchApi, uploadForm } from './core'
 
-export { bookData, bookDescriptionLimit, bookFile, bookPath, coverLimit } from '../../../../server/lib/library'
+export { bookData, bookDescriptionLimit, bookFile, bookPath, coverLimit, coverMissing } from '../../../../server/lib/library'
 export type { AdminBook, BookChange, BookLanguage, LibraryBook } from '../../../../server/lib/library'
 
 type Books = { books: AdminBook[] }

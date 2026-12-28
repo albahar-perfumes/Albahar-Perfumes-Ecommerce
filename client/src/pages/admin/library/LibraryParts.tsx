@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../../components/Button'
 import { Input, Textarea } from '../../../components/Input'
 import { BookCover } from '../../../components/shop/BookCover'
 import { ShopIcon } from '../../../components/shop/ShopIcon'
 import { useLocale } from '../../../contexts/LocaleContext'
-import { HttpError } from '../../../lib/api/core'
 import { documentTitleLimit } from '../../../lib/api/documents'
-import { bookDescriptionLimit, coverLimit, uploadCover, type AdminBook, type BookLanguage } from '../../../lib/api/library'
-import { fileSize } from '../../../lib/fileSize'
+import { bookDescriptionLimit, type AdminBook, type BookLanguage } from '../../../lib/api/library'
 
 export type BookWords = Pick<AdminBook, 'title_ar' | 'title_en' | 'description_ar' | 'description_en'>
 
@@ -48,41 +45,11 @@ export function LanguageChoice({ value, readOnly, onChange }: { value?: BookLang
   </fieldset>
 }
 
-/** Uploads a photo as soon as staff pick it. The book uses it once staff save. */
-export function CoverPicker({ cover, title, lang, busy, onChange, onUploading }: {
-  cover: string | null; title: string; lang: BookLanguage; busy: boolean; onChange: (cover: string | null) => void
-  /** Gets the running upload, which resolves to the new cover, or to undefined when it fails. */
-  onUploading: (upload: Promise<string | undefined> | undefined) => void
+export function CoverPicker({ cover, title, lang, busy, percent, problem, onPick, onRemove }: {
+  cover: string | null; title: string; lang: BookLanguage; busy: boolean
+  percent?: number; problem?: string; onPick: (file: File) => void; onRemove: () => void
 }) {
   const { i18n } = useLingui()
-  const [percent, setPercent] = useState<number>()
-  const [problem, setProblem] = useState('')
-  const uploading = useRef<AbortController>(undefined)
-  useEffect(() => () => uploading.current?.abort(), [])
-
-  function pick(file: File) {
-    setProblem('')
-    if (file.size > coverLimit) return setProblem(i18n.t('Choose a cover image no larger than {limit}.', { limit: fileSize(i18n, coverLimit) }))
-    const controller = new AbortController()
-    uploading.current = controller
-    setPercent(0)
-    const upload = uploadCover(file, setPercent, controller.signal).then(name => {
-      onChange(name)
-      return name
-    }, (e: unknown) => {
-      if (controller.signal.aborted) return undefined
-      const status = e instanceof HttpError ? e.status : 0
-      setProblem(status === 415 ? i18n.t('Choose a still JPG, PNG or WebP image up to 32 megapixels.')
-        : status === 413 ? i18n.t('Choose a cover image no larger than {limit}.', { limit: fileSize(i18n, coverLimit) })
-        : i18n.t('Could not upload the cover. Check your connection and try again.'))
-      return undefined
-    }).finally(() => {
-      setPercent(undefined)
-      onUploading(undefined)
-    })
-    onUploading(upload)
-  }
-
   const locked = busy || percent !== undefined
   return <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6">
     <BookCover cover={cover} title={title} lang={lang} size={300} alt={cover ? i18n.t('Book cover preview') : ''} />
@@ -91,11 +58,11 @@ export function CoverPicker({ cover, title, lang, busy, onChange, onUploading }:
         <ShopIcon name="upload" /><span>{cover ? i18n.t('Replace cover') : i18n.t('Choose a cover')}</span>
         <input type="file" accept="image/jpeg,image/png,image/webp" className="absolute inset-0 size-full cursor-pointer opacity-0 file:cursor-pointer"
           onClick={e => { if (locked) e.preventDefault() }}
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pick(file) }} />
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onPick(file) }} />
       </label>
       {percent !== undefined && <p role="status" className="text-sm">{i18n.t('Uploading')} <bdi className="tabular-nums">{percent}%</bdi></p>}
       {cover && percent === undefined && <Button type="button" variant="ghost" className="min-h-11" aria-disabled={busy || undefined}
-        onClick={() => { if (!busy) onChange(null) }}>{i18n.t('Remove cover')}</Button>}
+        onClick={() => { if (!busy) onRemove() }}>{i18n.t('Remove cover')}</Button>}
       <p className="text-sm text-ink-muted">{i18n.t('Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover.')}</p>
       {problem && <p role="alert" className="rounded-md bg-error-subtle px-3 py-2 text-sm text-destructive">{problem}</p>}
     </div>

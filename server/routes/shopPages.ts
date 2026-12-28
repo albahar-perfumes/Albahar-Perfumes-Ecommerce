@@ -5,7 +5,7 @@ import {
   attribute, brand, breadcrumbs, categoryPath, copy, departments, fillShell, link, notFound, paragraphs, productList, readCategories, scriptJson, text, translate, type Lang,
 } from '../lib/shopHtml.js'
 import { policyDescription, policyParts, policyTitles, publicPolicies, type PolicyPage } from '../lib/policies.js'
-import { bookData, bookFile, bookPath } from '../lib/library.js'
+import { bookData, bookFile, bookPath, inLanguage } from '../lib/library.js'
 import { homepageWithPoster } from './homepage.js'
 import { publishedBook, publishedBooks } from './library.js'
 import { policyPage } from './policies.js'
@@ -95,7 +95,7 @@ function library(shell: string, page: Page) {
   return fillShell(shell, {
     ...page, title: `${title} — ${brand}`, description: intro,
     root: copy(`<h1>${title}</h1><p>${intro}</p><ul>${publishedBooks().map(book =>
-      `<li><h2>${link(bookPath(book.slug), book[`title_${lang}`])}</h2><p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p>
+      `<li><h2>${link(inLanguage(bookPath(book.slug), lang), book[`title_${lang}`])}</h2><p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p>
         ${paragraphs(book[`description_${lang}`])}</li>`).join('')}</ul>`),
   })
 }
@@ -113,11 +113,11 @@ function bookPage(shell: string, page: Page, slug: string) {
     ...page, path, image, title: `${title} — ${brand}`, description: description.replace(/\s+/g, ' ').slice(0, 160),
     // The app adds its own copy, so it removes this one as it does the other served tags.
     head: `<script data-served lang="${lang}" type="application/ld+json">${scriptJson(bookData(book, lang, site))}</script>`,
-    root: copy(`<p>${link('/library', translate(lang, 'All books'))}</p><article><h1>${text(title)}</h1>
+    root: copy(`<p>${link(inLanguage('/library', lang), translate(lang, 'All books'))}</p><article><h1>${text(title)}</h1>
       <p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p>${paragraphs(description)}<p>PDF${lang === 'ar' ? '،' : ','} ${size}</p>
       <p><a href="${attribute(file)}" target="_blank" rel="noopener">${translate(lang, 'Read the book')}</a></p>
       <p>${link(`${file}&download`, translate(lang, 'Download'))}</p></article>
-      ${more.length ? `<h2>${translate(lang, 'More books')}</h2><ul>${more.map(other => `<li>${link(bookPath(other.slug), other[`title_${lang}`])}</li>`).join('')}</ul>` : ''}`),
+      ${more.length ? `<h2>${translate(lang, 'More books')}</h2><ul>${more.map(other => `<li>${link(inLanguage(bookPath(other.slug), lang), other[`title_${lang}`])}</li>`).join('')}</ul>` : ''}`),
   })
 }
 

@@ -8112,6 +8112,11 @@ msgstr "Enter the title and description in both Arabic and English. Choose the l
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
+msgid "The cover image is no longer available. Select \"Replace cover\" to choose the image again or \"Remove cover\" to continue without a cover."
+msgstr "The cover image is no longer available. Select \"Replace cover\" to choose the image again or \"Remove cover\" to continue without a cover."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
 msgid "Book order saved."
 msgstr "Book order saved."
 

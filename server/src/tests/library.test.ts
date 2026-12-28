@@ -146,6 +146,8 @@ it('serves the library and the book page in both languages with search tags and 
   const { status, html: list } = await open('/library')
   assert.equal(status, 200)
   assert.match(list, /<h1>مكتبة العطور<\/h1>[^]*<a href="\/library\/oud-you">دليل العود<\/a>/)
+  assert.match(html, /<a href="\/library\?lang=en">All books<\/a>/)
+  assert.match((await open('/library?lang=en')).html, /<a href="\/library\/oud-you\?lang=en">Oud &amp; you<\/a>/)
 })
 
 it('publishes a book without a cover, and staff can add and remove one later', async () => {
@@ -180,7 +182,7 @@ it('keeps the link when staff rename a book or replace its PDF, and gives a seco
 
   const other = await create('other')
   assert.deepEqual((await read(admin('/library'))).books.map(book => book.slug), ['oud-you', 'oud-you-2'])
-  assert.match((await open('/library/oud-you?lang=en')).html, /<h2>More books<\/h2><ul><li><a href="\/library\/oud-you-2">Oud &amp; you<\/a><\/li><\/ul>/)
+  assert.match((await open('/library/oud-you?lang=en')).html, /<h2>More books<\/h2><ul><li><a href="\/library\/oud-you-2\?lang=en">Oud &amp; you<\/a><\/li><\/ul>/)
 
   // The link of a deleted book keeps showing "Page Not Found" after staff add a book with the same title.
   await read(admin(`/library/${other}`, 'DELETE'))

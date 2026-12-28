@@ -66,6 +66,32 @@ test('shoppers open a book from the cover grid and read or download its PDF', as
   await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
 })
 
+test('going back to a book that staff unpublished never shows it again, even before the list loads', async ({ page, baseURL }) => {
+  let live = [oud, gift], held = 0, release = () => {}
+  let gate: Promise<void> | null = null
+  await shop(page, baseURL, () => live)
+  await page.context().route('**/api/library', async route => {
+    if (gate) held++
+    await gate
+    return route.fallback()
+  })
+  await page.goto('/library/oud')
+  await expect(page.getByRole('heading', { level: 1, name: oud.title_en })).toBeVisible()
+  gate = new Promise<void>(resolve => { release = resolve })
+  await page.getByRole('link', { name: gift.title_en }).click()
+  await expect.poll(() => held).toBeGreaterThan(0)
+  live = [gift]
+  const before = held
+  await page.goBack()
+  await expect.poll(() => held).toBeGreaterThan(before)
+  await expect(page).toHaveURL(/\/library\/oud$/)
+  await expect(page.getByRole('heading', { level: 1, name: oud.title_en })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Read the book/ })).toHaveCount(0)
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0)
+  release()
+  await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+})
+
 test('on a phone the book page shows Read and Download on the first screen, before the cover', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await shop(page, baseURL, [oud, gift, musk])
@@ -155,7 +181,7 @@ test('staff keep their edits while a cover uploads, and a new book waits for its
     localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Sam', permissions: ['manage_documents_and_library'] }))
   })
   let books: AdminBook[] = [{ ...oud, cover: null }]
-  let release = () => {}
+  let release = () => {}, uploads = 0, coverGone = false
   const sent: unknown[] = []
   await page.route('**/*', async route => {
     const url = new URL(route.request().url())
@@ -164,9 +190,10 @@ test('staff keep their edits while a cover uploads, and a new book waits for its
     if (!url.pathname.startsWith('/api/admin/library')) return url.pathname.startsWith('/api/') ? route.fulfill({ json: { ok: true, data: [] } }) : route.continue()
     const request = route.request(), method = request.method()
     if (url.pathname === '/api/admin/library/cover') {
-      await new Promise<void>(resolve => { release = resolve })
+      await new Promise<void>(resolve => { release = resolve; uploads++ })
       return route.fulfill({ json: { ok: true, data: `book-${sent.length}.webp` } })
     }
+    if (coverGone && method !== 'GET') return route.fulfill({ status: 422, json: { ok: false, error: 'Cover not found' } })
     if (method === 'PATCH') {
       sent.push(request.postDataJSON())
       books = books.map(b => ({ ...b, ...request.postDataJSON() }))
@@ -182,13 +209,32 @@ test('staff keep their edits while a cover uploads, and a new book waits for its
 
   await page.getByRole('button', { name: /^Oud from tree/ }).click()
   await page.getByLabel('Choose a cover').setInputFiles(image)
-  await expect(page.getByText('Uploading 0%')).toBeVisible()
+  await expect.poll(() => uploads).toBe(1)
   await page.getByLabel('English title').fill('Oud, from tree to burner')
   release()
   await expect(page.getByRole('img', { name: 'Book cover preview' })).toBeVisible()
   await expect(page.getByLabel('English title')).toHaveValue('Oud, from tree to burner')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect.poll(() => sent[0]).toEqual({ title_en: 'Oud, from tree to burner', cover: 'book-0.webp' })
+  await expect(page.getByText('Book saved.')).toBeVisible()
+
+  // While Save waits for a cover, nothing else can publish the book as it was.
+  await page.getByLabel('Replace cover').setInputFiles(image)
+  await expect.poll(() => uploads).toBe(2)
+  await page.getByRole('button', { name: 'Save' }).click()
+  const publish = page.getByRole('button', { name: 'Unpublish' })
+  await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  await publish.press('Enter')
+  await expect(page.getByText('Book saved.')).toHaveCount(0)
+  release()
+  await expect(page.getByText('Book saved.')).toBeVisible()
+  expect(sent.slice(1)).toEqual([{ cover: 'book-1.webp' }])
+
+  coverGone = true
+  await page.getByLabel('English title').fill('Oud')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('The cover image is no longer available. Select "Replace cover" to choose the image again or "Remove cover" to continue without a cover.')).toBeVisible()
+  coverGone = false
 
   // A phone shows the list or the form, and the new book's words stay while staff look at the list.
   await page.getByRole('button', { name: 'All books' }).click()
@@ -204,10 +250,14 @@ test('staff keep their edits while a cover uploads, and a new book waits for its
   await page.getByLabel('Arabic description').fill('أفكار لهدايا العيد.')
   await page.getByLabel('Choose a PDF').setInputFiles({ name: 'gift.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
   await page.getByLabel('Choose a cover').setInputFiles(image)
+  await expect.poll(() => uploads).toBe(3)
+  // The upload continues while staff look at the list.
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: 'Add a book' }).click()
   await page.getByRole('button', { name: 'Upload book' }).click()
-  await expect(page.getByText('Uploading 0%')).toBeVisible()
-  expect(sent).toHaveLength(1)
+  await expect(page.getByRole('button', { name: 'Upload book' })).toHaveAttribute('aria-disabled', 'true')
+  expect(sent).toHaveLength(2)
   release()
   await expect(page.getByRole('heading', { level: 2, name: 'Perfume as a gift' })).toBeFocused()
-  expect(sent[1]).toBe('book-1.webp')
+  expect(sent[2]).toBe('book-2.webp')
 })

@@ -1,6 +1,8 @@
 // The app imports this file too, so keep it free of server dependencies.
 export const bookDescriptionLimit = 600
 export const coverLimit = 8 * 1024 * 1024
+/** The server's reason for a 422 when the chosen cover no longer exists. */
+export const coverMissing = 'Cover not found'
 
 export type BookLanguage = 'ar' | 'en'
 
@@ -18,6 +20,8 @@ export type AdminBook = LibraryBook & { id: number; published: boolean }
 export type BookChange = Partial<Omit<LibraryBook, 'slug' | 'size'> & { published: boolean }>
 
 export function bookPath(slug: string) { return `/library/${encodeURIComponent(slug)}` }
+/** The address of a library page for links that work without JavaScript, when only the address sets the language. */
+export function inLanguage(path: string, lang: BookLanguage) { return lang === 'en' ? `${path}?lang=en` : path }
 export function bookFile(slug: string, lang: BookLanguage) { return `/documents/library/${encodeURIComponent(slug)}?lang=${lang}` }
 
 /** The Book structured data of a book page. The server sends it with the page, and the app adds it again after it moves to another book. */

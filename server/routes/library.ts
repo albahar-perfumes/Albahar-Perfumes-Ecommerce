@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { getDb } from '../db/index.js'
 import { auditLibrary } from '../lib/audit.js'
 import { coverExists, receiveCover } from '../lib/bookCovers.js'
-import { bookDescriptionLimit, type AdminBook, type LibraryBook } from '../lib/library.js'
+import { bookDescriptionLimit, coverMissing, type AdminBook, type LibraryBook } from '../lib/library.js'
 import { receivePdf, removePdf, sendPdf } from '../lib/pdfStorage.js'
 import { asFile, documentTitle, durably, manageDocuments, refused, storedKeys } from './documents.js'
 
@@ -73,7 +73,7 @@ adminLibrary.post('/library', manageDocuments, receivePdf(storedKeys, (req, pdf)
   const parsed = created.safeParse(req.body)
   if (!parsed.success) return { status: 422, error: 'Enter a title and description in Arabic and English' }
   const book = parsed.data
-  if (book.cover !== null && !coverExists(book.cover)) return { status: 422, error: 'Cover not found' }
+  if (book.cover !== null && !coverExists(book.cover)) return { status: 422, error: coverMissing }
   return durably(() => {
     const denied = refused(req)
     if (denied) return denied
@@ -134,7 +134,7 @@ adminLibrary.patch('/library/:id', manageDocuments, (req, res) => {
     if (next.published !== row.published) auditLibrary(req.user!.id, row.id, next.published ? 'publish' : 'unpublish')
     return 200
   })
-  if (found !== 200) return void res.status(found).json({ ok: false, error: found === 404 ? 'Book not found' : 'Cover not found' })
+  if (found !== 200) return void res.status(found).json({ ok: false, error: found === 404 ? 'Book not found' : coverMissing })
   reply(res)
 })
 
