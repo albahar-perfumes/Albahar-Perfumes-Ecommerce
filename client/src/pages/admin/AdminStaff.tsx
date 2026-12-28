@@ -11,6 +11,7 @@ import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import { createStaff, getStaff, updateStaff, type StaffChanges, type StaffMember } from '../../lib/api/staff'
 import { can, type Permission } from '../../lib/types'
+import { passwordProblem } from '../../../../server/lib/password'
 
 export default function AdminStaff() {
   const { i18n } = useLingui()
@@ -42,6 +43,7 @@ export default function AdminStaff() {
   const passwordFailures = {
     mismatch: i18n.t('Passwords do not match'),
     same: i18n.t('Choose a password different from your current one.'),
+    short: i18n.t('Password must be at least 8 characters'),
     long: i18n.t('Shorten your password. The limit is 72 English letters or 36 Arabic letters.'),
     wrong: i18n.t('Your current password is incorrect.'),
     locked: i18n.t('Too many attempts. Try again in 15 minutes.'),
@@ -106,6 +108,11 @@ export default function AdminStaff() {
       return
     }
     const password = String(form.get('password') ?? '')
+    const problem = password && passwordProblem(password)
+    if (problem) {
+      setFailure(0)
+      return failPassword(problem, event.currentTarget)
+    }
     if (!person) return submit(() => createStaff({ name, email, phone, permissions: selected, password }))
     const changes: StaffChanges = {}
     if (password) changes.password = password
@@ -117,16 +124,16 @@ export default function AdminStaff() {
     await submit(() => updateStaff(person.id, changes))
   }
 
-  const failedField = passwordFailure === 'mismatch' ? 'repeated' : passwordFailure === 'same' || passwordFailure === 'long' ? 'password' : 'current'
+  const failedField = passwordFailure === 'mismatch' ? 'repeated' : passwordFailure === 'same' || passwordFailure === 'short' || passwordFailure === 'long' ? 'password' : 'current'
   const passwordError = (field: typeof failedField) => passwordFailure && field === failedField &&
     <p id="password-error" role="alert" className="mt-2 text-destructive">{passwordFailures[passwordFailure]}</p>
   const describePassword = (field: typeof failedField) => passwordFailure && field === failedField
     ? { 'aria-describedby': 'password-error', 'aria-invalid': !['locked', 'refused', 'unknown'].includes(passwordFailure) } : {}
 
-  function failPassword(next: keyof typeof passwordFailures) {
+  function failPassword(next: keyof typeof passwordFailures, form = passwordForm.current) {
     // The fields must be enabled again before one can take the focus.
     flushSync(() => { setSaving(false); setPasswordFailure(next) })
-    const alert = passwordForm.current?.querySelector<HTMLElement>('[role=alert]')
+    const alert = form?.querySelector<HTMLElement>('[role=alert]')
     alert?.parentElement?.querySelector('input')?.focus({ preventScroll: true })
     if (alert) reveal(alert)
   }
@@ -138,7 +145,8 @@ export default function AdminStaff() {
     const [current, password, repeated] = ['current', 'password', 'repeated'].map(name => String(form.get(name)))
     if (password !== repeated) return failPassword('mismatch')
     if (password === current) return failPassword('same')
-    if (new TextEncoder().encode(password).length > 72) return failPassword('long')
+    const problem = passwordProblem(password)
+    if (problem) return failPassword(problem)
     setSaving(true)
     setPasswordFailure(null)
     try {
@@ -172,21 +180,21 @@ export default function AdminStaff() {
         <input type="email" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
         <fieldset disabled={saving} onInput={() => { if (passwordFailure !== 'unknown') setPasswordFailure(null) }} className="min-w-0 space-y-4 [&_input]:mt-1">
           <p className="text-sm text-ink-muted">{i18n.t('Changing your password signs you out on all other devices. You stay signed in here. Keep your new password safe. You cannot reset it by email, and staff cannot reset it for you.')}</p>
-          <div><label>{i18n.t('Current password')}<Input {...describePassword('current')} name="current" dir="ltr" type="password" autoComplete="current-password" required maxLength={128} /></label>{passwordError('current')}</div>
-          <div><label>{i18n.t('New Password')}<Input {...describePassword('password')} name="password" dir="ltr" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>{passwordError('password')}</div>
-          <div><label>{i18n.t('Confirm new password')}<Input {...describePassword('repeated')} name="repeated" dir="ltr" type="password" autoComplete="new-password" required maxLength={128} /></label>{passwordError('repeated')}</div>
+          <div><label>{i18n.t('Current password')}<Input {...describePassword('current')} name="current" dir="ltr" type="password" autoComplete="current-password" required /></label>{passwordError('current')}</div>
+          <div><label>{i18n.t('New Password')}<Input {...describePassword('password')} name="password" dir="ltr" type="password" autoComplete="new-password" required /></label>{passwordError('password')}</div>
+          <div><label>{i18n.t('Confirm new password')}<Input {...describePassword('repeated')} name="repeated" dir="ltr" type="password" autoComplete="new-password" required /></label>{passwordError('repeated')}</div>
           <div className="flex flex-wrap gap-x-5 gap-y-2 [&_button]:min-h-11">
             <Button type="submit" disabled={saving}>{i18n.t('Change password')}</Button>
             <Button type="button" variant="ghost" onClick={() => show(null)}>{i18n.t('Cancel')}</Button>
           </div>
         </fieldset>
       </form> : editor ? <form onSubmit={save}>
-        <fieldset disabled={saving} className="min-w-0 space-y-6">
+        <fieldset disabled={saving} onInput={() => setPasswordFailure(null)} className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 [&_input]:mt-1">
             <label>{i18n.t('Name')}<Input name="name" dir="auto" defaultValue={person?.name} autoComplete="off" required maxLength={100} /></label>
             <label>{i18n.t('Email')}<Input name="email" dir="ltr" type="email" readOnly={!!readOnlyAccess} defaultValue={person?.email} autoComplete="off" required maxLength={254} /></label>
             <label>{i18n.t('Phone')}<Input name="phone" dir="ltr" type="tel" defaultValue={person?.phone ?? ''} autoComplete="off" required={!person || !!person.phone} maxLength={30} /></label>
-            {!readOnlyAccess && <label>{person ? i18n.t('New password (optional)') : i18n.t('Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required={!person} minLength={8} maxLength={128} /></label>}
+            {!readOnlyAccess && <div><label>{person ? i18n.t('New password (optional)') : i18n.t('Password')}<Input {...describePassword('password')} name="password" dir="ltr" type="password" autoComplete="new-password" required={!person} /></label>{passwordError('password')}</div>}
           </div>
           {readOnlyAccess ? <p>{i18n.t('Ask the owner to change this email or permissions.')}</p> : <fieldset className="min-w-0 border-y border-border py-3">
             <legend className="pe-3 font-semibold">{i18n.t('Permissions')}</legend>

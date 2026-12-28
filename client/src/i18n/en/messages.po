@@ -2785,7 +2785,7 @@ msgid "Cancel this order?"
 msgstr "Cancel this order?"
 
 #. js-lingui-explicit-id
-#: src/pages/ResetPasswordPage.tsx
+#: src/pages/admin/AdminStaff.tsx
 msgid "Password must be at least 8 characters"
 msgstr "Password must be at least 8 characters"
 

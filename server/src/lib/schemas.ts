@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { passwordErrors, passwordProblem } from '../../lib/password.js'
 
 export const contactFormSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100, 'Name too long'),
@@ -8,17 +9,24 @@ export const contactFormSchema = z.object({
   message: z.string().min(1, 'Message is required').max(2000, 'Message too long'),
 })
 
+/** A new password for any account. Login accepts older passwords that break this rule. */
+export const newPassword = z.string().superRefine((password, ctx) => {
+  const problem = passwordProblem(password)
+  if (problem) ctx.addIssue(passwordErrors[problem])
+})
+
 export const signupFormSchema = z.object({
   name_ar: z.string().min(1, 'Arabic name is required').max(100),
   name_en: z.string().min(1, 'English name is required').max(100),
   email: z.string().email('Invalid email').max(254),
   phone: z.string().regex(/^\+?\d{7,15}$/, 'Invalid phone number').optional().or(z.literal('')),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  password: newPassword,
 })
 
 export const loginFormSchema = z.object({
   email: z.string().email('Invalid email').max(254),
-  password: z.string().min(1, 'Password is required').max(128),
+  // Password reset once had no upper limit, so an account can have a password of any length.
+  password: z.string().min(1, 'Password is required'),
 })
 
 export const forgotPasswordSchema = z.object({

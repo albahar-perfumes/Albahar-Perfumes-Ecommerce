@@ -7,6 +7,7 @@ import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { ga4 } from '../lib/ga4'
 import { i18n } from '@lingui/core'
+import { passwordErrors, passwordProblem } from '../../../server/lib/password'
 
 export function SignupPage() {
   useLingui()
@@ -16,7 +17,9 @@ export function SignupPage() {
   const rawRedirect = searchParams.get('redirect')
   const redirect = rawRedirect?.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
   const [form, setForm] = useState({ email: '', password: '', confirmPassword: '', name_ar: '', name_en: '', phone: '' })
-  const [error, setError] = useState('')
+  // Translated when shown, so the message follows a change of language.
+  const [error, setError] = useState<() => string>()
+  const fail = (message: () => string) => setError(() => message)
   const [loading, setLoading] = useState(false)
 
   const field = (name: keyof typeof form) => ({
@@ -25,18 +28,20 @@ export function SignupPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setError('')
+    setError(undefined)
     if (form.password !== form.confirmPassword) {
-      setError(i18n.t('Passwords do not match'))
+      fail(() => i18n.t('Passwords do not match'))
       return
     }
+    const problem = passwordProblem(form.password)
+    if (problem) return fail(() => i18n.t(passwordErrors[problem]))
     setLoading(true)
     try {
       await signup({ email: form.email, password: form.password, name_ar: form.name_ar, name_en: form.name_en, phone: form.phone, locale: i18n.locale })
       ga4.signUp()
       navigate(redirect)
     } catch (err) {
-      setError(err instanceof Error ? i18n.t(err.message) : i18n.t('Signup failed'))
+      fail(() => err instanceof Error ? i18n.t(err.message) : i18n.t('Signup failed'))
     } finally {
       setLoading(false)
     }
@@ -50,9 +55,9 @@ export function SignupPage() {
         <Field {...field('name_en')} label={i18n.t('Name (English)')} half required minLength={2} maxLength={200} />
         <Field {...field('email')} label={i18n.t('Email')} type="email" required dir="ltr" autoComplete="email" maxLength={200} />
         <Field {...field('phone')} label={i18n.t('Phone')} type="tel" note={i18n.t('Optional')} dir="ltr" autoComplete="tel" />
-        <Field {...field('password')} label={i18n.t('Password')} type="password" note={i18n.t('At least 8 characters')} half required minLength={8} dir="ltr" autoComplete="new-password" />
-        <Field {...field('confirmPassword')} label={i18n.t('Confirm Password')} type="password" half required minLength={8} dir="ltr" autoComplete="new-password" />
-        <FormError>{error}</FormError>
+        <Field {...field('password')} label={i18n.t('Password')} type="password" note={i18n.t('At least 8 characters')} half required dir="ltr" autoComplete="new-password" />
+        <Field {...field('confirmPassword')} label={i18n.t('Confirm Password')} type="password" half required dir="ltr" autoComplete="new-password" />
+        <FormError>{error?.()}</FormError>
         <SubmitButton busy={loading}>{i18n.t('Sign Up')}</SubmitButton>
       </form>
       <p className="shop-switch">
