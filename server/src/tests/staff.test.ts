@@ -1,5 +1,6 @@
 import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
+import bcrypt from 'bcryptjs'
 import { initializeDb } from '../../db/index.js'
 import { seedDatabase } from '../../db/seed.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
@@ -149,6 +150,36 @@ it('replaces a staff password, ends existing sessions and audits the change with
   assert.equal((await request('', 'auth/login', 'POST', { email, password })).status, 200)
   const audit = app.db.prepare("SELECT details FROM admin_audit WHERE target_id=? AND action='staff_update'").pluck().get(user.id)
   assert.deepEqual(JSON.parse(String(audit)), { passwordChanged: true })
+})
+
+it('uses one length rule for every new password and still accepts older passwords at login', async () => {
+  const user = await app.loginAs('staff')
+  const staff = await app.loginAs('staff', ['view_orders'])
+  let count = 0
+  const reset = (password: string) => {
+    const token = `length-${++count}`
+    app.db.prepare("INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))").run(user.userId, token)
+    return request('', 'auth/reset-password', 'POST', { token, password })
+  }
+  const forms = {
+    signup: (password: string) => request('', 'auth/signup', 'POST', { email: `length-${++count}@test.com`, password, name_ar: 'سام', name_en: 'Sam' }),
+    reset,
+    'new staff': (password: string) => request(owner.token, 'admin/staff', 'POST', { ...member, email: `length-${++count}@test.com`, password }),
+    'staff edit': (password: string) => request(owner.token, `admin/staff/${staff.userId}`, 'PATCH', { password }),
+  }
+  for (const [name, send] of Object.entries(forms)) {
+    for (const password of ['abcdefg', 'abcdef😀', 'a'.repeat(73), 'م'.repeat(37)]) {
+      const { status } = await send(password)
+      assert.ok(status === 422 || (status === 400 && name === 'reset'), `${name} answered ${status} for ${password}`)
+    }
+    for (const password of ['abcdefg😀', 'a'.repeat(72), 'م'.repeat(36)]) assert.ok((await send(password)).ok, `${name} refused ${password}`)
+  }
+  // Password reset once accepted any length.
+  const { email } = app.db.prepare('SELECT email FROM users WHERE id = ?').get(user.userId) as { email: string }
+  for (const password of ['abcdef😀', 'م'.repeat(100), 'a'.repeat(200)]) {
+    app.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(password, 4), user.userId)
+    assert.equal((await request('', 'auth/login', 'POST', { email, password })).status, 200)
+  }
 })
 
 it('records who changed access and which grants changed without recording the password', async () => {

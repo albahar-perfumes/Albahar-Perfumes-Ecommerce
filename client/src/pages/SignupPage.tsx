@@ -7,6 +7,7 @@ import { useLingui } from '@lingui/react'
 import { ALBAHAR_BRAND } from '../lib/config'
 import { ga4 } from '../lib/ga4'
 import { i18n } from '@lingui/core'
+import { passwordErrors, passwordProblem } from '../../../server/lib/password'
 
 export function SignupPage() {
   useLingui()
@@ -30,6 +31,8 @@ export function SignupPage() {
       setError(i18n.t('Passwords do not match'))
       return
     }
+    const problem = passwordProblem(form.password)
+    if (problem) return setError(i18n.t(passwordErrors[problem]))
     setLoading(true)
     try {
       await signup({ email: form.email, password: form.password, name_ar: form.name_ar, name_en: form.name_en, phone: form.phone, locale: i18n.locale })
@@ -50,8 +53,8 @@ export function SignupPage() {
         <Field {...field('name_en')} label={i18n.t('Name (English)')} half required minLength={2} maxLength={200} />
         <Field {...field('email')} label={i18n.t('Email')} type="email" required dir="ltr" autoComplete="email" maxLength={200} />
         <Field {...field('phone')} label={i18n.t('Phone')} type="tel" note={i18n.t('Optional')} dir="ltr" autoComplete="tel" />
-        <Field {...field('password')} label={i18n.t('Password')} type="password" note={i18n.t('At least 8 characters')} half required minLength={8} dir="ltr" autoComplete="new-password" />
-        <Field {...field('confirmPassword')} label={i18n.t('Confirm Password')} type="password" half required minLength={8} dir="ltr" autoComplete="new-password" />
+        <Field {...field('password')} label={i18n.t('Password')} type="password" note={i18n.t('At least 8 characters')} half required dir="ltr" autoComplete="new-password" />
+        <Field {...field('confirmPassword')} label={i18n.t('Confirm Password')} type="password" half required dir="ltr" autoComplete="new-password" />
         <FormError>{error}</FormError>
         <SubmitButton busy={loading}>{i18n.t('Sign Up')}</SubmitButton>
       </form>

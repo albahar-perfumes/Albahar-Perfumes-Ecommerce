@@ -8,7 +8,7 @@ import { permissionsFor, requireAuth, type AuthUser } from '../middleware/auth.j
 import type { AccountRole } from '../lib/permissions.js'
 import { signToken } from '../lib/token.js'
 import { sendPasswordResetEmail } from '../lib/email.js'
-import { signupFormSchema, loginFormSchema } from '../src/lib/schemas.js'
+import { signupFormSchema, loginFormSchema, newPassword } from '../src/lib/schemas.js'
 
 const router = Router()
 
@@ -180,10 +180,9 @@ router.put('/me', requireAuth, (req, res) => {
   res.json({ ok: true, data: profile(req.user!) })
 })
 
-// bcrypt ignores everything after 72 bytes, so two longer passwords can open the same account.
 const passwordChange = z.strictObject({
   current_password: loginFormSchema.shape.password,
-  password: signupFormSchema.shape.password.refine(password => !bcrypt.truncates(password)),
+  password: newPassword,
 })
 
 // The owner's password cannot be changed through the reset email or the staff screen.
@@ -240,8 +239,9 @@ router.post('/reset-password', (req, res) => {
     res.status(400).json({ ok: false, error: 'Token and password are required' })
     return
   }
-  if (password.length < 8) {
-    res.status(400).json({ ok: false, error: 'Password must be at least 8 characters' })
+  const parsed = newPassword.safeParse(password)
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0].message })
     return
   }
   const db = getDb()
@@ -252,7 +252,7 @@ router.post('/reset-password', (req, res) => {
     res.status(400).json({ ok: false, error: 'Invalid or expired token' })
     return
   }
-  const hash = bcrypt.hashSync(password, 10)
+  const hash = bcrypt.hashSync(parsed.data, 10)
   db.transaction(() => {
     db.prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?').run(hash, record.user_id)
     db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ?').run(record.id)
