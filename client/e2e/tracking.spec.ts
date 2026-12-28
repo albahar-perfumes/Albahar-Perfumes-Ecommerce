@@ -311,6 +311,7 @@ test('Buy Now reports only the direct line after consent, even if delivery arriv
   await page.addInitScript(() => {
     localStorage.setItem('cart', JSON.stringify([{ product: { id: 2, name_en: 'Musk', price: 10 }, quantity: 3 }]))
     localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
   })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya' }] } }))
   await page.route('**/api/delivery/estimate', route => route.fulfill({ json: { ok: true, data: { fee: 3, is_fallback: false, kuwait_address: true } } }))

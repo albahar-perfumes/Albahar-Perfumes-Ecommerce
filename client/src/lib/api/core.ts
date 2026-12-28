@@ -1,5 +1,5 @@
 import type { ApiResponse } from '../types'
-import { changeSession, logoutUnfinished } from '../logoutState'
+import { changeSession, latestLogout, logoutUnfinished } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
@@ -44,10 +44,38 @@ export function tokenMatches(token: string | null, userId: number) {
   } catch { return true }
 }
 
+// A login this tab could not store because storage is full or blocked, and the latest logout before it. Other tabs
+// cannot see it, so it ends with any logout.
+let unsaved: { token: string; after: string | null } | null = null
+
+export function keepUnsavedLogin(token: string | null) {
+  unsaved = token ? { token, after: latestLogout() } : null
+}
+
+/**
+ * Whether this login is still the one in use. Another tab's login replaces the stored token, and a logout removes it.
+ * A login this tab could not store lasts until a logout.
+ */
+export function loginCurrent(token: string | null) {
+  if (!token || logoutUnfinished()) return false
+  const saved = getTokenFromStorage()
+  return saved === token || (!saved && unsaved?.token === token && unsaved.after === latestLogout())
+}
+
+/** Sends a request with this login, or as a guest without one, whatever another tab has saved since. */
+export function asLogin(token: string | null): RequestInit {
+  return token ? { headers: { Authorization: `Bearer ${token}` } } : { credentials: 'omit' }
+}
+
+/** The token this tab's requests use. */
+export function activeToken() {
+  return getTokenFromStorage() ?? (unsaved && loginCurrent(unsaved.token) ? unsaved.token : null)
+}
+
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 function authHeaders(): Record<string, string> {
-  const token = logoutUnfinished() ? null : getTokenFromStorage()
+  const token = logoutUnfinished() ? null : activeToken()
   if (token) return { Authorization: `Bearer ${token}` }
   return {}
 }
@@ -59,11 +87,14 @@ function credentials() {
 
 function expireSession(status: number, authorization?: string) {
   if (status !== 401 || !authorization) return
-  const current = () => authorization === `Bearer ${getTokenFromStorage()}`
+  const current = () => authorization === `Bearer ${activeToken()}`
   const expire = () => {
     if (!current()) return
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
+    unsaved = null
+    try {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    } catch { /* Storage can be blocked. */ }
     window.dispatchEvent(new Event('session-expired'))
   }
   // A password change in any tab ends the old token before the new one is saved. Wait for it, then check again.
@@ -161,7 +192,8 @@ export async function request<T>(path: string, init?: RequestInit, signal = init
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const mergedInit = { ...init, signal }
-      const mergedHeaders: Record<string, string> = { ...authHeaders() }
+      // A guest's request leaves out the login cookie, so it must leave out a login saved by another tab too.
+      const mergedHeaders: Record<string, string> = init?.credentials === 'omit' ? {} : { ...authHeaders() }
       if (!(init?.body instanceof FormData)) {
         mergedHeaders['Content-Type'] = 'application/json'
       }

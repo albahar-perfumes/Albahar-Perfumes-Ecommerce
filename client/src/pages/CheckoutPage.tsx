@@ -23,6 +23,7 @@ import { OrderAction, OrderSummary } from '../components/OrderSummary'
 import { CouponInput } from '../components/CouponInput'
 import { AddressSelector, type AddressForm } from '../components/AddressSelector'
 import type { Address, CartItem } from '../lib/types'
+import { asLogin } from '../lib/api/core'
 import { i18n } from '@lingui/core'
 import '../components/shop/purchase.css'
 
@@ -60,7 +61,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
   useLingui()
   const { locale } = useLocale()
   const { settings, failed: settingsFailed, cashLimitRejected, refreshCashLimit, reload: reloadSettings } = useSettings()
-  const { user } = useAuth()
+  const { user, token, checkSession } = useAuth()
+  // Another tab can log in or out before this page hears about it. Requests keep to this page's login.
+  const login = asLogin(user && token)
   const cart = useCart()
   const snapshot = selection ? `cash:${user?.id ?? 'guest'}:${selection.url}` : cartSnapshot(cart.items)
   const [attempt] = useState(() => selection ? cashAttempt(snapshot) : undefined)
@@ -226,9 +229,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }, [payError, phoneError])
 
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id || !checkSession()) return
     const ac = new AbortController()
-    getMyAddresses(ac.signal).then(a => {
+    getMyAddresses(ac.signal, { Authorization: `Bearer ${token}` }).then(a => {
       if (ac.signal.aborted) return
       setAddresses(a)
       setSelectedAddress(a[0]?.id ?? null)
@@ -236,7 +239,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       if (!ac.signal.aborted) setPayError('LOAD')
     }).finally(() => { if (!ac.signal.aborted) setLoadingAddr(false) })
     return () => ac.abort()
-  }, [user?.id])
+  }, [user?.id, token, checkSession])
 
   useEffect(() => {
     if (!destination) return
@@ -359,11 +362,12 @@ function Checkout({ selection }: { selection: Selection | null }) {
       document.getElementById(`checkout-${missing}`)?.focus()
       return
     }
+    if (!checkSession()) return
     setSavingAddr(true)
     setAddrError('')
     try {
       if (user) {
-        const addr = await createAddress(addrForm)
+        const addr = await createAddress(addrForm, { Authorization: `Bearer ${token}` })
         setAddresses([...addresses, addr])
         setSelectedAddress(addr.id)
       } else {
@@ -381,7 +385,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   function handlePay() {
-    if (pendingCash.has(snapshot)) return
+    if (pendingCash.has(snapshot) || !checkSession()) return
     if (!user) {
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
         setGuestEmailError(true)
@@ -419,7 +423,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       notes: notes || undefined,
       phone: trimmedPhone,
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
-    })
+    }, login)
     const request = attempt ? attempt.submit(cash, send) : send()
     const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
     // Finish cart bookkeeping even when the shopper leaves the route.
@@ -443,11 +447,11 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   async function checkCash() {
-    if (!attempt || checking) return
+    if (!attempt || checking || !checkSession()) return
     const path = window.location.href
     setChecking(true)
     try {
-      const receipt = await attempt.recover(guestEmail.trim(), phone.trim())
+      const receipt = await attempt.recover(guestEmail.trim(), phone.trim(), login)
       if (!checkoutRef.current || path !== window.location.href) return
       if (receipt) {
         attempt.acknowledge()

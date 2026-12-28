@@ -1,7 +1,7 @@
 import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
 import { changePasswordApi, loginApi, signupApi, logoutApi } from '../lib/api'
-import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
+import { activeToken, getTokenFromStorage, keepUnsavedLogin, loginCurrent, tokenMatches } from '../lib/api/core'
 import { changeSession, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
@@ -24,6 +24,11 @@ interface AuthContextValue {
   updateUser: (u: User) => void
   /** Reads the saved login again after finding one shopper's details beside another shopper's token. */
   reloadSession: () => void
+  /**
+   * Whether this page's login, or the absence of one, is still current. Another tab can log in or out before this page
+   * hears about it. If so, this reads the saved login again and the page changes to it.
+   */
+  checkSession: () => boolean
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -32,9 +37,21 @@ const LOGOUT_TIMEOUT = 8000
 
 // The token this tab last read or saved.
 let knownToken = getTokenFromStorage()
+// The user of a login that storage could not keep. core.ts keeps its token.
+let unsavedUser: SessionUser | null = null
 
 function savedUser() {
   try { return JSON.parse(localStorage.getItem('user') ?? 'null') as SessionUser | null } catch { return null }
+}
+
+/** The login this tab should use now, whatever it has heard so far. */
+function currentSession() {
+  if (logoutUnfinished()) return null
+  const saved = savedUser()
+  const savedToken = getTokenFromStorage()
+  if (savedToken) return saved && tokenMatches(savedToken, saved.id) ? { user: saved, token: savedToken } : null
+  const kept = unsavedUser && activeToken()
+  return kept ? { user: unsavedUser!, token: kept } : null
 }
 
 // Only a login, a logout or a profile change saves the session. A tab that saved what it heard from another tab could
@@ -47,11 +64,15 @@ function saveSession({ user, token }: { user: SessionUser; token: string }) {
   } catch {
     // Storage can be full or blocked. This user must not stay saved next to the previous user's token.
     forgetSession()
+    unsavedUser = user
+    keepUnsavedLogin(token)
   }
 }
 
 function forgetSession() {
   knownToken = null
+  unsavedUser = null
+  keepUnsavedLogin(null)
   try {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
@@ -168,17 +189,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // A profile request can finish after its user logged out.
     const update = (previous: SessionUser | null) => previous?.id !== u.id ? previous : previous.previewLogin ? { ...u, previewLogin: true as const } : u
     setUser(update)
+    unsavedUser = update(unsavedUser)
     try { if (savedUser()?.id === u.id) localStorage.setItem('user', JSON.stringify(update(savedUser()))) } catch { /* Storage is optional. */ }
   }, [setUser])
 
   const reloadSession = useCallback(() => {
-    const saved = savedUser()
-    const savedToken = getTokenFromStorage()
-    const session = saved && savedToken && tokenMatches(savedToken, saved.id) ? { user: saved, token: savedToken } : null
-    knownToken = session?.token ?? null
+    const session = currentSession()
+    knownToken = session && getTokenFromStorage()
     setUser(session?.user ?? null)
-    setToken(knownToken)
+    setToken(session?.token ?? null)
   }, [setUser, setToken])
+
+  const checkSession = useCallback(() => {
+    // A login saves its user before its token, so the token alone tells whether this login is still current.
+    if (user ? !!token && tokenMatches(token, user.id) && loginCurrent(token) : !activeToken()) return true
+    reloadSession()
+    return false
+  }, [user, token, reloadSession])
 
   useEffect(() => {
     function clearSession() {
@@ -228,7 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, changePassword, updateUser, reloadSession }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, changePassword, updateUser, reloadSession, checkSession }}>
       {children}
     </AuthContext.Provider>
   )

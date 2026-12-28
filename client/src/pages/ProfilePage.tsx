@@ -6,8 +6,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder, HttpError } from '../lib/api'
 import { updateProfile } from '../lib/api/auth'
-import { getTokenFromStorage, tokenMatches } from '../lib/api/core'
-import { logoutUnfinished } from '../lib/logoutState'
+import { tokenMatches } from '../lib/api/core'
 import type { Order, Address } from '../lib/types'
 import { formatKWD } from '../lib/pricing'
 import { formatAddress } from '../lib/formatAddress'
@@ -32,17 +31,11 @@ export function ProfilePage() {
 function Profile() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { user, token, logout, updateUser, reloadSession } = useAuth()
+  const { user, token, logout, updateUser, reloadSession, checkSession } = useAuth()
   const session = token ? { Authorization: `Bearer ${token}` } : undefined
-  // Storage can already hold the next shopper's login while this page still shows the last one's forms.
-  // It holds nothing when it could not save this login, and the session above still names the right shopper.
-  const signedOut = () => {
-    if (user && !tokenMatches(token, user.id)) {
-      reloadSession()
-      return true
-    }
-    return logoutUnfinished() || ![token, null].includes(getTokenFromStorage())
-  }
+  // Another tab can log in or out while this page still shows the last shopper's forms. The page then changes to the
+  // current login.
+  const signedOut = () => !checkSession()
   const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
   const [totalOrders, setTotalOrders] = useState(0)

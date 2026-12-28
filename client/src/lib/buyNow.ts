@@ -75,12 +75,12 @@ export function cashAttempt(key: string) {
         }
       })
     },
-    recover(guest_email: string, phone: string) {
+    recover(guest_email: string, phone: string, login?: RequestInit) {
       return exclusive(async () => {
         const cash_attempt = current()
         if (!cash_attempt) return null
         return fetchApi<{ order_id: number; sig: string } | null>('/checkout/cash-attempt', {
-          method: 'POST', body: JSON.stringify({ cash_attempt, guest_email, phone }),
+          ...login, method: 'POST', body: JSON.stringify({ cash_attempt, guest_email, phone }),
         })
       })
     },

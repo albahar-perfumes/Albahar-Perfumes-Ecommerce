@@ -179,7 +179,7 @@ test('Enter activates the focused dialog button and never deletes on Cancel', as
 })
 
 async function savedAddress(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya', street: '3', block: '1' }] } }))
 }
 
@@ -701,7 +701,7 @@ test('renewing consent keeps guest checkout fields', async ({ page }) => {
 
 test('renewing consent in another tab preserves a pending cash checkout', async ({ page, context }) => {
   test.slow()
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))
   const pending = new Promise<import('@playwright/test').Route>(resolve => page.route('**/api/checkout', route => resolve(route)))
@@ -735,7 +735,7 @@ for (const [edit, outcome] of [
   ['other tab', 'preserves a second tab edit made during a price refresh'],
   ['none', 'clears a cart after a price refresh'],
 ] as const) test(`a late cash confirmation ${outcome}`, async ({ page, context }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
@@ -786,6 +786,7 @@ for (const [edit, outcome] of [
 test('cash confirmation cannot redirect a Cart click before the cart renders', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' }))
+    localStorage.setItem('token', JSON.stringify('fixture'))
     const fetch = window.fetch.bind(window)
     window.fetch = (input, init) => {
       if (input !== '/api/checkout') return fetch(input, init)
@@ -2404,7 +2405,7 @@ for (const [change, quantity] of [
   ['preserves an edited cart', 2],
   ['preserves a replacement cart with the same items', 1],
 ] as const) test(`an online return ${change}`, async ({ page, baseURL, context }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })))
+  await page.addInitScript(() => { localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000' })); localStorage.setItem('token', JSON.stringify('fixture')) })
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } }))
   await page.route('**/api/checkout', route => route.fulfill({ json: { ok: true, data: { order_id: 731, url: `${baseURL}/gateway` } } }))
   await page.route('**/gateway', route => route.fulfill({ contentType: 'text/html', body: 'Fake gateway' }))
@@ -2878,4 +2879,50 @@ test('orders remain accessible after a failed page two loads on Retry and the ad
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByLabel('Street', { exact: true })).toBeHidden()
   await expect(page.getByText('Order #11', { exact: true })).toBeVisible()
+})
+
+test('checkout saves no address and sends no payment once another tab has logged in or out', async ({ page }) => {
+  const sent: string[] = []
+  await page.route(/\/api\/(addresses|checkout)$/, route => {
+    const request = route.request()
+    if (request.method() === 'GET') return route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } })
+    sent.push(`${request.url().split('/api/')[1]} ${request.headers().authorization}`)
+    return route.fulfill({ json: { ok: true, data: { id: 2, area: 'Salmiya', street: '3', block: '1', order_id: 1, url: null } } })
+  })
+  const logIn = (id: number) => page.evaluate(id => {
+    // No storage event reaches this page, as when another tab's login arrives late.
+    localStorage.setItem('user', JSON.stringify({ id, role: 'customer', name_en: `Shopper ${id}`, phone: '50000000' }))
+    localStorage.setItem('token', JSON.stringify(`shopper-${id}`))
+  }, id)
+  await page.goto('/')
+  await logIn(1)
+  await page.goto('/checkout')
+  const pay = page.getByRole('button', { name: /^Pay/ })
+  await expect(pay).toBeEnabled()
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await page.getByPlaceholder(/Search area/).fill('Salmiya')
+  await page.getByPlaceholder('Block number').fill('1')
+  await page.getByPlaceholder('Street name').fill('3')
+  await logIn(2)
+  await page.getByRole('button', { name: 'Save Address' }).click()
+  // The page starts again for the second shopper, without the first one's draft.
+  await expect(page.getByPlaceholder('Street name')).toHaveCount(0)
+  await expect(pay).toBeEnabled()
+  await page.evaluate(() => { localStorage.removeItem('token'); localStorage.removeItem('user') })
+  await pay.click()
+  await expect(page.getByPlaceholder('Email *')).toBeVisible()
+  expect(sent).toEqual([])
+  await page.getByPlaceholder('Email *').fill('guest@example.test')
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await page.getByPlaceholder(/Search area/).fill('Salmiya')
+  await page.getByPlaceholder('Block number').fill('1')
+  await page.getByPlaceholder('Street name').fill('3')
+  await page.getByRole('button', { name: 'Save Address' }).click()
+  await page.locator('input[type=tel]').fill('50000000')
+  await logIn(3)
+  await page.getByRole('button', { name: /^Pay/ }).click()
+  await expect(page.getByPlaceholder('Email *')).toHaveCount(0)
+  expect(sent).toEqual([])
+  await page.getByRole('button', { name: /^Pay/ }).click()
+  await expect.poll(() => sent).toEqual(['checkout Bearer shopper-3'])
 })

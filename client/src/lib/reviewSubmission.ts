@@ -30,14 +30,14 @@ export function reconcileReview(key: string, state: 'pending' | 'approved' | nul
   else if (previous.state === 'pending' || previous.state === 'approved') publish(key)
 }
 
-export async function submitReview(key: string, productId: number, draft: Draft) {
+export async function submitReview(key: string, productId: number, draft: Draft, headers: HeadersInit) {
   const previous = submissions.get(key)
   if (!draft.rating || (previous && previous.state !== 'failed')) return
   const sending = { state: 'sending', draft } as const
   publish(key, sending)
   let result: Submission
   try {
-    await createReview({ product_id: productId, rating: draft.rating, comment: draft.comment.trim() || undefined })
+    await createReview({ product_id: productId, rating: draft.rating, comment: draft.comment.trim() || undefined }, headers)
     result = { state: 'submitted' }
   } catch (error) {
     result = error instanceof HttpError && error.status === 409 ? { state: 'duplicate' } : { state: 'failed', draft }
