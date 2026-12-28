@@ -159,6 +159,52 @@ test('an owner edits access in Arabic and confirms disabling a staff login', asy
   expect(member.disabled).toBe(true)
 })
 
+const passwordMessages = {
+  en: ['Password must be at least 8 characters', 'Shorten your password. The limit is 72 English letters or 36 Arabic letters.'],
+  ar: ['يجب أن تكون كلمة المرور 8 أحرف على الأقل', 'اختر كلمة مرور أقصر. الحد الأقصى 36 حرفًا عربيًا أو 72 حرفًا إنجليزيًا.'],
+}
+
+for (const lang of ['en', 'ar'] as const) test(`signup, reset and staff forms explain a password that is too short or too long in ${lang}`, async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ role: 'owner', id: 2, email: 'owner@example.test' })))
+  const sent: string[] = []
+  page.on('request', request => { if (request.method() !== 'GET' && /signup|reset-password|staff|password/.test(request.url())) sent.push(request.url()) })
+  const submit = page.locator('form:has([autocomplete=new-password]) [type=submit]')
+  const [short, long] = passwordMessages[lang]
+  const refuses = async (staff = false) => {
+    // The browser would count this emoji as two characters.
+    for (const [password, message] of [['abcdef😀', short], ['م'.repeat(37), long]]) {
+      await submit.waitFor()
+      for (const field of await page.locator('[autocomplete=new-password]').all()) await field.fill(password)
+      await submit.click()
+      await expect(page.getByRole('alert')).toHaveText(message)
+      if (staff) await expect(page.locator('[name=password]')).toBeFocused()
+      if (staff) await expect(page.locator('[name=password]')).toHaveAccessibleDescription(message)
+    }
+  }
+  await page.goto(`/signup?lang=${lang}`)
+  await page.locator('#signup-name_ar').fill('ليلى')
+  await page.locator('#signup-name_en').fill('Laila')
+  await page.locator('#signup-email').fill('laila@example.test')
+  await refuses()
+  await page.locator('.shop-language').first().click()
+  await expect(page.getByRole('alert')).toHaveText(passwordMessages[lang === 'en' ? 'ar' : 'en'][1])
+  await page.locator('.shop-language').first().click()
+  await page.goto(`/reset-password?token=abc&lang=${lang}`)
+  await refuses()
+  await page.goto(`/admin/staff?lang=${lang}`)
+  const actions = page.locator('h1 + div').getByRole('button')
+  await actions.first().click()
+  await page.locator('[name=current]').fill('old-password')
+  await refuses(true)
+  await page.locator('form [type=button]').click()
+  await actions.last().click()
+  await page.locator('[name=name]').fill('Laila')
+  await page.locator('[name=email]').fill('laila@example.test')
+  await page.locator('[name=phone]').fill('55551111')
+  await refuses(true)
+  expect(sent).toEqual([])
+})
+
 test('the owner changes their password and stays logged in, even when another tab is refused first', async ({ page, context, baseURL }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('token')) return
