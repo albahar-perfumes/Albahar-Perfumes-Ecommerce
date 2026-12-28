@@ -122,7 +122,7 @@ morgan.token('redacted-url', (req) => {
 })
 app.use(morgan(isProduction
   ? ':remote-addr - :remote-user [:date[clf]] ":method :redacted-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
-  : 'dev'))
+  : ':method :redacted-url :status :response-time ms - :res[content-length]'))
 app.use(correlationMiddleware)
 app.use(cors({
   origin: process.env.ALLOWED_ORIGIN || process.env.SERVER_URL || 'http://localhost:5173',
