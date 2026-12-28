@@ -1,5 +1,5 @@
 import type { ApiResponse } from '../types'
-import { changeSession, latestLogout, logoutUnfinished } from '../logoutState'
+import { changeSession, hearLogouts, latestLogout, logoutUnfinished } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
@@ -50,15 +50,23 @@ let unsaved: { token: string; after: string | null } | null = null
 
 export function keepUnsavedLogin(token: string | null) {
   unsaved = token ? { token, after: latestLogout() } : null
+  hearLogouts(token ? () => keepUnsavedLogin(null) : null)
+}
+
+// Another tab's saved login replaces a login this tab could not store, and that login does not return when it ends.
+function storedToken() {
+  const saved = getTokenFromStorage()
+  if (saved && unsaved) keepUnsavedLogin(null)
+  return saved
 }
 
 /**
  * Whether this login is still the one in use. Another tab's login replaces the stored token, and a logout removes it.
- * A login this tab could not store lasts until a logout.
+ * A login this tab could not store lasts until a logout or another login.
  */
 export function loginCurrent(token: string | null) {
   if (!token || logoutUnfinished()) return false
-  const saved = getTokenFromStorage()
+  const saved = storedToken()
   return saved === token || (!saved && unsaved?.token === token && unsaved.after === latestLogout())
 }
 
@@ -69,7 +77,7 @@ export function asLogin(token: string | null): RequestInit {
 
 /** The token this tab's requests use. */
 export function activeToken() {
-  return getTokenFromStorage() ?? (unsaved && loginCurrent(unsaved.token) ? unsaved.token : null)
+  return storedToken() ?? (unsaved && loginCurrent(unsaved.token) ? unsaved.token : null)
 }
 
 const BASE = import.meta.env.VITE_API_BASE || '/api'
@@ -90,7 +98,7 @@ function expireSession(status: number, authorization?: string) {
   const current = () => authorization === `Bearer ${activeToken()}`
   const expire = () => {
     if (!current()) return
-    unsaved = null
+    keepUnsavedLogin(null)
     try {
       localStorage.removeItem('token')
       localStorage.removeItem('user')

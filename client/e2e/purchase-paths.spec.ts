@@ -2886,7 +2886,8 @@ test('checkout saves no address and sends no payment once another tab has logged
   await page.route(/\/api\/(addresses|checkout)$/, route => {
     const request = route.request()
     if (request.method() === 'GET') return route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } })
-    sent.push(`${request.url().split('/api/')[1]} ${request.headers().authorization}`)
+    const { address_id, guest_email } = request.postDataJSON()
+    sent.push(`${request.url().split('/api/')[1]} ${request.headers().authorization} ${address_id} ${guest_email}`)
     return route.fulfill({ json: { ok: true, data: { id: 2, area: 'Salmiya', street: '3', block: '1', order_id: 1, url: null } } })
   })
   const logIn = (id: number) => page.evaluate(id => {
@@ -2919,10 +2920,113 @@ test('checkout saves no address and sends no payment once another tab has logged
   await page.getByPlaceholder('Street name').fill('3')
   await page.getByRole('button', { name: 'Save Address' }).click()
   await page.locator('input[type=tel]').fill('50000000')
+  // The delivery estimate checks the login too. Wait for it, so that Pay is the first to meet the new login.
+  await expect(pay).toBeEnabled()
   await logIn(3)
   await page.getByRole('button', { name: /^Pay/ }).click()
   await expect(page.getByPlaceholder('Email *')).toHaveCount(0)
   expect(sent).toEqual([])
   await page.getByRole('button', { name: /^Pay/ }).click()
-  await expect.poll(() => sent).toEqual(['checkout Bearer shopper-3'])
+  await expect.poll(() => sent).toEqual(['checkout Bearer shopper-3 1 undefined'])
+})
+
+/** Holds each Buy Now request until logOutAndGrant, as when its browser lock is granted late. */
+async function holdBuyNow(page: Page) {
+  await page.addInitScript(() => {
+    const request = navigator.locks.request.bind(navigator.locks) as (...args: unknown[]) => Promise<unknown>
+    // Holds the order's lock until the test grants it.
+    navigator.locks.request = (async (name: string, ...args: unknown[]) => {
+      if (name.startsWith('cash:')) await new Promise(resolve => Object.assign(window, { grant: resolve }))
+      return request(name, ...args)
+    }) as typeof navigator.locks.request
+  })
+}
+
+async function logOutAndGrant(page: Page) {
+  await page.waitForFunction(() => 'grant' in window)
+  await page.evaluate(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    ;(window as unknown as { grant: () => void }).grant()
+  })
+  await expect(page.getByPlaceholder('Email *')).toBeVisible()
+}
+
+for (const method of ['Cash on delivery', 'Pay online']) test(`Buy Now sends nothing with ${method} if the shopper logs out before the order's turn`, async ({ page }) => {
+  await savedAddress(page)
+  await holdBuyNow(page)
+  const sent: string[] = []
+  await page.route('**/api/checkout', route => {
+    sent.push(route.request().postData()!)
+    return route.fulfill({ json: { ok: true, data: { order_id: 1, url: null } } })
+  })
+  await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await page.getByRole('radio', { name: method }).check()
+  await page.getByRole('button', { name: /(Pay|Place order) 33\.000/ }).click()
+  await logOutAndGrant(page)
+  expect(sent).toEqual([])
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('cash:')))).toEqual([])
+})
+
+test('Buy Now does not look up a cash order if the shopper logs out before its turn', async ({ page }) => {
+  await savedAddress(page)
+  await holdBuyNow(page)
+  const sent: string[] = []
+  await page.route('**/api/checkout/cash-attempt', route => {
+    sent.push(route.request().postData()!)
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await buyNowProduct(page)
+  const buy = page.getByRole('link', { name: /Buy Now/ })
+  const key = `cash:1:${await buy.getAttribute('href')}`
+  await page.evaluate(key => localStorage.setItem(key, crypto.randomUUID()), key)
+  await buy.click()
+  await page.getByRole('button', { name: 'Check payment status' }).click()
+  await logOutAndGrant(page)
+  expect(sent).toEqual([])
+  // The shopper can still look up the order after logging in again.
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBeTruthy()
+})
+
+test('checkout keeps the chosen address when the shopper edits their profile in another tab', async ({ page }) => {
+  await savedAddress(page)
+  let loads = 0
+  await page.route('**/api/addresses', route => {
+    loads++
+    return route.fulfill({ json: { ok: true, data: [71, 72].map(id => ({ id, label: `Home ${id}`, area: 'Salmiya', street: '3', block: '1' })) } })
+  })
+  await page.goto('/checkout')
+  await page.getByRole('radio', { name: /Home 72/ }).check()
+  const before = loads
+  await page.evaluate(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'customer', phone: '50000000', name_en: 'Renamed' }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'user', newValue: 'changed' }))
+  })
+  const request = page.waitForRequest(request => request.url().endsWith('/api/checkout'))
+  await page.getByRole('button', { name: /^Pay/ }).click()
+  expect((await request).postDataJSON().address_id).toBe(72)
+  expect(loads).toBe(before)
+})
+
+test("the delivery estimate never sends one shopper's address with another's login", async ({ page }) => {
+  await savedAddress(page)
+  const logins: (string | undefined)[] = []
+  await page.route('**/api/delivery/estimate', route => {
+    logins.push(route.request().headers().authorization)
+    return route.fulfill(logins.at(-1) === 'Bearer second' ? { json: { ok: true, data: { fee: 3, is_fallback: true, kuwait_address: true } } }
+      : { status: 503, json: { ok: false } })
+  })
+  await page.goto('/checkout')
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  const before = logins.length
+  await page.evaluate(() => {
+    localStorage.setItem('user', JSON.stringify({ id: 2, role: 'customer', phone: '50000000' }))
+    localStorage.setItem('token', JSON.stringify('second'))
+  })
+  await retry.click()
+  await expect(page.getByRole('button', { name: /^Pay/ })).toBeEnabled()
+  expect(new Set(logins.slice(0, before))).toEqual(new Set(['Bearer fixture']))
+  expect(new Set(logins.slice(before))).toEqual(new Set(['Bearer second']))
 })

@@ -56,21 +56,24 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   if (previousSession !== session) { setPreviousSession(session); setAccount(null); setWriting(null) }
 
   useEffect(() => {
-    if (!session) return
-    // Another tab can log in or out before this page hears about it.
-    if (!loginCurrent(session)) return void checkSession()
+    // Another tab can log in or out before this page hears about it. The shopper and the token must match too.
+    if (!session || !checkSession()) return
     const ac = new AbortController()
     const current = () => !ac.signal.aborted && loginCurrent(session)
     const load = async () => {
-      if (!current()) return
-      const ids = await syncWishlist(session, ac.signal)
+      const ids = current() ? await syncWishlist(session, ac.signal) : undefined
       if (ids && current()) setAccount({ session, ids, error: false })
+      // The page changes to the current login, which loads its own list.
+      else if (!ac.signal.aborted) checkSession()
     }
     // Other shop tabs also see sign-in. Only one should submit the guest list.
     const synced = navigator.locks
       ? navigator.locks.request('guest-wishlist-merge', { signal: ac.signal }, load)
       : Promise.resolve().then(load)
-    synced.catch(() => { if (current()) setAccount({ session, ids: [], error: true }) })
+    synced.catch(() => {
+      if (current()) setAccount({ session, ids: [], error: true })
+      else if (!ac.signal.aborted) checkSession()
+    })
     return () => { ac.abort(); write.current?.abort(); write.current = null }
   }, [session, refresh, checkSession])
 
@@ -92,7 +95,8 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     }).catch(() => {
       if (!ac.signal.aborted && loginCurrent(session)) setAccount({ ...active, error: true })
     }).finally(() => {
-      if (write.current === ac) { write.current = null; setWriting(null) }
+      // A write stopped by a change of login has no newer write to wait for.
+      if (write.current === ac || !write.current) { write.current = null; setWriting(null) }
     })
   }
 

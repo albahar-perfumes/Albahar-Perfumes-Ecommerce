@@ -8,6 +8,26 @@ let fallback = false
 export const LATEST_KEY = 'latest-logout'
 let latestFallback: string | null = null
 const listeners = new Set<() => void>()
+// Tabs with full or blocked storage cannot share the logout marker, so each logout is also announced here.
+const CHANNEL = 'logout'
+let channel: BroadcastChannel | null = null
+
+/** Listens only while this tab has a login it could not store. An open channel can stop Back from restoring a page. */
+export function hearLogouts(ended: (() => void) | null) {
+  channel?.close()
+  channel = null
+  if (!ended) return
+  try { channel = new BroadcastChannel(CHANNEL) } catch { return }
+  channel.onmessage = ended
+}
+
+function announceLogout() {
+  try {
+    const sender = new BroadcastChannel(CHANNEL)
+    sender.postMessage(null)
+    sender.close()
+  } catch { /* Tabs that can read storage still see the marker. */ }
+}
 
 export function logoutUnfinished() {
   try { return fallback || localStorage.getItem(KEY) !== null } catch { return fallback }
@@ -36,6 +56,7 @@ export function setLogoutUnfinished(value: boolean) {
     fallback = value
     if (value) latestFallback = id
   }
+  if (value) announceLogout()
   listeners.forEach(notify => notify())
 }
 

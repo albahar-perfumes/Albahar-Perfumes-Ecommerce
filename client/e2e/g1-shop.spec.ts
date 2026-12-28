@@ -1349,3 +1349,165 @@ test('a long category path arriving after the products keeps mobile layout shift
     expect(await shifts.evaluate(values => values.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.1)
   }
 })
+
+/** Saves another login in this tab. A page gets no storage event for its own changes, so it has not heard about it. */
+const logInUnheard = (page: Page, user: ReturnType<typeof shopper>) => page.evaluate(user => {
+  localStorage.setItem('user', JSON.stringify(user))
+  localStorage.setItem('token', JSON.stringify(`shopper-${user.id}`))
+}, user)
+
+test('a logout in another tab ends a login that blocked storage could not save', async ({ page, context }) => {
+  const saved = await serveAccounts(context)
+  await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await context.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } }))
+  const other = await context.newPage()
+  for (const tab of [page, other]) {
+    const main = tab.getByRole('main')
+    await tab.goto('/login?redirect=/profile&lang=en')
+    await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+    await main.getByLabel('Password', { exact: true }).fill('fixture')
+    await main.getByRole('button', { name: 'Log In', exact: true }).click()
+    await expect(main.getByText('Huda home')).toBeVisible()
+  }
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByLabel('Name (English)').fill('Huda draft')
+  await other.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(other).not.toHaveURL(/\/profile/)
+  // The page can leave by itself once it hears the logout. If the form is still open, Save must send nothing.
+  await main.getByRole('button', { name: 'Save', exact: true }).click({ timeout: 2000 }).catch(() => {})
+  await expect(page).toHaveURL(/\/login/)
+  expect(saved).toEqual([])
+})
+
+test('a login that storage could not save does not return after the login that replaced it ends', async ({ page, context }) => {
+  await serveAccounts(context)
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token' && value.includes('shopper-8')) throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  })
+  await page.goto('/login?redirect=/profile&lang=en')
+  const main = page.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: 'changed' })))
+  await expect(main.getByText('Noura home')).toBeVisible()
+  const late: string[] = []
+  page.on('request', request => { if (request.headers().authorization === 'Bearer shopper-8') late.push(request.url()) })
+  // The other tab's login expires.
+  await page.evaluate(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: null }))
+  })
+  await expect(page).toHaveURL(/\/login/)
+  await page.evaluate(() => { history.pushState(null, '', '/products'); dispatchEvent(new PopStateEvent('popstate')) })
+  await expect(page.getByRole('button', { name: 'Save Rosewood', exact: true })).toHaveAttribute('aria-disabled', 'false')
+  expect(late).toEqual([])
+})
+
+test("favourites and reviews wait while one shopper is saved beside another's token", async ({ page }) => {
+  const sent: string[] = []
+  await page.route(/\/api\/(wishlist|reviews\/mine)/, route => {
+    sent.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
+    return route.fulfill({ json: { ok: true, data: [] } })
+  })
+  await page.goto('/')
+  await page.evaluate(([user, token]) => {
+    localStorage.setItem('user', user)
+    localStorage.setItem('token', token)
+    localStorage.setItem('wishlist', '[1]')
+  }, [shopper(8, 'Huda'), tokenFor(7)].map(value => JSON.stringify(value)))
+  await page.goto('/products/rosewood')
+  await expect(page.getByText('Please log in to leave a review')).toBeVisible()
+  expect(sent).toEqual([])
+  expect(await page.evaluate(() => localStorage.getItem('wishlist'))).toBe('[1]')
+})
+
+test('the review popup drops a draft when another shopper has logged in', async ({ page }) => {
+  const sent: (string | undefined)[] = []
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { items: [{ product_id: 1, quantity: 1, name_en: 'Rosewood' }] } } }))
+  await page.route('**/api/reviews', route => {
+    sent.push(route.request().headers().authorization)
+    return route.fulfill({ json: { ok: true, data: { id: 1 } } })
+  })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  const popup = page.getByRole('dialog', { name: 'Rate this product' }), submit = popup.getByRole('button', { name: 'Submit Review' })
+  await popup.getByRole('button', { name: '4 out of 5 stars' }).click()
+  await popup.getByRole('textbox').fill('Noura draft')
+  await logInUnheard(page, shopper(8, 'Huda'))
+  await submit.click()
+  await expect(popup.getByRole('textbox')).toHaveValue('')
+  await expect(submit).toBeDisabled()
+  expect(sent).toEqual([])
+  await popup.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await submit.click()
+  await expect.poll(() => sent).toEqual(['Bearer shopper-8'])
+})
+
+test('a logout heard late does not end the login that came after it', async ({ page, context }) => {
+  await serveAccounts(context)
+  await openProfile(page)
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await page.evaluate(() => localStorage.setItem('latest-logout', 'earlier'))
+  await logInUnheard(page, shopper(8, 'Huda'))
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'latest-logout', newValue: 'earlier' })))
+  await expect(main.getByText('Huda home')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('token'))).toBe('"shopper-8"')
+})
+
+test('favourites load for the new shopper when the login changes during the first load', async ({ page }) => {
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  const asked: (string | undefined)[] = []
+  await page.route('**/api/wishlist', async route => {
+    const login = route.request().headers().authorization
+    asked.push(login)
+    if (login === 'Bearer shopper-7') await ready
+    await route.fulfill({ json: { ok: true, data: login === 'Bearer shopper-8' ? [1] : [] } })
+  })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/products')
+  await expect.poll(() => asked).toContain('Bearer shopper-7')
+  await logInUnheard(page, shopper(8, 'Huda'))
+  release()
+  const save = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(save).toHaveAttribute('aria-pressed', 'true')
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+})
+
+test('a profile edit in another tab leaves a favourite being saved alone', async ({ page }) => {
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  const sent: string[] = []
+  await page.route(/\/api\/wishlist/, async route => {
+    const method = route.request().method()
+    sent.push(method)
+    if (method === 'PUT') await ready
+    await route.fulfill({ json: { ok: true, data: method === 'PUT' ? [1] : [] } })
+  })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/products')
+  const save = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  await save.click()
+  await expect.poll(() => sent).toContain('PUT')
+  await logInUnheard(page, shopper(7, 'Renamed'))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'user', newValue: 'changed' })))
+  release()
+  await expect(save).toHaveAttribute('aria-pressed', 'true')
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  expect(sent.filter(method => method === 'PUT')).toHaveLength(1)
+})

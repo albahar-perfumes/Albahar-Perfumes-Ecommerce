@@ -77,5 +77,5 @@ export function getPaymentOrderItems(orderId: string, sig: string) {
 }
 
 export function createGuestReview(data: { order_id: string; sig: string; product_id: number; rating: number; comment?: string }) {
-  return submit<{ id: number }>('/reviews/guest', data)
+  return submit<{ id: number }>('/reviews/guest', data, { credentials: 'omit' })
 }

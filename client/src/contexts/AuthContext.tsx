@@ -35,8 +35,13 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 const LOGOUT_TIMEOUT = 8000
 
-// The token this tab last read or saved.
+// The token this tab last read or saved, and the latest logout when it did.
 let knownToken = getTokenFromStorage()
+let knownAfter = latestLogout()
+function know(token: string | null) {
+  knownToken = token
+  knownAfter = latestLogout()
+}
 // The user of a login that storage could not keep. core.ts keeps its token.
 let unsavedUser: SessionUser | null = null
 
@@ -49,7 +54,12 @@ function currentSession() {
   if (logoutUnfinished()) return null
   const saved = savedUser()
   const savedToken = getTokenFromStorage()
-  if (savedToken) return saved && tokenMatches(savedToken, saved.id) ? { user: saved, token: savedToken } : null
+  if (savedToken) {
+    // This login replaces one that this tab could not store. That one does not return when this one ends.
+    unsavedUser = null
+    keepUnsavedLogin(null)
+    return saved && tokenMatches(savedToken, saved.id) ? { user: saved, token: savedToken } : null
+  }
   const kept = unsavedUser && activeToken()
   return kept ? { user: unsavedUser!, token: kept } : null
 }
@@ -57,7 +67,7 @@ function currentSession() {
 // Only a login, a logout or a profile change saves the session. A tab that saved what it heard from another tab could
 // bring back a login that has just ended.
 function saveSession({ user, token }: { user: SessionUser; token: string }) {
-  knownToken = token
+  know(token)
   try {
     localStorage.setItem('user', JSON.stringify(user))
     localStorage.setItem('token', JSON.stringify(token))
@@ -70,7 +80,7 @@ function saveSession({ user, token }: { user: SessionUser; token: string }) {
 }
 
 function forgetSession() {
-  knownToken = null
+  know(null)
   unsavedUser = null
   keepUnsavedLogin(null)
   try {
@@ -195,17 +205,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reloadSession = useCallback(() => {
     const session = currentSession()
-    knownToken = session && getTokenFromStorage()
+    know(session && getTokenFromStorage())
     setUser(session?.user ?? null)
     setToken(session?.token ?? null)
   }, [setUser, setToken])
 
+  // A profile change keeps the same login, so pages that depend on this check do not start again.
+  const userId = user?.id
   const checkSession = useCallback(() => {
     // A login saves its user before its token, so the token alone tells whether this login is still current.
-    if (user ? !!token && tokenMatches(token, user.id) && loginCurrent(token) : !activeToken()) return true
+    // A guest page stays a guest while the saved user and token belong to different shoppers.
+    if (userId ? !!token && tokenMatches(token, userId) && loginCurrent(token) : !currentSession()) return true
     reloadSession()
     return false
-  }, [user, token, reloadSession])
+  }, [userId, token, reloadSession])
 
   useEffect(() => {
     function clearSession() {
@@ -218,8 +231,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A logout can remove the user early to make room for its markers. Those or the token end the session here.
       if (e.key === 'user' && e.newValue === null) return
       // Another tab's logout can become visible here just after this tab saved a login that it should have ended.
-      // A different token belongs to someone who logged in after that logout.
-      if (e.key === LATEST_KEY && getTokenFromStorage() === knownToken) return clearSession()
+      // A different token belongs to someone who logged in after that logout. So does a token that this tab read when it
+      // could already see the latest logout, even if the event for that logout arrives late.
+      if (e.key === LATEST_KEY && getTokenFromStorage() === knownToken && latestLogout() !== knownAfter) return clearSession()
       readSession()
       if (e.key === 'token' && !knownToken) {
         setUser(null)
@@ -234,7 +248,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(previous => saved && saved.id === previous?.id ? saved : previous)
         return
       }
-      knownToken = savedToken
+      know(savedToken)
+      if (savedToken) {
+        unsavedUser = null
+        keepUnsavedLogin(null)
+      }
       // Someone logged in from another tab after this one logged out.
       if (knownToken) setRequestedLogout(false)
       setToken(knownToken)

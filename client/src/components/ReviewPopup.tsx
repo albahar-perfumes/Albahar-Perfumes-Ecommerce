@@ -33,7 +33,15 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const [outcome, setOutcome] = useState<'received' | 'duplicate' | null>(null)
   const [loading, setLoading] = useState(true)
   const { locale } = useLocale()
-  const { user } = useAuth()
+  const { user, token, checkSession } = useAuth()
+  // A draft belongs to the shopper who wrote it. Another login discards it.
+  const [author, setAuthor] = useState(user?.id)
+  if (author !== user?.id) {
+    setAuthor(user?.id)
+    setRating(0)
+    setComment('')
+    setFailed(false)
+  }
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -80,7 +88,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const isLast = currentIdx === items.length - 1
 
   const handleSubmit = async () => {
-    if (!rating || submitting) return
+    if (!rating || submitting || !checkSession()) return
     setFailed(false)
     setSubmitting(true)
     try {
@@ -90,7 +98,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
           rating,
         }
         if (comment.trim()) body.comment = comment.trim()
-        await createReview(body)
+        await createReview(body, { Authorization: `Bearer ${token}` })
       } else {
         const body: { order_id: string; sig: string; product_id: number; rating: number; comment?: string } = {
           order_id: orderId,

@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
 import { getMyReviewStatus } from '../lib/api'
-import { loginCurrent } from '../lib/api/core'
 import { getReviewSubmission, reconcileReview, submitReview, subscribeReviewSubmissions } from '../lib/reviewSubmission'
 import { Button } from './Button'
 import { Textarea } from './Input'
@@ -109,9 +108,8 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   }, [result, submission])
 
   useEffect(() => {
-    if (!userId) return
-    // Another tab can log in or out before this page hears about it.
-    if (!loginCurrent(token)) return void checkSession()
+    // Another tab can log in or out before this page hears about it. The shopper and the token must match too.
+    if (!userId || !checkSession()) return
     const ac = new AbortController()
     getMyReviewStatus(productId, ac.signal, { Authorization: `Bearer ${token}` }).then(value => {
       if (ac.signal.aborted) return
