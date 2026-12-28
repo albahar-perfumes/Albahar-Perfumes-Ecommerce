@@ -11,7 +11,7 @@ export function answerOrders(route: Route, orders: Order[], limit = 100) {
   const all = orders.map(o => ({ queue: jobs[o.status] ?? (holdsCash(o) ? 'settlement' : null), ...o }))
   const id = Number(url.pathname.split('/').at(-1))
   if (id) return route.fulfill({ json: { ok: true, data: all.find(o => o.id === id) } })
-  const view = url.searchParams.get('view'), status = url.searchParams.get('status'), q = url.searchParams.get('q') ?? ''
+  const view = url.searchParams.get('view'), status = url.searchParams.get('status'), q = decodeURIComponent(route.request().headers()['x-order-search'] ?? '')
   const owed = all.filter(holdsCash)
   const listed = (view === 'settlement' ? owed : all).filter(o => (view !== 'queue' || o.queue) && (!status || o.status === status)
     && [String(o.id), o.contact_phone ?? ''].some(text => text.includes(q)))

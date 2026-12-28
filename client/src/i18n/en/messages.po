@@ -6604,6 +6604,7 @@ msgstr "These details weren't accepted."
 msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
 msgstr "The order may still be saved with the original details. To check, use those details and tap Create Order."
 
+#. js-lingui-explicit-id
 #: src/lib/adminApp.ts
 msgid "The page hasn't refreshed."
 msgstr "The page hasn't refreshed."

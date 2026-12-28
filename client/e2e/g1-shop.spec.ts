@@ -291,16 +291,19 @@ test('staff can retry approval and only pending reviews have an Approve action',
   })
   let attempts = 0
   await page.route('**/api/admin/reviews?*', route => route.fulfill({ json: { ok: true, total: 1,
-    data: [{ id: 3, product_name_en: 'Musk', user_name_en: 'Shopper', rating: 4, approved: attempts === 2 ? 1 : 0 }] } }))
+    data: [{ id: 3, product_name_en: 'Musk', user_name_en: 'Shopper', rating: 4, created_at: '2026-01-31 21:00:00', approved: attempts === 2 ? 1 : 0 }] } }))
   await page.route('**/api/admin/reviews/3/approve', route => route.fulfill(++attempts === 1
     ? { status: 500, json: { ok: false } } : { json: { ok: true, data: null } }))
   await page.goto('/admin/reviews')
   await expect(page.getByText('Pending approval')).toBeVisible()
+  // 21:00 UTC is already the next day in Kuwait.
+  await expect(page.getByRole('cell', { name: '1 February 2026' })).toBeVisible()
   const approve = page.getByRole('button', { name: 'Approve', exact: true })
   await approve.click()
   await expect(page.getByRole('alert')).toHaveText('Could not approve the review. Try again.')
   await page.getByRole('button', { name: /Switch to Arabic/ }).click()
   await expect(page.getByRole('alert')).toHaveText('تعذّر اعتماد التقييم. حاول مرة أخرى.')
+  await expect(page.getByRole('cell', { name: '1 فبراير 2026' })).toBeVisible()
   await page.getByRole('button', { name: /التبديل إلى الإنجليزية/ }).click()
   await approve.click()
   await expect(page.getByRole('cell', { name: 'Approved' })).toBeVisible()

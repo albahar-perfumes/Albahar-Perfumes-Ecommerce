@@ -36,7 +36,7 @@ function endManualOrderAttempt() {
 }
 
 /** Keeps the products and notes when staff close the sheet and open it again. */
-export function ManualOrder({ locale, onSaved, refresh }: { locale: string; onSaved: (message: string) => void; refresh: () => void }) {
+export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { locale: string; canSetWholesale: boolean; onSaved: (message: string) => void; refresh: () => void }) {
   const { i18n } = useLingui()
   const [shown, setShown] = useState(false)
   const draftInFlight = useRef(false)
@@ -233,7 +233,7 @@ export function ManualOrder({ locale, onSaved, refresh }: { locale: string; onSa
           <label className="flex items-center min-h-11 gap-2"><input type="radio" name="priceType" checked={!wholesale} onChange={() => setWholesale(false)} />{i18n.t('Retail')}</label>
           <label className="flex items-center min-h-11 gap-2"><input type="radio" name="priceType" checked={wholesale} onChange={() => setWholesale(true)} />{i18n.t('Wholesale')}</label>
         </fieldset>
-        <p className="text-sm text-ink-muted">{i18n.t('This choice will apply to the customer’s next manual order.')}</p>
+        {canSetWholesale && <p className="text-sm text-ink-muted">{i18n.t('This choice will apply to the customer’s next manual order.')}</p>}
         <div className="space-y-2">
           {draftItems.map((item, idx) => (
             <div key={idx} className="space-y-2">

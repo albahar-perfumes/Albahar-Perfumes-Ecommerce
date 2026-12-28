@@ -39,6 +39,8 @@ interface CreateOrderParams {
   expectedSubtotal?: number
   expectedPrices?: unknown
   staffId?: number
+  /** Save the price type of a manual order as the customer's setting. */
+  rememberPriceType?: boolean
 }
 
 interface CreateOrderResult {
@@ -100,7 +102,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     }
     if (staffId) {
       if (params.expectedSubtotal !== undefined && params.expectedSubtotal !== total) throw new Error('CHECKOUT_TOTAL_CHANGED')
-      db.prepare("UPDATE users SET is_wholesale=? WHERE id=? AND role='customer'").run(wholesale ? 1 : 0, userId)
+      if (params.rememberPriceType) db.prepare("UPDATE users SET is_wholesale=? WHERE id=? AND role='customer'").run(wholesale ? 1 : 0, userId)
     }
     // The quote has already verified ownership and required sizes. Reserve each
     // line with a guarded write, including repeated sizes in the same order.

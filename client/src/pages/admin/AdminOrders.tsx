@@ -194,7 +194,7 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
       <Seo title={i18n.t('Manage Orders')} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
         <h1 ref={heading} tabIndex={-1} className="flex-1 text-3xl font-display font-semibold outline-none">{i18n.t('Orders')}</h1>
-        {can('create_manual_orders') && <ManualOrder locale={locale} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
+        {can('create_manual_orders') && <ManualOrder locale={locale} canSetWholesale={can('edit_wholesale_prices')} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
       </div>
 
       {canView && <>

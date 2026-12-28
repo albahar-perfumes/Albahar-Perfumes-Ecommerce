@@ -7,8 +7,8 @@ let staff: { token: string }
 const ids: Record<string, number> = {}
 
 type Listed = { total: number; queues?: Record<string, number>; settlements?: number; data: { id: number; queue: string | null; contact_phone: string | null }[] }
-async function list(query: Record<string, string>) {
-  const response = await app.fetch(`/api/admin/orders?${new URLSearchParams(query)}`, { headers: { Authorization: `Bearer ${staff.token}` } })
+async function list({ q, ...query }: Record<string, string>) {
+  const response = await app.fetch(`/api/admin/orders?${new URLSearchParams(query)}`, { headers: { Authorization: `Bearer ${staff.token}`, ...q && { 'X-Order-Search': encodeURIComponent(q) } } })
   assert.equal(response.status, 200)
   return await response.json() as Listed
 }
@@ -90,6 +90,10 @@ it('puts a full order number first and combines search with filters', async () =
   assert.deepEqual(await found('70', { status: 'delivered', payment_method: 'cash_on_delivery' }), [ids.settled, ids.settlement])
   assert.equal((await found('customer@test.com')).length, 14)
   assert.deepEqual(await found('customer701@test.com'), [])
+  const get = (path: string, search?: string) => app.fetch(`/api/admin/orders${path}`, { headers: { Authorization: `Bearer ${staff.token}`, ...search && { 'X-Order-Search': search } } })
+  assert.equal((await get('', '%')).status, 400)
+  // A tab opened before the search moved to a header.
+  assert.deepEqual((await (await get('?q=701')).json() as Listed).data.map(o => o.id), [ids.placed, ids.pack])
   const packer = await app.loginAs('staff', ['pack_and_book_courier'])
-  assert.equal((await app.fetch('/api/admin/orders?q=0142', { headers: { Authorization: `Bearer ${packer.token}` } })).status, 403)
+  assert.equal((await app.fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${packer.token}`, 'X-Order-Search': '0142' } })).status, 403)
 })

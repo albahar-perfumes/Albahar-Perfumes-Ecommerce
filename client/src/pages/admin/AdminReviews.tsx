@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import { i18n } from '@lingui/core'
 import { useAdminPage } from '../../hooks/useAdminFetch'
+import { shopDate } from '../../lib/shopDate'
 import { AdminPagination } from '../../components/AdminPagination'
 
 export function AdminReviews() {
@@ -61,7 +62,7 @@ export function AdminReviews() {
                   <td className="py-2 text-sm">{locale === 'ar' ? r.user_name_ar : r.user_name_en}</td>
                   <td className="py-2">{'★'.repeat(Math.min(5, r.rating))}{'☆'.repeat(Math.max(0, 5 - r.rating))}</td>
                   <td className="py-2 text-sm max-w-xs wrap-anywhere" dir="auto">{r.comment}</td>
-                  <td className="py-2 text-xs text-ink-dim">{r.created_at?.slice(0, 10)}</td>
+                  <td className="py-2 text-xs text-ink-dim">{r.created_at && shopDate(r.created_at, locale)}</td>
                   <td className="py-2">{r.approved ? i18n.t('Approved') : i18n.t('Pending approval')}</td>
                   <td className="py-2">
                     <div className="flex items-center gap-3">
