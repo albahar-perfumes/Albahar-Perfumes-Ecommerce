@@ -11,7 +11,7 @@ import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import { createStaff, getStaff, updateStaff, type StaffChanges, type StaffMember } from '../../lib/api/staff'
 import { can, type Permission } from '../../lib/types'
-import { passwordProblem, type passwordErrors } from '../../../../server/lib/password'
+import { passwordProblem } from '../../../../server/lib/password'
 
 export default function AdminStaff() {
   const { i18n } = useLingui()
@@ -39,7 +39,7 @@ export default function AdminStaff() {
   const [confirm, setConfirm] = useState<StaffMember | null>(null)
   const person = typeof editor === 'string' ? null : editor
   const [saving, setSaving] = useState(false)
-  const [failure, setFailure] = useState<number | keyof typeof passwordErrors>(0)
+  const [failure, setFailure] = useState(0)
   const passwordFailures = {
     mismatch: i18n.t('Passwords do not match'),
     same: i18n.t('Choose a password different from your current one.'),
@@ -110,9 +110,8 @@ export default function AdminStaff() {
     const password = String(form.get('password') ?? '')
     const problem = password && passwordProblem(password)
     if (problem) {
-      setFailure(problem)
-      reveal()
-      return
+      setFailure(0)
+      return failPassword(problem, event.currentTarget)
     }
     if (!person) return submit(() => createStaff({ name, email, phone, permissions: selected, password }))
     const changes: StaffChanges = {}
@@ -131,10 +130,10 @@ export default function AdminStaff() {
   const describePassword = (field: typeof failedField) => passwordFailure && field === failedField
     ? { 'aria-describedby': 'password-error', 'aria-invalid': !['locked', 'refused', 'unknown'].includes(passwordFailure) } : {}
 
-  function failPassword(next: keyof typeof passwordFailures) {
+  function failPassword(next: keyof typeof passwordFailures, form = passwordForm.current) {
     // The fields must be enabled again before one can take the focus.
     flushSync(() => { setSaving(false); setPasswordFailure(next) })
-    const alert = passwordForm.current?.querySelector<HTMLElement>('[role=alert]')
+    const alert = form?.querySelector<HTMLElement>('[role=alert]')
     alert?.parentElement?.querySelector('input')?.focus({ preventScroll: true })
     if (alert) reveal(alert)
   }
@@ -159,8 +158,7 @@ export default function AdminStaff() {
     } finally { setSaving(false) }
   }
 
-  const message = failure === 'short' || failure === 'long' ? passwordFailures[failure]
-    : failure === 409 ? i18n.t('This email is already registered.')
+  const message = failure === 409 ? i18n.t('This email is already registered.')
     : failure === 422 ? i18n.t('Enter a name, a valid email and a phone number with 7 to 15 digits.')
     : failure === 403 ? i18n.t('You cannot make this change. Ask the owner.')
     : i18n.t('Could not save. Check the details and try again.')
@@ -191,12 +189,12 @@ export default function AdminStaff() {
           </div>
         </fieldset>
       </form> : editor ? <form onSubmit={save}>
-        <fieldset disabled={saving} className="min-w-0 space-y-6">
+        <fieldset disabled={saving} onInput={() => setPasswordFailure(null)} className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 [&_input]:mt-1">
             <label>{i18n.t('Name')}<Input name="name" dir="auto" defaultValue={person?.name} autoComplete="off" required maxLength={100} /></label>
             <label>{i18n.t('Email')}<Input name="email" dir="ltr" type="email" readOnly={!!readOnlyAccess} defaultValue={person?.email} autoComplete="off" required maxLength={254} /></label>
             <label>{i18n.t('Phone')}<Input name="phone" dir="ltr" type="tel" defaultValue={person?.phone ?? ''} autoComplete="off" required={!person || !!person.phone} maxLength={30} /></label>
-            {!readOnlyAccess && <label>{person ? i18n.t('New password (optional)') : i18n.t('Password')}<Input name="password" dir="ltr" type="password" autoComplete="new-password" required={!person} /></label>}
+            {!readOnlyAccess && <div><label>{person ? i18n.t('New password (optional)') : i18n.t('Password')}<Input {...describePassword('password')} name="password" dir="ltr" type="password" autoComplete="new-password" required={!person} /></label>{passwordError('password')}</div>}
           </div>
           {readOnlyAccess ? <p>{i18n.t('Ask the owner to change this email or permissions.')}</p> : <fieldset className="min-w-0 border-y border-border py-3">
             <legend className="pe-3 font-semibold">{i18n.t('Permissions')}</legend>

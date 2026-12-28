@@ -17,7 +17,9 @@ export function SignupPage() {
   const rawRedirect = searchParams.get('redirect')
   const redirect = rawRedirect?.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
   const [form, setForm] = useState({ email: '', password: '', confirmPassword: '', name_ar: '', name_en: '', phone: '' })
-  const [error, setError] = useState('')
+  // Translated when shown, so the message follows a change of language.
+  const [error, setError] = useState<() => string>()
+  const fail = (message: () => string) => setError(() => message)
   const [loading, setLoading] = useState(false)
 
   const field = (name: keyof typeof form) => ({
@@ -26,20 +28,20 @@ export function SignupPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setError('')
+    setError(undefined)
     if (form.password !== form.confirmPassword) {
-      setError(i18n.t('Passwords do not match'))
+      fail(() => i18n.t('Passwords do not match'))
       return
     }
     const problem = passwordProblem(form.password)
-    if (problem) return setError(i18n.t(passwordErrors[problem]))
+    if (problem) return fail(() => i18n.t(passwordErrors[problem]))
     setLoading(true)
     try {
       await signup({ email: form.email, password: form.password, name_ar: form.name_ar, name_en: form.name_en, phone: form.phone, locale: i18n.locale })
       ga4.signUp()
       navigate(redirect)
     } catch (err) {
-      setError(err instanceof Error ? i18n.t(err.message) : i18n.t('Signup failed'))
+      fail(() => err instanceof Error ? i18n.t(err.message) : i18n.t('Signup failed'))
     } finally {
       setLoading(false)
     }
@@ -55,7 +57,7 @@ export function SignupPage() {
         <Field {...field('phone')} label={i18n.t('Phone')} type="tel" note={i18n.t('Optional')} dir="ltr" autoComplete="tel" />
         <Field {...field('password')} label={i18n.t('Password')} type="password" note={i18n.t('At least 8 characters')} half required dir="ltr" autoComplete="new-password" />
         <Field {...field('confirmPassword')} label={i18n.t('Confirm Password')} type="password" half required dir="ltr" autoComplete="new-password" />
-        <FormError>{error}</FormError>
+        <FormError>{error?.()}</FormError>
         <SubmitButton busy={loading}>{i18n.t('Sign Up')}</SubmitButton>
       </form>
       <p className="shop-switch">
