@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { withLock } from './locks'
 
 // Only the server can clear the HttpOnly login cookie. Keep this flag until the server confirms logout.
 const KEY = 'logout-unfinished'
@@ -107,5 +108,5 @@ export function useLogoutUnfinished() {
 
 /** Run one login or logout at a time across tabs so a late logout response cannot clear the next user's cookie. */
 export function changeSession<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  return navigator.locks ? navigator.locks.request('session', { signal }, run) : run()
+  return withLock('session', { signal }, run)
 }

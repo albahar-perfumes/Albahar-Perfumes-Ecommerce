@@ -1,6 +1,7 @@
 import type { CartItem } from './types'
 import { getProduct, getProductVariants } from './api/products'
 import { fetchApi, HttpError } from './api/core'
+import { withLock } from './locks'
 
 export function positiveInt(value: string | null) {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined
@@ -40,9 +41,8 @@ export function cashAttempt(key: string) {
       if (!still()) throw new Error('LOGIN_CHANGED')
       return run()
     }
-    if (!navigator.locks) return checked()
-    return navigator.locks.request(key, { ifAvailable: true }, lock => {
-      if (!lock) {
+    return withLock(key, { ifAvailable: true }, async free => {
+      if (!free) {
         current()
         throw new Error('CASH_PENDING')
       }

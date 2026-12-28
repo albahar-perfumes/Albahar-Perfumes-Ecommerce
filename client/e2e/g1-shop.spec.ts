@@ -1585,3 +1585,70 @@ test("a review answered late leaves the next shopper's draft alone", async ({ pa
   await expect(popup.getByRole('textbox')).toHaveValue('Huda draft')
   await expect(popup.getByText('We received your review')).toHaveCount(0)
 })
+
+/** A browser set to block site data refuses both. */
+const blockSiteData = () => {
+  Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+  // WebKit can drop a change made to navigator.locks itself, so change its prototype.
+  LockManager.prototype.request = () => Promise.reject(new DOMException('The request was denied.', 'SecurityError'))
+}
+
+async function sendLogin(page: Page, redirect = '/profile') {
+  await page.goto(`/login?redirect=${redirect}&lang=en`)
+  const main = page.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+}
+
+test('login, favourites and logout work when the browser blocks site data', async ({ page, context }) => {
+  await context.addInitScript(blockSiteData)
+  await serveAccounts(context)
+  const sent: string[] = []
+  await context.route(/\/api\/(wishlist|auth\/logout)/, route => {
+    const path = new URL(route.request().url()).pathname
+    if (route.request().method() !== 'GET') sent.push(`${route.request().method()} ${path}`)
+    return route.fulfill({ json: { ok: true, data: path === '/api/wishlist/1' ? [1] : path === '/api/wishlist' ? [] : null } })
+  })
+  page.on('request', request => { if (request.url().endsWith('/api/auth/login')) sent.push('login') })
+  await sendLogin(page, '/products')
+  const save = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  await save.click()
+  await expect.poll(() => sent).toEqual(['login', 'PUT /api/wishlist/1'])
+  await sendLogin(page)
+  await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(page).not.toHaveURL(/\/profile/)
+  await expect.poll(() => sent).toEqual(['login', 'PUT /api/wishlist/1', 'login', 'POST /api/auth/logout'])
+})
+
+for (const siteData of ['allowed', 'blocked']) {
+  test(`a login that fails is sent once with site data ${siteData}`, async ({ page }) => {
+    if (siteData === 'blocked') await page.addInitScript(blockSiteData)
+    let sent = 0
+    await page.route('**/api/auth/login', route => { sent++; return route.abort('connectionreset') })
+    await sendLogin(page)
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
+    await expect(page.locator('[type=submit]')).not.toHaveAttribute('aria-disabled')
+    expect(sent).toBe(1)
+  })
+
+  test(`a login that a logout in another tab stops is sent once with site data ${siteData}`, async ({ page, context }) => {
+    if (siteData === 'blocked') await context.addInitScript(blockSiteData)
+    await serveAccounts(context)
+    await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+    await sendLogin(page)
+    await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+    const other = await context.newPage()
+    let sent = 0
+    // The server never answers this login.
+    await other.route('**/api/auth/login', () => { sent++ })
+    await sendLogin(other)
+    await expect.poll(() => sent).toBe(1)
+    await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+    await expect(other.getByRole('alert').filter({ hasText: 'The previous logout on this device must finish first' })).toBeVisible()
+    await expect(other.locator('[type=submit]')).not.toHaveAttribute('aria-disabled')
+    expect(sent).toBe(1)
+  })
+}
