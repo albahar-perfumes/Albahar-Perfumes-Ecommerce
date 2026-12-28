@@ -559,3 +559,8 @@ for (const language of ['en', 'ar']) {
     await expect(store.drawer).toBeHidden()
   })
 }
+
+test('temporary: fails on purpose to check that a recording is kept', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('This text does not exist')).toBeVisible()
+})
