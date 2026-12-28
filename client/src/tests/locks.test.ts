@@ -37,6 +37,17 @@ it('does not run when the wait for the lock is aborted or fails for another reas
   }
 })
 
+it('does not run without a lock once the caller has aborted', async () => {
+  for (const setUp of [() => locks(() => Promise.reject(refused())), () => vi.stubGlobal('navigator', {})]) {
+    setUp()
+    const stopped = new AbortController(), run = vi.fn(() => Promise.resolve())
+    const result = withLock('session', { signal: stopped.signal }, run)
+    stopped.abort()
+    await expect(result).rejects.toBe(stopped.signal.reason)
+    expect(run).not.toHaveBeenCalled()
+  }
+})
+
 it('reports a lock that another tab holds', async () => {
   locks((_name, _options, run) => run(null))
   expect(await withLock('cash:1', { ifAvailable: true }, free => Promise.resolve(free))).toBe(false)
