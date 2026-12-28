@@ -1,6 +1,8 @@
-import { after, before, beforeEach, it } from 'node:test'
+import { after, before, beforeEach, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync } from 'node:fs'
+import files from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -225,4 +227,34 @@ it('never clears a file that a book or a product document still uses', async () 
   assert.equal(await (await app.fetch('/documents/library/oud-you')).text(), pdf('newer').toString())
   const next = await addCover()
   assert.deepEqual(readdirSync(images).sort(), [cover, next].sort())
+})
+
+it('keeps an old cover that a book starts to use while the clean-up runs', async () => {
+  const { id } = await read(admin('/library', 'POST', form(pdf('book'), words)))
+  const unused = await addCover()
+  utimesSync(join(images, unused), 0, 0)
+  const { stat } = files
+  let reached = () => {}, release = () => {}
+  const checking = new Promise<void>(resolve => { reached = resolve }), saved = new Promise<void>(resolve => { release = resolve })
+  const held = mock.method(files, 'stat', async (path: string) => {
+    const found = await stat(path)
+    if (path.endsWith(unused)) {
+      reached()
+      await saved
+    }
+    return found
+  })
+  syncBuiltinESMExports()
+  try {
+    const other = addCover()
+    await checking
+    await read(admin(`/library/${id}`, 'PATCH', { cover: unused, published: true }))
+    release()
+    await other
+  } finally {
+    release()
+    held.mock.restore()
+    syncBuiltinESMExports()
+  }
+  assert.ok(readdirSync(images).includes(unused))
 })

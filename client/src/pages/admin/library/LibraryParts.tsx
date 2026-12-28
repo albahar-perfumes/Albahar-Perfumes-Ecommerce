@@ -38,7 +38,7 @@ export function LanguageChoice({ value, readOnly, onChange }: { value?: BookLang
   return <fieldset className="flex flex-wrap items-center gap-x-6">
     <legend className="float-start me-6 text-sm font-medium">{i18n.t('Book language')}</legend>
     {(['ar', 'en'] as const).map(lang => <label key={lang} className="inline-flex min-h-11 cursor-pointer items-center gap-2">
-      <input type="radio" name="book-language" required className="size-5 accent-primary-button" checked={value === lang}
+      <input type="radio" name="book-language" required className="size-5 accent-primary-button" checked={value === lang} aria-disabled={readOnly || undefined}
         onChange={() => { if (!readOnly) onChange(lang) }} />
       {lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')}
     </label>)}
@@ -57,8 +57,8 @@ export function CoverPicker({ cover, title, lang, busy, percent, problem, onPick
       <label aria-disabled={locked || undefined} className="relative inline-flex min-h-11 items-center gap-2 rounded-md border border-primary-text px-5 py-2 text-primary-text hover:bg-primary-dim/20 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
         <ShopIcon name="upload" /><span>{cover ? i18n.t('Replace cover') : i18n.t('Choose a cover')}</span>
         <input type="file" accept="image/jpeg,image/png,image/webp" className="absolute inset-0 size-full cursor-pointer opacity-0 file:cursor-pointer"
-          onClick={e => { if (locked) e.preventDefault() }}
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onPick(file) }} />
+          onClick={e => { if (locked) e.preventDefault() }} onDrop={e => { if (locked) e.preventDefault() }}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file && !locked) onPick(file) }} />
       </label>
       {percent !== undefined && <p role="status" className="text-sm">{i18n.t('Uploading')} <bdi className="tabular-nums">{percent}%</bdi></p>}
       {cover && percent === undefined && <Button type="button" variant="ghost" className="min-h-11" aria-disabled={busy || undefined}

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync, rmSync } from 'node:fs'
+import { readdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { RequestHandler } from 'express'
 import multer from 'multer'
@@ -32,11 +32,10 @@ async function decode(bytes: Buffer) {
 async function removeLeftovers(covers: () => string[]) {
   try {
     const files = (await readdir(UPLOAD_DIR)).filter(name => coverName.test(name))
-    const used = new Set(covers())
     for (const name of files) {
-      if (used.has(name)) continue
       const { mtimeMs } = await stat(join(UPLOAD_DIR, name))
-      if (Date.now() - mtimeMs > leftoverAge) await rm(join(UPLOAD_DIR, name), { force: true })
+      // Nothing may wait between this check and the removal. A save could start using the cover in between.
+      if (Date.now() - mtimeMs > leftoverAge && !covers().includes(name)) rmSync(join(UPLOAD_DIR, name), { force: true })
     }
   } catch (error) {
     console.error('Could not clean the book covers', error)

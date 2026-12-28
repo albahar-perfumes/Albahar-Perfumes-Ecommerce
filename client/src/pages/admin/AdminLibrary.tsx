@@ -11,7 +11,7 @@ import { pdfLimit } from '../../lib/api/documents'
 import { bookPath, changeBook, coverMissing, deleteBook, getBooks, orderBooks, uploadBook, type AdminBook, type BookChange, type BookLanguage } from '../../lib/api/library'
 import { fileSize } from '../../lib/fileSize'
 import { Notice, PdfPicker, PublishState, UploadStatus } from './documents/DocumentParts'
-import { usePdfList } from './documents/useDocuments'
+import { usePdfList, type Explain, type UploadTarget } from './documents/useDocuments'
 import { BookFields, CoverPicker, LanguageChoice, type BookWords } from './library/LibraryParts'
 import { useCovers } from './library/useCovers'
 
@@ -21,9 +21,7 @@ type Covers = ReturnType<typeof useCovers>
 
 function useBooks() {
   const { i18n } = useLingui()
-  return usePdfList(getBooks, uploadBook, reason => reason === coverMissing
-    ? i18n.t('The cover image is no longer available. Select "Replace cover" to choose the image again or "Remove cover" to continue without a cover.')
-    : i18n.t('Enter the title and description in both Arabic and English. Choose the language of the PDF.'))
+  return usePdfList(getBooks, uploadBook, i18n.t('Enter the title and description in both Arabic and English. Choose the language of the PDF.'))
 }
 
 export default function AdminLibrary() {
@@ -56,12 +54,20 @@ export default function AdminLibrary() {
   function editBook(id: number, change?: Draft) {
     setDrafts(current => ({ ...current, [id]: change ? { ...current[id], ...change } : {} }))
   }
+  /** Puts a missing cover on the book it belongs to. Staff may be looking at another book by then, so the notice names it. */
+  function explain(target: UploadTarget, name: string): Explain {
+    return reason => {
+      if (reason !== coverMissing) return
+      covers.lost(target)
+      return { failed: true, cover: target, text: i18n.t('Could not save "{title}". The cover image is no longer available.', { title: name }) }
+    }
+  }
   function clearNew() {
     setNewBook(blank)
+    books.clearRejected()
     covers.forget('new')
   }
   function show(next: typeof open, target: 'detail' | 'row' | 'heading') {
-    books.clearRejected()
     setFocus({ target })
     setOpen(next)
     setListing(target !== 'detail')
@@ -72,6 +78,9 @@ export default function AdminLibrary() {
     if (window.matchMedia('(width >= 48rem)').matches) setFocus(undefined)
   }
 
+  // The notice goes once staff replace or remove the missing cover, or cancel the book.
+  const about = books.notice?.cover
+  const notice = about === undefined || covers.uploads[about]?.lost ? books.notice : undefined
   const page = i18n.t('Library books')
   const list = library?.books ?? []
   const ids = list.map(b => b.id)
@@ -135,15 +144,15 @@ export default function AdminLibrary() {
           </Button>
           {!shown ? <>
             <h2 ref={detail} tabIndex={-1} className="text-lg font-semibold">{i18n.t('Add a book')}</h2>
-            <AddBook books={books} covers={covers} draft={newBook} edit={editNew}
+            <AddBook books={books} covers={covers} draft={newBook} edit={editNew} explain={explain('new', newBook[`title_${locale}`])}
               onDone={id => { clearNew(); show(id, 'detail') }} onCancel={() => { clearNew(); show(null, 'heading') }} />
           </> : <BookEditor key={shown.id} heading={detail} book={shown} title={title(shown)} books={books} covers={covers}
-            draft={drafts[shown.id] ?? {}} edit={change => editBook(shown.id, change)}
+            draft={drafts[shown.id] ?? {}} edit={change => editBook(shown.id, change)} explain={explain(shown.id, title(shown))}
             onDelete={() => setDeleting(shown)} />}
         </section>
       </div>}
     </PageState>
-    <Notice documents={books} />
+    <Notice documents={{ ...books, notice }} />
     {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
       message={i18n.t('Delete "{title}"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin.', { title: title(deleting) })}
       onConfirm={async () => {
@@ -158,8 +167,9 @@ export default function AdminLibrary() {
 type NewBook = BookWords & { language?: BookLanguage; cover: string | null; file?: File }
 const blank: NewBook = { title_ar: '', title_en: '', description_ar: '', description_en: '', cover: null }
 
-function AddBook({ books, covers, draft, edit, onDone, onCancel }: {
-  books: Books; covers: Covers; draft: NewBook; edit: (change: Partial<NewBook>) => void; onDone: (id: number) => void; onCancel: () => void
+function AddBook({ books, covers, draft, edit, explain, onDone, onCancel }: {
+  books: Books; covers: Covers; draft: NewBook; edit: (change: Partial<NewBook>) => void
+  explain: Explain; onDone: (id: number) => void; onCancel: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -170,11 +180,11 @@ function AddBook({ books, covers, draft, edit, onDone, onCancel }: {
     if (!file || !language || busy) return
     const uploaded = await books.hold(covers.finished('new'))
     if (uploaded === undefined) return
-    const id = await send({ ...words, language, cover: (uploaded ?? chosen) ?? undefined }, file, i18n.t('Book uploaded. Publish it to show it in the Perfume library.'))
+    const id = await send({ ...words, language, cover: (uploaded ?? chosen) ?? undefined }, file, i18n.t('Book uploaded. Publish it to show it in the Perfume library.'), explain)
     if (id) onDone(id)
   }}>
     <CoverPicker cover={chosen} title={draft[`title_${locale}`]} lang={locale} busy={busy} {...covers.uploads.new}
-      onPick={image => covers.pick('new', image)} onRemove={() => edit({ cover: null })} />
+      onPick={image => covers.pick('new', image)} onRemove={() => { covers.forget('new'); edit({ cover: null }) }} />
     <LanguageChoice value={language} readOnly={busy} onChange={next => edit({ language: next })} />
     <BookFields value={draft} readOnly={busy} onChange={edit} />
     <UploadStatus documents={books} target="new" />
@@ -193,10 +203,10 @@ function AddBook({ books, covers, draft, edit, onDone, onCancel }: {
   </form>
 }
 
-function BookEditor({ heading, book: b, title, books, covers, draft, edit, onDelete }: {
+function BookEditor({ heading, book: b, title, books, covers, draft, edit, explain, onDelete }: {
   heading: React.Ref<HTMLHeadingElement>; book: AdminBook; title: string; books: Books; covers: Covers; draft: Draft
   /** Adds a change to the latest draft, or clears the draft when given undefined. */
-  edit: (change: Draft | undefined) => void; onDelete: () => void
+  edit: (change: Draft | undefined) => void; explain: Explain; onDelete: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -232,12 +242,12 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, onDel
       if (uploaded === undefined) return
       const change = uploaded === null ? draft : { ...draft, cover: uploaded }
       if (!dirty && uploaded === null) return say({ text: i18n.t('No unsaved changes') })
-      if (!await run(() => changeBook(b.id, change), i18n.t('Book saved.'))) return
+      if (!await run(() => changeBook(b.id, change), i18n.t('Book saved.'), explain)) return
       edit(undefined)
       covers.forget(b.id)
     }}>
       <CoverPicker cover={next.cover} title={next[`title_${locale}`]} lang={locale} busy={locked} {...covers.uploads[b.id]}
-        onPick={image => covers.pick(b.id, image)} onRemove={() => edit({ cover: null })} />
+        onPick={image => covers.pick(b.id, image)} onRemove={() => { covers.forget(b.id); edit({ cover: null }) }} />
       {upload?.target !== b.id && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md bg-surface-raised px-4 py-3">
         <span className="me-auto"><bdi>PDF</bdi> · {fileSize(i18n, b.size)}</span>
         <a className="inline-flex min-h-11 min-w-11 items-center gap-2 hover:underline" target="_blank" rel="noopener" href={`/api/admin/library/${b.id}/file?lang=${locale}`}>
@@ -258,7 +268,7 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, onDel
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
         <Button type="submit" aria-disabled={busy || undefined}>{i18n.t('Save')}</Button>
         {dirty && <span className="text-sm">{i18n.t('Unsaved changes')}</span>}
-        <Button type="button" variant="ghost" className="ms-auto min-h-11 !text-destructive" onClick={() => { if (!busy) onDelete() }}>{i18n.t('Delete book')}</Button>
+        <Button type="button" variant="ghost" className="ms-auto min-h-11 !text-destructive" aria-disabled={busy || undefined} onClick={() => { if (!busy) onDelete() }}>{i18n.t('Delete book')}</Button>
       </div>
     </form>
   </>

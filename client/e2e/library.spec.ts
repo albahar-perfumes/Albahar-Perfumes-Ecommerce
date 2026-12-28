@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import type { AdminBook } from '../src/lib/api/library'
 
 const oud: AdminBook = { id: 1, slug: 'oud', title_ar: 'العود من الشجرة إلى المجمر', title_en: 'Oud from tree to incense burner',
@@ -174,15 +175,19 @@ test('staff add a book without a cover, publish it, reorder the list and delete 
   await expect(page.getByRole('button', { name: /^Perfume as a gift/ })).toHaveCount(0)
 })
 
-test('staff keep their edits while a cover uploads, and a new book waits for its cover', async ({ page, baseURL }) => {
+const image = { name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('png') }
+const file = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+const coverLost = 'The cover image is no longer available. Select "Replace cover" to choose the image again or "Remove cover" to continue without a cover.'
+
+/** The staff editor on a phone. Cover uploads wait until the test finishes them, and `answer` can hold or refuse a save. */
+async function editor(page: Page, baseURL: string | undefined) {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
     localStorage.setItem('locale', JSON.stringify('en'))
     localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Sam', permissions: ['manage_documents_and_library'] }))
   })
-  let books: AdminBook[] = [{ ...oud, cover: null }]
-  let release = () => {}, uploads = 0, coverGone = false
-  const sent: unknown[] = []
+  let books: AdminBook[] = [{ ...oud, cover: null }, musk]
+  const state = { uploads: [] as (() => void)[], sent: [] as unknown[], answer: async () => 200 }
   await page.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin !== baseURL) return route.abort()
@@ -190,74 +195,164 @@ test('staff keep their edits while a cover uploads, and a new book waits for its
     if (!url.pathname.startsWith('/api/admin/library')) return url.pathname.startsWith('/api/') ? route.fulfill({ json: { ok: true, data: [] } }) : route.continue()
     const request = route.request(), method = request.method()
     if (url.pathname === '/api/admin/library/cover') {
-      await new Promise<void>(resolve => { release = resolve; uploads++ })
-      return route.fulfill({ json: { ok: true, data: `book-${sent.length}.webp` } })
+      const name = `book-${state.uploads.length}.webp`
+      await new Promise<void>(resolve => { state.uploads.push(resolve) })
+      return route.fulfill({ json: { ok: true, data: name } })
     }
-    if (coverGone && method !== 'GET') return route.fulfill({ status: 422, json: { ok: false, error: 'Cover not found' } })
-    if (method === 'PATCH') {
-      sent.push(request.postDataJSON())
-      books = books.map(b => ({ ...b, ...request.postDataJSON() }))
-    }
-    if (method === 'POST') {
-      sent.push(/name="cover"\r\n\r\n(.*)\r\n/.exec(request.postData() ?? '')?.[1])
-      books = [...books, { ...gift, published: false }]
+    if (method !== 'GET') {
+      const form = request.postData() ?? ''
+      state.sent.push(method === 'PATCH' ? request.postDataJSON()
+        : { cover: /name="cover"\r\n\r\n(.*)\r\n/.exec(form)?.[1], pdf: /filename="(.*)"/.exec(form)?.[1] })
+      const status = await state.answer()
+      if (status !== 200) return route.fulfill({ status, json: { ok: false, error: 'Cover not found' } })
+      books = method === 'PATCH' ? books.map(b => b.id === Number(url.pathname.split('/').pop()) ? { ...b, ...request.postDataJSON() } : b)
+        : [...books, { ...gift, published: false }]
     }
     return route.fulfill({ json: { ok: true, data: { books, id: gift.id } } })
   })
-  const image = { name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('png') }
   await page.goto('/admin/library')
-
-  await page.getByRole('button', { name: /^Oud from tree/ }).click()
-  await page.getByLabel('Choose a cover').setInputFiles(image)
-  await expect.poll(() => uploads).toBe(1)
-  await page.getByLabel('English title').fill('Oud, from tree to burner')
-  release()
-  await expect(page.getByRole('img', { name: 'Book cover preview' })).toBeVisible()
-  await expect(page.getByLabel('English title')).toHaveValue('Oud, from tree to burner')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect.poll(() => sent[0]).toEqual({ title_en: 'Oud, from tree to burner', cover: 'book-0.webp' })
-  await expect(page.getByText('Book saved.')).toBeVisible()
-
-  // While Save waits for a cover, nothing else can publish the book as it was.
-  await page.getByLabel('Replace cover').setInputFiles(image)
-  await expect.poll(() => uploads).toBe(2)
-  await page.getByRole('button', { name: 'Save' }).click()
-  const publish = page.getByRole('button', { name: 'Unpublish' })
-  await expect(publish).toHaveAttribute('aria-disabled', 'true')
-  await publish.press('Enter')
-  await expect(page.getByText('Book saved.')).toHaveCount(0)
-  release()
-  await expect(page.getByText('Book saved.')).toBeVisible()
-  expect(sent.slice(1)).toEqual([{ cover: 'book-1.webp' }])
-
-  coverGone = true
-  await page.getByLabel('English title').fill('Oud')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('The cover image is no longer available. Select "Replace cover" to choose the image again or "Remove cover" to continue without a cover.')).toBeVisible()
-  coverGone = false
-
-  // A phone shows the list or the form, and the new book's words stay while staff look at the list.
-  await page.getByRole('button', { name: 'All books' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Library books' })).toBeVisible()
+  return state
+}
+async function fillNewBook(page: Page) {
   await page.getByRole('button', { name: 'Add a book' }).click()
-  await page.getByLabel('English title').fill('Perfume as a gift')
-  await page.getByRole('button', { name: 'All books' }).click()
-  await page.getByRole('button', { name: 'Add a book' }).click()
-  await expect(page.getByLabel('English title')).toHaveValue('Perfume as a gift')
-
   await page.getByRole('radio', { name: 'Arabic' }).check()
+  await page.getByLabel('English title').fill('Perfume as a gift')
   await page.getByLabel('Arabic title').fill('العطر هدية')
   await page.getByLabel('English description').fill('Gift ideas for Eid.')
   await page.getByLabel('Arabic description').fill('أفكار لهدايا العيد.')
-  await page.getByLabel('Choose a PDF').setInputFiles({ name: 'gift.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+  await page.getByLabel('Choose a PDF').setInputFiles(file('gift.pdf'))
+}
+/** Drops a file on a picker. Only Chromium lets a test drop a real file. The others get the change event that a drop causes. */
+async function drop(page: Page, picker: Locator, dropped: ReturnType<typeof file>, info: TestInfo) {
+  if (info.project.name !== 'chromium') return picker.setInputFiles(dropped)
+  const path = info.outputPath(dropped.name)
+  await writeFile(path, dropped.buffer)
+  await picker.scrollIntoViewIfNeeded()
+  const box = (await picker.boundingBox())!
+  const browser = await page.context().newCDPSession(page)
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+    await browser.send('Input.dispatchDragEvent', {
+      type, x: box.x + box.width / 2, y: box.y + box.height / 2, data: { items: [], files: [path], dragOperationsMask: 1 },
+    })
+  }
+}
+
+test('staff keep their edits while a cover uploads, and nothing else changes the book while Save waits for it', async ({ page, baseURL }) => {
+  const state = await editor(page, baseURL)
+  await page.getByRole('button', { name: /^Oud from tree/ }).click()
   await page.getByLabel('Choose a cover').setInputFiles(image)
-  await expect.poll(() => uploads).toBe(3)
-  // The upload continues while staff look at the list.
+  await expect.poll(() => state.uploads.length).toBe(1)
+  await page.getByLabel('English title').fill('Oud, from tree to burner')
+  state.uploads[0]()
+  await expect(page.getByRole('img', { name: 'Book cover preview' })).toBeVisible()
+  await expect(page.getByLabel('English title')).toHaveValue('Oud, from tree to burner')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Book saved.')).toBeVisible()
+  expect(state.sent).toEqual([{ title_en: 'Oud, from tree to burner', cover: 'book-0.webp' }])
+
+  await page.getByLabel('Replace cover').setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(2)
+  await page.getByRole('button', { name: 'Save' }).click()
+  const publish = page.getByRole('button', { name: 'Unpublish' })
+  for (const control of [publish, page.getByRole('button', { name: 'Delete book' }), page.getByRole('radio', { name: 'English' })]) {
+    await expect(control).toHaveAttribute('aria-disabled', 'true')
+  }
+  await publish.press('Enter')
+  await expect(page.getByText('Book saved.')).toHaveCount(0)
+  state.uploads[1]()
+  await expect(page.getByText('Book saved.')).toBeVisible()
+  expect(state.sent.slice(1)).toEqual([{ cover: 'book-1.webp' }])
+  await expect(page.getByRole('button', { name: 'Delete book' })).not.toHaveAttribute('aria-disabled')
+})
+
+test('a new book keeps its words and its cover upload while staff look at the list', async ({ page, baseURL }) => {
+  const state = await editor(page, baseURL)
+  await fillNewBook(page)
+  await page.getByLabel('Choose a cover').setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(1)
   await page.getByRole('button', { name: 'All books' }).click()
   await page.getByRole('button', { name: 'Add a book' }).click()
+  await expect(page.getByLabel('English title')).toHaveValue('Perfume as a gift')
   await page.getByRole('button', { name: 'Upload book' }).click()
   await expect(page.getByRole('button', { name: 'Upload book' })).toHaveAttribute('aria-disabled', 'true')
-  expect(sent).toHaveLength(2)
-  release()
+  expect(state.sent).toEqual([])
+  state.uploads[0]()
   await expect(page.getByRole('heading', { level: 2, name: 'Perfume as a gift' })).toBeFocused()
-  expect(sent[2]).toBe('book-2.webp')
+  expect(state.sent).toEqual([{ cover: 'book-0.webp', pdf: 'gift.pdf' }])
+})
+
+test('an image dropped while a cover uploads does not replace it', async ({ page, baseURL }, info) => {
+  const state = await editor(page, baseURL)
+  await fillNewBook(page)
+  const picker = page.getByLabel('Choose a cover')
+  await picker.setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(1)
+  await drop(page, picker, { ...image, name: 'other.png' }, info)
+  await page.getByRole('button', { name: 'Upload book' }).click()
+  await expect(page.getByRole('button', { name: 'Upload book' })).toHaveAttribute('aria-disabled', 'true')
+  expect(state.uploads).toHaveLength(1)
+  state.uploads[0]()
+  await expect(page.getByRole('heading', { level: 2, name: 'Perfume as a gift' })).toBeFocused()
+  expect(state.sent).toEqual([{ cover: 'book-0.webp', pdf: 'gift.pdf' }])
+})
+
+test('a PDF dropped while a new book waits for its cover does not replace the chosen one', async ({ page, baseURL }, info) => {
+  const state = await editor(page, baseURL)
+  await fillNewBook(page)
+  await page.getByLabel('Choose a cover').setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(1)
+  await page.getByRole('button', { name: 'Upload book' }).click()
+  await expect(page.getByRole('button', { name: 'Upload book' })).toHaveAttribute('aria-disabled', 'true')
+  await drop(page, page.getByLabel('Change PDF'), file('other.pdf'), info)
+  await expect(page.getByText('gift.pdf')).toBeVisible()
+  await expect(page.getByText('other.pdf')).toHaveCount(0)
+  state.uploads[0]()
+  await expect(page.getByRole('heading', { level: 2, name: 'Perfume as a gift' })).toBeFocused()
+  expect(state.sent).toEqual([{ cover: 'book-0.webp', pdf: 'gift.pdf' }])
+})
+
+test('a missing cover is reported on its own book, also when staff have moved on', async ({ page, baseURL }) => {
+  const state = await editor(page, baseURL)
+  let refuse = () => {}
+  state.answer = () => new Promise<number>(resolve => { refuse = () => resolve(422) })
+  const saveFailed = page.getByText(/^Could not save/)
+  await page.getByRole('button', { name: /^A short guide/ }).click()
+  await page.getByLabel('Replace cover').setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(1)
+  state.uploads[0]()
+  await expect(page.getByText('Unsaved changes')).toBeVisible()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => state.sent.length).toBe(1)
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: /^Oud from tree/ }).click()
+  refuse()
+  await expect(page.getByText('Could not save "A short guide to musk". The cover image is no longer available.')).toBeVisible()
+  await expect(page.getByText(coverLost)).toHaveCount(0)
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: /^A short guide/ }).click()
+  await expect(page.getByText(coverLost)).toBeVisible()
+  await expect(saveFailed).toBeVisible()
+  await page.getByRole('button', { name: 'Remove cover' }).click()
+  await expect(page.getByText(coverLost)).toHaveCount(0)
+  await expect(saveFailed).toHaveCount(0)
+  await page.getByRole('button', { name: 'All books' }).click()
+
+  await fillNewBook(page)
+  await page.getByLabel('Choose a cover').setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(2)
+  state.uploads[1]()
+  await expect(page.getByRole('img', { name: 'Book cover preview' })).toBeVisible()
+  await page.getByRole('button', { name: 'Upload book' }).click()
+  await expect.poll(() => state.sent.length).toBe(2)
+  await page.getByRole('button', { name: 'All books' }).click()
+  refuse()
+  await expect(page.getByText('Could not save "Perfume as a gift". The cover image is no longer available.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add a book' }).click()
+  await expect(page.getByText(coverLost)).toBeVisible()
+  await expect(page.getByText('gift.pdf')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(saveFailed).toHaveCount(0)
+  await page.getByRole('button', { name: 'Add a book' }).click()
+  await expect(page.getByText(coverLost)).toHaveCount(0)
 })

@@ -29,20 +29,25 @@ export function PublishState({ published }: Pick<AdminDocument, 'published'>) {
   </span>
 }
 
-/** A file input styled as a button. The native input stays on top, so it keeps its keyboard and validation behaviour. */
+/** A file input styled as a button. The native input stays on top, so it keeps its keyboard and validation behaviour.
+ * While busy it refuses files but stays enabled, because a disabled input loses focus. */
 export function PdfPicker({ label, busy = false, required = false, onPick }: {
   label: string; busy?: boolean; required?: boolean; onPick: (file: File) => void
 }) {
   return <label aria-disabled={busy || undefined} className="relative inline-flex min-h-11 items-center gap-2 rounded-md border border-primary-text px-5 py-2 text-primary-text hover:bg-primary-dim/20 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
     <ShopIcon name="upload" /><span>{label}</span>
     <input type="file" accept="application/pdf,.pdf" required={required} className="absolute inset-0 size-full cursor-pointer opacity-0 file:cursor-pointer"
-      onClick={e => { if (busy) e.preventDefault() }}
-      onChange={e => { const file = e.target.files?.[0]; if (file) onPick(file) }} />
+      onClick={e => { if (busy) e.preventDefault() }} onDrop={e => { if (busy) e.preventDefault() }}
+      onChange={e => {
+        const file = e.target.files?.[0]
+        if (busy) e.target.value = ''
+        else if (file) onPick(file)
+      }} />
   </label>
 }
 
 /** Upload progress, or the reason the last file was not accepted. */
-export function UploadStatus({ documents: { upload, rejected, cancelUpload }, target, live = false }: {
+export function UploadStatus({ documents: { upload, rejected, missing, cancelUpload }, target, live = false }: {
   documents: PdfList; target: UploadTarget; live?: boolean
 }) {
   const { i18n } = useLingui()
@@ -60,12 +65,12 @@ export function UploadStatus({ documents: { upload, rejected, cancelUpload }, ta
     </div>
   }
   if (rejected?.target !== target) return null
-  const { problem, name, advice: invalid } = rejected
+  const { problem, name } = rejected
   const [heading, advice] = {
     type: [i18n.t('This file is not a PDF'), i18n.t('Save the document as a PDF, then choose that file. Changing the file name alone does not convert it.')],
     incomplete: [i18n.t('This PDF is incomplete'), i18n.t('Save or download the PDF again, then choose the new file.')],
     size: [i18n.t('The file is larger than {limit}', { limit: fileSize(i18n, pdfLimit) }), i18n.t('Reduce the PDF size, then choose it again.')],
-    titles: [i18n.t('The file was not uploaded'), invalid],
+    titles: [i18n.t('The file was not uploaded'), missing],
     failed: [i18n.t('Could not confirm the upload'), i18n.t('Check your connection and the document list before trying again.')],
   }[problem]
   return <div role="alert" className="rounded-md bg-error-subtle px-4 py-3 text-destructive">
