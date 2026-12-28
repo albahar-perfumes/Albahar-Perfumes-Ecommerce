@@ -85,7 +85,7 @@ const multipart = multer({
     },
     _removeFile(_req, _file, done) { done(null) },
   },
-  limits: { files: 1, fileSize: pdfLimit, fields: 5, fieldSize: 4096 },
+  limits: { files: 1, fileSize: pdfLimit, fields: 6, fieldSize: 4096 },
 }).single('file')
 
 type Saved = { data: unknown; replaced?: string } | { status: number; error: string }

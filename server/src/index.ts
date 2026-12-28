@@ -20,6 +20,7 @@ import { mountAdminRoutes } from '../routes/admin/index.js'
 import { settings } from '../routes/settings.js'
 import { menu } from '../routes/menu.js'
 import { documents } from '../routes/documents.js'
+import { library } from '../routes/library.js'
 import { homepage, campaignPages } from '../routes/homepage.js'
 import { policies } from '../routes/policies.js'
 import { shopPages } from '../routes/shopPages.js'
@@ -285,6 +286,7 @@ app.use(express.static(publicDir))
 
 app.use('/', sitemapRoutes)
 app.use('/', documents)
+app.use('/', library)
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true })

@@ -8055,3 +8055,189 @@ msgstr "Personal info saved."
 #: src/pages/ProfilePage.tsx
 msgid "Address saved."
 msgstr "Address saved."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+#: src/pages/BookPage.tsx
+msgid "All books"
+msgstr "All books"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+#: src/pages/BookPage.tsx
+msgid "Book language"
+msgstr "Book language"
+
+#. js-lingui-explicit-id
+#: src/pages/BookPage.tsx
+msgid "File"
+msgstr "File"
+
+#. js-lingui-explicit-id
+#: src/pages/BookPage.tsx
+msgid "Read the book"
+msgstr "Read the book"
+
+#. js-lingui-explicit-id
+#: src/pages/BookPage.tsx
+msgid "More books"
+msgstr "More books"
+
+#. js-lingui-explicit-id
+#: src/pages/LibraryPage.tsx
+msgid "Perfume library"
+msgstr "Perfume library"
+
+#. js-lingui-explicit-id
+#: src/pages/LibraryPage.tsx
+msgid "Books on oud, bakhoor and perfume oils. Read the PDF in a new tab or download it for free without an account."
+msgstr "Books on oud, bakhoor and perfume oils. Read the PDF in a new tab or download it for free without an account."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+#: src/pages/LibraryPage.tsx
+msgid "No books yet"
+msgstr "No books yet"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Library books"
+msgstr "Library books"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Enter a title and description in Arabic and English, and choose the book language."
+msgstr "Enter a title and description in Arabic and English, and choose the book language."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book order saved."
+msgstr "Book order saved."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Add a book"
+msgstr "Add a book"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Could not load the library."
+msgstr "Could not load the library."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Add a PDF with its title and description. Publish the book to show it in the Perfume library."
+msgstr "Add a PDF with its title and description. Publish the book to show it in the Perfume library."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Use the arrows to reorder books. Shoppers see only published books in that order."
+msgstr "Use the arrows to reorder books. Shoppers see only published books in that order."
+
+#. js-lingui-explicit-id
+#: src/components/shop/BookCover.tsx
+#: src/pages/admin/AdminLibrary.tsx
+msgid "In Arabic"
+msgstr "In Arabic"
+
+#. js-lingui-explicit-id
+#: src/components/shop/BookCover.tsx
+#: src/pages/admin/AdminLibrary.tsx
+msgid "In English"
+msgstr "In English"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Delete \"{title}\"? Its page and PDF will show \"Page Not Found\". You cannot undo this here."
+msgstr "Delete \"{title}\"? Its page and PDF will show \"Page Not Found\". You cannot undo this here."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book deleted."
+msgstr "Book deleted."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book uploaded. Publish it to show it in the Perfume library."
+msgstr "Book uploaded. Publish it to show it in the Perfume library."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Upload book"
+msgstr "Upload book"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book unpublished. Its page now shows \"Page Not Found\"."
+msgstr "Book unpublished. Its page now shows \"Page Not Found\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book published."
+msgstr "Book published."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book saved."
+msgstr "Book saved."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "The link shows \"Page Not Found\" until you publish the book."
+msgstr "The link shows \"Page Not Found\" until you publish the book."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Delete book"
+msgstr "Delete book"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Arabic description"
+msgstr "Arabic description"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "English description"
+msgstr "English description"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "The photo is larger than {limit}. Choose a smaller photo."
+msgstr "The photo is larger than {limit}. Choose a smaller photo."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "This file is not a JPG, PNG or WebP photo."
+msgstr "This file is not a JPG, PNG or WebP photo."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Could not upload the cover. Check your connection and try again."
+msgstr "Could not upload the cover. Check your connection and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Cover"
+msgstr "Cover"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Replace cover"
+msgstr "Replace cover"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Choose a cover"
+msgstr "Choose a cover"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Remove cover"
+msgstr "Remove cover"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "JPG, PNG or WebP. We recommend a 3:4 aspect ratio. Without a cover, the shop shows the title on a plain cover."
+msgstr "JPG, PNG or WebP. We recommend a 3:4 aspect ratio. Without a cover, the shop shows the title on a plain cover."

@@ -1,0 +1,232 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLingui } from '@lingui/react'
+import { Button } from '../../components/Button'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { PageState } from '../../components/PageState'
+import { Seo } from '../../components/Seo'
+import { BookCover } from '../../components/shop/BookCover'
+import { ShopIcon } from '../../components/shop/ShopIcon'
+import { useLocale } from '../../contexts/LocaleContext'
+import { pdfLimit } from '../../lib/api/documents'
+import { bookPath, changeBook, deleteBook, getBooks, orderBooks, uploadBook, type AdminBook, type BookChange, type BookLanguage } from '../../lib/api/library'
+import { fileSize } from '../../lib/fileSize'
+import { Notice, PdfPicker, PublishState, UploadStatus } from './documents/DocumentParts'
+import { usePdfList } from './documents/useDocuments'
+import { BookFields, CoverPicker, LanguageChoice, type BookWords } from './library/LibraryParts'
+
+type Draft = Omit<BookChange, 'published'>
+type Books = ReturnType<typeof useBooks>
+
+function useBooks() {
+  const { i18n } = useLingui()
+  return usePdfList(getBooks, uploadBook, i18n.t('Enter a title and description in Arabic and English, and choose the book language.'))
+}
+
+export default function AdminLibrary() {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const books = useBooks()
+  const { library, loading, error, busy, run } = books
+  const [open, setOpen] = useState<number | 'new' | null>(null)
+  // Phones show either the list or one book. Wider screens show both.
+  const [listing, setListing] = useState(true)
+  // Keep unsaved edits when staff look at another book.
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({})
+  const [deleting, setDeleting] = useState<AdminBook>()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const detail = useRef<HTMLHeadingElement>(null)
+  const row = useRef<HTMLButtonElement>(null)
+  const moved = useRef<{ id: number; by: 1 | -1 }>(undefined)
+  const [focus, setFocus] = useState<{ target: 'detail' | 'row' | 'heading' }>()
+  useEffect(() => {
+    if (focus) ({ detail, row, heading })[focus.target].current?.focus()
+  }, [focus])
+
+  function show(next: typeof open, target: 'detail' | 'row' | 'heading') {
+    books.clearRejected()
+    setFocus({ target })
+    setOpen(next)
+    setListing(target !== 'detail')
+  }
+  function openRow(id: number) {
+    show(id, 'detail')
+    // The list stays in place on wider screens, so keep focus on the pressed row.
+    if (window.matchMedia('(width >= 48rem)').matches) setFocus(undefined)
+  }
+
+  const page = i18n.t('Library books')
+  const list = library?.books ?? []
+  const ids = list.map(b => b.id)
+  const shown = open === 'new' ? undefined : list.find(b => b.id === open) ?? list[0]
+  const title = (b: AdminBook) => b[`title_${locale}`]
+  const detailOpen = !listing && (open === 'new' || list.some(b => b.id === open))
+
+  function move(id: number, by: 1 | -1) {
+    if (busy) return
+    const to = ids.filter(other => other !== id)
+    to.splice(ids.indexOf(id) + by, 0, id)
+    moved.current = { id, by }
+    void run(() => orderBooks(ids, to), i18n.t('Book order saved.'))
+  }
+  // The pressed button is disabled at the end of the list, so continue from the other one.
+  function keepFocus(button: HTMLButtonElement | null, id: number, by: 1 | -1, last: boolean) {
+    if (!button || !last || moved.current?.id !== id || moved.current.by === by) return
+    moved.current = undefined
+    const active = document.activeElement
+    if (active === document.body || button.parentElement?.contains(active)) button.focus()
+  }
+
+  return <div className="max-w-6xl">
+    <Seo title={page} />
+    <div className={`mb-6 flex flex-wrap items-center justify-between gap-3 ${detailOpen ? 'max-md:hidden' : ''}`}>
+      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">{page}</h1>
+      {library && open !== 'new' && <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) show('new', 'detail') }}>{i18n.t('Add a book')}</Button>}
+    </div>
+    <PageState loading={loading} error={!library && error ? i18n.t('Could not load the library.') : null}>
+      {!list.length && open !== 'new' ? <div className="border-t border-border py-12 text-center">
+        <h2 className="text-lg font-semibold">{i18n.t('No books yet')}</h2>
+        <p>{i18n.t('Add a PDF with its title and description. Publish the book to show it in the Perfume library.')}</p>
+      </div> : <div className="grid items-start gap-9 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        {list.length > 0 && <div className={detailOpen ? 'max-md:hidden' : ''}>
+          <p className="mb-2 text-sm text-ink-muted">{i18n.t('Use the arrows to reorder books. Shoppers see only published books in that order.')}</p>
+          <ol className="border-t border-border">{list.map((b, i) => <li key={b.id} className="flex items-center border-b border-border">
+            <button type="button" ref={b === shown ? row : undefined} aria-pressed={b === shown} onClick={() => openRow(b.id)}
+              className="grid min-w-0 flex-1 cursor-pointer grid-cols-[48px_minmax(0,1fr)] items-center gap-3.5 py-2.5 text-start hover:bg-surface-raised md:px-2.5 md:aria-pressed:bg-surface-raised md:aria-pressed:font-semibold">
+              <BookCover cover={b.cover} title={title(b)} lang={locale} size={96} />
+              <span className="min-w-0">
+                <span className="block">{title(b)}</span>
+                <span className="block text-sm font-normal text-ink-muted">{b.language === 'ar' ? i18n.t('In Arabic') : i18n.t('In English')} · {fileSize(i18n, b.size)}</span>
+                {!b.published && <PublishState published={false} />}
+              </span>
+            </button>
+            <span className="flex shrink-0">
+              <Button type="button" variant="ghost" className="grid size-11 place-items-center disabled:opacity-40" disabled={i === 0} aria-disabled={busy || undefined}
+                ref={button => keepFocus(button, b.id, -1, i === list.length - 1)} aria-label={i18n.t('Move {name} up', { name: title(b) })} onClick={() => move(b.id, -1)}>
+                <span className="rotate-180"><ShopIcon name="down" /></span>
+              </Button>
+              <Button type="button" variant="ghost" className="grid size-11 place-items-center disabled:opacity-40" disabled={i === list.length - 1} aria-disabled={busy || undefined}
+                ref={button => keepFocus(button, b.id, 1, i === 0)} aria-label={i18n.t('Move {name} down', { name: title(b) })} onClick={() => move(b.id, 1)}>
+                <ShopIcon name="down" />
+              </Button>
+            </span>
+          </li>)}</ol>
+        </div>}
+        <section className={`min-w-0 space-y-5 ${detailOpen ? '' : 'max-md:hidden'} ${list.length ? '' : 'md:col-span-2 md:max-w-3xl'}`}>
+          <Button variant="ghost" className="flex min-h-11 items-center gap-2 md:hidden" onClick={() => show(shown?.id ?? null, shown ? 'row' : 'heading')}>
+            <span className="rotate-180"><ShopIcon name="arrow" /></span>{i18n.t('All books')}
+          </Button>
+          {!shown ? <>
+            <h2 ref={detail} tabIndex={-1} className="text-lg font-semibold">{i18n.t('Add a book')}</h2>
+            <AddBook books={books} onDone={id => show(id, 'detail')} onCancel={() => show(null, 'heading')} />
+          </> : <BookEditor key={shown.id} heading={detail} book={shown} title={title(shown)} books={books}
+            draft={drafts[shown.id] ?? {}} setDraft={draft => setDrafts(current => ({ ...current, [shown.id]: draft }))}
+            onDelete={() => setDeleting(shown)} />}
+        </section>
+      </div>}
+    </PageState>
+    <Notice documents={books} />
+    {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
+      message={i18n.t('Delete "{title}"? Its page and PDF will show "Page Not Found". You cannot undo this here.', { title: title(deleting) })}
+      onConfirm={async () => {
+        setDeleting(undefined)
+        if (await run(() => deleteBook(deleting.id), i18n.t('Book deleted.'))) show(null, 'heading')
+      }} />}
+  </div>
+}
+
+const blank: BookWords = { title_ar: '', title_en: '', description_ar: '', description_en: '' }
+
+function AddBook({ books, onDone, onCancel }: { books: Books; onDone: (id: number) => void; onCancel: () => void }) {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const { busy, upload, send } = books
+  const [words, setWords] = useState(blank)
+  const [language, setLanguage] = useState<BookLanguage>()
+  const [cover, setCover] = useState<string | null>(null)
+  const [file, setFile] = useState<File>()
+  return <form className="space-y-5" onSubmit={async e => {
+    e.preventDefault()
+    if (!file || !language) return
+    const id = await send({ ...words, language, cover: cover ?? undefined }, file, i18n.t('Book uploaded. Publish it to show it in the Perfume library.'))
+    if (id) onDone(id)
+  }}>
+    <CoverPicker cover={cover} title={words[`title_${locale}`]} lang={locale} busy={busy} onChange={setCover} />
+    <LanguageChoice value={language} readOnly={busy} onChange={setLanguage} />
+    <BookFields value={words} readOnly={busy} onChange={next => setWords({ ...words, ...next })} />
+    <UploadStatus documents={books} target="new" />
+    {upload?.target !== 'new' && <>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <PdfPicker label={file ? i18n.t('Change PDF') : i18n.t('Choose a PDF')} busy={busy} required={!file}
+          onPick={next => { books.clearRejected(); setFile(next) }} />
+        {file && <span className="text-sm"><bdi>{file.name}</bdi> · {fileSize(i18n, file.size)}</span>}
+      </div>
+      <p className="text-sm text-ink-muted">{i18n.t('PDF only, up to {limit}. Hidden from customers until published.', { limit: fileSize(i18n, pdfLimit) })}</p>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-4">
+        <Button type="submit" aria-disabled={busy}>{i18n.t('Upload book')}</Button>
+        <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={() => { books.cancelUpload(); onCancel() }}>{i18n.t('Cancel')}</Button>
+      </div>
+    </>}
+  </form>
+}
+
+function BookEditor({ heading, book: b, title, books, draft, setDraft, onDelete }: {
+  heading: React.Ref<HTMLHeadingElement>; book: AdminBook; title: string; books: Books; draft: Draft; setDraft: (draft: Draft) => void; onDelete: () => void
+}) {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const { busy, run, send, say, upload } = books
+  // A save clears the draft, so edits made while it runs would be lost.
+  const locked = busy && !upload
+  const next = { ...b, ...draft }
+  const dirty = (Object.keys(draft) as (keyof Draft)[]).some(key => draft[key] !== b[key])
+  const link = `${window.location.origin}${bookPath(b.slug)}`
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link)
+      say({ text: i18n.t('Link copied!') })
+    } catch { say({ failed: true, text: i18n.t('Could not copy the link. Select the link and copy it manually.') }) }
+  }
+
+  return <>
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+      <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 basis-60 text-lg font-semibold">{title}</h2>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between">
+        <PublishState published={b.published} />
+        <Button variant="outline" className="!px-5 !py-2 min-h-11 shrink-0" aria-disabled={busy || undefined}
+          onClick={() => run(() => changeBook(b.id, { published: !b.published }), b.published
+            ? i18n.t('Book unpublished. Its page now shows "Page Not Found".') : i18n.t('Book published.'))}>
+          {b.published ? i18n.t('Unpublish') : i18n.t('Publish')}
+        </Button>
+      </div>
+    </div>
+    <form className="space-y-5" onSubmit={async e => {
+      e.preventDefault()
+      if (!dirty) return say({ text: i18n.t('No unsaved changes') })
+      if (await run(() => changeBook(b.id, draft), i18n.t('Book saved.'))) setDraft({})
+    }}>
+      <CoverPicker cover={next.cover} title={next[`title_${locale}`]} lang={locale} busy={locked} onChange={cover => setDraft({ ...draft, cover })} />
+      {upload?.target !== b.id && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md bg-surface-raised px-4 py-3">
+        <span className="me-auto"><bdi>PDF</bdi> · {fileSize(i18n, b.size)}</span>
+        <a className="inline-flex min-h-11 min-w-11 items-center gap-2 hover:underline" target="_blank" rel="noopener" href={`/api/admin/library/${b.id}/file?lang=${locale}`}>
+          <ShopIcon name="open" />{i18n.t('Open')} <span className="sr-only">{i18n.t('(opens in a new tab)')}</span>
+        </a>
+        <PdfPicker key={b.size} label={i18n.t('Replace file')} busy={busy}
+          onPick={file => send(b.id, file, i18n.t('File replaced. The link has not changed.'))} />
+      </div>}
+      <UploadStatus documents={books} target={b.id} live={b.published} />
+      <div className="flex flex-wrap items-center gap-x-4 text-sm">
+        <span className="font-semibold">{i18n.t('Public link')}</span>
+        <bdi dir="ltr" className="min-w-0 break-all select-all">{link}</bdi>
+        <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={copy}>{i18n.t('Copy link')}</Button>
+        {!b.published && <p className="w-full text-ink-muted">{i18n.t('The link shows "Page Not Found" until you publish the book.')}</p>}
+      </div>
+      <LanguageChoice value={next.language} readOnly={locked} onChange={language => setDraft({ ...draft, language })} />
+      <BookFields value={next} readOnly={locked} onChange={words => setDraft({ ...draft, ...words })} />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
+        <Button type="submit" aria-disabled={busy || undefined}>{i18n.t('Save')}</Button>
+        {dirty && <span className="text-sm">{i18n.t('Unsaved changes')}</span>}
+        <Button type="button" variant="ghost" className="ms-auto min-h-11 !text-destructive" onClick={() => { if (!busy) onDelete() }}>{i18n.t('Delete book')}</Button>
+      </div>
+    </form>
+  </>
+}

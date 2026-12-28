@@ -226,7 +226,7 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `UPLOAD_DIR`                | Admin image upload directory; default `data/imgs`                                           |
 | `UPLOAD_MAX_FILE_SIZE`      | Max upload size in bytes; default `5242880` (5 MB)                                           |
 | `UPLOAD_MAX_FILE_COUNT`     | Max files per upload request; default `10`                                                  |
-| `DOCUMENTS_DIR`             | Directory for product PDFs; default `data/documents`                                        |
+| `DOCUMENTS_DIR`             | Directory for product and library PDFs; default `data/documents`                            |
 
 ---
 
@@ -243,16 +243,16 @@ SQLite database stored at `data/store.db` (gitignored).
 Cron runs `scripts/backup-db.sh` on the VPS every 6 hours. The script also runs before each deploy. It uses the rclone remote `b2` for the Backblaze B2 bucket `albahar-perfumes-backups`.
 
 1. The script saves a snapshot of `store.db` in `/home/deploy/backups`. It stops with an error if the database or `orders` table is missing.
-2. It copies product PDFs from `data/documents` to `documents/` in B2.
+2. It copies the PDFs of product documents and Library books from `data/documents` to `documents/` in B2.
 3. It copies snapshots to B2 even if a PDF upload failed.
 4. It checks B2 for each PDF the snapshot lists. It logs the name of each missing or wrong-sized PDF.
 5. It deletes snapshots older than 7 days on the server and older than 30 days in B2. If the snapshot upload fails, it deletes nothing.
 
 Check `/home/deploy/backups/backup.log` for `WARNING` lines. The next run retries failed uploads. Reserve `store-*.db` for snapshots. The script manages every matching file at the top level of the backup folder and bucket.
 
-The script never deletes PDFs. B2 keeps PDFs that staff replace or delete. A snapshot may list a PDF that staff replaced before it reached B2. Backups exclude uploaded images in `data/imgs`.
+The script never deletes PDFs. B2 keeps PDFs that staff replace or delete. A snapshot may list a PDF that staff replaced before it reached B2. Backups exclude uploaded images in `data/imgs`, including the covers of Library books.
 
-**Do not upload real product PDFs** until you run the script on the VPS and confirm a test PDF is in the bucket.
+**Do not upload real PDFs** until you run the script on the VPS and confirm a test PDF is in the bucket.
 
 ### Restore
 
@@ -283,13 +283,13 @@ If the server still has its files, **copy `data/documents` somewhere safe first*
 
    ```bash
    rclone copy b2:albahar-perfumes-backups/documents data/documents --checksum
-   LISTED=$(sqlite3 "file:/tmp/$SNAPSHOT?mode=ro&immutable=1" "SELECT file_key || ' ' || size || ' ' || title_en FROM product_documents") &&
+   LISTED=$(sqlite3 "file:/tmp/$SNAPSHOT?mode=ro&immutable=1" "SELECT file_key || ' ' || size || ' ' || title_en FROM product_documents UNION ALL SELECT file_key || ' ' || size || ' ' || title_en FROM library_books") &&
      echo "$LISTED" | while read -r key size title; do
        [ -z "$key" ] || [ "$(stat -c %s "data/documents/$key" 2>/dev/null)" = "$size" ] || echo "MISSING: $title ($key)"
      done && echo "PDF check finished"
    ```
 
-   Continue when you see `PDF check finished`. After the restore, upload each `MISSING` PDF again in the admin. If you see `no such table: product_documents`, the snapshot predates product PDFs. Go to step 4.
+   Continue when you see `PDF check finished`. After the restore, upload each `MISSING` PDF again in the admin. If you see `no such table: library_books`, the snapshot predates the library. Remove `UNION ALL` and everything after it from the query, then run step 3 again. If you see `no such table: product_documents`, the snapshot predates all PDFs. Go to step 4.
 4. Start the app. Check for `{"ok":true}`, then open an order in the admin and a PDF on a product page.
 
    ```bash
@@ -496,6 +496,8 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 | POST   | `/api/delivery/webhook`  | None     | Armada webhook                     |
 | POST   | `/api/contact`           | None     | Contact form submission            |
 | GET    | `/documents/:id`         | None     | Open a published product document. Add `?download` to download the PDF. |
+| GET    | `/api/library`           | None     | Published Library books in their order |
+| GET    | `/documents/library/:slug` | None   | Open the PDF of a published Library book. Add `?download` to download it. |
 | GET    | `/sitemap.xml`           | None     | XML sitemap                        |
 | GET    | `/robots.txt`            | None     | Robots file                        |
 | GET    | `/api/admin/*`           | Admin    | Admin management routes            |

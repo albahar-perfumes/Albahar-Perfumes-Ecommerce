@@ -46,7 +46,13 @@ scenario "Staff replace a PDF"
 add_pdf a; backup; rm "$D/a.pdf"; db "DELETE FROM product_documents"; add_pdf b; echo part > "$D/c.pdf.part"; backup
 check "the bucket has both PDFs and no partial file" 'in_bucket a && in_bucket b && ! logged WARNING && [[ $(ls "$R/documents" | xargs) == "a.pdf b.pdf" ]]'
 echo "XXX b" > "$R/documents/b.pdf"; backup
-check "a different file in the bucket is not overwritten" 'grep -q XXX "$R/documents/b.pdf" && logged "WARNING: some product PDFs"'
+check "a different file in the bucket is not overwritten" 'grep -q XXX "$R/documents/b.pdf" && logged "WARNING: some PDFs"'
+
+scenario "Library PDFs"
+db "CREATE TABLE library_books (file_key TEXT, size INTEGER); INSERT INTO library_books VALUES ('book.pdf', 9)"; add_pdf a; echo "PDF book" > "$D/book.pdf"; backup
+check "the bucket has the PDFs of both lists" 'in_bucket a && in_bucket book && ! logged WARNING'
+rm "$D/book.pdf" "$R/documents/book.pdf"; backup
+check "the log names only the missing library PDF" 'logged "WARNING.*book.pdf" && ! logged "WARNING.*a.pdf"'
 
 scenario "No documents folder"
 rmdir "$D"; backup; check "with an empty table" 'snapshots "$R" 1 && ! logged WARNING'

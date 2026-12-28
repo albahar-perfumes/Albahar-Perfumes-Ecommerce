@@ -1,0 +1,138 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { AdminBook } from '../src/lib/api/library'
+
+const oud: AdminBook = { id: 1, slug: 'oud', title_ar: 'العود من الشجرة إلى المجمر', title_en: 'Oud from tree to incense burner',
+  description_ar: 'كيف يتكوّن العود في الشجرة؟', description_en: 'Learn how oud forms in a tree.', language: 'ar', cover: 'book-oud.webp', size: 8808038, published: true }
+const gift: AdminBook = { ...oud, id: 2, slug: 'perfume-as-a-gift', title_ar: 'العطر هدية', title_en: 'Perfume as a gift', description_en: 'Gift ideas for Eid.', cover: null, size: 5138022 }
+const musk: AdminBook = { ...oud, id: 3, slug: 'musk', title_ar: 'دليل المسك', title_en: 'A short guide to musk', description_en: 'Compare white and black musk.', language: 'en', size: 2831155 }
+// A wide photo and a tall one, so the test can tell that each fills the same shape.
+const photo = (width: number, height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#7a3"/></svg>`
+
+async function shop(page: Page, baseURL: string | undefined, books: AdminBook[]) {
+  await page.addInitScript(() => {
+    localStorage.setItem('locale', 'en')
+    localStorage.setItem('cookie-consent:v1', 'rejected')
+  })
+  await page.context().route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (url.pathname === '/api/library') return route.fulfill({ json: { ok: true, data: books } })
+    if (url.pathname.startsWith('/imgs/book-')) {
+      return route.fulfill({ contentType: 'image/svg+xml', body: url.pathname.includes('oud') ? photo(1600, 600) : photo(500, 1500) })
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
+    return route.continue()
+  })
+}
+
+test('shoppers open a book from the cover grid and read or download its PDF', async ({ page, baseURL }) => {
+  await shop(page, baseURL, [oud, gift, musk])
+  await page.goto('/library')
+  await expect(page.getByRole('heading', { level: 1, name: 'Perfume library' })).toBeVisible()
+  const covers = page.locator('.library-books .book-cover')
+  await expect(covers).toHaveCount(3)
+  const sizes = await covers.evaluateAll(list => list.map(cover => [Math.round(cover.clientWidth), Math.round(cover.clientHeight)]))
+  expect(new Set(sizes.map(String)).size).toBe(1)
+  expect(sizes[0][1] / sizes[0][0]).toBeCloseTo(4 / 3, 1)
+  await expect(page.locator('.book-cover-plain')).toHaveText('Perfume as a gift')
+  await expect(page.getByRole('link', { name: /Read|Download/ })).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Perfume as a gift' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Perfume as a gift' })).toBeVisible()
+  await expect(page).toHaveTitle('Perfume as a gift — AlBahar Perfumes')
+  await expect(page.locator('.library-facts')).toContainText('Arabic')
+  await expect(page.locator('.library-facts')).toContainText('PDF, 4.9 MB')
+  const read = page.getByRole('link', { name: 'Read the book (opens in a new tab)' })
+  await expect(read).toHaveAttribute('href', '/documents/library/perfume-as-a-gift?lang=en')
+  await expect(read).toHaveAttribute('target', '_blank')
+  await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/documents/library/perfume-as-a-gift?lang=en&download')
+  await expect(page.getByRole('heading', { name: 'More books' })).toBeVisible()
+  await expect(page.locator('.library-more h3')).toHaveText([oud.title_en, musk.title_en])
+
+  await page.getByRole('link', { name: 'All books' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Perfume library' })).toBeVisible()
+  await page.goto('/library/missing')
+  await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+})
+
+test('on a phone the book page shows Read and Download on the first screen, before the cover', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shop(page, baseURL, [oud, gift, musk])
+  await page.goto('/library/oud')
+  const read = page.getByRole('link', { name: 'Read the book (opens in a new tab)' })
+  await expect(read).toBeInViewport()
+  const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
+  const cover = await top('.library-book > .book-cover')
+  expect(await top('.library-book h1')).toBeLessThan(cover)
+  expect(await top('.library-actions')).toBeLessThan(cover)
+  const more = await page.locator('.library-more .book-cover').evaluateAll(list => list.map(cover => cover.getBoundingClientRect().top))
+  expect(more).toHaveLength(2)
+  expect(Math.abs(more[0] - more[1])).toBeLessThan(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('the library is in Arabic, and an empty library says so', async ({ page, baseURL }) => {
+  await shop(page, baseURL, [])
+  await page.addInitScript(() => localStorage.setItem('locale', 'ar'))
+  await page.goto('/library')
+  await expect(page.getByRole('heading', { level: 1, name: 'مكتبة العطور' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('لا توجد كتب بعد')
+})
+
+test('staff add a book without a cover, publish it, reorder the list and delete it', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('locale', JSON.stringify('en'))
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Sam', permissions: ['manage_documents_and_library'] }))
+  })
+  let books: AdminBook[] = [oud]
+  const sent: { method: string; body: unknown }[] = []
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (url.pathname.startsWith('/imgs/')) return route.fulfill({ contentType: 'image/svg+xml', body: photo(900, 1200) })
+    if (!url.pathname.startsWith('/api/admin/library')) return url.pathname.startsWith('/api/') ? route.fulfill({ json: { ok: true, data: [] } }) : route.continue()
+    const request = route.request(), method = request.method()
+    if (method === 'POST') {
+      const body = request.postData() ?? ''
+      sent.push({ method, body: body.includes('name="cover"') })
+      books = [...books, { ...gift, published: false }]
+    }
+    if (method === 'PATCH') books = books.map(b => b.id === Number(url.pathname.split('/').pop()) ? { ...b, ...request.postDataJSON() } : b)
+    if (method === 'PUT') {
+      const { to } = request.postDataJSON() as { to: number[] }
+      sent.push({ method, body: to })
+      books = to.map(id => books.find(b => b.id === id)!)
+    }
+    if (method === 'DELETE') books = books.filter(b => b.id !== gift.id)
+    return route.fulfill({ json: { ok: true, data: { books, id: gift.id } } })
+  })
+  await page.goto('/admin/library')
+  await expect(page.getByRole('heading', { level: 1, name: 'Library books' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Admin pages' }).getByRole('link', { name: 'Library books' })).toHaveAttribute('aria-current', 'page')
+
+  await page.getByRole('button', { name: 'Add a book' }).click()
+  await page.getByRole('radio', { name: 'Arabic' }).check()
+  await page.getByLabel('English title').fill('Perfume as a gift')
+  await page.getByLabel('Arabic title').fill('العطر هدية')
+  await page.getByLabel('English description').fill('Gift ideas for Eid.')
+  await page.getByLabel('Arabic description').fill('أفكار لهدايا العيد.')
+  await expect(page.locator('.book-cover-plain')).toHaveText('Perfume as a gift')
+  await page.getByLabel('Choose a PDF').setInputFiles({ name: 'gift.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+  await page.getByRole('button', { name: 'Upload book' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Perfume as a gift' })).toBeFocused()
+  expect(sent[0]).toEqual({ method: 'POST', body: false })
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Move Perfume as a gift up' }).click()
+  await expect(page.getByRole('button', { name: 'Move Perfume as a gift down' })).toBeFocused()
+  expect(sent[1]).toEqual({ method: 'PUT', body: [gift.id, oud.id] })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: /^Perfume as a gift/ }).click()
+  await page.getByRole('button', { name: 'Delete book' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Library books' })).toBeFocused()
+  await expect(page.getByRole('button', { name: /^Perfume as a gift/ })).toHaveCount(0)
+})

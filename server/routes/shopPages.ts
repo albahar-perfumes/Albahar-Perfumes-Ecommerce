@@ -5,7 +5,9 @@ import {
   attribute, brand, breadcrumbs, categoryPath, copy, departments, fillShell, link, notFound, paragraphs, productList, readCategories, scriptJson, text, translate, type Lang,
 } from '../lib/shopHtml.js'
 import { policyDescription, policyParts, policyTitles, publicPolicies, type PolicyPage } from '../lib/policies.js'
+import { bookFile, bookPath } from '../lib/library.js'
 import { homepageWithPoster } from './homepage.js'
+import { publishedBook, publishedBooks } from './library.js'
 import { policyPage } from './policies.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { productOrder, publicProducts, sanitizeProduct } from './products.js'
@@ -87,6 +89,38 @@ function blogPost(shell: string, page: Page, slug: string) {
   })
 }
 
+function library(shell: string, page: Page) {
+  const { lang } = page, title = translate(lang, 'Perfume library')
+  const intro = translate(lang, 'Books on oud, bakhoor and perfume oils. Read the PDF in a new tab or download it for free without an account.')
+  return fillShell(shell, {
+    ...page, title: `${title} — ${brand}`, description: intro,
+    root: copy(`<h1>${title}</h1><p>${intro}</p><ul>${publishedBooks().map(book =>
+      `<li><h2>${link(bookPath(book.slug), book[`title_${lang}`])}</h2><p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p>
+        ${paragraphs(book[`description_${lang}`])}</li>`).join('')}</ul>`),
+  })
+}
+
+function bookPage(shell: string, page: Page, slug: string) {
+  const { lang, site } = page
+  const book = publishedBook(slug)
+  if (!book) return null
+  const path = bookPath(book.slug), title = book[`title_${lang}`], description = book[`description_${lang}`]
+  const image = book.cover && `${site}/imgs/${book.cover}`, file = bookFile(book.slug, lang)
+  const data = {
+    '@context': 'https://schema.org', '@type': 'Book', name: title, description, ...image && { image }, url: site + path,
+    inLanguage: book.language, bookFormat: 'https://schema.org/EBook', isAccessibleForFree: true,
+    publisher: { '@type': 'Organization', name: 'Al Bahar Perfumes' },
+    encoding: { '@type': 'MediaObject', encodingFormat: 'application/pdf', contentUrl: site + file },
+  }
+  return fillShell(shell, {
+    ...page, path, image, title: `${title} — ${brand}`, description: description.replace(/\s+/g, ' ').slice(0, 160),
+    head: `<script data-served="${attribute(path)}" lang="${lang}" type="application/ld+json">${scriptJson(data)}</script>`,
+    root: copy(`<p>${link('/library', translate(lang, 'All books'))}</p><article><h1>${text(title)}</h1>
+      <p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p>${paragraphs(description)}
+      <p>${link(file, translate(lang, 'Read the book'))}</p><p>${link(`${file}&download`, translate(lang, 'Download'))}</p></article>`),
+  })
+}
+
 /** A published policy. Its text is HTML that passed the check in lib/policies.ts, so it goes out as it is. */
 function policyDocument(shell: string, page: Page, { slug, html, live }: PolicyPage & { html: object }) {
   const { lang } = page, title = policyTitles[slug][lang]
@@ -128,6 +162,7 @@ export function shopPages(shell: () => string, site: string) {
       return send(html, status)
     }
     if (path === '/blog') return send(blog(shell(), page))
+    if (path === '/library') return send(library(shell(), page))
     const policy = policyPage(path.slice(1))
     if (policy?.html) return send(policyDocument(shell(), page, { ...policy, html: policy.html }))
     if (Object.hasOwn(fixedPages, path)) {
@@ -136,10 +171,11 @@ export function shopPages(shell: () => string, site: string) {
       return send(fillShell(shell(), { ...page, title: `${heading} — ${brand}`, root: copy(`<h1>${text(heading)}</h1>`),
         description: description ? translate(lang, description, { brand }) : `${heading} — ${brand}` }))
     }
-    const [, kind, encoded] = path.match(/^\/(products|blog)\/([^/]+)$/) ?? []
+    const [, kind, encoded] = path.match(/^\/(products|blog|library)\/([^/]+)$/) ?? []
     if (!kind) return send(null)
     let slug: string
     try { slug = decodeURIComponent(encoded) } catch { return send(null) }
+    if (kind === 'library') return send(bookPage(shell(), page, slug))
     send(kind === 'blog' ? blogPost(shell(), page, slug) : productPage(shell(), { ...page, slug, variants: query.getAll('variant') }))
   })
 }

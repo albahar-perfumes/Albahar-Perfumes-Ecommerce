@@ -1,0 +1,45 @@
+import type { AdminBook, BookChange, LibraryBook } from '../../../../server/lib/library'
+import { fetchApi, uploadForm } from './core'
+
+export { bookDescriptionLimit, bookFile, bookPath, coverLimit } from '../../../../server/lib/library'
+export type { AdminBook, BookChange, BookLanguage, LibraryBook } from '../../../../server/lib/library'
+
+type Books = { books: AdminBook[] }
+export type NewBook = Required<Omit<BookChange, 'published' | 'cover'>> & { cover?: string }
+
+export function getLibrary(signal?: AbortSignal) {
+  return fetchApi<LibraryBook[]>('/library', undefined, signal)
+}
+
+export function getBooks(signal?: AbortSignal) {
+  return fetchApi<Books>('/admin/library', undefined, signal)
+}
+
+export function changeBook(id: number, change: BookChange) {
+  return fetchApi<Books>(`/admin/library/${id}`, { method: 'PATCH', body: JSON.stringify(change) })
+}
+
+export function deleteBook(id: number) {
+  return fetchApi<Books>(`/admin/library/${id}`, { method: 'DELETE' })
+}
+
+/** `from` is the order the editor is showing. The server rejects the change if someone else changed it. */
+export function orderBooks(from: number[], to: number[]) {
+  return fetchApi<Books>('/admin/library/order', { method: 'PUT', body: JSON.stringify({ from, to }) })
+}
+
+/** Returns the stored file name, to save with the book. */
+export function uploadCover(file: File, onProgress: (percent: number) => void, signal: AbortSignal) {
+  const form = new FormData()
+  form.set('file', file)
+  return uploadForm<string>('/admin/library/cover', 'POST', form, onProgress, signal)
+}
+
+/** Replaces the PDF of an existing book, or creates an unpublished book with the given details. */
+export function uploadBook(target: number | NewBook, file: File, onProgress: (percent: number) => void, signal: AbortSignal) {
+  const form = new FormData()
+  const creating = typeof target === 'object'
+  if (creating) for (const [name, value] of Object.entries(target)) if (value) form.set(name, value)
+  form.set('file', file)
+  return uploadForm<Books & { id: number }>(creating ? '/admin/library' : `/admin/library/${target}/file`, creating ? 'POST' : 'PUT', form, onProgress, signal)
+}
