@@ -950,11 +950,18 @@ test('staff cannot save an unfinished announcement or popular search, and an old
     announcement: { enabled: false, ar: 'توصيل [ناقص]', en: 'Delivery [unfinished]', link: '' } }
   await page.route(url => url.pathname === '/api/settings', route => route.fulfill({ json: { ok: true, data } }))
   await page.route(url => url.pathname === '/api/admin/settings', route => {
-    saved.push(route.request().postDataJSON() as object)
+    const changes = route.request().postDataJSON() as { announcement?: object }
+    saved.push(changes)
+    Object.assign(data.announcement, changes.announcement)
     return route.fulfill({ json: { ok: true, data } })
   })
   await page.goto('/admin/settings')
-  const save = page.getByRole('button', { name: 'Save section' })
+  const save = page.getByRole('button', { name: 'Save section' }), blank = '\u2800'
+  const refused = async (field: Locator, reason: 'valueMissing' | 'patternMismatch') => {
+    await save.click()
+    await expect(field).toBeFocused()
+    expect(await field.evaluate((input: HTMLInputElement, reason) => input.validity[reason], reason)).toBe(true)
+  }
   const brackets = async (field: Locator) => {
     await save.click()
     await expect(field).toBeFocused()
@@ -969,9 +976,17 @@ test('staff cannot save an unfinished announcement or popular search, and an old
   const arabic = page.getByRole('textbox', { name: 'Arabic', exact: true }), english = page.getByRole('textbox', { name: 'English', exact: true })
   await page.getByRole('checkbox', { name: 'Show announcement' }).check()
   await brackets(arabic)
+  await arabic.fill(blank)
+  await refused(arabic, 'patternMismatch')
   await arabic.fill('توصيل اليوم')
   await brackets(english)
   await english.fill('Delivery today')
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  // Only a bar that is on needs both languages.
+  await english.fill('')
+  await refused(english, 'valueMissing')
+  await page.getByRole('checkbox', { name: 'Show announcement' }).uncheck()
   await save.click()
   await expect(page.getByText('Settings saved')).toBeVisible()
 
@@ -981,11 +996,13 @@ test('staff cannot save an unfinished announcement or popular search, and an old
   const term = page.getByRole('textbox', { name: 'English 2' })
   await term.fill('Rose [unfinished]')
   await brackets(term)
+  await term.fill(blank)
+  await refused(term, 'patternMismatch')
   await term.fill('Rose')
   await save.click()
   await expect(page.getByText('Settings saved')).toBeVisible()
   expect(saved).toEqual([{ announcement: { link: '/sale' } }, { announcement: { enabled: true, ar: 'توصيل اليوم', en: 'Delivery today' } },
-    { popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'ورد', en: 'Rose' }] }])
+    { announcement: { enabled: false, en: '' } }, { popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'ورد', en: 'Rose' }] }])
 })
 
 for (const [way, unsaved] of [['reload it', 'Mine'], ['go back to another policy', undefined]] as const) {
