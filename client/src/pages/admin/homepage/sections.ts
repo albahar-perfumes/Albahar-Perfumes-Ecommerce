@@ -17,6 +17,11 @@ export function keepFocus(button: HTMLButtonElement) {
   return () => { if (document.activeElement === button) group.focus({ preventScroll: true }) }
 }
 
+/** Focuses a field that staff must complete. A list that has not loaded is disabled, so its group takes the focus. */
+export function focusField(field?: HTMLElement | null) {
+  (field?.matches(':disabled') ? field.closest('.he-group')?.querySelector<HTMLElement>('[role=group]') : field)?.focus()
+}
+
 /** A ref for the publish bar. Large text can make it too tall to stay fixed over the fields, so it joins the page. */
 export function measurePublishBar(bar: HTMLDivElement) {
   const style = document.documentElement.style

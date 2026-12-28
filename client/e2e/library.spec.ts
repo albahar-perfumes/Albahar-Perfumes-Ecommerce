@@ -414,20 +414,45 @@ test('a new book keeps its PDF rejection while staff replace the PDF of another 
   await expect(page.getByText('This file is not a PDF')).toHaveCount(0)
 })
 
-test('plain covers show every letter of the title in full', async ({ page, baseURL }) => {
-  const titles = [['Enjoy', 'أريج'], ['Perfume as a gift', 'أسرار العطر الشرقي'], ['A guide to choosing the right perfume oil for every happy day', 'دليل اختيار العطر المناسب لكل يوم من أيام الصيف مع أريج الربيع وأبي']]
-  await shop(page, baseURL, titles.map(([title_en, title_ar], i) => ({ ...gift, id: i + 1, slug: `plain-${i}`, title_en, title_ar })))
-  for (const lang of ['en', 'ar']) {
-    await page.goto(`/library?lang=${lang}`)
-    const covers = page.locator('.book-cover-plain')
-    await expect(covers).toHaveCount(titles.length)
-    await page.evaluate(() => document.fonts.ready)
-    for (const [i, cover] of (await covers.all()).entries()) {
-      const shown = await cover.screenshot()
-      // Without the clipping, a letter that was cut off adds pixels.
-      await cover.locator('span > span').evaluate(title => { title.style.overflow = 'visible' })
-      expect(shown.equals(await cover.screenshot()), titles[i][lang === 'en' ? 0 : 1]).toBe(true)
-    }
+for (const lang of ['en', 'ar'] as const) test(`plain covers show five lines of a title with every letter in full in ${lang}`, async ({ page, baseURL }) => {
+  const titles = {
+    en: ['Enjoy', 'Perfume as a gift', 'A guide to choosing the right perfume oil for every happy day', 'Égypte édition '.repeat(12).trim()],
+    ar: ['أُصول العطر', 'أسرار العطور مع أريج الربيع', 'دليل اختيار العطر المناسب لكل يوم من أيام الصيف مع أريج الربيع وأبي', 'أُصول العطور '.repeat(12).trim()],
+  }[lang]
+  await shop(page, baseURL, titles.map((title, i) => ({ ...gift, id: i + 1, slug: `plain-${i}`, [`title_${lang}`]: title })))
+  await page.addInitScript(lang => localStorage.setItem('locale', lang), lang)
+  await page.goto('/library')
+  const covers = page.locator('.book-cover-plain')
+  await expect(covers).toHaveText(titles)
+  await page.evaluate(() => document.fonts.ready)
+  for (const [i, cover] of (await covers.all()).entries()) {
+    const shown = await cover.screenshot()
+    const lines = await cover.locator('span > span').evaluate(title => {
+      const box = title.getBoundingClientRect(), height = parseFloat(getComputedStyle(title).lineHeight)
+      const text = title.firstChild as Text, range = document.createRange()
+      const line = (at: number) => {
+        range.setStart(text, at)
+        range.setEnd(text, at + 1)
+        const { top, bottom } = range.getBoundingClientRect()
+        return Math.round((box.bottom - (top + bottom) / 2) / height - .5)
+      }
+      const last = line(text.length - 1)
+      // Without the clipping, a letter that was cut off adds pixels. Without the lines below the fifth, any part of them that showed is gone.
+      if (last >= 0) title.style.overflow = 'visible'
+      else {
+        const late = text.data.split('').findIndex((_, at) => line(at) < 0)
+        range.setStart(text, late)
+        range.setEnd(text, text.length)
+        CSS.highlights.set('late', new Highlight(range))
+        document.head.append(Object.assign(document.createElement('style'), { textContent: '::highlight(late) { color: transparent }' }))
+      }
+      return { shown: Math.round(box.height / height), hidden: Math.max(0, -last) }
+    })
+    if (i === 3) {
+      expect(lines.hidden).toBeGreaterThan(0)
+      expect(lines.shown).toBe(5)
+    } else expect(lines.hidden).toBe(0)
+    expect(shown.equals(await cover.screenshot()), titles[i]).toBe(true)
   }
 })
 
@@ -497,17 +522,33 @@ test.describe('library highlights', () => {
     await expect(page.getByRole('button', { name: title.en })).toContainText('Hidden while empty')
     await page.getByRole('button', { name: title.en }).click()
     await expect(page.getByText('No books are published.')).toBeVisible()
+
+    // While the library cannot load, the list to add from is disabled and the group takes the focus instead.
+    books = null
+    await page.reload()
+    await page.getByRole('button', { name: title.en }).click()
+    await expect(page.getByRole('alert')).toContainText('Could not load the library.')
     await page.getByRole('button', { name: 'Remove from section' }).first().press('Enter')
     await page.getByRole('button', { name: 'Remove from section' }).first().press('Enter')
     await page.getByRole('button', { name: 'Remove from section' }).press('Enter')
+    await expect(page.getByRole('group', { name: 'Books to show' })).toBeFocused()
     await page.getByRole('button', { name: 'Save draft' }).click()
     await expect(page.getByText('Complete the marked field.')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Books to show' })).toBeFocused()
     await expect(add).toHaveAttribute('aria-invalid', 'true')
   })
 
   for (const locale of ['ar', 'en'] as const) test(`staff add eight books to a campaign page on a phone in ${locale}, with every control clear of the save bar`, async ({ page, baseURL }) => {
     const text = (en: string, ar: string) => locale === 'ar' ? ar : en
     const books = Array.from({ length: 9 }, (_, i) => ({ ...oud, id: 9 - i, slug: `book-${9 - i}`, title_en: `Book ${9 - i}`, title_ar: `كتاب ${9 - i}` }))
+    // Two translations of one book, and two books that share a title and a language.
+    Object.assign(books[1], { title_en: books[0].title_en, title_ar: books[0].title_ar, language: 'en' })
+    Object.assign(books[3], { title_en: books[2].title_en, title_ar: books[2].title_ar })
+    const names = books.map(book => book[`title_${locale}`])
+    names[0] += text(' · In Arabic', ' · بالعربية')
+    names[1] += text(' · In English', ' · بالإنجليزية')
+    names[2] += ' · book-7'
+    names[3] += ' · book-6'
     const search = { title, description: title }
     let saved: HomeSection[] = []
     await page.setViewportSize({ width: 390, height: 700 })
@@ -528,7 +569,9 @@ test.describe('library highlights', () => {
     await page.getByLabel(/^(Title|العنوان) · English$/).fill(title.en)
     await page.getByLabel(/^(Title|العنوان) · العربية$/).fill(title.ar)
     const add = page.getByLabel(text('Add a book', 'إضافة كتاب'))
-    for (const book of books.slice(0, 8)) await add.selectOption(book[`title_${locale}`])
+    await expect(add.getByRole('option')).toHaveText([text('Choose a book', 'اختر كتابًا'), ...names])
+    for (const name of names.slice(0, 8)) await add.selectOption({ label: name })
+    for (const name of names.slice(0, 8)) await expect(page.getByRole('button', { name: `${text('Remove from section', 'إزالة من القسم')}: ${name}`, exact: true })).toBeVisible()
     await expect(add).toBeDisabled()
     await expect(add).toContainText(text('Remove a book to add another', 'أزل كتابًا لتضيف آخر'))
 

@@ -8,7 +8,7 @@ import { can } from '../../../lib/types'
 import { rowLimit, sectionBooks, type HomeBook, type HomeLibrary, type HomeReviews, type HomeRow, type HomepageItems } from '../../../lib/api/homepage'
 import { Icon } from '../menu/MenuParts'
 import { Choice } from './CampaignMedia'
-import { InvalidField, keepFocus, useCatalogue } from './sections'
+import { focusField, InvalidField, keepFocus, useCatalogue } from './sections'
 
 function Notice({ children }: { children: ReactNode }) {
   return <div className="he-warning" role="status"><Icon name="issue" /><div>{children}</div></div>
@@ -46,7 +46,8 @@ function ChosenItems({ ids, change, choices, field, label, prompt, remove: remov
   function remove(index: number) {
     const next = ids.filter((_, i) => i !== index)
     change(next)
-    focusLater(next.length ? `row-remove-${next[Math.min(index, next.length - 1)]}` : field)
+    if (next.length) focusLater(`row-remove-${next[Math.min(index, next.length - 1)]}`)
+    else requestAnimationFrame(() => focusField(document.getElementById(field)))
   }
   return <>
     <ol className="he-items">{ids.map((id, index) => {
@@ -166,6 +167,12 @@ export function BookFields({ value, change, books, retry }: {
   const { locale } = useLocale()
   const { user } = useAuth()
   const { source, ids, count } = value
+  const language = (book: HomeBook) => book.language === 'ar' ? i18n.t('In Arabic') : i18n.t('In English')
+  // Books may share a title. Then the language tells them apart, or their address if that is the same too.
+  const name = (book: HomeBook) => {
+    const title = book[`title_${locale}`], same = books!.filter(b => b[`title_${locale}`] === title)
+    return same.length < 2 ? title : `${title} · ${same.filter(b => b.language === book.language).length < 2 ? language(book) : book.slug}`
+  }
   const link = can(user, 'manage_documents_and_library') &&
     <a className="he-text" href="/admin/library" target="_blank" rel="noopener">{i18n.t('Library books')}</a>
   return <section className="he-group">
@@ -176,17 +183,17 @@ export function BookFields({ value, change, books, retry }: {
     {books && (!books.length ? <Notice>{i18n.t('No books are published. This section stays hidden until it includes a published book.')} {link}</Notice>
       : source === 'chosen' && ids.length > 0 && !sectionBooks(value, books).length &&
         <Notice>{i18n.t('None of the chosen books is published. Add a published book to show this section.')} {link}</Notice>)}
-    {source === 'chosen' ? <ChosenItems ids={ids} change={ids => change({ ...value, ids })} field="add-book" choices={books?.map(b => ({ id: b.id, name: b[`title_${locale}`] }))}
+    {source === 'chosen' ? <ChosenItems ids={ids} change={ids => change({ ...value, ids })} field="add-book" choices={books?.map(b => ({ id: b.id, name: name(b) }))}
       remove={name => i18n.t('Remove from section: {name}', { name })}
       label={i18n.t('Add a book')} prompt={full => full ? i18n.t('Remove a book to add another') : i18n.t('Choose a book')}
       entry={(id, position) => {
         const book = books?.find(b => b.id === id)
         return {
-          name: book?.[`title_${locale}`] ?? (books ? i18n.t('Unpublished or deleted book at position {position}', { position })
-            : retry ? i18n.t('Book at position {position}', { position }) : i18n.t('Loading...')),
+          name: book ? name(book) : books ? i18n.t('Unpublished or deleted book at position {position}', { position })
+            : retry ? i18n.t('Book at position {position}', { position }) : i18n.t('Loading...'),
           missing: !book,
           thumb: book?.cover ? <img src={`/imgs/${book.cover}?w=160`} alt="" loading="lazy" /> : <Icon name={books && !book ? 'issue' : 'header'} />,
-          detail: book ? book.language === 'ar' ? i18n.t('In Arabic') : i18n.t('In English') : books && <b>{i18n.t('Hidden from shoppers')}</b>,
+          detail: book ? language(book) : books && <b>{i18n.t('Hidden from shoppers')}</b>,
         }
       }} /> : <>
       <Limit count={count} select={count => change({ ...value, count })} />

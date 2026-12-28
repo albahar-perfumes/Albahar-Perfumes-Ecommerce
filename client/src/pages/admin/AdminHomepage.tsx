@@ -13,7 +13,7 @@ import {
   type HomeHero, type HomeRow, type PageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
-import { Catalogue, hasImages, InvalidField, measurePublishBar, missingField, newSection } from './homepage/sections'
+import { Catalogue, focusField, hasImages, InvalidField, measurePublishBar, missingField, newSection } from './homepage/sections'
 import { Icon } from './menu/MenuParts'
 import { CampaignCopy, Pair } from './homepage/CampaignCopy'
 import { BookFields, ReviewFields, RowFields } from './homepage/ItemFields'
@@ -169,7 +169,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   function select(next: number, field?: { name: string; slot?: Slot }) {
     setIndex(next); setDetails(true); setMedia(!!field?.slot); setSlot(field?.slot ?? 'desk')
     if (!field && status === 'required') setStatus('changed')
-    requestAnimationFrame(() => document.getElementsByName(field?.name ?? `title-${locale}`)[0]?.focus())
+    requestAnimationFrame(() => focusField(document.getElementsByName(field?.name ?? `title-${locale}`)[0]))
   }
   function move(by: number) {
     const to = index + by
