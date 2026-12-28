@@ -7793,6 +7793,11 @@ msgstr "Could not confirm the change. Check your connection, then try again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPolicy.tsx
+msgid "The latest Store settings haven't loaded. Shaded values may be out of date."
+msgstr "The latest Store settings haven't loaded. Shaded values may be out of date."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
 msgid "Publish \"{title}\"?"
 msgstr "Publish \"{title}\"?"
 

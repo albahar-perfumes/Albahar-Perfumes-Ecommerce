@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
-import { bracketless, shopTexts, visible } from './settingTexts.js'
+import { bracketless, finished, shopTexts, visible } from './settingTexts.js'
 
 const money = z.number().min(0).max(999999).multipleOf(0.001)
 const phone = z.string().trim().regex(/^\+?[1-9]\d{7,14}$/)
@@ -8,6 +8,9 @@ const social = z.string().trim().max(1024).url().regex(/^https:\/\//i)
 const text = z.string().trim().min(1).max(240)
 const estimate = text.refine(bracketless).refine(visible)
 const term = z.string().trim().min(1).max(60).regex(/[^\s\p{Cf}]/u)
+// New texts follow the rule that decides what shoppers see, so a save never reports success for a text the shop then hides.
+const finishedTerm = term.refine(finished)
+const finishedAnnouncement = text.refine(finished).or(z.literal(''))
 const policyText = z.string().trim().max(4000)
 const policy = z.object({ ar: policyText, en: policyText }).strict()
 const finishedPolicy = policyText.refine(bracketless)
@@ -30,7 +33,8 @@ const publicSettings = z.object({
   announcement: announcement.refine(a => !a.enabled || (a.ar && a.en)),
 })
 export const settingsPatch = publicSettings.extend({
-  announcement: announcement.partial().refine(p => Object.keys(p).length > 0),
+  announcement: announcement.extend({ ar: finishedAnnouncement, en: finishedAnnouncement }).partial().refine(p => Object.keys(p).length > 0),
+  popularSearches: z.array(z.object({ ar: finishedTerm, en: finishedTerm }).strict()).max(12),
   deliveryEstimate: z.object({ ar: estimate, en: estimate }).strict().partial().refine(p => Object.keys(p).length > 0),
   shipping: policyPatch, returns: policyPatch,
 }).partial().strict().refine(p => Object.keys(p).length > 0)
@@ -87,6 +91,9 @@ export function saveSettings(changes: z.infer<typeof settingsPatch>, staffId: nu
       returns: { ...current.returns, ...changes.returns },
     })
     if (!merged.success) return null
+    // Turning the bar on publishes the saved texts too. Other changes leave an older unfinished text for staff to fix later.
+    const { ar, en } = merged.data.announcement
+    if (changes.announcement?.enabled && !(finished(ar) && finished(en))) return null
     const write = db.prepare('UPDATE store_settings SET value = ? WHERE key = ?')
     for (const key of Object.keys(changes) as (keyof Settings)[]) write.run(JSON.stringify(merged.data[key]), key)
     db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)

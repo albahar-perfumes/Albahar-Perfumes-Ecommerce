@@ -16,6 +16,7 @@ import { HttpError } from '../../lib/api/core'
 import type { Bilingual } from '../../lib/api/homepage'
 import { getPolicies, updatePolicy } from '../../lib/api/policies'
 import { PolicyContent } from '../PolicyPage'
+import { focusOnMount } from './focusOnMount'
 import { EditorBar } from './homepage/EditorBar'
 import { Icon } from './menu/MenuParts'
 import { editorHtml, findGaps, formatBlocks, linkAddress, readPasted, readPlain, readText, replaceText, shadeSettings, type Language, type Tag } from './policyText'
@@ -79,6 +80,7 @@ const messages = () => ({
   invalid: i18n.t('Could not save this text. Remove any formatting you can\'t apply with the toolbar, then try again.'),
   denied: i18n.t('You do not have access to this page. Ask the owner for permission.'),
   failed: i18n.t('Could not confirm the change. Check your connection, then try again.'),
+  oldSettings: i18n.t('The latest Store settings haven\'t loaded. Shaded values may be out of date.'),
 })
 
 type Format = { tag?: Tag; bold: boolean; link: boolean }
@@ -118,6 +120,7 @@ const around = (range: Range | undefined, selector: string) => {
 
 function Editor({ initial, staff, policies, values, reload }: { initial: PolicyEditor; staff: number; policies: PolicyEditor[]; values: PolicyValues; reload: () => void }) {
   useLingui()
+  const settingsState = useSettings()
   const { locale } = useLocale()
   const [page, setPage] = useState(initial)
   const key = keptKey(staff, initial.slug)
@@ -163,8 +166,14 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
   const leaving = blocker.state === 'blocked'
   // The server also checks the links, because it knows which pages are public now. Staff can try again after publishing the linked page.
   const unfinished = policyProblem(content, policySlugs, values), problem = unfinished ?? refused
+  // Shoppers always get the current settings. Staff must not approve the page with older ones.
+  const usesSettings = policySettings.some(name => (content.ar + content.en).includes(`{${name}}`))
+  const settingsOld = usesSettings && (settingsState.failed || settingsState.pending)
+  const settingsWarning = usesSettings && (settingsState.failed || settingsState.slow)
+  if (status === 'oldSettings' && !settingsOld) setStatus(undefined)
   const changed = dirty || !!page.draft
-  const canSave = dirty && !busy && !stale, canPublish = changed && !busy && !stale && !unfinished
+  // A refresh starts whenever the window gets focus, so only a failed or slow one disables Publish. A quick one is checked again when staff confirm.
+  const canSave = dirty && !busy && !stale, canPublish = changed && !busy && !stale && !unfinished && !settingsWarning
 
   useEffect(() => { exec('defaultParagraphSeparator', 'p') }, [])
   // Text from an older version keeps that version's number, so a second interruption cannot hide the conflict.
@@ -337,6 +346,7 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
   async function persist(action: 'draft' | 'publish' | 'discard') {
     if (busy) return
     if (action !== 'discard' && Math.max(content.ar.length, content.en.length) > policyLimit) return setStatus('tooLarge')
+    if (action === 'publish' && settingsOld) return setStatus('oldSettings')
     const sent = latest.current, done = ({ draft: 'saved', publish: 'live', discard: 'discarded' } as const)[action]
     // Staff can go on writing while this runs. Their newer text stays in the boxes.
     const receive = (next: PolicyEditor) => {
@@ -378,6 +388,11 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
   }
 
   const label = messages(), names = settingNames()
+  const oldSettings = settingsWarning && <div className="he-warning" role="alert"><Icon name="issue" />
+    <span id="pe-settings">{label.oldSettings}</span>
+    <button type="button" id="pe-retry" className="he-text" onClick={settingsState.reload}>{i18n.t('Retry')}</button></div>
+  // In a long text the warning is off the screen, so the fixed buttons repeat it, unless staff must first act on something else.
+  const repeated = settingsWarning && (!status || ['oldSettings', 'saved', 'live', 'discarded', 'restored'].includes(status))
   const confirmations = {
     publish: [i18n.t('Publish "{title}"?', { title }), i18n.t('Customers will see your changes in Arabic and English right away.'), i18n.t('Publish')],
     discard: page.published ? [i18n.t('Discard draft?'), i18n.t('This removes all edits, including the saved draft.'), i18n.t('Discard')]
@@ -404,6 +419,7 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
         setPreview(undefined); requestAnimationFrame(() => document.getElementById('pe-preview')?.focus())
       }}><Icon name="back" />{i18n.t('Back to editor')}</button><span className="cp-hint">{i18n.t('Draft preview')} · {i18n.t('Staff only')}</span>
         {pickLanguage(i18n.t('Text language'), preview, setPreview)}</div>
+      {oldSettings}
       <div className="storefront" lang={preview} dir={preview === 'ar' ? 'rtl' : 'ltr'} onClickCapture={event => { if ((event.target as Element).closest('a')) event.preventDefault() }}>
         <HomeLabels locale={preview}><PolicyContent slug={slug} html={fillPolicy(content[preview], values, preview)} publishedAt={null}
           live={policies.filter(other => other.published).map(other => other.slug)} /></HomeLabels>
@@ -413,6 +429,7 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
       <Link className="he-text" to={`/admin/pages?policy=${slug}`}><Icon name="back" />{i18n.t('All pages')}</Link>
       <div className="cp-line pe-title"><h1>{title}</h1><PageState live={!!page.published} />
         {(dirty || (page.draft && page.published)) && <span className="cp-hint">{dirty ? i18n.t('Unsaved changes') : i18n.t('Unpublished changes')}</span>}</div>
+      {!preview && oldSettings}
       {problem && <div className="he-warning"><Icon name="issue" /><span id="pe-problem">{explain(problem, locale)}</span>
         {problem.reason === 'gap' && <button type="button" className="he-text" onClick={nextGap}>{i18n.t('Select text in brackets')}</button>}</div>}
       {pickLanguage(i18n.t('Text language'), shown, lang => { if (lang !== shown) { setShown(lang); setFormat({ bold: false, link: false }) } }, 'pe-language')}
@@ -436,7 +453,9 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
       </section>)}</div>
       {/\{\w+\}/.test(content.ar + content.en) && <p className="cp-hint">{i18n.t('Change shaded values in Store settings.')}</p>}
       <div className="he-publish" ref={buttons}>
-        <div className="he-status"><span role="status">{status ? label[status] : ''}</span>
+        <div className="he-status"><span><span role="status">{status && !repeated ? label[status] : ''}</span>
+          {/* Screen readers already get the warning itself. */}
+          {repeated && <span aria-hidden="true">{label.oldSettings}</span>}</span>
           {stale && <button type="button" className="he-text" onClick={() => setQuestion({ kind: 'reload' })}>{i18n.t('Reload')}</button>}
           {!stale && (dirty || (page.draft && page.published)) && <button type="button" className="he-text" aria-disabled={busy || undefined}
             onClick={() => { if (!busy) setQuestion({ kind: 'discard' }) }}>{i18n.t('Discard')}</button>}
@@ -450,8 +469,11 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
             <Icon name="eye" />{i18n.t('Preview')}</button>
           <button type="button" className="he-outline" ref={saveButton} aria-disabled={!canSave || undefined} onClick={() => { if (canSave) void persist('draft') }}>
             <Icon name="save" />{i18n.t('Save draft')}</button>
-          <button type="button" className="he-primary" aria-disabled={!canPublish || undefined} aria-describedby={problem && 'pe-problem'}
-            onClick={() => { if (canPublish) setQuestion({ kind: 'publish' }) }}>{i18n.t('Publish')}</button>
+          <button type="button" className="he-primary" aria-disabled={!canPublish || undefined} aria-describedby={problem ? 'pe-problem' : settingsWarning ? 'pe-settings' : undefined}
+            onClick={() => {
+              if (canPublish) setQuestion({ kind: 'publish' })
+              else if (settingsWarning) focusOnMount(document.getElementById('pe-retry'))
+            }}>{i18n.t('Publish')}</button>
         </div>
       </div>
     </div>

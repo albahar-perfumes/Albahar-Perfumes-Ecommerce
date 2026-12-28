@@ -30,11 +30,17 @@ export type SettingsPatch = {
   [Key in keyof StoreSettings]?: StoreSettings[Key] extends Localized ? Partial<StoreSettings[Key]> : StoreSettings[Key]
 }
 
+const SLOW = 4000
+
 const SettingsContext = createContext<{
   settings?: StoreSettings
   /** What the server sent to this account under its current permission. It can hold unfinished texts, so only admin screens may show it. */
   stored?: StoreSettings
   failed: boolean
+  /** A refresh is still running, so the values may be out of date. */
+  pending: boolean
+  /** The running refresh has taken longer than staff should wait without a word. */
+  slow: boolean
   cashLimitRejected: boolean
   refreshCashLimit: () => void
   reload: () => void
@@ -51,9 +57,17 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const settings = useMemo(() => answer.data && shopTexts(answer.data), [answer])
   const stored = answer.account === account ? answer.data : undefined
   const [failed, setFailed] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [slow, setSlow] = useState(false)
   const [cashLimitRejected, setCashLimitRejected] = useState(false)
   const [revision, setRevision] = useState(0)
   const request = useRef(0)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  function settle() {
+    clearTimeout(timer.current)
+    timer.current = undefined
+    setPending(false); setSlow(false)
+  }
   const owner = useRef(account)
   // The refusal can arrive while Checkout is unmounted. Only a later settings
   // request can make the cash limit usable again, even if a focus refresh races it.
@@ -68,9 +82,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const ac = new AbortController()
     function load() {
       const current = ++request.current
+      setPending(true)
+      // A newer request takes over the answer, but staff have waited since the first one.
+      timer.current ??= setTimeout(() => setSlow(true), SLOW)
       fetchApi<StoreSettings>('/settings', undefined, ac.signal).then(data => {
-        if (current === request.current) { setAnswer({ data, account }); setFailed(false); setCashLimitRejected(false) }
-      }).catch(() => { if (!ac.signal.aborted && current === request.current) setFailed(true) })
+        if (current === request.current) { setAnswer({ data, account }); setFailed(false); setCashLimitRejected(false); settle() }
+      }).catch(() => { if (!ac.signal.aborted && current === request.current) { setFailed(true); settle() } })
     }
     load()
     window.addEventListener('focus', load)
@@ -78,14 +95,17 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [revision, account])
 
   async function save(changes: SettingsPatch) {
+    const started = request.current
     const updated = await fetchApi<StoreSettings>('/admin/settings', { method: 'PATCH', body: JSON.stringify(changes) })
     // The account or its permission may have changed while this was on its way. A new request is already running.
     if (owner.current !== account) return
-    request.current++
     setAnswer({ data: updated, account })
-    setFailed(false)
+    // A refresh started after this save, so nobody knows which answer is newer. Read again, and keep any warning until then.
+    if (request.current !== started) { setPending(true); return setRevision(n => n + 1) }
+    request.current++
+    setFailed(false); settle()
   }
-  return <SettingsContext.Provider value={{ settings, stored, failed, cashLimitRejected, refreshCashLimit, reload: () => setRevision(n => n + 1), save }}>{children}</SettingsContext.Provider>
+  return <SettingsContext.Provider value={{ settings, stored, failed, pending, slow, cashLimitRejected, refreshCashLimit, reload: () => setRevision(n => n + 1), save }}>{children}</SettingsContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

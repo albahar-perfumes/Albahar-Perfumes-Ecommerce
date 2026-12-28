@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { originalSections, type HomeSection, type PageEditor, type PageSearch } from '../../server/lib/homepage'
 import type { PolicyEditor, PolicyPage, PolicySlug } from '../../server/lib/policies'
 import type { Permission } from '../src/lib/types'
@@ -831,6 +831,162 @@ for (const [who, changes] of [['another person signs in', { id: 8 }], ['the same
     await expect(sheet).toHaveText('ETA Next week. Returns 3 days.')
   })
 }
+
+test('an open policy warns when the store settings do not refresh, and publishes only with the current ones', async ({ page, baseURL }) => {
+  test.slow()
+  await signIn(page, ['manage_pages_and_content', 'edit_store_settings'])
+  const { sent } = await policiesApi(page, baseURL, [policy('shipping', terms)])
+  const hold = await changingSettings(page), sheet = page.locator('.pe-sheet[lang=en]'), dialog = page.getByRole('dialog')
+  const warning = page.getByRole('alert').filter({ hasText: "The latest Store settings haven't loaded." })
+  const publish = page.getByRole('button', { name: 'Publish', exact: true })
+  const refresh = () => page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+  await page.goto('/admin/policies/shipping')
+  await expect(sheet).toHaveText('ETA Tomorrow. Returns 14 days.')
+
+  // The refresh fails after a save. The preview warns too.
+  await sheet.focus()
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.type(' More.')
+  await changePolicy(page, 'Save draft')
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  hold()(false)
+  await refresh()
+  await expect(warning).toBeVisible()
+  await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  // A phone shows the short word in a button that a finger can still press.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const target = (await warning.getByRole('button', { name: 'Retry' }).boundingBox())!
+  expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44)
+  // In a long text the warning can be off the screen, so the fixed buttons explain it and lead to Retry.
+  const unsure = page.locator('.he-status').getByText("The latest Store settings haven't loaded.")
+  await expect(unsure).toBeInViewport()
+  await expect(page.getByText('Draft saved.')).toHaveCount(0)
+  // The warning itself is an alert, so the copy is not announced again.
+  await expect(page.getByRole('status').filter({ hasText: "The latest Store settings haven't loaded." })).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await publish.focus()
+  await page.keyboard.press('Enter')
+  await expect(warning.getByRole('button', { name: 'Retry' })).toBeFocused()
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Preview' }).click()
+  await expect(warning).toBeVisible()
+  await expect(page.locator('.pe-preview')).toContainText('ETA Tomorrow')
+  await page.getByRole('button', { name: 'Back to editor' }).click()
+  let answer = hold()
+  await warning.getByRole('button', { name: 'Retry' }).click()
+  answer(true)
+  await expect(sheet).toHaveText('ETA Next week. Returns 3 days. More.')
+  await expect(warning).toHaveCount(0)
+
+  // Staff confirm while a refresh runs, and the refresh is slow.
+  answer = hold()
+  const started = Date.now()
+  await refresh()
+  await publish.click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(unsure).toBeVisible()
+  // Another focus starts a new request, but the warning still comes 4 seconds after the first.
+  await page.waitForTimeout(Math.max(0, 3000 - (Date.now() - started)))
+  await expect(warning).toHaveCount(0)
+  await refresh()
+  await expect(warning).toBeVisible({ timeout: 2500 })
+  await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  expect(sent.map(({ action }) => action)).toEqual(['draft'])
+  answer(true)
+  await expect(warning).toHaveCount(0)
+  await expect(unsure).toHaveCount(0)
+  await publish.click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Page published in both languages.')).toBeVisible()
+  expect(sent.map(({ action }) => action)).toEqual(['draft', 'publish'])
+})
+
+for (const refreshed of [false, true]) test(`an earlier Store settings save does not replace a newer refresh that ${refreshed ? 'succeeded' : 'failed'}`, async ({ page, baseURL }) => {
+  test.slow()
+  await signIn(page, ['manage_pages_and_content', 'edit_store_settings'])
+  const { sent } = await policiesApi(page, baseURL, [policy('shipping', terms)])
+  const hold = await changingSettings(page), saving = Promise.withResolvers<void>(), sheet = page.locator('.pe-sheet[lang=en]')
+  await page.route(url => url.pathname === '/api/admin/settings', async route => {
+    await saving.promise
+    await route.fulfill({ json: { ok: true, data: { ...shopSettings, returnDays: 18 } } })
+  })
+  await page.goto('/admin/settings')
+  await page.getByRole('spinbutton', { name: 'Return window for sealed products (days)' }).fill('18')
+  await page.getByRole('button', { name: 'Save section' }).click()
+  await page.getByRole('link', { name: 'Pages', exact: true }).click()
+  await page.getByRole('link', { name: 'Shipping' }).click()
+  await page.getByRole('link', { name: 'Edit text' }).click()
+  await expect(sheet).toContainText('Returns 14 days.')
+
+  hold()(refreshed)
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+  const warning = page.getByRole('alert').filter({ hasText: "The latest Store settings haven't loaded." })
+  const publish = page.getByRole('button', { name: 'Publish', exact: true })
+  if (refreshed) await expect(sheet).toContainText('Returns 3 days.')
+  else await expect(warning).toBeVisible()
+  const answer = hold(), asked = page.waitForRequest(request => isSettings(new URL(request.url())))
+  saving.resolve()
+  await asked
+  if (refreshed) {
+    await changePolicy(page, 'Publish')
+    await expect(page.locator('.he-status').getByText("The latest Store settings haven't loaded.")).toBeVisible()
+  } else {
+    await expect(warning).toBeVisible()
+    await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  }
+  expect(sent).toEqual([])
+  answer(true)
+  await expect(sheet).toContainText('Returns 3 days.')
+  await expect(warning).toHaveCount(0)
+  await changePolicy(page, 'Publish')
+  await expect(page.getByText('Page published in both languages.')).toBeVisible()
+})
+
+test('staff cannot save an unfinished announcement or popular search, and an older one does not block other changes', async ({ page, baseURL }) => {
+  await signIn(page, ['edit_store_settings'])
+  await pagesApi(page, baseURL, [])
+  const saved: object[] = [], both = (text: string) => ({ ar: text, en: text })
+  const data = { ...shopSettings, shipping: both(''), returns: both(''), popularSearches: [{ ar: 'عود', en: 'Oud' }],
+    announcement: { enabled: false, ar: 'توصيل [ناقص]', en: 'Delivery [unfinished]', link: '' } }
+  await page.route(url => url.pathname === '/api/settings', route => route.fulfill({ json: { ok: true, data } }))
+  await page.route(url => url.pathname === '/api/admin/settings', route => {
+    saved.push(route.request().postDataJSON() as object)
+    return route.fulfill({ json: { ok: true, data } })
+  })
+  await page.goto('/admin/settings')
+  const save = page.getByRole('button', { name: 'Save section' })
+  const brackets = async (field: Locator) => {
+    await save.click()
+    await expect(field).toBeFocused()
+    expect(await field.evaluate((input: HTMLInputElement) => input.validationMessage)).toContain('[square brackets]')
+  }
+
+  await page.getByRole('button', { name: 'Announcement bar' }).click()
+  await page.getByRole('textbox', { name: 'Link (optional)' }).fill('/sale')
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  // Turning the bar on shows the older texts.
+  const arabic = page.getByRole('textbox', { name: 'Arabic', exact: true }), english = page.getByRole('textbox', { name: 'English', exact: true })
+  await page.getByRole('checkbox', { name: 'Show announcement' }).check()
+  await brackets(arabic)
+  await arabic.fill('توصيل اليوم')
+  await brackets(english)
+  await english.fill('Delivery today')
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Popular searches' }).click()
+  await page.getByRole('button', { name: 'Add term' }).click()
+  await page.getByRole('textbox', { name: 'Arabic 2' }).fill('ورد')
+  const term = page.getByRole('textbox', { name: 'English 2' })
+  await term.fill('Rose [unfinished]')
+  await brackets(term)
+  await term.fill('Rose')
+  await save.click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  expect(saved).toEqual([{ announcement: { link: '/sale' } }, { announcement: { enabled: true, ar: 'توصيل اليوم', en: 'Delivery today' } },
+    { popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'ورد', en: 'Rose' }] }])
+})
 
 for (const [way, unsaved] of [['reload it', 'Mine'], ['go back to another policy', undefined]] as const) {
   test(`an open policy keeps its text after staff lose the settings permission, but waits for the current settings when they ${way}`, async ({ page, context, baseURL }) => {

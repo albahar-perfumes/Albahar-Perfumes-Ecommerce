@@ -7793,6 +7793,11 @@ msgstr "تعذّر تأكيد التغيير. تحقق من اتصالك ثم ح
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPolicy.tsx
+msgid "The latest Store settings haven't loaded. Shaded values may be out of date."
+msgstr "لم يكتمل تحميل أحدث إعدادات المتجر. قد تكون القيم المظللة قديمة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPolicy.tsx
 msgid "Publish \"{title}\"?"
 msgstr "نشر «{title}»؟"
 

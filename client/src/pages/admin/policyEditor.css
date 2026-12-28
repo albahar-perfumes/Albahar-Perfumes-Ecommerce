@@ -73,3 +73,5 @@ html:has(.pe-main:not([hidden])) { overflow-anchor: none; scroll-padding-block: 
   .he-editor .pe-main { padding-bottom: 12px; }
 }
 @media (forced-colors: active) { .pe-setting { outline: 1px solid CanvasText; } }
+/* A short word such as "Retry" would leave the button narrower than a finger. */
+.he-editor .he-warning #pe-retry { min-width: 44px; }
