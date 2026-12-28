@@ -16,6 +16,8 @@ interface AuthContextValue {
   logoutPending: boolean
   /** The latest attempt to finish a pending logout failed. */
   logoutFailed: boolean
+  /** The browser refused every way to tell other tabs about the last logout here, so they can still be logged in. */
+  otherTabsOpen: boolean
   login: (email: string, password: string, previewLogin?: boolean) => Promise<void>
   signup: (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => Promise<void>
   logout: () => Promise<void>
@@ -148,6 +150,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Wait for a failed attempt before showing the logout warning.
   const [logoutFailed, setLogoutFailed] = useState(logoutUnfinished)
   if (!unfinished && logoutFailed) setLogoutFailed(false)
+  const [otherTabsOpen, setOtherTabsOpen] = useState(false)
+
+  useEffect(() => {
+    // An admin logout reloads the page. Add the message late, because a screen reader announces only a change.
+    if (!history.state?.usr?.otherTabsOpen) return
+    const timer = setTimeout(() => {
+      setOtherTabsOpen(true)
+      // Do not repeat it when the shopper reloads this page later.
+      history.replaceState({ ...history.state, usr: { ...history.state?.usr, otherTabsOpen: undefined } }, '')
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [])
 
   const login = useCallback(async (email: string, password: string, previewLogin = false) => {
     const { user: u, token: t } = await startSession(async signal => {
@@ -155,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return previewLogin ? { ...session, user: { ...session.user, previewLogin: true } } : session
     })
     setRequestedLogout(false)
+    setOtherTabsOpen(false)
     setUser(u)
     setToken(t)
   }, [setUser, setToken])
@@ -162,6 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signup = useCallback(async (data: { email: string; password: string; name_ar: string; name_en: string; phone?: string; locale?: string }) => {
     const { user: u, token: t } = await startSession(signal => signupApi(data, signal))
     setRequestedLogout(false)
+    setOtherTabsOpen(false)
     setUser(u)
     setToken(t)
   }, [setUser, setToken])
@@ -177,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     setRequestedLogout(true)
     setLogoutFailed(false)
-    setLogoutUnfinished(true)
+    setOtherTabsOpen(!setLogoutUnfinished(true))
     // Clear storage now. The page can close or reload before the server responds.
     forgetSession()
     await finishLogout().catch(() => {
@@ -288,7 +304,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser, setToken, reloadSession])
 
   return (
-    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, changePassword, updateUser, reloadSession, checkSession }}>
+    <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, otherTabsOpen, login, signup, logout, changePassword, updateUser, reloadSession, checkSession }}>
       {children}
     </AuthContext.Provider>
   )
