@@ -4,7 +4,7 @@
 
 /* Keeps the cursor between the toolbar and the buttons while staff type and move through a long text. */
 html:has(.pe-main:not([hidden])) { overflow-anchor: none; scroll-padding-block: calc(var(--admin-notice-height, 0px) + var(--pe-top, 0px) + 12px) calc(var(--pe-bottom, 0px) + 12px); }
-.he-editor .pe-main { padding-bottom: 170px; }
+.he-editor .pe-main { padding-bottom: max(170px, var(--pe-bottom, 0px) + 20px); }
 .he-editor :is(.pe-main > .he-text, .pe-preview .he-text) { gap: 8px; }
 .pe-title h1 { font: 600 36px/1.25 var(--g1-display); }
 .pe-title h1:dir(rtl) { font: 600 41px/1.25 var(--g1-naskh); }
@@ -34,7 +34,10 @@ html:has(.pe-main:not([hidden])) { overflow-anchor: none; scroll-padding-block: 
 ::highlight(policy-gap) { background-color: #fbe3dc; color: #982820; }
 .pe-main .he-buttons button { gap: 8px; }
 .pe-main .he-buttons { display: flex; align-items: center; }
-.pe-main .he-status { flex: 1; max-width: none; }
+.pe-main .he-status { flex: 1; flex-wrap: wrap; max-width: none; }
+.pe-main .he-status button { flex: none; }
+/* With large text, Discard or Reload moves below the message instead of squeezing it. */
+.pe-main .he-status > span { flex: 1 1 12em; }
 .he-editor dialog .cp-hint { margin-block: 6px 20px; }
 .he-editor dialog .he-type .cp-hint { margin: 0; }
 .he-editor dialog .he-type { text-align: start; }

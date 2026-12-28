@@ -186,14 +186,17 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
   useLayoutEffect(() => hold(texts.current!, textsTop))
   // Stop watching as soon as the editor closes, because closing it also changes the size of the page.
   useLayoutEffect(() => {
+    let frame = 0
     const { style } = document.documentElement, observer = new ResizeObserver(() => {
       hold(texts.current!, textsTop)
       style.setProperty('--pe-top', `${tools.current?.offsetHeight ?? 0}px`)
-      style.setProperty('--pe-bottom', `${buttons.current?.offsetHeight ?? 0}px`)
+      // The page can grow with the buttons, and the observer must not change the size of what it watches.
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => style.setProperty('--pe-bottom', `${buttons.current?.offsetHeight ?? 0}px`))
     })
     // The body also grows when the admin shows a notice above the page.
     for (const element of [document.body, tools.current!, buttons.current!]) observer.observe(element)
-    return () => { observer.disconnect(); style.removeProperty('--pe-top'); style.removeProperty('--pe-bottom') }
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); style.removeProperty('--pe-top'); style.removeProperty('--pe-bottom') }
   }, [])
   useEffect(() => { if (question || leaving) dialog.current?.showModal() }, [question, leaving])
   useEffect(() => {
@@ -391,8 +394,6 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
   const oldSettings = settingsWarning && <div className="he-warning" role="alert"><Icon name="issue" />
     <span id="pe-settings">{label.oldSettings}</span>
     <button type="button" id="pe-retry" className="he-text" onClick={settingsState.reload}>{i18n.t('Retry')}</button></div>
-  // In a long text the warning is off the screen, so the fixed buttons repeat it, unless staff must first act on something else.
-  const repeated = settingsWarning && (!status || ['oldSettings', 'saved', 'live', 'discarded', 'restored'].includes(status))
   const confirmations = {
     publish: [i18n.t('Publish "{title}"?', { title }), i18n.t('Customers will see your changes in Arabic and English right away.'), i18n.t('Publish')],
     discard: page.published ? [i18n.t('Discard draft?'), i18n.t('This removes all edits, including the saved draft.'), i18n.t('Discard')]
@@ -453,9 +454,9 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
       </section>)}</div>
       {/\{\w+\}/.test(content.ar + content.en) && <p className="cp-hint">{i18n.t('Change shaded values in Store settings.')}</p>}
       <div className="he-publish" ref={buttons}>
-        <div className="he-status"><span><span role="status">{status && !repeated ? label[status] : ''}</span>
-          {/* Screen readers already get the warning itself. */}
-          {repeated && <span aria-hidden="true">{label.oldSettings}</span>}</span>
+        <div className="he-status"><span><span role="status">{status && !(status === 'oldSettings' && settingsWarning) ? label[status] : ''}</span>
+          {/* In a long text the warning is off the screen, so the fixed buttons repeat it. Screen readers already get the warning itself. */}
+          {settingsWarning && <span aria-hidden="true"> {label.oldSettings}</span>}</span>
           {stale && <button type="button" className="he-text" onClick={() => setQuestion({ kind: 'reload' })}>{i18n.t('Reload')}</button>}
           {!stale && (dirty || (page.draft && page.published)) && <button type="button" className="he-text" aria-disabled={busy || undefined}
             onClick={() => { if (!busy) setQuestion({ kind: 'discard' }) }}>{i18n.t('Discard')}</button>}

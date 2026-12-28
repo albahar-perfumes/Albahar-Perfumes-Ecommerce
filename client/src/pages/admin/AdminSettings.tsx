@@ -7,6 +7,9 @@ import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 
+/** Pasted text can contain line separators, which a dot does not match but the server accepts. */
+const visibleText = `[\\s\\S]*${visibleCharacter}[\\s\\S]*`
+
 /** After Tab, the browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
 function showField({ target }: FocusEvent<HTMLElement>) {
   if (!(target instanceof HTMLTextAreaElement)) return
@@ -128,7 +131,7 @@ export default function AdminSettings() {
             {terms.map((term, i) => <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
               {(['ar', 'en'] as const).map(lang => <label key={lang} className="min-w-0 col-start-1 sm:col-auto">
                 {lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')} {i + 1}
-                <Input lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} required maxLength={60} pattern={`.*${visibleCharacter}.*`}
+                <Input lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} required maxLength={60} pattern={visibleText}
                   autoFocus={lang === 'ar' && !term.ar && !term.en}
                   // Staff save the whole list, so an older unfinished term must be fixed too.
                   ref={input => checkBrackets(input)}
@@ -181,7 +184,7 @@ export default function AdminSettings() {
             // Turning the bar on shows both texts to shoppers.
             const check = draft[lang] !== undefined || draft.enabled === 'true', needed = section === 'delivery' || barOn
             return <label key={lang}>{lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')}<Input dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} maxLength={240}
-              required={needed} pattern={check ? `${needed ? '' : '\\s*|'}.*${visibleCharacter}.*` : undefined}
+              required={needed} pattern={check ? `${needed ? '' : '\\s*|'}${visibleText}` : undefined}
               ref={section === 'announcement' ? input => checkBrackets(input, check) : undefined}
               {...field(lang, copy[lang])} /></label>
           })}

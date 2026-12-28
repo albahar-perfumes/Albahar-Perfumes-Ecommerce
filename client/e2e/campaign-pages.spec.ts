@@ -732,9 +732,9 @@ test('staff cannot save an unfinished policy setting, and an older one does not 
   await save.click()
   await expect(arabic).toBeFocused()
   expect(saved).toEqual([{ returnDays: 30 }, { shipping: { en: 'Within 2 days' } }])
-  await arabic.fill('غَدًا')
+  await arabic.fill('غَدًا\u2028صباحًا')
   await save.click()
-  await expect.poll(() => saved.at(-1)).toEqual({ deliveryEstimate: { ar: 'غَدًا' } })
+  await expect.poll(() => saved.at(-1)).toEqual({ deliveryEstimate: { ar: 'غَدًا\u2028صباحًا' } })
 })
 
 /** Someone signs in on another tab of the same browser. */
@@ -843,15 +843,15 @@ test('an open policy warns when the store settings do not refresh, and publishes
   await page.goto('/admin/policies/shipping')
   await expect(sheet).toHaveText('ETA Tomorrow. Returns 14 days.')
 
-  // The refresh fails after a save. The preview warns too.
+  // Staff save while the refresh has failed. The preview warns too.
   await sheet.focus()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type(' More.')
-  await changePolicy(page, 'Save draft')
-  await expect(page.getByText('Draft saved.')).toBeVisible()
   hold()(false)
   await refresh()
   await expect(warning).toBeVisible()
+  await changePolicy(page, 'Save draft')
+  await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible()
   await expect(publish).toHaveAttribute('aria-disabled', 'true')
   // A phone shows the short word in a button that a finger can still press.
   await page.setViewportSize({ width: 390, height: 844 })
@@ -860,7 +860,6 @@ test('an open policy warns when the store settings do not refresh, and publishes
   // In a long text the warning can be off the screen, so the fixed buttons explain it and lead to Retry.
   const unsure = page.locator('.he-status').getByText("The latest Store settings haven't loaded.")
   await expect(unsure).toBeInViewport()
-  await expect(page.getByText('Draft saved.')).toHaveCount(0)
   // The warning itself is an alert, so the copy is not announced again.
   await expect(page.getByRole('status').filter({ hasText: "The latest Store settings haven't loaded." })).toHaveCount(0)
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
@@ -956,7 +955,7 @@ test('staff cannot save an unfinished announcement or popular search, and an old
     return route.fulfill({ json: { ok: true, data } })
   })
   await page.goto('/admin/settings')
-  const save = page.getByRole('button', { name: 'Save section' }), blank = '\u2800'
+  const save = page.getByRole('button', { name: 'Save section' }), blank = '\u2028\u2800'
   const refused = async (field: Locator, reason: 'valueMissing' | 'patternMismatch') => {
     await save.click()
     await expect(field).toBeFocused()
@@ -978,7 +977,8 @@ test('staff cannot save an unfinished announcement or popular search, and an old
   await brackets(arabic)
   await arabic.fill(blank)
   await refused(arabic, 'patternMismatch')
-  await arabic.fill('توصيل اليوم')
+  // Pasted text can contain line separators.
+  await arabic.fill('توصيل\u2028اليوم')
   await brackets(english)
   await english.fill('Delivery today')
   await save.click()
@@ -998,11 +998,11 @@ test('staff cannot save an unfinished announcement or popular search, and an old
   await brackets(term)
   await term.fill(blank)
   await refused(term, 'patternMismatch')
-  await term.fill('Rose')
+  await term.fill('Rose\u2029oil')
   await save.click()
   await expect(page.getByText('Settings saved')).toBeVisible()
-  expect(saved).toEqual([{ announcement: { link: '/sale' } }, { announcement: { enabled: true, ar: 'توصيل اليوم', en: 'Delivery today' } },
-    { announcement: { enabled: false, en: '' } }, { popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'ورد', en: 'Rose' }] }])
+  expect(saved).toEqual([{ announcement: { link: '/sale' } }, { announcement: { enabled: true, ar: 'توصيل\u2028اليوم', en: 'Delivery today' } },
+    { announcement: { enabled: false, en: '' } }, { popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'ورد', en: 'Rose\u2029oil' }] }])
 })
 
 for (const [way, unsaved] of [['reload it', 'Mine'], ['go back to another policy', undefined]] as const) {
