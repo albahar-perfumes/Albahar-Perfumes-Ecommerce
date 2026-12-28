@@ -60,7 +60,7 @@ export function CoverPicker({ cover, title, lang, busy, onChange }: {
 
   async function pick(file: File) {
     setProblem('')
-    if (file.size > coverLimit) return setProblem(i18n.t('The photo is larger than {limit}. Choose a smaller photo.', { limit: fileSize(i18n, coverLimit) }))
+    if (file.size > coverLimit) return setProblem(i18n.t('Choose a cover image no larger than {limit}.', { limit: fileSize(i18n, coverLimit) }))
     const controller = new AbortController()
     uploading.current = controller
     setPercent(0)
@@ -69,15 +69,15 @@ export function CoverPicker({ cover, title, lang, busy, onChange }: {
     } catch (e) {
       if (controller.signal.aborted) return
       const status = e instanceof HttpError ? e.status : 0
-      setProblem(status === 415 ? i18n.t('This file is not a JPG, PNG or WebP photo.')
-        : status === 413 ? i18n.t('The photo is larger than {limit}. Choose a smaller photo.', { limit: fileSize(i18n, coverLimit) })
+      setProblem(status === 415 ? i18n.t('Choose a still JPG, PNG or WebP image up to 32 megapixels.')
+        : status === 413 ? i18n.t('Choose a cover image no larger than {limit}.', { limit: fileSize(i18n, coverLimit) })
         : i18n.t('Could not upload the cover. Check your connection and try again.'))
     } finally { setPercent(undefined) }
   }
 
   const locked = busy || percent !== undefined
   return <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6">
-    <BookCover cover={cover} title={title} lang={lang} size={300} alt={cover ? i18n.t('Cover') : ''} />
+    <BookCover cover={cover} title={title} lang={lang} size={300} alt={cover ? i18n.t('Book cover preview') : ''} />
     <div className="grid justify-items-start gap-2">
       <label aria-disabled={locked || undefined} className="relative inline-flex min-h-11 items-center gap-2 rounded-md border border-primary-text px-5 py-2 text-primary-text hover:bg-primary-dim/20 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
         <ShopIcon name="upload" /><span>{cover ? i18n.t('Replace cover') : i18n.t('Choose a cover')}</span>
@@ -88,7 +88,7 @@ export function CoverPicker({ cover, title, lang, busy, onChange }: {
       {percent !== undefined && <p role="status" className="text-sm">{i18n.t('Uploading')} <bdi className="tabular-nums">{percent}%</bdi></p>}
       {cover && percent === undefined && <Button type="button" variant="ghost" className="min-h-11" aria-disabled={busy || undefined}
         onClick={() => { if (!busy) onChange(null) }}>{i18n.t('Remove cover')}</Button>}
-      <p className="text-sm text-ink-muted">{i18n.t('JPG, PNG or WebP. We recommend a 3:4 aspect ratio. Without a cover, the shop shows the title on a plain cover.')}</p>
+      <p className="text-sm text-ink-muted">{i18n.t('Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover.')}</p>
       {problem && <p role="alert" className="rounded-md bg-error-subtle px-3 py-2 text-sm text-destructive">{problem}</p>}
     </div>
   </div>

@@ -19,7 +19,7 @@ type Books = ReturnType<typeof useBooks>
 
 function useBooks() {
   const { i18n } = useLingui()
-  return usePdfList(getBooks, uploadBook, i18n.t('Enter a title and description in Arabic and English, and choose the book language.'))
+  return usePdfList(getBooks, uploadBook, i18n.t('Enter the title and description in both Arabic and English. Choose the language of the PDF.'))
 }
 
 export default function AdminLibrary() {
@@ -85,7 +85,7 @@ export default function AdminLibrary() {
     <PageState loading={loading} error={!library && error ? i18n.t('Could not load the library.') : null}>
       {!list.length && open !== 'new' ? <div className="border-t border-border py-12 text-center">
         <h2 className="text-lg font-semibold">{i18n.t('No books yet')}</h2>
-        <p>{i18n.t('Add a PDF with its title and description. Publish the book to show it in the Perfume library.')}</p>
+        <p>{i18n.t('Upload the PDF and enter the title and description. The book stays hidden until you publish it.')}</p>
       </div> : <div className="grid items-start gap-9 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {list.length > 0 && <div className={detailOpen ? 'max-md:hidden' : ''}>
           <p className="mb-2 text-sm text-ink-muted">{i18n.t('Use the arrows to reorder books. Shoppers see only published books in that order.')}</p>
@@ -126,7 +126,7 @@ export default function AdminLibrary() {
     </PageState>
     <Notice documents={books} />
     {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
-      message={i18n.t('Delete "{title}"? Its page and PDF will show "Page Not Found". You cannot undo this here.', { title: title(deleting) })}
+      message={i18n.t('Delete "{title}"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin.', { title: title(deleting) })}
       onConfirm={async () => {
         setDeleting(undefined)
         if (await run(() => deleteBook(deleting.id), i18n.t('Book deleted.'))) show(null, 'heading')
@@ -194,7 +194,7 @@ function BookEditor({ heading, book: b, title, books, draft, setDraft, onDelete 
         <PublishState published={b.published} />
         <Button variant="outline" className="!px-5 !py-2 min-h-11 shrink-0" aria-disabled={busy || undefined}
           onClick={() => run(() => changeBook(b.id, { published: !b.published }), b.published
-            ? i18n.t('Book unpublished. Its page now shows "Page Not Found".') : i18n.t('Book published.'))}>
+            ? i18n.t('Book unpublished. Shoppers can no longer open its page or PDF.') : i18n.t('Book published.'))}>
           {b.published ? i18n.t('Unpublish') : i18n.t('Publish')}
         </Button>
       </div>
@@ -208,7 +208,7 @@ function BookEditor({ heading, book: b, title, books, draft, setDraft, onDelete 
       {upload?.target !== b.id && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md bg-surface-raised px-4 py-3">
         <span className="me-auto"><bdi>PDF</bdi> · {fileSize(i18n, b.size)}</span>
         <a className="inline-flex min-h-11 min-w-11 items-center gap-2 hover:underline" target="_blank" rel="noopener" href={`/api/admin/library/${b.id}/file?lang=${locale}`}>
-          <ShopIcon name="open" />{i18n.t('Open')} <span className="sr-only">{i18n.t('(opens in a new tab)')}</span>
+          <ShopIcon name="open" />{i18n.t('Open')} <span className="sr-only"><bdi>{title}</bdi> {i18n.t('(opens in a new tab)')}</span>
         </a>
         <PdfPicker key={b.size} label={i18n.t('Replace file')} busy={busy}
           onPick={file => send(b.id, file, i18n.t('File replaced. The link has not changed.'))} />
@@ -218,7 +218,7 @@ function BookEditor({ heading, book: b, title, books, draft, setDraft, onDelete 
         <span className="font-semibold">{i18n.t('Public link')}</span>
         <bdi dir="ltr" className="min-w-0 break-all select-all">{link}</bdi>
         <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={copy}>{i18n.t('Copy link')}</Button>
-        {!b.published && <p className="w-full text-ink-muted">{i18n.t('The link shows "Page Not Found" until you publish the book.')}</p>}
+        {!b.published && <p className="w-full text-ink-muted">{i18n.t('Shoppers can use this link once you publish the book.')}</p>}
       </div>
       <LanguageChoice value={next.language} readOnly={locked} onChange={language => setDraft({ ...draft, language })} />
       <BookFields value={next} readOnly={locked} onChange={words => setDraft({ ...draft, ...words })} />

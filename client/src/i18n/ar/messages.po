@@ -8091,7 +8091,7 @@ msgstr "مكتبة العطور"
 #. js-lingui-explicit-id
 #: src/pages/LibraryPage.tsx
 msgid "Books on oud, bakhoor and perfume oils. Read the PDF in a new tab or download it for free without an account."
-msgstr "كتب عن العود والبخور والزيوت العطرية. اقرأ ملف PDF في علامة تبويب جديدة أو نزّله مجانًا من دون حساب."
+msgstr "كتب مجانية عن العود والبخور والزيوت العطرية. يمكنك فتح أي كتاب بصيغة PDF في علامة تبويب جديدة أو تنزيله من دون حساب."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8107,13 +8107,13 @@ msgstr "كتب المكتبة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Enter a title and description in Arabic and English, and choose the book language."
-msgstr "أدخل العنوان والوصف بالعربية والإنجليزية، واختر لغة الكتاب."
+msgid "Enter the title and description in both Arabic and English. Choose the language of the PDF."
+msgstr "أدخل عنوان الكتاب ووصفه بالعربية والإنجليزية. اختر لغة النص في ملف PDF."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Book order saved."
-msgstr "تم حفظ ترتيب الكتب."
+msgstr "حُفظ ترتيب الكتب."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8127,13 +8127,13 @@ msgstr "تعذّر تحميل المكتبة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Add a PDF with its title and description. Publish the book to show it in the Perfume library."
-msgstr "أضف ملف PDF مع عنوانه ووصفه. انشر الكتاب ليظهر في مكتبة العطور."
+msgid "Upload the PDF and enter the title and description. The book stays hidden until you publish it."
+msgstr "ارفع ملف PDF وأدخل عنوان الكتاب ووصفه. لن يظهر الكتاب للعملاء حتى تنشره."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Use the arrows to reorder books. Shoppers see only published books in that order."
-msgstr "رتّب الكتب بالأسهم. يرى العملاء الكتب المنشورة فقط وبالترتيب نفسه."
+msgstr "استخدم الأسهم لترتيب الكتب. لا تظهر في مكتبة العطور إلا الكتب المنشورة، بالترتيب الذي تختاره."
 
 #. js-lingui-explicit-id
 #: src/components/shop/BookCover.tsx
@@ -8149,18 +8149,18 @@ msgstr "بالإنجليزية"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Delete \"{title}\"? Its page and PDF will show \"Page Not Found\". You cannot undo this here."
-msgstr "حذف \"{title}\"؟ ستعرض صفحته وملف PDF الخاص به رسالة \"الصفحة غير موجودة\". لا يمكنك التراجع عن ذلك هنا."
+msgid "Delete \"{title}\"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin."
+msgstr "هل تريد حذف \"{title}\"؟ لن يتمكن العملاء من فتح صفحة الكتاب أو ملف PDF. لا يمكنك التراجع عن الحذف من لوحة الإدارة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Book deleted."
-msgstr "تم حذف الكتاب."
+msgstr "حُذف الكتاب."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Book uploaded. Publish it to show it in the Perfume library."
-msgstr "تم رفع الكتاب. انشره ليظهر في مكتبة العطور."
+msgstr "رُفع الكتاب. انشره ليظهر في مكتبة العطور."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8169,23 +8169,23 @@ msgstr "رفع الكتاب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Book unpublished. Its page now shows \"Page Not Found\"."
-msgstr "تم إلغاء نشر الكتاب. تعرض صفحته الآن رسالة \"الصفحة غير موجودة\"."
+msgid "Book unpublished. Shoppers can no longer open its page or PDF."
+msgstr "أُلغي نشر الكتاب. لم يعد بإمكان العملاء فتح صفحته أو ملف PDF."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Book published."
-msgstr "تم نشر الكتاب."
+msgstr "نُشر الكتاب."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Book saved."
-msgstr "تم حفظ الكتاب."
+msgstr "حُفظ الكتاب."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "The link shows \"Page Not Found\" until you publish the book."
-msgstr "يعرض الرابط رسالة \"الصفحة غير موجودة\" حتى تنشر الكتاب."
+msgid "Shoppers can use this link once you publish the book."
+msgstr "يمكن للعملاء فتح هذا الرابط بعد نشر الكتاب."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8204,13 +8204,13 @@ msgstr "الوصف بالإنجليزية"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "The photo is larger than {limit}. Choose a smaller photo."
-msgstr "حجم الصورة أكبر من {limit}. اختر صورة أصغر."
+msgid "Choose a cover image no larger than {limit}."
+msgstr "اختر صورة غلاف لا يتجاوز حجمها {limit}."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "This file is not a JPG, PNG or WebP photo."
-msgstr "هذا الملف ليس صورة JPG أو PNG أو WebP."
+msgid "Choose a still JPG, PNG or WebP image up to 32 megapixels."
+msgstr "اختر صورة ثابتة بصيغة JPG أو PNG أو WebP بدقة لا تتجاوز 32 ميغابكسل."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
@@ -8219,8 +8219,8 @@ msgstr "تعذّر رفع الغلاف. تحقّق من اتصالك وحاول 
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "Cover"
-msgstr "الغلاف"
+msgid "Book cover preview"
+msgstr "معاينة غلاف الكتاب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
@@ -8239,5 +8239,5 @@ msgstr "إزالة الغلاف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "JPG, PNG or WebP. We recommend a 3:4 aspect ratio. Without a cover, the shop shows the title on a plain cover."
-msgstr "اختر صورة JPG أو PNG أو WebP. يُفضّل أن تكون نسبة العرض إلى الارتفاع 3:4. إذا لم تختر غلافًا، يعرض المتجر العنوان على غلاف بسيط."
+msgid "Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover."
+msgstr "اختر صورة بصيغة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت. تظهر الصورة كاملة إذا كانت نسبة عرضها إلى ارتفاعها 3:4. إذا لم تختر صورة، يظهر عنوان الكتاب على غلاف بسيط."

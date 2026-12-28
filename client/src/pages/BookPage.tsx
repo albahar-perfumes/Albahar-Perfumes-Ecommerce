@@ -53,7 +53,7 @@ export function BookPage() {
             {i18n.t('Read the book')}<ShopIcon name="open" /><span className="sr-only">{i18n.t('(opens in a new tab)')}</span>
           </a>
           <a className="shared-button shop-button" data-variant="secondary" href={`${file}&download`} download>
-            <ShopIcon name="download" />{i18n.t('Download')}
+            <ShopIcon name="download" />{i18n.t('Download')} <bdi className="sr-only">{title}</bdi>
           </a>
         </div>
       </div>

@@ -8107,8 +8107,8 @@ msgstr "Library books"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Enter a title and description in Arabic and English, and choose the book language."
-msgstr "Enter a title and description in Arabic and English, and choose the book language."
+msgid "Enter the title and description in both Arabic and English. Choose the language of the PDF."
+msgstr "Enter the title and description in both Arabic and English. Choose the language of the PDF."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8127,8 +8127,8 @@ msgstr "Could not load the library."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Add a PDF with its title and description. Publish the book to show it in the Perfume library."
-msgstr "Add a PDF with its title and description. Publish the book to show it in the Perfume library."
+msgid "Upload the PDF and enter the title and description. The book stays hidden until you publish it."
+msgstr "Upload the PDF and enter the title and description. The book stays hidden until you publish it."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8149,8 +8149,8 @@ msgstr "In English"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Delete \"{title}\"? Its page and PDF will show \"Page Not Found\". You cannot undo this here."
-msgstr "Delete \"{title}\"? Its page and PDF will show \"Page Not Found\". You cannot undo this here."
+msgid "Delete \"{title}\"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin."
+msgstr "Delete \"{title}\"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8169,8 +8169,8 @@ msgstr "Upload book"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "Book unpublished. Its page now shows \"Page Not Found\"."
-msgstr "Book unpublished. Its page now shows \"Page Not Found\"."
+msgid "Book unpublished. Shoppers can no longer open its page or PDF."
+msgstr "Book unpublished. Shoppers can no longer open its page or PDF."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8184,8 +8184,8 @@ msgstr "Book saved."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
-msgid "The link shows \"Page Not Found\" until you publish the book."
-msgstr "The link shows \"Page Not Found\" until you publish the book."
+msgid "Shoppers can use this link once you publish the book."
+msgstr "Shoppers can use this link once you publish the book."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -8204,13 +8204,13 @@ msgstr "English description"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "The photo is larger than {limit}. Choose a smaller photo."
-msgstr "The photo is larger than {limit}. Choose a smaller photo."
+msgid "Choose a cover image no larger than {limit}."
+msgstr "Choose a cover image no larger than {limit}."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "This file is not a JPG, PNG or WebP photo."
-msgstr "This file is not a JPG, PNG or WebP photo."
+msgid "Choose a still JPG, PNG or WebP image up to 32 megapixels."
+msgstr "Choose a still JPG, PNG or WebP image up to 32 megapixels."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
@@ -8219,8 +8219,8 @@ msgstr "Could not upload the cover. Check your connection and try again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "Cover"
-msgstr "Cover"
+msgid "Book cover preview"
+msgstr "Book cover preview"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
@@ -8239,5 +8239,5 @@ msgstr "Remove cover"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/library/LibraryParts.tsx
-msgid "JPG, PNG or WebP. We recommend a 3:4 aspect ratio. Without a cover, the shop shows the title on a plain cover."
-msgstr "JPG, PNG or WebP. We recommend a 3:4 aspect ratio. Without a cover, the shop shows the title on a plain cover."
+msgid "Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover."
+msgstr "Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover."
