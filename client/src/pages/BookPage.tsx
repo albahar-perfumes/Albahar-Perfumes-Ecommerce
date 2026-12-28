@@ -7,7 +7,7 @@ import { ShopIcon } from '../components/shop/ShopIcon'
 import { FormError } from '../components/shop/ShopPage'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLibrary } from '../hooks/useLibrary'
-import { bookFile, bookPath } from '../lib/api/library'
+import { bookData, bookFile, bookPath } from '../lib/api/library'
 import { fileSize } from '../lib/fileSize'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -15,7 +15,7 @@ export function BookPage() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { slug = '' } = useParams()
-  const books = useLibrary()
+  const books = useLibrary(slug)
   const book = books?.find(b => b.slug === slug)
   const back = <Link to="/library" className="shop-link shop-back"><ShopIcon name="arrow" />{i18n.t('All books')}</Link>
 
@@ -38,7 +38,7 @@ export function BookPage() {
 
   return <div className="shop-page">
     <Seo title={title} description={description.replace(/\s+/g, ' ').slice(0, 160)}
-      image={book.cover ? `${siteUrl}/imgs/${book.cover}` : undefined} />
+      image={book.cover ? `${siteUrl}/imgs/${book.cover}` : undefined} jsonLd={bookData(book, locale, siteUrl)} />
     {back}
     <article className="library-book">
       <div>

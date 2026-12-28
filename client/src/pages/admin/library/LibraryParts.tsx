@@ -49,8 +49,10 @@ export function LanguageChoice({ value, readOnly, onChange }: { value?: BookLang
 }
 
 /** Uploads a photo as soon as staff pick it. The book uses it once staff save. */
-export function CoverPicker({ cover, title, lang, busy, onChange }: {
+export function CoverPicker({ cover, title, lang, busy, onChange, onUploading }: {
   cover: string | null; title: string; lang: BookLanguage; busy: boolean; onChange: (cover: string | null) => void
+  /** Gets the running upload, which resolves to the new cover, or to undefined when it fails. */
+  onUploading: (upload: Promise<string | undefined> | undefined) => void
 }) {
   const { i18n } = useLingui()
   const [percent, setPercent] = useState<number>()
@@ -58,21 +60,27 @@ export function CoverPicker({ cover, title, lang, busy, onChange }: {
   const uploading = useRef<AbortController>(undefined)
   useEffect(() => () => uploading.current?.abort(), [])
 
-  async function pick(file: File) {
+  function pick(file: File) {
     setProblem('')
     if (file.size > coverLimit) return setProblem(i18n.t('Choose a cover image no larger than {limit}.', { limit: fileSize(i18n, coverLimit) }))
     const controller = new AbortController()
     uploading.current = controller
     setPercent(0)
-    try {
-      onChange(await uploadCover(file, setPercent, controller.signal))
-    } catch (e) {
-      if (controller.signal.aborted) return
+    const upload = uploadCover(file, setPercent, controller.signal).then(name => {
+      onChange(name)
+      return name
+    }, (e: unknown) => {
+      if (controller.signal.aborted) return undefined
       const status = e instanceof HttpError ? e.status : 0
       setProblem(status === 415 ? i18n.t('Choose a still JPG, PNG or WebP image up to 32 megapixels.')
         : status === 413 ? i18n.t('Choose a cover image no larger than {limit}.', { limit: fileSize(i18n, coverLimit) })
         : i18n.t('Could not upload the cover. Check your connection and try again.'))
-    } finally { setPercent(undefined) }
+      return undefined
+    }).finally(() => {
+      setPercent(undefined)
+      onUploading(undefined)
+    })
+    onUploading(upload)
   }
 
   const locked = busy || percent !== undefined
@@ -83,7 +91,7 @@ export function CoverPicker({ cover, title, lang, busy, onChange }: {
         <ShopIcon name="upload" /><span>{cover ? i18n.t('Replace cover') : i18n.t('Choose a cover')}</span>
         <input type="file" accept="image/jpeg,image/png,image/webp" className="absolute inset-0 size-full cursor-pointer opacity-0 file:cursor-pointer"
           onClick={e => { if (locked) e.preventDefault() }}
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void pick(file) }} />
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pick(file) }} />
       </label>
       {percent !== undefined && <p role="status" className="text-sm">{i18n.t('Uploading')} <bdi className="tabular-nums">{percent}%</bdi></p>}
       {cover && percent === undefined && <Button type="button" variant="ghost" className="min-h-11" aria-disabled={busy || undefined}

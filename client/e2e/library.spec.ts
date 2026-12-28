@@ -4,11 +4,11 @@ import type { AdminBook } from '../src/lib/api/library'
 const oud: AdminBook = { id: 1, slug: 'oud', title_ar: 'العود من الشجرة إلى المجمر', title_en: 'Oud from tree to incense burner',
   description_ar: 'كيف يتكوّن العود في الشجرة؟', description_en: 'Learn how oud forms in a tree.', language: 'ar', cover: 'book-oud.webp', size: 8808038, published: true }
 const gift: AdminBook = { ...oud, id: 2, slug: 'perfume-as-a-gift', title_ar: 'العطر هدية', title_en: 'Perfume as a gift', description_en: 'Gift ideas for Eid.', cover: null, size: 5138022 }
-const musk: AdminBook = { ...oud, id: 3, slug: 'musk', title_ar: 'دليل المسك', title_en: 'A short guide to musk', description_en: 'Compare white and black musk.', language: 'en', size: 2831155 }
+const musk: AdminBook = { ...oud, id: 3, slug: 'musk', title_ar: 'دليل المسك', title_en: 'A short guide to musk', description_en: 'Compare white and black musk.', language: 'en', cover: 'book-musk.webp', size: 2831155 }
 // A wide photo and a tall one, so the test can tell that each fills the same shape.
 const photo = (width: number, height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#7a3"/></svg>`
 
-async function shop(page: Page, baseURL: string | undefined, books: AdminBook[]) {
+async function shop(page: Page, baseURL: string | undefined, books: AdminBook[] | (() => AdminBook[])) {
   await page.addInitScript(() => {
     localStorage.setItem('locale', 'en')
     localStorage.setItem('cookie-consent:v1', 'rejected')
@@ -16,7 +16,7 @@ async function shop(page: Page, baseURL: string | undefined, books: AdminBook[])
   await page.context().route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.origin !== baseURL) return route.abort()
-    if (url.pathname === '/api/library') return route.fulfill({ json: { ok: true, data: books } })
+    if (url.pathname === '/api/library') return route.fulfill({ json: { ok: true, data: typeof books === 'function' ? books() : books } })
     if (url.pathname.startsWith('/imgs/book-')) {
       return route.fulfill({ contentType: 'image/svg+xml', body: url.pathname.includes('oud') ? photo(1600, 600) : photo(500, 1500) })
     }
@@ -26,7 +26,8 @@ async function shop(page: Page, baseURL: string | undefined, books: AdminBook[])
 }
 
 test('shoppers open a book from the cover grid and read or download its PDF', async ({ page, baseURL }) => {
-  await shop(page, baseURL, [oud, gift, musk])
+  let live = [oud, gift, musk]
+  await shop(page, baseURL, () => live)
   await page.goto('/library')
   await expect(page.getByRole('heading', { level: 1, name: 'Perfume library' })).toBeVisible()
   const covers = page.locator('.library-books .book-cover')
@@ -48,6 +49,16 @@ test('shoppers open a book from the cover grid and read or download its PDF', as
   await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/documents/library/perfume-as-a-gift?lang=en&download')
   await expect(page.getByRole('heading', { name: 'More books' })).toBeVisible()
   await expect(page.locator('.library-more h3')).toHaveText([oud.title_en, musk.title_en])
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1)
+  const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '')
+  expect([data['@type'], data.name, data.inLanguage]).toEqual(['Book', 'Perfume as a gift', 'ar'])
+
+  // Staff unpublish a book while the shopper reads another one.
+  live = live.filter(book => book !== musk)
+  await page.getByRole('link', { name: musk.title_en }).click()
+  await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: 'Perfume as a gift' })).toBeVisible()
 
   await page.getByRole('link', { name: 'All books' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Perfume library' })).toBeVisible()
@@ -135,4 +146,68 @@ test('staff add a book without a cover, publish it, reorder the list and delete 
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Library books' })).toBeFocused()
   await expect(page.getByRole('button', { name: /^Perfume as a gift/ })).toHaveCount(0)
+})
+
+test('staff keep their edits while a cover uploads, and a new book waits for its cover', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('locale', JSON.stringify('en'))
+    localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Sam', permissions: ['manage_documents_and_library'] }))
+  })
+  let books: AdminBook[] = [{ ...oud, cover: null }]
+  let release = () => {}
+  const sent: unknown[] = []
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) return route.abort()
+    if (url.pathname.startsWith('/imgs/')) return route.fulfill({ contentType: 'image/svg+xml', body: photo(900, 1200) })
+    if (!url.pathname.startsWith('/api/admin/library')) return url.pathname.startsWith('/api/') ? route.fulfill({ json: { ok: true, data: [] } }) : route.continue()
+    const request = route.request(), method = request.method()
+    if (url.pathname === '/api/admin/library/cover') {
+      await new Promise<void>(resolve => { release = resolve })
+      return route.fulfill({ json: { ok: true, data: `book-${sent.length}.webp` } })
+    }
+    if (method === 'PATCH') {
+      sent.push(request.postDataJSON())
+      books = books.map(b => ({ ...b, ...request.postDataJSON() }))
+    }
+    if (method === 'POST') {
+      sent.push(/name="cover"\r\n\r\n(.*)\r\n/.exec(request.postData() ?? '')?.[1])
+      books = [...books, { ...gift, published: false }]
+    }
+    return route.fulfill({ json: { ok: true, data: { books, id: gift.id } } })
+  })
+  const image = { name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('png') }
+  await page.goto('/admin/library')
+
+  await page.getByRole('button', { name: /^Oud from tree/ }).click()
+  await page.getByLabel('Choose a cover').setInputFiles(image)
+  await expect(page.getByText('Uploading 0%')).toBeVisible()
+  await page.getByLabel('English title').fill('Oud, from tree to burner')
+  release()
+  await expect(page.getByRole('img', { name: 'Book cover preview' })).toBeVisible()
+  await expect(page.getByLabel('English title')).toHaveValue('Oud, from tree to burner')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => sent[0]).toEqual({ title_en: 'Oud, from tree to burner', cover: 'book-0.webp' })
+
+  // A phone shows the list or the form, and the new book's words stay while staff look at the list.
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: 'Add a book' }).click()
+  await page.getByLabel('English title').fill('Perfume as a gift')
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: 'Add a book' }).click()
+  await expect(page.getByLabel('English title')).toHaveValue('Perfume as a gift')
+
+  await page.getByRole('radio', { name: 'Arabic' }).check()
+  await page.getByLabel('Arabic title').fill('العطر هدية')
+  await page.getByLabel('English description').fill('Gift ideas for Eid.')
+  await page.getByLabel('Arabic description').fill('أفكار لهدايا العيد.')
+  await page.getByLabel('Choose a PDF').setInputFiles({ name: 'gift.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+  await page.getByLabel('Choose a cover').setInputFiles(image)
+  await page.getByRole('button', { name: 'Upload book' }).click()
+  await expect(page.getByText('Uploading 0%')).toBeVisible()
+  expect(sent).toHaveLength(1)
+  release()
+  await expect(page.getByRole('heading', { level: 2, name: 'Perfume as a gift' })).toBeFocused()
+  expect(sent[1]).toBe('book-1.webp')
 })

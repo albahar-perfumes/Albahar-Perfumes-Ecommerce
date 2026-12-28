@@ -5,7 +5,7 @@ import {
   attribute, brand, breadcrumbs, categoryPath, copy, departments, fillShell, link, notFound, paragraphs, productList, readCategories, scriptJson, text, translate, type Lang,
 } from '../lib/shopHtml.js'
 import { policyDescription, policyParts, policyTitles, publicPolicies, type PolicyPage } from '../lib/policies.js'
-import { bookFile, bookPath } from '../lib/library.js'
+import { bookData, bookFile, bookPath } from '../lib/library.js'
 import { homepageWithPoster } from './homepage.js'
 import { publishedBook, publishedBooks } from './library.js'
 import { policyPage } from './policies.js'
@@ -106,18 +106,18 @@ function bookPage(shell: string, page: Page, slug: string) {
   if (!book) return null
   const path = bookPath(book.slug), title = book[`title_${lang}`], description = book[`description_${lang}`]
   const image = book.cover && `${site}/imgs/${book.cover}`, file = bookFile(book.slug, lang)
-  const data = {
-    '@context': 'https://schema.org', '@type': 'Book', name: title, description, ...image && { image }, url: site + path,
-    inLanguage: book.language, bookFormat: 'https://schema.org/EBook', isAccessibleForFree: true,
-    publisher: { '@type': 'Organization', name: 'Al Bahar Perfumes' },
-    encoding: { '@type': 'MediaObject', encodingFormat: 'application/pdf', contentUrl: site + file },
-  }
+  const megabytes = Math.round(book.size / 1024 / 1024 * 10) / 10
+  const size = book.size < 1024 * 1024 ? translate(lang, '{size} KB', { size: Math.max(1, Math.round(book.size / 1024)) }) : translate(lang, '{size} MB', { size: megabytes })
+  const more = publishedBooks().filter(other => other.slug !== book.slug).slice(0, 4)
   return fillShell(shell, {
     ...page, path, image, title: `${title} — ${brand}`, description: description.replace(/\s+/g, ' ').slice(0, 160),
-    head: `<script data-served="${attribute(path)}" lang="${lang}" type="application/ld+json">${scriptJson(data)}</script>`,
+    // The app adds its own copy, so it removes this one as it does the other served tags.
+    head: `<script data-served lang="${lang}" type="application/ld+json">${scriptJson(bookData(book, lang, site))}</script>`,
     root: copy(`<p>${link('/library', translate(lang, 'All books'))}</p><article><h1>${text(title)}</h1>
-      <p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p>${paragraphs(description)}
-      <p>${link(file, translate(lang, 'Read the book'))}</p><p>${link(`${file}&download`, translate(lang, 'Download'))}</p></article>`),
+      <p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p>${paragraphs(description)}<p>PDF${lang === 'ar' ? '،' : ','} ${size}</p>
+      <p><a href="${attribute(file)}" target="_blank" rel="noopener">${translate(lang, 'Read the book')}</a></p>
+      <p>${link(`${file}&download`, translate(lang, 'Download'))}</p></article>
+      ${more.length ? `<h2>${translate(lang, 'More books')}</h2><ul>${more.map(other => `<li>${link(bookPath(other.slug), other[`title_${lang}`])}</li>`).join('')}</ul>` : ''}`),
   })
 }
 

@@ -28,7 +28,7 @@ before(async () => {
   staff = await app.loginAs('staff', ['manage_documents_and_library'])
   cover = await addCover()
 })
-beforeEach(() => app.db.exec('DELETE FROM library_books'))
+beforeEach(() => app.db.exec('DELETE FROM library_books; DELETE FROM library_slugs'))
 after(() => {
   app.server.close()
   delete process.env.DOCUMENTS_DIR
@@ -63,6 +63,7 @@ async function create(text: string, fields: Partial<typeof words> = {}, publishe
   await read(admin(`/library/${id}`, 'PATCH', { published }))
   return id
 }
+const served = (html: string) => JSON.parse(html.match(/<script data-served lang="\w+" type="application\/ld\+json">(.*?)<\/script>/)![1])
 async function open(path: string) {
   const response = await app.fetch(path)
   return { status: response.status, html: await response.text() }
@@ -136,8 +137,8 @@ it('serves the library and the book page in both languages with search tags and 
   assert.match(html, /name="description" content="How to choose &lt;oud&gt;"/)
   assert.match(html, /rel="canonical" href="https:\/\/shop\.test\/library\/oud-you"/)
   assert.match(html, /<h1>Oud &amp; you<\/h1>\s*<p>In Arabic<\/p><p dir="auto">How to choose &lt;oud&gt;<\/p>/)
-  assert.match(html, /href="\/documents\/library\/oud-you\?lang=en">Read the book</)
-  const data = JSON.parse(html.match(/<script data-served="\/library\/oud-you"[^>]*>(.*?)<\/script>/)![1])
+  assert.match(html, /<p>PDF, 1 KB<\/p>\s*<p><a href="\/documents\/library\/oud-you\?lang=en" target="_blank" rel="noopener">Read the book</)
+  const data = served(html)
   assert.deepEqual([data['@type'], data.name, data.inLanguage, data.image], ['Book', words.title_en, 'ar', `${site}/imgs/${cover}`])
   assert.equal(data.encoding.contentUrl, `${site}/documents/library/oud-you?lang=en`)
 
@@ -156,8 +157,7 @@ it('publishes a book without a cover, and staff can add and remove one later', a
   const { status, html } = await open('/library/oud-you?lang=en')
   assert.equal(status, 200)
   assert.doesNotMatch(html, /og:image/)
-  const data = JSON.parse(html.match(/<script data-served="\/library\/oud-you"[^>]*>(.*?)<\/script>/)![1])
-  assert.equal('image' in data, false)
+  assert.equal('image' in served(html), false)
   assert.equal(await (await app.fetch('/documents/library/oud-you?lang=en')).text(), pdf('plain').toString())
   assert.equal((await app.fetch('/documents/library/oud-you?lang=en&download')).status, 200)
 
@@ -178,8 +178,15 @@ it('keeps the link when staff rename a book or replace its PDF, and gives a seco
   assert.equal(readdirSync(pdfs).length, before.length)
   assert.deepEqual(audit(id), ['create', 'publish', 'edit', 'replace_file'].map(action => `library_${action}`))
 
-  await create('other')
+  const other = await create('other')
   assert.deepEqual((await read(admin('/library'))).books.map(book => book.slug), ['oud-you', 'oud-you-2'])
+  assert.match((await open('/library/oud-you?lang=en')).html, /<h2>More books<\/h2><ul><li><a href="\/library\/oud-you-2">Oud &amp; you<\/a><\/li><\/ul>/)
+
+  // The link of a deleted book keeps showing "Page Not Found" after staff add a book with the same title.
+  await read(admin(`/library/${other}`, 'DELETE'))
+  await create('third')
+  assert.deepEqual((await read(admin('/library'))).books.map(book => book.slug), ['oud-you', 'oud-you-3'])
+  assert.equal((await app.fetch('/documents/library/oud-you-2')).status, 404)
 })
 
 it('lists books in the order staff set and refuses an order based on an old list', async () => {
@@ -191,6 +198,13 @@ it('lists books in the order staff set and refuses an order based on an old list
   assert.equal((await admin('/library/order', 'PUT', { from: to, to: [a, b] })).status, 409)
   assert.deepEqual((await read(admin('/library'))).books.map(book => book.id), to)
   assert.deepEqual(audit(0), ['library_reorder'])
+
+  // The library has no size limit, so neither does its order.
+  const add = app.db.prepare(`INSERT INTO library_books (slug, title_ar, title_en, description_ar, description_en, language, file_key, size, position, created_by)
+    VALUES (?, 't', 't', 'd', 'd', 'ar', ?, 1, ?, ?)`)
+  for (let i = 0; i < 1000; i++) add.run(`many-${i}`, `many-${i}`, 10 + i, staff.userId)
+  const all = (await read(admin('/library'))).books.map(book => book.id)
+  await read(admin('/library/order', 'PUT', { from: all, to: [all[1], all[0], ...all.slice(2)] }))
 })
 
 it('never clears a file that a book or a product document still uses', async () => {

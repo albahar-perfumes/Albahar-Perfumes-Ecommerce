@@ -5,7 +5,7 @@ import { auditLibrary } from '../lib/audit.js'
 import { coverExists, receiveCover } from '../lib/bookCovers.js'
 import { bookDescriptionLimit, type AdminBook, type LibraryBook } from '../lib/library.js'
 import { receivePdf, removePdf, sendPdf } from '../lib/pdfStorage.js'
-import { asFile, documentTitle, durably, idList, manageDocuments, refused, storedKeys } from './documents.js'
+import { asFile, documentTitle, durably, manageDocuments, refused, storedKeys } from './documents.js'
 
 type BookRow = LibraryBook & { id: number; file_key: string; published: number; updated_at: string }
 
@@ -17,7 +17,9 @@ const fields = z.object({
 // A form sends no cover as an empty field.
 const created = fields.extend({ cover: z.string().optional().transform(name => name || null) }).strict()
 const change = fields.extend({ cover: z.string().nullable(), published: z.boolean() }).partial().strict()
-const order = z.object({ from: idList, to: idList }).strict()
+// The whole library, which has no size limit of its own.
+const books = z.array(z.number().int().positive()).refine(list => new Set(list).size === list.length)
+const order = z.object({ from: books, to: books }).strict()
 const publicColumns = 'slug, title_ar, title_en, description_ar, description_en, language, cover, size'
 
 export function publishedBooks() {
@@ -41,13 +43,14 @@ function bookIds() {
 function covers() {
   return getDb().prepare('SELECT cover FROM library_books WHERE cover IS NOT NULL').pluck().all() as string[]
 }
-/** The address of a new book. It stays the same when staff rename the book, so shared links keep working. */
+/** Reserves the address of a new book. It stays the same when staff rename the book, so shared links keep working,
+ * and no later book gets it, so the link of a deleted book keeps showing "Page Not Found". */
 function freeSlug(title: string) {
   const base = title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
     .slice(0, 80).replace(/^-+|-+$/g, '') || 'book'
-  const taken = getDb().prepare('SELECT 1 FROM library_books WHERE slug = ?')
+  const reserve = getDb().prepare('INSERT OR IGNORE INTO library_slugs (slug) VALUES (?)')
   let slug = base
-  for (let n = 2; taken.get(slug); n++) slug = `${base}-${n}`
+  for (let n = 2; !reserve.run(slug).changes; n++) slug = `${base}-${n}`
   return slug
 }
 function reply(res: Response) {
