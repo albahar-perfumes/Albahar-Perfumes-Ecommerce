@@ -3,8 +3,8 @@ import { originalSections } from '../../../../server/lib/homepage'
 import { fetchApi, request } from './core'
 import type { ApiResponse, Product } from '../types'
 
-export type { HeroCrop, HomeHero, HomepageEditor, PageEditor, PageSearch, PageSummary, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
-export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, pageImage } from '../../../../server/lib/homepage'
+export type { HeroCrop, HomeHero, HomepageEditor, PageEditor, PageSearch, PageSummary, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, HomeLibrary, HomeBook, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
+export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, sectionBooks, pageImage } from '../../../../server/lib/homepage'
 
 // A Sale row names the size its price belongs to.
 export type HomeProduct = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }

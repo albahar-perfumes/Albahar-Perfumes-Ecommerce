@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react'
 import { Link, useLocation } from 'react-router-dom'
 import type { Illustrated } from '../../../server/lib/homepage'
 import type { HomeReview, HomeViewSection } from '../lib/api/homepage'
+import { bookPath } from '../lib/api/library'
 import { shopImages } from '../lib/shopImages'
 import { productUrl, rememberShopLink, restoreShopFocus } from '../lib/shopNavigation'
 import { HeroAction, HomeHeroView } from './HomeHeroView'
@@ -10,6 +11,7 @@ import { FAQ } from './FAQ'
 import { HomeArrow } from './HomeOffer'
 import { ProductCard } from './ProductCard'
 import { Stars } from './ReviewForm'
+import { BookCover, BookLanguage } from './shop/BookCover'
 import { ShopPhoto } from './shop/ShopPhoto'
 
 function Illustration({ content, locale }: { content: Illustrated; locale: 'ar' | 'en' }) {
@@ -80,6 +82,26 @@ function Reviews({ content, locale, preview }: { content: Content<'reviews'>; lo
   </section>
 }
 
+function Library({ content, locale, preview }: { content: Content<'library'>; locale: 'ar' | 'en'; preview?: boolean }) {
+  const { i18n } = useLingui()
+  const id = useId()
+  const { books, title, place } = content
+  const focusPrefix = `home-library-${place}:`
+  return <section className="home-collection home-row" data-few={books.length < 3 ? books.length : undefined} aria-labelledby={id} inert={preview}>
+    <div className="home-heading">
+      <h2 id={id}>{title[locale]}</h2>
+      <ReturnLink control={`${focusPrefix}all`} className="home-line" to="/library">{i18n.t('All books')} <HomeArrow /></ReturnLink>
+    </div>
+    <ul className="library-books library-more home-books">{books.map(book => <li key={book.id}>
+      <ReturnLink control={focusPrefix + book.id} to={bookPath(book.slug)}>
+        <BookCover cover={book.cover} title={book[`title_${locale}`]} lang={locale} />
+        <h3>{book[`title_${locale}`]}</h3>
+      </ReturnLink>
+      <BookLanguage book={book} />
+    </li>)}</ul>
+  </section>
+}
+
 type Props = Omit<ComponentProps<typeof HomeHeroView>, 'hero'> & { section: HomeViewSection }
 
 export function HomeSectionView({ section, ...props }: Props) {
@@ -89,6 +111,7 @@ export function HomeSectionView({ section, ...props }: Props) {
   if (section.type === 'faq') return <FAQ content={section.content} locale={locale} />
   if (section.type === 'product-row') return <ProductRow content={section.content} locale={locale} preview={props.preview} />
   if (section.type === 'reviews') return <Reviews content={section.content} locale={locale} preview={props.preview} />
+  if (section.type === 'library') return <Library content={section.content} locale={locale} preview={props.preview} />
   const { content } = section
   return <section className={`home-feature home-${section.type}`} aria-label={content.title[locale]}>
     <Illustration content={content} locale={locale} />

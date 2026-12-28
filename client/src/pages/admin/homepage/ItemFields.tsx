@@ -1,16 +1,16 @@
-import { useContext } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { formatKWD } from '../../../lib/pricing'
 import { shopImages } from '../../../lib/shopImages'
 import { can } from '../../../lib/types'
-import { rowLimit, type HomeReviews, type HomeRow, type HomepageItems } from '../../../lib/api/homepage'
+import { rowLimit, sectionBooks, type HomeBook, type HomeLibrary, type HomeReviews, type HomeRow, type HomepageItems } from '../../../lib/api/homepage'
 import { Icon } from '../menu/MenuParts'
 import { Choice } from './CampaignMedia'
 import { InvalidField, keepFocus, useCatalogue } from './sections'
 
-function Notice({ children }: { children: React.ReactNode }) {
+function Notice({ children }: { children: ReactNode }) {
   return <div className="he-warning" role="status"><Icon name="issue" /><div>{children}</div></div>
 }
 
@@ -23,6 +23,66 @@ function focusLater(...ids: string[]) {
   requestAnimationFrame(() => ids.map(id => document.getElementById(id)).find(node => node?.matches(':enabled'))?.focus())
 }
 
+type Entry = { name: string; missing: boolean; thumb: ReactNode; detail: ReactNode }
+
+/** Handpicked products or books in the order staff choose. `field` names the select that adds one. */
+function ChosenItems({ ids, change, choices, field, label, prompt, remove: removeLabel, entry }: {
+  ids: number[]; change: (ids: number[]) => void; choices?: { id: number; name: string }[] | null; field: string; label: string
+  prompt: (full: boolean) => string; remove: (name: string) => string; entry: (id: number, position: string) => Entry
+}) {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const invalid = useContext(InvalidField)
+  const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
+  const full = ids.length >= rowLimit
+  function move(from: number, by: number) {
+    const next = [...ids]
+    next.splice(from + by, 0, ...next.splice(from, 1))
+    change(next)
+    // At either end the pressed button is disabled, so focus its neighbour.
+    const buttons = [`row-up-${ids[from]}`, `row-down-${ids[from]}`]
+    focusLater(...by < 0 ? buttons : buttons.reverse())
+  }
+  function remove(index: number) {
+    const next = ids.filter((_, i) => i !== index)
+    change(next)
+    focusLater(next.length ? `row-remove-${next[Math.min(index, next.length - 1)]}` : field)
+  }
+  return <>
+    <ol className="he-items">{ids.map((id, index) => {
+      const { name, missing, thumb, detail } = entry(id, digits(index + 1))
+      return <li key={id}>
+        <span className="he-thumb">{thumb}</span>
+        <span><strong data-deleted={missing || undefined}>{name}</strong><small>{detail}</small></span>
+        <span className="he-item-tools">
+          <button type="button" id={`row-up-${id}`} disabled={!index} aria-label={i18n.t('Move up: {name}', { name })} onClick={() => move(index, -1)}><Icon name="up" /></button>
+          <button type="button" id={`row-down-${id}`} disabled={index === ids.length - 1} aria-label={i18n.t('Move down: {name}', { name })} onClick={() => move(index, 1)}><Icon name="down" /></button>
+          <button type="button" id={`row-remove-${id}`} aria-label={removeLabel(name)} onClick={() => remove(index)}><Icon name="remove" /></button>
+        </span>
+      </li>
+    })}</ol>
+    <label className="he-copy">{label} <small><bdi dir="ltr">{digits(ids.length)} / {digits(rowLimit)}</bdi></small>
+      <select name={field} id={field} value="" disabled={!choices || full} aria-invalid={invalid === field || undefined}
+        onChange={e => {
+          change([...ids, Number(e.target.value)])
+          if (ids.length + 1 >= rowLimit) focusLater(`row-remove-${e.target.value}`)
+        }}>
+        <option value="" disabled>{prompt(full)}</option>
+        {choices?.filter(({ id }) => !ids.includes(id)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  </>
+}
+
+function Limit({ count, select }: { count: 4 | 8; select: (count: 4 | 8) => void }) {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
+  return <div className="he-setting"><span>{i18n.t('Show up to')}</span>
+    <Choice label={i18n.t('Show up to')} options={[['4', digits(4)], ['8', digits(8)]]} value={count === 8 ? '8' : '4'} select={next => select(next === '8' ? 8 : 4)} />
+  </div>
+}
+
 export function RowFields({ value, change, items, retry }: {
   value: HomeRow; change: (value: HomeRow) => void; items?: HomepageItems['rows'][number]; retry?: () => void
 }) {
@@ -33,26 +93,12 @@ export function RowFields({ value, change, items, retry }: {
   const { source, ids, category, count } = value
   const [categories, products] = data ?? [[], []]
   const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
-  const full = ids.length >= rowLimit
   const catalogueFailed = source !== 'sale' && (!!error || refreshFailed)
   const countFailed = source !== 'chosen' && !!retry
   const failures = [
     ...catalogueFailed ? [i18n.t('Failed to load products')] : [],
     ...countFailed ? [source === 'sale' ? i18n.t('Could not load the number of products on Sale.') : i18n.t('Could not load the number of products in this category.')] : [],
   ]
-  function move(from: number, by: number) {
-    const next = [...ids]
-    next.splice(from + by, 0, ...next.splice(from, 1))
-    change({ ...value, ids: next })
-    // At either end the pressed button is disabled, so focus its neighbour.
-    const buttons = [`row-up-${ids[from]}`, `row-down-${ids[from]}`]
-    focusLater(...by < 0 ? buttons : buttons.reverse())
-  }
-  function remove(index: number) {
-    const next = ids.filter((_, i) => i !== index)
-    change({ ...value, ids: next })
-    focusLater(next.length ? `row-remove-${next[Math.min(index, next.length - 1)]}` : 'add-product')
-  }
   return <section className="he-group">
     <h3>{i18n.t('Products to show')}</h3>
     <Choice label={i18n.t('Products to show')} options={[['chosen', i18n.t('Handpicked')], ['category', i18n.t('Category')], ['sale', i18n.t('On Sale')]]}
@@ -60,31 +106,19 @@ export function RowFields({ value, change, items, retry }: {
     {failures.length > 0 && <LoadError message={failures.join('. ')} retry={() => { if (catalogueFailed) reload(); if (countFailed) retry() }} />}
     {source === 'chosen' && <>
       {data && ids.length > 0 && !ids.some(id => products.some(p => p.id === id)) && <Notice>{i18n.t('All products in this row were deleted. Add at least one product to show the row.')}</Notice>}
-      <ol className="he-items">{ids.map((id, index) => {
-        const product = products.find(p => p.id === id)
-        const name = product?.[`name_${locale}`] ?? (data ? i18n.t('Deleted product at position {position}', { position: digits(index + 1) }) : error ? `${i18n.t('Product')} ${id}` : i18n.t('Loading...'))
-        const image = product && shopImages(product.images)[0]
-        return <li key={id}>
-          <span className="he-thumb">{image ? <img src={image} alt="" loading="lazy" /> : <Icon name={data && !product ? 'issue' : 'header'} />}</span>
-          <span><strong data-deleted={!product || undefined}>{name}</strong><small>{product ? product.in_stock ? <bdi dir="ltr">{formatKWD(product.price)}</bdi> : <b>{i18n.t('Sold Out')}</b>
-            : data && <b>{i18n.t('Hidden from shoppers')}</b>}</small></span>
-          <span className="he-item-tools">
-            <button type="button" id={`row-up-${id}`} disabled={!index} aria-label={i18n.t('Move up: {name}', { name })} onClick={() => move(index, -1)}><Icon name="up" /></button>
-            <button type="button" id={`row-down-${id}`} disabled={index === ids.length - 1} aria-label={i18n.t('Move down: {name}', { name })} onClick={() => move(index, 1)}><Icon name="down" /></button>
-            <button type="button" id={`row-remove-${id}`} aria-label={i18n.t('Remove from row: {name}', { name })} onClick={() => remove(index)}><Icon name="remove" /></button>
-          </span>
-        </li>
-      })}</ol>
-      <label className="he-copy">{i18n.t('Add a product')} <small><bdi dir="ltr">{digits(ids.length)} / {digits(rowLimit)}</bdi></small>
-        <select name="add-product" id="add-product" value="" disabled={!data || full} aria-invalid={invalid === 'add-product' || undefined}
-          onChange={e => {
-            change({ ...value, ids: [...ids, Number(e.target.value)] })
-            if (ids.length + 1 >= rowLimit) focusLater(`row-remove-${e.target.value}`)
-          }}>
-          <option value="" disabled>{full ? i18n.t('Remove a product to add another') : i18n.t('Choose a product')}</option>
-          {products.filter(p => !ids.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p[`name_${locale}`]}</option>)}
-        </select>
-      </label>
+      <ChosenItems ids={ids} change={ids => change({ ...value, ids })} field="add-product" choices={data && products.map(p => ({ id: p.id, name: p[`name_${locale}`] }))}
+        remove={name => i18n.t('Remove from row: {name}', { name })}
+        label={i18n.t('Add a product')} prompt={full => full ? i18n.t('Remove a product to add another') : i18n.t('Choose a product')}
+        entry={(id, position) => {
+          const product = products.find(p => p.id === id)
+          const image = product && shopImages(product.images)[0]
+          return {
+            name: product?.[`name_${locale}`] ?? (data ? i18n.t('Deleted product at position {position}', { position }) : error ? `${i18n.t('Product')} ${id}` : i18n.t('Loading...')),
+            missing: !product,
+            thumb: image ? <img src={image} alt="" loading="lazy" /> : <Icon name={data && !product ? 'issue' : 'header'} />,
+            detail: product ? product.in_stock ? <bdi dir="ltr">{formatKWD(product.price)}</bdi> : <b>{i18n.t('Sold Out')}</b> : data && <b>{i18n.t('Hidden from shoppers')}</b>,
+          }
+        }} />
     </>}
     {source === 'category' && <label className="he-copy">{i18n.t('Category')}
       <select name="category" value={categories.some(c => c.id === category) ? category! : ''} disabled={!data}
@@ -98,9 +132,7 @@ export function RowFields({ value, change, items, retry }: {
       : items?.total === 0 && <Notice>{i18n.t('This category is empty. The row stays hidden until you add a product.')}</Notice>)}
     {source === 'sale' && items && (items.total ? <p>{i18n.t('{count, plural, one {{number} product is} other {{number} products are}} on Sale. The row updates automatically when a Sale starts or ends.', { count: items.total, number: digits(items.total) })}</p>
       : <Notice>{i18n.t('No products are on Sale. The row stays hidden until a Sale starts.')}</Notice>)}
-    {source !== 'chosen' && <div className="he-setting"><span>{i18n.t('Show up to')}</span>
-      <Choice label={i18n.t('Show up to')} options={[['4', digits(4)], ['8', digits(8)]]} value={count === 8 ? '8' : '4'} select={next => change({ ...value, count: next === '8' ? 8 : 4 })} />
-    </div>}
+    {source !== 'chosen' && <Limit count={count} select={count => change({ ...value, count })} />}
     {source !== 'chosen' && <p>{i18n.t('The newest products appear first.')}</p>}
   </section>
 }
@@ -123,5 +155,42 @@ export function ReviewFields({ value, change, approved, retry }: {
       : approved !== undefined && <div className="he-line">
         <p>{i18n.t('{count, plural, one {{number} approved review with text} other {{number} approved reviews with text}}. Reviews appear newest first.', { count: approved, number: digits(approved) })}</p>{link}
       </div>}
+  </section>
+}
+
+/** `books` holds the published books only, so a chosen book that staff unpublished looks the same as a deleted one. */
+export function BookFields({ value, change, books, retry }: {
+  value: HomeLibrary; change: (value: HomeLibrary) => void; books?: HomeBook[]; retry?: () => void
+}) {
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const { user } = useAuth()
+  const { source, ids, count } = value
+  const link = can(user, 'manage_documents_and_library') &&
+    <a className="he-text" href="/admin/library" target="_blank" rel="noopener">{i18n.t('Library books')}</a>
+  return <section className="he-group">
+    <h3>{i18n.t('Books to show')}</h3>
+    <Choice label={i18n.t('Books to show')} options={[['chosen', i18n.t('Handpicked')], ['latest', i18n.t('Newest')]]}
+      value={source} select={source => change({ ...value, source })} />
+    {retry && <LoadError message={i18n.t('Could not load the library.')} retry={retry} />}
+    {books && (!books.length ? <Notice>{i18n.t('No books are published. This section stays hidden until it includes a published book.')} {link}</Notice>
+      : source === 'chosen' && ids.length > 0 && !sectionBooks(value, books).length &&
+        <Notice>{i18n.t('None of the chosen books is published. Add a published book to show this section.')} {link}</Notice>)}
+    {source === 'chosen' ? <ChosenItems ids={ids} change={ids => change({ ...value, ids })} field="add-book" choices={books?.map(b => ({ id: b.id, name: b[`title_${locale}`] }))}
+      remove={name => i18n.t('Remove from section: {name}', { name })}
+      label={i18n.t('Add a book')} prompt={full => full ? i18n.t('Remove a book to add another') : i18n.t('Choose a book')}
+      entry={(id, position) => {
+        const book = books?.find(b => b.id === id)
+        return {
+          name: book?.[`title_${locale}`] ?? (books ? i18n.t('Unpublished or deleted book at position {position}', { position })
+            : retry ? i18n.t('Book at position {position}', { position }) : i18n.t('Loading...')),
+          missing: !book,
+          thumb: book?.cover ? <img src={`/imgs/${book.cover}?w=160`} alt="" loading="lazy" /> : <Icon name={books && !book ? 'issue' : 'header'} />,
+          detail: book ? book.language === 'ar' ? i18n.t('In Arabic') : i18n.t('In English') : books && <b>{i18n.t('Hidden from shoppers')}</b>,
+        }
+      }} /> : <>
+      <Limit count={count} select={count => change({ ...value, count })} />
+      <p>{i18n.t('The books most recently added to the library appear first.')}</p>
+    </>}
   </section>
 }

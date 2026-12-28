@@ -61,6 +61,7 @@ export function newSection(type: HomeSection['type']): HomeSection {
     case 'text-image': return { type, hidden: false, content: { ...base, text: title } }
     case 'product-row': return { type, hidden: false, content: { title, source: 'chosen', ids: [], category: null, count: 4 } }
     case 'reviews': return { type, hidden: false, content: { title, count: 3 } }
+    case 'library': return { type, hidden: false, content: { title, source: 'chosen', ids: [], count: 4 } }
   }
 }
 
@@ -80,6 +81,7 @@ export function missingField(section: HomeSection): { name: string; slot?: Slot 
   const title = missing('title', section.content.title)
   if (title) return title
   if (section.type === 'reviews') return
+  if (section.type === 'library') return section.content.source === 'chosen' && !section.content.ids.length ? { name: 'add-book' } : undefined
   if (section.type === 'product-row') {
     const { source, ids, category } = section.content
     if (source === 'chosen' && !ids.length) return { name: 'add-product' }

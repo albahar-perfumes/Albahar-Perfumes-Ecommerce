@@ -9,14 +9,14 @@ import { HttpError } from '../../lib/api/core'
 import { getCategories, getProducts } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
 import {
-  createPagePreview, fillSections, getHomepageItems, getPageEditor, originalSections, pageTooLarge, sectionLimit, updatePage, uploadHomepageMedia,
+  createPagePreview, fillSections, getHomepageItems, getPageEditor, originalSections, pageTooLarge, sectionBooks, sectionLimit, updatePage, uploadHomepageMedia,
   type HomeHero, type HomeRow, type PageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
 import { Catalogue, hasImages, InvalidField, measurePublishBar, missingField, newSection } from './homepage/sections'
 import { Icon } from './menu/MenuParts'
 import { CampaignCopy, Pair } from './homepage/CampaignCopy'
-import { ReviewFields, RowFields } from './homepage/ItemFields'
+import { BookFields, ReviewFields, RowFields } from './homepage/ItemFields'
 import { EditorBar } from './homepage/EditorBar'
 import { HeroPreview, StaffPreview } from './homepage/HeroPreview'
 import './homepage/editor.css'
@@ -90,7 +90,7 @@ function PreviewItems({ sections, ...props }: Omit<ComponentProps<typeof HeroPre
   const { data, loading, error, reload } = useAdminFetch(signal => loadItems(sections, signal))
   if (error) return <p role="alert">{i18n.t('Failed to load data')} <button type="button" className="he-text" onClick={reload}>{i18n.t('Retry')}</button></p>
   if (loading || !data) return <div className="he-loading" role="status" aria-label={i18n.t('Loading...')} />
-  return <HeroPreview {...props} sections={fillSections(sections, row => data.rows.get(rowKey(row)), data.reviews)} />
+  return <HeroPreview {...props} sections={fillSections(sections, row => data.rows.get(rowKey(row)), data.reviews, data.books)} />
 }
 
 const original: HomeSection[] = originalSections(), none: HomeSection[] = []
@@ -285,10 +285,12 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   const [title, explanation, verb] = confirmations[leaving ? 'leave' : confirmation?.action ?? 'publish']
   const label = messages(campaign)
   const types = { hero: i18n.t('Hero'), banner: i18n.t('Banner'), 'text-image': i18n.t('Text and image'), faq: i18n.t('FAQ'),
-    'product-row': i18n.t('Product row'), reviews: i18n.t('Reviews') }
+    'product-row': i18n.t('Product row'), reviews: i18n.t('Reviews'), library: i18n.t('Library highlights') }
   const rowProducts = (row: HomeRow) => row.source !== 'chosen' ? rowItems(row)?.products
     : catalogue.data && row.ids.flatMap(id => catalogue.data![1].filter(p => p.id === id))
-  const empty = (s: HomeSection) => s.type === 'product-row' ? rowProducts(s.content)?.length === 0 : s.type === 'reviews' && answer?.reviewCount === 0
+  const books = answer?.books
+  const empty = (s: HomeSection) => s.type === 'product-row' ? rowProducts(s.content)?.length === 0
+    : s.type === 'library' ? books && !sectionBooks(s.content, books).length : s.type === 'reviews' && answer?.reviewCount === 0
   const warn = otherAuthor && i18n.t('{name} has an unpublished draft. Saving will replace it.', { name: otherAuthor[`name_${locale}`] })
   const number = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-KW-u-nu-arab' : 'en')
   function remove() {
@@ -337,9 +339,10 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
           </div>
           {!sections.length && <p className="he-empty">{label.visible}</p>}
           {sections.map((s, i) => {
+            const cover = s.type === 'library' && books && sectionBooks(s.content, books)[0]?.cover
             const image = s.type === 'hero' ? (s.content.mobile ?? s.content.desk).poster?.url ?? '/g1/portrait.webp'
               : hasImages(s) ? (s.content.mobile ?? s.content.desk)?.url
-                : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : null
+                : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : cover ? `/imgs/${cover}?w=160` : null
             const hint = s.hidden ? i18n.t('Hidden') : empty(s) && i18n.t('Hidden while empty')
             const name = s.type === 'hero' ? s.content[locale].title : s.content.title[locale]
             return <button className="he-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
@@ -365,10 +368,11 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
             <button aria-pressed={media} onClick={() => setMedia(true)}>{i18n.t('Images')}</button>
           </div>}
           <Catalogue.Provider value={catalogue}><InvalidField.Provider value={status === 'required' ? missingField(current)?.name : undefined}>
-          {current.type === 'product-row' || current.type === 'reviews' ? <>
+          {current.type === 'product-row' || current.type === 'reviews' || current.type === 'library' ? <>
             <Pair name="title" label={i18n.t('Title')} limit={100} value={current.content.title}
               change={title => { const next = structuredClone(current); next.content.title = title; update(next) }} />
             {current.type === 'reviews' ? <ReviewFields value={current.content} approved={answer?.reviewCount} retry={retryItems} change={content => update({ ...current, content })} />
+              : current.type === 'library' ? <BookFields value={current.content} books={books} retry={retryItems} change={content => update({ ...current, content })} />
               : <RowFields key={index} value={current.content} items={rowItems(current.content)} retry={retryItems} change={content => update({ ...current, content })} />}
           </> : !media || current.type === 'faq' ? <CampaignCopy section={current} change={update} />
             : current.type === 'hero' ? <CampaignMedia hero={current.content} change={content => update({ ...current, content })}
@@ -397,7 +401,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
     }}>
       {adding && !leaving ? <>
         <div className="he-line"><h2 id="he-question">{i18n.t('Add section')}</h2><button aria-label={i18n.t('Close')} onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>
-        {(['hero', 'banner', 'text-image', 'product-row', 'reviews', 'faq'] as const).map(type => <button className="he-type" key={type} onClick={() => {
+        {(['hero', 'banner', 'text-image', 'product-row', 'reviews', 'library', 'faq'] as const).map(type => <button className="he-type" key={type} onClick={() => {
           dialog.current?.close(); change([...sections, newSection(type)]); select(sections.length)
         }}>{types[type]}<Icon name="plus" /></button>)}
       </> : <>

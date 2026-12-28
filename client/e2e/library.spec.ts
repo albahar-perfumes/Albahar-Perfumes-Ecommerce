@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { originalSections, type HomeLibrary, type HomeSection } from '../../server/lib/homepage'
 import type { AdminBook } from '../src/lib/api/library'
 
 const oud: AdminBook = { id: 1, slug: 'oud', title_ar: 'العود من الشجرة إلى المجمر', title_en: 'Oud from tree to incense burner',
@@ -411,4 +412,160 @@ test('a new book keeps its PDF rejection while staff replace the PDF of another 
   await expect(page.getByText('This file is not a PDF')).toBeVisible()
   await page.getByLabel('Change PDF').setInputFiles(file('gift.pdf'))
   await expect(page.getByText('This file is not a PDF')).toHaveCount(0)
+})
+
+test('plain covers show every letter of the title in full', async ({ page, baseURL }) => {
+  const titles = [['Enjoy', 'أريج'], ['Perfume as a gift', 'أسرار العطر الشرقي'], ['A guide to choosing the right perfume oil for every happy day', 'دليل اختيار العطر المناسب لكل يوم من أيام الصيف مع أريج الربيع وأبي']]
+  await shop(page, baseURL, titles.map(([title_en, title_ar], i) => ({ ...gift, id: i + 1, slug: `plain-${i}`, title_en, title_ar })))
+  for (const lang of ['en', 'ar']) {
+    await page.goto(`/library?lang=${lang}`)
+    const covers = page.locator('.book-cover-plain')
+    await expect(covers).toHaveCount(titles.length)
+    await page.evaluate(() => document.fonts.ready)
+    for (const [i, cover] of (await covers.all()).entries()) {
+      const shown = await cover.screenshot()
+      // Without the clipping, a letter that was cut off adds pixels.
+      await cover.locator('span > span').evaluate(title => { title.style.overflow = 'visible' })
+      expect(shown.equals(await cover.screenshot()), titles[i][lang === 'en' ? 0 : 1]).toBe(true)
+    }
+  }
+})
+
+test.describe('library highlights', () => {
+  const title = { ar: 'من المكتبة', en: 'From the library' }
+  const picks = (content: Partial<HomeLibrary> = {}) =>
+    ({ type: 'library', hidden: false, content: { title, source: 'chosen', ids: [1, 99, 2], count: 4, ...content } }) satisfies HomeSection
+  // The server sends the published books, newest first.
+  const newest = [musk, gift, oud]
+
+  test('staff choose and order books by keyboard, and switching to the newest ones keeps their choice', async ({ page, baseURL }) => {
+    const [hero] = originalSections()
+    const sections = [hero, picks()]
+    let books: AdminBook[] | null = null
+    let saved: HomeSection[] = []
+    await shop(page, baseURL, [])
+    await page.addInitScript(() => {
+      localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
+      localStorage.setItem('token', JSON.stringify('fixture-staff'))
+    })
+    await page.route('**/api/admin/homepage**', route => {
+      const { pathname } = new URL(route.request().url())
+      if (pathname.endsWith('/items')) return route.fulfill(books
+        ? { json: { ok: true, data: { rows: [], reviews: [], reviewCount: 0, books } } } : { status: 503, json: { ok: false } })
+      if (pathname.endsWith('/draft')) saved = (route.request().postDataJSON() as { sections: HomeSection[] }).sections
+      return route.fulfill({ json: { ok: true, data: { revision: 1, draft: saved.length ? saved : null, published: sections } } })
+    })
+    await page.goto('/admin/homepage')
+    await page.getByRole('button', { name: title.en }).click()
+    await expect(page.getByLabel('Title · English')).toBeFocused()
+    const add = page.getByLabel('Add a book')
+    await expect(page.getByRole('alert')).toContainText('Could not load the library.')
+    await expect(page.getByText('Book at position 2')).toBeVisible()
+    await expect(add).toBeDisabled()
+    books = newest
+    await page.getByRole('button', { name: 'Retry' }).press('Enter')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Books to show' })).toBeFocused()
+
+    await expect(page.getByText('Hidden from shoppers')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Remove from section: Unpublished or deleted book at position 2' }).press('Enter')
+    await expect(page.getByRole('button', { name: `Remove from section: ${gift.title_en}` })).toBeFocused()
+    await page.getByRole('button', { name: `Move down: ${oud.title_en}` }).press('Enter')
+    await expect(page.getByRole('button', { name: `Move up: ${oud.title_en}` })).toBeFocused()
+    await expect(add.getByRole('option')).toHaveText(['Choose a book', musk.title_en])
+    await add.selectOption(musk.title_en)
+    const source = (name: string) => page.getByRole('group', { name: 'Books to show' }).getByRole('button', { name })
+    await source('Newest').click()
+    await expect(add).toHaveCount(0)
+    await page.getByRole('group', { name: 'Show up to' }).getByRole('button', { name: '8' }).click()
+    await source('Handpicked').click()
+    await page.getByRole('button', { name: 'Save draft' }).click()
+    await expect(page.getByText('Draft saved.')).toBeVisible()
+    expect(saved).toEqual([hero, picks({ ids: [2, 1, 3], count: 8 })])
+
+    // Staff unpublish a book while the editor is open. The preview asks for the books again.
+    books = [musk, oud]
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
+    const preview = page.frameLocator('iframe').getByRole('region', { name: title.en })
+    await expect(preview.getByRole('heading', { level: 3 })).toHaveText([oud.title_en, musk.title_en])
+    books = []
+    await page.getByRole('button', { name: 'Show published' }).click()
+    await expect(page.frameLocator('iframe').getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(preview).toHaveCount(0)
+
+    await page.reload()
+    await expect(page.getByRole('button', { name: title.en })).toContainText('Hidden while empty')
+    await page.getByRole('button', { name: title.en }).click()
+    await expect(page.getByText('No books are published.')).toBeVisible()
+    await page.getByRole('button', { name: 'Remove from section' }).first().press('Enter')
+    await page.getByRole('button', { name: 'Remove from section' }).first().press('Enter')
+    await page.getByRole('button', { name: 'Remove from section' }).press('Enter')
+    await page.getByRole('button', { name: 'Save draft' }).click()
+    await expect(page.getByText('Complete the marked field.')).toBeVisible()
+    await expect(add).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  for (const locale of ['ar', 'en'] as const) test(`staff add eight books to a campaign page on a phone in ${locale}, with every control clear of the save bar`, async ({ page, baseURL }) => {
+    const text = (en: string, ar: string) => locale === 'ar' ? ar : en
+    const books = Array.from({ length: 9 }, (_, i) => ({ ...oud, id: 9 - i, slug: `book-${9 - i}`, title_en: `Book ${9 - i}`, title_ar: `كتاب ${9 - i}` }))
+    const search = { title, description: title }
+    let saved: HomeSection[] = []
+    await page.setViewportSize({ width: 390, height: 700 })
+    await shop(page, baseURL, [])
+    await page.addInitScript(locale => {
+      localStorage.setItem('locale', locale)
+      localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
+      localStorage.setItem('token', JSON.stringify('fixture-staff'))
+    }, locale)
+    await page.route('**/api/admin/homepage/items', route => route.fulfill({ json: { ok: true, data: { rows: [], reviews: [], reviewCount: 0, books } } }))
+    await page.route('**/api/admin/pages/reading**', route => {
+      if (route.request().method() === 'POST') saved = (route.request().postDataJSON() as { sections: HomeSection[] }).sections
+      return route.fulfill({ json: { ok: true, data: { slug: 'reading', kind: 'campaign', live: false, revision: 1, search, image: null, updated: null, publishedBy: null, draft: saved, published: null, canRestore: false } } })
+    })
+    await page.goto('/admin/pages/reading')
+    await page.getByRole('button', { name: text('Add section', 'إضافة قسم') }).click()
+    await page.getByRole('dialog').getByRole('button', { name: text('Library highlights', 'مختارات من المكتبة') }).click()
+    await page.getByLabel(/^(Title|العنوان) · English$/).fill(title.en)
+    await page.getByLabel(/^(Title|العنوان) · العربية$/).fill(title.ar)
+    const add = page.getByLabel(text('Add a book', 'إضافة كتاب'))
+    for (const book of books.slice(0, 8)) await add.selectOption(book[`title_${locale}`])
+    await expect(add).toBeDisabled()
+    await expect(add).toContainText(text('Remove a book to add another', 'أزل كتابًا لتضيف آخر'))
+
+    // Bring each control into view as keyboard focus does, then look for anything on top of it.
+    const group = page.locator('.he-group').filter({ has: page.locator('.he-items') })
+    const covered = await group.locator('button:enabled').evaluateAll(list => list.filter(el => {
+      el.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      const { left, top, width, height } = el.getBoundingClientRect()
+      return [3, height / 2, height - 3].some(y => !el.contains(document.elementFromPoint(left + width / 2, top + y)))
+    }).map(el => el.getAttribute('aria-label') ?? el.textContent))
+    expect(covered).toEqual([])
+    await page.getByRole('button', { name: text('Save draft', 'حفظ المسودة') }).click()
+    await expect.poll(() => saved).toEqual([picks({ ids: [9, 8, 7, 6, 5, 4, 3, 2] })])
+  })
+
+  for (const [path, lang] of [['/', 'en'], ['/p/reading', 'ar']] as const) test(`shoppers open a highlighted book on ${path} and return to it`, async ({ page, baseURL }) => {
+    await shop(page, baseURL, [oud, gift, musk])
+    if (lang === 'ar') await page.addInitScript(() => localStorage.setItem('locale', 'ar'))
+    const sections = [{ ...picks(), content: { title, place: 0, books: newest } }]
+    await page.route('**/api/homepage', route => route.fulfill({ json: { ok: true, data: sections } }))
+    await page.route('**/api/pages/reading', route => route.fulfill({ json: { ok: true, data: { sections, search: { title, description: title } } } }))
+    await page.goto(path)
+    const highlights = page.getByRole('region', { name: title[lang] })
+    await expect(highlights.getByRole('heading', { level: 3 })).toHaveText(newest.map(book => book[`title_${lang}`]))
+    await expect(highlights.locator('.library-language')).toHaveText(lang === 'ar' ? ['بالإنجليزية', 'بالعربية', 'بالعربية'] : ['In English', 'In Arabic', 'In Arabic'])
+    await expect(highlights.getByRole('link', { name: lang === 'ar' ? 'كل الكتب' : 'All books' })).toHaveAttribute('href', '/library')
+    const covers = await highlights.locator('.book-cover').evaluateAll(list => list.map(cover => cover.getBoundingClientRect()).map(({ x, y }) => ({ x, y })))
+    // Three books share one row, from the right in Arabic.
+    expect(new Set(covers.map(({ y }) => y)).size).toBe(1)
+    expect(covers[0].x < covers[2].x).toBe(lang === 'en')
+
+    const link = highlights.getByRole('link', { name: gift[`title_${lang}`] })
+    await link.press('Enter')
+    await expect(page).toHaveURL(/\/library\/perfume-as-a-gift$/)
+    await expect(page.getByRole('heading', { level: 1, name: gift[`title_${lang}`] })).toBeVisible()
+    await page.goBack()
+    await expect(link).toBeFocused()
+    await expect(link).toBeInViewport()
+  })
 })
