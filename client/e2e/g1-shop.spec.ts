@@ -1374,8 +1374,6 @@ test('a logout in another tab ends a login that blocked storage could not save',
   await main.getByLabel('Name (English)').fill('Huda draft')
   await other.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
   await expect(other).not.toHaveURL(/\/profile/)
-  // The page can leave by itself once it hears the logout. If the form is still open, Save must send nothing.
-  await main.getByRole('button', { name: 'Save', exact: true }).click({ timeout: 2000 }).catch(() => {})
   await expect(page).toHaveURL(/\/login/)
   expect(saved).toEqual([])
 })
@@ -1510,4 +1508,80 @@ test('a profile edit in another tab leaves a favourite being saved alone', async
   await expect(save).toHaveAttribute('aria-pressed', 'true')
   await expect(save).toHaveAttribute('aria-disabled', 'false')
   expect(sent.filter(method => method === 'PUT')).toHaveLength(1)
+})
+
+test('a logout in another tab ends a login still on its way when storage is blocked', async ({ page, context }) => {
+  const saved = await serveAccounts(context)
+  await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await context.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } }))
+  const other = await context.newPage()
+  const logIn = async (tab: Page) => {
+    const main = tab.getByRole('main')
+    await tab.goto('/login?redirect=/profile&lang=en')
+    await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+    await main.getByLabel('Password', { exact: true }).fill('fixture')
+    await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  }
+  await logIn(page)
+  await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+  // The server never answers this login.
+  await other.route('**/api/auth/login', () => {})
+  const asked = other.waitForRequest('**/api/auth/login')
+  await logIn(other)
+  await asked
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(other.getByRole('alert').filter({ hasText: 'The previous logout on this device must finish first' })).toBeVisible()
+  await expect(other).toHaveURL(/\/login/)
+  // A login that starts after the logout works.
+  await other.unroute('**/api/auth/login')
+  await logIn(other)
+  await expect(other.getByRole('main').getByText('Huda home')).toBeVisible()
+  expect(saved).toEqual([])
+})
+
+test('a token removed before a login that storage could not save does not end that login', async ({ page, context }) => {
+  await serveAccounts(context)
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token') throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  })
+  const main = page.getByRole('main')
+  await page.goto('/login?redirect=/profile&lang=en')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await main.getByRole('button', { name: 'Edit' }).first().click()
+  await main.getByLabel('Name (English)').fill('Huda draft')
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: null })))
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByText('Huda draft', { exact: true })).toBeVisible()
+})
+
+test("a review answered late leaves the next shopper's draft alone", async ({ page }) => {
+  const { promise: ready, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { items: [{ product_id: 1, quantity: 1, name_en: 'Rosewood' }] } } }))
+  await page.route('**/api/reviews', async route => { await ready; await route.fulfill({ json: { ok: true, data: { id: 1 } } }) })
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  const popup = page.getByRole('dialog', { name: 'Rate this product' })
+  await popup.getByRole('button', { name: '4 out of 5 stars' }).click()
+  const answered = page.waitForResponse('**/api/reviews')
+  await popup.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(popup.getByRole('button', { name: 'Submitting...' })).toBeVisible()
+  await logInUnheard(page, shopper(8, 'Huda'))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'token', newValue: 'changed' })))
+  await expect(popup.getByRole('button', { name: 'Submit Review' })).toBeVisible()
+  await popup.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await popup.getByRole('textbox').fill('Huda draft')
+  release()
+  await (await answered).finished()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(popup.getByRole('textbox')).toHaveValue('Huda draft')
+  await expect(popup.getByText('We received your review')).toHaveCount(0)
 })

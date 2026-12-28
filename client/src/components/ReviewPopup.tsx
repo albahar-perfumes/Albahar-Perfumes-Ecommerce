@@ -34,14 +34,6 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const [loading, setLoading] = useState(true)
   const { locale } = useLocale()
   const { user, token, checkSession } = useAuth()
-  // A draft belongs to the shopper who wrote it. Another login discards it.
-  const [author, setAuthor] = useState(user?.id)
-  if (author !== user?.id) {
-    setAuthor(user?.id)
-    setRating(0)
-    setComment('')
-    setFailed(false)
-  }
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 

@@ -1,5 +1,5 @@
 import type { ApiResponse } from '../types'
-import { changeSession, hearLogouts, latestLogout, logoutUnfinished } from '../logoutState'
+import { changeSession, hearSessions, latestLogout, logoutUnfinished, replacedSince } from '../logoutState'
 
 export class HttpError extends Error {
   status: number
@@ -45,12 +45,12 @@ export function tokenMatches(token: string | null, userId: number) {
 }
 
 // A login this tab could not store because storage is full or blocked, and the latest logout before it. Other tabs
-// cannot see it, so it ends with any logout.
-let unsaved: { token: string; after: string | null } | null = null
+// cannot see it, so it ends with any logout or when another shopper logs in.
+let unsaved: { token: string; userId: number; after: string | null; at: number } | null = null
 
-export function keepUnsavedLogin(token: string | null) {
-  unsaved = token ? { token, after: latestLogout() } : null
-  hearLogouts(token ? () => keepUnsavedLogin(null) : null)
+export function keepUnsavedLogin(login: { token: string; userId: number } | null) {
+  unsaved = login && { ...login, after: latestLogout(), at: Date.now() }
+  hearSessions('unsaved', !!login)
 }
 
 // Another tab's saved login replaces a login this tab could not store, and that login does not return when it ends.
@@ -62,12 +62,13 @@ function storedToken() {
 
 /**
  * Whether this login is still the one in use. Another tab's login replaces the stored token, and a logout removes it.
- * A login this tab could not store lasts until a logout or another login.
+ * A login this tab could not store lasts until a logout or another shopper's login.
  */
 export function loginCurrent(token: string | null) {
   if (!token || logoutUnfinished()) return false
   const saved = storedToken()
-  return saved === token || (!saved && unsaved?.token === token && unsaved.after === latestLogout())
+  return saved === token || (!saved && unsaved?.token === token && unsaved.after === latestLogout()
+    && !replacedSince(unsaved.userId, unsaved.at))
 }
 
 /** Sends a request with this login, or as a guest without one, whatever another tab has saved since. */

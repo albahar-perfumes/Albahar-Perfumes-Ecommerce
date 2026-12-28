@@ -2,7 +2,7 @@ import { createContext, useContext, useCallback, useEffect, useState, type React
 import { i18n } from '@lingui/core'
 import { changePasswordApi, loginApi, signupApi, logoutApi } from '../lib/api'
 import { activeToken, getTokenFromStorage, keepUnsavedLogin, loginCurrent, tokenMatches } from '../lib/api/core'
-import { changeSession, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, useLogoutUnfinished } from '../lib/logoutState'
+import { announceLogin, changeSession, hearSessions, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
 // A preview sign-in is shared with other tabs, but it does not claim guest favourites.
@@ -75,7 +75,7 @@ function saveSession({ user, token }: { user: SessionUser; token: string }) {
     // Storage can be full or blocked. This user must not stay saved next to the previous user's token.
     forgetSession()
     unsavedUser = user
-    keepUnsavedLogin(token)
+    keepUnsavedLogin({ token, userId: user.id })
   }
 }
 
@@ -116,6 +116,7 @@ function startSession(signIn: (signal: AbortSignal) => Promise<{ user: SessionUs
   // Logout waits for this login to end, so stop a login that may never be answered. The logout request then also
   // removes the cookie if the server had already answered.
   const stopped = new AbortController()
+  hearSessions(stopped, true)
   const unsubscribe = subscribeLogout(() => { if (latestLogout() !== requestedAfter) stopped.abort() })
   const ended = () => new Error(i18n.t('Login failed. The previous logout on this device must finish first. Check the connection and try logging in again.'))
   return changeSession(async () => {
@@ -126,13 +127,17 @@ function startSession(signIn: (signal: AbortSignal) => Promise<{ user: SessionUs
     }) : null
     if (!session || !current()) throw ended()
     saveSession(session)
+    announceLogin(session.user.id)
     return session
   }).then(session => {
     // A logout in another tab can become visible here while the lock is released.
     if (current()) return session
     forgetSession()
     throw ended()
-  }).finally(unsubscribe)
+  }).finally(() => {
+    unsubscribe()
+    hearSessions(stopped, false)
+  })
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -235,7 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // could already see the latest logout, even if the event for that logout arrives late.
       if (e.key === LATEST_KEY && getTokenFromStorage() === knownToken && latestLogout() !== knownAfter) return clearSession()
       readSession()
-      if (e.key === 'token' && !knownToken) {
+      // A late event for a token that ended earlier must not end a login this tab could not store.
+      if (e.key === 'token' && !knownToken && !activeToken()) {
         setUser(null)
         setToken(null)
       }
@@ -258,6 +264,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(knownToken)
       setUser(knownToken ? saved : null)
     }
+    // Another tab's login or logout can end a login this tab could not store. Close its pages at once.
+    function handleAnnounced() {
+      if (!unsavedUser || activeToken()) return
+      unsavedUser = null
+      keepUnsavedLogin(null)
+      reloadSession()
+    }
     // The Back button can restore a page that missed a login or logout in another tab.
     function handlePageShow(e: PageTransitionEvent) {
       if (e.persisted && getTokenFromStorage() !== knownToken) readSession()
@@ -265,12 +278,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('pageshow', handlePageShow)
     window.addEventListener('storage', handleStorage)
     window.addEventListener('session-expired', clearSession)
+    window.addEventListener('session-announced', handleAnnounced)
     return () => {
       window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener('session-expired', clearSession)
+      window.removeEventListener('session-announced', handleAnnounced)
     }
-  }, [setUser, setToken])
+  }, [setUser, setToken, reloadSession])
 
   return (
     <AuthContext.Provider value={{ user, token, requestedLogout, logoutPending: unfinished, logoutFailed, login, signup, logout, changePassword, updateUser, reloadSession, checkSession }}>

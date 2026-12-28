@@ -3030,3 +3030,41 @@ test("the delivery estimate never sends one shopper's address with another's log
   expect(new Set(logins.slice(0, before))).toEqual(new Set(['Bearer fixture']))
   expect(new Set(logins.slice(before))).toEqual(new Set(['Bearer second']))
 })
+
+for (const storage of ['full', 'blocked']) test(`checkout closes a login that ${storage} storage could not save once another shopper logs in the same way`, async ({ page, context }) => {
+  const sent: string[] = []
+  await context.route('**/api/auth/login', route => {
+    const id = parseInt(route.request().postDataJSON().email)
+    return route.fulfill({ json: { ok: true, data: { user: { id, role: 'customer', name_en: `Shopper ${id}`, phone: '50000000' }, token: `shopper-${id}` } } })
+  })
+  await context.route(/\/api\/(addresses|checkout)$/, route => {
+    if (route.request().method() !== 'GET') sent.push(route.request().url())
+    return route.fulfill({ json: { ok: true, data: [{ id: 1, city: 'Kuwait', area: 'Salmiya', street: '3', block: '1' }] } })
+  })
+  await context.addInitScript(storage => {
+    if (storage === 'blocked') return Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'token') throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  }, storage)
+  await context.route('**/api/products/1', route => route.fulfill({ json: { ok: true, data: { id: 1, slug: 'test-oud', name_en: 'Test Oud', price: 12.345, images: '[]', in_stock: true } } }))
+  await context.route('**/api/products/1/variants', route => route.fulfill({ json: { ok: true, data: [] } }))
+  const logIn = async (tab: Page, id: number) => {
+    const main = tab.getByRole('main')
+    // Buy Now needs no saved cart, which blocked storage cannot keep.
+    await tab.goto(`/login?redirect=${encodeURIComponent('/checkout?buy=1&quantity=1')}&lang=en`)
+    await main.getByLabel('Email', { exact: true }).fill(`${id}@example.test`)
+    await main.getByLabel('Password', { exact: true }).fill('fixture')
+    await main.getByRole('button', { name: 'Log In', exact: true }).click()
+    await expect(tab.getByRole('button', { name: /^Pay/ })).toBeEnabled()
+    await expect(tab.getByPlaceholder('Email *')).toHaveCount(0)
+  }
+  await logIn(page, 7)
+  const other = await context.newPage()
+  await logIn(other, 8)
+  await expect(page.getByPlaceholder('Email *')).toBeVisible()
+  await expect(other.getByPlaceholder('Email *')).toHaveCount(0)
+  expect(sent).toEqual([])
+})

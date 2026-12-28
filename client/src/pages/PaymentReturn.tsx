@@ -184,7 +184,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
       <Seo title={title} />
       <div className="shop-actions">{actions}</div>
       {links && <div className="shop-links">{links}</div>}
-      {status === 'success' && !popupDismissed && orderId && sig && <ReviewPopup orderId={orderId} sig={sig} onClose={dismissReview} />}
+      {status === 'success' && !popupDismissed && orderId && sig && <ReviewPopup key={user?.id} orderId={orderId} sig={sig} onClose={dismissReview} />}
     </SplitPage>
   )
 }
