@@ -1,11 +1,30 @@
 
 import { defineConfig } from 'vite'
+import type { IncomingMessage } from 'node:http'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import lingui from '@lingui/vite-plugin'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
-import type { ViteDevServer } from 'vite'
+import type { Plugin, ViteDevServer } from 'vite'
+
+// A tab opened before order searches moved to a header still puts a name, email or phone in the address, and Vite prints addresses.
+const legacyOrderSearch: Plugin = {
+  name: 'legacy-order-search',
+  configureServer: server => { server.middlewares.use(moveOrderSearch) },
+  configurePreviewServer: server => { server.middlewares.use(moveOrderSearch) },
+}
+function moveOrderSearch(req: IncomingMessage, _res: unknown, next: () => void) {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  if (/^\/api\/admin\/orders\/?$/i.test(url.pathname) && url.searchParams.has('q')) {
+    // The server ignores a repeated q and prefers a search header.
+    const q = url.searchParams.getAll('q')
+    if (q.length === 1 && !req.headers['x-order-search']) req.headers['x-order-search'] = encodeURIComponent(q[0])
+    url.searchParams.delete('q')
+    req.url = url.pathname + url.search
+  }
+  next()
+}
 
 export default defineConfig({
   plugins: [
@@ -22,6 +41,7 @@ export default defineConfig({
         })
       },
     },
+    legacyOrderSearch,
     process.env.SENTRY_AUTH_TOKEN ? sentryVitePlugin({
       org: process.env.SENTRY_ORG || 'albaharperfumes',
       project: process.env.SENTRY_PROJECT || 'javascript',
