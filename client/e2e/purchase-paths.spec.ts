@@ -2933,12 +2933,12 @@ test('checkout saves no address and sends no payment once another tab has logged
 /** Holds each Buy Now request until logOutAndGrant, as when its browser lock is granted late. */
 async function holdBuyNow(page: Page) {
   await page.addInitScript(() => {
-    const request = navigator.locks.request.bind(navigator.locks) as (...args: unknown[]) => Promise<unknown>
-    // Holds the order's lock until the test grants it.
-    navigator.locks.request = (async (name: string, ...args: unknown[]) => {
+    // WebKit can drop a change made to navigator.locks itself, so change its prototype.
+    const request = LockManager.prototype.request as (...args: unknown[]) => Promise<unknown>
+    LockManager.prototype.request = async function (this: LockManager, name: string, ...args: unknown[]) {
       if (name.startsWith('cash:')) await new Promise(resolve => Object.assign(window, { grant: resolve }))
-      return request(name, ...args)
-    }) as typeof navigator.locks.request
+      return request.call(this, name, ...args)
+    } as typeof LockManager.prototype.request
   })
 }
 
