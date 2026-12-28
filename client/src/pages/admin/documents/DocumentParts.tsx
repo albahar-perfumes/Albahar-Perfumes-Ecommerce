@@ -64,8 +64,9 @@ export function UploadStatus({ documents: { upload, rejected, missing, cancelUpl
       {live && <p className="mt-2 text-sm text-ink-muted">{i18n.t('Customers can still open the current file until the upload finishes. The link stays the same.')}</p>}
     </div>
   }
-  if (rejected?.target !== target) return null
-  const { problem, name } = rejected
+  const reason = rejected[target]
+  if (!reason) return null
+  const { problem, name } = reason
   const [heading, advice] = {
     type: [i18n.t('This file is not a PDF'), i18n.t('Save the document as a PDF, then choose that file. Changing the file name alone does not convert it.')],
     incomplete: [i18n.t('This PDF is incomplete'), i18n.t('Save or download the PDF again, then choose the new file.')],
@@ -110,11 +111,14 @@ export function UploadForm({ documents, product, onDone, onCancel }: {
   </form>
 }
 
-export function Notice({ documents: { notice, busy, refresh } }: { documents: PdfList }) {
+/** The result of the last change, below any `failures` that staff still have to fix. */
+export function Notice({ documents: { notice, busy, refresh }, failures = [] }: { documents: PdfList; failures?: string[] }) {
   const { i18n } = useLingui()
   const box = useRef<HTMLDivElement>(null)
-  return <div ref={box} tabIndex={-1} role={notice?.failed ? 'alert' : 'status'}
-    className={notice ? `document-notice ms-auto mt-6 w-fit max-w-[calc(100%-60px)] rounded-md border px-3 py-2 ${notice.failed ? 'border-destructive bg-error-subtle text-destructive' : 'border-border bg-surface-raised'}` : 'sr-only'}>
+  const failed = notice?.failed || failures.length > 0
+  return <div ref={box} tabIndex={-1} role={failed ? 'alert' : 'status'}
+    className={notice || failed ? `document-notice ms-auto mt-6 w-fit max-w-[calc(100%-60px)] rounded-md border px-3 py-2 ${failed ? 'border-destructive bg-error-subtle text-destructive' : 'border-border bg-surface-raised'}` : 'sr-only'}>
+    {failures.map((text, i) => <p key={i}>{text}</p>)}
     {notice?.text}
     {notice?.stale && <Button type="button" variant="ghost" className="ms-3 min-h-11 min-w-11 underline" aria-disabled={busy || undefined} onClick={async () => { await refresh(); box.current?.focus() }}>{i18n.t('Retry')}</Button>}
   </div>

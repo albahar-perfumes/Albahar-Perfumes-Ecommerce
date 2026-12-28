@@ -5,12 +5,14 @@ import { coverLimit, uploadCover } from '../../../lib/api/library'
 import { fileSize } from '../../../lib/fileSize'
 import type { UploadTarget } from '../documents/useDocuments'
 
-type CoverUpload = { percent?: number; problem?: string; lost?: boolean }
+type CoverUpload = { percent?: number; problem?: string }
 
 /** Cover uploads by book. They belong to the page, so they continue while staff look at the list or another book. */
 export function useCovers(onUploaded: (target: UploadTarget, cover: string) => void) {
   const { i18n } = useLingui()
   const [uploads, setUploads] = useState<Partial<Record<UploadTarget, CoverUpload>>>({})
+  // Titles of books whose chosen cover the server no longer has. A rejected replacement does not change that.
+  const [lost, setLost] = useState<Partial<Record<UploadTarget, string>>>({})
   const running = useRef(new Map<UploadTarget, { controller: AbortController; cover: Promise<string | undefined> }>())
   useEffect(() => {
     const all = running.current
@@ -32,6 +34,7 @@ export function useCovers(onUploaded: (target: UploadTarget, cover: string) => v
       if (controller.signal.aborted) return
       running.current.delete(target)
       show(target)
+      lose(target)
       onUploaded(target, name)
       return name
     }, (e: unknown) => {
@@ -51,16 +54,17 @@ export function useCovers(onUploaded: (target: UploadTarget, cover: string) => v
     return upload ? upload.cover : null
   }
 
-  /** The server no longer has the cover of this book. The picker says so until staff choose or remove one. */
-  function lost(target: UploadTarget) {
-    show(target, { lost: true, problem: i18n.t('The cover image is no longer available. Select "Replace cover" to choose the image again or "Remove cover" to continue without a cover.') })
+  /** Marks the cover of this book as missing. Without a title, clears the mark. */
+  function lose(target: UploadTarget, title?: string) {
+    setLost(current => ({ ...current, [target]: title }))
   }
 
   function forget(target: UploadTarget) {
     running.current.get(target)?.controller.abort()
     running.current.delete(target)
     show(target)
+    lose(target)
   }
 
-  return { uploads, pick, finished, lost, forget }
+  return { uploads, lost, pick, finished, lose, forget }
 }

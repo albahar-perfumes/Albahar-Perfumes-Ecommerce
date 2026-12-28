@@ -6,9 +6,9 @@ import { getDocuments, pdfProblem, uploadDocument } from '../../../lib/api/docum
 
 export type UploadTarget = number | 'new'
 type UploadProblem = 'type' | 'incomplete' | 'size' | 'titles' | 'failed'
-/** `cover` names the book whose missing cover caused the failure. */
-type ListNotice = { text: string; failed?: boolean; stale?: boolean; cover?: UploadTarget }
-export type Explain = (reason: string) => ListNotice | undefined
+type Rejection = { problem: UploadProblem; name: string }
+/** Returns true when the page itself shows this reason for a 422. */
+export type Explain = (reason: string) => boolean
 type Upload<List, New> = (target: number | New, file: File, onProgress: (percent: number) => void, signal: AbortSignal) => Promise<List & { id: number }>
 
 /** The document list with one change at a time. Every change returns the saved list. */
@@ -18,18 +18,21 @@ export function useDocuments() {
 }
 
 /** A list of PDFs that staff change one at a time. `missing` explains a 422 from the server,
- * unless the `explain` of that change knows its reason and returns another notice. */
+ * unless the `explain` of that change shows the reason itself. */
 export function usePdfList<List, New>(load: (signal?: AbortSignal) => Promise<List>, uploadFile: Upload<List, New>, missing: string) {
   const { i18n } = useLingui()
   const { data, loading, error, reload } = useAdminFetch(load)
   const [saved, setSaved] = useState<List>()
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<ListNotice>()
+  const [notice, setNotice] = useState<{ text: string; failed?: boolean; stale?: boolean }>()
   const [upload, setUpload] = useState<{ target: UploadTarget; percent: number }>()
-  const [rejected, setRejected] = useState<{ target: UploadTarget; problem: UploadProblem; name: string }>()
+  const [rejected, setRejected] = useState<Partial<Record<UploadTarget, Rejection>>>({})
   const uploading = useRef<AbortController>(undefined)
   useEffect(() => () => uploading.current?.abort(), [])
 
+  function reject(target: UploadTarget, reason?: Rejection) {
+    setRejected(current => ({ ...current, [target]: reason }))
+  }
   // A lost response does not mean the change failed, so show what the server has.
   async function readBack() {
     try {
@@ -66,9 +69,9 @@ export function usePdfList<List, New>(load: (signal?: AbortSignal) => Promise<Li
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 0
       const fresh = await readBack()
-      const explained = status === 422 ? explain?.((e as HttpError).message) : undefined
+      const explained = status === 422 && explain?.((e as HttpError).message)
       if (!fresh && status !== 403) warnStale()
-      else setNotice(explained ?? { failed: true, text: status === 403 ? i18n.t('You cannot make this change. Ask the owner.')
+      else if (!explained) setNotice({ failed: true, text: status === 403 ? i18n.t('You cannot make this change. Ask the owner.')
         : status === 422 ? missing
         : status === 404 || status === 409 ? i18n.t('The list changed. Check the updated list and try again.')
         : i18n.t('Could not confirm the change. Check the list before trying again.') })
@@ -84,11 +87,11 @@ export function usePdfList<List, New>(load: (signal?: AbortSignal) => Promise<Li
     uploading.current = controller
     setBusy(true)
     setNotice(undefined)
-    setRejected(undefined)
+    reject(slot)
     try {
       const problem = await pdfProblem(file)
       controller.signal.throwIfAborted()
-      if (problem) return void setRejected({ target: slot, problem, name: file.name })
+      if (problem) return void reject(slot, { problem, name: file.name })
       setUpload({ target: slot, percent: 0 })
       const { id, ...list } = await uploadFile(target, file, percent => setUpload({ target: slot, percent }), controller.signal)
       setSaved(list as List)
@@ -98,11 +101,10 @@ export function usePdfList<List, New>(load: (signal?: AbortSignal) => Promise<Li
       const status = e instanceof HttpError ? e.status : 0
       const fresh = await readBack()
       const { aborted } = controller.signal
-      const explained = !aborted && status === 422 ? explain?.((e as HttpError).message) : undefined
+      const explained = !aborted && status === 422 && explain?.((e as HttpError).message)
       if (!fresh) warnStale()
       else if (aborted) setNotice({ text: i18n.t('Upload cancelled.') })
-      else if (explained) setNotice(explained)
-      if (!aborted && !explained) setRejected({ target: slot, name: file.name, problem: status === 413 ? 'size' : status === 415 ? 'type' : status === 422 ? 'titles' : 'failed' })
+      if (!aborted && !explained) reject(slot, { name: file.name, problem: status === 413 ? 'size' : status === 415 ? 'type' : status === 422 ? 'titles' : 'failed' })
     } finally {
       setUpload(undefined)
       setBusy(false)
@@ -111,7 +113,9 @@ export function usePdfList<List, New>(load: (signal?: AbortSignal) => Promise<Li
 
   return {
     library: saved ?? data, loading, error, reload, busy, notice, upload, rejected, missing, hold, run, send, refresh,
-    say: setNotice, cancelUpload: () => uploading.current?.abort(), clearRejected: () => setRejected(undefined),
+    say: setNotice, cancelUpload: () => uploading.current?.abort(),
+    /** Without a target, clears every rejection in the list. */
+    clearRejected: (target?: UploadTarget) => target === undefined ? setRejected({}) : reject(target),
   }
 }
 

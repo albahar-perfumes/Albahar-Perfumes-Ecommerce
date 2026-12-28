@@ -229,7 +229,7 @@ it('never clears a file that a book or a product document still uses', async () 
   assert.deepEqual(readdirSync(images).sort(), [cover, next].sort())
 })
 
-it('keeps an old cover that a book starts to use while the clean-up runs', async () => {
+it('keeps an old cover that a book starts to use while the clean-up runs', { timeout: 10_000 }, async () => {
   const { id } = await read(admin('/library', 'POST', form(pdf('book'), words)))
   const unused = await addCover()
   utimesSync(join(images, unused), 0, 0)

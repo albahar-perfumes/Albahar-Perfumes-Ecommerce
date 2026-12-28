@@ -45,9 +45,9 @@ export function LanguageChoice({ value, readOnly, onChange }: { value?: BookLang
   </fieldset>
 }
 
-export function CoverPicker({ cover, title, lang, busy, percent, problem, onPick, onRemove }: {
+export function CoverPicker({ cover, title, lang, busy, percent, problem, lost, onPick, onRemove }: {
   cover: string | null; title: string; lang: BookLanguage; busy: boolean
-  percent?: number; problem?: string; onPick: (file: File) => void; onRemove: () => void
+  percent?: number; problem?: string; lost: boolean; onPick: (file: File) => void; onRemove: () => void
 }) {
   const { i18n } = useLingui()
   const locked = busy || percent !== undefined
@@ -64,6 +64,7 @@ export function CoverPicker({ cover, title, lang, busy, percent, problem, onPick
       {cover && percent === undefined && <Button type="button" variant="ghost" className="min-h-11" aria-disabled={busy || undefined}
         onClick={() => { if (!busy) onRemove() }}>{i18n.t('Remove cover')}</Button>}
       <p className="text-sm text-ink-muted">{i18n.t('Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover.')}</p>
+      {lost && <p role="alert" className="rounded-md bg-error-subtle px-3 py-2 text-sm text-destructive">{i18n.t('The cover image is no longer available. Select "Replace cover" to choose the image again or "Remove cover" to continue without a cover.')}</p>}
       {problem && <p role="alert" className="rounded-md bg-error-subtle px-3 py-2 text-sm text-destructive">{problem}</p>}
     </div>
   </div>

@@ -187,7 +187,7 @@ async function editor(page: Page, baseURL: string | undefined) {
     localStorage.setItem('user', JSON.stringify({ id: 1, role: 'staff', name_en: 'Sam', permissions: ['manage_documents_and_library'] }))
   })
   let books: AdminBook[] = [{ ...oud, cover: null }, musk]
-  const state = { uploads: [] as (() => void)[], sent: [] as unknown[], answer: async () => 200 }
+  const state = { uploads: [] as (() => void)[], sent: [] as unknown[], answer: async () => 200, listDown: false }
   await page.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin !== baseURL) return route.abort()
@@ -206,8 +206,8 @@ async function editor(page: Page, baseURL: string | undefined) {
       const status = await state.answer()
       if (status !== 200) return route.fulfill({ status, json: { ok: false, error: 'Cover not found' } })
       books = method === 'PATCH' ? books.map(b => b.id === Number(url.pathname.split('/').pop()) ? { ...b, ...request.postDataJSON() } : b)
-        : [...books, { ...gift, published: false }]
-    }
+        : method === 'POST' ? [...books, { ...gift, published: false }] : books
+    } else if (state.listDown) return route.fulfill({ status: 503, json: { ok: false, error: 'Unavailable' } })
     return route.fulfill({ json: { ok: true, data: { books, id: gift.id } } })
   })
   await page.goto('/admin/library')
@@ -222,6 +222,21 @@ async function fillNewBook(page: Page) {
   await page.getByLabel('English description').fill('Gift ideas for Eid.')
   await page.getByLabel('Arabic description').fill('أفكار لهدايا العيد.')
   await page.getByLabel('Choose a PDF').setInputFiles(file('gift.pdf'))
+}
+/** Saves the musk guide with a new cover that the server has already deleted, and opens another book before the answer. */
+async function saveLostCover(page: Page, state: Awaited<ReturnType<typeof editor>>) {
+  let refuse = () => {}
+  state.answer = () => new Promise<number>(resolve => { refuse = () => resolve(422) })
+  await page.getByRole('button', { name: /^A short guide/ }).click()
+  await page.getByLabel('Replace cover').setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(1)
+  state.uploads[0]()
+  await expect(page.getByText('Unsaved changes')).toBeVisible()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => state.sent.length).toBe(1)
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: /^Oud from tree/ }).click()
+  refuse()
 }
 /** Drops a file on a picker. Only Chromium lets a test drop a real file. The others get the change event that a drop causes. */
 async function drop(page: Page, picker: Locator, dropped: ReturnType<typeof file>, info: TestInfo) {
@@ -314,19 +329,8 @@ test('a PDF dropped while a new book waits for its cover does not replace the ch
 
 test('a missing cover is reported on its own book, also when staff have moved on', async ({ page, baseURL }) => {
   const state = await editor(page, baseURL)
-  let refuse = () => {}
-  state.answer = () => new Promise<number>(resolve => { refuse = () => resolve(422) })
   const saveFailed = page.getByText(/^Could not save/)
-  await page.getByRole('button', { name: /^A short guide/ }).click()
-  await page.getByLabel('Replace cover').setInputFiles(image)
-  await expect.poll(() => state.uploads.length).toBe(1)
-  state.uploads[0]()
-  await expect(page.getByText('Unsaved changes')).toBeVisible()
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect.poll(() => state.sent.length).toBe(1)
-  await page.getByRole('button', { name: 'All books' }).click()
-  await page.getByRole('button', { name: /^Oud from tree/ }).click()
-  refuse()
+  await saveLostCover(page, state)
   await expect(page.getByText('Could not save "A short guide to musk". The cover image is no longer available.')).toBeVisible()
   await expect(page.getByText(coverLost)).toHaveCount(0)
   await page.getByRole('button', { name: 'All books' }).click()
@@ -338,6 +342,8 @@ test('a missing cover is reported on its own book, also when staff have moved on
   await expect(saveFailed).toHaveCount(0)
   await page.getByRole('button', { name: 'All books' }).click()
 
+  let refuse = () => {}
+  state.answer = () => new Promise<number>(resolve => { refuse = () => resolve(422) })
   await fillNewBook(page)
   await page.getByLabel('Choose a cover').setInputFiles(image)
   await expect.poll(() => state.uploads.length).toBe(2)
@@ -355,4 +361,54 @@ test('a missing cover is reported on its own book, also when staff have moved on
   await expect(saveFailed).toHaveCount(0)
   await page.getByRole('button', { name: 'Add a book' }).click()
   await expect(page.getByText(coverLost)).toHaveCount(0)
+})
+
+test('a failed save is still named when the list cannot reload, and after it reloads', async ({ page, baseURL }) => {
+  const state = await editor(page, baseURL)
+  const saveFailed = page.getByText('Could not save "A short guide to musk". The cover image is no longer available.')
+  await expect(page.getByRole('button', { name: /^A short guide/ })).toBeVisible()
+  state.listDown = true
+  await saveLostCover(page, state)
+  await expect(page.getByText('This list may be out of date.')).toBeVisible({ timeout: 15000 })
+  await expect(saveFailed).toBeVisible()
+  state.listDown = false
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText('The list is up to date.')).toBeVisible()
+  await expect(saveFailed).toBeVisible()
+})
+
+test('a missing cover stays reported when its replacement is rejected', async ({ page, baseURL }) => {
+  const state = await editor(page, baseURL)
+  const saveFailed = page.getByText(/^Could not save/)
+  await saveLostCover(page, state)
+  await expect(saveFailed).toBeVisible()
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: /^A short guide/ }).click()
+  await page.getByLabel('Replace cover').setInputFiles({ ...image, buffer: Buffer.alloc(8 * 1024 * 1024 + 1) })
+  await expect(page.getByText(/^Choose a cover image no larger than/)).toBeVisible()
+  await expect(page.getByText(coverLost)).toBeVisible()
+  await expect(saveFailed).toBeVisible()
+  await page.getByLabel('Replace cover').setInputFiles(image)
+  await expect.poll(() => state.uploads.length).toBe(2)
+  state.uploads[1]()
+  await expect(page.getByText(coverLost)).toHaveCount(0)
+  await expect(saveFailed).toHaveCount(0)
+})
+
+test('a new book keeps its PDF rejection while staff replace the PDF of another book', async ({ page, baseURL }) => {
+  await editor(page, baseURL)
+  await fillNewBook(page)
+  await page.getByLabel('Change PDF').setInputFiles({ ...file('photo.pdf'), buffer: Buffer.from('PK renamed') })
+  await page.getByRole('button', { name: 'Upload book' }).click()
+  await expect(page.getByText('This file is not a PDF')).toBeVisible()
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: /^A short guide/ }).click()
+  await expect(page.getByText('This file is not a PDF')).toHaveCount(0)
+  await page.getByLabel('Replace file').setInputFiles(file('musk.pdf'))
+  await expect(page.getByText('File replaced. The link has not changed.')).toBeVisible()
+  await page.getByRole('button', { name: 'All books' }).click()
+  await page.getByRole('button', { name: 'Add a book' }).click()
+  await expect(page.getByText('This file is not a PDF')).toBeVisible()
+  await page.getByLabel('Change PDF').setInputFiles(file('gift.pdf'))
+  await expect(page.getByText('This file is not a PDF')).toHaveCount(0)
 })

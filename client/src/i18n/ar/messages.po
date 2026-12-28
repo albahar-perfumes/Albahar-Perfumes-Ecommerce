@@ -8116,7 +8116,7 @@ msgid "Could not save \"{title}\". The cover image is no longer available."
 msgstr "تعذّر حفظ \"{title}\". لم تعد صورة الغلاف متاحة."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/library/useCovers.ts
+#: src/pages/admin/library/LibraryParts.tsx
 msgid "The cover image is no longer available. Select \"Replace cover\" to choose the image again or \"Remove cover\" to continue without a cover."
 msgstr "لم تعد صورة الغلاف متاحة. اختر \"استبدال الغلاف\" لاختيار الصورة مرة أخرى أو \"إزالة الغلاف\" للمتابعة من دون غلاف."
 

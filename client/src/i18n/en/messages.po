@@ -8116,7 +8116,7 @@ msgid "Could not save \"{title}\". The cover image is no longer available."
 msgstr "Could not save \"{title}\". The cover image is no longer available."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/library/useCovers.ts
+#: src/pages/admin/library/LibraryParts.tsx
 msgid "The cover image is no longer available. Select \"Replace cover\" to choose the image again or \"Remove cover\" to continue without a cover."
 msgstr "The cover image is no longer available. Select \"Replace cover\" to choose the image again or \"Remove cover\" to continue without a cover."
 

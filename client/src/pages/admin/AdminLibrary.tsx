@@ -54,17 +54,17 @@ export default function AdminLibrary() {
   function editBook(id: number, change?: Draft) {
     setDrafts(current => ({ ...current, [id]: change ? { ...current[id], ...change } : {} }))
   }
-  /** Puts a missing cover on the book it belongs to. Staff may be looking at another book by then, so the notice names it. */
+  /** Keeps a missing cover with the book it belongs to. Staff may be looking at another book by then. */
   function explain(target: UploadTarget, name: string): Explain {
     return reason => {
-      if (reason !== coverMissing) return
-      covers.lost(target)
-      return { failed: true, cover: target, text: i18n.t('Could not save "{title}". The cover image is no longer available.', { title: name }) }
+      if (reason !== coverMissing) return false
+      covers.lose(target, name)
+      return true
     }
   }
   function clearNew() {
     setNewBook(blank)
-    books.clearRejected()
+    books.clearRejected('new')
     covers.forget('new')
   }
   function show(next: typeof open, target: 'detail' | 'row' | 'heading') {
@@ -78,12 +78,13 @@ export default function AdminLibrary() {
     if (window.matchMedia('(width >= 48rem)').matches) setFocus(undefined)
   }
 
-  // The notice goes once staff replace or remove the missing cover, or cancel the book.
-  const about = books.notice?.cover
-  const notice = about === undefined || covers.uploads[about]?.lost ? books.notice : undefined
   const page = i18n.t('Library books')
   const list = library?.books ?? []
   const ids = list.map(b => b.id)
+  // Each failure stays until staff replace or remove the missing cover, or cancel the book.
+  // Hidden while a change runs, so that a screen reader announces a repeated failure again.
+  const failures = busy ? [] : (['new', ...ids] as const).flatMap(target => covers.lost[target] ?? [])
+    .map(name => i18n.t('Could not save "{title}". The cover image is no longer available.', { title: name }))
   const shown = open === 'new' ? undefined : list.find(b => b.id === open) ?? list[0]
   const title = (b: AdminBook) => b[`title_${locale}`]
   const detailOpen = !listing && (open === 'new' || list.some(b => b.id === open))
@@ -152,7 +153,7 @@ export default function AdminLibrary() {
         </section>
       </div>}
     </PageState>
-    <Notice documents={{ ...books, notice }} />
+    <Notice documents={books} failures={failures} />
     {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
       message={i18n.t('Delete "{title}"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin.', { title: title(deleting) })}
       onConfirm={async () => {
@@ -183,7 +184,7 @@ function AddBook({ books, covers, draft, edit, explain, onDone, onCancel }: {
     const id = await send({ ...words, language, cover: (uploaded ?? chosen) ?? undefined }, file, i18n.t('Book uploaded. Publish it to show it in the Perfume library.'), explain)
     if (id) onDone(id)
   }}>
-    <CoverPicker cover={chosen} title={draft[`title_${locale}`]} lang={locale} busy={busy} {...covers.uploads.new}
+    <CoverPicker cover={chosen} title={draft[`title_${locale}`]} lang={locale} busy={busy} {...covers.uploads.new} lost={covers.lost.new !== undefined}
       onPick={image => covers.pick('new', image)} onRemove={() => { covers.forget('new'); edit({ cover: null }) }} />
     <LanguageChoice value={language} readOnly={busy} onChange={next => edit({ language: next })} />
     <BookFields value={draft} readOnly={busy} onChange={edit} />
@@ -191,7 +192,7 @@ function AddBook({ books, covers, draft, edit, explain, onDone, onCancel }: {
     {upload?.target !== 'new' && <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <PdfPicker label={file ? i18n.t('Change PDF') : i18n.t('Choose a PDF')} busy={busy} required={!file}
-          onPick={next => { books.clearRejected(); edit({ file: next }) }} />
+          onPick={next => { books.clearRejected('new'); edit({ file: next }) }} />
         {file && <span className="text-sm"><bdi>{file.name}</bdi> · {fileSize(i18n, file.size)}</span>}
       </div>
       <p className="text-sm text-ink-muted">{i18n.t('PDF only, up to {limit}. Hidden from customers until published.', { limit: fileSize(i18n, pdfLimit) })}</p>
@@ -246,7 +247,7 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, expla
       edit(undefined)
       covers.forget(b.id)
     }}>
-      <CoverPicker cover={next.cover} title={next[`title_${locale}`]} lang={locale} busy={locked} {...covers.uploads[b.id]}
+      <CoverPicker cover={next.cover} title={next[`title_${locale}`]} lang={locale} busy={locked} {...covers.uploads[b.id]} lost={covers.lost[b.id] !== undefined}
         onPick={image => covers.pick(b.id, image)} onRemove={() => { covers.forget(b.id); edit({ cover: null }) }} />
       {upload?.target !== b.id && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md bg-surface-raised px-4 py-3">
         <span className="me-auto"><bdi>PDF</bdi> · {fileSize(i18n, b.size)}</span>
