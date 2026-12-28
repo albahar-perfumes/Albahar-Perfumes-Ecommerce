@@ -28,7 +28,7 @@ export function pushKey() {
 
 /** Call once the database is ready. Also sends what the last stop left behind. */
 export function startPush() {
-  if (pushKey()) return void sendQueued()
+  if (pushKey()) return void setImmediate(() => { void sendQueued() })
   console.warn(process.env.VAPID_PUBLIC_KEY || process.env.VAPID_PRIVATE_KEY
     ? '⚠️  VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not a valid pair. Staff notifications are off.'
     : '⚠️  VAPID_PUBLIC_KEY/PRIVATE_KEY not set. Staff notifications are off.')
@@ -72,7 +72,7 @@ function message({ id, kind, order_id: order }: PushEvent, locale: Device['local
     delivery_failed: [t('تعذّر التوصيل', 'Delivery failed'), t(`الطلب رقم ${order}`, `Order ${order}`)],
     wallet_low: [t('رصيد محفظة أرمادا منخفض', 'Low Armada wallet balance'), t('اشحن المحفظة.', 'Top up the wallet.')],
   }[kind]
-  return JSON.stringify({ title, body, locale, tag: `alert-${id}`, url: order ? `/admin/orders?order=${order}` : '/admin' })
+  return JSON.stringify({ title, body, locale, tag: `alert-${id}`, url: order ? `/admin/orders?order=${order}` : '/admin?alert=wallet' })
 }
 
 async function sendQueued() {

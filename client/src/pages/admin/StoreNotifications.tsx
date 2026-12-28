@@ -1,8 +1,9 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
+import { Button } from '../../components/Button'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
-import { pendingPush, readPush, turnOffPush, turnOnPush, type PushState } from '../../lib/adminPush'
+import { readPush, turnOffPush, turnOnPush, type PushState } from '../../lib/adminPush'
 import { InstallApp } from './InstallApp'
 
 /** Turns store notifications on or off for this device only. Hidden when the server cannot send them. */
@@ -11,37 +12,46 @@ export function StoreNotifications() {
   const { locale } = useLocale()
   const help = useId()
   // Reading again after a language change also changes the language of the notifications.
-  const { data: device, refresh } = useAdminFetch(signal => readPush(locale, signal), [locale])
-  const [changed, setChanged] = useState<{ state: PushState; from: typeof device }>()
-  const [sending, setSending] = useState(false)
+  const { data: device, error, reload, refresh } = useAdminFetch(signal => readPush(locale, signal), [locale])
+  const [changed, setChanged] = useState<PushState>()
+  const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState<PushState>()
-  // Staff can return to Today before an earlier change is saved.
-  const [earlier, setEarlier] = useState(pendingPush)
-  const saving = sending || !!earlier
-  useEffect(() => {
-    let left = false
-    const done = () => {
-      if (left) return
-      setEarlier(undefined)
-      refresh()
-    }
-    earlier?.then(done, done)
-    return () => { left = true }
-  }, [earlier, refresh])
-  if (!device) return null
   // The next answer from the server replaces what this screen changed.
-  const state = changed?.from === device ? changed.state : device.state
+  const [read, setRead] = useState(device)
+  if (read !== device) { setRead(device); setChanged(undefined) }
+  useEffect(() => {
+    // Staff can change this in another tab or in the phone's settings.
+    const back = () => { if (document.visibilityState === 'visible') refresh() }
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [refresh])
+  const toggleInput = useRef<HTMLInputElement>(null), retried = useRef(false)
+  useEffect(() => {
+    // The switch replaces the Retry button, which held keyboard focus.
+    if (device && retried.current) toggleInput.current?.focus()
+    retried.current = false
+  }, [device])
+  const title = <span className="flex-1 min-w-0 font-semibold">{i18n.t('Store notifications')}</span>
+  if (!device) return error && <div className="py-3.5">
+    <div className="flex items-center gap-2.5 min-h-11">{title}<Button variant="ghost" className="min-h-11 underline" onClick={() => { retried.current = true; reload() }}>{i18n.t('Retry')}</Button></div>
+    <p role="alert" className="mt-0.5 text-sm text-destructive">{i18n.t('Failed to load data')}</p>
+  </div>
+  const state = changed ?? device.state
 
   async function toggle() {
     if (saving || !device || (state !== 'on' && state !== 'off')) return
-    setSending(true); setFailed(undefined)
+    setSaving(true); setFailed(undefined)
     try {
       if (state === 'on') {
         await turnOffPush()
-        setChanged({ state: 'off', from: device })
-      } else setChanged({ state: await turnOnPush(device.key, locale), from: device })
+        setChanged('off')
+      } else setChanged(await turnOnPush(device.key, locale))
     } catch { setFailed(state) } finally {
-      setSending(false)
+      setSaving(false)
       // The server can have saved the change even when its answer was lost.
       refresh()
     }
@@ -56,13 +66,12 @@ export function StoreNotifications() {
     iphone: i18n.t('On iPhone, notifications work only in the app. Add Al Bahar to your Home Screen, then open it there and turn on notifications.'),
   }[state]
   const available = state !== 'unsupported' && state !== 'iphone'
-  const title = <span className="flex-1 min-w-0 font-semibold">{i18n.t('Store notifications')}</span>
 
   return <div className="py-3.5">
     {available ? <label className="flex items-center gap-2.5 min-h-11">
       {title}
       {/* Disabling the switch would move keyboard focus away when the browser blocks notifications. */}
-      <input type="checkbox" role="switch" className={`admin-switch ${state === 'blocked' ? 'opacity-50 cursor-default' : ''}`} checked={state === 'on'}
+      <input ref={toggleInput} type="checkbox" role="switch" className={`admin-switch ${state === 'blocked' ? 'opacity-50 cursor-default' : ''}`} checked={state === 'on'}
         aria-describedby={help} aria-disabled={saving || state === 'blocked' || undefined} onChange={() => void toggle()} />
     </label> : <div className="flex items-center gap-2.5 min-h-11">
       {title}

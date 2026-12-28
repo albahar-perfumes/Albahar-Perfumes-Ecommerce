@@ -8,7 +8,7 @@ const base = { items: [], history: [], total: 12, created_at: '2026-01-01 10:00:
   user_email: 'sara@example.test', payment_method: 'online', payment_status: 'paid' }
 const orders = [{ ...base, id: 11, status: 'confirmed' }, { ...base, id: 18, status: 'delivered' }]
 
-type Browser = { permission?: NotificationPermission; answer?: NotificationPermission; push?: boolean; userAgent?: string }
+type Browser = { permission?: NotificationPermission; answer?: NotificationPermission; push?: boolean }
 
 /** Stands in for the browser's permission prompt and push service. Nothing leaves the test. */
 async function fakeBrowser(page: Page, { permission = 'default', answer = 'granted', push = true }: Browser = {}) {
@@ -125,7 +125,13 @@ test('staff turn store notifications on and off for this device, and the browser
   await toggle.click()
   await expect(toggle).not.toBeChecked()
   expect(sent.find(request => request.method === 'DELETE')?.body).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device' })
-  expect(await log(page)).toEqual(['unsubscribe'])
+  // The browser keeps its subscription, so a late answer cannot remove one that someone else just turned on.
+  expect(await log(page)).toEqual([])
+
+  // Another tab turned it on. Coming back to this one shows that.
+  await page.evaluate(() => fetch('/api/admin/push', { method: 'PUT', body: '{}' }))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(toggle).toBeChecked()
 })
 
 test('a switch that is on sends the new language to the server', async ({ page }) => {
@@ -194,10 +200,17 @@ test('staff who leave Today while the switch saves see the result when they retu
   await saving
   await page.getByRole('link', { name: 'Orders', exact: true }).first().click()
   await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
+  await page.route('**/api/admin/push/status', route => route.abort())
   await page.getByRole('link', { name: 'Today', exact: true }).first().click()
-  await expect(toggle).not.toBeChecked()
+  await expect(page.getByText("Today's sales")).toBeVisible()
+  // Until the server answers, the switch could show the state from before the change.
+  await expect(toggle).toHaveCount(0)
   save()
+  await expect(page.getByRole('alert').filter({ hasText: 'Failed to load data' })).toBeVisible()
+  await page.unroute('**/api/admin/push/status')
+  await page.getByRole('main').getByRole('button', { name: 'Retry' }).click()
   await expect(toggle).toBeChecked()
+  await expect(toggle).toBeFocused()
 })
 
 test('a refused or blocked permission leaves the switch off, in place and focused', async ({ page }) => {
@@ -224,6 +237,7 @@ test.describe('on an iPhone outside the app', () => {
 
   test('staff learn to add the app to the Home Screen', async ({ page }) => {
     await fakeBrowser(page)
+    await page.addInitScript(() => { navigator.serviceWorker.getRegistration = () => Promise.reject(new DOMException('Lookup failed', 'InvalidStateError')) })
     await signIn(page, { locale: 'ar' })
     await answerAdmin(page)
     await page.goto('/admin')
@@ -282,6 +296,37 @@ test('a notification opens its order, also one outside the work queue, and closi
   await tap(page, '/admin/orders?order=11')
   await expect(sheet.getByText('Delivery failed').first()).toBeVisible()
   expect(await page.evaluate(() => history.length)).toBe(visits)
+
+  // The same holds for an order that staff opened from the list.
+  await page.keyboard.press('Escape')
+  await page.getByRole('main').getByRole('button', { name: /11/ }).first().click()
+  await expect(sheet.getByRole('heading', { name: 'Order #11' })).toBeVisible()
+  await page.route(/\/api\/admin\/orders(\?.*|\/11)$/, route => answerOrders(route, [{ ...orders[0], status: 'delivered' }]))
+  await tap(page, '/admin/orders?order=11')
+  await expect(sheet.getByText('Delivered').first()).toBeVisible()
+  expect(await page.evaluate(() => history.length)).toBe(visits)
+})
+
+test('a notification asks before it discards a manual order', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await answerAdmin(page)
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: { users: [], products: [], variants: [] } } }))
+  await page.goto('/admin/orders')
+  await page.getByRole('button', { name: 'Manual order' }).click()
+  const notes = page.getByRole('textbox', { name: 'Notes (optional)' })
+  await notes.fill('Gift wrap')
+  await tap(page, '/admin/orders?order=18')
+  const question = page.getByRole('dialog').filter({ hasText: 'You will lose your unsaved changes.' }).last()
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(notes).toHaveValue('Gift wrap')
+  await expect(notes).toBeFocused()
+  // The details also stay while the manual order is closed.
+  await page.keyboard.press('Escape')
+  await expect(notes).toHaveCount(0)
+  await tap(page, '/admin/orders?order=18')
+  await question.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #18' })).toBeFocused()
 })
 
 test('an order that no longer exists or a broken number still shows the orders', async ({ page }) => {
@@ -320,8 +365,11 @@ test('after login, staff return to the order from the notification', async ({ pa
   await page.getByRole('button', { name: 'Log In' }).click()
   await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #18' })).toBeVisible()
 
-  // Other admin screens keep the plain login address.
   await page.evaluate(() => localStorage.clear())
+  await page.goto('/admin?alert=wallet')
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fadmin$/)
+
+  // Other admin screens keep the plain login address.
   await page.goto('/admin/orders?order=abc')
   await expect(page).toHaveURL(/\/login$/)
 })

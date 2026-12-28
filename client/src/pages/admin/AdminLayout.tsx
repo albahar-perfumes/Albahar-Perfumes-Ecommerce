@@ -29,9 +29,10 @@ export function AdminLayout() {
   const navigate = useNavigate()
   // A tapped notification opens its screen in the admin that is already open.
   useEffect(() => onNotificationOpened(path => {
-    // The order is already open, so read it again instead of adding the same address to the history.
-    if (path === location.pathname + location.search) window.dispatchEvent(new Event('notification-repeated'))
-    else void navigate(path)
+    // Orders cancels this event when it already shows the order, and asks before the state below discards a draft.
+    if (!window.dispatchEvent(new CustomEvent('notification-opened', { detail: path, cancelable: true }))) return
+    const today = path.split('?')[0] === '/admin'
+    void navigate(path, { replace: today && location.pathname === '/admin', state: { notification: true } })
   }), [navigate])
   const { user } = useAuth()
   const { locale } = useLocale()
@@ -45,8 +46,9 @@ export function AdminLayout() {
   return <><AdminNotice /><AdminContent /></>
 }
 
-/** After login, staff return to the order a notification named. Other screens start at the beginning, as before. */
+/** After login, staff return to the order or the wallet alert that a notification named. Other screens start at the beginning, as before. */
 function loginAddress(path: string, search: string) {
+  if (path === '/admin' && new URLSearchParams(search).get('alert') === 'wallet') return '/login?redirect=%2Fadmin'
   const order = path === '/admin/orders' ? linkedOrder(new URLSearchParams(search).get('order')) : undefined
   return order ? `/login?redirect=${encodeURIComponent(`/admin/orders?order=${order}`)}` : '/login'
 }

@@ -194,7 +194,7 @@ it('sends one push for a failed delivery and one for a low wallet, also when Arm
     await armada('wallet.balance_low', {}, 'wh_low')
     await armada('wallet.balance_low', {}, 'wh_low')
   })
-  assert.deepEqual(low.map(({ title, url }) => ({ title, url })), [{ title: 'Low Armada wallet balance', url: '/admin' }])
+  assert.deepEqual(low.map(({ title, url }) => ({ title, url })), [{ title: 'Low Armada wallet balance', url: '/admin?alert=wallet' }])
   assert.equal(app.armada.alerts.length, 2)
 })
 
@@ -211,7 +211,10 @@ it('sends nothing when an order goes back to Confirmed for another courier', asy
 it('sends what the last stop left behind, once and only while it is recent', async () => {
   await turnOn(packer, phone('packer'))
   app.db.exec(`INSERT INTO push_events (kind, created_at) VALUES ('wallet_low', datetime('now')), ('wallet_low', datetime('now', '-2 hours'))`)
-  assert.equal((await pushes(startPush)).length, 1)
+  assert.equal((await pushes(() => {
+    startPush()
+    assert.equal(sent.length, 0, 'The server must finish starting first')
+  })).length, 1)
   assert.deepEqual(await pushes(startPush), [])
 })
 

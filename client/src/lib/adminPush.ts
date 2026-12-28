@@ -15,9 +15,8 @@ async function subscription() {
   return await registration?.pushManager.getSubscription() ?? null
 }
 
-// Staff can leave Today while a change is still being saved.
+// Staff can leave Today and return while a change is still being saved. Reading waits for it, so the answer is never older.
 let pending: Promise<unknown> | undefined
-export const pendingPush = () => pending
 
 async function save<T>(change: (checkSession: () => void) => Promise<T>) {
   // Someone else can sign in while the browser asks for permission. The change must not reach their account.
@@ -27,11 +26,18 @@ async function save<T>(change: (checkSession: () => void) => Promise<T>) {
   try { return await saving } finally { if (pending === saving) pending = undefined }
 }
 
+const settled = () => pending?.catch(() => { /* The switch that started the change shows the failure. */ })
+
 const bytes = (base64url: string) => Uint8Array.from(atob(base64url.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+
+const readStatus = (endpoint: string | undefined, locale: Locale, signal: AbortSignal) =>
+  fetchApi<{ key: string | null; on: boolean }>('/admin/push/status', { method: 'POST', body: JSON.stringify({ endpoint, locale }) }, signal)
 
 /** Whether this device gets store notifications for the signed-in account. Null when the server cannot send them. */
 export async function readPush(locale: Locale, signal: AbortSignal): Promise<PushDevice | null> {
-  let available = supported()
+  await settled()
+  const outsideApp = apple && !isInstalledApp()
+  let available = !outsideApp && supported()
   let endpoint: string | undefined
   if (available) {
     try { endpoint = (await subscription())?.endpoint } catch (error) {
@@ -40,19 +46,18 @@ export async function readPush(locale: Locale, signal: AbortSignal): Promise<Pus
       available = false
     }
   }
-  const { key, on } = await fetchApi<{ key: string | null; on: boolean }>('/admin/push/status',
-    { method: 'POST', body: JSON.stringify({ endpoint, locale }) }, signal)
+  const { key, on } = await readStatus(endpoint, locale, signal)
   if (!key) return null
-  if (apple && !isInstalledApp()) return { state: 'iphone', key }
-  if (!available) return { state: 'unsupported', key }
+  if (!available) return { state: outsideApp ? 'iphone' : 'unsupported', key }
   if (Notification.permission === 'denied') return { state: 'blocked', key }
   return { state: on && Notification.permission === 'granted' ? 'on' : 'off', key }
 }
 
 /** Keeps the notifications of this device in the language of the admin. */
 export async function updatePushLocale(locale: Locale, signal: AbortSignal) {
-  await pending?.catch(() => { /* Today shows the failure. */ })
-  if (supported() && await subscription() && !signal.aborted) await readPush(locale, signal)
+  await settled()
+  const device = supported() && await subscription()
+  if (device && !signal.aborted) await readStatus(device.endpoint, locale, signal)
 }
 
 /** Call from the click itself: browsers ask for permission only after the person acts. */
@@ -92,10 +97,10 @@ export function linkedOrder(value: string | null) {
   return value && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined
 }
 
+/** The browser keeps its subscription, because someone else can turn notifications on here before this change is answered. */
 export const turnOffPush = () => save(async checkSession => {
   const device = await subscription()
   if (!device) return
   checkSession()
   await fetchApi<null>('/admin/push', { method: 'DELETE', body: JSON.stringify({ endpoint: device.endpoint }) })
-  await device.unsubscribe().catch(() => { /* The server sends nothing to this device anymore. */ })
 })

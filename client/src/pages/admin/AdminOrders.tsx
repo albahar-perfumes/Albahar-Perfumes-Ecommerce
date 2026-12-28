@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLingui } from '@lingui/react'
-import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { AdminPagination } from '../../components/AdminPagination'
 import { Button } from '../../components/Button'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import { Seo } from '../../components/Seo'
 import { ShopIcon } from '../../components/shop/ShopIcon'
@@ -35,6 +36,12 @@ const lanes: OrderQueue[][] = [['pack', 'placed'], ['courier'], ['failed', 'refu
 const list: OrderQueue[][] = [['pack', 'failed', 'refund', 'courier', 'settlement', 'placed']]
 
 type Linked = Pick<OrderFilters, 'view' | 'q'>
+
+// The question must cover an open sheet. Closing it returns focus to the control staff were using.
+function showOnTop(dialog: HTMLDialogElement) {
+  dialog.showModal()
+  return () => dialog.close()
+}
 
 /**
  * Today, the customer screens and notifications link to the orders they are about. Following a link starts the screen again.
@@ -118,9 +125,20 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
   )
   useEffect(() => { changes.refresh.current = refresh }, [changes.refresh, refresh])
   useEffect(() => {
-    window.addEventListener('notification-repeated', refresh)
-    return () => window.removeEventListener('notification-repeated', refresh)
+    // Another notification about the open order shows what changed, without a second history entry.
+    const update = (event: Event) => {
+      if (openId.current === undefined || openId.current !== linkedOrder(new URL((event as CustomEvent<string>).detail, location.origin).searchParams.get('order'))) return
+      event.preventDefault()
+      refresh()
+    }
+    window.addEventListener('notification-opened', update)
+    return () => window.removeEventListener('notification-opened', update)
   }, [refresh])
+
+  // Opening a notification starts this screen again, which would discard what staff typed. The manual order keeps its details while it is closed.
+  const manualDraft = useRef(false), sheetDraft = useRef(false)
+  const leaving = useBlocker(({ nextLocation, historyAction }) =>
+    historyAction === 'PUSH' && !!nextLocation.state?.notification && (manualDraft.current || sheetDraft.current))
 
   function changePage(page: number) {
     setNotice('')
@@ -145,17 +163,20 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
     if (order.id !== openId.current) unlink()
     openId.current = order.id
     arriving.current = undefined
+    sheetDraft.current = false
     setNotice('')
     if (changes.results[order.id]?.failed) changes.clear(order.id)
     setOpen({ order, form })
   }
   function close() {
     openId.current = arriving.current = undefined
+    sheetDraft.current = false
     unlink()
     setOpen(undefined)
   }
   // An answer can arrive after staff moved on to another order or form. That one must stay open.
   function closeForm({ order, form }: { order: AdminOrder; form?: OrderForm }) {
+    if (openId.current === order.id) sheetDraft.current = false
     setOpen(previous => previous?.order.id === order.id && previous.form === form ? { ...previous, form: undefined } : previous)
   }
   function act(order: AdminOrder, step: OrderStep) {
@@ -231,7 +252,9 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
       <Seo title={i18n.t('Manage Orders')} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
         <h1 ref={heading} tabIndex={-1} className="flex-1 text-3xl font-display font-semibold outline-none">{i18n.t('Orders')}</h1>
-        {can('create_manual_orders') && <ManualOrder locale={locale} canSetWholesale={can('edit_wholesale_prices')} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
+        {can('create_manual_orders') && <div className="contents" onChange={() => { manualDraft.current = true }}>
+          <ManualOrder locale={locale} canSetWholesale={can('edit_wholesale_prices')} refresh={refresh} onSaved={text => { manualDraft.current = false; setNotice(text); refresh() }} />
+        </div>}
       </div>
 
       {canView && <>
@@ -282,15 +305,21 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
         <AdminPagination {...pagination} setPage={changePage} />
       </>}
 
-      {open && <OrderSheet key={open.order.id} order={open.order} form={open.form} locale={locale} can={can} changes={changes}
-        busy={changes.busy.includes(open.order.id)} result={changes.results[open.order.id]} outdated={refreshFailed || !!error}
-        closeForm={() => closeForm(open)} act={step => act(open.order, step)}
-        refresh={error ? reload : refresh} onClose={close} />}
-      {settling && <SettlementSheet locale={locale} onClose={() => { setSettling(false); refresh() }} onRecorded={() => {
-        setSettling(false)
-        setNotice(i18n.t('Settlement recorded.'))
-        refresh()
-      }} />}
+      <div className="contents" onChange={() => { sheetDraft.current = true }}>
+        {open && <OrderSheet key={open.order.id} order={open.order} form={open.form} locale={locale} can={can} changes={changes}
+          busy={changes.busy.includes(open.order.id)} result={changes.results[open.order.id]} outdated={refreshFailed || !!error}
+          closeForm={() => closeForm(open)} act={step => act(open.order, step)}
+          refresh={error ? reload : refresh} onClose={close} />}
+        {settling && <SettlementSheet locale={locale} onClose={() => { sheetDraft.current = false; setSettling(false); refresh() }} onRecorded={() => {
+          sheetDraft.current = false
+          setSettling(false)
+          setNotice(i18n.t('Settlement recorded.'))
+          refresh()
+        }} />}
+      </div>
+      {leaving.state === 'blocked' && <dialog ref={showOnTop} onCancel={leaving.reset} className="bg-transparent text-ink backdrop:bg-transparent">
+        <ConfirmDialog message={i18n.t('Leave this page? You will lose your unsaved changes.')} onConfirm={leaving.proceed} onCancel={leaving.reset} />
+      </dialog>}
     </>
   )
 }
