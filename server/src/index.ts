@@ -115,13 +115,12 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()')
   next()
 })
-morgan.token('redacted-url', (req) => {
-  const u = req.url || ''
-  // Staff can search for a name, an email address or a phone number.
-  return u.replace(/([?&](?:sig|token|q)=)[^&\s]*/g, '$1REDACTED')
-})
+// Staff can search for a name, an email address or a phone number.
+const redact = (url: string) => url.replace(/([?&](?:sig|token|q)=)[^&\s]*/g, '$1REDACTED')
+morgan.token('redacted-url', (req) => redact((req as express.Request).originalUrl || req.url || ''))
+morgan.token('redacted-referrer', (req) => redact(req.headers.referer || req.headers.referrer?.toString() || '-'))
 app.use(morgan(isProduction
-  ? ':remote-addr - :remote-user [:date[clf]] ":method :redacted-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
+  ? ':remote-addr - :remote-user [:date[clf]] ":method :redacted-url HTTP/:http-version" :status :res[content-length] ":redacted-referrer" ":user-agent"'
   : ':method :redacted-url :status :response-time ms - :res[content-length]'))
 app.use(correlationMiddleware)
 app.use(cors({
