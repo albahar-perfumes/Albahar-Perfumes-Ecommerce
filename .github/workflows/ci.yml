@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   server:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     env:
       FFMPEG_PATH: /usr/bin/ffmpeg
     defaults:
@@ -39,7 +39,7 @@ jobs:
       - run: npm test
 
   client:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: client
@@ -58,7 +58,7 @@ jobs:
       - run: npm run build
 
   browsers:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
