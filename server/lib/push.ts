@@ -26,8 +26,9 @@ export function pushKey() {
   return vapidKeys()?.publicKey ?? null
 }
 
-export function checkPushConfig() {
-  if (pushKey()) return
+/** Call once the database is ready. Also sends what the last stop left behind. */
+export function startPush() {
+  if (pushKey()) return void sendQueued()
   console.warn(process.env.VAPID_PUBLIC_KEY || process.env.VAPID_PRIVATE_KEY
     ? '⚠️  VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not a valid pair. Staff notifications are off.'
     : '⚠️  VAPID_PUBLIC_KEY/PRIVATE_KEY not set. Staff notifications are off.')
@@ -56,8 +57,8 @@ function queue(kind: Kind, orderId: number | null, key: string | null) {
   }
 }
 
-export function pushOrderStatus(orderId: number, status: string) {
-  if (status === 'confirmed' || status === 'delivery_failed') queue(status, orderId, null)
+export function pushOrderStatus(orderId: number, status: 'confirmed' | 'delivery_failed') {
+  queue(status, orderId, null)
 }
 
 export function pushWalletLow(webhookId: string) {

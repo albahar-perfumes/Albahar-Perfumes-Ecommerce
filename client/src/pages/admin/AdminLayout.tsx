@@ -1,5 +1,6 @@
 import { Outlet, useLocation, useMatches, useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+import { useLocale } from '../../contexts/LocaleContext'
 import { can, hasAdminNavigation, type Permission } from '../../lib/types'
 import { useLingui } from '@lingui/react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -8,7 +9,7 @@ import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { LoginPage } from '../LoginPage'
 import { isInstalledApp } from '../../lib/adminApp'
-import { linkedOrder, onNotificationOpened } from '../../lib/adminPush'
+import { linkedOrder, onNotificationOpened, updatePushLocale } from '../../lib/adminPush'
 import { AdminNotice } from './AdminNotice'
 import { AdminSidebar, AdminTabs, AdminTools, OtherPages, type AdminNav } from './AdminNavigation'
 import { useLogout } from './useLogout'
@@ -27,7 +28,20 @@ function RefreshLegacyProfile() {
 export function AdminLayout() {
   const navigate = useNavigate()
   // A tapped notification opens its screen in the admin that is already open.
-  useEffect(() => onNotificationOpened(path => void navigate(path)), [navigate])
+  useEffect(() => onNotificationOpened(path => {
+    // The order is already open, so read it again instead of adding the same address to the history.
+    if (path === location.pathname + location.search) window.dispatchEvent(new Event('notification-repeated'))
+    else void navigate(path)
+  }), [navigate])
+  const { user } = useAuth()
+  const { locale } = useLocale()
+  const notified = can(user, 'view_orders') && user?.id
+  useEffect(() => {
+    if (!notified) return
+    const ac = new AbortController()
+    updatePushLocale(locale, ac.signal).catch(() => { /* The next visit tries again. */ })
+    return () => ac.abort()
+  }, [notified, locale])
   return <><AdminNotice /><AdminContent /></>
 }
 

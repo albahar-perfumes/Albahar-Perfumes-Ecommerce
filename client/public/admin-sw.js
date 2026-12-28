@@ -80,10 +80,16 @@ self.addEventListener('notificationclick', event => {
   const url = adminAddress(event.notification.data?.url)
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const admin = open.find(client => /^\/admin(\/|$)/.test(new URL(client.url).pathname))
+    const answers = open.filter(client => /^\/admin(\/|$)/.test(new URL(client.url).pathname)).map(client => new Promise(resolve => {
+      const { port1, port2 } = new MessageChannel()
+      port1.onmessage = () => resolve({ client, port: port1 })
+      client.postMessage({ type: 'open-notification' }, [port2])
+    }))
+    // The offline page and a page that is still loading do not answer. A browser allows a new window only shortly after the tap.
+    const admin = answers.length && await Promise.race([...answers, new Promise(resolve => { setTimeout(resolve, 700) })])
     if (!admin) return self.clients.openWindow(url)
     // The page follows the address itself, so an editor can still warn about unsaved changes.
-    admin.postMessage({ type: 'open-notification', url })
-    await admin.focus()
+    admin.port.postMessage(url)
+    await admin.client.focus()
   })())
 })

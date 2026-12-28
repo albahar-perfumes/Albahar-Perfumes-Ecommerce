@@ -117,6 +117,10 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
   useEffect(() => { changes.refresh.current = refresh }, [changes.refresh, refresh])
+  useEffect(() => {
+    window.addEventListener('notification-repeated', refresh)
+    return () => window.removeEventListener('notification-repeated', refresh)
+  }, [refresh])
 
   function changePage(page: number) {
     setNotice('')

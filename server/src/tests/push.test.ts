@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events'
 import https from 'node:https'
 import { generateVAPIDKeys } from 'web-push'
 import { getDb } from '../../db/index.js'
-import { isPushEndpoint } from '../../lib/push.js'
+import { isPushEndpoint, startPush } from '../../lib/push.js'
 import { changeOrder, releaseBooking, startOrder } from '../../lib/orderState.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
 
@@ -206,6 +206,13 @@ it('sends nothing when an order goes back to Confirmed for another courier', asy
   app.db.prepare("UPDATE orders SET delivery_status = 'canceled' WHERE id = 19").run()
   assert.deepEqual(await pushes(() => releaseBooking(19)), [])
   assert.equal(app.db.prepare('SELECT status FROM orders WHERE id = 19').pluck().get(), 'confirmed')
+})
+
+it('sends what the last stop left behind, once and only while it is recent', async () => {
+  await turnOn(packer, phone('packer'))
+  app.db.exec(`INSERT INTO push_events (kind, created_at) VALUES ('wallet_low', datetime('now')), ('wallet_low', datetime('now', '-2 hours'))`)
+  assert.equal((await pushes(startPush)).length, 1)
+  assert.deepEqual(await pushes(startPush), [])
 })
 
 it('sends nothing for a change that is rolled back', async () => {

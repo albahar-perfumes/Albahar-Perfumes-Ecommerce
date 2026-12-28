@@ -81,6 +81,13 @@ async function answerAdmin(page: Page, key: string | null = KEY) {
   return sent
 }
 
+/** Hands a tapped notification to the open admin the way the service worker does. */
+const tap = (page: Page, path: string) => page.evaluate(path => new Promise<void>(resolve => {
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => { port1.postMessage(path); resolve() }
+  navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'open-notification' }, ports: [port2] }))
+}), path)
+
 const log = (page: Page) => page.evaluate(() => (window as unknown as { pushLog: string[] }).pushLog)
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -99,13 +106,15 @@ test('staff turn store notifications on and off for this device, and the browser
   await expect(toggle).toHaveAccessibleDescription(/^Turn on notifications for this device only\. You get a notification when an order is confirmed/)
   expect(await log(page)).toEqual([])
 
-  const before = await toggle.boundingBox()
+  // At the end of a short page, a shorter help text would scroll the page and move the switch.
+  await page.setViewportSize({ width: 390, height: 520 })
   await toggle.focus()
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const before = await toggle.boundingBox()
   await page.keyboard.press('Space')
   await expect(toggle).toBeChecked()
   await expect(toggle).toHaveAccessibleDescription('Notifications are on for this device.')
   await expect(toggle).toBeFocused()
-  // The help gets shorter. The switch stays where staff tapped it.
   expect(await toggle.boundingBox()).toEqual(before)
   expect(await log(page)).toEqual(['ask', 'subscribe'])
   expect(sent.find(request => request.method === 'PUT')?.body).toEqual({
@@ -130,7 +139,65 @@ test('a switch that is on sends the new language to the server', async ({ page }
   expect(sent.find(request => request.method === 'PUT')?.body.locale).toBe('ar')
   await page.getByRole('button', { name: /التبديل إلى الإنجليزية/ }).first().click()
   await expect(page.getByRole('switch', { name: 'Store notifications' })).toBeChecked()
-  expect(sent.filter(request => request.method === 'POST').at(-1)?.body).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', locale: 'en' })
+  const language = () => sent.filter(request => request.method === 'POST').at(-1)?.body
+  await expect.poll(language).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', locale: 'en' })
+  // The language can change on any screen.
+  await page.getByRole('link', { name: 'Orders', exact: true }).first().click()
+  await page.getByRole('button', { name: /Switch to Arabic/ }).first().click()
+  await expect.poll(language).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', locale: 'ar' })
+})
+
+test('the switch stays on when the browser cannot find the device to turn off', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  const sent = await answerAdmin(page)
+  await page.goto('/admin')
+  const toggle = page.getByRole('switch', { name: 'Store notifications' })
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  await page.evaluate(() => { navigator.serviceWorker.getRegistration = () => Promise.reject(new Error('Lookup failed')) })
+  await toggle.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not save.' })).toBeVisible()
+  await expect(toggle).toBeChecked()
+  expect(sent.filter(request => request.method === 'DELETE')).toEqual([])
+})
+
+test('a permission answered after someone else signs in does not turn on their notifications', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await page.addInitScript(() => localStorage.setItem('token', '"first"'))
+  const sent = await answerAdmin(page)
+  await page.goto('/admin')
+  await page.evaluate(() => {
+    Notification.requestPermission = () => new Promise(resolve => { Object.assign(window, { allow: () => resolve('granted') }) })
+  })
+  await page.getByRole('switch', { name: 'Store notifications' }).click()
+  await page.evaluate(() => {
+    localStorage.setItem('token', '"second"')
+    ;(window as unknown as { allow: () => void }).allow()
+  })
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not save.' })).toBeVisible()
+  expect(sent.filter(request => request.method === 'PUT')).toEqual([])
+})
+
+test('staff who leave Today while the switch saves see the result when they return', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await answerAdmin(page)
+  let save!: () => void
+  const held = new Promise<void>(resolve => { save = resolve })
+  await page.route('**/api/admin/push', async route => { await held; await route.fallback() })
+  await page.goto('/admin')
+  const toggle = page.getByRole('switch', { name: 'Store notifications' })
+  const saving = page.waitForRequest('**/api/admin/push')
+  await toggle.click()
+  await saving
+  await page.getByRole('link', { name: 'Orders', exact: true }).first().click()
+  await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
+  await page.getByRole('link', { name: 'Today', exact: true }).first().click()
+  await expect(toggle).not.toBeChecked()
+  save()
+  await expect(toggle).toBeChecked()
 })
 
 test('a refused or blocked permission leaves the switch off, in place and focused', async ({ page }) => {
@@ -156,7 +223,7 @@ test.describe('on an iPhone outside the app', () => {
   test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' })
 
   test('staff learn to add the app to the Home Screen', async ({ page }) => {
-    await fakeBrowser(page, { push: false })
+    await fakeBrowser(page)
     await signIn(page, { locale: 'ar' })
     await answerAdmin(page)
     await page.goto('/admin')
@@ -190,10 +257,7 @@ test('a notification opens its order, also one outside the work queue, and closi
   await answerAdmin(page)
   await page.goto('/admin')
   await expect(page.getByText("Today's sales")).toBeVisible()
-  // The service worker hands the tapped notification to the open admin.
-  const tap = (url: string) => page.evaluate(url => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'open-notification', url } })), url)
-  await tap('https://example.test/admin/orders?order=11')
-  await tap('/admin/orders?order=18')
+  await tap(page, '/admin/orders?order=18')
   const sheet = page.locator('.admin-sheet')
   await expect(sheet.getByRole('heading', { name: 'Order #18' })).toBeFocused()
   await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
@@ -210,8 +274,14 @@ test('a notification opens its order, also one outside the work queue, and closi
   await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
   await expect(sheet).toHaveCount(0)
 
-  await tap('/admin/orders?order=11')
+  await tap(page, '/admin/orders?order=11')
   await expect(sheet.getByRole('heading', { name: 'Order #11' })).toBeVisible()
+  // A second notification about the open order shows its new state and adds nothing to the history.
+  const visits = await page.evaluate(() => history.length)
+  await page.route(/\/api\/admin\/orders(\?.*|\/11)$/, route => answerOrders(route, [{ ...orders[0], status: 'delivery_failed' }]))
+  await tap(page, '/admin/orders?order=11')
+  await expect(sheet.getByText('Delivery failed').first()).toBeVisible()
+  expect(await page.evaluate(() => history.length)).toBe(visits)
 })
 
 test('an order that no longer exists or a broken number still shows the orders', async ({ page }) => {
@@ -231,11 +301,12 @@ test('an order that no longer exists or a broken number still shows the orders',
 test('staff who cannot view orders never load the linked order', async ({ page }) => {
   await signIn(page, { permissions: ['create_manual_orders'] })
   await answerAdmin(page)
-  const read = page.waitForRequest(/\/api\/admin\/orders\/18$/, { timeout: 2000 }).then(() => true, () => false)
+  const reads: string[] = []
+  page.on('request', request => { if (/\/api\/admin\/orders\/18$/.test(request.url())) reads.push(request.url()) })
   await page.goto('/admin/orders?order=18')
   await expect(page.getByRole('button', { name: 'Manual order' })).toBeVisible()
   await expect(page.locator('.admin-sheet')).toHaveCount(0)
-  expect(await read).toBe(false)
+  expect(reads).toEqual([])
 })
 
 test('after login, staff return to the order from the notification', async ({ page }) => {
@@ -274,6 +345,8 @@ test('the service worker shows the notification, leads only into the admin and k
     Object.assign(self, { shown })
     const { registration } = self as unknown as ServiceWorkerGlobalScope
     registration.showNotification = async (title, options) => { shown.push({ title, ...options }) }
+    const { clients } = self as unknown as ServiceWorkerGlobalScope
+    clients.openWindow = async url => { shown.push({ opened: url }); return null }
   })
   /** Sends a browser event to the worker and waits for the work it starts. */
   const deliver = (type: 'push' | 'notificationclick', data: object) => worker.evaluate(async ([type, data]) => {
@@ -296,4 +369,10 @@ test('the service worker shows the notification, leads only into the admin and k
   await deliver('notificationclick', { url: '/admin/orders?order=11' })
   await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #11' })).toBeVisible()
   expect(await page.evaluate(() => caches.keys())).toEqual([])
+
+  // The offline page has an admin address but cannot open an order, so the order gets its own window.
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'No internet connection' })).toBeVisible()
+  expect((await deliver('notificationclick', { url: '/admin/orders?order=18' })).at(-1)).toEqual({ opened: '/admin/orders?order=18' })
 })
