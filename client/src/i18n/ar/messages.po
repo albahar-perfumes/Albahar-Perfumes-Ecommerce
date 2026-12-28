@@ -3498,6 +3498,41 @@ msgid "Install app"
 msgstr "تثبيت التطبيق"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Store notifications"
+msgstr "إشعارات المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Unavailable"
+msgstr "غير متاحة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Notifications are on for this device."
+msgstr "الإشعارات مفعّلة على هذا الجهاز."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Turn on notifications for this device only. You get a notification when an order is confirmed, a delivery fails or the Armada wallet balance is low."
+msgstr "فعّل الإشعارات على هذا الجهاز فقط. يصلك إشعار عند تأكيد طلب أو تعذّر توصيله أو انخفاض رصيد محفظة أرمادا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Notifications are blocked. Allow notifications for this site in your browser or phone settings."
+msgstr "الإشعارات محظورة. اسمح لهذا الموقع بإرسال الإشعارات من إعدادات المتصفح أو الهاتف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "This browser does not support notifications. Open the admin in another browser."
+msgstr "هذا المتصفح لا يدعم الإشعارات. افتح إدارة المتجر في متصفح آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "On iPhone, notifications work only in the app. Add Al Bahar to your Home Screen, then open it there and turn on notifications."
+msgstr "على iPhone، لا تعمل الإشعارات إلا في التطبيق. أضف تطبيق Al Bahar إلى الشاشة الرئيسية، ثم افتحه من هناك وفعّل الإشعارات."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
 msgid "Install the admin app"
 msgstr "تثبيت تطبيق إدارة المتجر"
@@ -6802,6 +6837,11 @@ msgstr "نتائج البحث عن «{query}»"
 #: src/pages/admin/AdminOrders.tsx
 msgid "Clear this filter"
 msgstr "إلغاء هذه التصفية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {number} was not found."
+msgstr "لم نجد الطلب رقم {number}."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx

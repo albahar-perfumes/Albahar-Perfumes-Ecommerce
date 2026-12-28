@@ -1,4 +1,5 @@
 import { getDb } from '../db/index.js'
+import { pushOrderStatus } from './push.js'
 
 const moves = {
   placed: ['confirmed', 'cancelled'],
@@ -26,6 +27,8 @@ export function isFulfilment(value: unknown): value is Fulfilment {
 
 export function record(id: number, field: 'payment' | 'fulfilment' | 'settlement' | 'invoice', old: string | null, next: string, actor: Actor, note?: string) {
   const staff = typeof actor === 'object'
+  // An order that returns to Confirmed after a failed delivery or a cancelled booking is not a new order.
+  if (field === 'fulfilment' && (next === 'delivery_failed' || (next === 'confirmed' && (old === null || old === 'placed')))) pushOrderStatus(id, next)
   return getDb().prepare(`INSERT INTO order_history (order_id, field, old_value, new_value, actor, staff_id, note)
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, field, old, next, staff ? 'staff' : actor, staff ? actor.staffId : null, note ?? null).lastInsertRowid
 }

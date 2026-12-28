@@ -9,6 +9,7 @@ import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { AdminHeading } from './AdminHeading'
 import { AdminIcon } from './AdminIcon'
 import { Money } from './Money'
+import { StoreNotifications } from './StoreNotifications'
 
 export default function AdminDashboard() {
   const { i18n } = useLingui()
@@ -38,6 +39,7 @@ export default function AdminDashboard() {
             {i18n.t('{count, plural, =0 {Armada holds no cash} one {Armada holds cash for # order} other {Armada holds cash for # orders}}', { count: stats.settlements.orders })}
           </Line>
           <Line to={stock ? '/admin/products?low=1' : undefined} label={i18n.t('Sizes with fewer than 5 bottles left')} value={stats.lowSizes} warn={stats.lowSizes > 0} />
+          <StoreNotifications />
         </div>
       </>}
     </PageState>

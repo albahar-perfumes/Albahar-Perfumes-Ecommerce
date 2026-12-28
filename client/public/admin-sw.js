@@ -52,3 +52,38 @@ self.addEventListener('fetch', event => {
   event.respondWith(fetch(event.request).catch(() =>
     new Response(offlinePage, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })))
 })
+
+// Store notifications. The server sends only a title, a short line and an admin address, and nothing is saved here.
+const adminAddress = url => {
+  try {
+    const target = new URL(url, self.location.origin)
+    return target.origin === self.location.origin && /^\/admin(\/|$)/.test(target.pathname) ? target.pathname + target.search : '/admin'
+  } catch { return '/admin' }
+}
+
+self.addEventListener('push', event => {
+  let data = {}
+  try { data = event.data?.json() ?? {} } catch { /* Show the plain notification below. */ }
+  const arabic = data.locale !== 'en'
+  event.waitUntil(self.registration.showNotification(String(data.title || (arabic ? 'إشعار من المتجر' : 'Store notification')), {
+    body: typeof data.body === 'string' ? data.body : '',
+    lang: arabic ? 'ar' : 'en',
+    dir: arabic ? 'rtl' : 'ltr',
+    tag: typeof data.tag === 'string' ? data.tag : undefined,
+    icon: '/admin-app/icon-192.png',
+    data: { url: adminAddress(data.url) },
+  }))
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  const url = adminAddress(event.notification.data?.url)
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const admin = open.find(client => /^\/admin(\/|$)/.test(new URL(client.url).pathname))
+    if (!admin) return self.clients.openWindow(url)
+    // The page follows the address itself, so an editor can still warn about unsaved changes.
+    admin.postMessage({ type: 'open-notification', url })
+    await admin.focus()
+  })())
+})

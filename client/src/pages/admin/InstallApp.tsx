@@ -8,7 +8,8 @@ const { userAgent, platform, maxTouchPoints } = navigator
 const apple = /iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
 const android = /Android/.test(userAgent)
 
-export function InstallApp() {
+/** Styled for the menu unless a class is given. */
+export function InstallApp({ className = 'flex min-h-11 items-center px-3 py-2 rounded-lg text-sm text-start cursor-pointer hover:bg-surface' }: { className?: string }) {
   const { i18n } = useLingui()
   const install = useInstallPrompt()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -40,8 +41,7 @@ export function InstallApp() {
   }
 
   return <>
-    <button type="button" onClick={open}
-      className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm text-start cursor-pointer hover:bg-surface">
+    <button type="button" onClick={open} className={className}>
       {i18n.t('Install app')}
     </button>
     <dialog ref={dialog} aria-labelledby={titleId} onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}

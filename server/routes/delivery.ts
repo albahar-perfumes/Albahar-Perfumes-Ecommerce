@@ -5,6 +5,7 @@ import { getDelivery, getWallet, estimateFee, isDeliveryCode } from '../lib/arma
 import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
+import { pushWalletLow } from '../lib/push.js'
 import { getAreaNames, getAreaData, isKuwaitAddress } from '../lib/kuwaitAddressData.js'
 import { matchesCourierRevision } from '../lib/orderState.js'
 import { bookDelivery, deliveryAddress, currentStep, reconcileDelivery, DELIVERY_STEPS, TERMINAL } from '../lib/booking.js'
@@ -278,6 +279,7 @@ router.post('/delivery/webhook', async (req, res) => {
       if (!current) throw new Error('Wallet lookup failed')
       const { balance, threshold, currency } = current
       if (threshold !== null && balance < threshold) {
+        pushWalletLow(id)
         await sendWhatsAppNotification(`⚠️ رصيد حساب أرمادا منخفض: ${balance.toFixed(3)} ${currency} (الحد الأدنى ${threshold.toFixed(3)} ${currency})`)
       }
       return

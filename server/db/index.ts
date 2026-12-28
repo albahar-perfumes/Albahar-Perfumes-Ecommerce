@@ -746,6 +746,22 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       CREATE TABLE library_slugs (slug TEXT PRIMARY KEY) WITHOUT ROWID`)
     },
   },
+  {
+    name: '2026-12-28-staff-notifications',
+    run(db) {
+      db.exec(`CREATE TABLE push_subscriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+        locale TEXT NOT NULL CHECK (locale IN ('ar', 'en')), device TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX push_subscriptions_by_user ON push_subscriptions(user_id);
+      CREATE TABLE push_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK (kind IN ('confirmed', 'delivery_failed', 'wallet_low')),
+        order_id INTEGER REFERENCES orders(id) ON DELETE CASCADE, event_key TEXT UNIQUE,
+        claimed INTEGER NOT NULL DEFAULT 0 CHECK (claimed IN (0, 1)), created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

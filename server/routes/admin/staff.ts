@@ -103,6 +103,7 @@ router.patch('/staff/:id', manage, async (req, res) => {
     if (grantsChanged) setPermissions(id, [...permissions])
     if (hash) db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?').run(hash, id)
     if (revoke) db.prepare('DELETE FROM password_reset_tokens WHERE user_id = ?').run(id)
+    if (disabled) db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(id)
     auditStaff(actor.id, id, 'staff_update', { ...details, passwordChanged: hash ? true : undefined, previousPermissions: grantsChanged ? current : undefined })
   })()
   res.json({ ok: true, data: null })

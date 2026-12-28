@@ -3498,6 +3498,41 @@ msgid "Install app"
 msgstr "Install app"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Store notifications"
+msgstr "Store notifications"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Unavailable"
+msgstr "Unavailable"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Notifications are on for this device."
+msgstr "Notifications are on for this device."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Turn on notifications for this device only. You get a notification when an order is confirmed, a delivery fails or the Armada wallet balance is low."
+msgstr "Turn on notifications for this device only. You get a notification when an order is confirmed, a delivery fails or the Armada wallet balance is low."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "Notifications are blocked. Allow notifications for this site in your browser or phone settings."
+msgstr "Notifications are blocked. Allow notifications for this site in your browser or phone settings."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "This browser does not support notifications. Open the admin in another browser."
+msgstr "This browser does not support notifications. Open the admin in another browser."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/StoreNotifications.tsx
+msgid "On iPhone, notifications work only in the app. Add Al Bahar to your Home Screen, then open it there and turn on notifications."
+msgstr "On iPhone, notifications work only in the app. Add Al Bahar to your Home Screen, then open it there and turn on notifications."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
 msgid "Install the admin app"
 msgstr "Install the admin app"
@@ -6802,6 +6837,11 @@ msgstr "Orders matching \"{query}\""
 #: src/pages/admin/AdminOrders.tsx
 msgid "Clear this filter"
 msgstr "Clear this filter"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {number} was not found."
+msgstr "Order {number} was not found."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx

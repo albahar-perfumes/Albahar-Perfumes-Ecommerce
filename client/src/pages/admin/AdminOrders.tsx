@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLingui } from '@lingui/react'
-import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { AdminPagination } from '../../components/AdminPagination'
 import { Button } from '../../components/Button'
 import { PageState } from '../../components/PageState'
@@ -10,6 +10,8 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminPage } from '../../hooks/useAdminFetch'
 import { getAdminOrder, getAdminOrders, type OrderFilters } from '../../lib/api/admin'
+import { HttpError } from '../../lib/api/core'
+import { linkedOrder } from '../../lib/adminPush'
 import { ORDER_STATUSES } from '../../lib/config'
 import { focusInView } from '../../lib/focusInView'
 import { settlementLabel, statusLabel } from '../../lib/orderLabels'
@@ -34,18 +36,22 @@ const list: OrderQueue[][] = [['pack', 'failed', 'refund', 'courier', 'settlemen
 
 type Linked = Pick<OrderFilters, 'view' | 'q'>
 
-/** Today and the customer screens link to the orders they are about. Following a link starts the screen again. */
+/**
+ * Today, the customer screens and notifications link to the orders they are about. Following a link starts the screen again.
+ * A notification names one order, which opens even when the list does not include it.
+ */
 export function AdminOrders() {
   const [params] = useSearchParams()
-  // Orders replaces its own address when staff leave a linked list. Every other change comes from a link or the browser's Back and Forward.
+  // Orders replaces its own address when staff leave a linked list or order. Every other change comes from a link or the browser's Back and Forward.
   const own = useNavigationType() === 'REPLACE'
   const view = params.get('view') === 'settlement' ? 'settlement' : 'queue', q = params.get('q')?.trim() ?? ''
-  const [arrival, setArrival] = useState({ view, q, visit: 0 })
-  if (arrival.view !== view || arrival.q !== q) setArrival({ view, q, visit: arrival.visit + (own ? 0 : 1) })
-  return <Orders key={arrival.visit} linked={{ view, q }} again={arrival.visit > 0} />
+  const order = linkedOrder(params.get('order'))
+  const [arrival, setArrival] = useState({ view, q, order, visit: 0 })
+  if (arrival.view !== view || arrival.q !== q || arrival.order !== order) setArrival({ view, q, order, visit: arrival.visit + (own ? 0 : 1) })
+  return <Orders key={arrival.visit} linked={{ view, q }} order={order} again={arrival.visit > 0} />
 }
 
-function Orders({ linked, again }: { linked: Linked; again: boolean }) {
+function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: number; again: boolean }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
@@ -58,17 +64,28 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
   const [notice, setNotice] = useState('')
   const [settling, setSettling] = useState(false)
   const [open, setOpen] = useState<{ order: AdminOrder; form?: OrderForm }>()
-  const openId = useRef<number>(undefined)
+  const openId = useRef(linkedId)
+  // The order a notification named, until it opens.
+  const arriving = useRef(linkedId)
   // The owner can take a permission away while this screen is open.
   if (open && !canView) setOpen(undefined)
   if (settling && !canSettle) setSettling(false)
   const changes = useOrderChanges()
   const navigate = useNavigate()
+  const { search: address } = useLocation()
+  // Closing the order must not leave an address that opens it again on reload or Forward.
+  function unlink() {
+    const next = new URLSearchParams(address)
+    if (!next.has('order')) return
+    next.delete('order')
+    void navigate({ search: next.toString() }, { replace: true, preventScrollReset: true })
+  }
 
   const { data: orders, response, loading, error, reload, refresh, refreshFailed, pagination } = useAdminPage(
     async (page, signal) => {
       if (!canView) {
         openId.current = undefined
+        arriving.current = undefined
         return { data: [], total: 0, queues: undefined, settlements: undefined }
       }
       const read = changes.startRead()
@@ -76,11 +93,24 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
       const id = openId.current
       // A change can move the open order out of this list. Staff still need to see what happened to it.
       const listed = answer.data.find(o => o.id === id)
-      const current = id === undefined ? undefined : listed ?? await getAdminOrder(id, signal)
+      let current = listed
+      if (id !== undefined && !listed) {
+        try { current = await getAdminOrder(id, signal) } catch (error) {
+          if (id !== arriving.current || !(error instanceof HttpError) || error.status !== 404) throw error
+          // A notification can name an order that no longer exists. The list still loads.
+          openId.current = arriving.current = undefined
+          if (!signal.aborted) {
+            setNotice(i18n.t('Order {number} was not found.', { number: id }))
+            unlink()
+          }
+        }
+      }
       // An empty later page is followed by a read of the last page that has orders.
       if (!signal.aborted && (page === 1 || answer.data.length)) {
         read(current && !listed ? [...answer.data, current] : answer.data)
-        if (current) setOpen(previous => previous?.order.id === current.id ? { ...previous, order: current } : previous)
+        const first = current?.id === arriving.current
+        if (first) arriving.current = undefined
+        if (current) setOpen(previous => previous?.order.id === current.id ? { ...previous, order: current } : first ? { order: current } : previous)
       }
       return answer
     },
@@ -108,13 +138,16 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
   })
 
   function openOrder(order: AdminOrder, form?: OrderForm) {
+    if (order.id !== openId.current) unlink()
     openId.current = order.id
+    arriving.current = undefined
     setNotice('')
     if (changes.results[order.id]?.failed) changes.clear(order.id)
     setOpen({ order, form })
   }
   function close() {
-    openId.current = undefined
+    openId.current = arriving.current = undefined
+    unlink()
     setOpen(undefined)
   }
   // An answer can arrive after staff moved on to another order or form. That one must stay open.

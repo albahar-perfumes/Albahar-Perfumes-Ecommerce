@@ -197,6 +197,8 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `WHATSAPP_NOTIFY_NUMBER`    | Store owner's number that receives the notifications (not the business number itself)       |
 | `KAPSO_TEMPLATE_NAME`       | Optional — approved Arabic utility template used when the owner's 24-hour window is closed   |
 | `KAPSO_ORDER_TEMPLATE_NAME` | Optional — six-variable utility template for new-order alerts (order, total, customer, products, address, delivery) |
+| `VAPID_PUBLIC_KEY`          | Public key for [store notifications on staff devices](#store-notifications-on-staff-devices). Leave both keys unset to keep notifications off. |
+| `VAPID_PRIVATE_KEY`         | Matching private key. Keep it on the server. |
 | `UPAYMENTS_API_KEY`         | uPayments API key from merchant dashboard                                                   |
 | `UPAYMENTS_SECRET`          | uPayments API Secret Key; HMAC-signs API requests (mandatory from 2027-01-01)                |
 | `UPAYMENTS_ENVIRONMENT`     | `production` for live, `sandbox` for testing                                                |
@@ -365,6 +367,20 @@ If booking times out, use "Check booking" with the delivery code in Armada. The 
 ```
 
 The template version of a notification is the same content on a single line (template variables cannot hold line breaks) and is cut at 900 characters. Meta bills each template message at the utility rate; free-form messages are free up to Meta's monthly allowance of 1,000 per number.
+
+### Store notifications on staff devices
+
+The owner and staff with the "View orders" permission can turn on "Store notifications" at the bottom of Today on each device. The owner's WhatsApp alerts stay the same.
+
+When an order is confirmed or a delivery fails, the notification shows the fulfilment status and order number. It contains no customer details. Tap it to open the order. When Armada reports a low wallet balance, tap the notification to open Today.
+
+On iPhone and iPad, notifications work only after staff add the admin to the Home Screen and open it from there.
+
+1. In `server/`, run `npx web-push generate-vapid-keys` once. Keep the same key pair across deployments. If you replace it, staff must turn "Store notifications" off and back on for each device that used the old keys.
+2. Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. In Docker, set them in the server environment.
+3. Set `SERVER_URL` to the store's public HTTPS address. The server sends this address to push services as its contact. If `SERVER_URL` is missing or does not start with `https://`, the server uses `https://albaharperfumes.com`.
+
+If either key is missing or the pair is invalid, the server still starts and Today hides the switch. Disabling a staff member's account removes all its notification subscriptions. The server also removes a subscription when the device's push service reports that it no longer exists.
 
 ### Resend (transactional email)
 

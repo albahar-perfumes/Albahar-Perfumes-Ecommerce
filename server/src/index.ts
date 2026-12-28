@@ -44,6 +44,7 @@ import placesRoutes from '../routes/places.js'
 import blogRoutes from '../routes/blog.js'
 import sitemapRoutes from '../routes/sitemap.js'
 import { checkWhatsAppConfig } from '../lib/whatsapp.js'
+import { checkPushConfig } from '../lib/push.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -86,6 +87,7 @@ if (!process.env.TOKEN_SECRET) {
 }
 
 checkWhatsAppConfig()
+checkPushConfig()
 
 // https://business-api.tiktok.com/portal/docs/work-with-csp/v1.3
 const tiktok = ['https://analytics.tiktok.com', 'https://analytics-ipv6.tiktokw.us', 'https://ads.tiktok.com']

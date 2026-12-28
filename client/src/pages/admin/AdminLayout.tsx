@@ -1,4 +1,4 @@
-import { Outlet, useLocation, useMatches, Navigate } from 'react-router-dom'
+import { Outlet, useLocation, useMatches, useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { can, hasAdminNavigation, type Permission } from '../../lib/types'
 import { useLingui } from '@lingui/react'
@@ -8,6 +8,7 @@ import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { LoginPage } from '../LoginPage'
 import { isInstalledApp } from '../../lib/adminApp'
+import { linkedOrder, onNotificationOpened } from '../../lib/adminPush'
 import { AdminNotice } from './AdminNotice'
 import { AdminSidebar, AdminTabs, AdminTools, OtherPages, type AdminNav } from './AdminNavigation'
 import { useLogout } from './useLogout'
@@ -24,7 +25,16 @@ function RefreshLegacyProfile() {
 }
 
 export function AdminLayout() {
+  const navigate = useNavigate()
+  // A tapped notification opens its screen in the admin that is already open.
+  useEffect(() => onNotificationOpened(path => void navigate(path)), [navigate])
   return <><AdminNotice /><AdminContent /></>
+}
+
+/** After login, staff return to the order a notification named. Other screens start at the beginning, as before. */
+function loginAddress(path: string, search: string) {
+  const order = path === '/admin/orders' ? linkedOrder(new URLSearchParams(search).get('order')) : undefined
+  return order ? `/login?redirect=${encodeURIComponent(`/admin/orders?order=${order}`)}` : '/login'
 }
 
 /** Only the skip link in a staff preview focuses this area. Elsewhere, WebKit would focus it when staff click a button, so a form could not tell that focus was lost. */
@@ -37,7 +47,7 @@ function AdminContent() {
   const main = useMain()
   const { user, requestedLogout, logoutPending, logoutFailed, otherTabsOpen } = useAuth()
   const { i18n } = useLingui()
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, search } = useLocation()
   const missing = useMatches().some(match => match.id === 'admin-missing')
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const preview = isStaffPreview(path, hash)
@@ -52,7 +62,7 @@ function AdminContent() {
   if (!user && (installed || stay || (preview && !requestedLogout))) return <PlainPage><LoginPage staffPreview /></PlainPage>
   // Leaving before the server answers could end on a browser error page, which cannot finish the logout.
   if (!user && logoutPending) return null
-  if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace state={requestedLogout && otherTabsOpen ? { otherTabsOpen } : undefined} />
+  if (!user) return <Navigate to={requestedLogout ? '/' : loginAddress(path, search)} replace state={requestedLogout && otherTabsOpen ? { otherTabsOpen } : undefined} />
   if (requestedLogout) return null
   if ((preview || installed) && !hasAdminNavigation(user.role)) return <PlainPage>{denied}</PlainPage>
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
