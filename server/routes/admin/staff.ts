@@ -5,7 +5,7 @@ import { getDb } from '../../db/index.js'
 import { auditStaff } from '../../lib/audit.js'
 import { PERMISSIONS, type Permission } from '../../lib/permissions.js'
 import { permissionsFor, requirePermission, type AuthUser } from '../../middleware/auth.js'
-import { newPassword, signupFormSchema } from '../../src/lib/schemas.js'
+import { signupFormSchema } from '../../src/lib/schemas.js'
 
 const router = Router()
 const manage = requirePermission('manage_staff')
@@ -15,7 +15,7 @@ const fields = z.strictObject({
   phone: z.string().regex(/^\+?\d{7,15}$/),
   permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length).transform(list => PERMISSIONS.filter(p => list.includes(p))),
 })
-const create = fields.extend({ password: newPassword })
+const create = fields.extend({ password: signupFormSchema.shape.password })
 const edit = create.extend({ disabled: z.boolean() }).partial()
 const forbidden = { ok: false, error: 'Forbidden' }
 

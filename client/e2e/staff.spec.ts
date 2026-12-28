@@ -175,7 +175,10 @@ for (const [lang, short, long] of [
       await expect(page.getByRole('alert')).toHaveText(message)
     }
   }
-  const twice = async (password: string) => { for (const field of await page.locator('[autocomplete=new-password]').all()) await field.fill(password) }
+  const twice = async (password: string) => {
+    await submit.waitFor()
+    for (const field of await page.locator('[autocomplete=new-password]').all()) await field.fill(password)
+  }
   await page.goto(`/signup?lang=${lang}`)
   await page.locator('#signup-name_ar').fill('ليلى')
   await page.locator('#signup-name_en').fill('Laila')
