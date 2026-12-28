@@ -21,7 +21,9 @@ const support = [
   { ar: 'الشروط والأحكام', en: 'Terms & Conditions', url: '/terms' },
   { ar: 'سياسة الخصوصية', en: 'Privacy policy', url: '/terms#privacy' },
 ]
-export const storePages = [...header, ...support]
+const library = { ar: 'مكتبة العطور', en: 'Perfume library', url: '/library' }
+// The starting menu leaves the library out, because it has no books until staff add some.
+export const storePages = [...header, ...support, library]
 /** Pages that the menu can link to once staff publish them. /terms always exists. */
 export const policyPages = policySlugs.filter(slug => slug !== 'terms').map(slug => ({ ...policyTitles[slug], url: `/${slug}` }))
 export const categoryPath = /^\/products\?category_slug=[a-zA-Z\d%+*_.-]+$/

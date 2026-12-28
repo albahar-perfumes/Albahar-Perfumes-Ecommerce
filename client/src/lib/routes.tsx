@@ -21,6 +21,8 @@ import { PolicyPage } from '../pages/PolicyPage'
 import { ComplaintsPage } from '../pages/ComplaintsPage'
 import { NdaPage } from '../pages/NdaPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { LibraryPage } from '../pages/LibraryPage'
+import { BookPage } from '../pages/BookPage'
 import { LocaleProvider } from '../contexts/LocaleContext'
 import { ThemeProvider } from '../contexts/ThemeContext'
 import { AuthProvider } from '../contexts/AuthContext'
@@ -58,6 +60,7 @@ const AdminPages = lazy(() => import('../pages/admin/AdminPages'))
 const AdminPolicy = lazy(() => import('../pages/admin/AdminPolicy'))
 const AdminMenu = lazy(() => import('../pages/admin/AdminMenu'))
 const AdminDocuments = lazy(() => import('../pages/admin/AdminDocuments'))
+const AdminLibrary = lazy(() => import('../pages/admin/AdminLibrary'))
 const AdminSettings = lazy(() => import('../pages/admin/AdminSettings'))
 
 // A tracker loaded in the shop can observe later navigations in the same document.
@@ -117,6 +120,8 @@ export const router = createBrowserRouter(
         {policySlugs.map(slug => <Route key={slug} path={`/${slug}`} element={<PolicyPage key={slug} slug={slug} />} />)}
         <Route path="/blog" element={<BlogPage />} />
         <Route path="/blog/:slug" element={<BlogPostPage />} />
+        <Route path="/library" element={<LibraryPage />} />
+        <Route path="/library/:slug" element={<BookPage />} />
         <Route path="/complaints" element={<ComplaintsPage />} />
         <Route path="/nda-request" element={<NdaPage />} />
         <Route id="admin" path="/admin" element={<Suspense fallback={null}><AdminLayout /></Suspense>}>
@@ -142,6 +147,7 @@ export const router = createBrowserRouter(
           <Route path="policies/:slug" element={<Suspense fallback={null}><AdminPolicy /></Suspense>} />
           <Route path="menu" element={<Suspense fallback={null}><AdminMenu /></Suspense>} />
           <Route path="documents" element={<Suspense fallback={null}><AdminDocuments /></Suspense>} />
+          <Route path="library" element={<Suspense fallback={null}><AdminLibrary /></Suspense>} />
           <Route path="settings" element={<AdminSettings />} />
           {/* Without this, an unknown admin address opens as a shop page and starts shopper tracking. */}
           <Route id="admin-missing" path="*" element={<Suspense fallback={null}><AdminNotFound /></Suspense>} />

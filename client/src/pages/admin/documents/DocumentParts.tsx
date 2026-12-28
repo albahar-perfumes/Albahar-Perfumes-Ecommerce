@@ -5,7 +5,7 @@ import { Textarea } from '../../../components/Input'
 import { ShopIcon } from '../../../components/shop/ShopIcon'
 import { documentTitleLimit, pdfLimit, type AdminDocument } from '../../../lib/api/documents'
 import { fileSize } from '../../../lib/fileSize'
-import type { Documents, UploadTarget } from './useDocuments'
+import type { Documents, PdfList, UploadTarget } from './useDocuments'
 import './documents.css'
 
 type Titles = Pick<AdminDocument, 'title_ar' | 'title_en'>
@@ -29,21 +29,26 @@ export function PublishState({ published }: Pick<AdminDocument, 'published'>) {
   </span>
 }
 
-/** A file input styled as a button. The native input stays on top, so it keeps its keyboard and validation behaviour. */
+/** A file input styled as a button. The native input stays on top, so it keeps its keyboard and validation behaviour.
+ * While busy it refuses files but stays enabled, because a disabled input loses focus. */
 export function PdfPicker({ label, busy = false, required = false, onPick }: {
   label: string; busy?: boolean; required?: boolean; onPick: (file: File) => void
 }) {
   return <label aria-disabled={busy || undefined} className="relative inline-flex min-h-11 items-center gap-2 rounded-md border border-primary-text px-5 py-2 text-primary-text hover:bg-primary-dim/20 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
     <ShopIcon name="upload" /><span>{label}</span>
     <input type="file" accept="application/pdf,.pdf" required={required} className="absolute inset-0 size-full cursor-pointer opacity-0 file:cursor-pointer"
-      onClick={e => { if (busy) e.preventDefault() }}
-      onChange={e => { const file = e.target.files?.[0]; if (file) onPick(file) }} />
+      onClick={e => { if (busy) e.preventDefault() }} onDrop={e => { if (busy) e.preventDefault() }}
+      onChange={e => {
+        const file = e.target.files?.[0]
+        if (busy) e.target.value = ''
+        else if (file) onPick(file)
+      }} />
   </label>
 }
 
 /** Upload progress, or the reason the last file was not accepted. */
-export function UploadStatus({ documents: { upload, rejected, cancelUpload }, target, live = false }: {
-  documents: Documents; target: UploadTarget; live?: boolean
+export function UploadStatus({ documents: { upload, rejected, missing, cancelUpload }, target, live = false }: {
+  documents: PdfList; target: UploadTarget; live?: boolean
 }) {
   const { i18n } = useLingui()
   if (upload?.target === target) {
@@ -59,13 +64,14 @@ export function UploadStatus({ documents: { upload, rejected, cancelUpload }, ta
       {live && <p className="mt-2 text-sm text-ink-muted">{i18n.t('Customers can still open the current file until the upload finishes. The link stays the same.')}</p>}
     </div>
   }
-  if (rejected?.target !== target) return null
-  const { problem, name } = rejected
+  const reason = rejected[target]
+  if (!reason) return null
+  const { problem, name } = reason
   const [heading, advice] = {
     type: [i18n.t('This file is not a PDF'), i18n.t('Save the document as a PDF, then choose that file. Changing the file name alone does not convert it.')],
     incomplete: [i18n.t('This PDF is incomplete'), i18n.t('Save or download the PDF again, then choose the new file.')],
     size: [i18n.t('The file is larger than {limit}', { limit: fileSize(i18n, pdfLimit) }), i18n.t('Reduce the PDF size, then choose it again.')],
-    titles: [i18n.t('The file was not uploaded'), i18n.t('Enter a title in Arabic and English.')],
+    titles: [i18n.t('The file was not uploaded'), missing],
     failed: [i18n.t('Could not confirm the upload'), i18n.t('Check your connection and the document list before trying again.')],
   }[problem]
   return <div role="alert" className="rounded-md bg-error-subtle px-4 py-3 text-destructive">
@@ -105,11 +111,14 @@ export function UploadForm({ documents, product, onDone, onCancel }: {
   </form>
 }
 
-export function Notice({ documents: { notice, busy, refresh } }: { documents: Documents }) {
+/** The result of the last change, below any `failures` that staff still have to fix. */
+export function Notice({ documents: { notice, busy, refresh }, failures = [] }: { documents: PdfList; failures?: string[] }) {
   const { i18n } = useLingui()
   const box = useRef<HTMLDivElement>(null)
-  return <div ref={box} tabIndex={-1} role={notice?.failed ? 'alert' : 'status'}
-    className={notice ? `document-notice ms-auto mt-6 w-fit max-w-[calc(100%-60px)] rounded-md border px-3 py-2 ${notice.failed ? 'border-destructive bg-error-subtle text-destructive' : 'border-border bg-surface-raised'}` : 'sr-only'}>
+  const failed = notice?.failed || failures.length > 0
+  return <div ref={box} tabIndex={-1} role={failed ? 'alert' : 'status'}
+    className={notice || failed ? `document-notice ms-auto mt-6 w-fit max-w-[calc(100%-60px)] rounded-md border px-3 py-2 ${failed ? 'border-destructive bg-error-subtle text-destructive' : 'border-border bg-surface-raised'}` : 'sr-only'}>
+    {failures.map((text, i) => <p key={i}>{text}</p>)}
     {notice?.text}
     {notice?.stale && <Button type="button" variant="ghost" className="ms-3 min-h-11 min-w-11 underline" aria-disabled={busy || undefined} onClick={async () => { await refresh(); box.current?.focus() }}>{i18n.t('Retry')}</Button>}
   </div>

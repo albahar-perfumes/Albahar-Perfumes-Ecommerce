@@ -8055,3 +8055,199 @@ msgstr "حُفظت المعلومات الشخصية."
 #: src/pages/ProfilePage.tsx
 msgid "Address saved."
 msgstr "حُفظ العنوان."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+#: src/pages/BookPage.tsx
+msgid "All books"
+msgstr "كل الكتب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+#: src/pages/BookPage.tsx
+msgid "Book language"
+msgstr "لغة الكتاب"
+
+#. js-lingui-explicit-id
+#: src/pages/BookPage.tsx
+msgid "File"
+msgstr "الملف"
+
+#. js-lingui-explicit-id
+#: src/pages/BookPage.tsx
+msgid "Read the book"
+msgstr "اقرأ الكتاب"
+
+#. js-lingui-explicit-id
+#: src/pages/BookPage.tsx
+msgid "More books"
+msgstr "كتب أخرى"
+
+#. js-lingui-explicit-id
+#: src/pages/LibraryPage.tsx
+msgid "Perfume library"
+msgstr "مكتبة العطور"
+
+#. js-lingui-explicit-id
+#: src/pages/LibraryPage.tsx
+msgid "Books on oud, bakhoor and perfume oils. Read the PDF in a new tab or download it for free without an account."
+msgstr "كتب مجانية عن العود والبخور والزيوت العطرية. يمكنك فتح أي كتاب بصيغة PDF في علامة تبويب جديدة أو تنزيله من دون حساب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+#: src/pages/LibraryPage.tsx
+msgid "No books yet"
+msgstr "لا توجد كتب بعد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Library books"
+msgstr "كتب المكتبة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Enter the title and description in both Arabic and English. Choose the language of the PDF."
+msgstr "أدخل عنوان الكتاب ووصفه بالعربية والإنجليزية. اختر لغة النص في ملف PDF."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Could not save \"{title}\". The cover image is no longer available."
+msgstr "تعذّر حفظ \"{title}\". لم تعد صورة الغلاف متاحة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "The cover image is no longer available. Select \"Replace cover\" to choose the image again or \"Remove cover\" to continue without a cover."
+msgstr "لم تعد صورة الغلاف متاحة. اختر \"استبدال الغلاف\" لاختيار الصورة مرة أخرى أو \"إزالة الغلاف\" للمتابعة من دون غلاف."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book order saved."
+msgstr "حُفظ ترتيب الكتب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Add a book"
+msgstr "إضافة كتاب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Could not load the library."
+msgstr "تعذّر تحميل المكتبة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Upload the PDF and enter the title and description. The book stays hidden until you publish it."
+msgstr "ارفع ملف PDF وأدخل عنوان الكتاب ووصفه. لن يظهر الكتاب للعملاء حتى تنشره."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Use the arrows to reorder books. Shoppers see only published books in that order."
+msgstr "استخدم الأسهم لترتيب الكتب. لا تظهر في مكتبة العطور إلا الكتب المنشورة، بالترتيب الذي تختاره."
+
+#. js-lingui-explicit-id
+#: src/components/shop/BookCover.tsx
+#: src/pages/admin/AdminLibrary.tsx
+msgid "In Arabic"
+msgstr "بالعربية"
+
+#. js-lingui-explicit-id
+#: src/components/shop/BookCover.tsx
+#: src/pages/admin/AdminLibrary.tsx
+msgid "In English"
+msgstr "بالإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Delete \"{title}\"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin."
+msgstr "هل تريد حذف \"{title}\"؟ لن يتمكن العملاء من فتح صفحة الكتاب أو ملف PDF. لا يمكنك التراجع عن الحذف من لوحة الإدارة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book deleted."
+msgstr "حُذف الكتاب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book uploaded. Publish it to show it in the Perfume library."
+msgstr "رُفع الكتاب. انشره ليظهر في مكتبة العطور."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Upload book"
+msgstr "رفع الكتاب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book unpublished. Shoppers can no longer open its page or PDF."
+msgstr "أُلغي نشر الكتاب. لم يعد بإمكان العملاء فتح صفحته أو ملف PDF."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book published."
+msgstr "نُشر الكتاب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Book saved."
+msgstr "حُفظ الكتاب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Shoppers can use this link once you publish the book."
+msgstr "يمكن للعملاء فتح هذا الرابط بعد نشر الكتاب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Delete book"
+msgstr "حذف الكتاب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Arabic description"
+msgstr "الوصف بالعربية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "English description"
+msgstr "الوصف بالإنجليزية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Choose a cover image no larger than {limit}."
+msgstr "اختر صورة غلاف لا يتجاوز حجمها {limit}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Choose a still JPG, PNG or WebP image up to 32 megapixels."
+msgstr "اختر صورة ثابتة بصيغة JPG أو PNG أو WebP بدقة لا تتجاوز 32 ميغابكسل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Could not upload the cover. Check your connection and try again."
+msgstr "تعذّر رفع الغلاف. تحقّق من اتصالك وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Book cover preview"
+msgstr "معاينة غلاف الكتاب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Replace cover"
+msgstr "استبدال الغلاف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Choose a cover"
+msgstr "اختيار غلاف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Remove cover"
+msgstr "إزالة الغلاف"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/library/LibraryParts.tsx
+msgid "Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover."
+msgstr "اختر صورة بصيغة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت. تظهر الصورة كاملة إذا كانت نسبة عرضها إلى ارتفاعها 3:4. إذا لم تختر صورة، يظهر عنوان الكتاب على غلاف بسيط."

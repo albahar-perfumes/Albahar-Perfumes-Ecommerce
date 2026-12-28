@@ -729,6 +729,23 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       for (const { key, draft, published } of firstPolicies) add.run(key, draft, published)
     },
   },
+  {
+    name: '2026-12-28-library-books',
+    run(db) {
+      db.exec(`CREATE TABLE library_books (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE,
+        title_ar TEXT NOT NULL, title_en TEXT NOT NULL,
+        description_ar TEXT NOT NULL, description_en TEXT NOT NULL,
+        language TEXT NOT NULL CHECK (language IN ('ar', 'en')), cover TEXT,
+        file_key TEXT NOT NULL UNIQUE, size INTEGER NOT NULL,
+        published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)), position INTEGER NOT NULL,
+        created_by INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      -- Every address a book has had, so the link of a deleted book never opens another one.
+      CREATE TABLE library_slugs (slug TEXT PRIMARY KEY) WITHOUT ROWID`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

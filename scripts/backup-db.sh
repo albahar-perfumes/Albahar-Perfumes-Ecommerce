@@ -45,12 +45,12 @@ else
   exit 1
 fi
 
-# ── Step 2: Upload product PDFs to Backblaze B2 ─────────────────
+# ── Step 2: Upload product and library PDFs to Backblaze B2 ─────
 # The app never changes a stored PDF, so a file that differs in B2 is an error.
 if [[ -d "$DOCUMENTS_DIR" ]]; then
-  log "Uploading product PDFs to B2..."
+  log "Uploading PDFs to B2..."
   b2 copy "$DOCUMENTS_DIR" "$REMOTE/documents" --include "/*.pdf" --checksum --immutable ||
-    log "WARNING: some product PDFs did not upload. The next backup will try again."
+    log "WARNING: some PDFs did not upload. The next backup will try again."
 fi
 
 # ── Step 3: Upload snapshots ────────────────────────────────────
@@ -62,13 +62,16 @@ b2 copy "$BACKUP_DIR" "$REMOTE" --include "/store-*.db" || UPLOADED=0
 # ── Step 4: Check that B2 has every PDF the snapshot lists ──────
 documents() { sqlite3 "file:$BACKUP_FILE?immutable=1" "$1"; }
 LISTED=""
-if [[ "$(documents "SELECT count(*) FROM sqlite_master WHERE name = 'product_documents'")" != 0 ]]; then
-  LISTED=$(documents "SELECT file_key || ';' || size FROM product_documents") || log "WARNING: could not read the list of product PDFs"
-fi
+for table in product_documents library_books; do
+  if [[ "$(documents "SELECT count(*) FROM sqlite_master WHERE name = '$table'")" != 0 ]]; then
+    LISTED+=$(documents "SELECT file_key || ';' || size FROM $table")$'\n' || log "WARNING: could not read the PDFs in $table"
+  fi
+done
+LISTED=$(sed '/^$/d' <<< "$LISTED")
 if [[ -n "$LISTED" ]]; then
   IN_B2=$(timeout --foreground 10m rclone lsf "$REMOTE/documents" --files-only --format ps --separator ';' 2> >(to_log >&2)) || true
   comm -23 <(echo "$LISTED" | sort) <(echo "$IN_B2" | sort) | while IFS=';' read -r key size; do
-    log "WARNING: did not find product PDF $key ($size bytes) in B2"
+    log "WARNING: did not find PDF $key ($size bytes) in B2"
   done
 fi
 

@@ -17,9 +17,11 @@ import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
+import { UPLOAD_DIR } from '../routes/admin/upload.js'
 import { settings } from '../routes/settings.js'
 import { menu } from '../routes/menu.js'
 import { documents } from '../routes/documents.js'
+import { library } from '../routes/library.js'
 import { homepage, campaignPages } from '../routes/homepage.js'
 import { policies } from '../routes/policies.js'
 import { shopPages } from '../routes/shopPages.js'
@@ -204,12 +206,14 @@ try {
   console.error('FATAL: Cannot create data/imgs directory:', e)
   process.exit(1)
 }
+// Staff uploads can have their own folder. The catalogue photos stay in data/imgs.
+const imageDirs = [...new Set([dataImgsDir, UPLOAD_DIR])]
 import sharp from 'sharp'
 app.get('/imgs/:name.webp', async (req, res) => {
   const base = String(req.params.name)
   // Older catalogue records use the English suffix for the same bakhoor photos.
   const bases = base.endsWith('-incense') ? [base, base.replace(/-incense$/, '-bakhoor')] : [base]
-  const origPath = bases.flatMap(name => ['.webp', '.jpg', '.jpeg', '.png'].map(ext => join(dataImgsDir, name + ext))).find(path => existsSync(path))
+  const origPath = imageDirs.flatMap(dir => bases.flatMap(name => ['.webp', '.jpg', '.jpeg', '.png'].map(ext => join(dir, name + ext)))).find(path => existsSync(path))
   if (origPath) {
     const width = Number(req.query.w)
     const w = Number.isSafeInteger(width) && width > 0 && width <= 4096 ? width : 0
@@ -235,7 +239,7 @@ app.get('/imgs/:name.webp', async (req, res) => {
   res.status(404).end()
 })
 
-app.use('/imgs', express.static(dataImgsDir))
+app.use('/imgs', ...imageDirs.map(dir => express.static(dir)))
 
 // Instagram images uploaded in the admin live in data/instagram so they survive
 // a rebuild. Unmatched files fall through to the bundled server/public/instagram.
@@ -285,6 +289,7 @@ app.use(express.static(publicDir))
 
 app.use('/', sitemapRoutes)
 app.use('/', documents)
+app.use('/', library)
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true })

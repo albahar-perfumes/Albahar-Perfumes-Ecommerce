@@ -24,6 +24,11 @@ export function auditDocuments(actor: number, type: 'product_document' | 'produc
     VALUES (?, ?, ?, ?, ?)`).run(actor, `documents_${action}`, type, id, details ? JSON.stringify(details) : null)
 }
 
+export function auditLibrary(actor: number, id: number, action: 'create' | 'edit' | 'publish' | 'unpublish' | 'replace_file' | 'reorder' | 'delete', details?: object) {
+  getDb().prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
+    VALUES (?, ?, 'library_book', ?, ?)`).run(actor, `library_${action}`, id, details ? JSON.stringify(details) : null)
+}
+
 export function logAdminAction(adminId: number, action: string, targetType: string, targetId: number, details?: Record<string, unknown>): void {
   try {
     const db = getDb()

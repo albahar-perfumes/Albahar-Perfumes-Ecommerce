@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
+import { bookPath } from '../lib/library.js'
 import { publicPolicies } from '../lib/policies.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { livePolicies } from './policies.js'
@@ -12,6 +13,8 @@ router.get('/sitemap.xml', (_req, res) => {
   const categories = db.prepare("SELECT slug FROM categories").all() as { slug: string }[]
   const blogPosts = db.prepare("SELECT slug, updated_at FROM blog_posts WHERE published = 1").all() as { slug: string; updated_at: string }[]
 
+  const books = db.prepare('SELECT slug, updated_at FROM library_books WHERE published = 1 ORDER BY position, id').all() as { slug: string; updated_at: string }[]
+
   const baseUrl = 'https://albaharperfumes.com'
 
   type UrlEntry = { url: string; priority: string; changefreq: string; lastmod?: string }
@@ -23,6 +26,7 @@ router.get('/sitemap.xml', (_req, res) => {
     { url: '/services', priority: '0.5', changefreq: 'monthly' },
     ...publicPolicies(livePolicies()).map(slug => ({ url: `/${slug}`, priority: '0.3', changefreq: 'monthly' })),
     { url: '/blog', priority: '0.6', changefreq: 'weekly' },
+    ...books.length ? [{ url: '/library', priority: '0.6', changefreq: 'weekly' }] : [],
   ]
 
   const blogUrls: UrlEntry[] = blogPosts.map(p => ({
@@ -30,6 +34,13 @@ router.get('/sitemap.xml', (_req, res) => {
     priority: '0.7',
     changefreq: 'weekly',
     lastmod: p.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+  }))
+
+  const bookUrls: UrlEntry[] = books.map(book => ({
+    url: bookPath(book.slug),
+    priority: '0.7',
+    changefreq: 'monthly',
+    lastmod: book.updated_at.split(' ')[0],
   }))
 
   const categoryUrls: UrlEntry[] = categories.map(c => ({
@@ -45,7 +56,7 @@ router.get('/sitemap.xml', (_req, res) => {
     lastmod: p.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
   }))
 
-  const allUrls: UrlEntry[] = [...staticPages, ...categoryUrls, ...productUrls, ...blogUrls]
+  const allUrls: UrlEntry[] = [...staticPages, ...categoryUrls, ...productUrls, ...blogUrls, ...bookUrls]
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

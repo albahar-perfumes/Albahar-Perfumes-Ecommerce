@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url)
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
-const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR || join(__dirname, '..', '..', '..', 'data', 'imgs'))
+export const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR || join(__dirname, '..', '..', '..', 'data', 'imgs'))
 const MAX_FILE_SIZE = Number(process.env.UPLOAD_MAX_FILE_SIZE) || 5 * 1024 * 1024
 const MAX_FILE_COUNT = Number(process.env.UPLOAD_MAX_FILE_COUNT) || 10
 

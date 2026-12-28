@@ -9,17 +9,18 @@ import { currentPermissions, requirePermission } from '../middleware/auth.js'
 
 type DocumentRow = { id: number; public_id: string; title_ar: string; title_en: string; file_key: string; size: number; published: number }
 
-const title = z.string().trim().max(documentTitleLimit).regex(/[^\s\p{Cf}]/u)
-const ids = z.array(z.number().int().positive()).max(1000).refine(list => new Set(list).size === list.length)
-const creation = z.object({ title_ar: title, title_en: title, product_id: z.coerce.number().int().positive().optional() })
-const change = z.object({ title_ar: title, title_en: title, published: z.boolean(), add: ids, remove: ids }).strict().partial()
-const productOrder = z.object({ from: ids, to: ids }).strict()
+export const documentTitle = z.string().trim().max(documentTitleLimit).regex(/[^\s\p{Cf}]/u)
+const idList = z.array(z.number().int().positive()).max(1000).refine(list => new Set(list).size === list.length)
+const creation = z.object({ title_ar: documentTitle, title_en: documentTitle, product_id: z.coerce.number().int().positive().optional() })
+const change = z.object({ title_ar: documentTitle, title_en: documentTitle, published: z.boolean(), add: idList, remove: idList }).strict().partial()
+const productOrder = z.object({ from: idList, to: idList }).strict()
 
 function findDocument(id: unknown) {
   return getDb().prepare('SELECT * FROM product_documents WHERE id = ?').get(Number(id)) as DocumentRow | undefined
 }
-function storedKeys() {
-  return getDb().prepare('SELECT file_key FROM product_documents').pluck().all() as string[]
+/** Library books keep their PDFs in the same folder, so an upload to either list must know the files of both. */
+export function storedKeys() {
+  return getDb().prepare('SELECT file_key FROM product_documents UNION ALL SELECT file_key FROM library_books').pluck().all() as string[]
 }
 function linkedDocuments(product: number) {
   return getDb().prepare('SELECT document_id FROM product_document_links WHERE product_id = ? ORDER BY position, document_id')
@@ -35,7 +36,7 @@ function link(document: number, product: number) {
 }
 // In WAL mode the default setting can lose the last commits in a power cut. A lost
 // replacement would point at the file it had just removed, so sync before returning.
-function durably<T>(write: () => T) {
+export function durably<T>(write: () => T) {
   const db = getDb()
   const previous = db.pragma('synchronous', { simple: true })
   db.pragma('synchronous = FULL')
@@ -61,7 +62,7 @@ function library(): DocumentLibrary {
 function reply(res: Response) {
   res.set('Cache-Control', 'private, no-store').json({ ok: true, data: library() })
 }
-function asFile(req: Request, row?: DocumentRow) {
+export function asFile(req: Request, row?: Pick<DocumentRow, 'file_key' | 'title_ar' | 'title_en'>) {
   return row && { key: row.file_key, title: req.query.lang === 'en' ? row.title_en : row.title_ar }
 }
 
@@ -71,21 +72,21 @@ documents.get('/documents/:id', sendPdf(req => asFile(req,
 
 export const adminDocuments = Router()
 const permission = 'manage_documents_and_library'
-const manage = requirePermission(permission)
+export const manageDocuments = requirePermission(permission)
 
 // The owner can revoke access while a file is still uploading.
-function refused(req: Request) {
+export function refused(req: Request) {
   const permissions = currentPermissions(req.user!)
   if (!permissions) return { status: 401, error: 'Unauthorized' }
   return permissions.includes(permission) ? null : { status: 403, error: 'Forbidden' }
 }
 
-adminDocuments.get('/documents', manage, (_req, res) => reply(res))
+adminDocuments.get('/documents', manageDocuments, (_req, res) => reply(res))
 
 // Lets staff check a document before it is published. One request per view keeps it within the admin rate limit.
-adminDocuments.get('/documents/:id/file', manage, sendPdf(req => asFile(req, findDocument(req.params.id)), { ranges: false }))
+adminDocuments.get('/documents/:id/file', manageDocuments, sendPdf(req => asFile(req, findDocument(req.params.id)), { ranges: false }))
 
-adminDocuments.post('/documents', manage, receivePdf(storedKeys, (req, pdf) => {
+adminDocuments.post('/documents', manageDocuments, receivePdf(storedKeys, (req, pdf) => {
   const parsed = creation.safeParse(req.body)
   if (!parsed.success) return { status: 422, error: 'Enter a title in Arabic and English' }
   const { title_ar, title_en, product_id } = parsed.data
@@ -103,7 +104,7 @@ adminDocuments.post('/documents', manage, receivePdf(storedKeys, (req, pdf) => {
   })
 }))
 
-adminDocuments.put('/documents/:id/file', manage, receivePdf(storedKeys, (req, pdf) => {
+adminDocuments.put('/documents/:id/file', manageDocuments, receivePdf(storedKeys, (req, pdf) => {
   const db = getDb()
   return durably(() => {
     const denied = refused(req)
@@ -116,7 +117,7 @@ adminDocuments.put('/documents/:id/file', manage, receivePdf(storedKeys, (req, p
   })
 }))
 
-adminDocuments.patch('/documents/:id', manage, (req, res) => {
+adminDocuments.patch('/documents/:id', manageDocuments, (req, res) => {
   const parsed = change.safeParse(req.body)
   if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid document' })
   const { add = [], remove = [], published, ...titles } = parsed.data
@@ -144,7 +145,7 @@ adminDocuments.patch('/documents/:id', manage, (req, res) => {
   reply(res)
 })
 
-adminDocuments.delete('/documents/:id', manage, async (req, res) => {
+adminDocuments.delete('/documents/:id', manageDocuments, async (req, res) => {
   const db = getDb()
   const removed = durably(() => {
     const row = findDocument(req.params.id)
@@ -160,7 +161,7 @@ adminDocuments.delete('/documents/:id', manage, async (req, res) => {
 })
 
 // `from` is the list the editor last saw. It stops one editor from undoing another's change.
-adminDocuments.put('/products/:id/documents', manage, (req, res) => {
+adminDocuments.put('/products/:id/documents', manageDocuments, (req, res) => {
   const parsed = productOrder.safeParse(req.body)
   if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid documents' })
   const { from, to } = parsed.data

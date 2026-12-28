@@ -71,6 +71,7 @@ function AdminContent() {
     { label: i18n.t('Shop'), pages: [
       { path: '/admin/categories', label: i18n.t('Categories'), any: ['edit_products_and_stock'] },
       { path: '/admin/documents', label: i18n.t({ id: 'admin.documents', message: 'Product documents' }), any: ['manage_documents_and_library'] },
+      { path: '/admin/library', label: i18n.t('Library books'), any: ['manage_documents_and_library'] },
       { path: '/admin/reviews', label: i18n.t('Reviews'), any: ['manage_reviews'] },
     ] },
     { label: i18n.t('Content'), pages: [
