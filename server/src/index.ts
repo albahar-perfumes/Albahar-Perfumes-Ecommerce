@@ -117,7 +117,8 @@ app.use((_req, res, next) => {
 })
 morgan.token('redacted-url', (req) => {
   const u = req.url || ''
-  return u.replace(/([?&]sig=)[^&\s]*/g, '$1REDACTED').replace(/([?&]token=)[^&\s]*/g, '$1REDACTED')
+  // Staff can search for a name, an email address or a phone number.
+  return u.replace(/([?&](?:sig|token|q)=)[^&\s]*/g, '$1REDACTED')
 })
 app.use(morgan(isProduction
   ? ':remote-addr - :remote-user [:date[clf]] ":method :redacted-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'

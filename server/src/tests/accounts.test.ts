@@ -52,6 +52,7 @@ it('requires owner credentials on first startup and seeds exactly one owner acro
   assert.throws(seedDatabase, /ADMIN_PASSWORD/)
   process.env.ADMIN_PASSWORD = 'fixture-password'
   seedDatabase()
+  assert.deepEqual(db.prepare("SELECT price FROM prices WHERE variant_id IS NULL AND product_id IN (SELECT id FROM products WHERE sku IN ('CHAAR-ROYAL','BAK-JORAH-ROYAL')) ORDER BY price").all(), [{ price: 25 }, { price: 35 }])
   process.env.ADMIN_EMAIL = 'changed@test.com'
   seedDatabase()
   assert.deepEqual(db.prepare('SELECT email, role FROM users').all(), [{ email: 'owner@test.com', role: 'owner' }])

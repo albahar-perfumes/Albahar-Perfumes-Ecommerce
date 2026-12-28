@@ -46,16 +46,16 @@ describe('Manual order pricing', () => {
   let app: TestApp
   before(async () => { app = await createFullTestApp() })
   after(() => { app.server.close() })
-  it('protects wholesale edits, remembers the customer choice and resolves each size independently', async () => {
+  it('protects wholesale edits, remembers the customer choice only for staff who can change it, and resolves each size independently', async () => {
     const staff = await app.loginAs('staff', ['create_manual_orders', 'edit_products_and_stock'])
-    const editor = await app.loginAs('staff', ['edit_wholesale_prices'])
+    const editor = await app.loginAs('staff', ['edit_wholesale_prices', 'create_manual_orders'])
     const edit = (token: string, path: string, body: object) => app.fetch(`/api/admin/${path}`, request(token, body, 'PUT'))
     const variant = { wholesale_price: 6.125 }
     assert.equal((await edit(staff.token, 'variants/1', variant)).status, 403)
     assert.equal((await edit(editor.token, 'variants/1', { ...variant, stock: 99 })).status, 403)
     await data(edit(editor.token, 'variants/1', variant))
     await data(edit(editor.token, 'products/1', { wholesale_price: 10 }))
-    const manual = (price_type: string) => data<{ total: number; items: { unit_price: number }[] }>(app.fetch('/api/admin/orders/draft', request(staff.token, {
+    const manual = (price_type: string, token = staff.token) => data<{ total: number; items: { unit_price: number }[] }>(app.fetch('/api/admin/orders/draft', request(token, {
       user_id: 1, price_type, items: [small, { ...small, variant_id: 2 }, { product_id: 2, quantity: 1 }],
     })))
     const choice = async () => {
@@ -66,6 +66,8 @@ describe('Manual order pricing', () => {
     const wholesale = await manual('wholesale')
     assert.deepEqual(wholesale.items.map(i => i.unit_price), [6.125, 10, 1500])
     assert.equal(wholesale.total, 1516.125)
+    assert.equal(await choice(), 0)
+    assert.equal((await manual('wholesale', editor.token)).total, 1516.125)
     assert.equal(await choice(), 1)
     for (const path of ['products','products/featured','products/1','products/test-oud/variants','search/suggest?q=oud']) {
       const response = await app.fetch('/api/' + path)
@@ -76,6 +78,8 @@ describe('Manual order pricing', () => {
     const publicOrder = await data<{ total: number }>(app.fetch('/api/orders', request(customer.token, { price_type: 'wholesale', items: [small] })))
     assert.equal(publicOrder.total, 2000)
     assert.equal((await manual('retail')).total, 6500)
+    assert.equal(await choice(), 1)
+    await data(app.fetch('/api/admin/orders/draft', request(editor.token, { user_id: 1, price_type: 'retail', items: [small] })))
     assert.equal(await choice(), 0)
   })
 })

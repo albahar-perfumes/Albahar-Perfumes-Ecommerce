@@ -6604,6 +6604,7 @@ msgstr "لم تُقبل هذه البيانات."
 msgid "The order may still be saved with the original details. To check, use those details and tap Create Order."
 msgstr "قد يُحفظ الطلب ببيانات المحاولة الأولى. للتحقق، استخدمها واضغط «إنشاء طلب»."
 
+#. js-lingui-explicit-id
 #: src/lib/adminApp.ts
 msgid "The page hasn't refreshed."
 msgstr "لم يكتمل تحديث الصفحة."

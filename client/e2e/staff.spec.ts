@@ -342,7 +342,9 @@ test('staff find a customer by phone, open an order and return to the same searc
   await expect(order).toContainText('Paid in cash')
   const listed = page.waitForRequest(request => new URL(request.url()).pathname === '/api/admin/orders')
   await order.click()
-  expect(new URL((await listed).url()).searchParams.get('q')).toBe('21')
+  const request = await listed
+  expect(request.headers()['x-order-search']).toBe('21')
+  expect(new URL(request.url()).searchParams.has('q')).toBe(false)
   await page.goBack()
   await page.getByLabel('Back', { exact: true }).click()
   await expect(page.getByRole('searchbox')).toHaveValue('0142')

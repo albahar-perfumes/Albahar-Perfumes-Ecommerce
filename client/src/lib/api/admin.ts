@@ -67,7 +67,6 @@ export type OrderFilters = {
 /** A search from the work queue looks through every order, including the ones no longer in the queue. */
 export async function getAdminOrders(page: number, signal: AbortSignal, { view, q, ...filters }: OrderFilters) {
   const params = new URLSearchParams({ page: String(page) })
-  if (q) params.set('q', q)
   if (view === 'all') {
     for (const [key, value] of Object.entries(filters)) if (value !== 'all') params.set(key, value)
   } else if (view === 'settlement' || !q) {
@@ -75,7 +74,8 @@ export async function getAdminOrders(page: number, signal: AbortSignal, { view, 
     params.set('limit', '100')
   }
   const { data, total, limit, queues, settlements }: ApiResponse<AdminOrder[]> & { queues?: Partial<Record<OrderQueue, number>>; settlements?: number } =
-    await request<AdminOrder[]>(`/admin/orders?${params}`, undefined, signal)
+    // Access logs keep the address, and a search can be a name, an email address or a phone number.
+    await request<AdminOrder[]>(`/admin/orders?${params}`, q ? { headers: { 'X-Order-Search': encodeURIComponent(q) } } : undefined, signal)
   if (!Array.isArray(data) || typeof total !== 'number') throw new Error('Invalid page response')
   return { data, total, limit, queues, settlements }
 }

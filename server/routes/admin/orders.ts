@@ -49,7 +49,14 @@ router.get('/order-source-report', requirePermission('view_orders'), (req, res) 
 
 router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
-  const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+  // Access logs keep the address, so a name, email or phone number arrives in a header.
+  // A tab opened before this change still sends it in the address.
+  let q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+  try {
+    q = decodeURIComponent(req.get('x-order-search') ?? '').trim() || q
+  } catch {
+    return void res.status(400).json({ ok: false, error: 'Invalid search' })
+  }
 
   let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
     ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, ${partnerName}, ${queue}
@@ -310,6 +317,7 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
       expectedSubtotal: req.body.expected_subtotal,
       expectedPrices: req.body.expected_prices,
       staffId: req.user!.id,
+      rememberPriceType: req.user!.permissions.includes('edit_wholesale_prices'),
       checkout: cash ? { method: 'cash_on_delivery', phone } : undefined,
     })
     if (attempt.data) db.prepare('INSERT INTO manual_order_attempts (attempt, request_key, order_id) VALUES (?, ?, ?)').run(attempt.data, requestKey, orderId)

@@ -83,7 +83,7 @@ it('finds customers by name, email or part of a profile or order phone number', 
   assert.partialDeepStrictEqual(data, { phone: '+96555550142', order_count: 2, is_wholesale: 0 })
   assert.equal(data.orders[0].id, latest)
   // The order link searches for the number, which can also be part of later order numbers.
-  const matches = (await get<{ id: number }[]>('orders?q=1')).data.map(o => o.id)
+  const matches = (await get<{ id: number }[]>('orders', staff, 200, { 'X-Order-Search': '1' })).data.map(o => o.id)
   assert.equal(matches[0], 1)
   assert.ok(matches.includes(10))
   assert.equal(data.password_hash, undefined)

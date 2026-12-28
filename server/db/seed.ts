@@ -1257,10 +1257,6 @@ export function seedDatabase(): void {
       insertProduct.run(p.sku, p.name_ar, p.name_en, p.description_ar, p.description_en, p.price, cat.id, p.tags, p.concentration, p.volume, p.stock, p.images, slug, p.featured, p.origin ?? null)
     }
 
-    const sale = db.prepare(`INSERT INTO sales(name,type,value,starts_at) VALUES ('Migrated sale','percentage',20,?)`).run(new Date().toISOString())
-    db.prepare(`INSERT INTO sale_targets(sale_id,product_id) SELECT ?,id FROM products WHERE sku IN ('CHAAR-ROYAL','BAK-JORAH-ROYAL')`)
-      .run(sale.lastInsertRowid)
-
     for (const v of VARIANTS) {
       const prod = getProductId.get(v.product_sku) as { id: number }
       if (prod) {
