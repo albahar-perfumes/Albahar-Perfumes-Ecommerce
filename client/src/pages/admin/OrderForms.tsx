@@ -7,6 +7,7 @@ import { branchLabel, refundMethods } from '../../lib/orderLabels'
 import { returnable, type OrderForm } from '../../lib/orderSteps'
 import { formatKWD } from '../../lib/pricing'
 import type { AdminOrder, RefundMethod } from '../../lib/types'
+import { useDraft } from './useDraft'
 import type { OrderChanges } from './useOrderChanges'
 
 interface Props {
@@ -27,6 +28,7 @@ const select = 'block w-full min-h-12 mt-1 p-2 border border-ink-muted bg-bg'
 export function ReceivedDate({ orders, saving = false }: { orders: AdminOrder[]; saving?: boolean }) {
   const { i18n } = useLingui()
   const [date, setDate] = useState('')
+  useDraft(!!date && 'unsaved')
   return <label className="block min-w-0 max-w-full">{i18n.t('Received date')}
     <input className="block w-full max-w-full min-h-12 mt-1 p-2 border border-ink-muted bg-bg" type="date" name="date" required
       // Firefox drops keyboard focus when a date field becomes read-only, so ignore edits while saving instead.
@@ -46,6 +48,8 @@ function Branches({ legend }: { legend: string }) {
 
 export function OrderForms({ order, locale, form, changes, busy, error, close }: Props) {
   const { i18n } = useLingui()
+  const [typed, setTyped] = useState(false)
+  useDraft(typed && 'unsaved')
   const [quantities, setQuantities] = useState<Record<number, string>>({})
   const [method, setMethod] = useState<RefundMethod | 'gateway' | ''>('')
   const [confirm, setConfirm] = useState<{ amount: number; note: string }>()
@@ -60,7 +64,10 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
     if (await write) close()
   }
   function body(title: string, action: string | null, submit: (data: FormData) => void, children: ReactNode, danger = false) {
-    return <form className="grid gap-3 bg-surface p-3 text-sm" onSubmit={event => {
+    return <form className="grid gap-3 bg-surface p-3 text-sm" onChange={event => {
+      // Blank text, spaces and a quantity of 0 hold nothing.
+      setTyped([...new FormData(event.currentTarget).values()].some(value => Number(value) !== 0))
+    }} onSubmit={event => {
       event.preventDefault()
       if (!busy) submit(new FormData(event.currentTarget))
     }}>
@@ -129,7 +136,7 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
       {remaining.map(item => <label key={item.id} className="flex items-center justify-between gap-3">
         <span className="min-w-0">{locale === 'ar' ? item.product_name_ar : item.product_name_en} {' '}
           {locale === 'ar' ? item.variant_name_ar : item.variant_name_en} · {i18n.t('{count} remaining', { count: item.left })}</span>
-        <Input className="max-w-24 min-h-12" type="number" inputMode="numeric" min={0} max={item.left} step={1} placeholder="0"
+        <Input className="max-w-24 min-h-12" type="number" inputMode="numeric" min={0} max={item.left} step={1} placeholder="0" name={`quantity-${item.id}`}
           value={quantities[item.id] ?? ''} onChange={e => setQuantities({ ...quantities, [item.id]: e.target.value })} />
       </label>)}
       <label className="flex gap-3 items-center min-h-11"><input type="checkbox" name="sealed" required className="size-5 flex-none" />{i18n.t('Received sealed at the branch')}</label>
@@ -155,7 +162,7 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
       <p>{i18n.t('Refundable balance')}: <bdi>{formatKWD(balance)}</bdi></p>
       <label>{i18n.t('Amount in KWD')}<Input type="number" inputMode="decimal" dir="ltr" name="amount" className="mt-1 min-h-12" min={gateway ? 0.01 : 0.001}
         max={gateway ? Math.min(balance, 99999999.99) : balance} step={gateway ? 0.01 : 0.001} required /></label>
-      <label>{i18n.t('Refund method')}<select className={select} required value={method} onChange={e => setMethod(e.target.value as typeof method)}>
+      <label>{i18n.t('Refund method')}<select className={select} name="method" required value={method} onChange={e => setMethod(e.target.value as typeof method)}>
         <option value="">{i18n.t('Select method')}</option>
         {Object.entries(refundMethods()).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         {order.upi_status === 'paid' && balance >= 0.01 && <option value="gateway">{i18n.t('Send through uPayments')}</option>}

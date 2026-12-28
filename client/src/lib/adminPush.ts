@@ -1,4 +1,4 @@
-import { fetchApi, getTokenFromStorage } from './api/core'
+import { activeToken, fetchApi } from './api/core'
 import { isInstalledApp } from './adminApp'
 
 export type PushState = 'on' | 'off' | 'blocked' | 'unsupported' | 'iphone'
@@ -20,8 +20,8 @@ let pending: Promise<unknown> | undefined
 
 async function save<T>(change: (checkSession: () => void) => Promise<T>) {
   // Someone else can sign in while the browser asks for permission. The change must not reach their account.
-  const token = getTokenFromStorage()
-  const saving = change(() => { if (getTokenFromStorage() !== token) throw new Error('Session changed') })
+  const token = activeToken()
+  const saving = change(() => { if (activeToken() !== token) throw new Error('Session changed') })
   pending = saving
   try { return await saving } finally { if (pending === saving) pending = undefined }
 }

@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useLingui } from '@lingui/react'
 import { Link, useBlocker, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { AdminPagination } from '../../components/AdminPagination'
 import { Button } from '../../components/Button'
-import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { PageState } from '../../components/PageState'
 import { Seo } from '../../components/Seo'
 import { ShopIcon } from '../../components/shop/ShopIcon'
@@ -22,6 +21,7 @@ import { ManualOrder } from './ManualOrder'
 import { OrderRow } from './OrderRow'
 import { OrderSheet } from './OrderSheet'
 import { SettlementSheet } from './SettlementSheet'
+import { DraftReport, type Draft } from './useDraft'
 import { useOrderChanges } from './useOrderChanges'
 
 const wideScreen = window.matchMedia('(min-width: 80rem)')
@@ -53,12 +53,26 @@ export function AdminOrders() {
   const own = useNavigationType() === 'REPLACE'
   const view = params.get('view') === 'settlement' ? 'settlement' : 'queue', q = params.get('q')?.trim() ?? ''
   const order = linkedOrder(params.get('order'))
+  const notified = !!useLocation().state?.notification
+  const [notice, setNotice] = useState('')
   const [arrival, setArrival] = useState({ view, q, order, visit: 0 })
-  if (arrival.view !== view || arrival.q !== q || arrival.order !== order) setArrival({ view, q, order, visit: arrival.visit + (own ? 0 : 1) })
-  return <Orders key={arrival.visit} linked={{ view, q }} order={order} again={arrival.visit > 0} />
+  if (arrival.view !== view || arrival.q !== q || arrival.order !== order) {
+    setArrival({ view, q, order, visit: arrival.visit + (own ? 0 : 1) })
+    // A notification can wait for a save. Staff still need to see what was saved.
+    if (!own && !notified) setNotice('')
+  }
+  return <Orders key={arrival.visit} linked={{ view, q }} order={order} again={arrival.visit > 0} notice={notice} setNotice={setNotice} />
 }
 
-function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: number; again: boolean }) {
+interface OrdersProps {
+  linked: Linked
+  order?: number
+  again: boolean
+  notice: string
+  setNotice: (notice: string) => void
+}
+
+function Orders({ linked, order: linkedId, again, notice, setNotice }: OrdersProps) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
@@ -68,7 +82,6 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
   const canSettle = canView && can('mark_settlements_received')
   const [filters, setFilters] = useState<OrderFilters>({ ...linked, status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
   const [search, setSearch] = useState(linked.q)
-  const [notice, setNotice] = useState('')
   const [settling, setSettling] = useState(false)
   const [open, setOpen] = useState<{ order: AdminOrder; form?: OrderForm }>()
   const openId = useRef(linkedId)
@@ -80,7 +93,7 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
   const changes = useOrderChanges()
   const navigate = useNavigate()
   const { search: address } = useLocation()
-  // Closing the order must not leave an address that opens it again on reload or Forward.
+  // A closed or refused order must not stay in the address. Reload and Forward would open it, and its next notification would lead nowhere new.
   function unlink() {
     const next = new URLSearchParams(address)
     if (!next.has('order')) return
@@ -93,6 +106,7 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
       if (!canView) {
         openId.current = undefined
         arriving.current = undefined
+        unlink()
         return { data: [], total: 0, queues: undefined, settlements: undefined }
       }
       const read = changes.startRead()
@@ -127,18 +141,25 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
   useEffect(() => {
     // Another notification about the open order shows what changed, without a second history entry.
     const update = (event: Event) => {
-      if (openId.current === undefined || openId.current !== linkedOrder(new URL((event as CustomEvent<string>).detail, location.origin).searchParams.get('order'))) return
+      const id = linkedOrder(new URL((event as CustomEvent<string>).detail, location.origin).searchParams.get('order'))
+      // An earlier message must not stay beside the new screen. One that arrives while the notification waits for a save does.
+      if (id === undefined || (id !== open?.order.id && id !== arriving.current)) return setNotice('')
       event.preventDefault()
       refresh()
     }
     window.addEventListener('notification-opened', update)
     return () => window.removeEventListener('notification-opened', update)
-  }, [refresh])
+  }, [refresh, open, setNotice])
 
-  // Opening a notification starts this screen again, which would discard what staff typed. The manual order keeps its details while it is closed.
-  const manualDraft = useRef(false), sheetDraft = useRef(false)
-  const leaving = useBlocker(({ nextLocation, historyAction }) =>
-    historyAction === 'PUSH' && !!nextLocation.state?.notification && (manualDraft.current || sheetDraft.current))
+  // Opening a notification starts this screen again, which would discard what staff entered.
+  const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({})
+  const report = useCallback((form: string, draft?: Draft) => setDrafts(previous => ({ ...previous, [form]: draft })), [])
+  const held = Object.values(drafts).filter(draft => draft !== undefined)
+  const leaving = useBlocker(({ nextLocation, historyAction }) => historyAction === 'PUSH' && !!nextLocation.state?.notification && held.includes('unsaved'))
+  // The notification waits while the draft is being saved, then continues. After a failure, staff still need to see what happened.
+  const empty = held.length === 0
+  useEffect(() => { if (leaving.state === 'blocked' && empty) leaving.proceed() }, [leaving, empty])
+  const question = useId()
 
   function changePage(page: number) {
     setNotice('')
@@ -163,20 +184,17 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
     if (order.id !== openId.current) unlink()
     openId.current = order.id
     arriving.current = undefined
-    sheetDraft.current = false
     setNotice('')
     if (changes.results[order.id]?.failed) changes.clear(order.id)
     setOpen({ order, form })
   }
   function close() {
     openId.current = arriving.current = undefined
-    sheetDraft.current = false
     unlink()
     setOpen(undefined)
   }
   // An answer can arrive after staff moved on to another order or form. That one must stay open.
   function closeForm({ order, form }: { order: AdminOrder; form?: OrderForm }) {
-    if (openId.current === order.id) sheetDraft.current = false
     setOpen(previous => previous?.order.id === order.id && previous.form === form ? { ...previous, form: undefined } : previous)
   }
   function act(order: AdminOrder, step: OrderStep) {
@@ -248,13 +266,11 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
   const named = (values: readonly string[]) => ['all', ...values].map((value): [string, string] => [value, statusLabel(value)])
 
   return (
-    <>
+    <DraftReport value={report}>
       <Seo title={i18n.t('Manage Orders')} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
         <h1 ref={heading} tabIndex={-1} className="flex-1 text-3xl font-display font-semibold outline-none">{i18n.t('Orders')}</h1>
-        {can('create_manual_orders') && <div className="contents" onChange={() => { manualDraft.current = true }}>
-          <ManualOrder locale={locale} canSetWholesale={can('edit_wholesale_prices')} refresh={refresh} onSaved={text => { manualDraft.current = false; setNotice(text); refresh() }} />
-        </div>}
+        {can('create_manual_orders') && <ManualOrder locale={locale} canSetWholesale={can('edit_wholesale_prices')} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
       </div>
 
       {canView && <>
@@ -305,22 +321,26 @@ function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: nu
         <AdminPagination {...pagination} setPage={changePage} />
       </>}
 
-      <div className="contents" onChange={() => { sheetDraft.current = true }}>
-        {open && <OrderSheet key={open.order.id} order={open.order} form={open.form} locale={locale} can={can} changes={changes}
-          busy={changes.busy.includes(open.order.id)} result={changes.results[open.order.id]} outdated={refreshFailed || !!error}
-          closeForm={() => closeForm(open)} act={step => act(open.order, step)}
-          refresh={error ? reload : refresh} onClose={close} />}
-        {settling && <SettlementSheet locale={locale} onClose={() => { sheetDraft.current = false; setSettling(false); refresh() }} onRecorded={() => {
-          sheetDraft.current = false
-          setSettling(false)
-          setNotice(i18n.t('Settlement recorded.'))
-          refresh()
-        }} />}
-      </div>
-      {leaving.state === 'blocked' && <dialog ref={showOnTop} onCancel={leaving.reset} className="bg-transparent text-ink backdrop:bg-transparent">
-        <ConfirmDialog message={i18n.t('Leave this page? You will lose your unsaved changes.')} onConfirm={leaving.proceed} onCancel={leaving.reset} />
+      {open && <OrderSheet key={open.order.id} order={open.order} form={open.form} locale={locale} can={can} changes={changes}
+        busy={changes.busy.includes(open.order.id)} result={changes.results[open.order.id]} outdated={refreshFailed || !!error}
+        closeForm={() => closeForm(open)} act={step => act(open.order, step)}
+        refresh={error ? reload : refresh} onClose={close} />}
+      {settling && <SettlementSheet locale={locale} onClose={() => { setSettling(false); refresh() }} onRecorded={() => {
+        setSettling(false)
+        setNotice(i18n.t('Settlement recorded.'))
+        refresh()
+      }} />}
+      {leaving.state === 'blocked' && !empty && !held.includes('saving') && <dialog ref={showOnTop} aria-labelledby={question}
+        // Removing the dialog closes it too, and React can open it again at once. Only Escape leaves it closed on the page.
+        onClose={({ currentTarget }) => { if (currentTarget.isConnected && !currentTarget.open) leaving.reset() }}
+        className="m-auto max-w-[min(24rem,92vw)] max-h-[95dvh] overflow-y-auto rounded-lg bg-surface-raised p-[min(1.5rem,6vw)] text-ink backdrop:bg-black/50">
+        <p id={question} className="mb-6 text-sm">{i18n.t('Leave this page? You will lose your unsaved changes.')}</p>
+        <div className="flex flex-wrap justify-end gap-3 [&_button]:min-h-11 [&_button]:min-w-11">
+          <Button variant="ghost" onClick={leaving.reset}>{i18n.t('Cancel')}</Button>
+          <Button onClick={leaving.proceed}>{i18n.t('Confirm')}</Button>
+        </div>
       </dialog>}
-    </>
+    </DraftReport>
   )
 }
 

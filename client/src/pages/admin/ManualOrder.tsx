@@ -10,6 +10,7 @@ import { getDraftAddresses, type DraftAddress } from '../../lib/api/admin'
 import { focusInView } from '../../lib/focusInView'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD, lineFils } from '../../lib/pricing'
+import { useDraft } from './useDraft'
 
 // Keep the attempt ID across page reloads until we know whether the server saved the order.
 // If the response is lost, the server uses the same ID to find the order on retry.
@@ -67,6 +68,10 @@ export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { loc
   }, [addresses])
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
+  // Opening the sheet again clears the customer, but keeps the products and notes.
+  const unsaved = (shown && !!draftUser) || !!draftNotes.trim() || draftItems.some(item => item.product_id || Number(item.quantity) > 1)
+  useDraft(unsaved && 'unsaved')
+  useDraft(savingDraft && 'saving')
   const units = draftItems.map(item => {
     const line = item.variant_id ? variants.find(v => v.id === Number(item.variant_id)) : products.find(p => p.id === Number(item.product_id))
     const price = wholesale ? line?.wholesale_price : line?.price

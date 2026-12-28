@@ -12,7 +12,11 @@ export function StoreNotifications() {
   const { locale } = useLocale()
   const help = useId()
   // Reading again after a language change also changes the language of the notifications.
-  const { data: device, error, reload, refresh } = useAdminFetch(signal => readPush(locale, signal), [locale])
+  const [retrying, setRetrying] = useState(false)
+  const { data: device, error, refresh, refreshFailed } = useAdminFetch(signal => readPush(locale, signal).catch((error: unknown) => {
+    if (!signal.aborted) setRetrying(false)
+    throw error
+  }), [locale])
   const [changed, setChanged] = useState<PushState>()
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState<PushState>()
@@ -29,18 +33,15 @@ export function StoreNotifications() {
       document.removeEventListener('visibilitychange', back)
     }
   }, [refresh])
-  const toggleInput = useRef<HTMLInputElement>(null), retried = useRef(false)
+  // After a failed read, the last known state may be wrong, so Retry replaces the switch.
+  const unknown = !saving && (!!error || refreshFailed)
+  const setting = useRef<HTMLDivElement>(null), focused = useRef(false)
   useEffect(() => {
-    // The switch replaces the Retry button, which held keyboard focus.
-    if (device && retried.current) toggleInput.current?.focus()
-    retried.current = false
-  }, [device])
-  const title = <span className="flex-1 min-w-0 font-semibold">{i18n.t('Store notifications')}</span>
-  if (!device) return error && <div className="py-3.5">
-    <div className="flex items-center gap-2.5 min-h-11">{title}<Button variant="ghost" className="min-h-11 underline" onClick={() => { retried.current = true; reload() }}>{i18n.t('Retry')}</Button></div>
-    <p role="alert" className="mt-0.5 text-sm text-destructive">{i18n.t('Failed to load data')}</p>
-  </div>
-  const state = changed ?? device.state
+    // The switch and Retry replace each other. The new one takes over keyboard focus.
+    if (focused.current && document.activeElement === document.body) setting.current?.querySelector<HTMLElement>('input, button')?.focus()
+  }, [unknown])
+  if (!device && !unknown) return null
+  const state = changed ?? device?.state
 
   async function toggle() {
     if (saving || !device || (state !== 'on' && state !== 'off')) return
@@ -58,7 +59,7 @@ export function StoreNotifications() {
   }
 
   const off = i18n.t('Turn on notifications for this device only. You get a notification when an order is confirmed, a delivery fails or the Armada wallet balance is low.')
-  const text = {
+  const text = state && {
     on: i18n.t('Notifications are on for this device.'),
     off,
     blocked: i18n.t('Notifications are blocked. Allow notifications for this site in your browser or phone settings.'),
@@ -67,11 +68,20 @@ export function StoreNotifications() {
   }[state]
   const available = state !== 'unsupported' && state !== 'iphone'
 
-  return <div className="py-3.5">
-    {available ? <label className="flex items-center gap-2.5 min-h-11">
+  const title = <span className="flex-1 min-w-0 font-semibold">{i18n.t('Store notifications')}</span>
+  const problem = failed && (unknown || failed === state) ? i18n.t('Could not save. Check your connection and try again.')
+    : unknown && i18n.t('Failed to load data')
+
+  // React sends no blur event for a control that it removes, so this still knows that the control had focus.
+  return <div ref={setting} className="py-3.5" onFocus={() => { focused.current = true }} onBlur={() => { focused.current = false }}>
+    {unknown ? <div className="flex items-center gap-2.5 min-h-11">
+      {title}
+      {/* WebKit does not focus a clicked button, so the switch would not get keyboard focus afterwards. */}
+      <Button variant="ghost" className="min-h-11 underline" onClick={event => { event.currentTarget.focus(); setFailed(undefined); setRetrying(true); refresh() }}>{i18n.t('Retry')}</Button>
+    </div> : available ? <label className="flex items-center gap-2.5 min-h-11">
       {title}
       {/* Disabling the switch would move keyboard focus away when the browser blocks notifications. */}
-      <input ref={toggleInput} type="checkbox" role="switch" className={`admin-switch ${state === 'blocked' ? 'opacity-50 cursor-default' : ''}`} checked={state === 'on'}
+      <input type="checkbox" role="switch" className={`admin-switch ${state === 'blocked' ? 'opacity-50 cursor-default' : ''}`} checked={state === 'on'}
         aria-describedby={help} aria-disabled={saving || state === 'blocked' || undefined} onChange={() => void toggle()} />
     </label> : <div className="flex items-center gap-2.5 min-h-11">
       {title}
@@ -80,8 +90,9 @@ export function StoreNotifications() {
     <div className="grid mt-0.5 text-sm text-ink-muted *:[grid-area:1/1]">
       {/* Keeps room for the longest text. At the end of the page, shorter text would scroll the page and move the switch. */}
       {available && <p className="invisible">{off}</p>}
-      <div id={help}>{failed === state ? <p role="alert" className="text-destructive">{i18n.t('Could not save. Check your connection and try again.')}</p> : text}</div>
+      <div id={help}>{unknown && retrying ? <p role="status">{i18n.t('Loading...')}</p>
+        : problem ? <p role="alert" className="text-destructive">{problem}</p> : text}</div>
     </div>
-    {state === 'iphone' && <InstallApp className="admin-button admin-go w-full md:w-auto mt-3" />}
+    {!unknown && state === 'iphone' && <InstallApp className="admin-button admin-go w-full md:w-auto mt-3" />}
   </div>
 }

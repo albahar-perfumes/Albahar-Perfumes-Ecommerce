@@ -9,6 +9,7 @@ import { getPendingSettlements, receiveSettlements } from '../../lib/api/admin'
 import { orderTime, paymentLabel } from '../../lib/orderLabels'
 import { formatKWD } from '../../lib/pricing'
 import { ReceivedDate } from './OrderForms'
+import { useDraft } from './useDraft'
 
 /** Records one transfer from Armada that covers several orders. */
 export function SettlementSheet({ locale, onRecorded, onClose }: { locale: string; onRecorded: () => void; onClose: () => void }) {
@@ -19,6 +20,8 @@ export function SettlementSheet({ locale, onRecorded, onClose }: { locale: strin
   const [failure, setFailure] = useState('')
   const picked = orders.filter(o => selected.includes(o.id))
   const all = picked.length === orders.length
+  useDraft(picked.length > 0 && 'unsaved')
+  useDraft(saving ? 'saving' : !!failure && 'failed')
   const sum = formatKWD(picked.reduce((total, o) => total + Math.round(o.total * 1000), 0) / 1000)
 
   async function save(date: string) {

@@ -95,6 +95,8 @@ export function useOrderChanges() {
 
   return {
     busy, results, startRead, latest, refresh,
+    /** Whether a change is still on its way, even when the last read failed. */
+    saving: (id: number) => pendingWrites.has(id),
     clear: (id?: number) => id === undefined ? setResults({}) : setResult(id),
 
     book: (order: AdminOrder, branch: string, refused: () => void) => write(order, () => dispatchDelivery(order, branch), answer => {
