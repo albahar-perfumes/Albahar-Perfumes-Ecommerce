@@ -1,5 +1,5 @@
 
-import { createLogger, defineConfig } from 'vite'
+import { defineConfig } from 'vite'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -7,13 +7,7 @@ import lingui from '@lingui/vite-plugin'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import type { ViteDevServer } from 'vite'
 
-// A failed request prints its address, and a tab opened before order searches moved to a header still puts a customer's name, email or phone there.
-const logger = createLogger()
-const logError = logger.error
-logger.error = (message, options) => logError(message.replace(/([?&]q=)[^&\s\p{Cc}]*/gu, '$1REDACTED'), options)
-
 export default defineConfig({
-  customLogger: logger,
   plugins: [
     react(),
     tailwindcss(),
