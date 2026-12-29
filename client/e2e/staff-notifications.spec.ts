@@ -793,6 +793,34 @@ for (const { path, reach, field, value = 'Mariam', answers = {} } of forms) {
   })
 }
 
+for (const start of ['the top', 'further down']) test(`a field at the bottom of the screen stays in view when a notification arrives with the page at ${start}`, async ({ page, context }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await answerAdmin(page)
+  await page.goto('/admin/staff')
+  await page.getByRole('button', { name: 'Add staff member' }).click()
+  const main = page.getByRole('main'), field = main.getByLabel('Password', { exact: true }), tabs = page.locator('.admin-tabs')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await field.fill('Mariam')
+  await page.evaluate(() => scrollTo(0, 0))
+  // The field ends just above the tabs, either as the page opens or after scrolling.
+  const box = (await field.boundingBox())!, bar = (await tabs.boundingBox())!.height
+  await page.setViewportSize({ width: 390, height: Math.ceil(box.y + box.height + bar) + (start === 'the top' ? 4 : -60) })
+  if (start !== 'the top') await page.evaluate(() => scrollTo(0, 64))
+  const inView = async () => {
+    const [at, top, bottom] = [(await field.boundingBox())!, (await openWaiting(page).boundingBox())!, (await tabs.boundingBox())!]
+    return at.y >= top.y + top.height && at.y + at.height <= bottom.y + 1
+  }
+  expect(await page.evaluate(() => scrollY)).toBe(start === 'the top' ? 0 : 64)
+  await tap(page, '/admin/orders?order=18')
+  await expect(openWaiting(page)).toBeVisible()
+  await expect.poll(inView).toBe(true)
+  await context.setOffline(true)
+  await expect(page.getByText(/^Offline/)).toBeVisible()
+  await expect.poll(inView).toBe(true)
+  await expect(field).toBeFocused()
+})
+
 test('a notification waits while staff choose the orders of a settlement', async ({ page }) => {
   await fakeBrowser(page)
   await signIn(page)

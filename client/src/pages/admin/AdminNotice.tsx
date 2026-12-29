@@ -51,6 +51,15 @@ export function AdminNotice({ waiting, openNotification }: AdminNoticeProps) {
 
   const bar = useRef<HTMLDivElement>(null)
   const shown = !!message || !!waiting
+  // The height of the notice and where the page was before the notice last changed.
+  const last = useRef({ height: 0, scrolled: 0 })
+  useEffect(() => {
+    // A browser that keeps the page still can report that scroll before the new height is handled below.
+    const record = () => { if (bar.current?.offsetHeight === last.current.height) last.current.scrolled = window.scrollY }
+    record()
+    window.addEventListener('scroll', record, { passive: true })
+    return () => window.removeEventListener('scroll', record)
+  }, [])
   useLayoutEffect(() => {
     const element = bar.current
     if (!shown || !element) return
@@ -58,7 +67,10 @@ export function AdminNotice({ waiting, openNotification }: AdminNoticeProps) {
     const style = document.documentElement.style
     style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
     const observer = new ResizeObserver(() => {
-      style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
+      // Most browsers scroll to keep the page still while the notice grows. Safari does not, and no browser does at the top of the page.
+      const height = element.offsetHeight, moved = height - last.current.height - (window.scrollY - last.current.scrolled)
+      last.current = { height, scrolled: window.scrollY }
+      style.setProperty('--admin-notice-height', `${height}px`)
       // The browser scrolls only when focus moves, so also clear the field already in use.
       const field = document.activeElement
       if (!field?.matches(':focus-visible') || field.contains(element) || element.contains(field) || field.closest('dialog, [role=dialog]')) return
@@ -76,11 +88,16 @@ export function AdminNotice({ waiting, openNotification }: AdminNoticeProps) {
         return
       }
       const notice = element.getBoundingClientRect(), { top, bottom } = field.getBoundingClientRect()
-      if (top < notice.bottom && bottom > notice.top) window.scrollBy({ top: top - notice.bottom - 16, behavior: 'instant' })
+      if (top < notice.bottom && bottom > notice.top) return window.scrollBy({ top: top - notice.bottom - 16, behavior: 'instant' })
+      // Bring back a field that moved below the screen, or behind what covers its end.
+      const covers = [...document.querySelectorAll('.admin-tabs, .cookie-strip')].map(cover => cover.getBoundingClientRect())
+      const end = Math.min(innerHeight, ...covers.filter(cover => cover.height).map(cover => cover.top))
+      if (bottom > end && top - moved < end) window.scrollBy({ top: Math.max(0, Math.min(moved, bottom - end, top - notice.bottom - 16)), behavior: 'instant' })
     })
     observer.observe(element)
     return () => {
       observer.disconnect()
+      last.current = { height: 0, scrolled: window.scrollY }
       style.removeProperty('--admin-notice-height')
     }
   }, [shown])
@@ -92,7 +109,7 @@ export function AdminNotice({ waiting, openNotification }: AdminNoticeProps) {
   }, [waiting])
 
   return (
-    <div ref={bar} className={shown ? 'sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>
+    <div ref={bar} className={shown ? `sticky top-0 z-30 flex flex-wrap items-center px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm${message ? ' gap-x-4' : ''}` : undefined}>
       <p role="status" className={message ? 'py-2' : undefined}>{message}</p>
       {message && online && <button type="button" onClick={refreshAdmin} className="min-h-11 min-w-11 font-semibold text-primary-text underline cursor-pointer">
         {i18n.t('Refresh')}
