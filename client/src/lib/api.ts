@@ -2,11 +2,11 @@ export { HttpError, getTokenFromStorage } from './api/core'
 
 export { loginApi, signupApi, logoutApi, changePasswordApi } from './api/auth'
 
-export { getProducts, getFeaturedProducts, getProduct, getCategories, getProductVariants } from './api/products'
+export { getProducts, getFeaturedProducts, getProduct, getProductPage, getCategories, getProductVariants } from './api/products'
 
 export { getMyOrders, createOrder, cancelMyOrder, getMyAddresses, createAddress, updateAddress, deleteAddress } from './api/orders'
 
-export { getReviews, getMyReviewStatus, validateCoupon, initiatePayment, getPaymentStatus, createReview, getPaymentOrderItems, createGuestReview } from './api/checkout'
+export { getMyReviewStatus, validateCoupon, initiatePayment, getPaymentStatus, createReview, getPaymentOrderItems, createGuestReview } from './api/checkout'
 
 export { estimateDeliveryFee, dispatchDelivery, checkDelivery, refreshDelivery, confirmBookingAbsent, getKuwaitAreas, getKuwaitAreaData } from './api/delivery'
 

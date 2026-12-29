@@ -1,5 +1,5 @@
 import { fetchApi } from './core'
-import type { Review, CartItem, Order } from '../types'
+import type { CartItem, Order } from '../types'
 import { cartLines } from '../pricing'
 import { browserOrderSource } from '../orderSource'
 
@@ -22,11 +22,6 @@ async function submit<T>(path: string, data: unknown, init?: RequestInit) {
     submissions--
     if (!submissions) listeners.forEach(listener => listener())
   }
-}
-
-export function getReviews(productId?: number, signal?: AbortSignal) {
-  const qs = productId ? `?product_id=${productId}` : ''
-  return fetchApi<Review[]>(`/reviews${qs}`, undefined, signal)
 }
 
 export function getMyReviewStatus(productId: number, signal: AbortSignal, headers?: HeadersInit) {

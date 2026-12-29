@@ -3914,7 +3914,6 @@ msgid "Next"
 msgstr "التالي"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "Failed to load reviews"
 msgstr "فشل تحميل التقييمات"
@@ -5504,11 +5503,6 @@ msgstr "جارٍ الإرسال..."
 #: src/components/ReviewPopup.tsx
 msgid "Submit Review"
 msgstr "إرسال التقييم"
-
-#. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
-msgid "Try Again"
-msgstr "حاول مرة أخرى"
 
 #. js-lingui-explicit-id
 #: src/components/Price.tsx

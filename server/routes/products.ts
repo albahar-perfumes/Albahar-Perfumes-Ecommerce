@@ -4,6 +4,7 @@ import { productSearchFilter, searchCatalog } from '../lib/search.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { catalog, quoteItems } from '../lib/pricing.js'
 import { validateOrderItems } from '../lib/createOrder.js'
+import { readReviews } from '../lib/reviews.js'
 
 const router = Router()
 export function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
@@ -188,8 +189,17 @@ export function readProduct(param: string) {
     available_quantity: product.has_variants ? undefined : product.stock }
 }
 
+/** Adds the related products and reviews, so that the product page gets its full height in one step. */
+export function readProductPage(param: string) {
+  const product = readProduct(param)
+  if (!product) return null
+  const related = (getDb().prepare(`${publicProducts()} WHERE category_id = ? AND id != ? ORDER BY id DESC LIMIT 4`)
+    .all(product.category_id, product.id) as Record<string, unknown>[]).map(sanitizeProduct)
+  return { ...product, related, reviews: readReviews(product.id) }
+}
+
 router.get('/:slug', (req, res) => {
-  const product = readProduct(req.params.slug)
+  const product = req.query.full === '1' ? readProductPage(req.params.slug) : readProduct(req.params.slug)
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return

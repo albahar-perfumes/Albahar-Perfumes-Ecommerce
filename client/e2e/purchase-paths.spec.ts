@@ -195,7 +195,7 @@ async function buyNowProduct(page: Page) {
       sessionStorage.setItem('seeded', 'yes')
     }
   }, cart)
-  await page.route(/\/api\/products\/(1|test-oud)(\/variants)?$/, route => route.fulfill({ json: {
+  await page.route(/\/api\/products\/(1|test-oud)(\/variants|\?full=1)?$/, route => route.fulfill({ json: {
     ok: true, data: route.request().url().endsWith('/variants') ? sizes : product,
   } }))
   await page.goto('/products/test-oud')
@@ -643,7 +643,7 @@ for (const outcome of ['confirmed', 'price changed'] as const) test(`returning t
 test('guest orders a product for cash at the limit and sees the confirmed order number', async ({ page }) => {
   await page.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: 97, list_price: null }] } } }))
   await page.addInitScript(() => { if (location.pathname === '/products/test-oud') localStorage.setItem('cart', '[]') })
-  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', sku: 'TEST', images: '[]', price: 97, in_stock: true } } }))
+  await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', sku: 'TEST', images: '[]', price: 97, in_stock: true } } }))
   const submissions: unknown[] = []
   await page.route('**/api/checkout', route => {
     submissions.push(route.request().postDataJSON())
@@ -2161,13 +2161,12 @@ test('mobile shoppers can select a size, see reviews, and add three units at the
       if (name === 'AddToCart') localStorage.setItem('pixelCart', JSON.stringify(data))
     } })
   })
-  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', sku: 'TEST', images: '[]', price: 10, in_stock: true } } }))
-  await page.route('**/api/products/test-oud/variants', route => route.fulfill({ json: { ok: true, data: [
-    { id: 1, stock: 5, price: 10, name_en: 'Small' }, { id: 2, stock: 7, price: 12.345, name_en: 'Large' },
-  ] } }))
-  await page.route('**/api/reviews?*', route => route.fulfill({ json: { ok: true, data: [
+  await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', sku: 'TEST', images: '[]', price: 10, in_stock: true, reviews: [
     { id: 1, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: '2026-01-01', comment: 'Nice scent', rating: 5 },
     { id: 2, name: { ar: null, en: null }, created_at: '2026-01-01', comment: null, rating: 4 },
+  ] } } }))
+  await page.route('**/api/products/test-oud/variants', route => route.fulfill({ json: { ok: true, data: [
+    { id: 1, stock: 5, price: 10, name_en: 'Small' }, { id: 2, stock: 7, price: 12.345, name_en: 'Large' },
   ] } }))
   await page.goto('/products/test-oud')
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
@@ -2421,7 +2420,7 @@ for (const [change, quantity] of [
     } else {
       await other.getByRole('button', { name: 'Remove: Test Oud', exact: true }).click()
       await expect(other.getByText('Your cart is empty')).toBeVisible()
-      await other.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', price: 12.345, images: '[]', in_stock: true } } }))
+      await other.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: { id: 1, name_en: 'Test Oud', price: 12.345, images: '[]', in_stock: true } } }))
       await other.goto('/products/test-oud')
       await other.getByRole('button', { name: 'Add to Cart' }).click()
     }

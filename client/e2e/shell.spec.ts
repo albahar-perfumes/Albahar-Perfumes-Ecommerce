@@ -194,7 +194,7 @@ test('listing and product breadcrumbs share the category path with structured da
   const product = { id: 7, category_id: 3, name_en: 'Rose musk', name_ar: 'مسك الورد', slug: 'rose-musk', sku: 'MUSK', price: 10, in_stock: true, images: '[]' }
   await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: categories } }))
   await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, data: [product], total: 1 } }))
-  await page.route('**/api/products/rose-musk', route => route.fulfill({ json: { ok: true, data: product } }))
+  await page.route('**/api/products/rose-musk?full=1', route => route.fulfill({ json: { ok: true, data: product } }))
   const trail = page.getByRole('main').getByRole('navigation', { name: /Breadcrumb|مسار التصفح/ })
   const urls = ['/', '/products', '/products?category_slug=oils', '/products?category_slug=musk', '/products?category_slug=white-musk', '/products/rose-musk']
   async function verify(labels: string[]) {
@@ -534,7 +534,7 @@ for (const language of ['en', 'ar']) {
       const exact = new URL(route.request().url()).searchParams.get('q') === query
       return route.fulfill({ json: { ok: true, data: exact ? [item] : [] } })
     })
-    await page.route('**/api/products/test-rosewood', route => route.fulfill({ json: { ok: true, data: { ...item, images: '[]' } } }))
+    await page.route('**/api/products/test-rosewood?full=1', route => route.fulfill({ json: { ok: true, data: { ...item, images: '[]' } } }))
     await page.goto('/')
     if (language === 'ar') await store.header.getByRole('button', { name: 'Switch to Arabic' }).click()
     await store.search.click()

@@ -135,7 +135,7 @@ async function shoppingActions(page: Page) {
 test('withdrawing consent keeps the selected quantity and keyboard focus', async ({ page, baseURL }) => {
   const { accept, settings, reject, requests } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
-  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+  await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: {
     id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: true,
   } } }))
   await page.goto('/products/test-oud')
@@ -171,7 +171,7 @@ for (const revoked of [false, true]) test(`queued actions ${revoked ? 'expire on
   test.slow()
   const { accept, reject, settings } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
-  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+  await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: {
     id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: true,
   } } }))
   await page.goto('/products/test-oud')
@@ -245,7 +245,7 @@ test('rejection survives reload if an old grant is read-only', async ({ page, ba
 test('the product WhatsApp link follows the selected size and reports contact only after consent', async ({ page, baseURL }) => {
   const { accept } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000042' } } }))
-  await page.route('**/api/products/oud', route => route.fulfill({ json: { ok: true, data: {
+  await page.route('**/api/products/oud?full=1', route => route.fulfill({ json: { ok: true, data: {
     id: 1, sku: 'TEST', name_en: 'Rose & Oud', price: 5, images: '[]', in_stock: true, has_variants: true,
   } } }))
   await page.route('**/api/products/oud/variants', route => route.fulfill({ json: { ok: true, data: [
@@ -316,7 +316,7 @@ test('Buy Now reports only the direct line after consent, even if delivery arriv
   await page.route('**/api/addresses', route => route.fulfill({ json: { ok: true, data: [{ id: 1, area: 'Salmiya' }] } }))
   await page.route('**/api/delivery/estimate', route => route.fulfill({ json: { ok: true, data: { fee: 3, is_fallback: false, kuwait_address: true } } }))
   const product = { id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: true, available_quantity: 2 }
-  await page.route('**/api/products/oud', route => route.fulfill({ json: { ok: true, data: product } }))
+  await page.route('**/api/products/oud?full=1', route => route.fulfill({ json: { ok: true, data: product } }))
   const release = Promise.withResolvers<void>()
   await page.route('**/api/products/1', async route => {
     await release.promise
@@ -341,7 +341,7 @@ test('Buy Now reports only the direct line after consent, even if delivery arriv
 test('TikTok receives the current page and a cart addition only after acceptance', async ({ page, baseURL, browserName }) => {
   const { accept, requests } = await storefront(page, baseURL, 'en')
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
-  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+  await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: {
     id: 1, sku: 'TEST', name_en: 'Oud', price: 12.345, images: '[]', in_stock: true,
   } } }))
   await page.goto('/products/test-oud')
@@ -562,7 +562,7 @@ test('a guest can open order tracking in a new tab', async ({ page, baseURL, bro
 test('out of stock mobile controls cannot add a product by keyboard', async ({ page, baseURL }) => {
   await storefront(page, baseURL, 'en')
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+  await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: {
     id: 1, sku: 'TEST', name_en: 'Oud', price: 12, images: '[]', in_stock: false,
   } } }))
   await page.goto('/products/test-oud')
@@ -627,7 +627,7 @@ for (const lang of ['ar', 'en']) {
     const { accept, reject } = await storefront(page, baseURL, lang)
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
     await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { whatsapp: '96500000000' } } }))
-    await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: {
+    await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: {
       id: 1, sku: 'TEST', name_en: 'Oud', name_ar: 'عود', price: 12, list_price: 14, images: '[]', in_stock: true,
     } } }))
     await page.goto('/products/test-oud')
@@ -688,7 +688,7 @@ for (const lang of ['ar', 'en']) {
       whatsapp: '96500000000', deliveryFee: 0, cashOrderLimit: 100,
       deliveryEstimate: { en: 'Within 24 hours', ar: 'خلال يوم' }, announcement: { enabled: false },
     } } }))
-    await page.route('**/api/products/test-oud', route => route.fulfill({ json: { ok: true, data: product } }))
+    await page.route('**/api/products/test-oud?full=1', route => route.fulfill({ json: { ok: true, data: product } }))
     const ar = lang === 'ar'
     const controls: Array<[string, 'button' | 'link', string | RegExp]> = [
       ['/products/test-oud', 'button', ar ? 'أضف إلى السلة' : 'Add to Cart'],
