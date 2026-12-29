@@ -414,46 +414,51 @@ test('a new book keeps its PDF rejection while staff replace the PDF of another 
   await expect(page.getByText('This file is not a PDF')).toHaveCount(0)
 })
 
-for (const lang of ['en', 'ar'] as const) test(`plain covers show five lines of a title with every letter in full in ${lang}`, async ({ page, baseURL }) => {
-  const titles = {
-    en: ['Enjoy', 'Perfume as a gift', 'A guide to choosing the right perfume oil for every happy day', 'Égypte édition '.repeat(12).trim()],
-    ar: ['أُصول العطر', 'أسرار العطور مع أريج الربيع', 'دليل اختيار العطر المناسب لكل يوم من أيام الصيف مع أريج الربيع وأبي', 'أُصول العطور '.repeat(12).trim()],
-  }[lang]
-  await shop(page, baseURL, titles.map((title, i) => ({ ...gift, id: i + 1, slug: `plain-${i}`, [`title_${lang}`]: title })))
-  await page.addInitScript(lang => localStorage.setItem('locale', lang), lang)
-  await page.goto('/library')
-  const covers = page.locator('.book-cover-plain')
-  await expect(covers).toHaveText(titles)
-  await page.evaluate(() => document.fonts.ready)
-  for (const [i, cover] of (await covers.all()).entries()) {
-    const shown = await cover.screenshot()
-    const lines = await cover.locator('span > span').evaluate(title => {
-      const box = title.getBoundingClientRect(), height = parseFloat(getComputedStyle(title).lineHeight)
-      const text = title.firstChild as Text, range = document.createRange()
-      const line = (at: number) => {
-        range.setStart(text, at)
-        range.setEnd(text, at + 1)
-        const { top, bottom } = range.getBoundingClientRect()
-        return Math.round((box.bottom - (top + bottom) / 2) / height - .5)
-      }
-      const last = line(text.length - 1)
-      // Without the clipping, a letter that was cut off adds pixels. Without the lines below the fifth, any part of them that showed is gone.
-      if (last >= 0) title.style.overflow = 'visible'
-      else {
-        const late = text.data.split('').findIndex((_, at) => line(at) < 0)
-        range.setStart(text, late)
-        range.setEnd(text, text.length)
-        CSS.highlights.set('late', new Highlight(range))
-        document.head.append(Object.assign(document.createElement('style'), { textContent: '::highlight(late) { color: transparent }' }))
-      }
-      return { shown: Math.round(box.height / height), hidden: Math.max(0, -last) }
-    })
-    if (i === 3) {
-      expect(lines.hidden).toBeGreaterThan(0)
-      expect(lines.shown).toBe(5)
-    } else expect(lines.hidden).toBe(0)
-    expect(shown.equals(await cover.screenshot()), titles[i]).toBe(true)
-  }
+test.describe('plain covers', () => {
+  // Phones draw several pixels per CSS pixel, which shows cuts that a standard screen hides.
+  test.use({ deviceScaleFactor: 3 })
+
+  for (const lang of ['en', 'ar'] as const) for (const width of [1440, 390]) test(`show five lines of a title with every letter in full in ${lang} at ${width} pixels`, async ({ page, baseURL }) => {
+    const titles = {
+      en: ['Enjoy', 'Perfume as a gift', 'A guide to choosing the right perfume oil for every happy day', 'Égypte édition '.repeat(12).trim()],
+      ar: ['أُصول العطر', 'أسرار العطور مع أريج الربيع', 'دليل أُصول العطور الشرقية لكل يوم من أيام الربيع وليالي الصيف والأعياد مع أبي وأُمّي', 'أُصول العطور '.repeat(12).trim()],
+    }[lang]
+    await shop(page, baseURL, titles.map((title, i) => ({ ...gift, id: i + 1, slug: `plain-${i}`, [`title_${lang}`]: title })))
+    await page.addInitScript(lang => localStorage.setItem('locale', lang), lang)
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/library')
+    const covers = page.locator('.book-cover-plain')
+    await expect(covers).toHaveText(titles)
+    await page.evaluate(() => document.fonts.ready)
+    for (const [i, cover] of (await covers.all()).entries()) {
+      const shown = await cover.screenshot()
+      const lines = await cover.locator('span > span').evaluate(title => {
+        const box = title.getBoundingClientRect(), height = parseFloat(getComputedStyle(title).lineHeight)
+        const text = title.firstChild as Text, range = document.createRange()
+        const line = (at: number) => {
+          range.setStart(text, at)
+          range.setEnd(text, at + 1)
+          const { top, bottom } = range.getBoundingClientRect()
+          return Math.round((box.bottom - (top + bottom) / 2) / height - .5)
+        }
+        const last = line(text.length - 1)
+        // Without the clipping, a letter that was cut off adds pixels. Without the lines below the fifth, any part of them that showed is gone.
+        if (last >= 0) title.style.overflow = 'visible'
+        else {
+          const late = text.data.split('').findIndex((_, at) => line(at) < 0)
+          range.setStart(text, late)
+          range.setEnd(text, text.length)
+          CSS.highlights.set('late', new Highlight(range))
+          document.head.append(Object.assign(document.createElement('style'), { textContent: '::highlight(late) { color: transparent }' }))
+        }
+        return { shown: Math.round(box.height / height), hidden: Math.max(0, -last) }
+      })
+      if (i > 1) expect(lines.shown).toBe(5)
+      if (i === 3) expect(lines.hidden).toBeGreaterThan(0)
+      else expect(lines.hidden).toBe(0)
+      expect(shown.equals(await cover.screenshot()), titles[i]).toBe(true)
+    }
+  })
 })
 
 test.describe('library highlights', () => {
