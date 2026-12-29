@@ -383,9 +383,10 @@ test('settings staff save only the bilingual search list, including an intention
   const patches: unknown[] = []
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: settings } }))
   await page.route('**/api/admin/settings', route => {
-    const changes = route.request().postDataJSON()
+    const changes = route.request().postDataJSON() as { popularSearches: { to: typeof settings.popularSearches } }
     patches.push(changes)
-    return route.fulfill({ json: { ok: true, data: { ...settings, ...changes } } })
+    settings.popularSearches = changes.popularSearches.to
+    return route.fulfill({ json: { ok: true, data: settings } })
   })
   await page.goto('/admin/settings')
   await page.getByRole('button', { name: 'Popular searches' }).click()
@@ -401,7 +402,80 @@ test('settings staff save only the bilingual search list, including an intention
   await expect(page.getByRole('button', { name: 'Add term' })).toBeFocused()
   await save.click()
   await expect(page.getByText('Settings saved')).toBeVisible()
-  expect(patches).toEqual([{ popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'مسك', en: 'Musk' }] }, { popularSearches: [] }])
+  const both = [{ ar: 'عود', en: 'Oud' }, { ar: 'مسك', en: 'Musk' }]
+  expect(patches).toEqual([{ popularSearches: { from: [both[0]], to: both } }, { popularSearches: { from: both, to: [] } }])
+})
+
+for (const late of [false, true]) test(`popular searches from ${late ? 'a late answer to an earlier save' : 'an old form'} never replace a colleague's change`, async ({ context }) => {
+  await context.addInitScript(() => {
+    localStorage.setItem('locale', 'en')
+    localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['edit_store_settings'] }))
+  })
+  type Terms = { ar: string; en: string }[]
+  const settings = { deliveryEstimate: { ar: 'اليوم', en: 'Today' }, deliveryFee: 2, popularSearches: [{ ar: 'عود', en: 'Oud' }] as Terms }
+  let saving: Promise<void> | undefined, refresh: Promise<void> | undefined
+  await context.route('**/api/settings', async route => {
+    await refresh
+    await route.fulfill({ json: { ok: true, data: settings } })
+  })
+  await context.route('**/api/admin/settings', async route => {
+    const { from, to } = (route.request().postDataJSON() as { popularSearches: { from: Terms; to: Terms } }).popularSearches
+    if (JSON.stringify(from) !== JSON.stringify(settings.popularSearches)) return route.fulfill({ status: 409, json: { ok: false } })
+    settings.popularSearches = to
+    const json = { ok: true, data: { ...settings } }
+    await saving
+    await route.fulfill({ json })
+  })
+  const open = async () => {
+    const page = await context.newPage()
+    await page.goto('/admin/settings')
+    await page.getByRole('button', { name: 'Popular searches' }).click()
+    return { page, english: page.getByLabel('English 1'), second: page.getByLabel('English 2'), save: page.getByRole('button', { name: 'Save section' }), saved: page.getByText('Settings saved') }
+  }
+  const mine = await open(), answer = Promise.withResolvers<void>(), read = Promise.withResolvers<void>()
+  const refreshed = () => mine.page.waitForResponse('**/api/settings')
+  if (late) {
+    saving = answer.promise
+    await mine.english.fill('Rose')
+    await mine.save.click()
+    await expect.poll(() => settings.popularSearches[0].en).toBe('Rose')
+    saving = undefined
+  }
+  const colleague = await open()
+  await colleague.page.getByRole('button', { name: 'Add term' }).click()
+  await colleague.page.getByLabel('Arabic 2').fill('مسك')
+  await colleague.second.fill('Musk')
+  await colleague.save.click()
+  await expect(colleague.saved).toBeVisible()
+  const newer = settings.popularSearches
+  if (late) {
+    // This refresh overlaps the save, so the form reads the settings again after the late answer.
+    const overlapping = refreshed()
+    await mine.page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+    await overlapping
+    refresh = read.promise
+    answer.resolve()
+    await expect(mine.saved).toBeVisible()
+  }
+  await mine.english.fill('Amber')
+  if (late) {
+    const latest = refreshed()
+    read.resolve()
+    await latest
+    await expect(mine.english).toBeFocused()
+  }
+  await mine.save.click()
+  await expect(mine.page.getByRole('alert')).toContainText('Another editor saved changes.')
+  await expect(mine.english).toHaveValue('Amber')
+  await expect(mine.save).toBeDisabled()
+  expect(settings.popularSearches).toEqual(newer)
+
+  await mine.page.getByRole('button', { name: 'Reload' }).click()
+  await expect(mine.second).toHaveValue('Musk')
+  await mine.english.fill('Amber')
+  await mine.save.click()
+  await expect(mine.saved).toBeVisible()
+  expect(settings.popularSearches).toEqual([{ ...newer[0], en: 'Amber' }, newer[1]])
 })
 
 test('staff can move a bilingual link and correct its destination before saving the menu', async ({ page }) => {

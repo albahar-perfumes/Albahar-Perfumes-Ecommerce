@@ -1027,7 +1027,7 @@ test('staff cannot save an unfinished announcement or popular search, and an old
   await save.click()
   await expect(page.getByText('Settings saved')).toBeVisible()
   expect(saved).toEqual([{ announcement: { link: '/sale' } }, { announcement: { enabled: true, ar: 'توصيل\u2028اليوم', en: 'Delivery today' } },
-    { announcement: { enabled: false, en: '' } }, { popularSearches: [{ ar: 'عود', en: 'Oud' }, { ar: 'ورد', en: 'Rose\u2029oil' }] }])
+    { announcement: { enabled: false, en: '' } }, { popularSearches: { from: [{ ar: 'عود', en: 'Oud' }], to: [{ ar: 'عود', en: 'Oud' }, { ar: 'ورد', en: 'Rose\u2029oil' }] } }])
 })
 
 for (const [way, unsaved] of [['reload it', 'Mine'], ['go back to another policy', undefined]] as const) {

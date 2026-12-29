@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
 import { bracketless, finished, shopTexts, visible } from './settingTexts.js'
@@ -34,7 +35,10 @@ const publicSettings = z.object({
 })
 export const settingsPatch = publicSettings.extend({
   announcement: announcement.extend({ ar: finishedAnnouncement, en: finishedAnnouncement }).partial().refine(p => Object.keys(p).length > 0),
-  popularSearches: z.array(z.object({ ar: finishedTerm, en: finishedTerm }).strict()).max(12),
+  // Staff save the whole list, so `from` is the list their form started with.
+  popularSearches: z.object({
+    from: publicSettings.shape.popularSearches, to: z.array(z.object({ ar: finishedTerm, en: finishedTerm }).strict()).max(12),
+  }).strict(),
   deliveryEstimate: z.object({ ar: estimate, en: estimate }).strict().partial().refine(p => Object.keys(p).length > 0),
   shipping: policyPatch, returns: policyPatch,
 }).partial().strict().refine(p => Object.keys(p).length > 0)
@@ -79,27 +83,31 @@ export function getSettings() {
 /** The settings for shoppers. An unfinished text is empty. */
 export function shopSettings(): Settings { return shopTexts(getSettings()) }
 
-export function saveSettings(changes: z.infer<typeof settingsPatch>, staffId: number) {
+/** Returns the saved settings, 400 if they are invalid, or 409 if the popular searches changed after the form loaded them. */
+export function saveSettings({ popularSearches: searches, ...others }: z.infer<typeof settingsPatch>, staffId: number) {
   const db = getDb()
+  const changes = { ...others, ...(searches && { popularSearches: searches.to }) }
   const saved = db.transaction(() => {
     cache.delete(db)
     const current = getSettings()
+    // The list already matches if staff save again after the first answer was lost.
+    if (searches && ![searches.from, searches.to].some(list => isDeepStrictEqual(list, current.popularSearches))) return 409
     const merged = publicSettings.safeParse({ ...current, ...changes,
       announcement: { ...current.announcement, ...changes.announcement },
       deliveryEstimate: { ...current.deliveryEstimate, ...changes.deliveryEstimate },
       shipping: { ...current.shipping, ...changes.shipping },
       returns: { ...current.returns, ...changes.returns },
     })
-    if (!merged.success) return null
+    if (!merged.success) return 400
     // Turning the bar on publishes the saved texts too. Other changes leave an older unfinished text for staff to fix later.
     const { ar, en } = merged.data.announcement
-    if (changes.announcement?.enabled && !(finished(ar) && finished(en))) return null
+    if (changes.announcement?.enabled && !(finished(ar) && finished(en))) return 400
     const write = db.prepare('UPDATE store_settings SET value = ? WHERE key = ?')
     for (const key of Object.keys(changes) as (keyof Settings)[]) write.run(JSON.stringify(merged.data[key]), key)
     db.prepare(`INSERT INTO admin_audit (admin_id, action, target_type, target_id, details)
       VALUES (?, 'edit_store_settings', 'store_settings', 1, ?)`).run(staffId, JSON.stringify(changes))
     return merged.data
   }).immediate()
-  if (saved) cache.set(db, saved)
+  if (typeof saved === 'object') cache.set(db, saved)
   return saved
 }

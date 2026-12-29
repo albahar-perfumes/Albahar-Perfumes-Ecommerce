@@ -26,8 +26,10 @@ export interface StoreSettings {
   announcement: Localized & { enabled: boolean; link: string }
 }
 
+/** A list is saved whole. `from` is the list the form started with, and the server rejects the change if someone else changed it. */
 export type SettingsPatch = {
-  [Key in keyof StoreSettings]?: StoreSettings[Key] extends Localized ? Partial<StoreSettings[Key]> : StoreSettings[Key]
+  [Key in keyof StoreSettings]?: StoreSettings[Key] extends Localized ? Partial<StoreSettings[Key]>
+    : StoreSettings[Key] extends Localized[] ? { from: StoreSettings[Key]; to: StoreSettings[Key] } : StoreSettings[Key]
 }
 
 const SLOW = 4000
