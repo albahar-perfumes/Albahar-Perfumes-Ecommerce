@@ -11,11 +11,13 @@ interface SheetProps {
   onBack?: () => void
   /** Keeps the sheet open while a request is saving. */
   locked?: boolean
+  /** Staff tapped a notification while this sheet was open. */
+  waiting?: boolean
   children: ReactNode
 }
 
 /** Covers the page on a phone and opens beside it on a computer. */
-export function Sheet({ title, onClose, onBack = onClose, locked = false, children }: SheetProps) {
+export function Sheet({ title, onClose, onBack = onClose, locked = false, waiting = false, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const online = useOnline()
@@ -55,6 +57,7 @@ export function Sheet({ title, onClose, onBack = onClose, locked = false, childr
       </div>
       {/* The sheet covers the notice at the top of the page. */}
       <p role="status" className="flex-none px-4 md:px-6 py-2 bg-surface text-sm empty:sr-only">{!online && i18n.t('Offline. This page may be out of date.')}</p>
+      <p role="status" className="flex-none px-4 md:px-6 py-2 bg-surface text-sm font-semibold empty:sr-only">{waiting && i18n.t('A notification is waiting. Close this to open it.')}</p>
       {/* With large text on a small phone, the title and notice leave little room. The whole sheet then scrolls. */}
       <div className="flex-1 min-h-56 overflow-y-auto overscroll-contain px-4 md:px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</div>
     </dialog>

@@ -14,8 +14,10 @@ export function StoreNotifications() {
   // Reading again after a language change also changes the language of the notifications.
   const [retrying, setRetrying] = useState(false)
   const { data: device, error, refresh, refreshFailed } = useAdminFetch(signal => readPush(locale, signal).catch((error: unknown) => {
-    if (!signal.aborted) setRetrying(false)
-    throw error
+    if (signal.aborted) throw error
+    setRetrying(false)
+    // The browser's own lookup can fail with an AbortError, which useAdminFetch ignores. The old state would then stay.
+    throw new Error('Unknown state', { cause: error })
   }), [locale])
   const [changed, setChanged] = useState<PushState>()
   const [saving, setSaving] = useState(false)

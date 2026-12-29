@@ -127,6 +127,10 @@
 .admin-link:not(.text-destructive) { color: var(--color-primary-text); }
 .admin-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 10px; }
 
+/* Staff can be far down the list when they close a sheet. */
+.admin-waiting { position: sticky; top: calc(var(--admin-notice-height, 0px) + 8px); z-index: 10; }
+:root:has(.admin-waiting button) { scroll-padding-top: calc(var(--admin-notice-height, 0px) + 72px); }
+
 .admin-chip { min-height: 44px; padding: 4px 13px; border: 1px solid var(--color-border); background: var(--color-surface-raised); font-size: .875rem; font-weight: 600; cursor: pointer; }
 .admin-chip[aria-pressed='true'] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-bg); }
 .admin-switcher { display: flex; flex-wrap: wrap; margin-bottom: 6px; overflow-wrap: break-word; }

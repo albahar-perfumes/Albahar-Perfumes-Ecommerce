@@ -9,10 +9,9 @@ import { getPendingSettlements, receiveSettlements } from '../../lib/api/admin'
 import { orderTime, paymentLabel } from '../../lib/orderLabels'
 import { formatKWD } from '../../lib/pricing'
 import { ReceivedDate } from './OrderForms'
-import { useDraft } from './useDraft'
 
 /** Records one transfer from Armada that covers several orders. */
-export function SettlementSheet({ locale, onRecorded, onClose }: { locale: string; onRecorded: () => void; onClose: () => void }) {
+export function SettlementSheet({ locale, waiting, onRecorded, onClose }: { locale: string; waiting: boolean; onRecorded: () => void; onClose: () => void }) {
   const { i18n } = useLingui()
   const { data: orders, loading, error, reload, pagination } = useAdminPage(getPendingSettlements, i18n.t('Failed to load orders'))
   const [selected, setSelected] = useState<number[]>([])
@@ -20,8 +19,6 @@ export function SettlementSheet({ locale, onRecorded, onClose }: { locale: strin
   const [failure, setFailure] = useState('')
   const picked = orders.filter(o => selected.includes(o.id))
   const all = picked.length === orders.length
-  useDraft(picked.length > 0 && 'unsaved')
-  useDraft(saving ? 'saving' : !!failure && 'failed')
   const sum = formatKWD(picked.reduce((total, o) => total + Math.round(o.total * 1000), 0) / 1000)
 
   async function save(date: string) {
@@ -39,7 +36,7 @@ export function SettlementSheet({ locale, onRecorded, onClose }: { locale: strin
     } finally { setSaving(false) }
   }
 
-  return <Sheet title={i18n.t('Pending settlements')} onClose={onClose} locked={saving}>
+  return <Sheet title={i18n.t('Pending settlements')} onClose={onClose} locked={saving} waiting={waiting}>
     {failure && <p role="alert" className="mb-3 text-sm font-semibold text-destructive">{failure}</p>}
     <PageState loading={loading} error={error} empty={!orders.length} emptyMessage={i18n.t('No orders found')}>
       <form className="space-y-4" onSubmit={event => {

@@ -6839,6 +6839,21 @@ msgid "Clear this filter"
 msgstr "Clear this filter"
 
 #. js-lingui-explicit-id
+#: src/components/Sheet.tsx
+msgid "A notification is waiting. Close this to open it."
+msgstr "A notification is waiting. Close this to open it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Open notification"
+msgstr "Open notification"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {id}: {message}"
+msgstr "Order {id}: {message}"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 msgid "Order {number} was not found."
 msgstr "Order {number} was not found."

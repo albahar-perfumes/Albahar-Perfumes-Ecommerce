@@ -6839,6 +6839,21 @@ msgid "Clear this filter"
 msgstr "إلغاء هذه التصفية"
 
 #. js-lingui-explicit-id
+#: src/components/Sheet.tsx
+msgid "A notification is waiting. Close this to open it."
+msgstr "يوجد إشعار في الانتظار. أغلق هذه النافذة لفتحه."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Open notification"
+msgstr "فتح الإشعار"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+msgid "Order {id}: {message}"
+msgstr "الطلب {id}: {message}"
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
 msgid "Order {number} was not found."
 msgstr "لم نجد الطلب رقم {number}."

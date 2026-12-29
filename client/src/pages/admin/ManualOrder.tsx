@@ -10,7 +10,6 @@ import { getDraftAddresses, type DraftAddress } from '../../lib/api/admin'
 import { focusInView } from '../../lib/focusInView'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD, lineFils } from '../../lib/pricing'
-import { useDraft } from './useDraft'
 
 // Keep the attempt ID across page reloads until we know whether the server saved the order.
 // If the response is lost, the server uses the same ID to find the order on retry.
@@ -36,10 +35,19 @@ function endManualOrderAttempt() {
   try { sessionStorage.removeItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
 }
 
+interface ManualOrderProps {
+  shown: boolean
+  setShown: (shown: boolean) => void
+  waiting: boolean
+  locale: string
+  canSetWholesale: boolean
+  onSaved: (message: string) => void
+  refresh: () => void
+}
+
 /** Keeps the products and notes when staff close the sheet and open it again. */
-export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { locale: string; canSetWholesale: boolean; onSaved: (message: string) => void; refresh: () => void }) {
+export function ManualOrder({ shown, setShown, waiting, locale, canSetWholesale, onSaved, refresh }: ManualOrderProps) {
   const { i18n } = useLingui()
-  const [shown, setShown] = useState(false)
   const draftInFlight = useRef(false)
   const createButton = useRef<HTMLButtonElement>(null)
   const open = useRef(true)
@@ -68,10 +76,6 @@ export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { loc
   }, [addresses])
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
-  // Opening the sheet again clears the customer, but keeps the products and notes.
-  const unsaved = (shown && !!draftUser) || !!draftNotes.trim() || draftItems.some(item => item.product_id || Number(item.quantity) > 1)
-  useDraft(unsaved && 'unsaved')
-  useDraft(savingDraft && 'saving')
   const units = draftItems.map(item => {
     const line = item.variant_id ? variants.find(v => v.id === Number(item.variant_id)) : products.find(p => p.id === Number(item.product_id))
     const price = wholesale ? line?.wholesale_price : line?.price
@@ -202,7 +206,7 @@ export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { loc
 
   return <>
     <Button onClick={openDraftForm} variant="secondary" className="min-h-12 max-w-full px-3! py-1.5! rounded-none! border-ink-muted! font-semibold">{i18n.t('Manual order')}</Button>
-    {shown && <Sheet title={i18n.t('Manual order')} locked={savingDraft} onClose={() => setShown(false)}>
+    {shown && <Sheet title={i18n.t('Manual order')} locked={savingDraft} waiting={waiting} onClose={() => setShown(false)}>
       <fieldset ref={draftForm} disabled={savingDraft} className="min-w-0 space-y-3">
         <select aria-label={i18n.t('Select a customer')} value={draftUser} onChange={e => {
           setDraftUser(e.target.value)

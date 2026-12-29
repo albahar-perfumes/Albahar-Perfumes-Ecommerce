@@ -29,10 +29,10 @@ export function AdminLayout() {
   const navigate = useNavigate()
   // A tapped notification opens its screen in the admin that is already open.
   useEffect(() => onNotificationOpened(path => {
-    // Orders cancels this event when it already shows the order, and asks before the state below discards a draft.
+    // Orders cancels this event. It opens an order without starting again, and never over a sheet that staff have open.
     if (!window.dispatchEvent(new CustomEvent('notification-opened', { detail: path, cancelable: true }))) return
     const today = path.split('?')[0] === '/admin'
-    void navigate(path, { replace: today && location.pathname === '/admin', state: { notification: true } })
+    void navigate(path, { replace: today && location.pathname === '/admin' })
   }), [navigate])
   const { user } = useAuth()
   const { locale } = useLocale()

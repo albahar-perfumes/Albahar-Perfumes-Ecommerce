@@ -80,16 +80,22 @@ self.addEventListener('notificationclick', event => {
   const url = adminAddress(event.notification.data?.url)
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const answers = open.filter(client => /^\/admin(\/|$)/.test(new URL(client.url).pathname)).map(client => new Promise(resolve => {
+    const admins = open.filter(client => /^\/admin(\/|$)/.test(new URL(client.url).pathname))
+    // On a phone, a new window can replace the open admin and lose what staff entered. Only a closed admin needs one.
+    if (!admins.length) return self.clients.openWindow(url)
+    const answers = admins.map(client => new Promise(resolve => {
       const { port1, port2 } = new MessageChannel()
       port1.onmessage = () => resolve({ client, port: port1 })
       client.postMessage({ type: 'open-notification' }, [port2])
     }))
-    // The offline page and a page that is still loading do not answer. A browser allows a new window only shortly after the tap.
-    const admin = answers.length && await Promise.race([...answers, new Promise(resolve => { setTimeout(resolve, 700) })])
-    if (!admin) return self.clients.openWindow(url)
-    // The page follows the address itself, so an editor can still warn about unsaved changes.
-    admin.port.postMessage(url)
-    await admin.client.focus()
+    const wait = time => new Promise(resolve => { setTimeout(resolve, time) })
+    let admin = await Promise.race([...answers, wait(700)])
+    // A browser allows focus only shortly after the tap. A suspended admin answers once it is in front.
+    // The offline page and a page that is still loading do not answer, so they only come to the front.
+    const focused = (admin?.client ?? admins[0]).focus().catch(() => {})
+    admin ??= await Promise.race([answers[0], wait(10000)])
+    // The page follows the address itself, so an open sheet or an editor keeps unsaved changes.
+    admin?.port.postMessage(url)
+    await focused
   })())
 })

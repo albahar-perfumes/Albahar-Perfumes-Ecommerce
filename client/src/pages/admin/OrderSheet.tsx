@@ -17,7 +17,6 @@ import { InvoiceActions } from './InvoiceActions'
 import { OrderForms } from './OrderForms'
 import { OrderHistory } from './OrderHistory'
 import { ResultText } from './OrderRow'
-import { useDraft } from './useDraft'
 import type { OrderChanges, OrderResult } from './useOrderChanges'
 
 interface OrderSheetProps {
@@ -32,13 +31,14 @@ interface OrderSheetProps {
   result?: OrderResult
   /** The last read failed, so these details may be old. */
   outdated: boolean
+  waiting: boolean
   refresh: () => void
   onClose: () => void
 }
 
 const title = 'font-semibold mb-1'
 
-export function OrderSheet({ order, locale, can, form, closeForm, act, changes, busy, result, outdated, refresh, onClose }: OrderSheetProps) {
+export function OrderSheet({ order, locale, can, form, closeForm, act, changes, busy, result, outdated, waiting, refresh, onClose }: OrderSheetProps) {
   const { i18n } = useLingui()
   const { id, status, payment_status: payment, delivery_id: courier } = order
   const steps = orderSteps(order)
@@ -50,8 +50,6 @@ export function OrderSheet({ order, locale, can, form, closeForm, act, changes, 
   const shownForm = form && allowed(form) ? form : undefined
   const address = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address
   const name = locale === 'ar' ? order.user_name_ar : order.user_name_en
-  // The order stays busy until it is read again. When that read fails, the change itself has ended.
-  useDraft(changes.saving(id) || (busy && !outdated) ? 'saving' : !!result?.failed && 'failed')
 
   const content = useRef<HTMLDivElement>(null)
   const previousForm = useRef<OrderForm>(undefined)
@@ -70,7 +68,7 @@ export function OrderSheet({ order, locale, can, form, closeForm, act, changes, 
   }, [order, result, outdated])
 
   return (
-    <Sheet title={<>{i18n.t('Order')} <bdi>#{id}</bdi></>} onClose={onClose} onBack={form ? closeForm : onClose}>
+    <Sheet title={<>{i18n.t('Order')} <bdi>#{id}</bdi></>} onClose={onClose} onBack={form ? closeForm : onClose} waiting={waiting}>
       <div ref={content} className="space-y-5">
         {outdated && <div role="alert" className="flex flex-wrap items-center gap-x-4 bg-surface px-3 text-sm text-destructive">
           <p className="flex-1 min-w-40 py-2">{i18n.t('Order details may be out of date. Select Retry to refresh them.')}</p>
@@ -167,8 +165,6 @@ function Courier({ order, changes, busy, allowed }: { order: AdminOrder; changes
   const [note, setNote] = useState('')
   const [confirm, setConfirm] = useState(false)
   const reference = order.booking_reference ?? `ALB-${order.id}`
-  const typed = code.trim() || (order.delivery_status === 'booking_unknown' && note.trim())
-  useDraft(allowed && order.delivery_id === 'reserving' && !!typed && 'unsaved')
   return <section className="border-t border-border pt-4 text-sm space-y-2">
     <h3 className={title}>{i18n.t('Courier booking')}</h3>
     {order.delivery_id !== 'reserving' ? <div className="flex flex-wrap items-center gap-x-3">

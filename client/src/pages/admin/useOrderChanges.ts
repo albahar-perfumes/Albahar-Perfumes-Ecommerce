@@ -56,12 +56,12 @@ export function useOrderChanges() {
       latest.current = orders
       for (const id of finished) unread.current.delete(id)
       setBusy(ids => ids.filter(id => !finished.has(id) || pendingWrites.has(id)))
-      // Each read drops the results it contradicts. A change can remove its order from the list, so
-      // the first read after a success also keeps the result of an order that is no longer listed.
+      // Each read drops the results it contradicts. A change can remove its order from the list, so the first read
+      // after a success also keeps the result of an order that is no longer listed. A failure stays until staff act.
       setResults(previous => Object.fromEntries(Object.entries(previous).flatMap(([id, result]) => {
         if (result && started <= (result.after ?? 0)) return [[id, result]]
         const now = orders.find(o => o.id === Number(id))
-        const keep = result && (now ? result.agrees(now) : !result.read && !result.failed)
+        const keep = result && (now ? result.agrees(now) : result.failed || !result.read)
         return keep ? [[id, { ...result, read: true }]] : []
       })))
     }
@@ -95,8 +95,6 @@ export function useOrderChanges() {
 
   return {
     busy, results, startRead, latest, refresh,
-    /** Whether a change is still on its way, even when the last read failed. */
-    saving: (id: number) => pendingWrites.has(id),
     clear: (id?: number) => id === undefined ? setResults({}) : setResult(id),
 
     book: (order: AdminOrder, branch: string, refused: () => void) => write(order, () => dispatchDelivery(order, branch), answer => {
