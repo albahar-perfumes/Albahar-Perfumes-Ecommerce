@@ -96,7 +96,7 @@ stage_images() {
   local ok=0 entry stamp
   mkdir "$STAGE" "$STAGE/imgs" "$STAGE/instagram" || return
   if [[ -d "$IMAGES_DIR" ]]; then
-    find "$IMAGES_DIR" -maxdepth 1 -type f -mmin +1 -exec ln -s -t "$STAGE/imgs" -- {} + || ok=1
+    find "$IMAGES_DIR" -maxdepth 1 -type f -mmin +2 -exec ln -s -t "$STAGE/imgs" -- {} + || ok=1
     # Catalogue photos that are in Git can change with a deploy and need no backup.
     git -C "$IMAGES_DIR" ls-files -z | (cd "$STAGE/imgs" && xargs -0 -r rm -f --) || ok=1
   fi
@@ -106,7 +106,8 @@ stage_images() {
     while IFS= read -r -d '' entry; do
       stamp=${entry%%.*}
       mkdir -p "$STAGE/instagram/$stamp" && ln -s -t "$STAGE/instagram/$stamp" -- "$INSTAGRAM_DIR/${entry#* }" || ok=1
-    done < <(TZ=UTC0 find "$INSTAGRAM_DIR" -maxdepth 1 -type f -mmin +1 -printf '%TY%Tm%Td-%TH%TM%TS %f\0')
+    done < <(TZ=UTC0 find "$INSTAGRAM_DIR" -maxdepth 1 -type f -mmin +2 -printf '%TY%Tm%Td-%TH%TM%TS %f\0')
+    wait "$!" || ok=1
   fi
   return "$ok"
 }

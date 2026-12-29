@@ -66,7 +66,7 @@ check "the next run uploads the images" 'cmp -s "$I/a.webp" "$R/imgs/a.webp" && 
 
 scenario "Staff delete and replace images, and a deploy changes a photo that is in Git"
 add_image a "$I/a.webp"; add_image photo "$I/a photo.webp"; git -C "$T" add data/imgs/a\ photo.webp; add_image one "$P/post.jpg" 60; backup
-rm "$I/a.webp"; add_image b "$I/b.webp"; add_image new "$I/a photo.webp"; add_image two "$P/post.jpg"; echo part > "$I/c.webp"; backup; backup
+rm "$I/a.webp"; add_image b "$I/b.webp"; add_image new "$I/a photo.webp"; add_image two "$P/post.jpg"; echo part > "$I/c.webp"; touch -d "90 seconds ago" "$I/c.webp"; backup; backup
 check "the bucket keeps the deleted image, without the Git photo or an unfinished image" '[[ $(ls "$R/imgs" | xargs) == "a.webp b.webp" ]] && ! logged WARNING'
 check "the bucket has each version of the Instagram image once, oldest first" '[[ $(versions) == "one two" ]]'
 echo X > "$R/imgs/b.webp"; for file in "$R"/instagram/*/post.jpg; do echo X > "$file"; done; add_image d "$I/d.webp"; backup

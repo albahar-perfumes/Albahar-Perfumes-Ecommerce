@@ -303,13 +303,13 @@ If the server still has its files, **copy `data/documents`, `data/imgs` and `dat
 
    - `no such table: library_books`: The snapshot predates the Perfume library. In the SQL query, keep only the first `SELECT`, ending at `FROM product_documents`. Run step 3 again.
    - `no such table: product_documents`: The snapshot predates Product documents. Go to step 4.
-4. Copy the uploaded images from B2. The Git checkout already has the catalogue photos. The loop copies Instagram images from oldest to newest, so the newest version of each image stays.
+4. Copy the uploaded images from B2. The Git checkout already has the catalogue photos. The loop copies Instagram images from oldest to newest, so the newest version of each image stays. The commands keep catalogue photos and newer images that are already on the server.
 
    ```bash
    mkdir -p data/imgs data/instagram && IMAGES=$(mktemp -d) &&
-     rclone copy b2:albahar-perfumes-backups/imgs data/imgs --checksum --immutable &&
+     rclone copy b2:albahar-perfumes-backups/imgs data/imgs --ignore-existing &&
      rclone copy b2:albahar-perfumes-backups/instagram "$IMAGES" &&
-     find "$IMAGES" -type f | sort | while read -r image; do cp -p "$image" data/instagram/ || exit 1; done &&
+     find "$IMAGES" -type f | sort | while read -r image; do cp -pu "$image" data/instagram/ || exit 1; done &&
      echo "Images restored"
    ```
 
