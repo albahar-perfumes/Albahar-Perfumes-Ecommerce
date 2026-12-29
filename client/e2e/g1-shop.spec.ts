@@ -1258,6 +1258,33 @@ for (const answer of ['a sold-out size', 'a failure']) test(`Back sells nothing 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cart') ?? '[]'))).toEqual([])
 })
 
+test('Back sells nothing from memory when the shopper left before the first refresh', async ({ page }) => {
+  await serveProduct(page)
+  // A page that a test answers has no transfer size, so the shop would take it for a cached one.
+  await page.addInitScript(() => Object.defineProperty(PerformanceResourceTiming.prototype, 'transferSize', { get: () => 1000 }))
+  const gone = Promise.withResolvers<void>()
+  await page.route(url => url.pathname.startsWith('/api/products/rosewood'), async route => {
+    await gone.promise
+    await route.fulfill({ status: 404, json: { ok: false } })
+  })
+  await page.goto('/products/rosewood')
+  const add = page.getByRole('button', { name: 'Add to Cart: Rosewood · 15 ml' })
+  const buy = page.getByRole('link', { name: /Buy Now/ })
+  const quick = page.getByRole('button', { name: 'Add Musk to cart' })
+  // The page just came from the server, so it can sell before the refresh.
+  await expect(add).not.toHaveAttribute('aria-disabled')
+  await leaveForCart(page)
+  await page.goBack()
+  await expect(add).toHaveAttribute('aria-disabled', 'true')
+  await expect(buy).toHaveAttribute('aria-disabled', 'true')
+  await expect(quick).toBeDisabled()
+  for (const control of [add, buy, quick]) await control.evaluate((el: HTMLElement) => el.click())
+  await expect(page).toHaveURL(/\/products\/rosewood/)
+  gone.resolve()
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cart') ?? '[]'))).toEqual([])
+})
+
 const reviewed = { ...longProduct, reviews: Array.from({ length: 10 }, (_, id) => (
   { id, rating: 5, comment: 'Cedar and rose. '.repeat(id + 1), name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: '2026-01-05 12:00:00' })) }
 
@@ -1342,6 +1369,20 @@ test('the failed product page keeps focus on Retry and shows only the failure in
   await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
   await atEnd(page)
   await expect(float).toBeVisible()
+})
+
+test('a product that loads after Retry shows its focused button on desktop with reduced motion and 200% text', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 844 })
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%' }))
+  const answer = await openHeld(page)
+  await answer(400)
+  await page.getByRole('main').getByRole('button', { name: 'Retry' }).press('Enter')
+  await answer(200)
+  const add = page.getByRole('button', { name: /Add to Cart.*15 ml/ })
+  await expect(add).toBeFocused()
+  await settle(page)
+  await expect(add).toBeInViewport({ ratio: 1 })
 })
 
 test('Retry stays readable with 200% text and does not cover a focused department', async ({ page, browserName }) => {
@@ -1439,6 +1480,31 @@ test('store information that changes while it is read waits until the shopper ha
   await refresh('')
   await expect(row).toHaveCount(0)
   expect(Math.abs(await top(page, '#reviews') - 20)).toBeLessThan(2)
+})
+
+test('store information that first arrives while the product details are read waits too', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const gate = Promise.withResolvers<void>()
+  await page.route('**/api/settings', async route => {
+    await gate.promise
+    // React's development mode cancels a first request, which can no longer be answered.
+    await route.fulfill({ json: { ok: true, data: { shipping: { en: 'Local delivery' }, returns: { en: 'Bring the receipt' } } } }).catch(() => {})
+  })
+  const answer = await openHeld(page)
+  await answer(200)
+  const ingredients = page.locator('.g1-information summary').filter({ hasText: 'Ingredients' })
+  const row = page.locator('.g1-information summary').filter({ hasText: 'Shipping' })
+  await ingredients.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 100))
+  await settle(page)
+  const reading = await ingredients.evaluate(el => el.getBoundingClientRect().top)
+  const answered = page.waitForEvent('requestfinished', request => request.url().endsWith('/api/settings'))
+  gate.resolve()
+  await answered
+  await settle(page)
+  expect(Math.abs(await ingredients.evaluate(el => el.getBoundingClientRect().top) - reading)).toBeLessThan(2)
+  await expect(row).toHaveCount(0)
+  await page.locator('#reviews').evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 20))
+  await expect(row).toHaveCount(1)
 })
 
 test('the rating link opens the reviews after arriving from the catalogue', async ({ page }) => {

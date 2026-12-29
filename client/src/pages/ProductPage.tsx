@@ -119,7 +119,8 @@ function ProductDetail({ slug }: { slug: string }) {
   }, [])
 
   useEffect(() => {
-    if (data) loadedProducts.set(slug, data)
+    // A copy, because only the first visit may trust the served product without asking the API.
+    if (data) loadedProducts.set(slug, { ...data })
     else loadedProducts.delete(slug)
   }, [slug, data])
 
@@ -154,9 +155,10 @@ function ProductDetail({ slug }: { slug: string }) {
     setAttempt(n => n + 1)
   }
 
+  // Each state has its own key. With reduced motion, a reused element would keep its old padding for one more frame.
   // This page also stays during another try, so that Retry keeps its place and its focus.
   // Firefox leaves a link that Tab reaches where it is if any part of it shows. The bar can cover the rest.
-  if (!data && (failed || attempt > 0)) return <div className="g1-shop g1-detail g1-product-failed" onFocus={e => {
+  if (!data && (failed || attempt > 0)) return <div key="failed" className="g1-shop g1-detail g1-product-failed" onFocus={e => {
     if (e.target.matches('a:focus-visible')) e.target.scrollIntoView({ block: 'nearest' })
   }}>
     <div ref={measurePurchaseBar} className="g1-purchase-actions">
@@ -170,7 +172,7 @@ function ProductDetail({ slug }: { slug: string }) {
     </div>
     <HomeDepartments giftUrl={giftUrl} giftLoading={discovery === undefined} />
   </div>
-  if (!product || price == null) return <div className="g1-shop g1-product-loading" role="status" aria-label={i18n.t('Loading...')}>
+  if (!product || price == null) return <div key="loading" className="g1-shop g1-product-loading" role="status" aria-label={i18n.t('Loading...')}>
     <div className="g1-detail" aria-hidden="true">
       <div className="shop-trail" />
       <div className="g1-spread"><div className="g1-gallery"><div className="g1-gallery-main" /></div><div className="g1-purchase" /></div>
@@ -230,7 +232,7 @@ function ProductDetail({ slug }: { slug: string }) {
     }
   }
 
-  return <div className="g1-shop">
+  return <div key="product" className="g1-shop">
     <div className="g1-detail">
       <Seo title={metaTitle || name} description={(metaDescription || description)?.slice(0, 160)} image={productImageUrl}
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Product', name, description: description?.slice(0, 300), image: productImageUrl,

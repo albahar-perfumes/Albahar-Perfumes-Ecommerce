@@ -26,12 +26,12 @@ export function ProductInformation({ details = {}, name, description }: {
   const { settings: latest } = useSettings()
   const [settings, setSettings] = useState(latest)
   const box = useRef<HTMLDivElement>(null)
-  // A later refresh can add rows. While this part is on screen they would move what the shopper reads, so they wait.
+  // Settings can add rows. While this part shows any text on screen they would move what the shopper reads, so they wait.
   useEffect(() => {
     const el = box.current
     if (!el || latest === settings) return
     const observer = new IntersectionObserver(([{ isIntersecting }]) => {
-      if (!settings || !isIntersecting) holdStill(el.nextElementSibling, () => setSettings(latest))
+      if (!el.firstElementChild || !isIntersecting) holdStill(el.nextElementSibling, () => setSettings(latest))
     })
     observer.observe(el)
     return () => observer.disconnect()
