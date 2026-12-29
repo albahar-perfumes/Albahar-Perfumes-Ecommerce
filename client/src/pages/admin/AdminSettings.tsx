@@ -33,7 +33,7 @@ export default function AdminSettings() {
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
-  // `stale` means that a colleague changed the list after staff started from it. `reloading` holds the settings that staff chose to replace.
+  // `stale` means that a colleague changed the list after staff started from it. `reloading` holds the settings that staff chose to replace, until they edit again.
   const [searches, setSearches] = useState<NonNullable<SettingsPatch['popularSearches']> & { stale?: boolean; reloading?: StoreSettings }>()
   const addTerm = useRef<HTMLButtonElement>(null)
   const focusAddTerm = useRef(false)
@@ -74,7 +74,7 @@ export default function AdminSettings() {
   const saved = settings.popularSearches ?? []
   const terms = searches?.to ?? saved
   function editTerms(next: typeof terms) {
-    setSearches({ from: saved, ...searches, to: next })
+    setSearches({ from: saved, ...searches, to: next, reloading: undefined })
     setResult(null)
   }
   function field(name: string, saved: string | number | null) {

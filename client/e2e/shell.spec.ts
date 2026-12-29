@@ -463,9 +463,9 @@ for (const late of [false, true]) test(`popular searches from ${late ? 'a late a
     await expect(mine.last).toBeFocused()
   }
   const alert = mine.page.getByRole('alert'), reload = mine.page.getByRole('button', { name: 'Reload' })
-  const kept = async () => {
+  const kept = async (text = 'Amber') => {
     await expect(alert).toContainText('Another editor saved changes.')
-    await expect(mine.last).toHaveValue('Amber')
+    await expect(mine.last).toHaveValue(text)
     await expect(mine.save).toBeDisabled()
   }
   down = true
@@ -488,6 +488,16 @@ for (const late of [false, true]) test(`popular searches from ${late ? 'a late a
   refresh = latest.promise
   await reload.click()
   await kept()
+  if (!late) {
+    // Text typed after Reload was pressed also stays until staff press it again.
+    await mine.last.fill('Amber oil')
+    const answered = refreshed()
+    latest.resolve()
+    await (await answered).finished()
+    await mine.page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 100) }))
+    await kept('Amber oil')
+    await reload.click()
+  }
   latest.resolve()
   await expect(mine.first).toHaveValue('Musk')
   await expect(alert).toHaveCount(0)
