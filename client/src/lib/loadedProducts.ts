@@ -1,7 +1,7 @@
 import type { StoreSettings } from '../contexts/SettingsContext'
 import type { Category, Product, Variant } from './types'
 
-type LoadedProduct = { product: Product; variants: Variant[]; related: Product[] }
+type LoadedProduct = { product: Product; variants: Variant[] }
 
 // The server's productPage adds this to product pages. React replaces the element on the first render.
 const json = document.getElementById('served-product')?.textContent

@@ -27,6 +27,11 @@ export function getProduct(slug: string | number, signal?: AbortSignal) {
   return fetchApi<Product>(`/products/${slug}`, undefined, signal)
 }
 
+/** Adds the related products and reviews, which only the product page shows. */
+export function getProductPage(slug: string, signal?: AbortSignal) {
+  return fetchApi<Product>(`/products/${slug}?full=1`, undefined, signal)
+}
+
 export function getCategories(signal?: AbortSignal, cache?: RequestCache) {
   return fetchApi<Category[]>('/categories', { cache }, signal)
 }

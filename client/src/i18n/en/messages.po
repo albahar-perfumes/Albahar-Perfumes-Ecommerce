@@ -3914,7 +3914,6 @@ msgid "Next"
 msgstr "Next"
 
 #. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
 #: src/pages/admin/AdminReviews.tsx
 msgid "Failed to load reviews"
 msgstr "Failed to load reviews"
@@ -5504,11 +5503,6 @@ msgstr "Submitting..."
 #: src/components/ReviewPopup.tsx
 msgid "Submit Review"
 msgstr "Submit Review"
-
-#. js-lingui-explicit-id
-#: src/components/ReviewList.tsx
-msgid "Try Again"
-msgstr "Try Again"
 
 #. js-lingui-explicit-id
 #: src/components/Price.tsx

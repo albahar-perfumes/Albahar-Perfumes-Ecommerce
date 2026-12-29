@@ -48,7 +48,6 @@ const fixtures = {
   [productPath]: product,
   [`${productPath}/variants`]: [],
   '/products/cart': { lines: [{ price: product.price, list_price: null }] },
-  '/reviews': [{ id: 1, rating: 5, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: '2026-01-01' }],
   '/instagram/posts': [],
 }
 
@@ -67,6 +66,9 @@ app.use('/api', async (req, res) => {
     const wanted = category_slug ? categories.find(c => c.slug === category_slug)?.id : Number(category)
     data = products.filter(p => (!sku || sku === p.sku) && (!wanted || wanted === p.category_id))
   }
+  if (req.path === productPath && req.query.full) data = { ...product,
+    related: products.filter(p => p.category_id === product.category_id && p !== product).slice(0, 4),
+    reviews: [{ id: 1, rating: 5, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: '2026-01-01' }] }
   // Let the loading state paint, even on loopback.
   await Promise.all([delay(delays.api), held.get(req.path)])
   res.json({ ok: true, data, total: Array.isArray(data) ? data.length : undefined })

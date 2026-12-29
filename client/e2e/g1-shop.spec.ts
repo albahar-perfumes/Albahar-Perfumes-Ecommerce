@@ -18,7 +18,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     if (path === '/api/products') {
       const ids = url.searchParams.get('ids')?.split(',').map(Number)
       data = [rosewood, musk].filter(p => !ids || ids.includes(p.id))
-    } else if (path === '/api/products/rosewood') data = rosewood
+    } else if (path === '/api/products/rosewood') data = url.searchParams.has('full') ? { ...rosewood, related: [musk], reviews: [] } : rosewood
     else if (path === '/api/products/rosewood/variants') data = sizes
     else if (path === '/api/categories') data = [{ id: 1, slug: 'oils', name_en: 'Oils', name_ar: 'أدهان' }]
     else if (path === '/api/products/cart') {
@@ -35,7 +35,7 @@ test('a product lists its documents with links to open and download, and shows n
   await page.goto('/products/rosewood')
   await expect(page.getByRole('heading', { name: 'Customer Reviews' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Product documents' })).toHaveCount(0)
-  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood,
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: { ...rosewood,
     documents: [{ id: 'abc', title_ar: 'دليل', title_en: 'Care guide', size: 1572864 }] } } }))
   await page.reload()
   const row = page.getByRole('listitem').filter({ hasText: 'Care guide' })
@@ -120,14 +120,13 @@ test('a review saved in Cart stays private and cannot be resubmitted after Back'
   await requests[0].fulfill({ status: 201, json: { ok: true, data: {} } })
   await (await saved).finished()
   const list = Promise.withResolvers<void>()
-  await page.route('**/api/reviews?product_id=1', async route => {
-    await list.promise
-    await route.fulfill({ json: { ok: true, data: [] } })
-  })
+  await page.route('**/api/products/rosewood?full=1', async route => { await list.promise; await route.fallback() })
   await page.goBack()
   const received = page.getByText('We received your review. It will appear once approved.')
   await expect(received).toBeVisible()
+  const answered = page.waitForEvent('requestfinished', request => request.url().endsWith('/api/products/rosewood?full=1'))
   list.resolve()
+  await answered
   await expect(page.getByText('No reviews yet')).toBeVisible()
   await expect(received).toBeVisible()
   await expect(submit).toHaveCount(0)
@@ -196,7 +195,7 @@ test('the product page uses approved totals and keeps a pending review private a
     const html = (await response.text()).replace('<title>', '<title data-served>').replace('<meta name="description"', '<meta data-served name="description"')
     await route.fulfill({ response, body: html.replace('</head>', `${metadata}</head>`) })
   })
-  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, rating_average: 4.8, review_count: 32 } } }))
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: { ...rosewood, rating_average: 4.8, review_count: 32 } } }))
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: pending ? 'pending' : null } }))
   await page.route('**/api/reviews', route => { pending = true; return route.fulfill({ status: 201, json: { ok: true, data: {} } }) })
   await page.goto('/products/rosewood')
@@ -252,8 +251,8 @@ test('a page never holds two sets of search tags while it starts in another lang
 test.describe('a shopper with a German browser in Los Angeles', () => {
   test.use({ locale: 'de-DE', timezoneId: 'America/Los_Angeles' })
   test('sees review dates in the shop language and on the day in Kuwait', async ({ page }) => {
-    await page.route('**/api/reviews?*', route => route.fulfill({ json: { ok: true, data: ['20:59:59', '21:30:00'].map((time, id) => (
-      { id, rating: 5, comment: `At ${time}`, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: `2026-01-05 ${time}` })) } }))
+    await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: { ...rosewood, reviews: ['20:59:59', '21:30:00'].map((time, id) => (
+      { id, rating: 5, comment: `At ${time}`, name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: `2026-01-05 ${time}` })) } } }))
     await page.goto('/products/rosewood')
     const review = (time: string) => page.locator('#reviews .bg-surface').filter({ hasText: time })
     await expect(review('20:59:59')).toContainText('5 Jan 2026')
@@ -367,7 +366,7 @@ test.describe('Arabic touch catalogue', () => {
 })
 
 test('recently viewed lists successful visits in browser order, independently of saves', async ({ page }) => {
-  await page.route('**/api/products/musk', route => route.fulfill({ json: { ok: true, data: musk } }))
+  await page.route('**/api/products/musk?full=1', route => route.fulfill({ json: { ok: true, data: musk } }))
   await page.goto('/products/rosewood')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rosewood')
   await page.goto('/products/musk')
@@ -1048,7 +1047,7 @@ test('My Profile drops a draft when another login finishes while the page reads 
 })
 
 test('an unavailable size remains unavailable through a direct link and changing the photo keeps focus', async ({ page }) => {
-  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: { ...rosewood, images: '["front.webp","back.webp"]' } } }))
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: { ...rosewood, images: '["front.webp","back.webp"]' } } }))
   await page.route('**/imgs/**', route => route.fulfill({ status: 204 }))
   await page.route('**/api/products/rosewood/variants', route => route.fulfill({ json: { ok: true, data: [sizes[0], { ...sizes[1], stock: 0 }] } }))
   await page.goto('/products/rosewood?variant=12')
@@ -1066,7 +1065,7 @@ test('product details follow the language and the visible photo after filtering 
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: {
     shipping: { en: 'Local delivery', ar: 'توصيل محلي' }, returns: { en: 'Bring the receipt' },
   } } }))
-  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: {
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: {
     ...rosewood, images: '["product-discovery-set-2.jpg","product-joy-perfume-1.jpg"]',
     details: {
       top: { en: 'Lime', ar: 'ليمون' }, ingredients: { en: 'Rose water', ar: 'ماء الورد' },
@@ -1116,7 +1115,7 @@ test('a product never shows an unfinished store text, even after staff sign out 
   await expect(page.getByText('[number]')).toHaveCount(0)
 })
 
-const longProduct = { ...rosewood, rating_average: 5, review_count: 3, details: {
+const longProduct = { ...rosewood, related: [musk], reviews: [], rating_average: 5, review_count: 3, details: {
   top: { en: 'Lime' }, heart: { en: 'Rose' }, base: { en: 'Oud' }, ingredients: { en: 'Rose water' }, usage: { en: 'Apply to the wrists' },
 } }
 
@@ -1124,7 +1123,7 @@ const longProduct = { ...rosewood, rating_average: 5, review_count: 3, details: 
 async function serveProduct(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 })
   const settings = { shipping: { en: 'Local delivery' }, returns: { en: 'Bring the receipt' } }
-  const json = JSON.stringify({ slug: 'rosewood', product: longProduct, variants: sizes, related: [musk], categories: [], settings })
+  const json = JSON.stringify({ slug: 'rosewood', product: longProduct, variants: sizes, categories: [], settings })
   await page.route('**/products/rosewood', async route => {
     if (route.request().resourceType() !== 'document') return route.fallback()
     const response = await route.fetch()
@@ -1134,7 +1133,7 @@ async function serveProduct(page: Page) {
   // WebKit can drop the space reserved for an image that is answered without content, which moves the reviews.
   await page.route('**/imgs/trust-badges.webp', route => route.fulfill({ path: '../data/imgs/trust-badges.webp' }))
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: settings } }))
-  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: longProduct } }))
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: longProduct } }))
 }
 
 function settle(page: Page) {
@@ -1162,7 +1161,7 @@ test('a served product opens at #reviews with every section in place before the 
     new PerformanceObserver(list => list.getEntries().forEach(e => { if ('value' in e) values.push(Number(e.value)) })).observe({ type: 'layout-shift' })
     return values
   })
-  const answered = page.waitForResponse('**/api/products?*')
+  const answered = page.waitForResponse('**/api/products/rosewood?full=1')
   gate.resolve()
   await (await answered).finished()
   await settle(page)
@@ -1180,7 +1179,7 @@ test('Back and reload return to the same place on a long product page', async ({
   test.slow()
   await serveProduct(page)
   // Slow enough that the position has to be restored before the product arrives.
-  await page.route('**/api/products/rosewood', async route => { await new Promise(resolve => setTimeout(resolve, 300)); await route.fallback() })
+  await page.route('**/api/products/rosewood?full=1', async route => { await new Promise(resolve => setTimeout(resolve, 300)); await route.fallback() })
   await page.goto('/products/rosewood')
   const heading = page.getByRole('heading', { name: 'Customer Reviews' })
   await expect(heading).toBeAttached()
@@ -1192,7 +1191,7 @@ test('Back and reload return to the same place on a long product page', async ({
   for (const how of ['Back', 'reload']) {
     if (how === 'Back') await leaveForCart(page)
     // React's development mode cancels a first request. Only the one that the page uses finishes.
-    const answered = page.waitForEvent('requestfinished', request => request.url().endsWith('/api/products/rosewood'))
+    const answered = page.waitForEvent('requestfinished', request => request.url().endsWith('/api/products/rosewood?full=1'))
     if (how === 'Back') {
       await page.goBack()
     } else {
@@ -1259,6 +1258,184 @@ for (const answer of ['a sold-out size', 'a failure']) test(`Back sells nothing 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cart') ?? '[]'))).toEqual([])
 })
 
+const reviewed = { ...longProduct, reviews: Array.from({ length: 10 }, (_, id) => (
+  { id, rating: 5, comment: 'Cedar and rose. '.repeat(id + 1), name: { ar: 'سارة م.', en: 'Sara M.' }, created_at: '2026-01-05 12:00:00' })) }
+
+const top = (page: Page, selector: string) => page.locator(selector).evaluate(el => el.getBoundingClientRect().top)
+
+const atEnd = (page: Page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+
+/** Opens Rosewood from the catalogue. Each request waits until the returned function gives its status. */
+async function openHeld(page: Page) {
+  const waiting: Route[] = []
+  await page.route('**/api/products/rosewood?full=1', route => { waiting.push(route) })
+  await page.goto('/products')
+  // The browser's own correction would hide a movement that the shop causes.
+  await page.addStyleTag({ content: 'html { overflow-anchor: none }' })
+  await page.getByRole('article').filter({ hasText: 'Rosewood' }).getByRole('link').first().click()
+  await expect(page.locator('.g1-product-loading')).toBeAttached()
+  await settle(page)
+  return async (status: number) => {
+    await expect.poll(() => waiting.length).toBeGreaterThan(0)
+    // React's development mode cancels a first request, which can no longer be answered.
+    for (const route of waiting.splice(0)) await route.fulfill({ status, json: status === 200 ? { ok: true, data: reviewed } : { ok: false } }).catch(() => {})
+  }
+}
+
+for (const [width, result] of [[390, 'arrives'], [390, 'fails'], [1440, 'arrives']] as const) {
+  test(`the footer stays still at ${width} px when a product opened from the catalogue ${result} late`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const asked: string[] = []
+    page.on('request', request => { if (/\/api\/reviews(\?|$)/.test(request.url())) asked.push(request.url()) })
+    const answer = await openHeld(page)
+    await atEnd(page)
+    await settle(page)
+    const before = await top(page, '.store-footer')
+    expect(before).toBeLessThan(844)
+    const shifts = browserName === 'chromium' && await page.evaluateHandle(() => {
+      const values: number[] = []
+      new PerformanceObserver(list => list.getEntries().forEach(e => { if ('value' in e) values.push(Number(e.value)) })).observe({ type: 'layout-shift' })
+      return values
+    })
+    await answer(result === 'arrives' ? 200 : 400)
+    if (result === 'arrives') {
+      // The reviews and related products come with the product, so nothing above the footer grows later.
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rosewood')
+      await expect(page.locator('#reviews .space-y-4 > .bg-surface')).toHaveCount(10)
+      await expect(page.getByRole('heading', { name: 'You May Also Like' })).toBeAttached()
+    } else {
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText('Failed to load product')
+      await expect(page.getByRole('main').getByRole('button', { name: 'Retry' })).toBeInViewport({ ratio: 1 })
+    }
+    await settle(page)
+    expect(Math.abs(await top(page, '.store-footer') - before)).toBeLessThan(2)
+    if (shifts) expect(await shifts.evaluate(values => values.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.1)
+    expect(asked).toEqual([])
+  })
+}
+
+test('the failed product page keeps focus on Retry and shows only the failure in red', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const answer = await openHeld(page)
+  await atEnd(page)
+  await answer(400)
+  const main = page.getByRole('main'), message = main.getByRole('alert'), retry = main.getByRole('button', { name: 'Retry' })
+  const colour = () => message.evaluate(el => getComputedStyle(el).color)
+  const float = page.locator('button.store-float')
+  await expect(message).toHaveText('Failed to load product')
+  const failure = await colour()
+  await expect(main.getByRole('link', { name: 'Oud oils' })).toHaveAttribute('href', '/products?category_slug=oud-oils')
+  await expect(float).toBeHidden()
+  await retry.press('Enter')
+  await expect(message).toHaveText('Loading...')
+  expect(await colour()).not.toBe(failure)
+  await expect(retry).toBeFocused()
+  await expect(retry).toHaveAttribute('aria-disabled', 'true')
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await answer(400)
+  await expect(message).toHaveText('Failed to load product')
+  await expect(retry).toBeFocused()
+  await retry.press('Enter')
+  await expect(message).toHaveText('Loading...')
+  await answer(200)
+  await expect(main.getByRole('button', { name: /Add to Cart.*15 ml/ })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
+  await atEnd(page)
+  await expect(float).toBeVisible()
+})
+
+test('Retry stays readable with 200% text and does not cover a focused department', async ({ page, browserName }) => {
+  test.slow()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.removeItem('cookie-consent:v1')
+    document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%' })
+  })
+  const answer = await openHeld(page)
+  await answer(400)
+  const main = page.getByRole('main'), message = main.getByRole('alert'), retry = main.getByRole('button', { name: 'Retry' })
+  await expect(message).toHaveText('Failed to load product')
+  await expect(page.locator('.cookie-strip')).toBeVisible()
+  for (const place of ['top', 'end']) {
+    await page.evaluate(place => scrollTo(0, place === 'end' ? document.documentElement.scrollHeight : 0), place)
+    await settle(page)
+    for (const part of [message, retry]) await expect(part, place).toBeInViewport({ ratio: 1 })
+  }
+  // The page is long enough for this button here, but it would lie over the departments.
+  const float = page.locator('button.store-float')
+  await expect(float).toBeAttached()
+  await expect(float).toBeHidden()
+  await page.evaluate(() => scrollTo(0, 0))
+  await retry.focus()
+  const links = main.getByRole('navigation').getByRole('link'), tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  const count = await links.count()
+  expect(count).toBeGreaterThanOrEqual(5)
+  async function press(key: string, index: number) {
+    await page.keyboard.press(key)
+    const link = links.nth(index)
+    await expect(link).toBeFocused()
+    await settle(page)
+    const box = (await link.boundingBox())!, bar = (await page.locator('.g1-purchase-actions').boundingBox())!
+    expect(box.y, `${key} ${index}`).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height, `${key} ${index}`).toBeLessThanOrEqual(bar.y)
+  }
+  for (let i = 0; i < count; i++) await press(tab, i)
+  await page.keyboard.press(tab)
+  for (let i = count - 1; i >= 0; i--) await press(tab.replace('Tab', 'Shift+Tab'), i)
+})
+
+test('Retry stays on screen at the end of the failed page on desktop with 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.removeItem('cookie-consent:v1')
+    document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%' })
+  })
+  const answer = await openHeld(page)
+  await answer(400)
+  const main = page.getByRole('main')
+  // At this width the button left the screen in Arabic only.
+  await page.getByRole('banner').getByRole('button', { name: /Switch to Arabic/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await expect(page.locator('.cookie-strip')).toBeVisible()
+  await atEnd(page)
+  await settle(page)
+  for (const part of [main.getByRole('alert'), main.getByRole('button', { name: 'إعادة المحاولة' })]) await expect(part).toBeInViewport({ ratio: 1 })
+})
+
+test('store information that changes while it is read waits until the shopper has passed it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const texts = (shipping: string) => ({ shipping: { en: shipping }, returns: { en: 'Bring the receipt' } })
+  let settings = texts('')
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: settings } }))
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: reviewed } }))
+  await page.goto('/products/rosewood')
+  await page.addStyleTag({ content: 'html { overflow-anchor: none }' })
+  const row = page.locator('.g1-information summary').filter({ hasText: 'Shipping' })
+  await expect(page.getByText('Returns and exchanges', { exact: true })).toBeVisible()
+  const refresh = async (shipping: string) => {
+    settings = texts(shipping)
+    const answered = page.waitForEvent('requestfinished', request => request.url().endsWith('/api/settings'))
+    await page.evaluate(() => { dispatchEvent(new Event('focus')) })
+    await answered
+    await settle(page)
+  }
+  // The end of the information is on screen, with the reviews below it.
+  await page.locator('.g1-information').evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - 200))
+  await settle(page)
+  const reading = await top(page, '#reviews')
+  await refresh('Local delivery')
+  expect(Math.abs(await top(page, '#reviews') - reading)).toBeLessThan(2)
+  await expect(row).toHaveCount(0)
+  // Once the shopper is past it, the row is added above the screen and the reviews stay where they are.
+  await page.locator('#reviews').evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 20))
+  await expect(row).toHaveCount(1)
+  await settle(page)
+  expect(Math.abs(await top(page, '#reviews') - 20)).toBeLessThan(2)
+  await refresh('')
+  await expect(row).toHaveCount(0)
+  expect(Math.abs(await top(page, '#reviews') - 20)).toBeLessThan(2)
+})
+
 test('the rating link opens the reviews after arriving from the catalogue', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const how of ['click', 'Enter']) {
@@ -1275,7 +1452,7 @@ test('the rating link opens the reviews after arriving from the catalogue', asyn
 
 test('a late category keeps the gallery in place on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/api/products/rosewood', route => route.fulfill({ json: { ok: true, data: {
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: {
     ...rosewood, name_en: 'Midnight Cedar Eau de Parfum', images: '["product-joy-perfume-1.jpg"]',
   } } }))
   let release!: () => void

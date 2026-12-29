@@ -15,14 +15,30 @@ it('serves a product page with the same public data as the API and leaves unknow
   assert.ok(json)
   assert.doesNotMatch(json, /wholesale|details_version|matched_stock/)
   const read = async (path: string) => (await (await app.fetch(`/api${path}`)).json() as { data: unknown }).data
-  const related = await read('/products?category=1&limit=5') as { id: number }[]
   const served = JSON.parse(json)
   assert.equal(served.product.name_en, name)
   assert.deepEqual(served, {
-    slug: 'test-oud', product: await read('/products/test-oud'), variants: await read('/products/test-oud/variants'),
-    related: related.filter(product => product.id !== 1), categories: await read('/categories'), settings: await read('/settings'),
+    slug: 'test-oud', product: await read('/products/test-oud?full=1'), variants: await read('/products/test-oud/variants'),
+    categories: await read('/categories'), settings: await read('/settings'),
   })
   assert.equal(productPage('<div id="root"></div>', { ...page, slug: 'unknown' }), null)
+})
+
+it('adds the related products and reviews only for the product page', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  app.db.prepare("INSERT INTO reviews (product_id, user_id, rating, comment, approved) SELECT 1, min(id), 5, 'Lovely', 1 FROM users").run()
+  app.db.prepare('UPDATE products SET category_id = 1 WHERE id = 2').run()
+  const read = async (path: string) => (await (await app.fetch(`/api${path}`)).json() as { data: object }).data
+  const { related, reviews, ...plain } = await read('/products/test-oud?full=1') as { related: object[]; reviews: object[] }
+  assert.ok(related.length && reviews.length)
+  assert.deepEqual(related, (await read('/products?category=1&limit=5') as { id: number }[]).filter(product => product.id !== 1).slice(0, 4))
+  assert.deepEqual(reviews, await read('/reviews?product_id=1'))
+  for (const path of ['/products/test-oud', '/products/1']) {
+    const product = await read(path)
+    assert.ok(!('related' in product) && !('reviews' in product))
+    assert.deepEqual(product, plain)
+  }
 })
 
 it('publishes bilingual product details and keeps photo descriptions with the original files', async t => {

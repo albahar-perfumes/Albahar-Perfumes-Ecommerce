@@ -1,6 +1,5 @@
-import { getDb } from '../db/index.js'
 import { shopSettings } from './settings.js'
-import { publicProducts, readProduct, readVariants, sanitizeProduct } from '../routes/products.js'
+import { readProductPage, readVariants } from '../routes/products.js'
 import {
   attribute, brand, breadcrumbs, copy, fillShell, paragraphs, priceText, productList, productPath, readCategories, scriptJson, text, translate, type Lang,
 } from './shopHtml.js'
@@ -29,15 +28,12 @@ export function firstImage(images: string | null) {
 export function productPage(shell: string, { slug, lang, site, path, variants: requested = [] }: {
   slug: string; lang: Lang; site: string; path: string; variants?: string[]
 }) {
-  const product = readProduct(slug)
+  const product = readProductPage(slug)
   if (!product) return null
-  const db = getDb()
   const variants = readVariants(product.id) as Variant[]
-  // The same products as the client's own request, so that its answer moves nothing.
-  const related = (db.prepare(`${publicProducts()} WHERE category_id = ? AND id != ? ORDER BY id DESC LIMIT 4`)
-    .all(product.category_id, product.id) as Record<string, unknown>[]).map(sanitizeProduct)
+  const { related } = product
   const categories = readCategories()
-  const json = scriptJson({ slug, product, variants, related, categories, settings: shopSettings() })
+  const json = scriptJson({ slug, product, variants, categories, settings: shopSettings() })
 
   // The same size as the client selects for this address.
   const selected = (requested.length === 1 ? variants.find(v => String(v.id) === requested[0]) : undefined) ?? variants.find(v => v.stock > 0) ?? variants[0]

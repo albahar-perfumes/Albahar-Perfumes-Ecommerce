@@ -74,6 +74,10 @@ export interface Product {
   available_quantity?: number
   /** Product detail only. */
   documents?: ProductDocument[]
+  /** Product page only. */
+  related?: Product[]
+  /** Product page only, the newest 20. */
+  reviews?: Review[]
 }
 
 export interface Category {
