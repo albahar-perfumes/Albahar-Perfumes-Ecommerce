@@ -4,6 +4,8 @@ set -euo pipefail
 # ── Configuration ──────────────────────────────────────────────
 DB_PATH="/home/deploy/Albahar-Perfumes-Ecommerce/data/store.db"
 DOCUMENTS_DIR="/home/deploy/Albahar-Perfumes-Ecommerce/data/documents"
+IMAGES_DIR="/home/deploy/Albahar-Perfumes-Ecommerce/data/imgs"
+INSTAGRAM_DIR="/home/deploy/Albahar-Perfumes-Ecommerce/data/instagram"
 BACKUP_DIR="/home/deploy/backups"
 REMOTE="b2:albahar-perfumes-backups"          # rclone remote:bucket
 LOCAL_KEEP_DAYS=7                              # delete local backups older than this
@@ -28,7 +30,8 @@ TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 # Keep incomplete files outside the rotation and upload pattern. Publish with
 # a hard link so a run cannot overwrite an existing restore point.
 TEMP_FILE=$(mktemp "$BACKUP_DIR/.store-$TIMESTAMP-XXXXXXXX")
-trap 'rm -f -- "$TEMP_FILE"' EXIT
+STAGE="$TEMP_FILE.images"
+trap 'rm -rf -- "$TEMP_FILE" "$STAGE"' EXIT
 BACKUP_FILE="$BACKUP_DIR/${TEMP_FILE##*/.}.db"
 
 # ── Step 1: Backup the live database ────────────────────────────
@@ -84,5 +87,33 @@ if (( UPLOADED )); then
 else
   log "WARNING: snapshot upload failed. Nothing was deleted. The new snapshot is $BACKUP_FILE"
 fi
+
+# ── Step 6: Upload images ───────────────────────────────────────
+# The database is safe by now, so nothing here can stop its backup.
+# Collect links to the images. Skip the last two minutes, because the app may
+# still be writing a file and a partial copy in B2 would never be replaced.
+stage_images() {
+  local ok=0 entry stamp
+  mkdir "$STAGE" "$STAGE/imgs" "$STAGE/instagram" || return
+  if [[ -d "$IMAGES_DIR" ]]; then
+    find "$IMAGES_DIR" -maxdepth 1 -type f -mmin +2 -exec ln -s -t "$STAGE/imgs" -- {} + || ok=1
+    # Catalogue photos that are in Git can change with a deploy and need no backup.
+    git -C "$IMAGES_DIR" ls-files -z | (cd "$STAGE/imgs" && xargs -0 -r rm -f --) || ok=1
+  fi
+  if [[ -d "$INSTAGRAM_DIR" ]]; then
+    # A replaced Instagram image keeps its name, so each version gets a folder
+    # named after the time it was saved.
+    while IFS= read -r -d '' entry; do
+      stamp=${entry%%.*}
+      mkdir -p "$STAGE/instagram/$stamp" && ln -s -t "$STAGE/instagram/$stamp" -- "$INSTAGRAM_DIR/${entry#* }" || ok=1
+    done < <(TZ=UTC0 find "$INSTAGRAM_DIR" -maxdepth 1 -type f -mmin +2 -printf '%TY%Tm%Td-%TH%TM%TS %f\0')
+    wait "$!" || ok=1
+  fi
+  return "$ok"
+}
+log "Uploading images to B2..."
+stage_images 2> >(to_log >&2) || log "WARNING: could not prepare every image for upload"
+b2 copy "$STAGE" "$REMOTE" --copy-links --checksum --immutable ||
+  log "WARNING: some images did not upload. The next backup will try again."
 
 log "Backup cycle finished"
