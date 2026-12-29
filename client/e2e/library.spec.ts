@@ -482,9 +482,13 @@ test.describe('library highlights', () => {
     })
     await page.route('**/api/admin/homepage**', async route => {
       const { pathname } = new URL(route.request().url())
-      if (pathname.endsWith('/items')) await loading
-      if (pathname.endsWith('/items')) return route.fulfill(books
-        ? { json: { ok: true, data: { rows: [], reviews: [], reviewCount: 0, books } } } : { status: 503, json: { ok: false } })
+      if (pathname.endsWith('/items')) {
+        await loading
+        return route.fulfill(books
+          ? { json: { ok: true, data: { rows: [], reviews: [], reviewCount: 0, books } } } : { status: 503, json: { ok: false } })
+      }
+      // The server opens this page only in an editor that says it can show library sections.
+      if (pathname.endsWith('/homepage') && route.request().headers()['x-page-sections'] !== 'library') return route.fulfill({ status: 409, json: { ok: false } })
       if (pathname.endsWith('/draft')) saved = (route.request().postDataJSON() as { sections: HomeSection[] }).sections
       return route.fulfill({ json: { ok: true, data: { revision: 1, draft: saved.length ? saved : null, published: sections } } })
     })
@@ -558,11 +562,14 @@ test.describe('library highlights', () => {
     const long = { title_en: 'A guide to the perfumes and aromatic oils of the Arabian Peninsula', title_ar: 'دليل العطور والزيوت العطرية في شبه الجزيرة العربية وتاريخها الطويل' }
     Object.assign(books[2], long)
     Object.assign(books[3], { title_en: long.title_en.replace(' ', '  '), title_ar: long.title_ar.replace(' ', '  ') })
+    // The same title again, with each accent saved as a separate character.
+    Object.assign(books[4], { title_en: 'Édition', title_ar: 'أصول العطور' })
+    Object.assign(books[5], { title_en: 'Édition'.normalize('NFD'), title_ar: 'أصول العطور'.normalize('NFD') })
     const names = books.map(book => book[`title_${locale}`].replace(/\s+/g, ' '))
     names[0] += text(' · In Arabic', ' · بالعربية')
     names[1] += text(' · In English', ' · بالإنجليزية')
     names[2] += ' · book-7'
-    names[3] += ' · book-6'
+    for (const i of [3, 4, 5]) names[i] += ` · book-${9 - i}`
     const search = { title, description: title }
     let saved: HomeSection[] = []
     await page.setViewportSize({ width: 390, height: 700 })
@@ -587,7 +594,7 @@ test.describe('library highlights', () => {
     for (const name of names.slice(0, 8)) await add.selectOption({ label: name })
     for (const name of names.slice(0, 8)) await expect(page.getByRole('button', { name: `${text('Remove from section', 'إزالة من القسم')}: ${name}`, exact: true })).toBeVisible()
     // The address has its own line, because a long title is cut after two.
-    for (const slug of ['book-7', 'book-6']) await expect(page.locator('.he-items small').getByText(slug)).toBeVisible()
+    for (const slug of ['book-7', 'book-6', 'book-5', 'book-4']) await expect(page.locator('.he-items small').getByText(slug)).toBeVisible()
     await expect(add).toBeDisabled()
     await expect(add).toContainText(text('Remove a book to add another', 'أزل كتابًا لتضيف آخر'))
 

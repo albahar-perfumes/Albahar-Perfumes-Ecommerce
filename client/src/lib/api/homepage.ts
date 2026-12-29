@@ -12,6 +12,7 @@ export type HomeViewSection = HomeView<HomeProduct>
 export type HomepageItems = HomeItems<HomeProduct>
 
 // A tab opened before library sections existed cannot show them, so the server sends them only when asked.
+// It refuses to open a page that has one in an editor that does not ask.
 const shows = { headers: { 'X-Page-Sections': 'library' } }
 
 export async function getHome(signal?: AbortSignal) {
@@ -44,7 +45,7 @@ export function unpublishPage({ slug, revision }: PageSummary) {
 }
 
 export function getPageEditor(slug?: string, signal?: AbortSignal) {
-  return fetchApi<PageEditor>(address(slug), undefined, signal)
+  return fetchApi<PageEditor>(address(slug), shows, signal)
 }
 
 export function updatePage(action: 'draft' | 'publish' | 'restore' | 'discard', revision: number, sections?: HomeSection[], slug?: string) {

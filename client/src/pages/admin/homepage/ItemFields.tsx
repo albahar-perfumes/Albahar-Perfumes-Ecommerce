@@ -172,14 +172,16 @@ export function BookFields({ value, change, books, retry }: {
   // Books may share a title. Then the language tells them apart, or their address if that is the same too.
   const titles = new Map<string, number>(), editions = new Map<string, number>()
   const titled = books?.map(book => {
-    const title = book[`title_${locale}`].trim().replace(/\s+/g, ' '), edition = `${book.language}: ${title}`
-    titles.set(title, (titles.get(title) ?? 0) + 1)
+    const title = book[`title_${locale}`].trim().replace(/\s+/g, ' ')
+    // One letter can be saved in two ways that look the same, such as É or E with an accent.
+    const key = title.normalize('NFC'), edition = `${book.language}: ${key}`
+    titles.set(key, (titles.get(key) ?? 0) + 1)
     editions.set(edition, (editions.get(edition) ?? 0) + 1)
-    return { book, title, edition }
+    return { book, title, key, edition }
   })
-  const shown = titled?.map(({ book, title, edition }) => {
+  const shown = titled?.map(({ book, title, key, edition }) => {
     const slug = editions.get(edition)! > 1 ? book.slug : undefined
-    return { id: book.id, book, title, slug, name: titles.get(title)! > 1 ? `${title} · ${slug ?? language(book)}` : title }
+    return { id: book.id, book, title, slug, name: titles.get(key)! > 1 ? `${title} · ${slug ?? language(book)}` : title }
   })
   const link = can(user, 'manage_documents_and_library') &&
     <a className="he-text" href="/admin/library" target="_blank" rel="noopener">{i18n.t('Library books')}</a>

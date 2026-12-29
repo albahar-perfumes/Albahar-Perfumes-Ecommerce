@@ -37,7 +37,8 @@ async function data<T>(response: Promise<Response>) {
   assert.ok(res.ok, `${res.status}`)
   return (await res.json() as { data: T }).data
 }
-const editor = () => data<PageEditor>(app.fetch('/api/admin/homepage', { headers: { Authorization: `Bearer ${token}` } }))
+const open = (path: string, headers = {}) => app.fetch(`/api/admin${path}`, { headers: { Authorization: `Bearer ${token}`, ...headers } })
+const editor = (path = '/homepage') => data<PageEditor>(open(path, { 'X-Page-Sections': 'library' }))
 type Shown = { type: string; content: { place: number; books: HomeBook[] } }
 const ids = (sections: Shown[]) => sections.map(({ content }) => [content.place, content.books.map(book => book.id)])
 const shop = (path: string) => app.fetch(`/api${path}`, { headers: { 'X-Page-Sections': 'library' } })
@@ -91,6 +92,39 @@ it('links the books in the served homepage, campaign page and preview without na
   // A tab opened before library sections existed does not say that it can show them.
   assert.deepEqual(await data(app.fetch('/api/homepage')), [])
   assert.deepEqual((await data<{ sections: Shown[] }>(app.fetch('/api/pages/reading'))).sections, [])
+})
+
+it('opens a page in an editor from before library sections only while no version of it has one', async () => {
+  const faq = { type: 'faq', hidden: false, content: { title, items: [{ question: title, answer: title }] } }
+  await data(post('/pages', { slug: 'older-tab', search: { title, description: title } }))
+  for (const path of ['/homepage', '/pages/older-tab']) {
+    const change = async (action: string, sections?: object[]) =>
+      data<PageEditor>(post(`${path}/${action}`, { revision: (await editor(path)).revision, sections }))
+    const older = async () => (await open(path)).status
+    await change('publish', [faq])
+    const { revision } = await change('publish', [faq])
+    assert.equal(await older(), 200)
+
+    // The editor stays open while someone else publishes, so none of its changes may bring the new section back.
+    await change('publish', [faq, section({}, true)])
+    assert.equal(await older(), 409)
+    for (const [action, body] of [['draft', { sections: [faq] }], ['publish', { sections: [faq] }], ['discard'], ['restore'], ['preview'], ['search', { search: { title, description: title } }],
+      ...path === '/homepage' ? [] : [['unpublish']]] as [string, object?][]) {
+      assert.equal((await post(`${path}/${action}`, { revision, ...body })).status, 409, action)
+    }
+
+    await change('draft', [faq])
+    assert.equal(await older(), 409)
+    // Now only the version that staff can restore has the section.
+    await change('publish', [faq])
+    assert.equal(await older(), 409)
+    await change('publish', [faq])
+    assert.equal(await older(), 200)
+    await change('draft', [section()])
+    assert.equal(await older(), 409)
+    await change('discard')
+    assert.equal(await older(), 200)
+  }
 })
 
 it('refuses a library section without a choice, with repeated books or with unknown settings', async () => {

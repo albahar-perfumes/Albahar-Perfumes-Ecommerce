@@ -334,9 +334,10 @@ function audit(staff: number, action: string, slug: string, revision: number) {
 }
 
 const missing = { ok: false, error: 'Page not found' }
-/** Leaves library sections out for a shop tab that was opened before they existed and cannot show them. */
+/** A tab that was opened before library sections existed does not send this, and crashes on one. */
+const showsLibrary = (req: Request) => req.get('X-Page-Sections') === 'library'
 function supported<T extends { type: string }>(req: Request, sections: T[] | null) {
-  return req.get('X-Page-Sections') === 'library' ? sections : sections && sections.filter(({ type }) => type !== 'library')
+  return showsLibrary(req) ? sections : sections && sections.filter(({ type }) => type !== 'library')
 }
 export const homepage = Router()
 homepage.get('/homepage/media/:filename', serveMedia(() => readPages().flatMap(page => liveSections(page) ?? [])))
@@ -388,7 +389,13 @@ function requested({ params }: Request) { return readPage(typeof params.slug ===
 adminHomepage.get(at(), manage, (req, res) => {
   const page = requested(req)
   if (!page) return void res.status(404).json(missing)
-  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: editor(page) })
+  res.set('Cache-Control', 'private, no-store')
+  // Check every version, because an older editor could open the draft and then lose unsaved edits when it shows another one.
+  // Changes from an open editor need no check. They fail once anyone else has changed the page.
+  if (!showsLibrary(req) && [page.draft, page.published, page.previous].some(json => readSections(json)?.some(s => s.type === 'library'))) {
+    return void res.status(409).json({ ok: false, error: 'Refresh this tab to edit the page' })
+  }
+  res.json({ ok: true, data: editor(page) })
 })
 adminHomepage.post(at('/preview'), manage, (req, res) => {
   const parsed = command.safeParse(req.body)
