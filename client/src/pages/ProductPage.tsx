@@ -325,7 +325,7 @@ function ProductDetail({ slug }: { slug: string }) {
         <h2 ref={reviews} tabIndex={-1} className="w-fit">{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div>
-            <ReviewForm key={user?.id} productId={product.id} productName={name} />
+            <ReviewForm key={`${user?.id}:${product.id}`} productId={product.id} productName={name} />
             {average > 0 && <div className="g1-rating"><strong>{average.toFixed(1)}</strong><div aria-hidden="true"><Stars rating={Math.round(average)} size="sm" /></div>
               {reviewsLabel}</div>}
           </div>

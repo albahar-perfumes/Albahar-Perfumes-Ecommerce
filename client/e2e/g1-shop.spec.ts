@@ -112,6 +112,29 @@ test('a review that fails after Cart and Back can be retried with the original d
   await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
 })
 
+test('a review written for one product is not sent for another that takes over its address', async ({ page }) => {
+  await signInShopper(page)
+  await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
+  await page.goto('/products/rosewood')
+  const comment = page.getByRole('textbox', { name: 'Your Review (optional)' })
+  await expect(comment).toBeVisible()
+  await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
+  const gate = Promise.withResolvers<void>()
+  await page.route('**/api/products/rosewood?full=1', async route => {
+    await gate.promise
+    await route.fulfill({ json: { ok: true, data: { ...musk, reviews: [] } } })
+  })
+  await page.route('**/api/products/rosewood/variants', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.goBack()
+  await page.getByRole('button', { name: '4 out of 5 stars' }).click()
+  await comment.fill('Loved Rosewood')
+  gate.resolve()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Musk')
+  await expect(comment).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Submit Review' })).toBeDisabled()
+})
+
 test('a review saved in Cart stays private and cannot be resubmitted after Back', async ({ page }) => {
   const { requests, submit } = await submitReview(page)
   await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
