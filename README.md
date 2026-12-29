@@ -303,17 +303,19 @@ If the server still has its files, **copy `data/documents`, `data/imgs` and `dat
 
    - `no such table: library_books`: The snapshot predates the Perfume library. In the SQL query, keep only the first `SELECT`, ending at `FROM product_documents`. Run step 3 again.
    - `no such table: product_documents`: The snapshot predates Product documents. Go to step 4.
-4. Copy the uploaded images from B2. The Git checkout already has the catalogue photos. The loop copies Instagram images from oldest to newest, so the newest version of each image stays. The commands keep catalogue photos and newer images that are already on the server.
+4. Copy the uploaded images from B2. The commands skip catalogue photos, because the Git checkout already has them. They copy Instagram images from oldest to newest, so the newest version of each image stays. They keep an Instagram image on the server that is newer than the one in B2.
 
    ```bash
-   mkdir -p data/imgs data/instagram && IMAGES=$(mktemp -d) &&
-     rclone copy b2:albahar-perfumes-backups/imgs data/imgs --ignore-existing &&
-     rclone copy b2:albahar-perfumes-backups/instagram "$IMAGES" &&
-     find "$IMAGES" -type f | sort | while read -r image; do cp -pu "$image" data/instagram/ || exit 1; done &&
-     echo "Images restored"
+   mkdir -p data/imgs data/instagram && PHOTOS=$(mktemp) &&
+     git -C data/imgs ls-files > "$PHOTOS" &&
+     rclone copy b2:albahar-perfumes-backups/imgs data/imgs --checksum --exclude-from "$PHOTOS" &&
+     FOLDERS=$(rclone lsf b2:albahar-perfumes-backups/instagram --dirs-only) &&
+     echo "$FOLDERS" | sort | while read -r folder; do
+       [ -z "$folder" ] || rclone copy "b2:albahar-perfumes-backups/instagram/$folder" data/instagram --update || exit 1
+     done && echo "Images restored"
    ```
 
-   Continue when you see `Images restored`. If rclone reports `directory not found`, B2 has no images of that kind. For `imgs`, delete that line and run step 4 again. For `instagram`, go to step 5.
+   Continue when you see `Images restored`. If rclone reports `directory not found`, B2 has no images of that kind. For `imgs`, delete the `rclone copy` line for `imgs` and run step 4 again. For `instagram`, go to step 5.
 5. Start the app. Check for `{"ok":true}`, then open an order in the admin, a PDF on a product page, a product with uploaded images and the Instagram images on the homepage.
 
    ```bash
