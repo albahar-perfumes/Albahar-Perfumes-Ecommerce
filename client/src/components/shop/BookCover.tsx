@@ -7,7 +7,7 @@ export function BookCover({ cover, title, lang, alt = '', size = 400, priority =
   cover: string | null; title: string; lang: Language; alt?: string; size?: number; priority?: boolean
 }) {
   if (!cover) return <span className="book-cover book-cover-plain" role={alt ? 'img' : undefined} aria-label={alt || undefined}>
-    <span lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} aria-hidden="true"><span>{title}</span></span>
+    <span lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-arabic={/\p{Script=Arabic}/u.test(title) || undefined} aria-hidden="true"><span>{title}</span></span>
   </span>
   const src = `/imgs/${cover}`
   return <span className="book-cover">

@@ -23,7 +23,8 @@ function focusLater(...ids: string[]) {
   requestAnimationFrame(() => ids.map(id => document.getElementById(id)).find(node => node?.matches(':enabled'))?.focus())
 }
 
-type Entry = { name: string; missing: boolean; thumb: ReactNode; detail: ReactNode }
+/** `name` tells an item apart in button labels. `title` replaces it on screen when `detail` already shows the difference. */
+type Entry = { name: string; title?: string; missing: boolean; thumb: ReactNode; detail: ReactNode }
 
 /** Handpicked products or books in the order staff choose. `field` names the select that adds one. */
 function ChosenItems({ ids, change, choices, field, label, prompt, remove: removeLabel, entry }: {
@@ -51,10 +52,10 @@ function ChosenItems({ ids, change, choices, field, label, prompt, remove: remov
   }
   return <>
     <ol className="he-items">{ids.map((id, index) => {
-      const { name, missing, thumb, detail } = entry(id, digits(index + 1))
+      const { name, title, missing, thumb, detail } = entry(id, digits(index + 1))
       return <li key={id}>
         <span className="he-thumb">{thumb}</span>
-        <span><strong data-deleted={missing || undefined}>{name}</strong><small>{detail}</small></span>
+        <span><strong data-deleted={missing || undefined}>{title ?? name}</strong><small>{detail}</small></span>
         <span className="he-item-tools">
           <button type="button" id={`row-up-${id}`} disabled={!index} aria-label={i18n.t('Move up: {name}', { name })} onClick={() => move(index, -1)}><Icon name="up" /></button>
           <button type="button" id={`row-down-${id}`} disabled={index === ids.length - 1} aria-label={i18n.t('Move down: {name}', { name })} onClick={() => move(index, 1)}><Icon name="down" /></button>
@@ -169,10 +170,17 @@ export function BookFields({ value, change, books, retry }: {
   const { source, ids, count } = value
   const language = (book: HomeBook) => book.language === 'ar' ? i18n.t('In Arabic') : i18n.t('In English')
   // Books may share a title. Then the language tells them apart, or their address if that is the same too.
-  const name = (book: HomeBook) => {
-    const title = book[`title_${locale}`], same = books!.filter(b => b[`title_${locale}`] === title)
-    return same.length < 2 ? title : `${title} · ${same.filter(b => b.language === book.language).length < 2 ? language(book) : book.slug}`
-  }
+  const titles = new Map<string, number>(), editions = new Map<string, number>()
+  const titled = books?.map(book => {
+    const title = book[`title_${locale}`].trim().replace(/\s+/g, ' '), edition = `${book.language}: ${title}`
+    titles.set(title, (titles.get(title) ?? 0) + 1)
+    editions.set(edition, (editions.get(edition) ?? 0) + 1)
+    return { book, title, edition }
+  })
+  const shown = titled?.map(({ book, title, edition }) => {
+    const slug = editions.get(edition)! > 1 ? book.slug : undefined
+    return { id: book.id, book, title, slug, name: titles.get(title)! > 1 ? `${title} · ${slug ?? language(book)}` : title }
+  })
   const link = can(user, 'manage_documents_and_library') &&
     <a className="he-text" href="/admin/library" target="_blank" rel="noopener">{i18n.t('Library books')}</a>
   return <section className="he-group">
@@ -183,17 +191,17 @@ export function BookFields({ value, change, books, retry }: {
     {books && (!books.length ? <Notice>{i18n.t('No books are published. This section stays hidden until it includes a published book.')} {link}</Notice>
       : source === 'chosen' && ids.length > 0 && !sectionBooks(value, books).length &&
         <Notice>{i18n.t('None of the chosen books is published. Add a published book to show this section.')} {link}</Notice>)}
-    {source === 'chosen' ? <ChosenItems ids={ids} change={ids => change({ ...value, ids })} field="add-book" choices={books?.map(b => ({ id: b.id, name: name(b) }))}
+    {source === 'chosen' ? <ChosenItems ids={ids} change={ids => change({ ...value, ids })} field="add-book" choices={shown}
       remove={name => i18n.t('Remove from section: {name}', { name })}
       label={i18n.t('Add a book')} prompt={full => full ? i18n.t('Remove a book to add another') : i18n.t('Choose a book')}
       entry={(id, position) => {
-        const book = books?.find(b => b.id === id)
+        const { book, title, slug, name } = shown?.find(b => b.id === id) ?? {}
         return {
-          name: book ? name(book) : books ? i18n.t('Unpublished or deleted book at position {position}', { position })
-            : retry ? i18n.t('Book at position {position}', { position }) : i18n.t('Loading...'),
+          name: name ?? (books ? i18n.t('Unpublished or deleted book at position {position}', { position }) : i18n.t('Book at position {position}', { position })),
+          title,
           missing: !book,
           thumb: book?.cover ? <img src={`/imgs/${book.cover}?w=160`} alt="" loading="lazy" /> : <Icon name={books && !book ? 'issue' : 'header'} />,
-          detail: book ? language(book) : books && <b>{i18n.t('Hidden from shoppers')}</b>,
+          detail: book ? <>{language(book)}{slug && <> · <bdi dir="ltr">{slug}</bdi></>}</> : books && <b>{i18n.t('Hidden from shoppers')}</b>,
         }
       }} /> : <>
       <Limit count={count} select={count => change({ ...value, count })} />

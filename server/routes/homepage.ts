@@ -334,18 +334,22 @@ function audit(staff: number, action: string, slug: string, revision: number) {
 }
 
 const missing = { ok: false, error: 'Page not found' }
+/** Leaves library sections out for a shop tab that was opened before they existed and cannot show them. */
+function supported<T extends { type: string }>(req: Request, sections: T[] | null) {
+  return req.get('X-Page-Sections') === 'library' ? sections : sections && sections.filter(({ type }) => type !== 'library')
+}
 export const homepage = Router()
 homepage.get('/homepage/media/:filename', serveMedia(() => readPages().flatMap(page => liveSections(page) ?? [])))
-homepage.get('/homepage', (_req, res) => {
+homepage.get('/homepage', (req, res) => {
   const page = readHome()
   // The search text sits beside the sections, because a tab opened before this change expects only sections in data.
-  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront(page), search: readSearch(page) ?? homeSearch })
+  res.set('Cache-Control', 'no-store').json({ ok: true, data: supported(req, storefront(page)), search: readSearch(page) ?? homeSearch })
 })
 homepage.get('/pages/:slug', (req, res) => {
   const data = campaign(req.params.slug.toLowerCase())
   res.set('Cache-Control', 'no-store')
   if (!data) return void res.status(404).json(missing)
-  res.json({ ok: true, data })
+  res.json({ ok: true, data: { ...data, sections: supported(req, data.sections) } })
 })
 
 export const adminHomepage = Router()

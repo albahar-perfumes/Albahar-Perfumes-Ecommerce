@@ -420,8 +420,8 @@ test.describe('plain covers', () => {
 
   for (const lang of ['en', 'ar'] as const) for (const width of [1440, 390]) test(`show five lines of a title with every letter in full in ${lang} at ${width} pixels`, async ({ page, baseURL }) => {
     const titles = {
-      en: ['Enjoy', 'Perfume as a gift', 'A guide to choosing the right perfume oil for every happy day', 'Égypte édition '.repeat(12).trim()],
-      ar: ['أُصول العطر', 'أسرار العطور مع أريج الربيع', 'دليل أُصول العطور الشرقية لكل يوم من أيام الربيع وليالي الصيف والأعياد مع أبي وأُمّي', 'أُصول العطور '.repeat(12).trim()],
+      en: ['Enjoy', 'Perfume as a gift', 'A guide to choosing the right perfume oil for every happy day', 'Égypte édition '.repeat(12).trim(), 'Oud & أُصول العطر'],
+      ar: ['أُصول العطر', 'أسرار العطور مع أريج الربيع', 'دليل أُصول العطور الشرقية لكل يوم من أيام الربيع وليالي الصيف والأعياد مع أبي وأُمّي', 'أُصول العطور '.repeat(12).trim(), 'أُصول العطر & Oud'],
     }[lang]
     await shop(page, baseURL, titles.map((title, i) => ({ ...gift, id: i + 1, slug: `plain-${i}`, [`title_${lang}`]: title })))
     await page.addInitScript(lang => localStorage.setItem('locale', lang), lang)
@@ -453,7 +453,7 @@ test.describe('plain covers', () => {
         }
         return { shown: Math.round(box.height / height), hidden: Math.max(0, -last) }
       })
-      if (i > 1) expect(lines.shown).toBe(5)
+      if (i === 2 || i === 3) expect(lines.shown).toBe(5)
       if (i === 3) expect(lines.hidden).toBeGreaterThan(0)
       else expect(lines.hidden).toBe(0)
       expect(shown.equals(await cover.screenshot()), titles[i]).toBe(true)
@@ -473,13 +473,16 @@ test.describe('library highlights', () => {
     const sections = [hero, picks()]
     let books: AdminBook[] | null = null
     let saved: HomeSection[] = []
+    let answer = () => {}
+    const loading = new Promise<void>(resolve => { answer = resolve })
     await shop(page, baseURL, [])
     await page.addInitScript(() => {
       localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['manage_pages_and_content'] }))
       localStorage.setItem('token', JSON.stringify('fixture-staff'))
     })
-    await page.route('**/api/admin/homepage**', route => {
+    await page.route('**/api/admin/homepage**', async route => {
       const { pathname } = new URL(route.request().url())
+      if (pathname.endsWith('/items')) await loading
       if (pathname.endsWith('/items')) return route.fulfill(books
         ? { json: { ok: true, data: { rows: [], reviews: [], reviewCount: 0, books } } } : { status: 503, json: { ok: false } })
       if (pathname.endsWith('/draft')) saved = (route.request().postDataJSON() as { sections: HomeSection[] }).sections
@@ -489,6 +492,10 @@ test.describe('library highlights', () => {
     await page.getByRole('button', { name: title.en }).click()
     await expect(page.getByLabel('Title · English')).toBeFocused()
     const add = page.getByLabel('Add a book')
+    // Staff can already remove a book while the titles load, so each button names its position.
+    await expect(page.getByRole('button', { name: 'Remove from section: Book at position 2' })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    answer()
     await expect(page.getByRole('alert')).toContainText('Could not load the library.')
     await expect(page.getByText('Book at position 2')).toBeVisible()
     await expect(add).toBeDisabled()
@@ -548,8 +555,10 @@ test.describe('library highlights', () => {
     const books = Array.from({ length: 9 }, (_, i) => ({ ...oud, id: 9 - i, slug: `book-${9 - i}`, title_en: `Book ${9 - i}`, title_ar: `كتاب ${9 - i}` }))
     // Two translations of one book, and two books that share a title and a language.
     Object.assign(books[1], { title_en: books[0].title_en, title_ar: books[0].title_ar, language: 'en' })
-    Object.assign(books[3], { title_en: books[2].title_en, title_ar: books[2].title_ar })
-    const names = books.map(book => book[`title_${locale}`])
+    const long = { title_en: 'A guide to the perfumes and aromatic oils of the Arabian Peninsula', title_ar: 'دليل العطور والزيوت العطرية في شبه الجزيرة العربية وتاريخها الطويل' }
+    Object.assign(books[2], long)
+    Object.assign(books[3], { title_en: long.title_en.replace(' ', '  '), title_ar: long.title_ar.replace(' ', '  ') })
+    const names = books.map(book => book[`title_${locale}`].replace(/\s+/g, ' '))
     names[0] += text(' · In Arabic', ' · بالعربية')
     names[1] += text(' · In English', ' · بالإنجليزية')
     names[2] += ' · book-7'
@@ -577,6 +586,8 @@ test.describe('library highlights', () => {
     await expect(add.getByRole('option')).toHaveText([text('Choose a book', 'اختر كتابًا'), ...names])
     for (const name of names.slice(0, 8)) await add.selectOption({ label: name })
     for (const name of names.slice(0, 8)) await expect(page.getByRole('button', { name: `${text('Remove from section', 'إزالة من القسم')}: ${name}`, exact: true })).toBeVisible()
+    // The address has its own line, because a long title is cut after two.
+    for (const slug of ['book-7', 'book-6']) await expect(page.locator('.he-items small').getByText(slug)).toBeVisible()
     await expect(add).toBeDisabled()
     await expect(add).toContainText(text('Remove a book to add another', 'أزل كتابًا لتضيف آخر'))
 

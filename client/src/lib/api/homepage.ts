@@ -11,13 +11,16 @@ export type HomeProduct = Product & { variant_id?: number | null; variant_name_a
 export type HomeViewSection = HomeView<HomeProduct>
 export type HomepageItems = HomeItems<HomeProduct>
 
+// A tab opened before library sections existed cannot show them, so the server sends them only when asked.
+const shows = { headers: { 'X-Page-Sections': 'library' } }
+
 export async function getHome(signal?: AbortSignal) {
-  const { data, search }: ApiResponse<HomeViewSection[]> & { search?: PageSearch } = await request<HomeViewSection[]>('/homepage', undefined, signal)
+  const { data, search }: ApiResponse<HomeViewSection[]> & { search?: PageSearch } = await request<HomeViewSection[]>('/homepage', shows, signal)
   return { sections: data ?? originalSections(), search }
 }
 
 export function getCampaignPage(slug: string, signal: AbortSignal) {
-  return fetchApi<CampaignPage<HomeProduct>>(`/pages/${encodeURIComponent(slug)}`, undefined, signal)
+  return fetchApi<CampaignPage<HomeProduct>>(`/pages/${encodeURIComponent(slug)}`, shows, signal)
 }
 
 // Without a slug, these calls are for the homepage.

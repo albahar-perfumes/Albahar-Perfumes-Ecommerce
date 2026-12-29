@@ -40,7 +40,8 @@ async function data<T>(response: Promise<Response>) {
 const editor = () => data<PageEditor>(app.fetch('/api/admin/homepage', { headers: { Authorization: `Bearer ${token}` } }))
 type Shown = { type: string; content: { place: number; books: HomeBook[] } }
 const ids = (sections: Shown[]) => sections.map(({ content }) => [content.place, content.books.map(book => book.id)])
-const live = async () => ids(await data<Shown[]>(app.fetch('/api/homepage')))
+const shop = (path: string) => app.fetch(`/api${path}`, { headers: { 'X-Page-Sections': 'library' } })
+const live = async () => ids(await data<Shown[]>(shop('/homepage')))
 const publish = (id: number, published: boolean) => app.db.prepare('UPDATE library_books SET published = ? WHERE id = ?').run(Number(published), id)
 
 it('shows the chosen books in their order or the newest ones, and follows the library without another publication', async () => {
@@ -54,7 +55,7 @@ it('shows the chosen books in their order or the newest ones, and follows the li
   assert.deepEqual(await live(), [[0, [2, 9, 1]], [1, [9, 8, 7, 6]], [2, [9, 8, 7, 6, 5, 4, 3, 2]], [3, [9]]])
   app.db.prepare('DELETE FROM library_books WHERE id = 1').run()
   app.db.prepare("UPDATE library_books SET title_en = 'Renamed' WHERE id = 9").run()
-  const [first] = await data<Shown[]>(app.fetch('/api/homepage'))
+  const [first] = await data<Shown[]>(shop('/homepage'))
   assert.deepEqual(first.content.books.map(book => book.title_en), ['Oud & <you>', 'Renamed'])
 
   app.db.exec('UPDATE library_books SET published = 0')
@@ -80,13 +81,16 @@ it('links the books in the served homepage, campaign page and preview without na
     assert.match(html, /<h2>From the library<\/h2><ul><li><h3><a href="\/library\/book-2\?lang=en">Oud &amp; &lt;you&gt;<\/a><\/h3>\s*<p>In Arabic<\/p><\/li><li><h3><a href="\/library\/book-10\?lang=en">Book 10<\/a><\/h3>\s*<p>In English<\/p><\/li><li><h3><a href="\/library\/book-1\?lang=en">Book 1<\/a><\/h3>\s*<p>In English<\/p><\/li><\/ul><p><a href="\/library\?lang=en">All books<\/a><\/p>/)
   }
   assert.match(homepageWithPoster(shell()), /<h2>من المكتبة<\/h2><ul><li><h3><a href="\/library\/book-2">كتاب 2<\/a><\/h3>\s*<p>بالعربية<\/p>/)
-  const campaignApi = await (await app.fetch('/api/pages/reading')).text()
+  const campaignApi = await (await shop('/pages/reading')).text()
   assert.deepEqual(ids((JSON.parse(campaignApi) as { data: { sections: Shown[] } }).data.sections), [[0, [2, 10, 1]]])
   assert.deepEqual(ids((JSON.parse(read) as { data: Shown[] }).data), [[0, [10, 8, 7, 6]]])
   assert.deepEqual((JSON.parse(items) as { data: { books: HomeBook[] } }).data.books.map(book => book.id), [10, 8, 7, 6, 5, 4, 3, 2, 1])
-  for (const body of [campaign, campaignApi, homepageWithPoster(shell(), 'en'), read, items, await (await app.fetch('/api/homepage')).text()]) {
+  for (const body of [campaign, campaignApi, homepageWithPoster(shell(), 'en'), read, items, await (await shop('/homepage')).text()]) {
     assert.ok(!/Book 9|كتاب 9|book-9|private-|file_key/.test(body))
   }
+  // A tab opened before library sections existed does not say that it can show them.
+  assert.deepEqual(await data(app.fetch('/api/homepage')), [])
+  assert.deepEqual((await data<{ sections: Shown[] }>(app.fetch('/api/pages/reading'))).sections, [])
 })
 
 it('refuses a library section without a choice, with repeated books or with unknown settings', async () => {
