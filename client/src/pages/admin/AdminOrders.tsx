@@ -225,7 +225,11 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
   const wasCovered = useRef(again)
   useEffect(() => {
     // The sheet told staff to close it for the notification. The button stays in view, so the list does not scroll.
-    if (!covered && wasCovered.current && waiting) waitingButton.current?.focus({ preventScroll: true })
+    if (!covered && wasCovered.current && waiting) {
+      // After Escape, WebKit ignores focus on this new button until the page is measured.
+      waitingButton.current?.getBoundingClientRect()
+      waitingButton.current?.focus({ preventScroll: true })
+    }
     // The control staff used can leave with its order. Without this, keyboard focus would start again at the top of the page.
     else if (!covered && document.activeElement === document.body) {
       if (failure) focusInView(failureText.current)

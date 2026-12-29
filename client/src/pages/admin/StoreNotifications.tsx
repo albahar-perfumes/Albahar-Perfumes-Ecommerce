@@ -82,9 +82,9 @@ export function StoreNotifications() {
       <Button variant="ghost" className="min-h-11 underline" onClick={event => { event.currentTarget.focus(); setFailed(undefined); setRetrying(true); refresh() }}>{i18n.t('Retry')}</Button>
     </div> : available ? <label className="flex items-center gap-2.5 min-h-11">
       {title}
-      {/* Disabling the switch would move keyboard focus away when the browser blocks notifications. */}
+      {/* Disabling the switch would move keyboard focus away when the browser blocks notifications. WebKit does not focus a clicked switch either. */}
       <input type="checkbox" role="switch" className={`admin-switch ${state === 'blocked' ? 'opacity-50 cursor-default' : ''}`} checked={state === 'on'}
-        aria-describedby={help} aria-disabled={saving || state === 'blocked' || undefined} onChange={() => void toggle()} />
+        aria-describedby={help} aria-disabled={saving || state === 'blocked' || undefined} onChange={event => { event.currentTarget.focus(); void toggle() }} />
     </label> : <div className="flex items-center gap-2.5 min-h-11">
       {title}
       <span className="text-sm font-semibold text-ink-muted whitespace-nowrap">{i18n.t('Unavailable')}</span>
