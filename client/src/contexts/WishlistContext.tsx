@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { withLock } from '../lib/locks'
 import { useAuth } from './AuthContext'
 import { fetchApi, loginCurrent } from '../lib/api/core'
 import { guestWishlist } from '../lib/guestWishlist'
@@ -67,10 +68,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       else if (!ac.signal.aborted) checkSession()
     }
     // Other shop tabs also see sign-in. Only one should submit the guest list.
-    const synced = navigator.locks
-      ? navigator.locks.request('guest-wishlist-merge', { signal: ac.signal }, load)
-      : Promise.resolve().then(load)
-    synced.catch(() => {
+    withLock('guest-wishlist-merge', { signal: ac.signal }, load).catch(() => {
       if (current()) setAccount({ session, ids: [], error: true })
       else if (!ac.signal.aborted) checkSession()
     })

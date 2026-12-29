@@ -1585,3 +1585,180 @@ test("a review answered late leaves the next shopper's draft alone", async ({ pa
   await expect(popup.getByRole('textbox')).toHaveValue('Huda draft')
   await expect(popup.getByText('We received your review')).toHaveCount(0)
 })
+
+/** A browser set to block site data refuses both. */
+const blockSiteData = () => {
+  Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+  // WebKit can drop a change made to navigator.locks itself, so change its prototype.
+  LockManager.prototype.request = () => Promise.reject(new DOMException('The request was denied.', 'SecurityError'))
+}
+
+async function sendLogin(page: Page, redirect = '/profile') {
+  await page.goto(`/login?redirect=${redirect}&lang=en`)
+  const main = page.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+}
+
+test('login, favourites and logout work when the browser blocks site data', async ({ page, context }) => {
+  await context.addInitScript(blockSiteData)
+  await serveAccounts(context)
+  const sent: string[] = []
+  await context.route(/\/api\/(wishlist|auth\/logout)/, route => {
+    const path = new URL(route.request().url()).pathname
+    if (route.request().method() !== 'GET') sent.push(`${route.request().method()} ${path}`)
+    return route.fulfill({ json: { ok: true, data: path === '/api/wishlist/1' ? [1] : path === '/api/wishlist' ? [] : null } })
+  })
+  page.on('request', request => { if (request.url().endsWith('/api/auth/login')) sent.push('login') })
+  await sendLogin(page, '/products')
+  const save = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  await save.click()
+  await expect.poll(() => sent).toEqual(['login', 'PUT /api/wishlist/1'])
+  await sendLogin(page)
+  await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(page).not.toHaveURL(/\/profile/)
+  await expect.poll(() => sent).toEqual(['login', 'PUT /api/wishlist/1', 'login', 'POST /api/auth/logout'])
+})
+
+for (const siteData of ['allowed', 'blocked']) {
+  test(`a login that fails is sent once with site data ${siteData}`, async ({ page }) => {
+    if (siteData === 'blocked') await page.addInitScript(blockSiteData)
+    let sent = 0
+    await page.route('**/api/auth/login', route => { sent++; return route.abort('connectionreset') })
+    await sendLogin(page)
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
+    await expect(page.locator('[type=submit]')).not.toHaveAttribute('aria-disabled')
+    expect(sent).toBe(1)
+  })
+
+  test(`a login that a logout in another tab stops is sent once with site data ${siteData}`, async ({ page, context }) => {
+    if (siteData === 'blocked') await context.addInitScript(blockSiteData)
+    await serveAccounts(context)
+    await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+    await sendLogin(page)
+    await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+    const other = await context.newPage()
+    let sent = 0
+    // The server never answers this login.
+    await other.route('**/api/auth/login', () => { sent++ })
+    await sendLogin(other)
+    await expect.poll(() => sent).toBe(1)
+    await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+    await expect(other.getByRole('alert').filter({ hasText: 'The previous logout on this device must finish first' })).toBeVisible()
+    await expect(other.locator('[type=submit]')).not.toHaveAttribute('aria-disabled')
+    expect(sent).toBe(1)
+  })
+}
+
+const refuseMessages = () => {
+  window.BroadcastChannel = class { constructor() { throw new DOMException('Blocked', 'SecurityError') } } as unknown as typeof BroadcastChannel
+}
+const closeTabsMessage = (page: Page) => page.getByRole('status').filter({ hasText: /Close your other shop tabs|أغلق علامات تبويب المتجر الأخرى/ })
+
+async function openInPlace(page: Page, path: string) {
+  await page.evaluate(path => { history.pushState({}, '', path); dispatchEvent(new PopStateEvent('popstate', { state: {} })) }, path)
+}
+
+for (const refused of ['nothing', 'storage', 'storage and messages']) test(`logout asks to close other tabs only if they cannot hear it, with ${refused} refused`, async ({ page, context }) => {
+  if (refused !== 'nothing') await context.addInitScript(blockSiteData)
+  if (refused === 'storage and messages') await context.addInitScript(refuseMessages)
+  await serveAccounts(context)
+  await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await sendLogin(page)
+  await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
+  const loggedOut = page.waitForResponse('**/api/auth/logout')
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await loggedOut
+  await expect(page).not.toHaveURL(/\/profile/)
+  const message = closeTabsMessage(page)
+  if (refused !== 'storage and messages') {
+    // The admin adds the message half a second after a page load.
+    await page.waitForTimeout(1000)
+    return expect(message).toHaveCount(0)
+  }
+  await expect(message).toBeInViewport()
+  expect(await page.evaluate(() => document.activeElement?.closest('[role=status]'))).toBeNull()
+  // It stays on the next page and ends with the next login.
+  await openInPlace(page, '/login')
+  const main = page.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await expect(message).toBeVisible()
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  await expect(message).toHaveCount(0)
+})
+
+async function logOutOfAdmin(page: Page, context: BrowserContext, beforeReload = async () => {}) {
+  await context.addInitScript(blockSiteData)
+  await context.addInitScript(refuseMessages)
+  await serveAccounts(context)
+  await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await page.goto('/admin/homepage?lang=en#preview=private-link')
+  const main = page.getByRole('main')
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Login', exact: true }).click()
+  await page.getByRole('button', { name: 'Logout' }).click()
+  await beforeReload()
+  // The message also shows for a moment before the reload.
+  const reloaded = page.waitForEvent('load')
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await reloaded
+  await expect(page).toHaveURL(url => url.pathname === '/')
+  await expect(page.getByRole('banner')).toBeVisible()
+}
+
+test('a logout from the admin asks to close other tabs after the page reloads into the shop', async ({ page, context }) => {
+  await logOutOfAdmin(page, context)
+  await expect(closeTabsMessage(page)).toBeInViewport()
+  await page.reload()
+  await expect(page.getByRole('banner')).toBeVisible()
+  await page.waitForTimeout(1000)
+  await expect(closeTabsMessage(page)).toHaveCount(0)
+})
+
+test('a login just after an admin logout stops the message that asks to close other tabs', async ({ page, context }) => {
+  await page.clock.install()
+  await logOutOfAdmin(page, context, () => page.clock.pauseAt(Date.now() + 60_000))
+  await openInPlace(page, '/login')
+  const main = page.getByRole('main')
+  await main.locator('input[type=email]').fill('8@example.test')
+  await main.locator('input[type=password]').fill('fixture')
+  await main.locator('[type=submit]').click()
+  await expect(page).not.toHaveURL(/\/login/)
+  await page.clock.runFor(1000)
+  await expect(closeTabsMessage(page)).toHaveCount(0)
+})
+
+test('leaving the page just after an admin logout still asks to close other tabs, once', async ({ page, context }) => {
+  await page.clock.install()
+  await logOutOfAdmin(page, context, () => page.clock.pauseAt(Date.now() + 60_000))
+  await expect(closeTabsMessage(page)).toHaveCount(0)
+  await openInPlace(page, '/products')
+  await page.clock.runFor(1000)
+  await expect(closeTabsMessage(page)).toBeInViewport()
+  await page.goBack()
+  await expect(page).toHaveURL(url => url.pathname === '/')
+  await page.reload()
+  await expect(page.getByRole('banner')).toBeVisible()
+  await page.clock.runFor(1000)
+  await expect(closeTabsMessage(page)).toHaveCount(0)
+})
+
+test('a login in another tab ends the message that asks to close other tabs', async ({ page, context }) => {
+  await page.addInitScript(refuseMessages)
+  // Storage has no room for the login, so removing the user frees none for the logout markers.
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') } })
+  await serveAccounts(context)
+  await context.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await sendLogin(page)
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(closeTabsMessage(page)).toBeInViewport()
+  const other = await context.newPage()
+  await sendLogin(other)
+  await expect(other.getByRole('main').getByText('Huda home')).toBeVisible()
+  await expect(closeTabsMessage(page)).toHaveCount(0)
+})

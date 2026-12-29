@@ -6595,6 +6595,11 @@ msgid "Keep this page open. The last logout will finish when this device reconne
 msgstr "اترك الصفحة مفتوحة. سيكتمل تسجيل الخروج السابق تلقائيًا عند عودة الاتصال."
 
 #. js-lingui-explicit-id
+#: src/components/Layout.tsx
+msgid "Close your other shop tabs to finish logging out."
+msgstr "أغلق علامات تبويب المتجر الأخرى لإكمال تسجيل الخروج."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
 msgid "These details weren't accepted."
 msgstr "لم تُقبل هذه البيانات."

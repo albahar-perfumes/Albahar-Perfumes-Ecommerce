@@ -2969,6 +2969,21 @@ for (const method of ['Cash on delivery', 'Pay online']) test(`Buy Now sends not
   expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('cash:')))).toEqual([])
 })
 
+test('Buy Now sends one online order when the browser refuses its lock', async ({ page }) => {
+  await savedAddress(page)
+  await page.addInitScript(() => {
+    LockManager.prototype.request = () => Promise.reject(new DOMException('The request was denied.', 'SecurityError'))
+  })
+  let sent = 0
+  await page.route('**/api/checkout', route => { sent++; return route.fulfill({ status: 502, json: { ok: false, error: 'Payment gateway unreachable' } }) })
+  await buyNowProduct(page)
+  await page.getByRole('link', { name: /Buy Now/ }).click()
+  await page.getByRole('radio', { name: 'Pay online' }).check()
+  await page.getByRole('button', { name: /Pay 33\.000/ }).click()
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+  expect(sent).toBe(1)
+})
+
 test('Buy Now does not look up a cash order if the shopper logs out before its turn', async ({ page }) => {
   await savedAddress(page)
   await holdBuyNow(page)

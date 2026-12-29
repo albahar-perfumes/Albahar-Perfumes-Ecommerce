@@ -6595,6 +6595,11 @@ msgid "Keep this page open. The last logout will finish when this device reconne
 msgstr "Keep this page open. The last logout will finish when this device reconnects."
 
 #. js-lingui-explicit-id
+#: src/components/Layout.tsx
+msgid "Close your other shop tabs to finish logging out."
+msgstr "Close your other shop tabs to finish logging out."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
 msgid "These details weren't accepted."
 msgstr "These details weren't accepted."

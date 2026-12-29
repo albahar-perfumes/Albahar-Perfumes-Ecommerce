@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { withLock } from './locks'
 
 // Only the server can clear the HttpOnly login cookie. Keep this flag until the server confirms logout.
 const KEY = 'logout-unfinished'
@@ -36,12 +37,14 @@ export function hearSessions(reason: unknown, listen: boolean) {
   }
 }
 
+/** Whether the browser let this tab send the message. */
 function announce(message: Announcement) {
   try {
     const sender = channel ?? new BroadcastChannel(CHANNEL)
     sender.postMessage(message)
     if (sender !== channel) sender.close()
-  } catch { /* Tabs that can read storage still see the change. */ }
+    return true
+  } catch { return false /* Tabs that can read storage still see the change. */ }
 }
 
 export function announceLogin(userId: number) {
@@ -69,8 +72,10 @@ export function latestLogout() {
   } catch { return latestFallback }
 }
 
+/** Returns false if the browser refused every way to tell other tabs. */
 export function setLogoutUnfinished(value: boolean) {
   fallback = false
+  let shared = true
   const id = `${Date.now()} ${Math.random()}`
   function save() {
     // Other tabs end their session when they see the marker. The flag must already keep them on their page.
@@ -85,11 +90,13 @@ export function setLogoutUnfinished(value: boolean) {
       save()
     }
   } catch {
+    shared = false
     fallback = value
     if (value) latestFallback = id
   }
-  if (value) announce({ logout: id })
+  if (value && announce({ logout: id })) shared = true
   listeners.forEach(notify => notify())
+  return shared
 }
 
 export function subscribeLogout(notify: () => void) {
@@ -107,5 +114,5 @@ export function useLogoutUnfinished() {
 
 /** Run one login or logout at a time across tabs so a late logout response cannot clear the next user's cookie. */
 export function changeSession<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  return navigator.locks ? navigator.locks.request('session', { signal }, run) : run()
+  return withLock('session', { signal }, run)
 }

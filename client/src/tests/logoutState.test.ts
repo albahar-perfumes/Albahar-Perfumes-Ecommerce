@@ -14,3 +14,26 @@ it('saves the logout for other tabs even when storage is full', () => {
   setLogoutUnfinished(false)
   expect(logoutUnfinished()).toBe(false)
 })
+
+it('knows that a logout reached other tabs unless storage and messages are both refused', () => {
+  const { BroadcastChannel } = globalThis
+  const refuse = () => { throw new DOMException('Blocked', 'SecurityError') }
+  const refuseMessages = () => vi.stubGlobal('BroadcastChannel', class { constructor() { refuse() } })
+  refuseMessages()
+  expect(setLogoutUnfinished(true)).toBe(true)
+  setLogoutUnfinished(false)
+  const { setItem, removeItem } = localStorage
+  // Full storage: removing the user makes enough room for the markers, or it does not.
+  Object.assign(localStorage, { setItem: vi.fn(setItem).mockImplementationOnce(refuse) })
+  expect(setLogoutUnfinished(true)).toBe(true)
+  setLogoutUnfinished(false)
+  Object.assign(localStorage, { setItem: refuse })
+  expect(setLogoutUnfinished(true)).toBe(false)
+  Object.assign(localStorage, { setItem: refuse, removeItem: refuse })
+  expect(setLogoutUnfinished(true)).toBe(false)
+  vi.stubGlobal('BroadcastChannel', class { postMessage() {} close() {} })
+  expect(setLogoutUnfinished(true)).toBe(true)
+  setLogoutUnfinished(false)
+  Object.assign(localStorage, { setItem, removeItem })
+  vi.stubGlobal('BroadcastChannel', BroadcastChannel)
+})

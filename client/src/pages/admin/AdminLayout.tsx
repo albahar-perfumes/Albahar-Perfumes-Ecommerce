@@ -35,7 +35,7 @@ function useMain() {
 
 function AdminContent() {
   const main = useMain()
-  const { user, requestedLogout, logoutPending, logoutFailed } = useAuth()
+  const { user, requestedLogout, logoutPending, logoutFailed, otherTabsOpen } = useAuth()
   const { i18n } = useLingui()
   const { pathname, hash } = useLocation()
   const missing = useMatches().some(match => match.id === 'admin-missing')
@@ -52,7 +52,7 @@ function AdminContent() {
   if (!user && (installed || stay || (preview && !requestedLogout))) return <PlainPage><LoginPage staffPreview /></PlainPage>
   // Leaving before the server answers could end on a browser error page, which cannot finish the logout.
   if (!user && logoutPending) return null
-  if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace />
+  if (!user) return <Navigate to={requestedLogout ? '/' : '/login'} replace state={requestedLogout && otherTabsOpen ? { otherTabsOpen } : undefined} />
   if (requestedLogout) return null
   if ((preview || installed) && !hasAdminNavigation(user.role)) return <PlainPage>{denied}</PlainPage>
   if (!hasAdminNavigation(user.role)) return <Navigate to="/" replace />
