@@ -7,6 +7,9 @@ import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 
+/** Pasted text can contain line separators, which a dot does not match but the server accepts. */
+const visibleText = `[\\s\\S]*${visibleCharacter}[\\s\\S]*`
+
 /** After Tab, the browser scrolls only the cursor's line into view, so the notice or cookie prompt can cover the rest of the field. */
 function showField({ target }: FocusEvent<HTMLElement>) {
   if (!(target instanceof HTMLTextAreaElement)) return
@@ -71,8 +74,11 @@ export default function AdminSettings() {
     return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft({ ...draft, [name]: event.target.value })
       // Check only what staff change, so an older unfinished text does not block the rest of the section.
-      if (section === 'delivery') event.target.setCustomValidity(/[[\]]/.test(event.target.value) ? i18n.t('Fill in the missing details and remove the [square brackets].') : '')
+      if (section === 'delivery') checkBrackets(event.target)
     } }
+  }
+  function checkBrackets(input: HTMLInputElement | HTMLTextAreaElement | null, check = true) {
+    input?.setCustomValidity(check && /[[\]]/.test(input.value) ? i18n.t('Fill in the missing details and remove the [square brackets].') : '')
   }
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -103,6 +109,7 @@ export default function AdminSettings() {
     finally { setSaving(false) }
   }
   const copy = section === 'announcement' ? settings.announcement : settings.deliveryEstimate
+  const barOn = section === 'announcement' && (draft.enabled === undefined ? settings.announcement.enabled : draft.enabled === 'true')
   return (
     <form onSubmit={submit} onChange={() => setResult(null)} className="max-w-5xl">
       <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
@@ -124,8 +131,10 @@ export default function AdminSettings() {
             {terms.map((term, i) => <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
               {(['ar', 'en'] as const).map(lang => <label key={lang} className="min-w-0 col-start-1 sm:col-auto">
                 {lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')} {i + 1}
-                <Input lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} required maxLength={60} pattern=".*[^\s\p{Cf}].*"
+                <Input lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} required maxLength={60} pattern={visibleText}
                   autoFocus={lang === 'ar' && !term.ar && !term.en}
+                  // Staff save the whole list, so an older unfinished term must be fixed too.
+                  ref={input => checkBrackets(input)}
                   value={term[lang]} onChange={e => editTerms(terms.map((row, j) => i === j ? { ...row, [lang]: e.target.value } : row))} />
               </label>)}
               <Button type="button" variant="ghost" className="size-11 col-start-2 row-start-1 row-span-2 self-center sm:col-auto sm:row-auto sm:self-end"
@@ -168,15 +177,17 @@ export default function AdminSettings() {
             <label>{i18n.t('Snapchat')}<Input dir="ltr" type="url" required {...field('snapchat', settings.snapchat)} /></label>
           </>}
           {section === 'announcement' && <>
-            <label className="flex items-center min-h-11 gap-2"><input name="enabled" type="checkbox" checked={draft.enabled === undefined ? settings.announcement.enabled : draft.enabled === 'true'} onChange={e => setDraft({ ...draft, enabled: String(e.target.checked) })} />{i18n.t('Show announcement')}</label>
+            <label className="flex items-center min-h-11 gap-2"><input name="enabled" type="checkbox" checked={barOn} onChange={e => setDraft({ ...draft, enabled: String(e.target.checked) })} />{i18n.t('Show announcement')}</label>
             <label>{i18n.t('Link (optional)')}<Input dir="ltr" {...field('link', settings.announcement.link)} /></label>
           </>}
-          {(section === 'delivery' || section === 'announcement') && <>
-            <label>{i18n.t('Arabic')}<Input dir="rtl" lang="ar" maxLength={240} required={section === 'delivery'}
-              pattern={section === 'delivery' && draft.ar !== undefined ? `.*${visibleCharacter}.*` : undefined} {...field('ar', copy.ar)} /></label>
-            <label>{i18n.t('English')}<Input dir="ltr" lang="en" maxLength={240} required={section === 'delivery'}
-              pattern={section === 'delivery' && draft.en !== undefined ? `.*${visibleCharacter}.*` : undefined} {...field('en', copy.en)} /></label>
-          </>}
+          {(section === 'delivery' || section === 'announcement') && (['ar', 'en'] as const).map(lang => {
+            // Turning the bar on shows both texts to shoppers.
+            const check = draft[lang] !== undefined || draft.enabled === 'true', needed = section === 'delivery' || barOn
+            return <label key={lang}>{lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')}<Input dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} maxLength={240}
+              required={needed} pattern={check ? `${needed ? '' : '\\s*|'}${visibleText}` : undefined}
+              ref={section === 'announcement' ? input => checkBrackets(input, check) : undefined}
+              {...field(lang, copy[lang])} /></label>
+          })}
           {section === 'delivery' && (['shipping', 'returns'] as const).map(key => {
             const title = key === 'shipping' ? i18n.t('Shipping') : i18n.t('Returns and exchanges')
             return <div key={key} className="sm:col-span-2 grid sm:grid-cols-2 gap-4" onFocus={event => { if (tabbing.current) showField(event) }}>

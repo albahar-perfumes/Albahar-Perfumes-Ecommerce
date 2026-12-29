@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
 import { createFullTestApp, type TestApp } from '../helpers.js'
+import { productPage } from '../../../lib/productMetadata.js'
 
 describe('store settings', () => {
   let app: TestApp
@@ -87,5 +88,41 @@ describe('store settings', () => {
     assert.equal((await update({ ar: 'التوصيل اليوم', enabled: true })).status, 200)
     const { data } = await (await app.fetch('/api/settings')).json() as { data: { announcement: object } }
     assert.deepEqual(data.announcement, { ar: 'التوصيل اليوم', en: 'Delivery today', enabled: true, link: '' })
+  })
+
+  it('refuses unfinished announcements and searches, and keeps older ones from shoppers without blocking other saves', async () => {
+    const editor = await app.loginAs('staff', ['edit_store_settings'])
+    const save = (changes: object) => app.fetch('/api/admin/settings', {
+      method: 'PATCH', headers: { Authorization: `Bearer ${editor.token}` }, body: JSON.stringify(changes),
+    })
+    const read = async (token?: string) => (await (await app.fetch('/api/settings', token ? { headers: { Authorization: `Bearer ${token}` } } : {})).json() as
+      { data: { announcement: { enabled: boolean; en: string }; popularSearches: object[] } }).data
+    // Everything a shopper receives: the settings and the data inside a product page.
+    const shopper = async () => JSON.stringify(await read()) + productPage('<div id="root"></div>', { slug: 'test-oud', lang: 'en', site: 'https://shop.test', path: '/products/test-oud' })
+    const done = { ar: 'عود', en: 'Oud' }
+    // Brackets, and texts that shoppers would see as nothing: a right-to-left mark and a blank Braille cell.
+    for (const bad of [{ announcement: { en: 'Delivery [unfinished]' } }, { announcement: { enabled: true, ar: '‏', en: 'Delivery' } },
+      { popularSearches: [done, { ar: 'عود', en: 'Oud [unfinished]' }] }, { popularSearches: [done, { ar: '⠀', en: 'Rose' }] }]) {
+      assert.equal((await save(bad)).status, 400, JSON.stringify(bad))
+    }
+    // Texts saved before this check.
+    const store = (key: string, value: object) => app.db.prepare('UPDATE store_settings SET value = ? WHERE key = ?').run(JSON.stringify(value), key)
+    for (const enabled of [true, false]) {
+      store('announcement', { enabled, ar: 'توصيل [ناقص]', en: 'Delivery [unfinished]', link: '' })
+      store('popularSearches', [done, { ar: 'ورد', en: 'Rose [unfinished]' }])
+      // Settings stay cached until the next save reads them again.
+      assert.equal((await save({ deliveryFee: 2 })).status, 200)
+      assert.equal((await save({ announcement: { link: '/sale' } })).status, 200)
+      const shown = await read()
+      assert.equal(shown.announcement.enabled, false)
+      assert.deepEqual(shown.popularSearches, [done])
+      const seen = await shopper()
+      assert.ok(seen.includes('served-product'))
+      for (const unfinished of ['unfinished', 'ناقص']) assert.ok(!seen.includes(unfinished), `${unfinished}, enabled ${enabled}`)
+      assert.equal((await read(editor.token)).announcement.en, 'Delivery [unfinished]')
+    }
+    assert.equal((await save({ announcement: { enabled: true } })).status, 400)
+    assert.equal((await save({ announcement: { ar: 'توصيل اليوم', en: 'Delivery today', enabled: true } })).status, 200)
+    assert.equal((await read()).announcement.enabled, true)
   })
 })
