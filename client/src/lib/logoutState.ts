@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { withLock } from './locks'
 
-// Only the server can clear the HttpOnly login cookie. Keep this flag until the server confirms logout.
+// Only the server can end a login and clear its HttpOnly cookie. Until it confirms the logout, this keeps the token of
+// the login to end, so a late retry never ends a newer one.
 const KEY = 'logout-unfinished'
+// Saved instead when full storage has no room for the token. The server then ends the login in the cookie.
+const NO_TOKEN = '1'
 // Use memory only when storage is blocked. Another tab may have finished logging out and signed someone else in.
-let fallback = false
+let fallback: string | null = null
 // Changes with every logout request, so a login can tell whether one came after it.
 export const LATEST_KEY = 'latest-logout'
 let latestFallback: string | null = null
@@ -61,8 +64,18 @@ function requestedAt(id: string | null) {
   return Number(id?.split(' ')[0]) || 0
 }
 
+function unfinished() {
+  try { return fallback ?? localStorage.getItem(KEY) } catch { return fallback }
+}
+
 export function logoutUnfinished() {
-  try { return fallback || localStorage.getItem(KEY) !== null } catch { return fallback }
+  return unfinished() !== null
+}
+
+/** The token of the login to end, and whether that logout is still the unfinished one. */
+export function unfinishedLogout() {
+  const saved = unfinished()
+  return saved === null ? null : { token: saved === NO_TOKEN ? null : saved, current: () => unfinished() === saved }
 }
 
 export function latestLogout() {
@@ -72,27 +85,30 @@ export function latestLogout() {
   } catch { return latestFallback }
 }
 
-/** Returns false if the browser refused every way to tell other tabs. */
-export function setLogoutUnfinished(value: boolean) {
-  fallback = false
+/** Takes the token of the login to end. Returns false if the browser refused every way to tell other tabs. */
+export function setLogoutUnfinished(value: boolean, token: string | null = null) {
+  fallback = null
+  const login = token ?? NO_TOKEN
   let shared = true
   const id = `${Date.now()} ${Math.random()}`
-  function save() {
+  function save(login: string) {
     // Other tabs end their session when they see the marker. The flag must already keep them on their page.
-    localStorage.setItem(KEY, '1')
+    localStorage.setItem(KEY, login)
     localStorage.setItem(LATEST_KEY, id)
   }
   try {
     if (!value) localStorage.removeItem(KEY)
-    else try { save() } catch {
+    else try { save(login) } catch {
       // Storage can be full. The saved user is no longer needed, and other tabs wait for the token before they react.
       localStorage.removeItem('user')
-      save()
+      try { save(login) } catch { save(NO_TOKEN) }
     }
   } catch {
     shared = false
-    fallback = value
-    if (value) latestFallback = id
+    if (value) {
+      fallback = login
+      latestFallback = id
+    }
   }
   if (value && announce({ logout: id })) shared = true
   listeners.forEach(notify => notify())

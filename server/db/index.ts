@@ -746,6 +746,13 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       CREATE TABLE library_slugs (slug TEXT PRIMARY KEY) WITHOUT ROWID`)
     },
   },
+  {
+    name: '2026-12-30-ended-logins',
+    run(db) {
+      // The signatures of login tokens that were logged out, kept until each token expires by itself.
+      db.exec('CREATE TABLE ended_logins (signature TEXT PRIMARY KEY, expires_at INTEGER NOT NULL) WITHOUT ROWID')
+    },
+  },
 ]
 
 export function initializeDb(): void {

@@ -15,8 +15,9 @@ export function signupApi(data: { email: string; password: string; name_ar: stri
   }, signal)
 }
 
-export function logoutApi(signal: AbortSignal) {
-  return fetchApi<null>('/auth/logout', { method: 'POST', credentials: 'include' }, signal)
+/** Ends the login with this token on the server. Without one, the server ends the login in the cookie. */
+export function logoutApi(token: string | null, signal: AbortSignal) {
+  return fetchApi<null>('/auth/logout', { method: 'POST', credentials: 'include', headers: token ? { Authorization: `Bearer ${token}` } : undefined }, signal)
 }
 
 export function changePasswordApi(current_password: string, password: string, signal: AbortSignal) {

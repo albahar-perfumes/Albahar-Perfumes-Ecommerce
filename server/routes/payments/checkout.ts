@@ -48,6 +48,8 @@ function tag(value: unknown) {
 router.post('/checkout', async (req, res) => {
   const { items, coupon_code, notes, address_id, guest_email, guest_name } = req.body
   const isGuest = !req.user
+  // A login that has ended must not order as a guest. The app treats 401 as the end of the session.
+  if (isGuest && req.headers.authorization?.startsWith('Bearer ')) return void res.status(401).json({ ok: false, error: 'Unauthorized' })
   const method = req.body.payment_method ?? 'online'
   if (method !== 'cash_on_delivery' && method !== 'online') {
     return void res.status(400).json({ ok: false, error: 'Invalid payment method' })

@@ -1,5 +1,6 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert'
+import { createHmac } from 'node:crypto'
 import { createFullTestApp, type TestApp } from '../helpers.js'
 import { PERMISSIONS } from '../../../lib/permissions.js'
 
@@ -24,6 +25,43 @@ describe('auth', () => {
     assert.deepStrictEqual(await me(staff.token), ['manage_reviews'])
     app.db.prepare('DELETE FROM staff_permissions WHERE user_id = ?').run(staff.userId)
     assert.deepStrictEqual(await me(staff.token), [])
+  })
+
+  const as = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } })
+  const saveProfile = async (init: { headers: Record<string, string> }) =>
+    (await app.fetch('/api/auth/me', { ...init, method: 'PUT', body: JSON.stringify({ name_en: 'Saved' }) })).status
+
+  it('ends only the login that logged out, for profile saves and orders', async () => {
+    // Both logins can fall in the same second.
+    const phone = (await app.loginAs('customer')).token, laptop = (await app.loginAs('customer')).token
+    const order = async (token: string) => {
+      const res = await app.fetch('/api/checkout', { ...as(token), method: 'POST',
+        body: JSON.stringify({ items: [{ product_id: 2, quantity: 1 }], address_id: 1, phone: '+96555512345' }) })
+      return res.status
+    }
+    const orders = () => app.db.prepare('SELECT COUNT(*) FROM orders').pluck().get()
+    assert.equal(await saveProfile(as(phone)), 200)
+    // The request names its login, so a newer login's cookie does not matter.
+    const res = await app.fetch('/api/auth/logout', { method: 'POST', headers: { ...as(phone).headers, Cookie: `token=${laptop}` } })
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('set-cookie') ?? '', /^token=;/)
+    assert.equal(await saveProfile(as(phone)), 401)
+    assert.equal(await saveProfile({ headers: { Cookie: `token=${phone}` } }), 401)
+    assert.equal(await order(phone), 401)
+    assert.equal(orders(), 0)
+    assert.equal(await saveProfile(as(laptop)), 200)
+    assert.equal(await order(laptop), 200)
+    assert.equal(orders(), 1)
+  })
+
+  it('keeps a login from before logins had their own identity until it logs out', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const payload = Buffer.from(JSON.stringify({ id: 1, email: 'customer@test.com', role: 'customer', v: 1, iat: now - 60, exp: now + 3600 })).toString('base64url')
+    const old = `${payload}.${createHmac('sha256', process.env.TOKEN_SECRET!).update(payload).digest('base64url')}`
+    assert.equal(await saveProfile(as(old)), 200)
+    // A tab opened before the update sends only the cookie.
+    await app.fetch('/api/auth/logout', { method: 'POST', headers: { Cookie: `token=${old}` } })
+    assert.equal(await saveProfile(as(old)), 401)
   })
 
   it('signs up a customer without exposing the password hash', async () => {

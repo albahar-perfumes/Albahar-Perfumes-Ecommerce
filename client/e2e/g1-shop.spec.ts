@@ -1957,8 +1957,12 @@ const blockSiteData = () => {
 
 async function sendLogin(page: Page, redirect = '/profile') {
   await page.goto(`/login?redirect=${redirect}&lang=en`)
+  await fillLogin(page)
+}
+
+async function fillLogin(page: Page, email = '8@example.test') {
   const main = page.getByRole('main')
-  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Email', { exact: true }).fill(email)
   await main.getByLabel('Password', { exact: true }).fill('fixture')
   await main.getByRole('button', { name: 'Log In', exact: true }).click()
 }
@@ -2014,6 +2018,108 @@ for (const siteData of ['allowed', 'blocked']) {
     expect(sent).toBe(1)
   })
 }
+
+test('an offline logout ends the login it was meant for after a reload', async ({ page, context }) => {
+  await serveAccounts(context)
+  const ended: (string | undefined)[] = []
+  let connected = false
+  await context.route('**/api/auth/logout', route => {
+    if (!connected) return route.abort()
+    ended.push(route.request().headers().authorization)
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await openProfile(page)
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Keep this page open.' })).toBeVisible()
+  connected = true
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('logout-unfinished'))).toBeNull()
+  expect(ended).toEqual(['Bearer shopper-7'])
+})
+
+test('a cash order with a login that has ended is refused and leaves nothing to recover', async ({ page, context }) => {
+  await serveAccounts(context)
+  await context.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, cashOrderLimit: 100, deliveryEstimate: { ar: 'اليوم', en: 'Today' } } } }))
+  await context.route('**/api/delivery/estimate', route => route.fulfill({ json: { ok: true, data: { fee: 3, is_fallback: false, kuwait_address: true } } }))
+  await context.route('**/api/products/2', route => route.fulfill({ json: { ok: true, data: musk } }))
+  await context.route('**/api/products/2/variants', route => route.fulfill({ json: { ok: true, data: [] } }))
+  const orders: (string | undefined)[] = []
+  await context.route('**/api/checkout', route => {
+    orders.push(route.request().headers().authorization)
+    return route.fulfill({ status: 401, json: { ok: false, error: 'Unauthorized' } })
+  })
+  await openProfile(page)
+  await page.goto('/checkout?buy=2&quantity=1')
+  const main = page.getByRole('main')
+  await main.locator('input[type=tel]').fill('55512345')
+  await main.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await main.getByRole('button', { name: /^Place order 11/ }).click()
+  await expect(main.locator('input[type=email]')).toBeVisible()
+  expect(orders).toEqual(['Bearer shopper-7'])
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key === 'token' || key.startsWith('cash:')))).toEqual([])
+})
+
+test('without a browser lock, a late logout answer does not end the login after it', async ({ page, context }) => {
+  await context.addInitScript(blockSiteData)
+  await serveAccounts(context)
+  const { promise: answer, resolve: release } = Promise.withResolvers<void>()
+  const sent: string[] = []
+  let connected = false
+  await context.route('**/api/auth/logout', async route => {
+    if (!connected) return route.abort()
+    sent.push('logout')
+    if (sent.length === 1) await answer
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await sendLogin(page)
+  const main = page.getByRole('main')
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await main.getByRole('button', { name: 'Log Out' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Keep this page open.' })).toBeVisible()
+  page.on('request', request => { if (request.url().endsWith('/api/auth/login')) sent.push('login') })
+  connected = true
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => sent).toEqual(['logout'])
+  await openInPlace(page, '/login?redirect=/profile')
+  await fillLogin(page)
+  await page.waitForTimeout(500)
+  release()
+  await expect(main.getByText('Huda home')).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(main.getByText('Huda home')).toBeVisible()
+  expect(sent).toEqual(['logout', 'login'])
+})
+
+for (const siteData of ['allowed', 'blocked']) test(`the last login submitted is the one that stays, with site data ${siteData}`, async ({ page, context }) => {
+  if (siteData === 'blocked') await context.addInitScript(blockSiteData)
+  await serveAccounts(context)
+  const { promise: answer, resolve: release } = Promise.withResolvers<void>()
+  const { promise: answered, resolve: settle } = Promise.withResolvers<void>()
+  const sent: string[] = []
+  await page.route('**/api/auth/login', async route => {
+    const { email } = route.request().postDataJSON()
+    sent.push(email)
+    if (email !== '7@example.test') return route.fallback()
+    await answer
+    // The browser may already have dropped this request.
+    await route.fulfill({ json: { ok: true, data: { user: shopper(7, 'Noura'), token: 'shopper-7' } } }).catch(() => {})
+    settle()
+  })
+  await page.goto('/login?redirect=/profile&lang=en')
+  await fillLogin(page, '7@example.test')
+  await expect.poll(() => sent).toEqual(['7@example.test'])
+  await openInPlace(page, '/products')
+  await expect(page.getByRole('button', { name: 'Save Rosewood', exact: true })).toBeVisible()
+  await openInPlace(page, '/login?redirect=/profile')
+  await fillLogin(page)
+  const main = page.getByRole('main')
+  await expect(main.getByText('Huda home')).toBeVisible()
+  release()
+  await answered
+  await page.waitForTimeout(500)
+  await expect(main.getByText('Huda home')).toBeVisible()
+  expect(sent).toEqual(['7@example.test', '8@example.test'])
+})
 
 const refuseMessages = () => {
   window.BroadcastChannel = class { constructor() { throw new DOMException('Blocked', 'SecurityError') } } as unknown as typeof BroadcastChannel

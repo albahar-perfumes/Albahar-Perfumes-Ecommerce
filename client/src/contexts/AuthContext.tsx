@@ -2,7 +2,7 @@ import { createContext, useContext, useCallback, useEffect, useState, type React
 import { i18n } from '@lingui/core'
 import { changePasswordApi, loginApi, signupApi, logoutApi } from '../lib/api'
 import { activeToken, getTokenFromStorage, keepUnsavedLogin, loginCurrent, tokenMatches } from '../lib/api/core'
-import { announceLogin, changeSession, hearSessions, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, useLogoutUnfinished } from '../lib/logoutState'
+import { announceLogin, changeSession, hearSessions, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, unfinishedLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
 // A preview sign-in is shared with other tabs, but it does not claim guest favourites.
@@ -92,8 +92,11 @@ function forgetSession() {
 }
 
 async function sendLogout(signal: AbortSignal) {
-  if (!logoutUnfinished()) return
-  await logoutApi(signal)
+  const logout = unfinishedLogout()
+  if (!logout) return
+  await logoutApi(logout.token, signal)
+  // Another tab can finish this logout first and log in again before this answer arrives.
+  if (!logout.current()) return
   // A login that was already on its way may have saved a session since the logout was requested.
   forgetSession()
   window.dispatchEvent(new Event('session-expired'))
@@ -110,14 +113,21 @@ function finishLogout() {
   return finishing
 }
 
+let signingIn: AbortController | null = null
+
 /** Signs in only after the server has ended the previous session on this device. */
-function startSession(signIn: (signal: AbortSignal) => Promise<{ user: SessionUser; token: string }>) {
+function startSession(signIn: (signal: AbortSignal) => Promise<{ user: SessionUser; token: string }>, passwordChange = false) {
   // Another tab can log out while this login waits for its turn or for the server. That logout ends this login too.
   const requestedAfter = latestLogout()
   const current = () => !logoutUnfinished() && latestLogout() === requestedAfter
   // Logout waits for this login to end, so stop a login that may never be answered. The logout request then also
   // removes the cookie if the server had already answered.
   const stopped = new AbortController()
+  if (!passwordChange) {
+    // The shopper can leave a login that is never answered and submit another. Only the last one counts.
+    signingIn?.abort()
+    signingIn = stopped
+  }
   hearSessions(stopped, true)
   const unsubscribe = subscribeLogout(() => { if (latestLogout() !== requestedAfter) stopped.abort() })
   const ended = () => new Error(i18n.t('Login failed. The previous logout on this device must finish first. Check the connection and try logging in again.'))
@@ -184,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const changePassword = useCallback(async (current: string, password: string) => {
     if (!user) return
-    const session = await startSession(async signal => ({ user, ...await changePasswordApi(current, password, signal) }))
+    const session = await startSession(async signal => ({ user, ...await changePasswordApi(current, password, signal) }), true)
     // A slow answer can arrive after the old session expired here and the login form replaced the page.
     setUser(session.user)
     setToken(session.token)
@@ -193,7 +203,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     setRequestedLogout(true)
     setLogoutFailed(false)
-    setOtherTabsOpen(!setLogoutUnfinished(true))
+    // Another tab can have replaced this page's login. This logout ends the one in use now.
+    setOtherTabsOpen(!setLogoutUnfinished(true, activeToken() ?? token))
     // Clear storage now. The page can close or reload before the server responds.
     forgetSession()
     await finishLogout().catch(() => {
@@ -202,7 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     setUser(null)
     setToken(null)
-  }, [setUser, setToken])
+  }, [token, setUser, setToken])
 
   useEffect(() => {
     if (!unfinished) return

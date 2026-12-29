@@ -75,7 +75,7 @@ export function cashAttempt(key: string) {
         }
         try { return await send(id) } catch (error) {
           // A definite refusal is safe to retry. A dropped response can hide a confirmed order.
-          if (error instanceof HttpError && error.status === 400) acknowledge()
+          if (error instanceof HttpError && (error.status === 400 || error.status === 401)) acknowledge()
           throw error
         }
       })

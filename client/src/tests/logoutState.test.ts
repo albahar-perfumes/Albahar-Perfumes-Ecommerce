@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { latestLogout, logoutUnfinished, setLogoutUnfinished } from '../lib/logoutState'
+import { latestLogout, logoutUnfinished, setLogoutUnfinished, unfinishedLogout } from '../lib/logoutState'
 
 it('saves the logout for other tabs even when storage is full', () => {
   localStorage.setItem('user', '{"id":1}')
@@ -13,6 +13,24 @@ it('saves the logout for other tabs even when storage is full', () => {
   expect(localStorage.getItem('latest-logout')).toBe(latestLogout())
   setLogoutUnfinished(false)
   expect(logoutUnfinished()).toBe(false)
+})
+
+it('keeps the token of the login to end until the logout finishes, or only the logout without room for it', () => {
+  setLogoutUnfinished(true, 'first')
+  const first = unfinishedLogout()!
+  expect(localStorage.getItem('logout-unfinished')).toBe('first')
+  expect([first.token, first.current()]).toEqual(['first', true])
+  const save = vi.mocked(localStorage.setItem).getMockImplementation()!
+  vi.mocked(localStorage.setItem).mockImplementation((key, value) => {
+    if (value === 'second') throw new DOMException('Full', 'QuotaExceededError')
+    save(key, value)
+  })
+  setLogoutUnfinished(true, 'second')
+  vi.mocked(localStorage.setItem).mockImplementation(save)
+  expect(localStorage.getItem('logout-unfinished')).toBe('1')
+  expect([unfinishedLogout()!.token, first.current()]).toEqual([null, false])
+  setLogoutUnfinished(false)
+  expect(unfinishedLogout()).toBeNull()
 })
 
 it('knows that a logout reached other tabs unless storage and messages are both refused', () => {

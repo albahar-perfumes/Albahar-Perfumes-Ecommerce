@@ -48,6 +48,26 @@ it('does not run without a lock once the caller has aborted', async () => {
   }
 })
 
+it('runs work for the same lock one at a time in this tab when the browser gives none', async () => {
+  locks(() => Promise.reject(refused()))
+  let fail!: () => void
+  const failed = new Promise<void>((_resolve, reject) => { fail = () => reject(new Error('Offline')) }), order: string[] = []
+  const add = (name: string, options: LockOptions = {}) => withLock('session', options, async () => { order.push(name) })
+  const holder = withLock('session', {}, async () => { order.push('first'); await failed })
+  const stopped = new AbortController(), left = add('stopped', { signal: stopped.signal }), last = add('last')
+  await vi.waitFor(() => expect(order).toEqual(['first']))
+  expect(await withLock('session', { ifAvailable: true }, free => Promise.resolve(free))).toBe(false)
+  expect(await withLock('other', { ifAvailable: true }, free => Promise.resolve(free))).toBe(true)
+  stopped.abort()
+  await expect(left).rejects.toBe(stopped.signal.reason)
+  expect(order).toEqual(['first'])
+  fail()
+  await expect(holder).rejects.toThrow('Offline')
+  await last
+  expect(order).toEqual(['first', 'last'])
+  expect(await withLock('session', { ifAvailable: true }, free => Promise.resolve(free))).toBe(true)
+})
+
 it('reports a lock that another tab holds', async () => {
   locks((_name, _options, run) => run(null))
   expect(await withLock('cash:1', { ifAvailable: true }, free => Promise.resolve(free))).toBe(false)
