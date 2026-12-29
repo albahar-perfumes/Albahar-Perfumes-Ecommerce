@@ -195,7 +195,7 @@ async function buyNowProduct(page: Page) {
       sessionStorage.setItem('seeded', 'yes')
     }
   }, cart)
-  await page.route(/\/api\/products\/(1|test-oud)(\/variants)?$/, route => route.fulfill({ json: {
+  await page.route(/\/api\/products\/(1|test-oud)(\/variants|\?full=1)?$/, route => route.fulfill({ json: {
     ok: true, data: route.request().url().endsWith('/variants') ? sizes : product,
   } }))
   await page.goto('/products/test-oud')

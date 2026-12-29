@@ -1390,6 +1390,11 @@ test('Retry stays on screen at the end of the failed page on desktop with 200% t
     localStorage.removeItem('cookie-consent:v1')
     document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%' })
   })
+  // The shop's own departments make its Arabic footer taller than a single one would.
+  await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: [
+    ['oud-oils', 'Oud Oils', 'دهن العود'], ['musk-oils', 'Musk Oils', 'دهن المسك'], ['incense', 'Incense', 'عود البخور'],
+    ['flower-oils', 'Flower Oils', 'دهن الورد'], ['perfumes', 'Perfumes', 'عطور'], ['perfume-oils', 'Perfume Oils', 'زيوت العطور'],
+  ].map(([slug, name_en, name_ar], i) => ({ id: i + 1, slug, name_en, name_ar })) } }))
   const answer = await openHeld(page)
   await answer(400)
   const main = page.getByRole('main')
