@@ -857,11 +857,9 @@ test('an open policy warns when the store settings do not refresh, and publishes
   await page.setViewportSize({ width: 390, height: 844 })
   const target = (await warning.getByRole('button', { name: 'Retry' }).boundingBox())!
   expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44)
-  // In a long text the warning can be off the screen, so the fixed buttons explain it and lead to Retry.
-  const unsure = page.locator('.he-status').getByText("The latest Store settings haven't loaded.")
-  await expect(unsure).toBeInViewport()
-  // The warning itself is an alert, so the copy is not announced again.
-  await expect(page.getByRole('status').filter({ hasText: "The latest Store settings haven't loaded." })).toHaveCount(0)
+  // The fixed buttons do not repeat the warning. In a long text it can be off the screen, so Publish leads to Retry.
+  const stopped = page.locator('.he-status').getByRole('status').filter({ hasText: "The latest Store settings haven't loaded." })
+  await expect(stopped).toHaveCount(0)
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await publish.focus()
   await page.keyboard.press('Enter')
@@ -883,87 +881,48 @@ test('an open policy warns when the store settings do not refresh, and publishes
   await refresh()
   await publish.click()
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(unsure).toBeVisible()
+  await expect(stopped).toBeVisible()
   // Another focus starts a new request, but the warning still comes 4 seconds after the first.
   await page.waitForTimeout(Math.max(0, 3000 - (Date.now() - started)))
   await expect(warning).toHaveCount(0)
   await refresh()
   await expect(warning).toBeVisible({ timeout: 2500 })
   await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  await expect(stopped).toBeVisible()
   expect(sent.map(({ action }) => action)).toEqual(['draft'])
   answer(true)
   await expect(warning).toHaveCount(0)
-  await expect(unsure).toHaveCount(0)
+  await expect(stopped).toHaveCount(0)
   await publish.click()
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Page published in both languages.')).toBeVisible()
   expect(sent.map(({ action }) => action)).toEqual(['draft', 'publish'])
 })
 
-for (const lang of ['en', 'ar'] as const) for (const large of [false, true]) test(`the line that staff edit stays visible when the buttons grow, ${lang}${large ? ', 200% text' : ''}`, async ({ page, baseURL }) => {
-  test.slow()
-  await page.setViewportSize({ width: 390, height: 844 })
+test('a policy does not publish when the store settings warning appears while the Publish dialog is open', async ({ page, baseURL }) => {
   await signIn(page, ['manage_pages_and_content', 'edit_store_settings'])
-  await page.addInitScript(lang => { localStorage.setItem('locale', JSON.stringify(lang)) }, lang)
-  const long = (text: string) => `<p>{deliveryEstimate}</p>${`<p>${text}</p>`.repeat(40)}`
-  const { answers } = await policiesApi(page, baseURL, [policy('shipping', { ar: long('نص'), en: long('Text') })])
-  const hold = await changingSettings(page), sheet = page.locator(`.pe-sheet[lang=${lang}]`), bar = page.locator('.he-publish')
+  const { sent } = await policiesApi(page, baseURL, [policy('shipping', { ...terms, en: `${terms.en}${'<p>Text</p>'.repeat(60)}` })])
+  const hold = await changingSettings(page), sheet = page.locator('.pe-sheet[lang=en]'), dialog = page.getByRole('dialog')
+  // The open dialog hides the rest of the page from roles.
+  const warning = page.locator('.he-warning[role=alert]'), stopped = page.locator('.he-status [role=status]')
+  const reason = "The latest Store settings haven't loaded. Shaded values may be out of date."
   await page.goto('/admin/policies/shipping')
-  await expect(sheet).toBeVisible()
-  // Doubles each size in the stylesheets, so messages that appear later are large too.
-  if (large) await page.evaluate(() => {
-    const grow = (rules: CSSRuleList) => { for (const rule of rules) {
-      if (rule instanceof CSSStyleRule && /px$/.test(rule.style.fontSize)) rule.style.fontSize = `${parseFloat(rule.style.fontSize) * 2}px`
-      if ('cssRules' in rule) grow(rule.cssRules as CSSRuleList)
-    } }
-    for (const sheet of document.styleSheets) grow(sheet.cssRules)
-  })
-  // Reads the place without a key press, because the browser scrolls to the cursor on the next one.
-  const place = () => page.evaluate(() => {
-    const { focusNode, focusOffset } = getSelection()!, letter = document.createRange()
-    letter.setStart(focusNode!, focusOffset - 1)
-    letter.setEnd(focusNode!, focusOffset)
-    const line = letter.getBoundingClientRect(), bar = document.querySelector('.he-publish')!.getBoundingClientRect()
-    return { clear: line.height > 0 && line.top >= document.querySelector('.pe-tools')!.getBoundingClientRect().bottom && line.bottom <= bar.top, bar: bar.height, scroll: Math.round(scrollY) }
-  })
-  const settled = () => page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 300) }))
-  const failSave = async () => {
-    answers.push({ status: 500 })
-    await page.keyboard.press('ControlOrMeta+s')
-    await expect(bar).toContainText(lang === 'ar' ? 'تعذّر تأكيد التغيير.' : 'Could not confirm the change.')
-    await settled()
-  }
-  // The editor needs a moment to make room for the buttons.
-  await settled()
   await sheet.focus()
   await page.keyboard.press('ControlOrMeta+End')
-  await page.keyboard.type(' x')
-  await settled()
-  const before = await place()
-  expect(before.clear).toBe(true)
+  await page.keyboard.type(' More.')
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(dialog).toBeVisible()
   hold()(false)
   await page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
-  await expect(page.locator('.he-warning[role=alert]')).toHaveCount(1)
-  await settled()
-  const warned = await place()
-  expect(warned.clear).toBe(true)
-  if (large) expect(warned.bar).toBeGreaterThan(before.bar)
-  await failSave()
-  const failed = await place()
-  expect(failed.clear).toBe(true)
-  expect(failed.bar).toBeGreaterThan(warned.bar)
-
-  // Typing removes the message. The next one must not move a page where the line is already clear, or that staff scrolled away from it.
-  for (const away of [false, true]) {
-    await page.keyboard.type('y')
-    await expect(bar).not.toContainText(lang === 'ar' ? 'تعذّر تأكيد التغيير.' : 'Could not confirm the change.')
-    await page.evaluate(away => { if (away) scrollTo(0, 400); else scrollBy(0, 150) }, away)
-    await settled()
-    const { scroll, clear } = await place()
-    expect(clear).toBe(!away)
-    await failSave()
-    expect((await place()).scroll).toBe(scroll)
-  }
+  await expect(warning).toContainText(reason)
+  await expect(stopped).toHaveText('')
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  // The warning is far above, so the fixed buttons give the answer.
+  await expect(warning).not.toBeInViewport()
+  await expect(stopped).toHaveText(reason)
+  await expect(stopped).toBeInViewport({ ratio: 1 })
+  expect(sent).toEqual([])
 })
 
 for (const refreshed of [false, true]) test(`an earlier Store settings save does not replace a newer refresh that ${refreshed ? 'succeeded' : 'failed'}`, async ({ page, baseURL }) => {

@@ -16,7 +16,6 @@ import { HttpError } from '../../lib/api/core'
 import type { Bilingual } from '../../lib/api/homepage'
 import { getPolicies, updatePolicy } from '../../lib/api/policies'
 import { PolicyContent } from '../PolicyPage'
-import { cursorLine } from './cursorLine'
 import { focusOnMount } from './focusOnMount'
 import { EditorBar } from './homepage/EditorBar'
 import { Icon } from './menu/MenuParts'
@@ -105,27 +104,11 @@ function keep(key: string, kept: Kept | null) {
   } catch { /* Tab storage unavailable. */ }
 }
 
-/** Holds the text still when something above it appears or goes away. Safari does not do this itself. Returns how far the text still moved. */
+/** Holds the text still when something above it appears or goes away. Safari does not do this itself. */
 function hold(box: HTMLElement, place: { current: number }) {
   // The preview hides the text, which then has no place.
   const before = place.current, top = place.current = box.offsetParent ? Math.round(box.getBoundingClientRect().top + scrollY) : 0
-  if (!before || !top) return 0
-  const from = scrollY
-  if (from) window.scrollBy({ top: top - before, behavior: 'instant' })
-  return top - before - (scrollY - from)
-}
-
-/** Leaves room below the text for the fixed buttons. When they grow over the line with the cursor, scrolls just enough to show it. */
-function clearButtons(bar: HTMLElement, height: { current: number }, moved = 0) {
-  const before = height.current, after = height.current = bar.offsetHeight, field = document.activeElement
-  document.documentElement.style.setProperty('--pe-bottom', `${after}px`)
-  if (!before || after <= before || !field?.matches('.pe-sheet') || getComputedStyle(bar).position !== 'fixed') return
-  const line = cursorLine(field), { top, bottom } = bar.getBoundingClientRect()
-  // Staff who scrolled away from the cursor stay where they are.
-  if (!line || line.bottom - moved > bottom - before || line.bottom <= top) return
-  // The line must not go under the toolbar instead.
-  const room = line.top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
-  window.scrollBy({ top: Math.max(0, Math.min(line.bottom - top + 12, room)), behavior: 'instant' })
+  if (before && top && scrollY) window.scrollBy({ top: top - before, behavior: 'instant' })
 }
 
 const other = { undo: 'redo', redo: 'undo' } as const
@@ -170,7 +153,7 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
   const dialog = useRef<HTMLDialogElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   const tools = useRef<HTMLDivElement>(null), buttons = useRef<HTMLDivElement>(null), texts = useRef<HTMLDivElement>(null)
-  const textsTop = useRef(0), buttonsHeight = useRef(0)
+  const textsTop = useRef(0)
   // The text to keep if the editor closes without the staff member's decision, for example when the sign-in ends.
   const atRisk = useRef<Kept>(null), dropped = useRef(false)
   const { slug } = page
@@ -200,20 +183,17 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
     keep(key, null)
     return () => { if (!dropped.current) keep(key, atRisk.current) }
   }, [key])
-  useLayoutEffect(() => clearButtons(buttons.current!, buttonsHeight, hold(texts.current!, textsTop)))
+  useLayoutEffect(() => hold(texts.current!, textsTop))
   // Stop watching as soon as the editor closes, because closing it also changes the size of the page.
   useLayoutEffect(() => {
-    let frame = 0
     const { style } = document.documentElement, observer = new ResizeObserver(() => {
       hold(texts.current!, textsTop)
       style.setProperty('--pe-top', `${tools.current?.offsetHeight ?? 0}px`)
-      // The page can grow with the buttons, and the observer must not change the size of what it watches.
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => clearButtons(buttons.current!, buttonsHeight))
+      style.setProperty('--pe-bottom', `${buttons.current?.offsetHeight ?? 0}px`)
     })
     // The body also grows when the admin shows a notice above the page.
     for (const element of [document.body, tools.current!, buttons.current!]) observer.observe(element)
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); style.removeProperty('--pe-top'); style.removeProperty('--pe-bottom') }
+    return () => { observer.disconnect(); style.removeProperty('--pe-top'); style.removeProperty('--pe-bottom') }
   }, [])
   useEffect(() => { if (question || leaving) dialog.current?.showModal() }, [question, leaving])
   useEffect(() => {
@@ -471,9 +451,7 @@ function Editor({ initial, staff, policies, values, reload }: { initial: PolicyE
       </section>)}</div>
       {/\{\w+\}/.test(content.ar + content.en) && <p className="cp-hint">{i18n.t('Change shaded values in Store settings.')}</p>}
       <div className="he-publish" ref={buttons}>
-        <div className="he-status"><span><span role="status">{status && !(status === 'oldSettings' && settingsWarning) ? label[status] : ''}</span>
-          {/* In a long text the warning is off the screen, so the fixed buttons repeat it. Screen readers already get the warning itself. */}
-          {settingsWarning && <span aria-hidden="true"> {label.oldSettings}</span>}</span>
+        <div className="he-status"><span role="status">{status ? label[status] : ''}</span>
           {stale && <button type="button" className="he-text" onClick={() => setQuestion({ kind: 'reload' })}>{i18n.t('Reload')}</button>}
           {!stale && (dirty || (page.draft && page.published)) && <button type="button" className="he-text" aria-disabled={busy || undefined}
             onClick={() => { if (!busy) setQuestion({ kind: 'discard' }) }}>{i18n.t('Discard')}</button>}
