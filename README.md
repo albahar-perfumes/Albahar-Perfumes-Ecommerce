@@ -254,7 +254,7 @@ Cron runs `scripts/backup-db.sh` on the VPS every 6 hours. The script also runs 
 | Product images and book covers | `data/imgs` | `imgs/` |
 | Instagram images | `data/instagram` | `instagram/<time saved, in UTC>/` |
 
-The app reuses the filename when staff replace an Instagram image, so B2 keeps each version in its own folder. The script skips catalogue photos that are in Git. It also skips images saved in the last two minutes, because the app may still be writing them. The next run copies those.
+The app can reuse an Instagram image's filename, so the script saves each version it backs up in a folder named after the time the app saved it. The script skips catalogue photos that are in Git. It also skips images saved in the last two minutes, because the app may still be writing them. A later run copies them.
 
 Check `/home/deploy/backups/backup.log` for `WARNING` lines. The next run retries failed uploads. Reserve `store-*.db` for snapshots. The script manages every matching file at the top level of the backup folder and bucket.
 
@@ -303,7 +303,7 @@ If the server still has its files, **copy `data/documents`, `data/imgs` and `dat
 
    - `no such table: library_books`: The snapshot predates the Perfume library. In the SQL query, keep only the first `SELECT`, ending at `FROM product_documents`. Run step 3 again.
    - `no such table: product_documents`: The snapshot predates Product documents. Go to step 4.
-4. Copy the uploaded images from B2. The commands skip catalogue photos, because the Git checkout already has them. They copy Instagram images from oldest to newest, so the newest version of each image stays. They keep an Instagram image on the server that is newer than the one in B2.
+4. Copy the uploaded images from B2. The commands skip catalogue photos, because the Git checkout already has them. They restore the newest version of each Instagram image in B2, even if the app saved it after the snapshot. They keep any newer version that is already on the server.
 
    ```bash
    mkdir -p data/imgs data/instagram && PHOTOS=$(mktemp) &&
