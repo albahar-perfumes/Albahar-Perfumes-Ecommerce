@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useAuth } from '../../contexts/AuthContext'
 import { checkServer, refreshAdmin, serverAnswered, useOnline } from '../../lib/adminApp'
+import { cursorLine } from './cursorLine'
 
 /** Warns when the screen may be out of date. Staff choose when to refresh, so unsaved edits stay. */
 export function AdminNotice() {
@@ -58,15 +59,8 @@ export function AdminNotice() {
       if (!field?.matches(':focus-visible') || field.contains(element) || element.contains(field) || field.closest('dialog, [role=dialog]')) return
       if (field instanceof HTMLElement && field.isContentEditable) {
         // In a long text, only the line with the cursor matters. The editor's toolbar covers more than the notice.
-        const { focusNode, focusOffset } = getSelection()!
-        if (!focusNode || !field.contains(focusNode)) return
-        const range = document.createRange()
-        range.setStart(focusNode, focusOffset)
-        // A cursor in an empty line has no size.
-        const node = focusNode.childNodes[focusOffset] ?? focusNode.lastChild ?? focusNode
-        const line = range.getBoundingClientRect().height ? range : node instanceof Element ? node : node.parentElement!
-        const covered = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), { top, bottom } = line.getBoundingClientRect()
-        if (top < covered && bottom > 0) window.scrollBy({ top: top - covered, behavior: 'instant' })
+        const line = cursorLine(field), covered = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
+        if (line && line.top < covered && line.bottom > 0) window.scrollBy({ top: line.top - covered, behavior: 'instant' })
         return
       }
       const notice = element.getBoundingClientRect(), { top, bottom } = field.getBoundingClientRect()
