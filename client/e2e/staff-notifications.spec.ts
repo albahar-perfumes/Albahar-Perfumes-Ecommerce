@@ -1,6 +1,7 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
 import type { Permission } from '../src/lib/types'
 import { answerOrders } from './orders'
+import { originalSections } from '../../server/lib/homepage'
 
 const KEY = 'BOrderAlertsPublicKeyForTestsOnly0000000000000000000000000000000000000000000000000000000'
 const stats = { online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, settlements: { orders: 0, total: 0 }, lowSizes: 0 }
@@ -91,6 +92,13 @@ const tap = (page: Page, path: string) => page.evaluate(path => new Promise<void
 const line = 'A notification is waiting. Close this to open it.'
 const openWaiting = (page: Page) => page.getByRole('button', { name: 'Open notification' })
 
+/** Changes the permissions from another tab. With a token, a colleague signs in there instead. */
+const changeUser = (page: Page, permissions: Permission[], token?: string) => page.evaluate(([user, token]) => {
+  localStorage.setItem('user', user)
+  if (token) localStorage.setItem('token', JSON.stringify(token))
+  window.dispatchEvent(new StorageEvent('storage', { key: token ? 'token' : 'user', newValue: token ?? user }))
+}, [JSON.stringify({ id: token ? 3 : 2, role: 'staff', permissions }), token] as const)
+
 /** Opens a refund of order 18, which is not in the work queue, and sends it. The server answers when the test says so. */
 async function sendRefund(page: Page) {
   await fakeBrowser(page)
@@ -102,14 +110,89 @@ async function sendRefund(page: Page) {
   await page.goto('/admin')
   await expect(page.getByText("Today's sales")).toBeVisible()
   await tap(page, '/admin/orders?order=18')
+  await openWaiting(page).click()
   const sheet = page.locator('.admin-sheet')
+  await fillRefund(sheet)
+  return { sheet, refund: await request, count: () => sent }
+}
+
+async function fillRefund(sheet: Locator) {
   await sheet.locator('[data-step=refund]').click()
   await sheet.getByLabel('Amount in KWD').fill('3')
   await sheet.getByLabel('Refund method').selectOption('gateway')
   await sheet.getByLabel('Refund note').fill('Late delivery')
   await sheet.getByRole('button', { name: 'Send through uPayments' }).click()
   await sheet.getByRole('button', { name: 'Confirm' }).click()
-  return { sheet, refund: await request, count: () => sent }
+}
+
+const refundFailure = 'Refund unconfirmed. Check uPayments before trying again.'
+const failRefund = (refund: Route) => refund.fulfill({ status: 500, json: { ok: false, error: 'Refund failed' } })
+
+/** Sends a refund of order 11 from the list and closes the order. Setting `list.answer` replaces the answers to later reads. */
+async function refundFromList(page: Page, permissions?: Permission[]) {
+  await fakeBrowser(page)
+  await signIn(page, { permissions })
+  await answerAdmin(page)
+  const list: { answer?: (route: Route) => unknown } = {}
+  await page.route(/\/api\/admin\/orders(\?.*|\/11)$/, route => list.answer ? list.answer(route)
+    : answerOrders(route, [{ ...orders[0], refundable_fils: 12000, upi_status: 'paid' } as typeof orders[0]]))
+  const request = new Promise<Route>(resolve => page.route('**/api/payment/refund', resolve))
+  await page.goto('/admin/orders')
+  await page.locator('[data-order="11"]').click()
+  const sheet = page.locator('.admin-sheet')
+  await fillRefund(sheet)
+  const refund = await request
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+  return { refund, list }
+}
+
+/** Opens Orders with the real service worker. The page can be suspended, and the windows that the worker opens or focuses are recorded. */
+async function startWorker(page: Page, context: BrowserContext) {
+  // A suspended page receives its messages only when it runs again.
+  await page.addInitScript(() => {
+    const held: MessageEvent[] = []
+    let suspended = false
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (!suspended) return
+      event.stopImmediatePropagation()
+      held.push(event)
+    })
+    Object.assign(window, { suspend: (value: boolean, newestFirst: boolean) => {
+      suspended = value
+      for (const { data, ports } of newestFirst ? held.splice(0).reverse() : held.splice(0)) navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data, ports: [...ports] }))
+    } })
+  })
+  const suspend = (value: boolean, newestFirst = false) => page.evaluate(([value, newestFirst]) =>
+    (window as unknown as { suspend: (value: boolean, newestFirst: boolean) => void }).suspend(value, newestFirst), [value, newestFirst] as const)
+  await page.goto('/admin/orders')
+  await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
+  const started = context.waitForEvent('serviceworker')
+  await page.evaluate(async () => {
+    const controlled = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve))
+    await navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' })
+    await controlled
+  })
+  const worker = await started
+  // Headless Chromium shows no notifications, so the worker records them. A real push service is never contacted.
+  await worker.evaluate(() => {
+    const shown: unknown[] = []
+    Object.assign(self, { shown })
+    const { registration } = self as unknown as ServiceWorkerGlobalScope
+    registration.showNotification = async (title, options) => { shown.push({ title, ...options }) }
+    const { clients } = self as unknown as ServiceWorkerGlobalScope
+    clients.openWindow = async url => { shown.push({ opened: url }); return null }
+    // Only a real tap may focus a window.
+    WindowClient.prototype.focus = async function () { shown.push('focused'); return this }
+  })
+  const shown = () => worker.evaluate(() => (self as unknown as { shown: unknown[] }).shown)
+  /** Sends a browser event to the worker. */
+  const deliver = (type: 'push' | 'notificationclick', data: object) => worker.evaluate(([type, data]) => {
+    const event = type === 'push' ? new PushEvent('push', { data: JSON.stringify(data) }) : Object.assign(new Event(type), { notification: { data, close() {} } })
+    Object.defineProperty(event, 'waitUntil', { value() {} })
+    self.dispatchEvent(event)
+  }, [type, data] as const)
+  return { deliver, shown, suspend }
 }
 
 const log = (page: Page) => page.evaluate(() => (window as unknown as { pushLog: string[] }).pushLog)
@@ -347,8 +430,13 @@ test('a notification opens its order, also one outside the work queue, and closi
   await page.goto('/admin')
   await expect(page.getByText("Today's sales")).toBeVisible()
   await tap(page, '/admin/orders?order=18')
+  // Nothing opens until staff ask for it.
+  await expect(openWaiting(page)).toBeFocused()
+  await expect(page).toHaveURL(/\/admin$/)
+  await page.keyboard.press('Enter')
   const sheet = page.locator('.admin-sheet')
   await expect(sheet.getByRole('heading', { name: 'Order #18' })).toBeFocused()
+  await expect(openWaiting(page)).toHaveCount(0)
   await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
 
   await page.keyboard.press('Escape')
@@ -364,6 +452,7 @@ test('a notification opens its order, also one outside the work queue, and closi
   await expect(sheet).toHaveCount(0)
 
   await tap(page, '/admin/orders?order=11')
+  await openWaiting(page).click()
   await expect(sheet.getByRole('heading', { name: 'Order #11' })).toBeVisible()
   // A second notification about the open order waits too, because a new state can remove a form that staff are filling in.
   const visits = await page.evaluate(() => history.length)
@@ -405,9 +494,10 @@ test('a manual order keeps its products and notes when a notification opens an o
   await expect(product).toHaveValue('3')
   await expect(notes).toHaveValue('Gift wrap')
 
-  // With no sheet open, the order opens at once.
+  // With no sheet open, the order still waits for staff.
   await page.keyboard.press('Escape')
   await tap(page, '/admin/orders?order=11')
+  await openWaiting(page).click()
   await expect(sheet.getByRole('heading', { name: 'Order #11' })).toBeFocused()
   await page.keyboard.press('Escape')
   await manual.click()
@@ -458,15 +548,22 @@ test('a refund that fails after staff close the order names the order', async ({
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('Order 18: Refund unconfirmed. Check uPayments before trying again.')
 })
 
-test('a wallet alert waits on Orders until staff open it', async ({ page }) => {
+test('a wallet alert leaves the open screen and a waiting order as they are', async ({ page }) => {
   await fakeBrowser(page)
   await signIn(page)
   await answerAdmin(page)
   await page.goto('/admin/orders')
   await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
   await tap(page, '/admin?alert=wallet')
+  await tap(page, '/admin/orders?order=18')
+  await tap(page, '/admin?alert=wallet')
   await openWaiting(page).click()
-  await expect(page.getByText("Today's sales")).toBeVisible()
+  await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #18' })).toBeVisible()
+  await tap(page, '/admin?alert=wallet')
+  // Nothing on the screen shows that the alert arrived.
+  await page.waitForTimeout(300)
+  await expect(page.locator('.admin-sheet').getByText(line)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/admin\/orders\?order=18$/)
 })
 
 test('a message about a missing order does not stay beside another order', async ({ page }) => {
@@ -476,6 +573,7 @@ test('a message about a missing order does not stay beside another order', async
   await page.goto('/admin')
   await expect(page.getByText("Today's sales")).toBeVisible()
   await tap(page, '/admin/orders?order=11')
+  await openWaiting(page).click()
   const sheet = page.locator('.admin-sheet'), missing = page.getByText('Order 404 was not found.')
   await expect(sheet.getByRole('heading', { name: 'Order #11' })).toBeVisible()
   await tap(page, '/admin/orders?order=404')
@@ -526,13 +624,14 @@ test('a notification opens an order that staff could not view before', async ({ 
   await answerAdmin(page)
   await page.goto('/admin/orders?order=18')
   await expect(page.getByRole('button', { name: 'Manual order' })).toBeVisible()
-  await page.evaluate(user => {
-    localStorage.setItem('user', user)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'user', newValue: user }))
-  }, JSON.stringify({ id: 2, role: 'staff', permissions: ['create_manual_orders', 'view_orders'] }))
+  await tap(page, '/admin/orders?order=18')
+  // Nothing on the screen shows that the notification arrived.
+  await page.waitForTimeout(300)
+  await expect(openWaiting(page)).toHaveCount(0)
+  await changeUser(page, ['create_manual_orders', 'view_orders'])
   await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
   await expect(page.locator('.admin-sheet')).toHaveCount(0)
-  await tap(page, '/admin/orders?order=18')
+  await openWaiting(page).click()
   await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #18' })).toBeFocused()
 })
 
@@ -560,48 +659,7 @@ test('the service worker shows the notification, leads only into the admin and k
   test.skip(browserName !== 'chromium', 'Playwright supports service workers in Chromium only.')
   await signIn(page)
   await answerAdmin(page)
-  // A suspended page receives its messages only when it runs again.
-  await page.addInitScript(() => {
-    const held: MessageEvent[] = []
-    let suspended = false
-    navigator.serviceWorker.addEventListener('message', event => {
-      if (!suspended) return
-      event.stopImmediatePropagation()
-      held.push(event)
-    })
-    Object.assign(window, { suspend: (value: boolean) => {
-      suspended = value
-      for (const { data, ports } of held.splice(0)) navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data, ports: [...ports] }))
-    } })
-  })
-  const suspend = (value: boolean) => page.evaluate(value => (window as unknown as { suspend: (value: boolean) => void }).suspend(value), value)
-  await page.goto('/admin/orders')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
-  const started = context.waitForEvent('serviceworker')
-  await page.evaluate(async () => {
-    const controlled = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve))
-    await navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' })
-    await controlled
-  })
-  const worker = await started
-  // Headless Chromium shows no notifications, so the worker records them. A real push service is never contacted.
-  await worker.evaluate(() => {
-    const shown: unknown[] = []
-    Object.assign(self, { shown })
-    const { registration } = self as unknown as ServiceWorkerGlobalScope
-    registration.showNotification = async (title, options) => { shown.push({ title, ...options }) }
-    const { clients } = self as unknown as ServiceWorkerGlobalScope
-    clients.openWindow = async url => { shown.push({ opened: url }); return null }
-    // Only a real tap may focus a window.
-    WindowClient.prototype.focus = async function () { shown.push('focused'); return this }
-  })
-  const shown = () => worker.evaluate(() => (self as unknown as { shown: unknown[] }).shown)
-  /** Sends a browser event to the worker. */
-  const deliver = (type: 'push' | 'notificationclick', data: object) => worker.evaluate(([type, data]) => {
-    const event = type === 'push' ? new PushEvent('push', { data: JSON.stringify(data) }) : Object.assign(new Event(type), { notification: { data, close() {} } })
-    Object.defineProperty(event, 'waitUntil', { value() {} })
-    self.dispatchEvent(event)
-  }, [type, data] as const)
+  const { deliver, shown, suspend } = await startWorker(page, context)
   const push = async (data: object) => { await deliver('push', data); return shown() }
 
   expect(await push({ title: 'تم تأكيد الطلب', body: 'الطلب رقم 11', locale: 'ar', tag: 'alert-1', url: '/admin/orders?order=11' })).toEqual([
@@ -609,8 +667,15 @@ test('the service worker shows the notification, leads only into the admin and k
   const [, wallet] = await push({ title: 'Low Armada wallet balance', body: 'Top up the wallet.', locale: 'en', tag: 'alert-2', url: 'https://example.test/admin' })
   expect(wallet).toMatchObject({ title: 'Low Armada wallet balance', lang: 'en', dir: 'ltr', data: { url: '/admin' } })
 
-  // Tapping the notification hands its address to the open admin, which opens the order.
+  // A wallet alert only brings the open admin to the front.
+  await deliver('notificationclick', { url: '/admin?alert=wallet' })
+  await expect.poll(async () => (await shown()).slice(2)).toEqual(['focused'])
+  await expect(page).toHaveURL(/\/admin\/orders$/)
+  await expect(openWaiting(page)).toHaveCount(0)
+
+  // Tapping an order notification hands its address to the open admin.
   await deliver('notificationclick', { url: '/admin/orders?order=11' })
+  await openWaiting(page).click()
   await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #11' })).toBeVisible()
   expect(await page.evaluate(() => caches.keys())).toEqual([])
 
@@ -618,8 +683,9 @@ test('the service worker shows the notification, leads only into the admin and k
   await page.keyboard.press('Escape')
   await suspend(true)
   await deliver('notificationclick', { url: '/admin/orders?order=18' })
-  await expect.poll(async () => (await shown()).slice(2)).toEqual(['focused', 'focused'])
+  await expect.poll(async () => (await shown()).slice(2)).toEqual(['focused', 'focused', 'focused'])
   await suspend(false)
+  await openWaiting(page).click()
   await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #18' })).toBeVisible()
 
   // The offline page cannot open an order, so it only comes to the front.
@@ -627,10 +693,259 @@ test('the service worker shows the notification, leads only into the admin and k
   await page.reload()
   await expect(page.getByRole('heading', { name: 'No internet connection' })).toBeVisible()
   await deliver('notificationclick', { url: '/admin/orders?order=18' })
-  await expect.poll(async () => (await shown()).slice(2)).toEqual(['focused', 'focused', 'focused'])
+  await expect.poll(async () => (await shown()).slice(2)).toEqual(['focused', 'focused', 'focused', 'focused'])
+
+  // Staff can open the admin with capital letters in its address.
+  await context.setOffline(false)
+  await page.goto('/Admin/Orders')
+  await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
+  await deliver('notificationclick', { url: '/admin/orders?order=18' })
+  await openWaiting(page).click()
+  await expect(page.locator('.admin-sheet').getByRole('heading', { name: 'Order #18' })).toBeVisible()
 
   // A new window opens only when no admin is open.
   await page.goto('about:blank')
   await deliver('notificationclick', { url: '/admin/orders?order=18' })
   await expect.poll(async () => (await shown()).at(-1)).toEqual({ opened: '/admin/orders?order=18' })
+})
+
+test('a late answer to an older notification does not replace the newer one', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright supports service workers in Chromium only.')
+  await signIn(page)
+  await answerAdmin(page)
+  const { deliver, shown, suspend } = await startWorker(page, context)
+  const sheet = page.locator('.admin-sheet')
+  await page.locator('[data-order="11"]').click()
+  await expect(sheet.getByRole('heading', { name: 'Order #11' })).toBeVisible()
+  await suspend(true)
+  await deliver('notificationclick', { url: '/admin/orders?order=11' })
+  await deliver('notificationclick', { url: '/admin/orders?order=18' })
+  await expect.poll(shown).toEqual(['focused', 'focused'])
+  await suspend(false, true)
+  await expect(sheet.getByText(line)).toBeVisible()
+  // Nothing on the screen shows whether the older address arrived.
+  await page.waitForTimeout(500)
+  await page.keyboard.press('Escape')
+  await openWaiting(page).click()
+  await expect(sheet.getByRole('heading', { name: 'Order #18' })).toBeVisible()
+  await expect(page).toHaveURL(/\?order=18$/)
+})
+
+// Every admin screen with a form: what staff do to reach the field, the field, and what they enter.
+const both = (ar: string, en: string) => ({ ar, en })
+const menuLink = { ...both('الكل', 'Shop all'), url: '/products' }, menuGroup = { ...both('المتجر', 'Collections'), items: [menuLink] }
+const home = { slug: 'home', kind: 'home', live: true, revision: 1, search: null, image: null, updated: null, publishedBy: null, draft: null,
+  published: originalSections(), canRestore: false }
+const press = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).click()
+const labelled = (name: string) => (main: Locator) => main.getByLabel(name, { exact: true })
+const forms: { path: string; reach?: (page: Page) => Promise<void>; field: (main: Locator) => Locator; value?: string; answers?: Record<string, unknown> }[] = [
+  { path: 'staff', reach: press('Add staff member'), field: labelled('Name') },
+  { path: 'blog', reach: press('New Post'), field: main => main.getByPlaceholder('Title (EN) *') },
+  { path: 'categories', reach: press('Add Category'), field: main => main.getByPlaceholder('Name (EN) *') },
+  { path: 'partners', reach: press('Add partner'), field: labelled('Name') },
+  { path: 'settings', field: main => main.locator('textarea[name=shipping_en]'), answers: { '/api/settings': { deliveryFee: 3, freeDeliveryThreshold: 20,
+    cashOrderLimit: 100, returnDays: 7, deliveryEstimate: both('اليوم', 'Today'), shipping: both('', ''), returns: both('', ''), popularSearches: [],
+    announcement: { enabled: false, ...both('', ''), link: '' }, whatsapp: '+96512345678', phone: '+96512345678', homepageVideoEnabled: true } } },
+  { path: 'documents', reach: press('Upload a document'), field: main => main.getByRole('textbox', { name: 'English title' }), answers: { '/api/admin/documents': { documents: [], products: [] } } },
+  { path: 'library', reach: press('Add a book'), field: labelled('English title'), answers: { '/api/admin/library': { books: [] } } },
+  { path: 'instagram', field: main => main.getByPlaceholder('https://www.instagram.com/p/ABC123/') },
+  { path: 'coupons', reach: press('Add discount code'), field: labelled('Discount code'), value: 'EID' },
+  { path: 'sales', reach: press('Add sale'), field: labelled('Name'), answers: { '/api/admin/sales': { products: [], sales: [], targets: [] } } },
+  { path: 'products', reach: page => page.getByRole('button', { name: /^Oud/ }).click(), field: main => main.getByRole('spinbutton', { name: 'Stock' }), value: '7',
+    answers: { '/api/admin/products': [{ id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', price: 4, stock: 0, has_variants: true, details_version: 1,
+      sizes: [{ id: 10, product_id: 1, name_en: '50 ml', name_ar: '٥٠ مل', sku: 'S10', stock: 3, price: 4 }] }] } },
+  { path: 'products/new', field: labelled('SKU'), answers: { '/api/admin/documents': { documents: [], products: [] } } },
+  { path: 'homepage', field: labelled('Title · English'), answers: { '/api/admin/homepage': home, '/api/admin/homepage/items': { rows: [], reviews: [], reviewCount: 0 } } },
+  { path: 'pages?create', field: labelled('Page link'), value: 'eid', answers: { '/api/admin/pages': [home] } },
+  { path: 'pages/eid', field: labelled('Title · English'), answers: { '/api/admin/pages/eid': { ...home, slug: 'eid', kind: 'campaign',
+    search: { title: both('العيد', 'Eid'), description: both('', '') } }, '/api/admin/homepage/items': { rows: [], reviews: [], reviewCount: 0 } } },
+  { path: 'policies/shipping', field: main => main.getByRole('textbox', { name: 'Shipping, English' }), answers: {
+    '/api/settings': { deliveryFee: 3, cashOrderLimit: 100, returnDays: 14, popularSearches: [], announcement: { enabled: false }, deliveryEstimate: both('اليوم', 'Today') },
+    '/api/admin/policies': [{ slug: 'shipping', revision: 0, draft: both('<p>نص</p>', '<p>Text</p>'), published: null, updated: null, publishedBy: null }] } },
+  { path: 'menu', field: labelled('English label'), answers: { '/api/admin/menu': { revision: 1, menu: { header: [menuGroup], mega: [menuGroup], footer: [menuGroup] }, pages: [menuLink] } } },
+  { path: 'customers', field: main => main.getByRole('searchbox') },
+  { path: 'order-source-report', field: labelled('From (Kuwait time)'), value: '2026-12-02' },
+  { path: 'partner-report', field: labelled('From (Kuwait time)'), value: '2026-12-02' },
+]
+for (const { path, reach, field, value = 'Mariam', answers = {} } of forms) {
+  test(`a notification keeps what staff entered on /admin/${path}`, async ({ page }) => {
+    await fakeBrowser(page)
+    await signIn(page)
+    await answerAdmin(page)
+    for (const [address, data] of Object.entries(answers)) await page.route(url => url.pathname === address, route => route.fulfill({ json: { ok: true, data, total: 1 } }))
+    await page.goto(`/admin/${path}`)
+    await reach?.(page)
+    const main = page.getByRole('main'), entry = field(main), address = page.url()
+    await entry.fill(value)
+    await entry.focus()
+    await tap(page, '/admin/orders?order=18')
+    await expect(openWaiting(page)).toBeVisible()
+    await expect(entry).toBeFocused()
+    await expect.poll(() => entry.evaluate(element => element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element.value : element.textContent)).toBe(value)
+    // The search on the customers screen keeps its text in the address.
+    if (path !== 'customers') expect(page.url()).toBe(address)
+    await openWaiting(page).click()
+    // Some screens ask first, as they do for a menu link.
+    const heading = page.locator('.admin-sheet').getByRole('heading', { name: 'Order #18' }), question = page.getByRole('dialog').getByRole('button', { name: /^(Confirm|Leave|Discard)$/ })
+    await expect(heading.or(question)).toBeVisible()
+    if (await question.isVisible()) await question.click()
+    await expect(heading).toBeVisible()
+  })
+}
+
+test('a notification waits while staff choose the orders of a settlement', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await answerAdmin(page)
+  await page.route(/\/api\/admin\/orders\?/, route => answerOrders(route,
+    orders.map(order => ({ ...order, status: 'delivered', payment_method: 'cash_on_delivery', settlement_status: 'pending' }))))
+  await page.goto('/admin/orders?view=settlement')
+  await page.getByRole('button', { name: 'Record several' }).click()
+  const sheet = page.locator('.admin-sheet'), choice = sheet.getByRole('checkbox', { name: /#18/ })
+  await choice.focus()
+  await page.keyboard.press('Space')
+  await tap(page, '/admin/orders?order=11')
+  await expect(sheet.getByText(line)).toBeVisible()
+  await expect(choice).toBeChecked()
+  await expect(choice).toBeFocused()
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(openWaiting(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(sheet.getByRole('heading', { name: 'Order #11' })).toBeVisible()
+})
+
+test('a failed refund stays on the screen when the list cannot load, and after Retry', async ({ page }) => {
+  const { refund, list } = await refundFromList(page)
+  const main = page.getByRole('main')
+  list.answer = route => route.fulfill({ status: 429, json: { ok: false, error: 'Too many requests' } })
+  await failRefund(refund)
+  await expect(main.getByText('Too many requests')).toBeVisible()
+  await expect(main.getByText(`Order 11: ${refundFailure}`)).toBeVisible()
+  list.answer = undefined
+  await main.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.locator('[data-order="11"]')).toBeVisible()
+  await expect(main.getByText(refundFailure)).toBeVisible()
+  await main.getByRole('button', { name: 'Refresh orders' }).click()
+  await expect(main.getByText(refundFailure)).toHaveCount(0)
+})
+
+test('a search that staff typed before a refund failed does not clear the failure', async ({ page }) => {
+  await page.clock.install()
+  const { refund, list } = await refundFromList(page)
+  const main = page.getByRole('main')
+  await page.clock.pauseAt(Date.now() + 60_000)
+  await main.getByRole('searchbox').fill('11')
+  // The read after the failure gets no answer before the search replaces it.
+  list.answer = () => { list.answer = undefined }
+  await failRefund(refund)
+  await expect(main.getByText(refundFailure)).toBeVisible()
+  const searched = page.waitForResponse(response => response.request().headers()['x-order-search'] === '11')
+  await page.clock.runFor(300)
+  await searched
+  await expect(main.getByText('1 order found')).toBeVisible()
+  await expect(main.getByText(refundFailure)).toBeVisible()
+})
+
+for (const late of [false, true]) {
+  test(`a refund that fails ${late ? 'after' : 'before'} staff lose access to orders stays hidden until they regain it`, async ({ page }) => {
+    const permissions: Permission[] = ['view_orders', 'create_manual_orders', 'record_payments_and_refunds']
+    const { refund } = await refundFromList(page, permissions)
+    const main = page.getByRole('main'), failure = main.getByText(refundFailure)
+    if (!late) {
+      await failRefund(refund)
+      await expect(failure).toBeVisible()
+    }
+    await changeUser(page, ['create_manual_orders'])
+    await expect(main.getByRole('searchbox')).toHaveCount(0)
+    if (late) {
+      const answered = page.waitForResponse('**/api/payment/refund')
+      await failRefund(refund)
+      await answered
+      // Nothing on the screen shows that the hidden failure arrived.
+      await page.waitForTimeout(500)
+    }
+    await expect(page.getByRole('button', { name: 'Manual order' })).toBeVisible()
+    await expect(failure).toHaveCount(0)
+    await changeUser(page, permissions)
+    await expect(failure).toBeVisible()
+  })
+}
+
+test('a notification waits until its order opens, also when staff stay with their unsaved changes', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await answerAdmin(page)
+  await page.goto('/admin/coupons')
+  const code = page.getByRole('main').getByRole('textbox', { name: 'Discount code' }), sheet = page.locator('.admin-sheet')
+  await page.getByRole('button', { name: 'Add discount code' }).click()
+  await code.fill('EID')
+  await tap(page, '/admin/orders?order=11')
+  await tap(page, '/admin/orders?order=18')
+  await openWaiting(page).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(code).toHaveValue('EID')
+  await openWaiting(page).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(sheet.getByRole('heading', { name: 'Order #18' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(openWaiting(page)).toHaveCount(0)
+})
+
+test('a waiting notification is hidden without access to orders and never reaches another account', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page, { permissions: ['view_orders', 'manage_pages_and_content'] })
+  await answerAdmin(page)
+  await page.goto('/admin/blog')
+  await page.getByRole('button', { name: 'New Post' }).click()
+  await tap(page, '/admin/orders?order=18')
+  await expect(openWaiting(page)).toBeVisible()
+  await changeUser(page, ['manage_pages_and_content'])
+  await expect(openWaiting(page)).toHaveCount(0)
+  await changeUser(page, ['view_orders', 'manage_pages_and_content'])
+  await expect(openWaiting(page)).toBeVisible()
+  await changeUser(page, ['view_orders', 'manage_pages_and_content'], 'colleague')
+  await expect(page.getByRole('button', { name: 'New Post' })).toBeVisible()
+  await expect(openWaiting(page)).toHaveCount(0)
+})
+
+test('a filter that staff choose while an order loads keeps the order in the address', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await answerAdmin(page)
+  await page.goto('/admin/orders?view=settlement')
+  const main = page.getByRole('main'), sheet = page.locator('.admin-sheet')
+  await expect(main.getByRole('heading', { name: 'Pending settlements' })).toBeVisible()
+  let held: Route | undefined
+  await page.route('**/api/admin/orders/18', route => { if (held) return route.fallback(); held = route })
+  await tap(page, '/admin/orders?order=18')
+  await openWaiting(page).click()
+  await expect.poll(() => !!held).toBe(true)
+  await main.getByRole('button', { name: 'All orders' }).click()
+  await expect(sheet.getByRole('heading', { name: 'Order #18' })).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/orders\?order=18$/)
+  await page.reload()
+  await expect(sheet.getByRole('heading', { name: 'Order #18' })).toBeVisible()
+})
+
+test('a manual order that staff open while a notification loads stays open', async ({ page }) => {
+  await fakeBrowser(page)
+  await signIn(page)
+  await answerAdmin(page)
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: { users: [], products: [], variants: [] } } }))
+  await page.goto('/admin/orders')
+  await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
+  let held: Route | undefined
+  await page.route('**/api/admin/orders/18', route => { held = route })
+  await tap(page, '/admin/orders?order=18')
+  await openWaiting(page).click()
+  await expect.poll(() => !!held).toBe(true)
+  await page.getByRole('button', { name: 'Manual order' }).click()
+  await answerOrders(held!, orders)
+  const sheet = page.locator('.admin-sheet')
+  await expect(sheet.getByRole('heading', { name: 'Manual order' })).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/orders$/)
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.getByRole('main').getByRole('heading', { name: 'To pack 1' })).toBeVisible()
+  await expect(sheet).toHaveCount(0)
 })

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLingui } from '@lingui/react'
-import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { AdminPagination } from '../../components/AdminPagination'
 import { Button } from '../../components/Button'
 import { PageState } from '../../components/PageState'
@@ -36,8 +36,6 @@ const list: OrderQueue[][] = [['pack', 'failed', 'refund', 'courier', 'settlemen
 
 type Linked = Pick<OrderFilters, 'view' | 'q'>
 
-const notifiedOrder = (path: string) => linkedOrder(new URL(path, location.origin).searchParams.get('order'))
-
 /**
  * Today and the customer screens link to the orders they are about. Following a link starts the screen again.
  * A notification names one order, which opens even when the list does not include it. On this screen it opens without starting again.
@@ -48,22 +46,12 @@ export function AdminOrders() {
   const own = useNavigationType() === 'REPLACE'
   const view = params.get('view') === 'settlement' ? 'settlement' : 'queue', q = params.get('q')?.trim() ?? ''
   const order = linkedOrder(params.get('order'))
-  const [waiting, setWaiting] = useState<string>()
   const [arrival, setArrival] = useState({ view, q, order, visit: 0 })
   if (arrival.view !== view || arrival.q !== q || arrival.order !== order) setArrival({ view, q, order, visit: arrival.visit + (own ? 0 : 1) })
-  return <Orders key={arrival.visit} linked={{ view, q }} order={order} again={arrival.visit > 0} waiting={waiting} setWaiting={setWaiting} />
+  return <Orders key={arrival.visit} linked={{ view, q }} order={order} again={arrival.visit > 0} />
 }
 
-interface OrdersProps {
-  linked: Linked
-  order?: number
-  again: boolean
-  /** The address of the last notification that staff tapped but have not opened. */
-  waiting?: string
-  setWaiting: (path?: string) => void
-}
-
-function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersProps) {
+function Orders({ linked, order: linkedId, again }: { linked: Linked; order?: number; again: boolean }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
@@ -75,7 +63,6 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
   const [search, setSearch] = useState(linked.q)
   const [notice, setNotice] = useState('')
   const [settling, setSettling] = useState(false)
-  const [creating, setCreating] = useState(false)
   // Whether a notification's order is loading. The list stays on the screen meanwhile.
   const [opening, setOpening] = useState(false)
   const [open, setOpen] = useState<{ order: AdminOrder; form?: OrderForm }>()
@@ -85,16 +72,14 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
   // The owner can take a permission away while this screen is open.
   if (open && !canView) setOpen(undefined)
   if (settling && !canSettle) setSettling(false)
-  if (creating && !can('create_manual_orders')) setCreating(false)
   const changes = useOrderChanges()
   const navigate = useNavigate()
   // The address names the order of a notification, so a reload or a login returns to it. A closed or refused order must not stay there.
-  function link(id?: number) {
+  function unlink() {
     // Reads the browser's address, because the list request can call this long after the render that started it.
     const next = new URLSearchParams(location.search)
-    if (id === undefined && !next.has('order')) return
-    if (id === undefined) next.delete('order')
-    else next.set('order', String(id))
+    if (!next.has('order')) return
+    next.delete('order')
     void navigate({ search: next.toString() }, { replace: true, preventScrollReset: true })
   }
 
@@ -102,7 +87,7 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
     if (!canView) {
       openId.current = undefined
       arriving.current = undefined
-      link()
+      unlink()
       return { data: [], total: 0, queues: undefined, settlements: undefined }
     }
     const read = changes.startRead()
@@ -115,13 +100,11 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
       try { current = await getAdminOrder(id, signal) } catch (error) {
         // Staff can open something else while this order loads. Then only the list matters.
         if (id === openId.current) {
-          if (id !== arriving.current || !(error instanceof HttpError) || error.status !== 404) throw error
+          if (signal.aborted || id !== arriving.current || !(error instanceof HttpError) || error.status !== 404) throw error
           // A notification can name an order that no longer exists. The list still loads.
           openId.current = arriving.current = undefined
-          if (!signal.aborted) {
-            setNotice(i18n.t('Order {number} was not found.', { number: id }))
-            link()
-          }
+          setNotice(i18n.t('Order {number} was not found.', { number: id }))
+          unlink()
         }
       }
     }
@@ -140,34 +123,24 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
   )
   useEffect(() => { changes.refresh.current = refresh }, [changes.refresh, refresh])
 
-  const covered = !!open || settling || creating
-  function openNotification(path: string) {
-    setWaiting(undefined)
-    const id = notifiedOrder(path)
-    if (id === undefined) return void navigate(path)
-    if (!canView) return
+  // Set when staff press "Open notification" while this screen is open.
+  const pressed: string | undefined = useLocation().state?.notification
+  const lastPressed = useRef(pressed)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!pressed || pressed === lastPressed.current) return
+    lastPressed.current = pressed
+    openId.current = arriving.current = linkedId
     setNotice('')
     setOpening(true)
-    openId.current = arriving.current = id
-    link(id)
     if (response && !error) refresh()
     else reload()
-  }
-  useEffect(() => {
-    // A tapped notification never interrupts an open sheet and never leaves this screen by itself. It waits for staff.
-    const receive = (event: Event) => {
-      const path = (event as CustomEvent<string>).detail
-      event.preventDefault()
-      if (covered || notifiedOrder(path) === undefined) setWaiting(path)
-      else openNotification(path)
-    }
-    window.addEventListener('notification-opened', receive)
-    return () => window.removeEventListener('notification-opened', receive)
-  })
-  /** Call before a sheet opens. A notification's order that is still loading then waits, unless a newer one does. */
+    // The button is gone. If the order cannot load, keyboard focus must stay on this screen.
+    heading.current?.focus({ preventScroll: true })
+  }, [pressed, linkedId, response, error, refresh, reload])
+  /** Call before a sheet opens. It replaces a notification's order that is still loading. */
   function cover(id?: number) {
-    if (arriving.current !== undefined && arriving.current !== id && !waiting) setWaiting(`/admin/orders?order=${arriving.current}`)
-    if (id === undefined || id !== openId.current) link()
+    if (id === undefined || id !== openId.current) unlink()
     openId.current = id
     arriving.current = undefined
     setOpening(false)
@@ -182,8 +155,11 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
     changePage(1)
     const chosen = { ...filters, ...next }
     setFilters(chosen)
-    // Reloading must not bring back a linked list that staff have left. The new search stays out of the browser history.
-    if (chosen.view !== linked.view || (linked.q && chosen.q !== linked.q)) void navigate('.', { replace: true, preventScrollReset: true })
+    // Reloading must not bring back a linked list that staff have left. A notification's order stays in the address, and the new search stays out of the browser history.
+    if (chosen.view !== linked.view || (linked.q && chosen.q !== linked.q)) {
+      const order = linkedOrder(new URLSearchParams(location.search).get('order'))
+      void navigate({ search: order ? `order=${order}` : '' }, { replace: true, preventScrollReset: true })
+    }
   }
   const typed = search.trim()
   useEffect(() => {
@@ -200,7 +176,7 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
   }
   function close() {
     openId.current = arriving.current = undefined
-    link()
+    unlink()
     setOpen(undefined)
   }
   // An answer can arrive after staff moved on to another order or form. That one must stay open.
@@ -213,31 +189,25 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
     else openOrder(order, step === 'booking' ? undefined : step)
   }
 
-  // Results of orders that are not in this list. The text of a failure does not name its order.
-  const unlisted = Object.entries(changes.results).filter(([id]) => Number(id) !== open?.order.id && !orders.some(o => o.id === Number(id)))
-  const removed = unlisted.flatMap(([, result]) => result?.read && !result.failed ? [result.text] : []).join(' ')
-  const failure = unlisted.flatMap(([id, result]) => result?.failed ? [i18n.t('Order {id}: {message}', { id, message: result.text })] : []).join(' ')
+  // Results that no row of the list shows. The text of a failure does not name its order.
+  const inList = (id: string) => orders.some(o => o.id === Number(id))
+  const unseen = Object.entries(changes.results).filter(([id]) => canView && Number(id) !== open?.order.id && (loading || error || !inList(id)))
+  const removed = unseen.flatMap(([id, result]) => result?.read && !result.failed && !inList(id) ? [result.text] : []).join(' ')
+  const failure = unseen.flatMap(([id, result]) => result?.failed ? [i18n.t('Order {id}: {message}', { id, message: result.text })] : []).join(' ')
   const message = [notice, removed].filter(Boolean).join(' ')
   const messageText = useRef<HTMLParagraphElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const failureText = useRef<HTMLParagraphElement>(null)
-  const waitingButton = useRef<HTMLButtonElement>(null)
+  const covered = !!open || settling
   const wasCovered = useRef(again)
   useEffect(() => {
-    // The sheet told staff to close it for the notification. The button stays in view, so the list does not scroll.
-    if (!covered && wasCovered.current && waiting) {
-      // After Escape, WebKit ignores focus on this new button until the page is measured.
-      waitingButton.current?.getBoundingClientRect()
-      waitingButton.current?.focus({ preventScroll: true })
-    }
     // The control staff used can leave with its order. Without this, keyboard focus would start again at the top of the page.
-    else if (!covered && document.activeElement === document.body) {
+    if (!covered && document.activeElement === document.body) {
       if (failure) focusInView(failureText.current)
       else if (message) focusInView(messageText.current)
       else if (wasCovered.current) focusInView(heading.current)
     }
     wasCovered.current = covered
-  }, [covered, message, failure, waiting])
+  }, [covered, message, failure])
 
   const number = filters.q.replace(/^ALB-(?=\p{Nd}+$)/iu, '')
   const typedDigits = /\p{L}|@/u.test(number) ? '' : number.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).replace(/\D/g, '')
@@ -289,16 +259,11 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
       <Seo title={i18n.t('Manage Orders')} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
         <h1 ref={heading} tabIndex={-1} className="flex-1 text-3xl font-display font-semibold outline-none">{i18n.t('Orders')}</h1>
-        {can('create_manual_orders') && <ManualOrder shown={creating} setShown={shown => { if (shown) cover(); setCreating(shown) }} waiting={!!waiting}
-          locale={locale} canSetWholesale={can('edit_wholesale_prices')} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
+        {can('create_manual_orders') && <ManualOrder locale={locale} canSetWholesale={can('edit_wholesale_prices')} onOpen={() => cover()} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
       </div>
-      <div role="status" className="admin-waiting md:w-fit">
-        {opening && !loading ? <p className="grid place-items-center min-h-12 px-4 mb-3 border border-border bg-surface-raised font-semibold">{i18n.t('Loading...')}</p>
-          : waiting && !covered && <button ref={waitingButton} type="button" className="admin-button admin-go w-full mb-3" onClick={() => {
-          // This button goes away. If the order cannot load, keyboard focus must stay on this screen.
-          heading.current?.focus({ preventScroll: true })
-          openNotification(waiting)
-        }}>{i18n.t('Open notification')}</button>}
+      {/* It takes no space, so the list stays where it is. */}
+      <div role="status" className="sticky top-[calc(var(--admin-notice-height,0px)+8px)] z-10 h-0">
+        {opening && !loading && <p className="w-fit px-4 py-3 border border-border bg-surface-raised font-semibold">{i18n.t('Loading...')}</p>}
       </div>
 
       {canView && <>
@@ -351,10 +316,10 @@ function Orders({ linked, order: linkedId, again, waiting, setWaiting }: OrdersP
       </>}
 
       {open && <OrderSheet key={open.order.id} order={open.order} form={open.form} locale={locale} can={can} changes={changes}
-        busy={changes.busy.includes(open.order.id)} result={changes.results[open.order.id]} outdated={refreshFailed || !!error} waiting={!!waiting}
+        busy={changes.busy.includes(open.order.id)} result={changes.results[open.order.id]} outdated={refreshFailed || !!error}
         closeForm={() => closeForm(open)} act={step => act(open.order, step)}
         refresh={error ? reload : refresh} onClose={close} />}
-      {settling && <SettlementSheet locale={locale} waiting={!!waiting} onClose={() => { setSettling(false); refresh() }} onRecorded={() => {
+      {settling && <SettlementSheet locale={locale} onClose={() => { setSettling(false); refresh() }} onRecorded={() => {
         setSettling(false)
         setNotice(i18n.t('Settlement recorded.'))
         refresh()

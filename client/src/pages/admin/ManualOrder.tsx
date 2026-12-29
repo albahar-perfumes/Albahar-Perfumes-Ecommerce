@@ -35,19 +35,10 @@ function endManualOrderAttempt() {
   try { sessionStorage.removeItem(ATTEMPT_KEY) } catch { /* Storage is optional. */ }
 }
 
-interface ManualOrderProps {
-  shown: boolean
-  setShown: (shown: boolean) => void
-  waiting: boolean
-  locale: string
-  canSetWholesale: boolean
-  onSaved: (message: string) => void
-  refresh: () => void
-}
-
 /** Keeps the products and notes when staff close the sheet and open it again. */
-export function ManualOrder({ shown, setShown, waiting, locale, canSetWholesale, onSaved, refresh }: ManualOrderProps) {
+export function ManualOrder({ locale, canSetWholesale, onOpen, onSaved, refresh }: { locale: string; canSetWholesale: boolean; onOpen: () => void; onSaved: (message: string) => void; refresh: () => void }) {
   const { i18n } = useLingui()
+  const [shown, setShown] = useState(false)
   const draftInFlight = useRef(false)
   const createButton = useRef<HTMLButtonElement>(null)
   const open = useRef(true)
@@ -90,6 +81,7 @@ export function ManualOrder({ shown, setShown, waiting, locale, canSetWholesale,
     setDraftUser('')
     setWholesale(false)
     setCash(false)
+    onOpen()
     setShown(true)
     setDraftError('')
     getDraftOptions().then(setOptions).catch(() => setDraftError(i18n.t('Failed to load data')))
@@ -206,7 +198,7 @@ export function ManualOrder({ shown, setShown, waiting, locale, canSetWholesale,
 
   return <>
     <Button onClick={openDraftForm} variant="secondary" className="min-h-12 max-w-full px-3! py-1.5! rounded-none! border-ink-muted! font-semibold">{i18n.t('Manual order')}</Button>
-    {shown && <Sheet title={i18n.t('Manual order')} locked={savingDraft} waiting={waiting} onClose={() => setShown(false)}>
+    {shown && <Sheet title={i18n.t('Manual order')} locked={savingDraft} onClose={() => setShown(false)}>
       <fieldset ref={draftForm} disabled={savingDraft} className="min-w-0 space-y-3">
         <select aria-label={i18n.t('Select a customer')} value={draftUser} onChange={e => {
           setDraftUser(e.target.value)

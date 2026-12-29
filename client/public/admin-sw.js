@@ -48,7 +48,7 @@ self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', event => {
   // The scope is a prefix, so it also matches shop addresses such as /administer.
-  if (event.request.mode !== 'navigate' || !/^\/admin(\/|$)/.test(new URL(event.request.url).pathname)) return
+  if (event.request.mode !== 'navigate' || !/^\/admin(\/|$)/i.test(new URL(event.request.url).pathname)) return
   event.respondWith(fetch(event.request).catch(() =>
     new Response(offlinePage, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })))
 })
@@ -57,7 +57,7 @@ self.addEventListener('fetch', event => {
 const adminAddress = url => {
   try {
     const target = new URL(url, self.location.origin)
-    return target.origin === self.location.origin && /^\/admin(\/|$)/.test(target.pathname) ? target.pathname + target.search : '/admin'
+    return target.origin === self.location.origin && /^\/admin(\/|$)/i.test(target.pathname) ? target.pathname + target.search : '/admin'
   } catch { return '/admin' }
 }
 
@@ -75,12 +75,17 @@ self.addEventListener('push', event => {
   }))
 })
 
+// Counts tapped order notifications. A suspended admin can answer an older one last.
+let newestOrder = 0
+
 self.addEventListener('notificationclick', event => {
   event.notification.close()
   const url = adminAddress(event.notification.data?.url)
+  // A wallet alert has nothing more to show, so it only brings an open admin to the front.
+  const order = new URL(url, self.location.origin).searchParams.has('order') && ++newestOrder
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const admins = open.filter(client => /^\/admin(\/|$)/.test(new URL(client.url).pathname))
+    const admins = open.filter(client => /^\/admin(\/|$)/i.test(new URL(client.url).pathname))
     // On a phone, a new window can replace the open admin and lose what staff entered. Only a closed admin needs one.
     if (!admins.length) return self.clients.openWindow(url)
     const answers = admins.map(client => new Promise(resolve => {
@@ -94,8 +99,8 @@ self.addEventListener('notificationclick', event => {
     // The offline page and a page that is still loading do not answer, so they only come to the front.
     const focused = (admin?.client ?? admins[0]).focus().catch(() => {})
     admin ??= await Promise.race([answers[0], wait(10000)])
-    // The page follows the address itself, so an open sheet or an editor keeps unsaved changes.
-    admin?.port.postMessage(url)
+    // The page opens the order only when staff ask for it, so they keep what they have entered.
+    if (order && order === newestOrder) admin?.port.postMessage(url)
     await focused
   })())
 })

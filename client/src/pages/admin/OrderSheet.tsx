@@ -31,14 +31,13 @@ interface OrderSheetProps {
   result?: OrderResult
   /** The last read failed, so these details may be old. */
   outdated: boolean
-  waiting: boolean
   refresh: () => void
   onClose: () => void
 }
 
 const title = 'font-semibold mb-1'
 
-export function OrderSheet({ order, locale, can, form, closeForm, act, changes, busy, result, outdated, waiting, refresh, onClose }: OrderSheetProps) {
+export function OrderSheet({ order, locale, can, form, closeForm, act, changes, busy, result, outdated, refresh, onClose }: OrderSheetProps) {
   const { i18n } = useLingui()
   const { id, status, payment_status: payment, delivery_id: courier } = order
   const steps = orderSteps(order)
@@ -68,7 +67,7 @@ export function OrderSheet({ order, locale, can, form, closeForm, act, changes, 
   }, [order, result, outdated])
 
   return (
-    <Sheet title={<>{i18n.t('Order')} <bdi>#{id}</bdi></>} onClose={onClose} onBack={form ? closeForm : onClose} waiting={waiting}>
+    <Sheet title={<>{i18n.t('Order')} <bdi>#{id}</bdi></>} onClose={onClose} onBack={form ? closeForm : onClose}>
       <div ref={content} className="space-y-5">
         {outdated && <div role="alert" className="flex flex-wrap items-center gap-x-4 bg-surface px-3 text-sm text-destructive">
           <p className="flex-1 min-w-40 py-2">{i18n.t('Order details may be out of date. Select Retry to refresh them.')}</p>

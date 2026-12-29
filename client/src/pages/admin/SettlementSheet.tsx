@@ -11,7 +11,7 @@ import { formatKWD } from '../../lib/pricing'
 import { ReceivedDate } from './OrderForms'
 
 /** Records one transfer from Armada that covers several orders. */
-export function SettlementSheet({ locale, waiting, onRecorded, onClose }: { locale: string; waiting: boolean; onRecorded: () => void; onClose: () => void }) {
+export function SettlementSheet({ locale, onRecorded, onClose }: { locale: string; onRecorded: () => void; onClose: () => void }) {
   const { i18n } = useLingui()
   const { data: orders, loading, error, reload, pagination } = useAdminPage(getPendingSettlements, i18n.t('Failed to load orders'))
   const [selected, setSelected] = useState<number[]>([])
@@ -36,7 +36,7 @@ export function SettlementSheet({ locale, waiting, onRecorded, onClose }: { loca
     } finally { setSaving(false) }
   }
 
-  return <Sheet title={i18n.t('Pending settlements')} onClose={onClose} locked={saving} waiting={waiting}>
+  return <Sheet title={i18n.t('Pending settlements')} onClose={onClose} locked={saving}>
     {failure && <p role="alert" className="mb-3 text-sm font-semibold text-destructive">{failure}</p>}
     <PageState loading={loading} error={error} empty={!orders.length} emptyMessage={i18n.t('No orders found')}>
       <form className="space-y-4" onSubmit={event => {

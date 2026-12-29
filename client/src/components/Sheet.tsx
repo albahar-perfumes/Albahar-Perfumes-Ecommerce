@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
 import { useOnline } from '../lib/adminApp'
+import { NotificationWaiting } from '../lib/adminPush'
 import { ShopIcon } from './shop/ShopIcon'
 import './sheet.css'
 
@@ -11,22 +12,27 @@ interface SheetProps {
   onBack?: () => void
   /** Keeps the sheet open while a request is saving. */
   locked?: boolean
-  /** Staff tapped a notification while this sheet was open. */
-  waiting?: boolean
   children: ReactNode
 }
 
 /** Covers the page on a phone and opens beside it on a computer. */
-export function Sheet({ title, onClose, onBack = onClose, locked = false, waiting = false, children }: SheetProps) {
+export function Sheet({ title, onClose, onBack = onClose, locked = false, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const online = useOnline()
+  const waiting = useContext(NotificationWaiting)
   useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
     heading.current?.focus()
     // Closing before React removes the dialog returns focus to the control that opened it.
-    return () => element?.close()
+    return () => {
+      element?.close()
+      // The sheet told staff to close it for the notification. WebKit ignores this focus until the page is measured.
+      const notification = document.getElementById('open-notification')
+      notification?.getBoundingClientRect()
+      notification?.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog ref={dialog} aria-labelledby="sheet-title"

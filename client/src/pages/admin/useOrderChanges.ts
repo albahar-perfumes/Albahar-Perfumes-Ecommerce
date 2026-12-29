@@ -95,7 +95,9 @@ export function useOrderChanges() {
 
   return {
     busy, results, startRead, latest, refresh,
-    clear: (id?: number) => id === undefined ? setResults({}) : setResult(id),
+    /** Drops the results that staff have seen. A failure stays until the orders have been read after it. */
+    clear: (id?: number) => setResults(previous => Object.fromEntries(Object.entries(previous).filter(([key, result]) =>
+      (id !== undefined && Number(key) !== id) || (result?.failed && !result.read)))),
 
     book: (order: AdminOrder, branch: string, refused: () => void) => write(order, () => dispatchDelivery(order, branch), answer => {
       // This booking can fail, and a colleague can book another courier, before its answer arrives.

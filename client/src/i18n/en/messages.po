@@ -6844,7 +6844,7 @@ msgid "A notification is waiting. Close this to open it."
 msgstr "A notification is waiting. Close this to open it."
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/AdminNotice.tsx
 msgid "Open notification"
 msgstr "Open notification"
 

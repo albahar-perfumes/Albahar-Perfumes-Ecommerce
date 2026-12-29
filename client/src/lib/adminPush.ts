@@ -1,3 +1,4 @@
+import { createContext } from 'react'
 import { activeToken, fetchApi } from './api/core'
 import { isInstalledApp } from './adminApp'
 
@@ -91,6 +92,9 @@ export function onNotificationOpened(open: (path: string) => void) {
   navigator.serviceWorker?.addEventListener('message', listener)
   return () => navigator.serviceWorker?.removeEventListener('message', listener)
 }
+
+/** Whether a tapped notification waits for staff to open it. */
+export const NotificationWaiting = createContext(false)
 
 /** An order number from a notification address, or undefined when the text is not one. */
 export function linkedOrder(value: string | null) {

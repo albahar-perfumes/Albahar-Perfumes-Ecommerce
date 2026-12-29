@@ -4,8 +4,14 @@ import { useLingui } from '@lingui/react'
 import { useAuth } from '../../contexts/AuthContext'
 import { checkServer, refreshAdmin, serverAnswered, useOnline } from '../../lib/adminApp'
 
-/** Warns when the screen may be out of date. Staff choose when to refresh, so unsaved edits stay. */
-export function AdminNotice() {
+interface AdminNoticeProps {
+  /** Identifies the last notification that staff tapped but have not opened. */
+  waiting?: string
+  openNotification: () => void
+}
+
+/** Warns when the screen may be out of date and offers a tapped notification. Staff choose when to refresh or open it, so unsaved edits stay. */
+export function AdminNotice({ waiting, openNotification }: AdminNoticeProps) {
   const { i18n } = useLingui()
   const { pathname } = useLocation()
   const { user } = useAuth()
@@ -44,7 +50,7 @@ export function AdminNotice() {
       : offlineOn === screen && user ? i18n.t('Back online.') : ''
 
   const bar = useRef<HTMLDivElement>(null)
-  const shown = !!message
+  const shown = !!message || !!waiting
   useLayoutEffect(() => {
     const element = bar.current
     if (!shown || !element) return
@@ -79,12 +85,21 @@ export function AdminNotice() {
     }
   }, [shown])
 
+  const notification = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // Staff keep the field they are in. A sheet moves focus to this button when it closes.
+    if (waiting && document.activeElement === document.body && !document.querySelector('dialog[open], [role=dialog]')) notification.current?.focus({ preventScroll: true })
+  }, [waiting])
+
   return (
-    <div ref={bar} className={message ? 'sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>
+    <div ref={bar} className={shown ? 'sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>
       <p role="status" className={message ? 'py-2' : undefined}>{message}</p>
       {message && online && <button type="button" onClick={refreshAdmin} className="min-h-11 min-w-11 font-semibold text-primary-text underline cursor-pointer">
         {i18n.t('Refresh')}
       </button>}
+      <div role="status" className={waiting ? 'grow md:grow-0 py-1' : undefined}>
+        {waiting && <button ref={notification} id="open-notification" type="button" onClick={openNotification} className="admin-button admin-go w-full">{i18n.t('Open notification')}</button>}
+      </div>
     </div>
   )
 }

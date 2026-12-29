@@ -9,7 +9,7 @@ import type { User } from '../../lib/types'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { LoginPage } from '../LoginPage'
 import { isInstalledApp } from '../../lib/adminApp'
-import { linkedOrder, onNotificationOpened, updatePushLocale } from '../../lib/adminPush'
+import { linkedOrder, NotificationWaiting, onNotificationOpened, updatePushLocale } from '../../lib/adminPush'
 import { AdminNotice } from './AdminNotice'
 import { AdminSidebar, AdminTabs, AdminTools, OtherPages, type AdminNav } from './AdminNavigation'
 import { useLogout } from './useLogout'
@@ -27,14 +27,30 @@ function RefreshLegacyProfile() {
 
 export function AdminLayout() {
   const navigate = useNavigate()
-  // A tapped notification opens its screen in the admin that is already open.
-  useEffect(() => onNotificationOpened(path => {
-    // Orders cancels this event. It opens an order without starting again, and never over a sheet that staff have open.
-    if (!window.dispatchEvent(new CustomEvent('notification-opened', { detail: path, cancelable: true }))) return
-    const today = path.split('?')[0] === '/admin'
-    void navigate(path, { replace: today && location.pathname === '/admin' })
-  }), [navigate])
+  const { pathname, search, state } = useLocation()
   const { user } = useAuth()
+  // The last notification that staff tapped. A tap never leaves the open screen, because staff can lose what they entered there.
+  const [waiting, setWaiting] = useState<{ id: string; order: number }>()
+  useEffect(() => onNotificationOpened(path => {
+    const order = linkedOrder(new URL(path, location.origin).searchParams.get('order'))
+    if (order) setWaiting({ id: crypto.randomUUID(), order })
+  }), [])
+  // A screen with unsaved changes can keep staff there after they press the button, so the notification waits until its address opens.
+  if (waiting && state?.notification === waiting.id) setWaiting(undefined)
+  const [lastUser, setLastUser] = useState(user?.id)
+  if (user && user.id !== lastUser) {
+    setLastUser(user.id)
+    if (lastUser !== undefined) setWaiting(undefined)
+  }
+  const offered = can(user, 'view_orders') ? waiting : undefined
+  function openNotification() {
+    if (!offered) return
+    // Orders opens it without starting again, so the products of a manual order and a shown failure stay.
+    const here = pathname.toLowerCase().replace(/\/+$/, '') === '/admin/orders'
+    const params = new URLSearchParams(here ? search : '')
+    params.set('order', String(offered.order))
+    void navigate(`/admin/orders?${params}`, { replace: here, state: { notification: offered.id } })
+  }
   const { locale } = useLocale()
   const notified = can(user, 'view_orders') && user?.id
   useEffect(() => {
@@ -43,7 +59,10 @@ export function AdminLayout() {
     updatePushLocale(locale, ac.signal).catch(() => { /* The next visit tries again. */ })
     return () => ac.abort()
   }, [notified, locale])
-  return <><AdminNotice /><AdminContent /></>
+  return <NotificationWaiting value={!!offered}>
+    <AdminNotice waiting={offered?.id} openNotification={openNotification} />
+    <AdminContent />
+  </NotificationWaiting>
 }
 
 /** After login, staff return to the order or the wallet alert that a notification named. Other screens start at the beginning, as before. */
