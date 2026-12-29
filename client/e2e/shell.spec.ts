@@ -412,11 +412,11 @@ for (const late of [false, true]) test(`popular searches from ${late ? 'a late a
     localStorage.setItem('user', JSON.stringify({ id: 7, role: 'staff', permissions: ['edit_store_settings'] }))
   })
   type Terms = { ar: string; en: string }[]
-  const settings = { deliveryEstimate: { ar: 'اليوم', en: 'Today' }, deliveryFee: 2, popularSearches: [{ ar: 'عود', en: 'Oud' }] as Terms }
-  let saving: Promise<void> | undefined, refresh: Promise<void> | undefined
+  const settings = { deliveryEstimate: { ar: 'اليوم', en: 'Today' }, deliveryFee: 2, popularSearches: Array.from({ length: 10 }, (_, i) => ({ ar: `عود ${i}`, en: `Oud ${i}` })) as Terms }
+  let saving: Promise<void> | undefined, refresh: Promise<void> | undefined, down = false
   await context.route('**/api/settings', async route => {
     await refresh
-    await route.fulfill({ json: { ok: true, data: settings } })
+    await route.fulfill(down ? { status: 503, json: { ok: false } } : { json: { ok: true, data: settings } })
   })
   await context.route('**/api/admin/settings', async route => {
     const { from, to } = (route.request().postDataJSON() as { popularSearches: { from: Terms; to: Terms } }).popularSearches
@@ -430,21 +430,19 @@ for (const late of [false, true]) test(`popular searches from ${late ? 'a late a
     const page = await context.newPage()
     await page.goto('/admin/settings')
     await page.getByRole('button', { name: 'Popular searches' }).click()
-    return { page, english: page.getByLabel('English 1'), second: page.getByLabel('English 2'), save: page.getByRole('button', { name: 'Save section' }), saved: page.getByText('Settings saved') }
+    return { page, first: page.getByLabel('English 1', { exact: true }), last: page.getByLabel('English 10'), save: page.getByRole('button', { name: 'Save section' }), saved: page.getByText('Settings saved') }
   }
   const mine = await open(), answer = Promise.withResolvers<void>(), read = Promise.withResolvers<void>()
   const refreshed = () => mine.page.waitForResponse('**/api/settings')
   if (late) {
     saving = answer.promise
-    await mine.english.fill('Rose')
+    await mine.last.fill('Rose')
     await mine.save.click()
-    await expect.poll(() => settings.popularSearches[0].en).toBe('Rose')
+    await expect.poll(() => settings.popularSearches[9].en).toBe('Rose')
     saving = undefined
   }
   const colleague = await open()
-  await colleague.page.getByRole('button', { name: 'Add term' }).click()
-  await colleague.page.getByLabel('Arabic 2').fill('مسك')
-  await colleague.second.fill('Musk')
+  await colleague.first.fill('Musk')
   await colleague.save.click()
   await expect(colleague.saved).toBeVisible()
   const newer = settings.popularSearches
@@ -457,25 +455,46 @@ for (const late of [false, true]) test(`popular searches from ${late ? 'a late a
     answer.resolve()
     await expect(mine.saved).toBeVisible()
   }
-  await mine.english.fill('Amber')
+  await mine.last.fill('Amber')
   if (late) {
     const latest = refreshed()
     read.resolve()
     await latest
-    await expect(mine.english).toBeFocused()
+    await expect(mine.last).toBeFocused()
   }
-  await mine.save.click()
-  await expect(mine.page.getByRole('alert')).toContainText('Another editor saved changes.')
-  await expect(mine.english).toHaveValue('Amber')
-  await expect(mine.save).toBeDisabled()
+  const alert = mine.page.getByRole('alert'), reload = mine.page.getByRole('button', { name: 'Reload' })
+  const kept = async () => {
+    await expect(alert).toContainText('Another editor saved changes.')
+    await expect(mine.last).toHaveValue('Amber')
+    await expect(mine.save).toBeDisabled()
+  }
+  down = true
+  let failed = refreshed()
+  await mine.last.press('Enter')
+  await failed
+  await kept()
+  // The list is longer than the screen, and staff saved from its last field.
+  await expect(alert).toBeFocused()
+  await expect(alert).toBeInViewport({ ratio: 1 })
   expect(settings.popularSearches).toEqual(newer)
 
-  await mine.page.getByRole('button', { name: 'Reload' }).click()
-  await expect(mine.second).toHaveValue('Musk')
-  await mine.english.fill('Amber')
+  // The warning and the typed text stay until the latest list arrives.
+  failed = refreshed()
+  await reload.click()
+  await failed
+  await kept()
+  down = false
+  const latest = Promise.withResolvers<void>()
+  refresh = latest.promise
+  await reload.click()
+  await kept()
+  latest.resolve()
+  await expect(mine.first).toHaveValue('Musk')
+  await expect(alert).toHaveCount(0)
+  await mine.last.fill('Amber')
   await mine.save.click()
   await expect(mine.saved).toBeVisible()
-  expect(settings.popularSearches).toEqual([{ ...newer[0], en: 'Amber' }, newer[1]])
+  expect(settings.popularSearches).toEqual(newer.with(9, { ...newer[9], en: 'Amber' }))
 })
 
 test('staff can move a bilingual link and correct its destination before saving the menu', async ({ page }) => {

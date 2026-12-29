@@ -4,9 +4,10 @@ import { useLingui } from '@lingui/react'
 import { visibleCharacter } from '../../../../server/lib/settingTexts'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
-import { useSettings, type SettingsPatch } from '../../contexts/SettingsContext'
+import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
 import { HttpError } from '../../lib/api/core'
 import { ShopIcon } from '../../components/shop/ShopIcon'
+import { focusOnMount } from './focusOnMount'
 
 /** Pasted text can contain line separators, which a dot does not match but the server accepts. */
 const visibleText = `[\\s\\S]*${visibleCharacter}[\\s\\S]*`
@@ -32,8 +33,8 @@ export default function AdminSettings() {
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
-  // `stale` means that a colleague changed the list after staff started from it.
-  const [searches, setSearches] = useState<NonNullable<SettingsPatch['popularSearches']> & { stale?: boolean }>()
+  // `stale` means that a colleague changed the list after staff started from it. `reloading` holds the settings that staff chose to replace.
+  const [searches, setSearches] = useState<NonNullable<SettingsPatch['popularSearches']> & { stale?: boolean; reloading?: StoreSettings }>()
   const addTerm = useRef<HTMLButtonElement>(null)
   const focusAddTerm = useRef(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
@@ -61,6 +62,9 @@ export default function AdminSettings() {
       <div className="h-48 rounded-sm bg-surface" />
     </div>
   )
+
+  // Keep the warning and the typed text until the latest settings arrive.
+  if (searches?.reloading && searches.reloading !== settings) setSearches(undefined)
 
   const sections = {
     delivery: i18n.t('Delivery and returns'), contact: i18n.t('Contact details'),
@@ -136,9 +140,9 @@ export default function AdminSettings() {
           {section === 'searches' && <div className="sm:col-span-2 space-y-4">
             <h2 className="text-xl font-display">{sections.searches}</h2>
             <p>{i18n.t('Shoppers see these terms in order when they open search. Add up to 12 terms in both languages.')}</p>
-            {searches?.stale && <div role="alert" className="flex flex-wrap items-center gap-x-3 text-destructive">
+            {searches?.stale && <div role="alert" tabIndex={-1} ref={focusOnMount} className="flex flex-wrap items-center gap-x-3 text-destructive outline-none">
               <p>{i18n.t('Another editor saved changes. Reload to open the latest version.')} {i18n.t('Unsaved changes will be lost.')}</p>
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => { setSearches(undefined); reload() }}>{i18n.t('Reload')}</Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => { setSearches({ ...searches, reloading: settings }); reload() }}>{i18n.t('Reload')}</Button>
             </div>}
             {terms.map((term, i) => <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
               {(['ar', 'en'] as const).map(lang => <label key={lang} className="min-w-0 col-start-1 sm:col-auto">
