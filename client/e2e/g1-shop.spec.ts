@@ -112,6 +112,97 @@ test('a review that fails after Cart and Back can be retried with the original d
   await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
 })
 
+async function openCartAndGoBack(page: Page) {
+  await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
+  await page.goBack()
+}
+
+test('a review that was never sent is still there after Cart and Back, and is gone once sent', async ({ page }) => {
+  await signInShopper(page)
+  let mine: 'approved' | null = null
+  await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: mine } }))
+  const sent: unknown[] = []
+  await page.route('**/api/reviews', route => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: { ok: true, data: {} } })
+  })
+  await page.goto('/products/rosewood')
+  const comment = page.getByRole('textbox', { name: 'Your Review (optional)' })
+  await page.getByRole('button', { name: '4 out of 5 stars' }).click()
+  await comment.fill('fresh roses')
+  await openCartAndGoBack(page)
+  await expect(comment).toHaveValue('fresh roses')
+  await expect(page.getByRole('button', { name: '4 out of 5 stars', pressed: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
+  expect(sent).toEqual([{ product_id: 1, rating: 4, comment: 'fresh roses' }])
+  mine = 'approved'
+  await openCartAndGoBack(page)
+  await expect(page.getByText('You already reviewed this product')).toBeVisible()
+  // The shop can remove a review later. The form then starts empty.
+  mine = null
+  await openCartAndGoBack(page)
+  await expect(comment).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Submit Review' })).toBeDisabled()
+})
+
+test('changes to a review that failed to send are still there after Cart and Back', async ({ page }) => {
+  const { requests, comment, submit } = await submitReview(page)
+  await requests[0].fulfill({ status: 503, json: { ok: false } })
+  await expect(page.getByRole('alert')).toHaveText('Failed to submit review')
+  await page.getByRole('button', { name: '2 out of 5 stars' }).click()
+  await comment.fill('Too sharp')
+  await openCartAndGoBack(page)
+  await expect(comment).toHaveValue('Too sharp')
+  await expect(page.getByRole('button', { name: '2 out of 5 stars', pressed: true })).toBeVisible()
+  await submit.click()
+  await expect.poll(() => requests.length).toBe(2)
+  expect(requests[1].request().postDataJSON()).toEqual({ product_id: 1, rating: 2, comment: 'Too sharp' })
+})
+
+test('a review draft stays with its product and its shopper', async ({ page, context }) => {
+  await serveAccounts(context)
+  await page.route('**/api/auth/logout', route => route.fulfill({ json: { ok: true, data: null } }))
+  await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
+  await page.route('**/api/products/musk?full=1', route => route.fulfill({ json: { ok: true, data: { ...musk, related: [], reviews: [] } } }))
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  await page.goto('/products/rosewood')
+  const comment = page.getByRole('textbox', { name: 'Your Review (optional)' }), main = page.getByRole('main')
+  const submit = page.getByRole('button', { name: 'Submit Review' }), title = page.getByRole('heading', { level: 1 })
+  await page.getByRole('button', { name: '4 out of 5 stars' }).click()
+  await comment.fill('Noura on Rosewood')
+  await main.getByRole('article').getByRole('link', { name: /Musk/ }).click()
+  await expect(title).toHaveText('Musk')
+  await expect(comment).toHaveValue('')
+  await expect(submit).toBeDisabled()
+  await page.goBack()
+  await expect(title).toHaveText('Rosewood')
+  await expect(comment).toHaveValue('Noura on Rosewood')
+  // Every step from here stays in the same document, so the draft is still in memory.
+  await page.evaluate(() => { document.documentElement.dataset.same = 'yes' })
+  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Log Out' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(page).toHaveURL(url => url.pathname === '/')
+  await page.goBack()
+  await expect(main.getByText('Please log in to leave a review')).toBeVisible()
+  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('link', { name: 'Log In' }).click()
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Log In', exact: true }).click()
+  await expect(page).toHaveURL(url => url.pathname === '/')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/login/)
+  await page.goBack()
+  await expect(title).toHaveText('Rosewood')
+  await expect(comment).toHaveValue('')
+  await expect(submit).toBeDisabled()
+  expect(await page.evaluate(() => document.documentElement.dataset.same)).toBe('yes')
+})
+
 test('a review written for one product is not sent for another that takes over its address', async ({ page }) => {
   await signInShopper(page)
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
