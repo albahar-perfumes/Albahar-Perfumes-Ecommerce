@@ -213,6 +213,8 @@ test('Buy Now leaves a matching cart alone through Back and a pending cash order
   const cart = await buyNowProduct(page)
   await page.addStyleTag({ content: 'html { font-size: 150% !important }' })
   const buy = page.getByRole('link', { name: /Buy Now/ })
+  await buy.focus()
+  await expect(buy).toBeInViewport({ ratio: 1 })
   await buy.press('Enter')
   await expect(page.getByRole('link', { name: 'Edit selection' })).toBeVisible()
   await page.goBack()
