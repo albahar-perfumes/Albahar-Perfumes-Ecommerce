@@ -588,6 +588,56 @@ msgstr "The newest products appear first."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "Library highlights"
+msgstr "Library highlights"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Books to show"
+msgstr "Books to show"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "No books are published. This section stays hidden until it includes a published book."
+msgstr "No books are published. This section stays hidden until it includes a published book."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "None of the chosen books is published. Add a published book to show this section."
+msgstr "None of the chosen books is published. Add a published book to show this section."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove from section: {name}"
+msgstr "Remove from section: {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove a book to add another"
+msgstr "Remove a book to add another"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a book"
+msgstr "Choose a book"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Unpublished or deleted book at position {position}"
+msgstr "Unpublished or deleted book at position {position}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Book at position {position}"
+msgstr "Book at position {position}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The books most recently added to the library appear first."
+msgstr "The books most recently added to the library appear first."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Page sections"
 msgstr "Page sections"
 

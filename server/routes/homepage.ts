@@ -5,7 +5,8 @@ import {
   fillSections, houseHero, originalSections, pageImage, pageTooLarge, questionLimit, rowLimit, sectionLimit,
   type HeroDestination, type HeroTarget, type HomeHero, type HomeSection, type PageEditor, type PageSearch, type PageSummary,
 } from '../lib/homepage.js'
-import { reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
+import { bookItems, reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
+import { bookPath, inLanguage } from '../lib/library.js'
 import { catalog } from '../lib/pricing.js'
 import { getSettings } from '../lib/settings.js'
 import { copy, departments, fillShell, link, notFound, paragraphs, productList, productPath, scriptJson, text, translate, type Lang } from '../lib/shopHtml.js'
@@ -41,10 +42,12 @@ const faq = z.object({
     question: translated(240), answer: z.union([translated(1000), z.literal('returns')]),
   }).strict()).min(1).max(questionLimit),
 }).strict()
-const rowSource = z.object({
-  source: z.enum(['chosen', 'category', 'sale']), category: z.number().int().positive().nullable(),
+const chosen = {
   ids: z.array(z.number().int().positive()).max(rowLimit).refine(ids => new Set(ids).size === ids.length),
   count: z.union([z.literal(4), z.literal(8)]),
+}
+const rowSource = z.object({
+  ...chosen, source: z.enum(['chosen', 'category', 'sale']), category: z.number().int().positive().nullable(),
 }).strict()
 const hidden = z.boolean()
 const sections = z.array(z.discriminatedUnion('type', [
@@ -55,6 +58,9 @@ const sections = z.array(z.discriminatedUnion('type', [
   z.object({ type: z.literal('product-row'), hidden, content: rowSource.extend({ title: translated(100) }) }).strict(),
   z.object({ type: z.literal('reviews'), hidden, content: z.object({
     title: translated(100), count: z.union([z.literal(3), z.literal(6)]),
+  }).strict() }).strict(),
+  z.object({ type: z.literal('library'), hidden, content: z.object({
+    ...chosen, title: translated(100), source: z.enum(['chosen', 'latest']),
   }).strict() }).strict(),
 ])).min(1).max(sectionLimit)
 const revision = z.number().int().nonnegative()
@@ -110,6 +116,7 @@ function complete(section: HomeSection) {
     const { source, ids, category } = section.content
     return source === 'chosen' ? ids.length > 0 : source === 'sale' || category !== null
   }
+  if (section.type === 'library') return section.content.source === 'latest' || section.content.ids.length > 0
   if (section.type !== 'hero') return true
   const h = section.content
   if (h.mobile?.poster && !h.mobile.alt) return false
@@ -131,10 +138,11 @@ function liveSections(page: Page) {
   const list = publishedSections(page) ?? (page.kind === 'home' ? originalSections() : null)
   return list && visible(list)
 }
-// Read products, prices and reviews on every request. A sale can end, and a
-// review can lose its approval, long after the page was published.
+// Read products, prices, reviews and books on every request. A sale can end, a review can
+// lose its approval, and staff can unpublish a book, long after the page was published.
 function filled(list: HomeSection[]) {
-  return fillSections(list, rowItems, list.some(s => s.type === 'reviews' && !s.hidden) ? reviewItems() : [])
+  const shows = (type: HomeSection['type']) => list.some(s => s.type === type && !s.hidden)
+  return fillSections(list, rowItems, shows('reviews') ? reviewItems() : [], shows('library') ? bookItems() : [])
 }
 function storefront(page: Page) {
   const list = liveSections(page)
@@ -188,6 +196,8 @@ function sectionCopy({ type, content }: ReturnType<typeof filled>[number], lang:
     : answer[lang])}`).join('')
   if (type === 'reviews') return `${heading}<ul>${content.reviews.map(({ comment, name, product }) => `<li><blockquote dir="auto">${text(comment)}</blockquote>
     <p>${text(name[lang] ?? translate(lang, 'Customer'))}, ${link(productPath(product.slug), product[`name_${lang}`])}</p></li>`).join('')}</ul>`
+  if (type === 'library') return `${heading}<ul>${content.books.map(book => `<li><h3>${link(inLanguage(bookPath(book.slug), lang), book[`title_${lang}`])}</h3>
+    <p>${translate(lang, book.language === 'ar' ? 'In Arabic' : 'In English')}</p></li>`).join('')}</ul><p>${link(inLanguage('/library', lang), translate(lang, 'All books'))}</p>`
   return `<h2>${content.path ? link(content.path, content.title[lang]) : title}</h2>${productList(content.products, lang, 'h3')}`
 }
 
@@ -324,18 +334,23 @@ function audit(staff: number, action: string, slug: string, revision: number) {
 }
 
 const missing = { ok: false, error: 'Page not found' }
+/** A tab that was opened before library sections existed does not send this, and crashes on one. */
+const showsLibrary = (req: Request) => req.get('X-Page-Sections') === 'library'
+function supported<T extends { type: string }>(req: Request, sections: T[] | null) {
+  return showsLibrary(req) ? sections : sections && sections.filter(({ type }) => type !== 'library')
+}
 export const homepage = Router()
 homepage.get('/homepage/media/:filename', serveMedia(() => readPages().flatMap(page => liveSections(page) ?? [])))
-homepage.get('/homepage', (_req, res) => {
+homepage.get('/homepage', (req, res) => {
   const page = readHome()
   // The search text sits beside the sections, because a tab opened before this change expects only sections in data.
-  res.set('Cache-Control', 'no-store').json({ ok: true, data: storefront(page), search: readSearch(page) ?? homeSearch })
+  res.set('Cache-Control', 'no-store').json({ ok: true, data: supported(req, storefront(page)), search: readSearch(page) ?? homeSearch })
 })
 homepage.get('/pages/:slug', (req, res) => {
   const data = campaign(req.params.slug.toLowerCase())
   res.set('Cache-Control', 'no-store')
   if (!data) return void res.status(404).json(missing)
-  res.json({ ok: true, data })
+  res.json({ ok: true, data: { ...data, sections: supported(req, data.sections) } })
 })
 
 export const adminHomepage = Router()
@@ -374,7 +389,13 @@ function requested({ params }: Request) { return readPage(typeof params.slug ===
 adminHomepage.get(at(), manage, (req, res) => {
   const page = requested(req)
   if (!page) return void res.status(404).json(missing)
-  res.set('Cache-Control', 'private, no-store').json({ ok: true, data: editor(page) })
+  res.set('Cache-Control', 'private, no-store')
+  // Check every version, because an older editor could open the draft and then lose unsaved edits when it shows another one.
+  // Changes from an open editor need no check. They fail once anyone else has changed the page.
+  if (!showsLibrary(req) && [page.draft, page.published, page.previous].some(json => readSections(json)?.some(s => s.type === 'library'))) {
+    return void res.status(409).json({ ok: false, error: 'Refresh this tab to edit the page' })
+  }
+  res.json({ ok: true, data: editor(page) })
 })
 adminHomepage.post(at('/preview'), manage, (req, res) => {
   const parsed = command.safeParse(req.body)
@@ -400,7 +421,7 @@ adminHomepage.post('/homepage/items', manage, (req, res) => {
   const parsed = z.object({ rows: z.array(rowSource).max(sectionLimit) }).strict().safeParse(req.body)
   if (!parsed.success) return void res.status(422).json({ ok: false, error: 'Invalid section' })
   res.set('Cache-Control', 'private, no-store').json({ ok: true, data: {
-    rows: parsed.data.rows.map(rowItems), reviews: reviewItems(), reviewCount: reviewCount(),
+    rows: parsed.data.rows.map(rowItems), reviews: reviewItems(), reviewCount: reviewCount(), books: bookItems(),
   } })
 })
 

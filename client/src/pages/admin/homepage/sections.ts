@@ -17,6 +17,11 @@ export function keepFocus(button: HTMLButtonElement) {
   return () => { if (document.activeElement === button) group.focus({ preventScroll: true }) }
 }
 
+/** Focuses a field that staff must complete. A list that has not loaded is disabled, so its group takes the focus. */
+export function focusField(field?: HTMLElement | null) {
+  (field?.matches(':disabled') ? field.closest('.he-group')?.querySelector<HTMLElement>('[role=group]') : field)?.focus()
+}
+
 /** A ref for the publish bar. Large text can make it too tall to stay fixed over the fields, so it joins the page. */
 export function measurePublishBar(bar: HTMLDivElement) {
   const style = document.documentElement.style
@@ -61,6 +66,7 @@ export function newSection(type: HomeSection['type']): HomeSection {
     case 'text-image': return { type, hidden: false, content: { ...base, text: title } }
     case 'product-row': return { type, hidden: false, content: { title, source: 'chosen', ids: [], category: null, count: 4 } }
     case 'reviews': return { type, hidden: false, content: { title, count: 3 } }
+    case 'library': return { type, hidden: false, content: { title, source: 'chosen', ids: [], count: 4 } }
   }
 }
 
@@ -80,6 +86,7 @@ export function missingField(section: HomeSection): { name: string; slot?: Slot 
   const title = missing('title', section.content.title)
   if (title) return title
   if (section.type === 'reviews') return
+  if (section.type === 'library') return section.content.source === 'chosen' && !section.content.ids.length ? { name: 'add-book' } : undefined
   if (section.type === 'product-row') {
     const { source, ids, category } = section.content
     if (source === 'chosen' && !ids.length) return { name: 'add-product' }

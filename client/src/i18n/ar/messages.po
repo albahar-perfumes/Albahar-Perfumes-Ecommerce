@@ -588,6 +588,56 @@ msgstr "تظهر أحدث المنتجات أولًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "Library highlights"
+msgstr "مختارات من المكتبة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Books to show"
+msgstr "الكتب المعروضة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "No books are published. This section stays hidden until it includes a published book."
+msgstr "لا توجد كتب منشورة. يبقى القسم مخفيًا حتى يضمّ كتابًا منشورًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "None of the chosen books is published. Add a published book to show this section."
+msgstr "لا يوجد كتاب منشور بين الكتب المختارة. أضف كتابًا منشورًا ليظهر القسم."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove from section: {name}"
+msgstr "إزالة من القسم: {name}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Remove a book to add another"
+msgstr "أزل كتابًا لتضيف آخر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Choose a book"
+msgstr "اختر كتابًا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Unpublished or deleted book at position {position}"
+msgstr "كتاب غير منشور أو محذوف في الموضع {position}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "Book at position {position}"
+msgstr "الكتاب في الموضع {position}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/homepage/ItemFields.tsx
+msgid "The books most recently added to the library appear first."
+msgstr "تظهر الكتب حسب تاريخ إضافتها إلى المكتبة، بدءًا بالأحدث."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Page sections"
 msgstr "أقسام الصفحة"
 

@@ -5,8 +5,10 @@
 .book-cover-plain { position: relative; background: var(--g1-wine); color: var(--g1-pale); }
 .book-cover-plain > span { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 9cqi 8cqi; }
 .book-cover-plain > span::after { content: ''; display: block; width: 22cqi; border-top: max(1px, .5cqi) solid var(--g1-gold); }
-.book-cover-plain > span > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; font: 600 13cqi/1.08 var(--g1-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
-.book-cover-plain > span:lang(ar) > span { font: 700 14cqi/1.35 var(--g1-naskh); letter-spacing: 0; }
+/* An English title can hold Arabic words too. Vowel marks reach far above Arabic letters. The first line has room for them in the padding, and the line height keeps those of a hidden sixth line out of sight. */
+.book-cover-plain > span > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; margin: -.16em -.1em 0; padding: .16em .1em 0; font: 600 13cqi/1.3 var(--g1-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.book-cover-plain > span[data-arabic] > span { font: 600 11cqi/2.05 var(--g1-display); letter-spacing: 0; }
+.book-cover-plain > span:lang(ar) > span { font: 700 11cqi/2.05 var(--g1-naskh); letter-spacing: 0; }
 
 .library-books { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(36px, 4vw, 60px) clamp(20px, 3.2vw, 48px); margin-top: clamp(26px, 3vw, 44px); }
 .library-books.library-more { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 22px; }

@@ -1,7 +1,7 @@
 import { getDb } from '../db/index.js'
 import { publicProducts, sanitizeProduct, type PublicProduct } from '../routes/products.js'
 import { reviewerName } from './reviewerName.js'
-import type { HomeReview, RowItems, RowSource } from './homepage.js'
+import type { HomeBook, HomeReview, RowItems, RowSource } from './homepage.js'
 
 // Show the size that is on sale, preferring one a shopper can buy. A sale may
 // cover only one size, which the usual catalogue price would not show.
@@ -34,6 +34,11 @@ export function rowItems({ source, ids, category, count }: RowSource): RowItems<
     products: read(`${publicProducts(onSale, 'products.matched_stock')} ORDER BY products.id DESC LIMIT ?`, count).map(sanitizeProduct),
     total: db.prepare('SELECT count(DISTINCT product_id) FROM prices WHERE list_price>price').pluck().get() as number,
   }
+}
+
+/** Every published Library book, newest first. Unpublished books stay on the server, because page editors may not have access to the library. */
+export function bookItems() {
+  return getDb().prepare('SELECT id, slug, title_ar, title_en, language, cover FROM library_books WHERE published = 1 ORDER BY id DESC').all() as HomeBook[]
 }
 
 // A rating without words has nothing to quote. Fillers such as U+3164 count as letters, so drop them first.

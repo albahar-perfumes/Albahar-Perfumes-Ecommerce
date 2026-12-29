@@ -46,6 +46,8 @@
 .home-shelf > :is(:nth-child(2), :nth-child(3)) { translate: 0 1.25vw; }
 .home-row .home-heading { margin-bottom: clamp(20px, 2.4vw, 44px); align-items: end; }
 .home-row .home-line { flex: none; }
+.home-row .library-books.home-books { margin-top: 0; }
+.home-books h3 { margin-top: 14px; font: 600 clamp(18px, 1.4vw, 24px)/1.35 var(--home-type); text-wrap: pretty; }
 .home-reviews { padding: clamp(40px, 5vw, 96px) var(--home-pad) clamp(8px, 1.7vw, 32px); }
 .home-reviews .home-heading { margin-bottom: clamp(18px, 2.2vw, 40px); }
 .home-reviews ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 44px; border-top: 1px solid var(--home-rule); padding-top: 32px; }
@@ -74,6 +76,9 @@
   .home-row[data-few] .g1-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-row[data-few="1"] { grid-template-columns: minmax(0, 1fr) minmax(0, 40%); }
   .home-row[data-few="1"] .g1-product-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-row .library-books.home-books:not(:has(> :nth-child(4))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-row[data-few] .library-books.home-books { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-row[data-few="1"] .library-books.home-books { grid-template-columns: minmax(0, 400px); justify-content: end; }
   .home-reviews ul[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-reviews ul[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
   .home-reviews ul[data-count="1"] blockquote { max-width: 40ch; font-size: clamp(26px, 2.3vw, 40px); }
@@ -133,6 +138,7 @@
   .home-gift { grid-template-columns: minmax(0, 1fr); }
   .home-row .home-heading { flex-flow: row wrap; align-items: end; margin-bottom: 18px; }
   .home-row[data-few="1"] .g1-product-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-row[data-few="1"] .library-books.home-books { grid-template-columns: minmax(0, 265px); }
   .home-reviews ul { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding-top: 0; }
   .home-page .home-reviews li { padding: 24px 0; border: 0; border-bottom: 1px solid var(--home-rule); }
   .home-page .home-reviews li:last-child { border: 0; }

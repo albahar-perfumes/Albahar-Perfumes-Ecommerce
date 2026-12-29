@@ -1,3 +1,5 @@
+import type { LibraryBook } from './library.js'
+
 export type HeroPhoto = { url: string; width: number; height: number }
 export type Bilingual = { ar: string; en: string }
 export type HeroCrop = { poster: HeroPhoto | null; video: string | null; x: number; y: number; alt?: Bilingual }
@@ -40,13 +42,15 @@ export type HomeSection = { hidden: boolean } & (
   | { type: 'faq'; content: HomeFAQ }
   | { type: 'product-row'; content: HomeRow }
   | { type: 'reviews'; content: HomeReviews }
+  | { type: 'library'; content: HomeLibrary }
 )
 /** Sections whose whole content staff write in the editor. */
-export type WrittenSection = Exclude<HomeSection, { type: 'product-row' | 'reviews' }>
+export type WrittenSection = Exclude<HomeSection, { type: 'product-row' | 'reviews' | 'library' }>
 
 // The row keeps every choice, so switching the source and back loses nothing.
 export type HomeRow = { title: Bilingual; source: 'chosen' | 'category' | 'sale'; ids: number[]; category: number | null; count: 4 | 8 }
 export type HomeReviews = { title: Bilingual; count: 3 | 6 }
+export type HomeLibrary = { title: Bilingual; source: 'chosen' | 'latest'; ids: number[]; count: 4 | 8 }
 export type RowSource = Omit<HomeRow, 'title'>
 /** Products use the public catalogue shape. `path` opens the full category. */
 export type RowItems<P> = { products: P[]; total: number; path?: string }
@@ -56,13 +60,16 @@ export type HomeReview = {
   name: { ar: string | null; en: string | null }
   product: { name_ar: string; name_en: string; slug: string; images: string | null }
 }
-export type HomeItems<P> = { rows: RowItems<P>[]; reviews: HomeReview[]; reviewCount: number }
+export type HomeBook = Pick<LibraryBook, 'slug' | 'title_ar' | 'title_en' | 'language' | 'cover'> & { id: number }
+/** `books` holds every published Library book, newest first. */
+export type HomeItems<P> = { rows: RowItems<P>[]; reviews: HomeReview[]; reviewCount: number; books: HomeBook[] }
 
-/** What shoppers and staff previews receive: sections with their current products and reviews.
+/** What shoppers and staff previews receive: sections with their current products, reviews and books.
  * `place` is the position before empty sections are left out, so it stays the same when an earlier one empties. */
 export type HomeView<P> = WrittenSection | ({ hidden: boolean } & (
   | { type: 'product-row'; content: { title: Bilingual; place: number; products: P[]; path?: string } }
   | { type: 'reviews'; content: { title: Bilingual; place: number; reviews: HomeReview[] } }
+  | { type: 'library'; content: { title: Bilingual; place: number; books: HomeBook[] } }
 ))
 export type HomeOpening<P> = { sections: HomeView<P>[]; target?: HeroTarget | null; search?: PageSearch }
 
@@ -81,8 +88,13 @@ export function pageImage<P>(sections: (HomeSection | HomeView<P>)[]) {
   return '/g1/horizon.webp'
 }
 
-/** Leaves out hidden sections, and rows and reviews with nothing to show. */
-export function fillSections<P>(sections: HomeSection[], row: (source: HomeRow) => RowItems<P> | undefined, reviews: HomeReview[]): HomeView<P>[] {
+/** The books that a library section shows, from every published book, newest first. */
+export function sectionBooks({ source, ids, count }: HomeLibrary, books: HomeBook[]) {
+  return source === 'latest' ? books.slice(0, count) : ids.flatMap(id => books.filter(book => book.id === id))
+}
+
+/** Leaves out hidden sections, and sections whose products, reviews or books are gone. */
+export function fillSections<P>(sections: HomeSection[], row: (source: HomeRow) => RowItems<P> | undefined, reviews: HomeReview[], books: HomeBook[]): HomeView<P>[] {
   return sections.flatMap((section, place): HomeView<P>[] => {
     if (section.hidden) return []
     if (section.type === 'product-row') {
@@ -92,6 +104,10 @@ export function fillSections<P>(sections: HomeSection[], row: (source: HomeRow) 
     if (section.type === 'reviews') {
       const shown = reviews.slice(0, section.content.count)
       return shown.length ? [{ ...section, content: { title: section.content.title, place, reviews: shown } }] : []
+    }
+    if (section.type === 'library') {
+      const shown = sectionBooks(section.content, books)
+      return shown.length ? [{ ...section, content: { title: section.content.title, place, books: shown } }] : []
     }
     return [section]
   })

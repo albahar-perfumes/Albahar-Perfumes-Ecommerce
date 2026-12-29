@@ -3,21 +3,25 @@ import { originalSections } from '../../../../server/lib/homepage'
 import { fetchApi, request } from './core'
 import type { ApiResponse, Product } from '../types'
 
-export type { HeroCrop, HomeHero, HomepageEditor, PageEditor, PageSearch, PageSummary, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
-export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, pageImage } from '../../../../server/lib/homepage'
+export type { HeroCrop, HomeHero, HomepageEditor, PageEditor, PageSearch, PageSummary, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, HomeLibrary, HomeBook, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
+export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, sectionBooks, pageImage } from '../../../../server/lib/homepage'
 
 // A Sale row names the size its price belongs to.
 export type HomeProduct = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
 export type HomeViewSection = HomeView<HomeProduct>
 export type HomepageItems = HomeItems<HomeProduct>
 
+// A tab opened before library sections existed cannot show them, so the server sends them only when asked.
+// It refuses to open a page that has one in an editor that does not ask.
+const shows = { headers: { 'X-Page-Sections': 'library' } }
+
 export async function getHome(signal?: AbortSignal) {
-  const { data, search }: ApiResponse<HomeViewSection[]> & { search?: PageSearch } = await request<HomeViewSection[]>('/homepage', undefined, signal)
+  const { data, search }: ApiResponse<HomeViewSection[]> & { search?: PageSearch } = await request<HomeViewSection[]>('/homepage', shows, signal)
   return { sections: data ?? originalSections(), search }
 }
 
 export function getCampaignPage(slug: string, signal: AbortSignal) {
-  return fetchApi<CampaignPage<HomeProduct>>(`/pages/${encodeURIComponent(slug)}`, undefined, signal)
+  return fetchApi<CampaignPage<HomeProduct>>(`/pages/${encodeURIComponent(slug)}`, shows, signal)
 }
 
 // Without a slug, these calls are for the homepage.
@@ -41,7 +45,7 @@ export function unpublishPage({ slug, revision }: PageSummary) {
 }
 
 export function getPageEditor(slug?: string, signal?: AbortSignal) {
-  return fetchApi<PageEditor>(address(slug), undefined, signal)
+  return fetchApi<PageEditor>(address(slug), shows, signal)
 }
 
 export function updatePage(action: 'draft' | 'publish' | 'restore' | 'discard', revision: number, sections?: HomeSection[], slug?: string) {
