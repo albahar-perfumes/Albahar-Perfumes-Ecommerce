@@ -29,7 +29,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 | Error Tracking   | Sentry (client + server)                                       |
 | Containerisation | Docker + Docker Compose                                        |
 | Hosting          | Contabo VPS, Ubuntu 24.04, Nginx reverse proxy                 |
-| Backups          | SQLite snapshots and product PDFs to Backblaze B2 via rclone in `scripts/backup-db.sh` |
+| Backups          | SQLite snapshots, PDFs and uploaded images to Backblaze B2 via rclone in `scripts/backup-db.sh` |
 
 ---
 
@@ -75,7 +75,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Pe
 │   ├── src/                 # Entry point (instrument.ts, index.ts) + tests/
 │   └── public/              # Served images
 ├── data/                    # SQLite database, uploaded images and product PDFs. Git ignores this Docker bind mount.
-├── scripts/                 # Ops scripts (backup-db.sh: SQLite and product PDFs → Backblaze B2)
+├── scripts/                 # Ops scripts (backup-db.sh: SQLite, PDFs and uploaded images → Backblaze B2)
 ├── .github/workflows/       # CI (typecheck, tests, client build)
 ├── docker-compose.yml
 ├── Dockerfile
@@ -247,10 +247,18 @@ Cron runs `scripts/backup-db.sh` on the VPS every 6 hours. The script also runs 
 3. It copies snapshots to B2 even if a PDF upload failed.
 4. It checks B2 for each PDF the snapshot lists. It logs the name of each missing or wrong-sized PDF.
 5. It deletes snapshots older than 7 days on the server and older than 30 days in B2. If the snapshot upload fails, it deletes nothing.
+6. It copies uploaded images to B2. A failed image upload does not affect the database backup.
+
+| Images | Folder on the server | Folder in B2 |
+| --- | --- | --- |
+| Product images and book covers | `data/imgs` | `imgs/` |
+| Instagram images | `data/instagram` | `instagram/<time saved, in UTC>/` |
+
+The app reuses the filename when staff replace an Instagram image, so B2 keeps each version in its own folder. The script skips catalogue photos that are in Git. It also skips images saved in the last two minutes, because the app may still be writing them. The next run copies those.
 
 Check `/home/deploy/backups/backup.log` for `WARNING` lines. The next run retries failed uploads. Reserve `store-*.db` for snapshots. The script manages every matching file at the top level of the backup folder and bucket.
 
-The script never deletes PDFs. B2 keeps PDFs that staff replace or delete. A snapshot may list a PDF that staff replaced before it reached B2. Backups exclude uploaded images in `data/imgs`, including book covers. Keep the original cover images so staff can upload them again after a restore.
+The script never deletes or overwrites PDFs or images in B2. B2 keeps PDFs and images that staff replace or delete. A snapshot may list a PDF or image that staff replaced before it reached B2.
 
 Before uploading any production PDFs, run the backup script on the VPS and confirm that the test PDF appears in the B2 bucket.
 
@@ -258,7 +266,7 @@ Before uploading any production PDFs, run the backup script on the VPS and confi
 
 On a new server, **restore before adding the backup cron entry**. Restore within 30 days, before the script deletes the old server's snapshots from B2.
 
-If the server still has its files, **copy `data/documents` somewhere safe first**. The restored database omits later PDF uploads. On the next PDF upload, the app deletes PDFs in that folder if they're over a day old and missing from the database.
+If the server still has its files, **copy `data/documents`, `data/imgs` and `data/instagram` somewhere safe first**. The restored database omits later uploads. On the next PDF upload, the app deletes PDFs in `data/documents` if they're over a day old and missing from the database. On the next book cover upload, it does the same with book covers in `data/imgs`.
 
 1. Run `rclone lsf b2:albahar-perfumes-backups --files-only` to list snapshots. Set `SNAPSHOT` to the filename you choose, then run:
 
@@ -295,7 +303,18 @@ If the server still has its files, **copy `data/documents` somewhere safe first*
 
    - `no such table: library_books`: The snapshot predates the Perfume library. In the SQL query, keep only the first `SELECT`, ending at `FROM product_documents`. Run step 3 again.
    - `no such table: product_documents`: The snapshot predates Product documents. Go to step 4.
-4. Start the app. Check for `{"ok":true}`, then open an order in the admin and a PDF on a product page.
+4. Copy the uploaded images from B2. The Git checkout already has the catalogue photos. The loop copies Instagram images from oldest to newest, so the newest version of each image stays.
+
+   ```bash
+   mkdir -p data/imgs data/instagram && IMAGES=$(mktemp -d) &&
+     rclone copy b2:albahar-perfumes-backups/imgs data/imgs --checksum --immutable &&
+     rclone copy b2:albahar-perfumes-backups/instagram "$IMAGES" &&
+     find "$IMAGES" -type f | sort | while read -r image; do cp -p "$image" data/instagram/ || exit 1; done &&
+     echo "Images restored"
+   ```
+
+   Continue when you see `Images restored`. If rclone reports `directory not found`, B2 has no images of that kind. For `imgs`, delete that line and run step 4 again. For `instagram`, go to step 5.
+5. Start the app. Check for `{"ok":true}`, then open an order in the admin, a PDF on a product page, a product with uploaded images and the Instagram images on the homepage.
 
    ```bash
    docker compose start app

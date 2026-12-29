@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs backup-db.sh on Linux in temporary folders. A local folder stands in for the B2 bucket.
-# Needs sqlite3 and rclone. Usage: bash scripts/backup-db.test.sh
+# Needs sqlite3, rclone and git. Usage: bash scripts/backup-db.test.sh
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/backup-db.sh"
@@ -20,8 +20,8 @@ PATH="$ROOT/bin:$PATH"
 scenario() {
   echo "$1"
   T="$ROOT/$((++NUMBER))" FAIL=none
-  B="$T/backups" R="$T/bucket" D="$T/data/documents"
-  mkdir -p "$B" "$R" "$D"
+  B="$T/backups" R="$T/bucket" D="$T/data/documents" I="$T/data/imgs" P="$T/data/instagram"
+  mkdir -p "$B" "$R" "$D"; git init -q "$T"
   sed "s#/home/deploy/Albahar-Perfumes-Ecommerce/data#$T/data#; s#/home/deploy/backups#$B#; s#^REMOTE=.*#REMOTE=\"$R\"#" "$SCRIPT" > "$T/backup.sh"
   if grep -qE '/home/deploy|b2:' "$T/backup.sh"; then echo "a production path is left, stopping"; exit 1; fi
   db "PRAGMA journal_mode = WAL; CREATE TABLE orders (name TEXT); INSERT INTO orders VALUES ('known order');
@@ -34,6 +34,10 @@ check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; FAILED=1
 logged() { grep -q -- "$1" "$T/out"; }
 snapshots() { [[ $(find "$1" -maxdepth 1 -name "store-*.db" | wc -l) == "$2" ]]; }
 in_bucket() { cmp -s <(echo "PDF $1") "$R/documents/$1.pdf"; }
+has_order() { [[ $(sqlite3 "file:$(find "$R" -maxdepth 1 -name "store-*.db" | head -1)?immutable=1" "SELECT name FROM orders") == "known order" ]]; }
+versions() { cat "$R"/instagram/*/post.jpg 2> /dev/null | xargs; }
+# The backup leaves images alone until they are two minutes old.
+add_image() { mkdir -p "${2%/*}"; echo "$1" > "$2"; touch -d "${3:-5} minutes ago" "$2"; }
 old() { sqlite3 "$T/data/store.db" ".backup '$2'"; touch -d "$1 days ago" "$2"; }
 
 scenario "A PDF upload fails"
@@ -53,6 +57,24 @@ db "CREATE TABLE library_books (file_key TEXT, size INTEGER); INSERT INTO librar
 check "the bucket has the PDFs of both lists" 'in_bucket a && in_bucket book && ! logged WARNING'
 rm "$D/book.pdf" "$R/documents/book.pdf"; backup
 check "the log names only the missing library PDF" 'logged "WARNING.*book.pdf" && ! logged "WARNING.*a.pdf"'
+
+scenario "An image upload fails"
+add_image a "$I/a.webp"; add_image one "$P/post.jpg"; FAIL='copy *.images *'; backup
+check "the order still reaches the bucket" 'has_order && [[ ! -e "$R/imgs" ]] && logged "WARNING: some images" && logged "cycle finished"'
+FAIL=none; backup
+check "the next run uploads the images" 'cmp -s "$I/a.webp" "$R/imgs/a.webp" && [[ $(versions) == one ]] && ! logged WARNING'
+
+scenario "Staff delete and replace images, and a deploy changes a photo that is in Git"
+add_image a "$I/a.webp"; add_image photo "$I/a photo.webp"; git -C "$T" add data/imgs/a\ photo.webp; add_image one "$P/post.jpg" 60; backup
+rm "$I/a.webp"; add_image b "$I/b.webp"; add_image new "$I/a photo.webp"; add_image two "$P/post.jpg"; echo part > "$I/c.webp"; backup; backup
+check "the bucket keeps the deleted image, without the Git photo or an unfinished image" '[[ $(ls "$R/imgs" | xargs) == "a.webp b.webp" ]] && ! logged WARNING'
+check "the bucket has each version of the Instagram image once, oldest first" '[[ $(versions) == "one two" ]]'
+echo X > "$R/imgs/b.webp"; for file in "$R"/instagram/*/post.jpg; do echo X > "$file"; done; add_image d "$I/d.webp"; backup
+check "different images in the bucket are not overwritten and do not block new ones" \
+  '[[ $(cat "$R/imgs/b.webp") == X && $(versions) == "X X" && -e "$R/imgs/d.webp" ]] && logged "WARNING: some images"'
+rm "${I:?}"/* "${P:?}"/*; backup
+check "empty image folders leave the bucket alone" '[[ $(ls "$R/imgs" | xargs) == "a.webp b.webp d.webp" && $(versions) == "X X" ]] && ! logged WARNING'
+check "no temporary files are left" '[[ -z $(find "$B" -name ".store-*") ]]'
 
 scenario "No documents folder"
 rmdir "$D"; backup; check "with an empty table" 'snapshots "$R" 1 && ! logged WARNING'
