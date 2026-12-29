@@ -311,7 +311,7 @@ If the server still has its files, **copy `data/documents`, `data/imgs` and `dat
      rclone copy b2:albahar-perfumes-backups/imgs data/imgs --checksum --exclude-from "$PHOTOS" &&
      FOLDERS=$(rclone lsf b2:albahar-perfumes-backups/instagram --dirs-only) &&
      echo "$FOLDERS" | sort | while read -r folder; do
-       [ -z "$folder" ] || rclone copy "b2:albahar-perfumes-backups/instagram/$folder" data/instagram --update || exit 1
+       [ -z "$folder" ] || rclone copy "b2:albahar-perfumes-backups/instagram/$folder" data/instagram --update --checksum || exit 1
      done && echo "Images restored"
    ```
 
