@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
 import { getMyReviewStatus } from '../lib/api'
-import { getReviewSubmission, reconcileReview, submitReview, subscribeReviewSubmissions } from '../lib/reviewSubmission'
+import { getReviewDraft, getReviewSubmission, keepReviewDraft, reconcileReview, submitReview, subscribeReviewSubmissions } from '../lib/reviewSubmission'
 import { Button } from './Button'
 import { Textarea } from './Input'
 
@@ -83,13 +83,17 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   const userId = user?.id
   const key = `${userId}:${productId}`
   const submission = useSyncExternalStore(subscribeReviewSubmissions, () => getReviewSubmission(key))
-  const restoredDraft = submission && 'draft' in submission ? submission.draft : undefined
-  const [rating, setRating] = useState(restoredDraft?.rating ?? 0)
-  const [comment, setComment] = useState(restoredDraft?.comment ?? '')
+  const [draft, setDraft] = useState(() => getReviewDraft(key) ?? { rating: 0, comment: '' })
+  const { rating, comment } = draft
+  const edit = (change: Partial<typeof draft>) => {
+    const next = { ...draft, ...change }
+    setDraft(next)
+    keepReviewDraft(key, next)
+  }
   const [status, setStatus] = useState<'pending' | 'approved' | null>()
   const submitting = submission?.state === 'sending'
   const busy = submitting || status === undefined
-  const result = submission && !('draft' in submission) ? submission.state : status
+  const result = submission && submission.state !== 'sending' && submission.state !== 'failed' ? submission.state : status
   const focusWithin = useRef(false)
   const keyboardScroll = useRef(false)
   const pointerReady = useRef(false)
@@ -151,7 +155,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
 
       <div className="mb-4">
         <p className="text-sm font-medium mb-2">{i18n.t('Your Rating')}</p>
-        <Stars key={submitting ? 'sending' : 'editing'} rating={rating} interactive={!submitting} onChange={setRating} size="lg" />
+        <Stars key={submitting ? 'sending' : 'editing'} rating={rating} interactive={!submitting} onChange={rating => edit({ rating })} size="lg" />
       </div>
 
       <div className="mb-4">
@@ -162,7 +166,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
           maxLength={1000}
           readOnly={submitting}
           value={comment}
-          onChange={(e) => setComment(e.target.value)}
+          onChange={(e) => edit({ comment: e.target.value })}
           placeholder={i18n.t('Share your experience with this product...')}
           className="resize-y min-h-[80px]"
         />
@@ -177,7 +181,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
             if (busy || (event.detail && !pointerReady.current) || !checkSession()) return
             // An overlapping press must not become a retry when released after an error.
             pointerReady.current = spaceReady.current = false
-            void submitReview(key, productId, { rating, comment }, { Authorization: `Bearer ${token}` })
+            void submitReview(key, productId, draft, { Authorization: `Bearer ${token}` })
           }}
           onKeyDown={event => {
             if (!event.repeat && event.key === ' ') spaceReady.current = !busy
