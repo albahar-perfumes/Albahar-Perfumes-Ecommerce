@@ -2037,11 +2037,14 @@ test('an offline logout ends the login it was meant for after a reload', async (
   expect(ended).toEqual(['Bearer shopper-7'])
 })
 
-/** Fills the storage up to the browser's limit, then leaves room for this many characters. */
+/** Fills the storage up to the browser's limit, then leaves room for this many characters. Removing 'fill' frees 4096. */
 async function fillStorage(page: Page, room: number) {
   await page.evaluate(room => {
-    let fill = ''
-    for (let size = 2 ** 22; size >= 1; size /= 2) try {
+    let fill = 'x'.repeat(4096)
+    localStorage.setItem('fill', fill)
+    // Write each large piece once. Rewriting megabytes for every step takes seconds on a busy machine.
+    for (let size = 2 ** 22; size >= 1024; size /= 2) try { localStorage.setItem(`fill-${size}`, 'x'.repeat(size)) } catch { /* Try a smaller piece. */ }
+    for (let size = 1024; size >= 1; size /= 2) try {
       localStorage.setItem('fill', fill + 'x'.repeat(size))
       fill += 'x'.repeat(size)
     } catch { /* Try a smaller piece. */ }
@@ -2079,6 +2082,7 @@ test('an offline logout ends its login after a reload when storage filled up sin
 
 // Room for both logout markers, for one of them and for none, but never for a token.
 for (const room of [200, 36, 0]) test(`an offline logout with ${room} characters of storage left ends only its own login`, async ({ page, context }) => {
+  test.slow() // Four page loads fetch the unbundled client.
   const token = await serveLongTokens(context)
   await page.goto('/')
   await expect(page.getByRole('banner')).toBeVisible()
@@ -2111,6 +2115,43 @@ for (const room of [200, 36, 0]) test(`an offline logout with ${room} characters
   await expect(name).toHaveValue('Huda draft')
   expect(await other.evaluate(() => localStorage.getItem('token'))).toBe(JSON.stringify(token(3)))
   for (const login of [undefined, `Bearer ${token(2)}`, `Bearer ${token(3)}`]) expect(ended).not.toContain(login)
+})
+
+test('a late logout that could not be saved leaves the unfinished logout of another tab alone', async ({ page, context }) => {
+  test.slow() // Four page loads fetch the unbundled client.
+  const token = await serveLongTokens(context)
+  await page.goto('/')
+  await expect(page.getByRole('banner')).toBeVisible()
+  await fillStorage(page, 0)
+  const other = await context.newPage()
+  const ended: string[] = []
+  const connected = { first: false, second: false }
+  for (const [name, tab] of [['first', page], ['second', other]] as const) await tab.route('**/api/auth/logout', route => {
+    if (!connected[name]) return route.abort()
+    // The first tab may also retry the second logout later. Only its own retry counts here.
+    if (name === 'first') connected.first = false
+    ended.push(`${name} ${route.request().headers().authorization}`)
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  const warning = (tab: Page) => tab.getByRole('status').filter({ hasText: 'Keep this page open.' })
+  async function logInAndOutOffline(tab: Page) {
+    await sendLogin(tab)
+    await expect(tab.getByRole('main').getByText('Huda home')).toBeVisible()
+    await tab.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+    await expect(warning(tab)).toBeVisible()
+  }
+  await logInAndOutOffline(page)
+  expect(await page.evaluate(() => localStorage.getItem('logout-unfinished'))).toBeNull()
+  await other.goto('/')
+  await other.evaluate(() => localStorage.removeItem('fill'))
+  await logInAndOutOffline(other)
+  connected.first = true
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => ended).toEqual([`first Bearer ${token(1)}`])
+  connected.second = true
+  await other.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => ended).toEqual([`first Bearer ${token(1)}`, `second Bearer ${token(2)}`])
+  for (const tab of [page, other]) await expect(warning(tab)).toHaveCount(0)
 })
 
 test('a cash order with a login that has ended is refused and leaves nothing to recover', async ({ page, context }) => {

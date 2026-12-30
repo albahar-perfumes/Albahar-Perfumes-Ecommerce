@@ -84,8 +84,9 @@ export function unfinishedLogout() {
   const current = () => {
     if (unfinished() !== login) return false
     if (!fallback) return true
-    // The logout removed the saved token, so a saved one belongs to a newer login.
-    try { return !localStorage.getItem('token') && (!fallback.marked || localStorage.getItem(KEY) === NO_TOKEN) } catch { return true }
+    // The logout removed the saved token, so a saved one belongs to a newer login. Any marker other than the one this tab
+    // saved, if it could, belongs to a newer logout.
+    try { return !localStorage.getItem('token') && localStorage.getItem(KEY) === (fallback.marked ? NO_TOKEN : null) } catch { return true }
   }
   return { token: login === NO_TOKEN ? null : login, current }
 }
