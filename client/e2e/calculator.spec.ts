@@ -65,9 +65,14 @@ test('a poured mark belongs to one material, and Back closes the weighing screen
   await panel(page).getByLabel('Material name').last().fill('Amber')
   await page.getByRole('button', { name: 'Start weighing' }).click()
   await expect(screen.getByRole('button', { name: /Amber/ })).toHaveAttribute('aria-pressed', 'false')
-  // A mark that a new weight cleared stays cleared when the old weight comes back.
   await screen.getByRole('button', { name: /Patchouli/ }).click()
   await page.keyboard.press('Escape')
+  // An empty row changes nothing on the list.
+  await page.getByRole('button', { name: 'Add a material' }).click()
+  await page.getByRole('button', { name: 'Start weighing' }).click()
+  await expect(screen.getByRole('button', { name: /Patchouli/ })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  // A mark that a new weight cleared stays cleared when the old weight comes back.
   await panel(page).getByLabel('Bottle size').fill('51')
   await panel(page).getByLabel('Bottle size').fill('50')
   await page.getByRole('button', { name: 'Start weighing' }).click()
@@ -166,6 +171,8 @@ test('undoing a dilution leaves later work alone', async ({ page, baseURL }) => 
   // A new amount for the same material replaces the dilution, so there is nothing left to undo.
   await page.getByRole('button', { name: /^Use a/ }).click()
   await row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' }).fill('4.5')
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  await row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' }).fill('0.1')
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
 })
 

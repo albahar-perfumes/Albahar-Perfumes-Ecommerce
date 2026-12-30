@@ -5,6 +5,7 @@ import { ColumnWeight, ltr, Weight, weightColumn } from './fields'
 
 /** One thing to weigh. The weighing screen and the printed sheet show the same list. */
 export interface Pour {
+  /** Holds what is weighed and how much, so a poured mark ends when either changes. */
   id: string
   name: string
   /** The strength of the bottle to pour from, or the solvent's volume. */

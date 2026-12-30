@@ -1,4 +1,4 @@
-import { formula, inRange, parseNumber, parsePercent, parsePositive, parseSum, solvents } from '../../lib/calculator'
+import { formula, inRange, parseNumber, parsePercent, parsePositive, parseSum, plain, solvents, tidy } from '../../lib/calculator'
 
 /** The formula as typed. Numbers stay text, so half-typed values survive a reload. */
 export interface Draft {
@@ -17,6 +17,7 @@ export interface Draft {
 }
 
 export interface DraftRow {
+  /** Stays with the material for good, so that undo and poured marks find it. */
   id: number
   /** Names a material of the opening example in the shopper's language until they type their own. */
   sample?: 'patchouli' | 'rose' | 'sandalwood'
@@ -36,8 +37,8 @@ export interface DraftRow {
   packOpen?: true
 }
 
-export const blankRow = (rows: DraftRow[] = []): DraftRow =>
-  ({ id: Math.max(0, ...rows.map(row => row.id)) + 1, name: '', amount: '', strength: '100', pack: '', packUnit: 'g', price: '' })
+export const blankRow = (): DraftRow =>
+  ({ id: Math.random(), name: '', amount: '', strength: '100', pack: '', packUnit: 'g', price: '' })
 export const isBlank = (row: DraftRow) => !row.sample && ![row.name, row.amount, row.pack, row.price, row.batchStrength].some(text => text?.trim())
   && row.strength === '100' && row.packUnit === 'g'
 
@@ -177,13 +178,14 @@ export function suggestDilution(draft: Draft, i: number, { rows, bottles, oilOnl
   if (!strength) return
   const change: Partial<DraftRow> = {
     ...twoStrengths ? { batchStrength: String(strength) }
-      : { amount: String(Number((input.amount * input.batchStrength / strength).toFixed(9))), strength: String(strength) },
+      : { amount: plain(tidy(input.amount * input.batchStrength / strength)), strength: String(strength) },
     ...rows[i].packs.length ? settlePack(rows[i].packs[0]) : noPack,
   }
-  const { result } = solve({ ...draft, rows: draft.rows.map((row, at) => at === i ? { ...row, ...change } : row) })
-  // The dilution must not leave a pour of solvent that is too small instead.
-  if (!result || (result.solvent && tooSmall(result.solvent * bottles))) return
-  return { strength, weight: line.pure * bottles * 100 / strength, change }
+  const { result, rows: after } = solve({ ...draft, rows: draft.rows.map((row, at) => at === i ? { ...row, ...change } : row) })
+  const diluted = after[i].line
+  // The dilution must weigh enough, and must not leave a pour of solvent that is too small instead.
+  if (!result || !diluted || tooSmall(diluted.weight * bottles) || (result.solvent && tooSmall(result.solvent * bottles))) return
+  return { strength, weight: diluted.weight * bottles, change }
 }
 
 const text = (value: unknown, fallback: string) => typeof value === 'string' ? value : fallback
@@ -196,11 +198,12 @@ const isStrength = (value: unknown): value is number => typeof value === 'number
 export function readDraft(value: unknown): Draft {
   const saved = record(value)
   if (!saved || !Array.isArray(saved.rows)) return exampleDraft
+  const ids = saved.rows.map(item => record(item)?.id)
   const rows = saved.rows.flatMap((item, i): DraftRow[] => {
     const row = record(item)
     const packStrengths = Array.isArray(row?.packStrengths) ? row.packStrengths.filter(isStrength) : []
     return row ? [{
-      id: i + 1,
+      id: typeof row.id === 'number' && ids.indexOf(row.id) === i ? row.id : -1 - i,
       sample: exampleDraft.rows.find(example => example.sample === row.sample)?.sample,
       name: text(row.name, ''), amount: text(row.amount, ''), strength: text(row.strength, '100'),
       batchStrength: typeof row.batchStrength === 'string' ? row.batchStrength : undefined,

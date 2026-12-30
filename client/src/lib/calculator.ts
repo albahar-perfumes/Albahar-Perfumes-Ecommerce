@@ -23,8 +23,13 @@ export function parseNumber(text: string): number | undefined {
 export function parseSum(text: string): number | undefined {
   const parts = text.split('+').map(parseNumber), last = parts.pop()
   if (parts.includes(undefined)) return NaN
-  return last === undefined ? undefined : total([...parts.map(part => part ?? 0), last])
+  return last === undefined ? undefined : tidy(total([...parts.map(part => part ?? 0), last]))
 }
+
+/** Drops the trace that arithmetic leaves, so that 0.1+0.2 is 0.3. */
+export const tidy = (number: number) => Number(number.toPrecision(15))
+/** All the digits of a number, without an exponent. */
+export const plain = (number: number) => number.toLocaleString('en', { maximumFractionDigits: 20, useGrouping: false })
 
 /** Far above any real batch, and short enough to show on a phone. */
 export const highestAmount = 1_000_000
@@ -46,10 +51,25 @@ const leftOver = (whole: number, part: number) => whole - part < whole * 1e-12 ?
 
 const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0)
 
-/** Whether a strength passes a limit by more than floating-point arithmetic can explain. */
-export const above = (strength: number, limit: number, margin = 1e-12) => strength > limit * (1 + margin)
-/** For limits that must never be passed. It covers a few rounding errors of the computer. */
-export const strictMargin = 2e-15
+/**
+ * A fraction of whole numbers. A highest strength is one, because the computer's own rounding could lift it past
+ * the limit, or put a strength that is exactly at the limit above it.
+ */
+export type Fraction = readonly [top: bigint, bottom: bigint]
+export function exact(number: number): Fraction {
+  const [digits, exponent = '0'] = String(number).split('e'), [whole, decimals = ''] = digits.split('.')
+  const power = Number(exponent) - decimals.length
+  return [BigInt(whole + decimals) * 10n ** BigInt(Math.max(power, 0)), 10n ** BigInt(Math.max(-power, 0))]
+}
+const times = ([a, b]: Fraction, [c, d]: Fraction): Fraction => [a * c, b * d]
+const over = ([a, b]: Fraction, [c, d]: Fraction): Fraction => [a * d, b * c]
+const exactTotal = (values: Fraction[]) => values.reduce<Fraction>(([a, b], [c, d]) => b === d ? [a + c, b] : [a * d + c * b, b * d], [0n, 1n])
+const hundred = exact(100)
+
+const passes = ([a, b]: Fraction, [c, d]: Fraction) => a * d > c * b
+export const above = (strength: number, limit: Fraction) => passes(exact(strength), limit)
+/** Whether typed percentages add up to more than 100. */
+export const aboveHundred = (percentages: number[]) => passes(exactTotal(percentages.map(exact)), hundred)
 
 /** The estimated weight of a filled bottle. It assumes the liquids keep their volume when mixed. */
 export function bottleWeight(ml: number, concentration: number, oilDensity: number, solventDensity: number) {
@@ -98,14 +118,17 @@ export function formula({ mode, rows, size, unit, concentration, oilDensity, sol
   const pureShares = pureAmounts.map(amount => amount / pureTotal)
   // What the mix weighs for each gram of pure oil in it.
   const mixPerPure = total(pureShares.map((share, i) => share / strengths[i]))
-  const highest = 100 / mixPerPure
 
   const percentages = total(rows.map(row => row.amount))
-  // Typed decimals such as 33.3 + 66.7 can add up to a hair over 100.
-  if (mode === 'percent' && above(percentages, 100)) return { problem: 'over', percentages } as const
-  if (mode === 'parts' && above(concentration, highest)) return { problem: 'weak', highest } as const
+  if (mode === 'percent' && aboveHundred(rows.map(row => row.amount))) return { problem: 'over', percentages } as const
+  if (mode === 'parts') {
+    const pure = rows.map(row => times(exact(row.amount), exact(row.strength)))
+    const mix = rows.map((row, i) => row.batchStrength === undefined || row.batchStrength === row.strength ? exact(row.amount) : over(pure[i], exact(row.batchStrength)))
+    const highest = over(exactTotal(pure), exactTotal(mix))
+    if (above(concentration, highest)) return { problem: 'weak', highest } as const
+  }
 
-  const finished = mode === 'parts' ? concentration : mode === 'percent' ? pureTotal : highest
+  const finished = mode === 'parts' ? concentration : mode === 'percent' ? pureTotal : 100 / mixPerPure
   const density = mode === 'oil' ? oilDensity : mixDensity(finished, oilDensity, solventDensity)
   const batch = unit === 'g' ? size : size * density
   const pureWeight = batch * finished / 100
@@ -212,14 +235,19 @@ export function accordSteps(grams: number, shares: number[]) {
  * The content and the limit share a unit: percent, or ppm for furocoumarins.
  */
 export function substanceLimit(rows: { share: number; content: number }[], limit: number) {
-  const inFormula = total(rows.map(row => row.share / 100 * row.content))
-  return { inFormula, highest: inFormula > 0 ? Math.min(100, limit / inFormula * 100) : 100 }
+  const contents = exactTotal(rows.map(row => times(exact(row.share), exact(row.content))))
+  return { inFormula: total(rows.map(row => row.share / 100 * row.content)), highest: atMostHundred(times(exact(limit), exact(10_000)), contents) }
 }
 
 /** The highest concentration for phototoxic oils that each have a limit. Their shares of the limits add up. */
 export function phototoxicLimit(rows: { share: number; limit: number }[]) {
-  const used = total(rows.map(row => row.share / row.limit))
-  return used > 0 ? Math.min(100, 100 / used) : 100
+  return atMostHundred(hundred, exactTotal(rows.map(row => over(exact(row.share), exact(row.limit)))))
+}
+
+function atMostHundred(top: Fraction, bottom: Fraction) {
+  if (!bottom[0]) return hundred
+  const highest = over(top, bottom)
+  return passes(highest, hundred) ? hundred : highest
 }
 
 /** Three decimals below 1 g, for scales that read 0.001 g. */
@@ -234,7 +262,7 @@ export const formatPercent = (value: number) => value > 0 && value < 0.01 ? form
 export const formatVolume = (ml: number) => ml > 0 && ml < 0.05 ? '<0.1' : ml.toFixed(1)
 
 /** Rounds a highest concentration down, so the shown value never passes the limit. */
-export function roundDown(percent: number) {
-  const scale = percent < 0.1 ? 10000 : 100
-  return Math.floor(percent * scale * (1 + strictMargin)) / scale
+export function roundDown([top, bottom]: Fraction) {
+  const scale = top * 10n < bottom ? 10000 : 100
+  return Number(top * BigInt(scale) / bottom) / scale
 }

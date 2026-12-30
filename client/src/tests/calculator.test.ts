@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accordParts, accordSteps, alcoholForBatch, dilute, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
+import { above, aboveHundred, accordParts, accordSteps, alcoholForBatch, dilute, exact, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
 import { blankRow, exampleDraft, isBlank, pinPacks, readDraft, settlePack, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from '../components/calculator/formulaDraft'
 
 const row = (amount: number, strength = 100, more: Partial<Formula['rows'][number]> = {}) => ({ amount, strength, packUnit: 'g' as const, ...more })
@@ -40,7 +40,7 @@ describe('formula', () => {
     near(result.lines.map(line => line.weight), [1.885, 0.942, 0.314, 0.031])
     expect(result.solvent).toBeCloseTo(11.83, 2)
     const strong = formula({ ...base, rows: trial, concentration: 95 })
-    expect(strong.problem === 'weak' && strong.highest).toBeCloseTo(94.55, 2)
+    expect(strong.problem === 'weak' && roundDown(strong.highest)).toBe(94.55)
   })
 
   it('fills percentages of the finished perfume with solvent and rejects more than 100%', () => {
@@ -204,8 +204,8 @@ it('gives no weights while a named material has no amount, and leaves it out at 
   const [oil, rose] = exampleDraft.rows
   for (const amount of ['', '.', '1+']) expect(solve({ ...exampleDraft, rows: [oil, { ...rose, amount }] })).toMatchObject({ result: undefined, rows: [{}, { problem: 'missing' }] })
   expect(solve({ ...exampleDraft, amounts: 'percent', rows: [{ ...oil, amount: '1+2' }] }).rows[0].problem).toBe('amount')
-  for (const strength of ['10', 'abc']) expect(solve({ ...exampleDraft, rows: [oil, { ...blankRow([oil]), strength }] }).rows[1].problem).toBe('missing')
-  expect(solve({ ...exampleDraft, rows: [oil, { ...rose, amount: '0' }, blankRow([oil, rose])] }).result!.lines).toHaveLength(1)
+  for (const strength of ['10', 'abc']) expect(solve({ ...exampleDraft, rows: [oil, { ...blankRow(), strength }] }).rows[1].problem).toBe('missing')
+  expect(solve({ ...exampleDraft, rows: [oil, { ...rose, amount: '0' }, blankRow()] }).result!.lines).toHaveLength(1)
 })
 
 it('refuses numbers that are too large or too small to calculate with', () => {
@@ -247,9 +247,23 @@ it('splits an accord by parts or by shares of what is left', () => {
 })
 
 it('adds a restricted substance and phototoxic oils up across materials', () => {
-  expect(substanceLimit([{ share: 10, content: 40 }, { share: 2, content: 100 }], 0.5)).toEqual({ inFormula: 6, highest: expect.closeTo(8.3333, 3) })
-  expect(substanceLimit([{ share: 10, content: 3000 }, { share: 5, content: 100 }], 5).highest).toBeCloseTo(1.6393, 3)
-  expect(phototoxicLimit([{ share: 2, limit: 0.4 }, { share: 1, limit: 2 }])).toBeCloseTo(18.18, 2)
+  expect(substanceLimit([{ share: 10, content: 40 }, { share: 2, content: 100 }], 0.5)).toMatchObject({ inFormula: 6 })
+  expect([
+    substanceLimit([{ share: 10, content: 40 }, { share: 2, content: 100 }], 0.5).highest,
+    substanceLimit([{ share: 10, content: 3000 }, { share: 5, content: 100 }], 5).highest,
+    phototoxicLimit([{ share: 2, limit: 0.4 }, { share: 1, limit: 2 }]),
+  ].map(roundDown)).toEqual([8.33, 1.63, 18.18])
+})
+
+it('compares with a limit exactly, just below it and right at it', () => {
+  // The exact sum of these ratios is a hair over 4.
+  const below = phototoxicLimit([[16.929, 9.011], [5.442, 9.013], [7.323, 9.029], [6.387, 9.041]].map(([share, limit]) => ({ share, limit })))
+  expect([roundDown(below), above(25, below)]).toEqual([24.99, true])
+  const at = substanceLimit(Array.from({ length: 100 }, () => ({ share: 1, content: 0.03 })), 0.003).highest
+  expect([roundDown(at), above(10, at)]).toEqual([10, false])
+  expect([[33.3, 66.6, 0.1], [100.00000000001]].map(aboveHundred)).toEqual([false, true])
+  expect(formula({ ...base, rows: [row(1, 19.99999999999)] }).problem).toBe('weak')
+  expect(formula({ ...base, rows: [row(1, 20)] }).problem).toBeUndefined()
 })
 
 it('reads Arabic digits, decimal commas and trial sums, and refuses anything else', () => {
@@ -264,7 +278,7 @@ it('reads Arabic digits, decimal commas and trial sums, and refuses anything els
 
 it('shows small weights in full and never rounds a limit up', () => {
   expect([27.0166, 0.2921, 0.9996, 0.0001, 1e-9, 0].map(formatWeight)).toEqual(['27.02', '0.292', '1.00', '<0.001', '<0.001', '0.00'])
-  expect([8.33999, 0.01239, 100, 0.29, 0.109999999995, 9.9999999999999].map(roundDown)).toEqual([8.33, 0.0123, 100, 0.29, 0.1, 9.99])
+  expect([8.33999, 0.01239, 100, 0.29, 0.109999999995, 9.9999999999999].map(exact).map(roundDown)).toEqual([8.33, 0.0123, 100, 0.29, 0.1, 9.99])
   expect([0.2, 6, 0.00001].map(formatSmall)).toEqual(['0.2', '6', '<0.0001'])
   expect([12.5, 0.002, 0.00001, 0].map(formatPercent)).toEqual(['12.50', '0.002', '<0.0001', '0.00'])
   expect([33.46, 0.012, 0].map(formatVolume)).toEqual(['33.5', '<0.1', '0.0'])

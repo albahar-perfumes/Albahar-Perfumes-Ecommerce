@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
-import { formatPercent, formatSmall, formatVolume, formatWeight, lowestAmount, parseNumber, roundDown, weightDigits } from '../../lib/calculator'
+import { formatPercent, formatSmall, formatVolume, formatWeight, lowestAmount, parseNumber, plain, roundDown, weightDigits, type Fraction } from '../../lib/calculator'
 
 /** Keeps a number or sign in order inside a translated Arabic sentence. */
 export const ltr = (text: string | number) => `\u2066${text}\u2069`
@@ -12,11 +12,10 @@ export const named = (name: string) => `\u2068${name}\u2069`
 export const percentText = (value: number) => ltr(`${formatSmall(value)}%`)
 /** A strength as it was typed, so that two packs never look the same. */
 export const exactPercent = (value: number) => ltr(`${plain(value)}%`)
-const plain = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 20, useGrouping: false })
 /** A total above 100%, which must not round to 100%. */
 export const overText = (value: number) => formatSmall(value) === '100' ? ltr('>100%') : percentText(value)
 /** A highest strength, rounded down. */
-export const highestText = (value: number) => ltr(`${roundDown(value) || '<0.0001'}%`)
+export const highestText = (value: Fraction) => ltr(`${roundDown(value) || '<0.0001'}%`)
 export const weightText = (grams: number) => `${ltr(formatWeight(grams))} ${i18n.t('g')}`
 
 export function Amount({ children, unit }: { children: ReactNode; unit: string }) {

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
 import {
-  above, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, strictMargin, substanceLimit, weakenAlcohol,
+  above, aboveHundred, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
 import { Amount, Box, changeThenFocus, ColumnWeight, exactPercent, highestText, ltr, NameBox, named, overText, smallText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
@@ -259,7 +259,7 @@ export function IfraTool() {
   const highestTyped = inParts ? '1000000 ppm' : '100%'
   const wrong = firstWrong([[limit, mode === 'phototoxic' ? '' : values[mode], highestTyped], [planned, values.planned, '100%'],
     ...rows.flatMap((row, i): Typed[] => [[row.share, list.rows[i].first, '100%'], [row.second, list.rows[i].second, highestTyped]])])
-  const over = above(shares, 100)
+  const over = aboveHundred(complete.map(row => row.share))
   const ready = !wrong && !over && complete.length > 0 && complete.length === used.length
   // The amounts need no limit. Only the highest strength does.
   const substance = ready && mode !== 'phototoxic' ? substanceLimit(complete, limit ?? 0) : undefined
@@ -280,7 +280,7 @@ export function IfraTool() {
     </>} />}
     problem={wrong ? rangeText(wrong[2], wrong[1])
       : over && i18n.t('The shares add up to {total}. Bring them to {limit} or less.', { total: overText(shares), limit: ltr('100%') })}
-    answer={<Answers warning={highest !== undefined && !!planned && above(planned, highest, strictMargin) && i18n.t('The strength you plan is above this limit.')}
+    answer={<Answers warning={highest !== undefined && !!planned && above(planned, highest) && i18n.t('The strength you plan is above this limit.')}
       items={!ready ? undefined : [
         highest !== undefined && [i18n.t('Highest perfume strength'), <bdi>{highestText(highest)}</bdi>, true],
         !!substance && [i18n.t('Total in the oils'), content(substance.inFormula)],

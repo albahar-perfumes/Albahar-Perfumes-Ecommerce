@@ -34,10 +34,10 @@
 .calc-box-in:has([data-missing]) { border: 2px dashed var(--color-primary); }
 
 .calc-setup { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 16px; margin-block: 22px; }
-.calc-setup .calc-size { width: 168px; } .calc-setup .calc-count { width: 92px; } .calc-setup .calc-mode { width: 172px; }
+.calc-setup .calc-size { width: 168px; } .calc-setup .calc-count { width: 92px; } .calc-setup .calc-mode { width: 10.75rem; }
 .calc-conc { flex: 1 1 520px; display: flex; align-items: end; gap: 8px; }
 .calc-conc .calc-box { width: 132px; flex: none; }
-.calc-conc .calc-off .calc-box-in { opacity: .7; }
+.calc-conc .calc-off .calc-box-in { opacity: .85; }
 .calc-presets { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr); gap: 6px; }
 .calc-presets button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 0 7px; min-height: 48px; padding-inline: 4px; border: 1px solid var(--line); font-size: .9375rem; font-weight: 600; line-height: 1.35; }
 .calc-presets button bdi { font-weight: 400; }
@@ -128,7 +128,7 @@
 .calc-more[open] summary::after { rotate: 225deg; }
 .calc-more > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 48px; align-items: center; padding-block: 6px 22px; }
 .calc-density { display: flex; align-items: end; gap: 16px; }
-.calc-density .calc-box { flex: none; width: 10.625rem; }
+.calc-density .calc-box { flex: none; width: 10.625rem; max-width: 100%; }
 .calc-density p { max-width: 40ch; font-size: .9375rem; line-height: 1.6; }
 .calc-check { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 600; cursor: pointer; }
 .calc-check input { flex: none; width: 22px; height: 22px; accent-color: var(--g1-wine); }
@@ -396,6 +396,8 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .calc-details tr { grid-template-columns: minmax(0, 1fr); }
   .calc-details dl > div { flex-wrap: wrap; }
   .calc-plain { font-size: .8125rem; }
+  .calc-weigh header { flex-wrap: wrap; }
+  .calc-weigh ul { grid-template-columns: minmax(0, 1fr); }
   .calc .calc-plain thead th { font-size: inherit; }
 }
 
