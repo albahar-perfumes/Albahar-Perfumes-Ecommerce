@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useBlocker, type Blocker } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 
-/** Asks before staff leave a screen that holds unsaved changes. After a save, the screen itself leaves with the state `saved`. */
-export function UnsavedChanges({ when }: { when: boolean }) {
+/** Asks before staff leave a screen that holds unsaved changes. After a save, the screen itself leaves with the state `saved`.
+ * `children` is a question that a late answer from the server can open. It waits while staff decide about leaving, so it cannot take a click meant for that decision. */
+export function UnsavedChanges({ when, children }: { when: boolean; children?: ReactNode }) {
   const { i18n } = useLingui()
   const [silent, setSilent] = useState(false)
   const [question, setQuestion] = useState(0)
@@ -29,5 +30,8 @@ export function UnsavedChanges({ when }: { when: boolean }) {
     // A save can finish while the question is open. Then there is nothing left to lose.
     if (!when && blocker.state === 'blocked') blocker.reset()
   }, [when, blocker])
-  return blocker.state === 'blocked' && !silent && <ConfirmDialog key={question} message={i18n.t('Leave this page? You will lose your unsaved changes.')} onConfirm={blocker.proceed} onCancel={blocker.reset} />
+  return <>
+    {blocker.state === 'blocked' && !silent && <ConfirmDialog key={question} message={i18n.t('Leave this page? You will lose your unsaved changes.')} onConfirm={blocker.proceed} onCancel={blocker.reset} />}
+    {(blocker.state === 'unblocked' || (blocker.state === 'blocked' && silent)) && children}
+  </>
 }
