@@ -669,15 +669,57 @@ test('staff can delete a post again after the server refuses', async ({ page }) 
   await page.route('**/api/admin/blog/1', route => { sent++; return route.fulfill({ status: 500, json: { ok: false, error: 'Delete refused' } }) })
   await page.goto('/admin/blog')
   const question = page.getByRole('dialog', { name: 'Delete this post?' })
-  for (const attempt of [1, 2]) {
+  const remove = async () => {
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
     await question.getByRole('button', { name: 'Confirm' }).click()
     await expect(page.getByRole('alert')).toContainText('Delete refused')
-    expect(sent).toBe(attempt)
-    // The error replaces the list until staff open and close the form.
-    await page.getByRole('button', { name: 'New Post' }).click()
-    await page.locator('main').getByRole('button', { name: 'Cancel' }).click()
   }
+  await remove()
+  // The error replaces the list until staff open and close the form.
+  await page.getByRole('button', { name: 'New Post' }).click()
+  await page.locator('main').getByRole('button', { name: 'Cancel' }).click()
+  await remove()
+  expect(sent).toBe(2)
+})
+
+test('staff cannot delete another post until the server answers', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_pages_and_content'])
+  let posts = [{ ...onePost, id: 1, title_en: 'Amber' }, { ...onePost, id: 2, title_en: 'Cedar' }]
+  const sent: string[] = [], answer = Promise.withResolvers<void>()
+  await page.route('**/api/admin/blog', route => route.fulfill({ json: { ok: true, data: posts } }))
+  await page.route('**/api/admin/blog/*', async route => {
+    const id = route.request().url().split('/').pop()!
+    sent.push(id)
+    if (sent.length === 1) {
+      await answer.promise
+      return route.fulfill({ status: 500, json: { ok: false, error: 'Delete refused' } })
+    }
+    posts = posts.filter(post => post.id !== Number(id))
+    await route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.goto('/admin/blog')
+  const question = page.getByRole('dialog', { name: 'Delete this post?' }), confirm = question.getByRole('button', { name: 'Confirm' })
+  const buttons = page.getByRole('button', { name: 'Delete', exact: true })
+  await buttons.first().press('Enter')
+  await confirm.click()
+  await expect(buttons.first()).toBeFocused()
+  for (const button of await buttons.all()) {
+    await button.press('Enter')
+    await expect(question).toHaveCount(0)
+    await expect(button).toBeFocused()
+  }
+  answer.resolve()
+  await expect(page.getByRole('alert')).toContainText('Delete refused')
+  await page.getByRole('button', { name: 'New Post' }).click()
+  await page.locator('main').getByRole('button', { name: 'Cancel' }).click()
+  // Both posts can be deleted again, first after a refusal and then after a success.
+  await buttons.last().click()
+  await confirm.click()
+  await expect(page.getByRole('heading', { name: 'Cedar' })).toHaveCount(0)
+  await buttons.click()
+  await confirm.click()
+  await expect(page.getByText('No posts yet')).toBeVisible()
+  expect(sent).toEqual(['1', '2', '1'])
 })
 
 for (const path of ['documents', 'library']) test(`the focus moves to a new item in ${path} after its upload ends behind the question about leaving`, async ({ page }) => {

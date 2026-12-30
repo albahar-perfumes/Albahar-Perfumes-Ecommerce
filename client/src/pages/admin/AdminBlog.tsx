@@ -30,6 +30,7 @@ export function AdminBlog() {
   const [saving, setSaving] = useState(false)
   const title = useFailedSaveFocus(!!error, saving)
   const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const [revision, setRevision] = useState(0)
   function load() {
@@ -68,7 +69,8 @@ export function AdminBlog() {
   function remove() {
     if (!deleteId) return
     setDeleteId(null)
-    deleteAdminBlogPost(deleteId).then(load).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Delete failed')))
+    setDeleting(true)
+    deleteAdminBlogPost(deleteId).then(load).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Delete failed'))).finally(() => setDeleting(false))
   }
 
   return (
@@ -121,7 +123,7 @@ export function AdminBlog() {
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <Button variant="ghost" disabled={saving} onClick={() => ask(unsaved, () => { setEditId(p.id); setForm(formOf(p)); setOpened(formOf(p)); setShowForm(true) })}>{i18n.t('Edit')}</Button>
-                  <Button variant="ghost" onClick={() => setDeleteId(p.id)} className="text-destructive">{i18n.t('Delete')}</Button>
+                  <Button variant="ghost" aria-disabled={deleting || undefined} onClick={() => { if (!deleting) setDeleteId(p.id) }} className="text-destructive aria-disabled:opacity-60">{i18n.t('Delete')}</Button>
                 </div>
               </div>
             </div>
