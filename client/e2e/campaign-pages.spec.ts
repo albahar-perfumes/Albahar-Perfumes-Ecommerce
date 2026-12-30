@@ -641,7 +641,7 @@ for (const lang of ['en', 'ar']) for (const [width, height, scale] of [[390, 844
   })
 }
 
-test('the page stays where staff scrolled when "Update ready" replaces "Back online"', async ({ page, context, baseURL }) => {
+test('the page stays where staff scrolled when "Update ready" replaces "Back online", and shows their line after they rotate the phone', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, ['manage_pages_and_content'])
   const long = '<p>Sample text</p>'.repeat(60)
@@ -664,6 +664,15 @@ test('the page stays where staff scrolled when "Update ready" replaces "Back onl
   // The message is handled after the browser's next layout.
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
   expect(await top()).toBe(before)
+
+  // In portrait the toolbar sticks to the top of the screen, where the line was.
+  await page.setViewportSize({ width: 844, height: 390 })
+  await line.evaluate(line => scrollBy({ top: line.getBoundingClientRect().top - 90, behavior: 'instant' }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => line.evaluate(line => {
+    const { left, right, top } = line.getBoundingClientRect()
+    return document.elementFromPoint((left + right) / 2, top + 2) === line
+  })).toBe(true)
 })
 
 // The server refuses a change to an older version with 409. A lost answer says nothing about what happened.

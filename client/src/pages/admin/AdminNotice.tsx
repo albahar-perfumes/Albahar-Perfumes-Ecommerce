@@ -54,12 +54,15 @@ export function AdminNotice() {
     // Text size and language change the height. The stylesheet uses it to scroll focused fields clear of the notice.
     const style = document.documentElement.style
     style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
+    let first = true
     const observer = new ResizeObserver(() => {
       const grown = element.offsetHeight - lastHeight.current
       lastHeight.current = element.offsetHeight
       style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
-      // A message of the same height covers nothing new.
-      if (!grown) return
+      // A new message of the same height covers nothing new. Later calls mean that the window changed, for example when staff rotate the phone.
+      const replaced = first && !grown
+      first = false
+      if (replaced) return
       // The browser scrolls only when focus moves, so also clear the field already in use.
       const field = document.activeElement
       if (!field?.matches(':focus-visible') || field.contains(element) || element.contains(field) || field.closest('dialog, [role=dialog]')) return
