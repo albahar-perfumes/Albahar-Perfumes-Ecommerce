@@ -36,9 +36,10 @@ export function useShippingQuote(country: Country | undefined, lines: string) {
     quoteShipping(country, JSON.parse(lines), ac.signal).then(
       quote => { if (!ac.signal.aborted) setAnswer({ key, quote }) },
       error => { if (!ac.signal.aborted) setAnswer({ key, closed: error instanceof HttpError && error.message === 'DESTINATION_CLOSED' }) })
-    return () => ac.abort()
+    // Prices can change, so a country chosen again waits for a new quote.
+    return () => { ac.abort(); setAnswer(null) }
   }, [country, lines, key, attempt])
   const current = answer?.key === key ? answer : null
   return { quote: current?.quote, closed: !!current?.closed, failed: !!current && !current.quote && !current.closed,
-    retry: () => { setAnswer(null); setAttempt(n => n + 1) } }
+    retry: () => setAttempt(n => n + 1) }
 }

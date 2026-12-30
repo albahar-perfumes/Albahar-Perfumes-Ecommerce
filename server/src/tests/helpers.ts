@@ -44,6 +44,8 @@ const carrier = {
   shipment: undefined as (() => Response | Promise<Response>) | undefined,
   cancellation: (): Response | Promise<Response> => Response.json({ data: { status: 'Pending' } }),
   events: new Map<string, string>(),
+  /** Replaces the tracking answer. */
+  history: undefined as object[] | undefined,
   /** Runs after the carrier has read an event and before its answer arrives. */
   tracked: undefined as (() => Promise<void>) | undefined,
 }
@@ -53,6 +55,7 @@ async function packNMove(url: string, init?: RequestInit) {
   if (pathname === '/api/shipments/track') {
     const title = carrier.events.get(searchParams.get('pnm_number') ?? '')
     await carrier.tracked?.()
+    if (carrier.history) return Response.json({ trackingResult: carrier.history })
     if (!title) return Response.json({ message: 'wrong pnm_number' }, { status: 404 })
     return Response.json({ trackingResult: [{ title, notes: 'Note', location: 'Kuwait', updated_at: '2026-12-30 10:00:00', is_current: true }] })
   }

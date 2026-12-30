@@ -123,7 +123,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid' | 'country'>('')
   const destinations = useDestinations()
-  const { shipTo } = useShippingCountry()
+  const { shipTo, setCountry } = useShippingCountry()
   // Until the shopper chooses, use the first address in the country that the cart shows. Never pick another country for them.
   const suggested = addresses.find(a => countryAbroad(a) === shipTo)
   const selectedAddress = chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : suggested?.id ?? null
@@ -416,6 +416,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setGuestAddress(addrForm)
         setSelectedAddress(-1)
       }
+      // The cart and a payment retry start from this country.
+      setCountry(addrForm.country)
       setShowAddrForm(false)
       setAddrForm(emptyAddress)
       setPayError('')
@@ -553,8 +555,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
     )
   }
 
-  // An open address form shows the estimate of its own country.
-  const estimateFor = showAddrForm ? addrForm.country : abroad
+  // An open address form shows the estimate of its own country. Before there is an address, use the country from the cart.
+  const estimateFor = showAddrForm ? addrForm.country : destination ? abroad : shipTo
   const estimate = estimateFor && ((estimateFor === abroad && quote?.exported) || destinations?.find(d => d.country === estimateFor))?.estimate
   const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !exportProblem && !guestEmailError && !phoneError
   return (
@@ -646,7 +648,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
             }}
             onSaveAddress={saveAddress}
             onSelectAddress={id => {
-              if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }
+              if (id !== selectedAddress) {
+                setQuote(null); setQuoteError(null); setSelectedAddress(id)
+                setCountry(countryAbroad(id === -1 ? guestAddress : addresses.find(a => a.id === id)))
+              }
             }}
           />
           {feeFailed && <p role="alert">{i18n.t('Failed to load data')}{' '}

@@ -61,6 +61,8 @@ export async function createShipment(request: ShipmentRequest): Promise<Shipment
   if (!accepted(answer)) return refusal(answer)
   const data = object(answer.body.data), number = String(data.pnm_number ?? '')
   if (!/^\d{5,30}$/.test(number) || (data.reference_1 && data.reference_1 !== request.reference_1)) return 'unknown'
+  // Staff must check a parcel that is cancelled from the start before they send it or book again.
+  if (/^cancell?ed$/i.test(String(data.status))) return 'unknown'
   return {
     number, status: typeof data.status === 'string' ? data.status : 'waiting_pickup',
     trackingUrl: https(data.tracking_url), providerError: words(data.provider_error),
@@ -75,7 +77,9 @@ export async function trackShipment(number: string): Promise<TrackingEvent | nul
   const answer = await call('GET', `/shipments/track?pnm_number=${encodeURIComponent(number)}`)
   if (!answer || !accepted(answer) || !Array.isArray(answer.body.trackingResult)) return null
   const events = answer.body.trackingResult.map(object)
-  const event = events.find(event => event.is_current === true) ?? events.at(-1)
+  // The carrier marks the current event but does not document the mark or the order of the list.
+  const time = (event: Record<string, unknown>) => Date.parse(String(event.updated_at)) || 0
+  const event = events.find(event => event.is_current === true) ?? events.sort((a, b) => time(a) - time(b)).at(-1)
   if (typeof event?.title !== 'string' || !event.title) return null
   const text = (value: unknown) => typeof value === 'string' ? value.slice(0, 300) : ''
   return { title: text(event.title), notes: text(event.notes), location: text(event.location), at: text(event.updated_at) }

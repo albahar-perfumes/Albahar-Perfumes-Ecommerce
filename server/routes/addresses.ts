@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
 import { addForeignAddress, foreignAddress } from '../lib/international.js'
+import { namesAnotherCountry } from '../lib/kuwaitAddressData.js'
 
 const router = Router()
 
@@ -16,7 +17,7 @@ router.get('/', requireAuth, (req, res) => {
 router.post('/', requireAuth, (req, res) => {
   const db = getDb()
   const { label, street, city, area, block, building, floor, apartment, is_default, latitude, longitude } = req.body
-  if (req.body.country != null && req.body.country !== 'KW') {
+  if (namesAnotherCountry(req.body)) {
     const parsed = foreignAddress.safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_ADDRESS' })
     const id = db.transaction(() => {
@@ -55,7 +56,7 @@ router.put('/:id', requireAuth, (req, res) => {
     return
   }
   const { label, street, city, area, block, building, floor, apartment, is_default, latitude, longitude } = req.body
-  if (existing.country !== 'KW' || (req.body.country != null && req.body.country !== 'KW')) {
+  if (existing.country !== 'KW' || namesAnotherCountry(req.body)) {
     // An address keeps its country, because the two forms share almost no fields.
     const parsed = foreignAddress.safeParse({ ...existing, ...req.body })
     if (!parsed.success || parsed.data.country !== existing.country) return void res.status(400).json({ ok: false, error: 'INVALID_ADDRESS' })

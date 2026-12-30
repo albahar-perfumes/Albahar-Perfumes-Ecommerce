@@ -9,7 +9,7 @@ import { changeOrder } from '../../lib/orderState.js'
 import { estimateFee } from '../../lib/armada.js'
 import { getSettings } from '../../lib/settings.js'
 import { deliveryPhone, validPhone } from '../../lib/refusals.js'
-import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
+import { isKuwaitAddress, namesAnotherCountry } from '../../lib/kuwaitAddressData.js'
 import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 import { foreignAddress, internationalPhone } from '../../lib/international.js'
 
@@ -92,7 +92,7 @@ router.post('/checkout', async (req, res) => {
     return void res.status(400).json({ ok: false, error: 'Email is required for guest checkout' })
   }
   // An address without a country is in Kuwait.
-  const foreign = !address_id && (address?.country ?? 'KW') !== 'KW' ? foreignAddress.safeParse(address) : null
+  const foreign = !address_id && address && namesAnotherCountry(address) ? foreignAddress.safeParse(address) : null
   if (foreign && !foreign.success) return void res.status(400).json({ ok: false, error: 'INVALID_ADDRESS' })
   if (!address_id && !foreign && !address?.area) {
     return void res.status(400).json({ ok: false, error: 'Street and area are required' })
@@ -101,7 +101,7 @@ router.post('/checkout', async (req, res) => {
     ? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(address_id,req.user!.id) as typeof address
     : address && { ...address, city: address.city || 'Kuwait' }
   if (!fullAddr) return void res.status(400).json({ ok: false, error: 'Invalid delivery address' })
-  const abroad = (fullAddr.country ?? 'KW') !== 'KW'
+  const abroad = namesAnotherCountry(fullAddr)
   // Never return a guest's signed confirmation for a different request, even
   // if a caller reuses the same attempt ID. Don't store a second copy of the address.
   const requestKey = attempt && createHmac('sha256', process.env.TOKEN_SECRET || '').update(JSON.stringify([

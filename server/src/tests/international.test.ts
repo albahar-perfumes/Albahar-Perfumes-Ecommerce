@@ -69,6 +69,7 @@ beforeEach(async () => {
   app.carrier.events.clear()
   app.carrier.shipment = undefined
   app.carrier.tracked = undefined
+  app.carrier.history = undefined
   app.carrier.cancellation = () => Response.json({ data: { status: 'Pending' } })
   app.db.exec(`DELETE FROM return_items; DELETE FROM redemptions; DELETE FROM orders; DELETE FROM sales; DELETE FROM coupons WHERE id>6; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5, price=1500 WHERE id=2;
     UPDATE destinations SET revision=0, data=json_set(data, '$.enabled', json('false'));
@@ -228,6 +229,9 @@ it('never sends an order abroad with Armada or a Kuwait order with Pack N Move',
   assert.equal((await send('POST', '/api/delivery/estimate', { address: { ...riyadh, area: 'Olaya' } })).data.kuwait_address, false)
   const { data: saved } = await send('POST', '/api/addresses', riyadh, customer)
   assert.equal((await send('POST', '/api/delivery/estimate', { address_id: saved.id }, customer)).data.kuwait_address, false)
+  const mixed = { street: 'Street 1', area: 'Olaya', city: 'Riyadh', block: '1', country_code: 'SA' }
+  assert.equal((await accountCheckout({ address: mixed })).error, 'INVALID_ADDRESS')
+  assert.equal((await send('POST', '/api/addresses', mixed, customer)).error, 'INVALID_ADDRESS')
   assert.equal(app.armada.estimates.length, 0)
   await send('POST', '/api/delivery/estimate', { address: { area: 'Salmiya', street: 'Street 1', block: '1' } })
   assert.equal(app.armada.estimates.length, 1)
@@ -302,6 +306,25 @@ it('follows known tracking events and only shows the others', async () => {
   assert.deepEqual([late.delivery_status, (late.delivery_event as { title: string }).title], ['out_for_delivery', 'Picked Up'])
   assert.equal(await track('Delivered'), 'delivered')
   assert.equal((await refresh(id)).status, 409)
+})
+
+it('reads the newest tracking event when the carrier does not mark the current one', async () => {
+  const id = await paidOrder()
+  await ship(id)
+  const cancelled = { title: 'Cancelled', updated_at: '2026-12-30T11:00:00Z' }, delivered = { title: 'Delivered', updated_at: '2026-12-30T13:00:00Z' }
+  app.carrier.history = [delivered, cancelled]
+  await refresh(id)
+  assert.equal((await read(id)).status, 'delivered')
+})
+
+it('holds a booking that the carrier has already cancelled', async () => {
+  const id = await paidOrder()
+  app.carrier.shipment = () => Response.json({ data: { pnm_number: '12345678', status: 'canceled' } }, { status: 201 })
+  assert.equal((await ship(id)).error, 'SHIPMENT_UNKNOWN')
+  app.carrier.events.set('12345678', 'Cancelled')
+  assert.equal((await link(id)).status, 200)
+  const order = await read(id)
+  assert.deepEqual([order.status, order.delivery_status], ['confirmed', 'canceled'])
 })
 
 it('lets staff record the steps that the carrier does not report', async () => {

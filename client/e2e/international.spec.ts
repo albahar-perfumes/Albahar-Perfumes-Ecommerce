@@ -148,6 +148,34 @@ test('checkout starts in Kuwait, like the cart, until the shopper chooses a coun
   expect(sent).toMatchObject({ address_id: 7, expected_total: 12 })
 })
 
+test('checkout keeps the country of the chosen address after a cancelled payment', async ({ page, baseURL }) => {
+  await shop(page, { '/api/addresses': [kuwait, riyadh], '/api/payment/status': { status: 'cancelled' },
+    '/api/checkout': { url: `${baseURL}/payment/return?status=cancelled&order_id=32&sig=test`, order_id: 32 } }, shopper)
+  await page.goto('/checkout')
+  await page.getByRole('radio', { name: /Riyadh/ }).check()
+  await page.getByRole('button', { name: /^Pay 16\.000/ }).click()
+  await page.getByRole('link', { name: 'Back to Checkout' }).click()
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
+  await expect(page.getByRole('button', { name: /^Pay 16\.000/ })).toBeEnabled()
+})
+
+test('the cart asks for a new price when the shopper returns to a country', async ({ page }) => {
+  await shop(page)
+  await page.goto('/cart')
+  const to = page.getByLabel('Deliver to')
+  await to.selectOption('SA')
+  await expect(page.getByText('16.000')).toBeVisible()
+  await to.selectOption('')
+  let answer = () => {}
+  const held = new Promise<void>(resolve => { answer = resolve })
+  await page.route('**/api/shipping/quote', async route => { await held; await closed(route) })
+  await to.selectOption('SA')
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeDisabled()
+  await expect(page.getByText('16.000')).toHaveCount(0)
+  answer()
+  await expect(page.getByText('We do not deliver to Saudi Arabia at the moment.')).toBeVisible()
+})
+
 test('an order abroad can be paid while the Kuwait settings are unavailable', async ({ page }) => {
   await shop(page, { '/api/addresses': [riyadh] }, { 'ship-to': 'SA', ...shopper })
   await page.route('**/api/settings', route => route.fulfill({ status: 400, json: { ok: false, error: 'Unavailable' } }))
