@@ -74,6 +74,8 @@ router.post('/upload', requirePermission('edit_products_and_stock'), upload.arra
       if (!validateMagicBytes(bytes, ext)) continue
       const sharp = require('sharp')
       await sharp(bytes)
+        // Phones store some photos sideways with a tag that says how to turn them. The conversion drops the tag.
+        .rotate()
         .webp({ quality: 85 })
         .toFile(webpPath)
       filenames.push(webpName)

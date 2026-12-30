@@ -2,12 +2,13 @@ import { it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
+import { createFullTestApp } from './helpers.js'
 
 async function freePort() {
   const probe = createServer().listen(0, '127.0.0.1')
@@ -63,5 +64,31 @@ it('serves staff uploads from their own folder and catalogue photos from data/im
     server.kill()
     await closed
     rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  }
+})
+
+it('turns a sideways phone photo upright when staff upload it for a product', async () => {
+  const uploads = mkdtempSync(join(tmpdir(), 'uploads-'))
+  process.env.UPLOAD_DIR = uploads
+  const app = await createFullTestApp()
+  try {
+    // Orientation 6 means the photo needs a quarter turn clockwise, so the red left side becomes the top.
+    const red = await sharp({ create: { width: 200, height: 300, channels: 3, background: '#f00' } }).png().toBuffer()
+    const photo = await sharp({ create: { width: 400, height: 300, channels: 3, background: '#00f' } })
+      .composite([{ input: red, left: 0, top: 0 }]).withMetadata({ orientation: 6 }).jpeg().toBuffer()
+    const body = new FormData()
+    body.append('images', new Blob([new Uint8Array(photo)], { type: 'image/jpeg' }), 'photo.jpg')
+    const { token } = await app.loginAs('staff', ['edit_products_and_stock'])
+    const res = await app.fetch('/api/admin/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body })
+    assert.equal(res.status, 200)
+    const { data: [name] } = await res.json() as { data: string[] }
+    const { data, info } = await sharp(readFileSync(join(uploads, name))).raw().toBuffer({ resolveWithObject: true })
+    assert.deepEqual([info.width, info.height], [300, 400])
+    const [r, , b] = data
+    assert.ok(r > 200 && b < 50, 'The red side is at the top')
+  } finally {
+    app.server.close()
+    delete process.env.UPLOAD_DIR
+    rmSync(uploads, { recursive: true, force: true, maxRetries: 5 })
   }
 })
