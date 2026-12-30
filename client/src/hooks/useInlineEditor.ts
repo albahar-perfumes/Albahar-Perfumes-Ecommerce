@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // A disabled fieldset drops keyboard focus while the write is pending.
-export function useFailedSaveFocus(failed: boolean) {
+export function useFailedSaveFocus(failed: boolean, saving: boolean) {
   const field = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    // Browsers can wait until they next draw the page, which can be after the answer. Release the focus now.
+    const active = document.activeElement
+    if (saving && active instanceof HTMLElement && active.matches(':disabled')) active.blur()
+  }, [saving])
   useEffect(() => {
-    if (failed && document.activeElement === document.body) field.current?.focus()
-  }, [failed])
+    if (failed && !saving && document.activeElement === document.body) field.current?.focus()
+  }, [failed, saving])
   return field
 }
 

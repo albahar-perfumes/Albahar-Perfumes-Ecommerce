@@ -1020,6 +1020,7 @@ for (const refreshed of [false, true]) test(`an earlier Store settings save does
   await page.getByRole('spinbutton', { name: 'Return window for sealed products (days)' }).fill('18')
   await page.getByRole('button', { name: 'Save section' }).click()
   await page.getByRole('link', { name: 'Pages', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await page.getByRole('link', { name: 'Shipping' }).click()
   await page.getByRole('link', { name: 'Edit text' }).click()
   await expect(sheet).toContainText('Returns 14 days.')

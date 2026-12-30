@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../../components/Button'
 import { ShopIcon } from '../../../components/shop/ShopIcon'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { orderProductDocuments, type AdminDocument } from '../../../lib/api/documents'
+import { afterQuestion } from '../../../lib/afterQuestion'
 import { fileSize } from '../../../lib/fileSize'
-import { Notice, PublishState, UploadForm } from './DocumentParts'
+import { Notice, PublishState, UploadForm, type NewDocument } from './DocumentParts'
 import { useDocuments, type Documents } from './useDocuments'
 
-export function ProductDocumentsEditor({ product, name }: { product: number; name: string }) {
+/** `onUnsaved` tells the product screen, which asks before staff leave, whether the dialog holds anything they would lose. */
+export function ProductDocumentsEditor({ product, name, onUnsaved }: { product: number; name: string; onUnsaved: (unsaved: boolean) => void }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const documents = useDocuments()
@@ -19,7 +21,7 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
   // The list changes height, so return to the button once the new list is on screen.
   const [changes, setChanges] = useState(0)
   const returnToAdd = () => setChanges(n => n + 1)
-  useEffect(() => {
+  useEffect(() => afterQuestion(() => {
     const active = document.activeElement
     if (!changes || !add.current || !active) return
     if (active !== document.body && active !== add.current) {
@@ -29,7 +31,7 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
     }
     add.current.focus({ preventScroll: true })
     add.current.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-  }, [changes])
+  }), [changes])
   const heading = i18n.t('Product documents')
   if (!library) return <section>
     <h3 className="font-semibold">{heading}</h3>
@@ -84,21 +86,28 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
     </li>)}</ol> : <p>{i18n.t('No documents linked. This section appears on the product page once you add a published document.')}</p>}
     <Button ref={add} type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => { if (!busy) setAdding(true) }}>{i18n.t('Add documents')}</Button>
     <Notice documents={documents} />
-    {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked}
+    {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked} onUnsaved={onUnsaved}
       onAdd={async ids => { await save([...linked, ...ids], i18n.t('Added to this product.')); returnToAdd() }} onClose={() => { setAdding(false); returnToAdd() }} />}
   </section>
 }
 
-function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
-  documents: Documents; product: number; name: string; linked: number[]; onAdd: (ids: number[]) => void; onClose: () => void
+function AddDocuments({ documents, product, name, linked, onUnsaved, onAdd, onClose }: {
+  documents: Documents; product: number; name: string; linked: number[]; onUnsaved: (unsaved: boolean) => void; onAdd: (ids: number[]) => void; onClose: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const free = documents.library?.documents.filter(d => !linked.includes(d.id)) ?? []
   const [picked, setPicked] = useState<number[]>([])
   const [uploading, setUploading] = useState(!free.length)
+  const [draft, setDraft] = useState<NewDocument>()
   const dialog = useRef<HTMLDialogElement>(null)
+  const unsaved = !!documents.upload || picked.length > 0 || (!!draft && Object.values(draft).some(Boolean))
   useEffect(() => { dialog.current?.showModal() }, [])
+  // Before the browser can handle the next event, such as Back right after a paste.
+  useLayoutEffect(() => {
+    onUnsaved(unsaved)
+    return () => onUnsaved(false)
+  }, [unsaved, onUnsaved])
   // The close event arrives later, when a file check could already have started the upload.
   function close() {
     documents.cancelUpload()
@@ -112,7 +121,7 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
       <h2 id="add-documents" className="min-w-0 flex-1 basis-48 text-lg font-semibold">{i18n.t('Add PDFs to {name}', { name })}</h2>
       {!documents.upload && <Button type="button" variant="ghost" className="min-h-11 min-w-11 shrink-0" onClick={close}>{i18n.t('Close')}</Button>}
     </div>
-    {uploading ? <UploadForm documents={documents} product={product} onDone={close}
+    {uploading ? <UploadForm documents={documents} product={product} draft={draft} edit={setDraft} onDone={close}
       onCancel={() => { documents.clearRejected(); if (free.length) setUploading(false); else close() }} />
       : <form onSubmit={e => { e.preventDefault(); onAdd(picked); close() }}>
         <ul className="border-t border-border">{free.map(d => <li key={d.id} className="border-b border-border">

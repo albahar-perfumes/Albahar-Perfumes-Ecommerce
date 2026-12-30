@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../../components/Button'
 import { Textarea } from '../../../components/Input'
@@ -9,6 +9,7 @@ import type { Documents, PdfList, UploadTarget } from './useDocuments'
 import './documents.css'
 
 type Titles = Pick<AdminDocument, 'title_ar' | 'title_en'>
+export type NewDocument = Titles & { file?: File }
 
 export function TitleFields({ value, readOnly, onChange }: { value: Titles; readOnly: boolean; onChange: (next: Partial<Titles>) => void }) {
   const { i18n } = useLingui()
@@ -81,31 +82,33 @@ export function UploadStatus({ documents: { upload, rejected, missing, cancelUpl
   </div>
 }
 
-export function UploadForm({ documents, product, onDone, onCancel }: {
-  documents: Documents; product?: number; onDone: (id: number) => void; onCancel: () => void
+/** `draft` belongs to the parent, so it stays when staff open another document. */
+export function UploadForm({ documents, product, draft, edit, onDone, onCancel }: {
+  documents: Documents; product?: number; draft?: NewDocument; edit: (draft?: NewDocument) => void; onDone: (id: number) => void; onCancel: () => void
 }) {
   const { i18n } = useLingui()
   const { busy, upload, send } = documents
-  const [titles, setTitles] = useState<Titles>({ title_ar: '', title_en: '' })
-  const [file, setFile] = useState<File>()
+  const { file, ...titles } = draft ?? { title_ar: '', title_en: '' }
   return <form className="space-y-4" onSubmit={async e => {
     e.preventDefault()
     if (!file) return
     const id = await send({ ...titles, product_id: product }, file, i18n.t('Document uploaded. Publish it in Product documents.'))
-    if (id) onDone(id)
+    if (!id) return
+    edit(undefined)
+    onDone(id)
   }}>
-    <TitleFields value={titles} readOnly={busy} onChange={next => setTitles({ ...titles, ...next })} />
+    <TitleFields value={titles} readOnly={busy} onChange={next => edit({ ...titles, file, ...next })} />
     <UploadStatus documents={documents} target="new" />
     {upload?.target !== 'new' && <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <PdfPicker label={file ? i18n.t('Change PDF') : i18n.t('Choose a PDF')} busy={busy} required={!file}
-          onPick={next => { documents.clearRejected(); setFile(next) }} />
+          onPick={next => { documents.clearRejected(); edit({ ...titles, file: next }) }} />
         {file && <span className="text-sm"><bdi>{file.name}</bdi> · {fileSize(i18n, file.size)}</span>}
       </div>
       <p className="text-sm text-ink-muted">{i18n.t('PDF only, up to {limit}. Hidden from customers until published.', { limit: fileSize(i18n, pdfLimit) })}</p>
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <Button type="submit" aria-disabled={busy}>{i18n.t('Upload')}</Button>
-        <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={() => { documents.cancelUpload(); onCancel() }}>{i18n.t('Cancel')}</Button>
+        <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={() => { documents.cancelUpload(); edit(undefined); onCancel() }}>{i18n.t('Cancel')}</Button>
       </div>
     </>}
   </form>
