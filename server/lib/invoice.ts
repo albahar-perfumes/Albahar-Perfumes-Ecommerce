@@ -3,17 +3,19 @@ import { invoiceLayout } from './invoiceLayout.js'
 import { getDb } from '../db/index.js'
 import { orderItemsFor } from './orders.js'
 import { getSettings } from './settings.js'
+import type { Duties } from './destinations.js'
 
 const money = (amount: number) => `${amount.toFixed(3)} KWD`
 
 type Order = { date: string; total: number; shipping_fee: number; payment_status: 'paid' | 'refunded' | 'pending'; payment_method: 'cash_on_delivery' | 'online';
-  discount: number; discount_code: string | null }
+  discount: number; discount_code: string | null; country: string; duties: Duties | null }
 type Item = { quantity: number; unit_price: number; list_price: number | null; product_name_en: string; variant_name_en: string | null;
   product_name_ar: string; variant_name_ar: string | null; size_ar: string | null; size_en: string | null }
 
 function invoiceData(id: number, customerId?: number) {
   const db = getDb()
-  const order = db.prepare(`SELECT date(created_at,'+3 hours') AS date, total, shipping_fee, payment_status, payment_method, discount, discount_code
+  const order = db.prepare(`SELECT date(created_at,'+3 hours') AS date, total, shipping_fee, payment_status, payment_method, discount, discount_code,
+    country, json_extract(export_data,'$.duties') AS duties
     FROM orders WHERE id=? AND (? IS NULL OR user_id=?)`).get(id, customerId ?? null, customerId ?? null) as Order | undefined
   if (!order) return
   const refunds = db.prepare(`SELECT state,amount FROM refund_audit WHERE order_id=? AND state!='rejected' ORDER BY id`)
@@ -48,6 +50,10 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
   }
   row(ar ? 'رسوم التوصيل' : 'Delivery', money(order.shipping_fee))
   row(ar ? 'الإجمالي' : 'Total', money(order.total), 14)
+  if (order.duties) {
+    row(order.duties === 'DDP' ? (ar ? 'يشمل الإجمالي رسوم الاستيراد والضرائب.' : 'The total includes import duties and taxes.')
+      : ar ? 'لا يشمل الإجمالي رسوم الاستيراد والضرائب. تُدفع عند التوصيل.' : 'The total excludes import duties and taxes. They are due on delivery.', '', 10)
+  }
   const cash = order.payment_method === 'cash_on_delivery'
   row(ar ? 'طريقة الدفع' : 'Payment method', cash ? (ar ? 'الدفع عند الاستلام' : 'Cash on delivery') : (ar ? 'إلكتروني' : 'Online'))
   for (const refund of refunds) {
@@ -59,7 +65,10 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
     : order.payment_status === 'refunded' ? (ar ? 'تم الاسترداد' : 'Refunded') : (ar ? 'مدفوع' : 'Paid')
   row(state, money(order.payment_status === 'refunded' ? order.total : net), 14)
   rule()
-  row(ar ? `يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال ${settings.returnDays} يوما من الاستلام. في الفرع، نرد لك المبلغ بنفس طريقة الدفع، إلا إذا وافقت على طريقة أخرى.`
+  if (order.country !== 'KW') {
+    row(ar ? `لإرجاع منتج مختوم، تواصل معنا خلال ${settings.returnDays} يوما من الاستلام. تدفع أنت تكلفة شحن الإرجاع.`
+      : `To return a sealed product, contact us within ${settings.returnDays} days of delivery. You pay for return shipping.`)
+  } else row(ar ? `يمكن إرجاع المنتجات المغلقة بحالتها الأصلية خلال ${settings.returnDays} يوما من الاستلام. في الفرع، نرد لك المبلغ بنفس طريقة الدفع، إلا إذا وافقت على طريقة أخرى.`
     : `Return sealed products in their original condition within ${settings.returnDays} days of delivery. At the branch, we refund you using your original payment method unless you agree to another one.`)
   pdf.pipe(res.attachment(`ALB-${id}.pdf`).set('Cache-Control', 'private, no-store'))
   pdf.end()

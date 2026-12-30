@@ -32,6 +32,11 @@ export default function AdminDashboard() {
             <span><i className={`inline-block size-[11px] me-2 ${color}`} aria-hidden="true" />{label} (<bdi>{sum.orders}</bdi>)</span>
             <Money amount={sum.total} />
           </p>)}
+        {stats.international.orders > 0 && <div className="mt-2.5 pt-2.5 border-t border-border">
+          {([[i18n.t('Kuwait'), stats.online.orders + stats.cash.orders - stats.international.orders, stats.online.total + stats.cash.total - stats.international.total],
+            [i18n.t('International'), stats.international.orders, stats.international.total]] as const).map(([label, orders, total]) =>
+            <p key={label} className="flex flex-wrap justify-between gap-x-3 text-sm"><span>{label} (<bdi>{orders}</bdi>)</span><Money amount={total} /></p>)}
+        </div>}
         <p className="my-3.5 text-sm text-ink-muted">{i18n.t('Total for orders first confirmed today in Kuwait time, after discounts and including delivery fees. We exclude cancelled orders and do not subtract refunds.')}</p>
         <div className="border-y border-border divide-y divide-border">
           <Line to="/admin/orders?view=settlement" label={i18n.t('Pending settlements')} value={<Money amount={stats.settlements.total} />}>

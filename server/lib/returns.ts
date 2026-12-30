@@ -15,11 +15,13 @@ export function receiveReturn(id: number, staffId: number, request: z.infer<type
   const db = getDb()
   return db.transaction(() => {
     if (!matchesRevision(id, revision)) return 'STALE_ORDER'
-    const order = db.prepare(`SELECT status, (SELECT created_at FROM order_history WHERE order_id=orders.id
+    const order = db.prepare(`SELECT status, country, (SELECT created_at FROM order_history WHERE order_id=orders.id
       AND field='fulfilment' AND new_value='delivered' AND note IS NOT 'migration' ORDER BY id DESC LIMIT 1) AS delivered
-      FROM orders WHERE id=?`).get(id) as { status: string; delivered: string | null } | undefined
+      FROM orders WHERE id=?`).get(id) as { status: string; country: string; delivered: string | null } | undefined
     if (order?.status !== 'delivered') return 'NOT_DELIVERED'
-    if (!order.delivered || Date.now() > Date.parse(order.delivered + 'Z') + getSettings().returnDays * 86400000) return 'RETURN_WINDOW'
+    // A customer abroad asks for the return within the window, and the parcel can then travel for up to 30 days.
+    const days = getSettings().returnDays + (order.country === 'KW' ? 0 : 30)
+    if (!order.delivered || Date.now() > Date.parse(order.delivered + 'Z') + days * 86400000) return 'RETURN_WINDOW'
 
     const lines = db.prepare(`SELECT id AS item_id, product_id, variant_id,
       quantity - coalesce((SELECT sum(quantity) FROM return_items WHERE item_id=oi.id),0) AS quantity

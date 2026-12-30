@@ -1,6 +1,8 @@
 import { i18n } from '@lingui/core'
+import { cancelRequested, type Duties } from '../../../server/lib/destinations'
+import { countryAbroad } from './abroad'
 import { nextStatus, type OrderStep } from './orderSteps'
-import type { AdminOrder, RefundMethod } from './types'
+import type { AdminOrder, CustomsStatus, RefundMethod } from './types'
 
 export function refundMethods(): Record<RefundMethod, string> {
   return { cash: i18n.t('Cash'), bank_transfer: i18n.t('Bank transfer'), original_card: i18n.t('Original card'), other: i18n.t('Other') }
@@ -12,7 +14,14 @@ export function deliveryLabel(status?: string) {
     case 'dispatched': case 'accepted': return i18n.t('Driver coming to shop')
     case 'waiting_pack': return i18n.t('Driver at shop')
     case 'en_route': return i18n.t('Driver going to customer')
-    case 'completed': return i18n.t('Delivered')
+    case 'waiting_validation': return i18n.t('Waiting for Pack N Move to accept')
+    case 'waiting_pickup': return i18n.t('Waiting for pickup')
+    case 'picked_up': return i18n.t('Picked up')
+    case 'delivered_to_warehouse': case 'processing': return i18n.t('At the Pack N Move warehouse')
+    case 'in_transit': return i18n.t('In transit')
+    case 'out_for_delivery': return i18n.t('Out for delivery')
+    case cancelRequested: return i18n.t('Cancellation requested')
+    case 'completed': case 'delivered': return i18n.t('Delivered')
     case 'failed': return i18n.t('Not delivered')
     case 'canceled': return i18n.t('Cancelled')
     default: return status || i18n.t('Unknown')
@@ -21,6 +30,19 @@ export function deliveryLabel(status?: string) {
 
 export function courierLabel({ delivery_id: courier, delivery_status: delivery }: AdminOrder) {
   return courier === 'reserving' ? i18n.t('Checking booking') : courier ? deliveryLabel(delivery) : i18n.t('Not booked')
+}
+
+export function dutiesLabel(duties: Duties) {
+  return duties === 'DDP' ? i18n.t('DDP, the store pays') : i18n.t('DAP, the customer pays')
+}
+
+export function customsLabel(status?: CustomsStatus | null) {
+  switch (status) {
+    case 'waiting': return i18n.t('Waiting for customs')
+    case 'held': return i18n.t('Held at customs')
+    case 'cleared': return i18n.t('Cleared customs')
+    default: return i18n.t('Not recorded')
+  }
 }
 
 export function paymentLabel({ payment_method: method, payment_status: payment, upi_status: gateway }: AdminOrder) {
@@ -51,7 +73,8 @@ export function stepLabel(step: OrderStep, order: AdminOrder, short = false) {
     case 'pack': return short ? i18n.t('Book courier') : i18n.t('Packed, book courier')
     case 'retry': return short ? i18n.t('Pack again') : i18n.t('Return to confirmed')
     case 'advance': return order.status === 'placed' ? i18n.t('Confirm') : statusLabel(nextStatus(order.status))
-    case 'check': return short ? i18n.t('Check') : i18n.t('Check with Armada')
+    case 'check': return short ? i18n.t('Check') : countryAbroad(order) ? i18n.t('Check with Pack N Move') : i18n.t('Check with Armada')
+    case 'fail': return i18n.t('Not delivered')
     case 'cash': return order.payment_status === 'pending' ? i18n.t('Cash collected') : i18n.t('Cash not collected')
     case 'markPaid': return i18n.t('Mark Paid')
     case 'checkRefund': return short ? i18n.t('Check refund') : i18n.t('Check uPayments refund')

@@ -5,6 +5,7 @@ import { changeOrder } from './orderState.js'
 import { buildOrderNotification, sendWhatsAppNotification } from './whatsapp.js'
 import { orderItemsFor } from './orders.js'
 import { logger } from './logger.js'
+import { countries, isCountry } from './destinations.js'
 
 // Reserve part of the 30 status reads/minute for callbacks and refunds. Polls
 // use one attempt and share a cooldown across browser tabs for each order.
@@ -90,8 +91,8 @@ export async function reconcilePayment(orderId: number, trackId: string, source:
 
 export function notifyConfirmedOrder(orderId: number) {
   const db = getDb()
-  const order = db.prepare('SELECT id, user_id, total, shipping_address, payment_method FROM orders WHERE id=?').get(orderId) as {
-    id: number; user_id: number; total: number; shipping_address: string; payment_method: string
+  const order = db.prepare('SELECT id, user_id, total, shipping_address, payment_method, country FROM orders WHERE id=?').get(orderId) as {
+    id: number; user_id: number; total: number; shipping_address: string; payment_method: string; country: string
   }
   const orderUser = db.prepare('SELECT name_en, email FROM users WHERE id = ?').get(order.user_id as number) as { name_en: string; email: string } | undefined
   const orderItems = orderItemsFor<{ product_name_en: string; variant_name_en: string | null; quantity: number; unit_price: number }>(db, [orderId])
@@ -100,15 +101,17 @@ export function notifyConfirmedOrder(orderId: number) {
     quantity: i.quantity,
     unit_price: i.unit_price,
   }))
+  const abroad = isCountry(order.country) && countries[order.country].ar
   let shippingAddress: string | undefined
   try {
     const a = JSON.parse(order.shipping_address)
-    shippingAddress = [a.label, a.area, a.block && `قطعة ${a.block}`, a.street, a.building && `مبنى ${a.building}`,
-      a.floor && `الطابق ${a.floor}`, a.apartment && `الشقة ${a.apartment}`, a.city].filter(Boolean).join(', ')
+    shippingAddress = [a.label, a.recipient, a.area, a.block && `قطعة ${a.block}`, a.street, a.building && `مبنى ${a.building}`,
+      a.floor && `الطابق ${a.floor}`, a.apartment && `الشقة ${a.apartment}`, a.city, a.region, a.postal_code, abroad].filter(Boolean).join(', ')
   } catch { /* Legacy orders may lack an address snapshot. */ }
 
   void sendWhatsAppNotification(
     buildOrderNotification(order, orderUser, notificationItems, shippingAddress,
-      order.payment_method === 'cash_on_delivery' ? 'الدفع عند الاستلام' : undefined),
+      order.payment_method === 'cash_on_delivery' ? 'الدفع عند الاستلام'
+        : abroad ? `شحن دولي إلى ${abroad}` : undefined),
   )
 }

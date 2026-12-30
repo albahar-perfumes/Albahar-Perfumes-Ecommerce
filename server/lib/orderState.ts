@@ -13,7 +13,7 @@ const moves = {
 
 type Fulfilment = keyof typeof moves
 type Payment = 'pending' | 'paid' | 'refunded'
-type Actor = 'armada' | 'gateway' | 'customer' | 'system' | { staffId: number }
+type Actor = 'armada' | 'pack_n_move' | 'gateway' | 'customer' | 'system' | { staffId: number }
 type State = { status: Fulfilment; payment_status: Payment }
 
 export function isValidTransition(current: string, next: string): boolean {
@@ -129,10 +129,10 @@ export function historyFor(ids: number[]) {
 
 // A cancelled booking releases the order for packing again. This is not a
 // staff-selectable fulfilment move or a failed delivery to the customer.
-export function releaseBooking(id: number) {
+export function releaseBooking(id: number, actor: 'armada' | 'pack_n_move' = 'armada') {
   const db = getDb()
   const previous = db.prepare("SELECT status FROM orders WHERE id=? AND delivery_status='canceled'").pluck().get(id)
   if (previous !== 'packed' && previous !== 'confirmed' && previous !== 'dispatched') return
   db.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id)
-  record(id, 'fulfilment', previous, 'confirmed', 'armada', 'courier_cancelled')
+  record(id, 'fulfilment', previous, 'confirmed', actor, 'courier_cancelled')
 }

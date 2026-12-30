@@ -8,6 +8,7 @@ import { restoreStock } from '../lib/inventory.js'
 import { changeOrder, isFulfilment } from '../lib/orderState.js'
 import { validateOrderSig } from './payments/core.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../lib/orders.js'
+import type { Duties } from '../lib/destinations.js'
 
 const router = Router()
 // A booking can have a URL before pickup. A new attempt must earn its own dispatch.
@@ -17,7 +18,8 @@ const customerTrackingUrl = `CASE WHEN o.delivery_tracking_url LIKE 'https://%' 
     WHERE order_id=o.id AND field='fulfilment' AND new_value IN ('confirmed','packed','dispatched')
     ORDER BY id DESC LIMIT 1)='dispatched')) THEN o.delivery_tracking_url END AS delivery_tracking_url`
 const customerFields = `o.id, o.user_id, o.status, o.payment_status, o.payment_method, o.total, o.discount, o.coupon_id,
-  o.shipping_fee, o.address_id, o.shipping_address, o.notes, o.created_at, o.delivery_status, ${customerTrackingUrl}`
+  o.shipping_fee, o.address_id, o.shipping_address, o.notes, o.created_at, o.delivery_status, o.country,
+  json_extract(o.export_data, '$.duties') AS duties, ${customerTrackingUrl}`
 
 router.get('/', requireAuth, (req, res) => {
   const db = getDb()
@@ -57,9 +59,10 @@ router.get('/:id/tracking', (req, res) => {
   const id = Number(req.params.id)
   const db = getDb()
   const guest = !req.user && typeof req.query.sig === 'string' && validateOrderSig(id, req.query.sig)
-  const order = Number.isSafeInteger(id) && id > 0 && db.prepare(`SELECT o.id, o.status, ${customerTrackingUrl}
+  const order = Number.isSafeInteger(id) && id > 0 && db.prepare(`SELECT o.id, o.status, o.country, json_extract(o.export_data, '$.duties') AS duties,
+    json_extract(o.export_data, '$.estimate') AS estimate, ${customerTrackingUrl}
     FROM orders o WHERE o.id=? AND (o.user_id=? OR ?=1)`).get(id, req.user?.id ?? null, Number(guest)) as
-    { id: number; status: string; delivery_tracking_url: string | null } | undefined
+    { id: number; status: string; country: string; duties: Duties | null; estimate: string | null; delivery_tracking_url: string | null } | undefined
   if (!order) return void res.status(404).json({ ok: false, error: 'Order not found' })
 
   const events = db.prepare(`SELECT new_value AS status, created_at AS time, old_value IS NULL AS initial
@@ -72,7 +75,7 @@ router.get('/:id/tracking', (req, res) => {
     if (initial && status === 'confirmed') steps.push({ status: 'placed', time })
     steps.push({ status, time })
   }
-  res.json({ ok: true, data: { ...order, steps } })
+  res.json({ ok: true, data: { ...order, estimate: order.estimate && JSON.parse(order.estimate), steps } })
 })
 
 router.get('/:id', requireAuth, (req, res) => {

@@ -15,6 +15,11 @@ import { Quantity } from '../components/shop/Quantity'
 import { ShopIcon } from '../components/shop/ShopIcon'
 import { ShopPhoto } from '../components/shop/ShopPhoto'
 import { CheckoutProgress, DeliveryEstimate, OrderNavigation } from '../components/shop/CheckoutProgress'
+import { CountrySelect } from '../components/CountryAddress'
+import { ExportNotice } from '../components/shop/ExportNotice'
+import { useDestinations, useShippingCountry, useShippingQuote } from '../hooks/useShipping'
+import { shippingLines } from '../lib/api/shipping'
+import { countryName, tooHeavyNote } from '../lib/abroad'
 import '../components/shop/purchase.css'
 
 export function CartPage() {
@@ -23,6 +28,12 @@ export function CartPage() {
   const { items, total, updateQuantity, removeItem, refreshPrices } = useCart()
   const { key } = useLocation()
   const prices = useCartPrices(refreshPrices)
+  const destinations = useDestinations()
+  const [shipTo, setShipTo] = useShippingCountry(destinations)
+  const { quote, failed: quoteFailed, retry: retryQuote } = useShippingQuote(shipTo?.country, shippingLines(items))
+  const refused = !!quote && (quote.tooHeavy || quote.blocked.length > 0)
+  const fee = quote?.freeOver != null && total >= quote.freeOver ? 0 : quote?.fee ?? null
+  const priced = quote && !refused && fee !== null
   const heading = useRef<HTMLHeadingElement>(null)
   const rows = useRef(new Map<string, HTMLAnchorElement>())
   const savings = items.reduce((sum, item) => {
@@ -51,6 +62,7 @@ export function CartPage() {
             const label = [name, size].filter(Boolean).join(' · ')
             const atLimit = variant?.stock != null && item.quantity >= variant.stock
             const id = cartKey(product.id, variant?.id)
+            const blocked = quote?.blocked.some(line => line.product_id === product.id && line.variant_id === (variant?.id ?? null))
             return <li key={id} className="g1-cart-item">
               <Link to={productUrl(product.slug || String(product.id), variant?.id)} state={{ shopBack: true }}
                 className="g1-cart-product" aria-label={label} aria-describedby={atLimit ? `stock-${id}` : undefined}
@@ -61,6 +73,7 @@ export function CartPage() {
                 <span className="g1-cart-photo"><ShopPhoto src={shopImages(product.images)[0]} size={200} /></span>
                 <span><strong>{name}</strong>{size && <bdi>{size}</bdi>}
                   {atLimit && <span id={`stock-${id}`} className="order-limit block text-sm text-ink-muted">{i18n.t('Quantity limit reached')}</span>}
+                  {blocked && shipTo && <span className="order-blocked">{i18n.t('We cannot ship this product to {country}.', { country: countryName(shipTo.country) })}</span>}
                 </span>
               </Link>
               <div className="g1-price">
@@ -86,13 +99,20 @@ export function CartPage() {
             <div><span>{i18n.t('Sale savings')}</span><bdi dir="ltr">-{formatKWD(savings)}</bdi></div>
           </>}
           <div><span>{i18n.t('Subtotal')}</span><bdi dir="ltr">{formatKWD(total)}</bdi></div>
-          <div><span>{i18n.t('Delivery')}</span><span>{i18n.t('Calculated at checkout')}</span></div>
+          <div><span>{i18n.t('Delivery')}</span>{priced ? <bdi dir="ltr">{formatKWD(fee)}</bdi> : <span>{i18n.t('Calculated at checkout')}</span>}</div>
         </div>
-        <DeliveryEstimate />
+        <CountrySelect id="ship-to" label={i18n.t('Deliver to')} value={shipTo?.country} destinations={destinations} onChange={country => setShipTo(country ?? null)} />
+        {refused && shipTo && <p id="export-problem" role="alert">{quote.tooHeavy ? tooHeavyNote(shipTo.country)
+          : i18n.t('Some products cannot be shipped to {country}. Remove them or choose another country.', { country: countryName(shipTo.country) })}</p>}
+        {quoteFailed && <p role="alert">{i18n.t('Failed to load data')}{' '}
+          <button type="button" className="min-h-11 underline" onClick={retryQuote}>{i18n.t('Retry')}</button></p>}
+        {priced && <ExportNotice quote={quote} total={total + fee} />}
+        <DeliveryEstimate abroad={shipTo?.estimate} />
         <CartPriceNotice {...prices} />
-        <OrderAction total={total}>
-          <Link className="g1-buy" to="/checkout" onClick={event => rememberShopLink(event, key, 'checkout')}
-            ref={node => restoreShopFocus(node, key, 'checkout')}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></Link>
+        <OrderAction total={priced ? Math.round((total + fee) * 1000) / 1000 : total}>
+          {refused ? <button type="button" className="g1-buy" disabled aria-describedby="export-problem">{i18n.t('Checkout')} <ShopIcon name="arrow" /></button>
+            : <Link className="g1-buy" to="/checkout" onClick={event => rememberShopLink(event, key, 'checkout')}
+            ref={node => restoreShopFocus(node, key, 'checkout')}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></Link>}
         </OrderAction>
       </aside>
     </div>}

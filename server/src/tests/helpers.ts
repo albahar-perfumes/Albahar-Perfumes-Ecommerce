@@ -13,6 +13,7 @@ export type TestApp = {
   server: Server
   port: number
   armada: ReturnType<typeof setupGlobalMock>
+  carrier: typeof carrier
   fetch: (path: string, init?: RequestInit) => Promise<Response>
   loginAs: (role: AccountRole, permissions?: readonly Permission[]) => Promise<{ token: string; userId: number }>
 }
@@ -20,6 +21,30 @@ export type TestApp = {
 let _lastUpayChargeBody: Record<string, unknown> | null = null
 export const paymentFake = { captured: false, reads: 0 }
 export function getLastUpayChargeBody(): Record<string, unknown> | null { return _lastUpayChargeBody }
+
+/** Pack N Move, answering the way its demo account does. */
+const carrier = {
+  requests: [] as { path: string; body: Record<string, unknown> }[],
+  shipment: undefined as (() => Response | Promise<Response>) | undefined,
+  cancellation: () => Response.json({ data: { status: 'Pending' } }),
+  events: new Map<string, string>(),
+}
+async function packNMove(url: string, init?: RequestInit) {
+  if (new Headers(init?.headers).get('Authorization') !== 'test-pnm-key') return Response.json({ message: 'Unauthenticated' }, { status: 401 })
+  const { pathname, searchParams } = new URL(url)
+  if (pathname === '/api/shipments/track') {
+    const title = carrier.events.get(searchParams.get('pnm_number') ?? '')
+    if (!title) return Response.json({ message: 'wrong pnm_number' }, { status: 404 })
+    return Response.json({ trackingResult: [{ title, notes: 'Note', location: 'Kuwait', updated_at: '2026-12-30 10:00:00', is_current: true }] })
+  }
+  const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+  carrier.requests.push({ path: pathname, body })
+  if (pathname === '/api/address_books') return Response.json({ data: { id: 77 } }, { status: 201 })
+  if (pathname === '/api/shipments/cancel') return carrier.cancellation()
+  if (carrier.shipment) return carrier.shipment()
+  return Response.json({ data: { pnm_number: '99514490680', status: 'waiting_pickup', reference_1: body.reference_1,
+    tracking_url: 'https://pnm.test/tracking?num=99514490680', label_url: 'https://pnm.test/label/99514490680' } }, { status: 201 })
+}
 
 // The sandbox returns a payment link containing the session id.
 function setupGlobalMock() {
@@ -36,6 +61,7 @@ function setupGlobalMock() {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (urlStr.startsWith('https://pnm.test/api/')) return packNMove(urlStr, init)
     if (urlStr.startsWith('https://api.kapso.ai/')) {
       armada.alerts.push(JSON.parse(String(init?.body)).text?.body)
       return Response.json({ messages: [{ id: 'fixture' }] })
@@ -201,6 +227,7 @@ export async function createFullTestApp(): Promise<TestApp> {
   app.use('/api', (await import('../../routes/menu.js')).menu)
   app.use('/api', (await import('../../routes/homepage.js')).homepage)
   app.use('/api', (await import('../../routes/policies.js')).policies)
+  app.use('/api', (await import('../../routes/shipping.js')).shipping)
   app.use('/api', def(paymentCheckoutRoutes))
   app.use('/api', def(paymentCallbackRoutes))
   app.use('/api', def(paymentWebhookRoutes))
@@ -255,5 +282,5 @@ export async function createFullTestApp(): Promise<TestApp> {
     return { token: json.data.token, userId: json.data.user.id }
   }
 
-  return { db, app, server, port, armada, fetch: customFetch, loginAs }
+  return { db, app, server, port, armada, carrier, fetch: customFetch, loginAs }
 }

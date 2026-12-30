@@ -58,6 +58,11 @@
 #cash-info p:first-child { min-height: 1lh; }
 #cash-info p + p { margin-top: 4px; color: var(--color-primary-text); font-weight: 550; }
 
+.order-summary .shop-country { margin-block: 14px; }
+.order-export { display: grid; gap: 6px; margin-block: 14px; font-size: .875rem; }
+.order-export a { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; color: var(--color-primary-text); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.order-blocked { display: block; font-size: .875rem; font-weight: 600; color: var(--color-primary-text); }
+
 .order-summary { background: var(--color-surface); padding: clamp(20px, 2.5vw, 40px); }
 .order-breakdown { margin-block: 14px; display: grid; gap: 9px; font-size: .94rem; font-variant-numeric: tabular-nums; }
 .order-breakdown > div, .order-action > div { display: flex; justify-content: space-between; gap: 2px 12px; align-items: baseline; flex-wrap: wrap; }

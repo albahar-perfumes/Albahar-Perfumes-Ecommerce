@@ -5,7 +5,7 @@ import type { AdminOrder } from '../../lib/types'
 
 export function OrderHistory({ order, locale, branchName }: { order: AdminOrder; locale: string; branchName: (key: string) => string }) {
   const { i18n } = useLingui()
-  const actors = { armada: i18n.t('Armada'), staff: i18n.t('Staff member'), gateway: i18n.t('Payment gateway'), customer: i18n.t('Customer'), system: i18n.t('System') }
+  const actors = { armada: i18n.t('Armada'), pack_n_move: i18n.t('Pack N Move'), staff: i18n.t('Staff member'), gateway: i18n.t('Payment gateway'), customer: i18n.t('Customer'), system: i18n.t('System') }
   return (
     <section className="border-border border-t pt-4">
       <h3 className="font-semibold mb-3">{i18n.t('Order history')}</h3>
@@ -39,7 +39,7 @@ export function OrderHistory({ order, locale, branchName }: { order: AdminOrder;
             </> : <>
               {reason && <p dir="auto">{reason}</p>}
               {code === 'expired' && <p>{i18n.t('Payment timed out')}</p>}
-              {code === 'courier_cancelled' && <p>{i18n.t('Armada cancelled the booking. Book a new courier.')}</p>}
+              {code === 'courier_cancelled' && <p>{event.actor === 'pack_n_move' ? i18n.t('Pack N Move cancelled the shipment.') : i18n.t('Armada cancelled the booking. Book a new courier.')}</p>}
               {code === 'staff_cancelled' && <p>{i18n.t('Staff cancelled the booking.')}</p>}
               {code === 'migration' && <p>{i18n.t('Status at migration')}</p>}
               {code === 'legacy_booking' && <p>{i18n.t('Existing courier booking')}</p>}

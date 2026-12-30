@@ -62,6 +62,7 @@ export type OrderFilters = {
   payment_method: Order['payment_method'] | 'all'
   payment_status: Order['payment_status'] | 'all'
   settlement_status: NonNullable<AdminOrder['settlement_status']> | 'all'
+  destination: 'kuwait' | 'international' | 'all'
 }
 
 /** A search from the work queue looks through every order, including the ones no longer in the queue. */

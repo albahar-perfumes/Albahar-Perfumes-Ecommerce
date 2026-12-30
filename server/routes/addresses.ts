@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
+import { addForeignAddress, foreignAddress } from '../lib/international.js'
 
 const router = Router()
 
@@ -15,6 +16,15 @@ router.get('/', requireAuth, (req, res) => {
 router.post('/', requireAuth, (req, res) => {
   const db = getDb()
   const { label, street, city, area, block, building, floor, apartment, is_default, latitude, longitude } = req.body
+  if (req.body.country != null && req.body.country !== 'KW') {
+    const parsed = foreignAddress.safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_ADDRESS' })
+    const id = db.transaction(() => {
+      if (is_default) db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
+      return addForeignAddress(db, req.user!.id, parsed.data, !!is_default)
+    })()
+    return void res.status(201).json({ ok: true, data: db.prepare('SELECT * FROM addresses WHERE id = ?').get(id) })
+  }
   if (!street || !city || !area || !block) {
     res.status(400).json({ ok: false, error: 'street, city, area and block are required' })
     return
@@ -45,6 +55,18 @@ router.put('/:id', requireAuth, (req, res) => {
     return
   }
   const { label, street, city, area, block, building, floor, apartment, is_default, latitude, longitude } = req.body
+  if (existing.country !== 'KW' || (req.body.country != null && req.body.country !== 'KW')) {
+    // An address keeps its country, because the two forms share almost no fields.
+    const parsed = foreignAddress.safeParse({ ...existing, ...req.body })
+    if (!parsed.success || parsed.data.country !== existing.country) return void res.status(400).json({ ok: false, error: 'INVALID_ADDRESS' })
+    const a = parsed.data
+    db.transaction(() => {
+      if (is_default) db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
+      db.prepare('UPDATE addresses SET label=?, recipient=?, street=?, city=?, region=?, postal_code=?, is_default=? WHERE id=?')
+        .run(a.label, a.recipient, a.street, a.city, a.region, a.postal_code, is_default === undefined ? existing.is_default : Number(!!is_default), existing.id)
+    })()
+    return void res.json({ ok: true, data: db.prepare('SELECT * FROM addresses WHERE id = ?').get(existing.id) })
+  }
   if ((street && street.length > 255) || (city && city.length > 100) || (label && label.length > 100) || (area && area.length > 100) || (block && block.length > 100) || (building && building.length > 100)) {
     res.status(400).json({ ok: false, error: 'Field too long. Max: street 255, city 100, label 100, area 100, block 100, building 100' })
     return

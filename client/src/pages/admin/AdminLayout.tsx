@@ -89,6 +89,7 @@ function AdminContent() {
     { label: i18n.t({ id: 'admin.management', message: 'Admin' }), pages: [
       { path: '/admin/staff', label: i18n.t('Staff'), any: ['manage_staff'] },
       { path: '/admin/settings', label: i18n.t('Store settings'), any: ['edit_store_settings'] },
+      { path: '/admin/destinations', label: i18n.t('International shipping'), any: ['edit_store_settings'] },
     ] },
   ]
   const nav: AdminNav = { areas, groups: groups.map(group => ({ ...group, pages: allowed(group.pages) })).filter(group => group.pages.length) }

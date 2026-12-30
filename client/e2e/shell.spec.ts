@@ -23,7 +23,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     const fixtures: Record<string, unknown> = {
       '/api/settings': { announcement: { enabled: false } },
       '/api/homepage': null,
-      '/api/admin/stats': { online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, settlements: { orders: 0, total: 0 }, lowSizes: 0 },
+      '/api/admin/stats': { online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, international: { orders: 0, total: 0 }, settlements: { orders: 0, total: 0 }, lowSizes: 0 },
       '/api/categories': [{ id: 17, slug: 'test-oils', name_en: 'Test oils', name_ar: 'زيوت الاختبار' }],
     }
     return route.fulfill({ json: { ok: true, data: url.pathname in fixtures ? fixtures[url.pathname] : [], total: 0 } })

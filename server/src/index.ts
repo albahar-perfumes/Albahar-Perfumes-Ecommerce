@@ -24,6 +24,8 @@ import { documents } from '../routes/documents.js'
 import { library } from '../routes/library.js'
 import { homepage, campaignPages } from '../routes/homepage.js'
 import { policies } from '../routes/policies.js'
+import { shipping } from '../routes/shipping.js'
+import { startShipmentTracking } from '../lib/shipments.js'
 import { shopPages } from '../routes/shopPages.js'
 import productRoutes from '../routes/products.js'
 import searchRoutes from '../routes/search.js'
@@ -192,6 +194,7 @@ try {
   initializeDb()
   seedDatabase()
   startAbandonedOrderCleanup()
+  startShipmentTracking()
 } catch (e) {
   console.error('FATAL: Database initialization failed:', e)
   process.exit(1)
@@ -308,6 +311,7 @@ app.use('/api', settings)
 app.use('/api', menu)
 app.use('/api', homepage)
 app.use('/api', policies)
+app.use('/api', shipping)
 app.use('/api/coupons', couponRoutes)
 app.use('/api', paymentCheckoutRoutes)
 app.use('/api', paymentCallbackRoutes)

@@ -6,13 +6,19 @@ import type { Address } from '../lib/types'
 import { NominatimAreaInput } from './NominatimAreaInput'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
+import type { Country } from '../../../server/lib/destinations'
+import type { OpenDestination } from '../lib/api/shipping'
+import { AbroadAddressFields, CountrySelect } from './CountryAddress'
 
 export interface AddressForm {
   label: string; street: string; city: string; area: string; block: string; building: string; floor: string; apartment: string
   latitude?: number; longitude?: number
+  /** Missing for an address in Kuwait. */
+  country?: Country; recipient?: string; region?: string; postal_code?: string
 }
 
 interface AddressSelectorProps {
+  destinations: OpenDestination[]
   addresses: Address[]
   loadingAddr: boolean
   showAddrForm: boolean
@@ -28,6 +34,7 @@ interface AddressSelectorProps {
 }
 
 export function AddressSelector({
+  destinations,
   addresses, loadingAddr, showAddrForm, addrForm, addrError, savingAddr,
   selectedAddress, guestAddress, onToggleForm, onAddrFormChange, onSaveAddress, onSelectAddress,
 }: AddressSelectorProps) {
@@ -52,11 +59,16 @@ export function AddressSelector({
 
       {showAddrForm && (
         <div className="my-3 space-y-3">
+          <CountrySelect id="checkout-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations}
+            onChange={country => onAddrFormChange({ ...addrForm, country, city: country ? '' : 'Kuwait', street: '', latitude: undefined, longitude: undefined })} />
           <label className="block"><span className="text-sm text-ink-dim mb-1 block">{i18n.t('Label (e.g. Home)')}</span>
             <Input type="text" value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
           </label>
 
-          <NominatimAreaInput
+          {addrForm.country ? <div className="shop-form shop-address-form">
+            <AbroadAddressFields prefix="checkout" country={addrForm.country} form={addrForm} invalid={!!addrError}
+              onChange={change => onAddrFormChange({ ...addrForm, ...change })} />
+          </div> : <><NominatimAreaInput
             area={addrForm.area}
             invalid={missing(addrForm.area)}
             street={addrForm.street}
@@ -101,7 +113,7 @@ export function AddressSelector({
             </label>
           </div>
 
-          <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} />
+          <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} /></>}
 
           {addrError && <p id="address-error" role="alert" className="text-sm">{addrError}</p>}
           <Button type="button" onClick={onSaveAddress} disabled={savingAddr}>{i18n.t('Save Address')}</Button>

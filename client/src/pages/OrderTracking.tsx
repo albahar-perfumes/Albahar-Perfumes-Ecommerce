@@ -12,6 +12,7 @@ import { getTracking, type Tracking } from '../lib/api/orders'
 import type { OrderStatus } from '../lib/config'
 import { customerStatusLabel } from '../lib/orderLabels'
 import { shopTime } from '../lib/shopDate'
+import { countryAbroad, dutiesNote } from '../lib/abroad'
 
 const progress: OrderStatus[] = ['placed', 'confirmed', 'packed', 'dispatched', 'delivered']
 
@@ -37,11 +38,17 @@ function TrackingDetails({ id, sig }: { id: number; sig: string }) {
   }, [id, sig])
 
   const title = i18n.t('Track order')
+  const abroad = countryAbroad(order)
   return (
     <SplitPage title={<>{title} {id > 0 && <bdi>#{id}</bdi>}</>} action={<div className="shop-track">
       {order?.delivery_tracking_url && <a href={order.delivery_tracking_url} target="_blank" rel="noopener noreferrer"
         data-variant="primary" className="shared-button shop-button">{i18n.t('Track courier')}</a>}
       {order !== null && <div className="shop-track-invoice">{order && <InvoiceButtons id={id} sig={user ? undefined : sig} />}</div>}
+      {abroad && order && <div className="shop-switch">
+        {order.estimate && <p>{i18n.t('Delivery estimate')}: {order.estimate[locale]}</p>}
+        {order.duties && <p>{dutiesNote(order.duties, abroad)}</p>}
+        <Link className="shop-link" to="/international">{i18n.t('International shipping and returns')}</Link>
+      </div>}
       <p className="shop-switch">{i18n.t('Need help with this order?')} <Link className="shop-link" to="/contact">{i18n.t('Contact Us')}</Link></p>
     </div>}>
       <Seo title={title} />

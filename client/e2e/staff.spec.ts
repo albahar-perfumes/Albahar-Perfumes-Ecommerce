@@ -17,6 +17,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     const url = new URL(route.request().url())
     if (url.origin !== baseURL) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
+    if (url.pathname.endsWith('/shipping')) return route.fulfill({ json: { ok: true, data: null } })
     const data = url.pathname === '/api/admin/products' ? [{ id: 1, name_en: 'Oud', price: 10, wholesale_price: 8, stock: 7 }] : []
     return route.fulfill({ json: { ok: true, data, total: data.length } })
   })
@@ -348,7 +349,7 @@ test('the phone menu lists only the pages staff can open and gives focus back wh
 test('Today adds up the sales and opens the orders whose cash Armada still holds', async ({ page }) => {
   await new StaffSession(page).signIn(['view_orders'])
   await page.route('**/api/admin/stats', route => route.fulfill({ json: { ok: true, data: {
-    online: { orders: 2, total: 30.5 }, cash: { orders: 1, total: 12.25 }, settlements: { orders: 3, total: 41 }, lowSizes: 6 } } }))
+    online: { orders: 2, total: 30.5 }, cash: { orders: 1, total: 12.25 }, international: { orders: 0, total: 0 }, settlements: { orders: 3, total: 41 }, lowSizes: 6 } } }))
   await page.goto('/admin')
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
   await expect(page.getByRole('main')).toContainText('42.750')

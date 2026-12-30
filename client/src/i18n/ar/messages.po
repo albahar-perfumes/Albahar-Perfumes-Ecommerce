@@ -8305,3 +8305,632 @@ msgstr "إزالة الغلاف"
 #: src/pages/admin/library/LibraryParts.tsx
 msgid "Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover."
 msgstr "اختر صورة بصيغة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت. تظهر الصورة كاملة إذا كانت نسبة عرضها إلى ارتفاعها 3:4. إذا لم تختر صورة، يظهر عنوان الكتاب على غلاف بسيط."
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "We cannot ship this product to {country}."
+msgstr "لا يمكننا شحن هذا المنتج إلى {country}."
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Deliver to"
+msgstr "التوصيل إلى"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Some products cannot be shipped to {country}. Remove them or choose another country."
+msgstr "لا يمكن شحن بعض المنتجات إلى {country}. أزلها أو اختر دولة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We do not deliver to {country} at the moment."
+msgstr "لا نوصّل إلى {country} حاليًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We cannot ship these products to {country}: {products}. Remove them or choose another address."
+msgstr "لا يمكننا شحن هذه المنتجات إلى {country}: {products}. أزلها أو اختر عنوانًا آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We cannot ship an order of this value abroad."
+msgstr "لا يمكننا شحن طلب بهذه القيمة إلى خارج الكويت."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is only available in Kuwait."
+msgstr "الدفع عند الاستلام متاح في الكويت فقط."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We cannot ship this order to the selected address. Review it and try again."
+msgstr "لا يمكننا شحن هذا الطلب إلى العنوان المحدد. راجع العنوان وحاول مجددًا."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Enter a phone number with its country code, such as {code}."
+msgstr "أدخل رقم هاتف مع رمز الدولة، مثل {code}."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Fill in the required address fields."
+msgstr "املأ حقول العنوان المطلوبة."
+
+#. js-lingui-explicit-id
+#: src/components/shop/ExportNotice.tsx
+#: src/pages/OrderTracking.tsx
+msgid "International shipping and returns"
+msgstr "الشحن والإرجاع الدوليان"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Country"
+msgstr "الدولة"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminOrders.tsx
+msgid "Kuwait"
+msgstr "الكويت"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminOrders.tsx
+msgid "International"
+msgstr "دولي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminProduct.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "International shipping"
+msgstr "الشحن الدولي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Pack N Move is not connected, so shoppers cannot choose any of these countries. Ask the developer to add its address and key to the server."
+msgstr "لم يُربط المتجر بشركة Pack N Move، لذلك لا يمكن للمتسوقين اختيار أي من هذه الدول. اطلب من المطوّر إضافة عنوان الخدمة ومفتاحها إلى الخادم."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Countries"
+msgstr "الدول"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Closed"
+msgstr "مغلق"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Open another country? You will lose your unsaved changes."
+msgstr "هل تريد فتح دولة أخرى؟ ستفقد التغييرات غير المحفوظة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Publish the international shipping policy before you open a country."
+msgstr "انشر سياسة الشحن الدولي قبل فتح أي دولة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Open the policy"
+msgstr "فتح السياسة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Add at least one shipping rate before you open this country."
+msgstr "أضف سعر شحن واحدًا على الأقل قبل فتح هذه الدولة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Enter the delivery estimate in both languages before you open this country."
+msgstr "أدخل موعد التوصيل المتوقع باللغتين قبل فتح هذه الدولة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Enter the exchange rate before you open this country."
+msgstr "أدخل سعر الصرف قبل فتح هذه الدولة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Ship orders to {country}"
+msgstr "شحن الطلبات إلى {country}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Shipping rates"
+msgstr "أسعار الشحن"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Each rate covers parcels up to its weight. A shopper cannot order a parcel that is heavier than the last rate. A large, light parcel counts by its size."
+msgstr "يشمل كل سعر الطرود حتى الوزن المحدد له. لا يمكن للمتسوق طلب طرد أثقل من آخر سعر. يُحسب الطرد الكبير الخفيف حسب حجمه."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Up to (kg)"
+msgstr "حتى (كجم)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Fee (KD)"
+msgstr "الرسوم (د.ك)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Remove rate {number}"
+msgstr "إزالة السعر {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Add rate"
+msgstr "إضافة سعر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "What shoppers see"
+msgstr "ما يراه المتسوقون"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Delivery estimate (AR)"
+msgstr "موعد التوصيل المتوقع (بالعربية)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Delivery estimate (EN)"
+msgstr "موعد التوصيل المتوقع (بالإنجليزية)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "1 KWD in {currency}"
+msgstr "قيمة الدينار الكويتي بعملة {currency}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "Import duties"
+msgstr "رسوم الاستيراد"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "DAP: the customer pays before delivery"
+msgstr "DAP: يدفعها العميل قبل التسليم"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "DDP: the store pays"
+msgstr "DDP: يدفعها المتجر"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Choose DDP only if Pack N Move bills the store for duties. The exchange rate only sets the approximate total. The store always charges in KWD."
+msgstr "اختر DDP فقط إذا كانت Pack N Move تحاسب المتجر على رسوم الاستيراد. يحدد سعر الصرف الإجمالي التقريبي فقط. يحصّل المتجر المبلغ بالدينار الكويتي دائمًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Restricted contents"
+msgstr "المحتويات المقيّدة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Turn these on only with written approval from Pack N Move and from the authorities of this country."
+msgstr "فعّل هذه الخيارات فقط بموافقة خطية من Pack N Move ومن الجهات المختصة في هذه الدولة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Allow products with alcohol"
+msgstr "السماح بالمنتجات التي تحتوي على كحول"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Allow products with agarwood (oud)"
+msgstr "السماح بالمنتجات التي تحتوي على العود"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Saved."
+msgstr "تم الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "Destination"
+msgstr "الوجهة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Pack N Move ships this order to {country}."
+msgstr "تشحن Pack N Move هذا الطلب إلى {country}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "After you book, print the shipping label and the commercial invoice and attach them to the parcel."
+msgstr "بعد الحجز، اطبع ملصق الشحن والفاتورة التجارية وأرفقهما بالطرد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Pack N Move reviews every cancellation. Until it approves, the order stays open and its items stay out of stock."
+msgstr "تراجع Pack N Move كل طلب إلغاء. يبقى الطلب مفتوحًا ولا تعود منتجاته إلى المخزون حتى توافق."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderRow.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move"
+msgstr "Pack N Move"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Pack N Move cancelled the shipment."
+msgstr "ألغت Pack N Move الشحنة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Carrier"
+msgstr "شركة الشحن"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Customs status"
+msgstr "حالة الجمارك"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Latest tracking"
+msgstr "آخر تحديث للتتبع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Shipping label"
+msgstr "ملصق الشحن"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Commercial invoice"
+msgstr "الفاتورة التجارية"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Could not open the commercial invoice. Try again."
+msgstr "تعذّر فتح الفاتورة التجارية. حاول مجددًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Change the customs status"
+msgstr "تغيير حالة الجمارك"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move did not confirm this booking. Find the reference {reference} in the Pack N Move portal."
+msgstr "لم تؤكد Pack N Move هذا الحجز. ابحث عن المرجع {reference} في بوابة Pack N Move."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Shipment number from the portal"
+msgstr "رقم الشحنة من البوابة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Use this shipment"
+msgstr "استخدام هذه الشحنة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "The portal has no shipment with this reference"
+msgstr "لا توجد في البوابة شحنة بهذا المرجع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "How did you check?"
+msgstr "كيف تحققت؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Are you sure that Pack N Move has no shipment for {reference}? Releasing the hold allows a second booking."
+msgstr "هل أنت متأكد أن Pack N Move ليس لديها شحنة بالمرجع {reference}؟ يتيح هذا الإجراء حجزًا ثانيًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move is reviewing the cancellation. Record its decision here."
+msgstr "تراجع Pack N Move طلب الإلغاء. سجّل قرارها هنا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Where did you see the decision?"
+msgstr "أين اطّلعت على القرار؟"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Approved, shipment cancelled"
+msgstr "تمت الموافقة وأُلغيت الشحنة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Rejected, shipment continues"
+msgstr "رُفض الإلغاء وتستمر الشحنة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Weight (g)"
+msgstr "الوزن (جم)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Length (cm)"
+msgstr "الطول (سم)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Width (cm)"
+msgstr "العرض (سم)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Height (cm)"
+msgstr "الارتفاع (سم)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Shoppers outside Kuwait can order this product only when all of these details are complete."
+msgstr "لا يمكن للمتسوقين خارج الكويت طلب هذا المنتج إلا بعد اكتمال كل هذه البيانات."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Customs (HS) code"
+msgstr "رمز الجمارك (HS)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "6 to 12 digits"
+msgstr "من 6 إلى 12 رقمًا"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Country of origin (two letters, such as KW)"
+msgstr "بلد المنشأ (حرفان بالإنجليزية، مثل KW)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Contents"
+msgstr "المحتويات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Not checked"
+msgstr "لم يُتحقق منه"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Contains alcohol"
+msgstr "يحتوي على كحول"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Oil, no alcohol"
+msgstr "زيت بلا كحول"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Solid"
+msgstr "صلب"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Agarwood (oud)"
+msgstr "العود"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Contains agarwood"
+msgstr "يحتوي على العود"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "No agarwood"
+msgstr "لا يحتوي على العود"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Countries that allow this product"
+msgstr "الدول التي تسمح بهذا المنتج"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "One packed unit of {size}"
+msgstr "وحدة مغلّفة واحدة من {size}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "One packed unit"
+msgstr "وحدة مغلّفة واحدة"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Save shipping details"
+msgstr "حفظ بيانات الشحن"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move booked for order {id}. The shipment number is {number}."
+msgstr "حُجز الطلب {id} مع Pack N Move. رقم الشحنة هو {number}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not confirm the booking. Check its portal before you book again."
+msgstr "لم تؤكد Pack N Move الحجز. تحقّق من بوابتها قبل الحجز مجددًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move is reviewing the cancellation. The order stays open until you record its decision."
+msgstr "تراجع Pack N Move طلب الإلغاء. يبقى الطلب مفتوحًا حتى تسجّل قرارها."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not confirm this number, or another order already uses it."
+msgstr "لم تؤكد Pack N Move هذا الرقم، أو أنه مستخدم في طلب آخر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "The shipment is cancelled. You can now cancel order {id} or book it again."
+msgstr "أُلغيت الشحنة. يمكنك الآن إلغاء الطلب {id} أو حجزه مجددًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "The shipment for order {id} continues."
+msgstr "تستمر شحنة الطلب {id}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: {status}."
+msgstr "الطلب {id}: {status}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Could not release this booking. Refresh the order and try again."
+msgstr "تعذّر السماح بالحجز مجددًا. حدّث الطلب وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: Pack N Move now shows \"{status}\"."
+msgstr "الطلب {id}: الحالة الآن لدى Pack N Move هي «{status}»."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: Pack N Move shows \"{title}\". Nothing changed on this order."
+msgstr "الطلب {id}: الحالة لدى Pack N Move هي «{title}». لم يتغير شيء في هذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Could not confirm the delivery status with Pack N Move. Nothing changed on this order. Try again."
+msgstr "تعذّر تأكيد حالة التوصيل مع Pack N Move. لم يتغير شيء في هذا الطلب. حاول مجددًا."
+
+#. js-lingui-explicit-id
+#: src/lib/abroad.ts
+msgid "The price includes import duties and taxes."
+msgstr "يشمل السعر رسوم الاستيراد والضرائب."
+
+#. js-lingui-explicit-id
+#: src/lib/abroad.ts
+msgid "Import duties and taxes are not included. You pay them before you receive your parcel in {country}."
+msgstr "لا يشمل السعر رسوم الاستيراد والضرائب. ستدفعها قبل استلام الطرد في {country}."
+
+#. js-lingui-explicit-id
+#: src/lib/abroad.ts
+msgid "This order is too heavy to ship to {country}. Reduce the quantities or place separate orders."
+msgstr "هذا الطلب أثقل من الحد المسموح للشحن إلى {country}. قلّل الكميات أو قسّمه إلى عدة طلبات."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Waiting for Pack N Move to accept"
+msgstr "بانتظار قبول Pack N Move"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Waiting for pickup"
+msgstr "بانتظار الاستلام من المتجر"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Picked up"
+msgstr "تم الاستلام من المتجر"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "At the Pack N Move warehouse"
+msgstr "في مستودع Pack N Move"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "In transit"
+msgstr "في الطريق"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Out for delivery"
+msgstr "خرج للتوصيل"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cancellation requested"
+msgstr "طُلب الإلغاء"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "DDP, the store pays"
+msgstr "DDP، يدفعها المتجر"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "DAP, the customer pays"
+msgstr "DAP، يدفعها العميل"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Waiting for customs"
+msgstr "بانتظار الجمارك"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Held at customs"
+msgstr "محتجز في الجمارك"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cleared customs"
+msgstr "اجتاز الجمارك"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Not recorded"
+msgstr "غير مسجّلة"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Check with Pack N Move"
+msgstr "تحقّق من الحالة مع Pack N Move"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Full name of the recipient"
+msgstr "الاسم الكامل للمستلم"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Street address"
+msgstr "عنوان الشارع"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Include the building, floor and apartment numbers."
+msgstr "أضف رقم المبنى والطابق والشقة."
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "State or province (optional)"
+msgstr "الولاية أو المنطقة (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Postal code"
+msgstr "الرمز البريدي"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Postal code (optional)"
+msgstr "الرمز البريدي (اختياري)"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ExportNotice.tsx
+msgid "Approximate total"
+msgstr "الإجمالي التقريبي"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ExportNotice.tsx
+msgid "We charge in Kuwaiti dinars, so your bank sets the final amount."
+msgstr "نحصّل المبلغ بالدينار الكويتي، لذلك يحدد مصرفك المبلغ النهائي."

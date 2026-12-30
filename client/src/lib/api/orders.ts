@@ -1,11 +1,15 @@
 import { fetchApi, fetchPage } from './core'
 import type { Order, Address } from '../types'
 import type { OrderStatus } from '../config'
+import type { Destination, Duties } from '../../../../server/lib/destinations'
 
 export type Tracking = {
   id: number
   status: OrderStatus
   delivery_tracking_url: string | null
+  country: string
+  duties: Duties | null
+  estimate: Destination['estimate'] | null
   steps: { status: OrderStatus; time: string }[]
 }
 
@@ -30,11 +34,11 @@ export function getMyAddresses(signal?: AbortSignal, headers?: HeadersInit) {
   return fetchApi<Address[]>('/addresses', { headers }, signal)
 }
 
-export function createAddress(data: { label?: string; street: string; city: string; area?: string; block?: string; building?: string; is_default?: boolean; latitude?: number; longitude?: number }, headers?: HeadersInit) {
+export function createAddress(data: { label?: string; street: string; city: string; area?: string; block?: string; building?: string; is_default?: boolean; latitude?: number; longitude?: number; country?: string; recipient?: string; region?: string; postal_code?: string }, headers?: HeadersInit) {
   return fetchApi<Address>('/addresses', { method: 'POST', headers, body: JSON.stringify(data) })
 }
 
-export function updateAddress(id: number, data: Partial<{ label: string; street: string; city: string; area: string; block: string; building: string; is_default: boolean; latitude: number; longitude: number }>, headers?: HeadersInit) {
+export function updateAddress(id: number, data: Partial<{ label: string; street: string; city: string; area: string; block: string; building: string; is_default: boolean; latitude: number; longitude: number; recipient: string; region: string; postal_code: string }>, headers?: HeadersInit) {
   return fetchApi<Address>(`/addresses/${id}`, { method: 'PUT', headers, body: JSON.stringify(data) })
 }
 

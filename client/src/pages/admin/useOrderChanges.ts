@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { i18n } from '@lingui/core'
 import { checkDelivery, confirmBookingAbsent, dispatchDelivery, HttpError, markOrderPaid, refreshDelivery, updateOrderStatus } from '../../lib/api'
+import { countryAbroad } from '../../lib/abroad'
 import { courierEvent, receiveSettlements, submitOrderAction } from '../../lib/api/admin'
-import { branchLabel, deliveryLabel, statusLabel } from '../../lib/orderLabels'
+import { bookShipment, linkShipment, refreshShipment, setCustomsStatus, settleCancellation } from '../../lib/api/shipping'
+import { cancelRequested } from '../../../../server/lib/destinations'
+import { branchLabel, customsLabel, deliveryLabel, statusLabel } from '../../lib/orderLabels'
 import { nextStatus, stepError } from '../../lib/orderSteps'
-import type { AdminOrder } from '../../lib/types'
+import type { AdminOrder, CustomsStatus } from '../../lib/types'
 
 export interface OrderResult {
   text: string
@@ -97,14 +100,18 @@ export function useOrderChanges() {
     busy, results, startRead, latest, refresh,
     clear: (id?: number) => id === undefined ? setResults({}) : setResult(id),
 
-    book: (order: AdminOrder, branch: string, refused: () => void) => write(order, () => dispatchDelivery(order, branch), answer => {
+    /** Books Pack N Move for an order abroad, which has no branch to choose, and Armada for the others. */
+    book: (order: AdminOrder, branch: string | null, refused: () => void) => write(order, () => branch === null
+      ? bookShipment(order).then(({ number }) => number) : dispatchDelivery(order, branch).then(({ code }) => code), booked => {
       // This booking can fail, and a colleague can book another courier, before its answer arrives.
-      const agrees = (now: AdminOrder) => now.status === 'packed' && now.delivery_id === answer.code
+      const agrees = (now: AdminOrder) => now.status === 'packed' && now.delivery_id === booked
       const now = latest.current.find(o => o.id === order.id)
       if (now && courierEvent(now) !== courierEvent(order) && !agrees(now)) return
-      return { text: i18n.t('Courier booked for order {id} from {branch}.', { id: order.id, branch: branchLabel(branch) }), agrees }
+      return { agrees, text: branch === null ? i18n.t('Pack N Move booked for order {id}. The shipment number is {number}.', { id: order.id, number: booked })
+        : i18n.t('Courier booked for order {id} from {branch}.', { id: order.id, branch: branchLabel(branch) }) }
     }, error => {
       if (error instanceof HttpError && error.status === 502) refused()
+      if (code(error) === 'SHIPMENT_UNKNOWN') return i18n.t('Pack N Move did not confirm the booking. Check its portal before you book again.')
       return code(error) === 'STALE_ORDER' ? stepError('STALE_ORDER') : code(error) || i18n.t('Dispatch failed')
     // The form goes away by itself once the order has a booking. Until then, keep the branch staff chose.
     }, true),
@@ -116,9 +123,14 @@ export function useOrderChanges() {
         : i18n.t('Order {id} is now "{status}".', { id: order.id, status: statusLabel(status) })), updateFailed)
     },
 
+    fail: (order: AdminOrder) => write(order, () => updateOrderStatus(order, 'delivery_failed'), becomes('delivery_failed',
+      i18n.t('Order {id} is now "{status}".', { id: order.id, status: statusLabel('delivery_failed') })), updateFailed),
+
     cancel: (order: AdminOrder) => write(order, () => updateOrderStatus(order, 'cancelled'),
       becomes('cancelled', i18n.t('Order {id} is cancelled.', { id: order.id })),
-      error => error instanceof HttpError && error.status === 502 ? error.message : updateFailed(error)),
+      error => code(error) === 'SHIPMENT_CANCEL_PENDING' ? { agrees: now => now.delivery_status === cancelRequested,
+        text: i18n.t('Pack N Move is reviewing the cancellation. The order stays open until you record its decision.') }
+        : error instanceof HttpError && error.status === 502 ? error.message : updateFailed(error)),
 
     markPaid: (order: AdminOrder) => write(order, () => markOrderPaid(order.id), () => ({
       text: i18n.t('Payment status for order {id} is now Paid.', { id: order.id }), agrees: now => now.payment_status === 'paid',
@@ -128,11 +140,20 @@ export function useOrderChanges() {
       () => ({ text: i18n.t('Settlement recorded.'), agrees: now => now.settlement_status === 'received' }),
       () => i18n.t('Could not confirm the settlement. Check the orders before trying again.')),
 
-    checkBooking: (order: AdminOrder, reference: string) => write(order, () => checkDelivery(order.id, reference), () => undefined,
-      () => i18n.t('Could not confirm this booking with Armada.')),
+    checkBooking: (order: AdminOrder, reference: string) => write(order, () => countryAbroad(order) ? linkShipment(order, reference) : checkDelivery(order.id, reference), () => undefined,
+      () => countryAbroad(order) ? i18n.t('Pack N Move did not confirm this number, or another order already uses it.') : i18n.t('Could not confirm this booking with Armada.')),
+
+    settleCancellation: (order: AdminOrder, approved: boolean, note: string) => write(order, () => settleCancellation(order, approved, note), () => ({
+      text: approved ? i18n.t('The shipment is cancelled. You can now cancel order {id} or book it again.', { id: order.id }) : i18n.t('The shipment for order {id} continues.', { id: order.id }),
+      agrees: now => now.delivery_status !== cancelRequested,
+    }), updateFailed),
+
+    setCustoms: (order: AdminOrder, status: CustomsStatus) => write(order, () => setCustomsStatus(order, status), () => ({
+      text: i18n.t('Order {id}: {status}.', { id: order.id, status: customsLabel(status) }), agrees: now => now.customs_status === status,
+    }), updateFailed),
 
     releaseBooking: (order: AdminOrder, reference: string, note: string) => write(order, () => confirmBookingAbsent(order.id, reference, note),
-      () => undefined, () => i18n.t('Could not confirm this booking with Armada.')),
+      () => undefined, () => countryAbroad(order) ? i18n.t('Could not release this booking. Refresh the order and try again.') : i18n.t('Could not confirm this booking with Armada.')),
 
     act: (order: AdminOrder, request: Parameters<typeof submitOrderAction>[1]) => write(order, () => submitOrderAction(order, request), () => {
       if (request.action === 'cash-payment') {
@@ -151,6 +172,12 @@ export function useOrderChanges() {
       const { id } = order
       const shows = (...statuses: (string | undefined)[]) => (now: AdminOrder) =>
         now.booking_reference === order.booking_reference && statuses.includes(now.delivery_status)
+      if (countryAbroad(order)) return write(order, () => refreshShipment(order), ({ changed, delivery_status, title }) => ({
+        agrees: shows(delivery_status),
+        text: changed ? i18n.t('Order {id}: Pack N Move now shows "{status}".', { id, status: deliveryLabel(delivery_status) })
+          : i18n.t('Order {id}: Pack N Move shows "{title}". Nothing changed on this order.', { id, title }),
+      }), () => ({ failed: true, agrees: shows(order.delivery_status),
+        text: i18n.t('Could not confirm the delivery status with Pack N Move. Nothing changed on this order. Try again.') }))
       return write(order, () => refreshDelivery(id), ({ changed, delivery_status }) => {
         // The list can move on while Armada answers. Then this answer is the older of the two.
         const now = latest.current.find(o => o.id === id)

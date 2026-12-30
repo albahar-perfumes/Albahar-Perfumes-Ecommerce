@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
-import { fetchApi, fetchPdf } from '../lib/api/core'
+import { fetchApi, fetchPdf, saveFile } from '../lib/api/core'
 import { Button } from './Button'
 
 export function InvoiceButtons({ id, admin = false, sig }: { id: number; admin?: boolean; sig?: string }) {
@@ -33,11 +33,7 @@ export function InvoiceButtons({ id, admin = false, sig }: { id: number; admin?:
           if (!controls.current) return
         }
       }
-      const link = document.createElement('a')
-      link.download = name
-      link.href = URL.createObjectURL(blob)
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+      saveFile(blob, name)
     } catch { setFailed(true) }
     finally { setBusy(false) }
   }

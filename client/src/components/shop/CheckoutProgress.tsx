@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
+import type { Destination } from '../../../../server/lib/destinations'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useSettings } from '../../contexts/SettingsContext'
 import { ShopIcon } from './ShopIcon'
@@ -33,11 +34,12 @@ export function CheckoutProgress({ current, direct }: { current: 'cart' | 'deliv
   </ol>
 }
 
-export function DeliveryEstimate() {
+/** The Kuwait estimate from the store settings, or the estimate of the country the shopper chose. */
+export function DeliveryEstimate({ abroad }: { abroad?: Destination['estimate'] }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { settings, failed, reload } = useSettings()
-  const text = settings?.deliveryEstimate?.[locale]
+  const text = (abroad ?? settings?.deliveryEstimate)?.[locale]
   // A new promise starts at the first line, even during a keyboard scroll.
   const restoreFocus = useRef(false)
   // The server sends an empty text while staff still have to finish it.

@@ -18,8 +18,12 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ShopIcon } from '../components/shop/ShopIcon'
 import { ButtonLink, Field, FormError, PageHead, SubmitButton } from '../components/shop/ShopPage'
 import { customerStatusLabel } from '../lib/orderLabels'
+import { AbroadAddressFields, CountrySelect } from '../components/CountryAddress'
+import type { AddressForm } from '../components/AddressSelector'
+import { useDestinations } from '../hooks/useShipping'
+import { countryAbroad } from '../lib/abroad'
 
-const blankAddress = { label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' }
+const blankAddress: AddressForm = { label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' }
 
 // Another tab can log in as someone else. Starting again keeps one shopper's open forms and late answers out of the
 // next shopper's account.
@@ -66,6 +70,7 @@ function Profile() {
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null)
   const [addrForm, setAddrForm] = useState(blankAddress)
   const [addrError, setAddrError] = useState('')
+  const destinations = useDestinations()
   const [saving, setSaving] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{ message: string; action: (session?: { Authorization: string }) => void } | null>(null)
   const [editingInfo, setEditingInfo] = useState(false)
@@ -253,6 +258,10 @@ function Profile() {
       building: a.building || '',
       floor: a.floor || '',
       apartment: a.apartment || '',
+      country: countryAbroad(a),
+      recipient: a.recipient || '',
+      region: a.region || '',
+      postal_code: a.postal_code || '',
     })
     setAddrError('')
     setShowAddressForm(true)
@@ -274,7 +283,8 @@ function Profile() {
       setSaving(false)
       readAddresses()
     }).catch((e) => {
-      setAddrError(e instanceof Error ? e.message : (i18n.t('Save failed')))
+      setAddrError(e instanceof Error && e.message === 'INVALID_ADDRESS' ? i18n.t('Fill in the required address fields.')
+        : e instanceof Error ? e.message : (i18n.t('Save failed')))
       setSaving(false)
     })
   }
@@ -324,7 +334,7 @@ function Profile() {
     })
   }
 
-  const addressField = (name: keyof typeof addrForm) => ({
+  const addressField = (name: 'label' | 'area' | 'city' | 'block' | 'street' | 'building' | 'floor' | 'apartment') => ({
     id: `address-${name}`, name, value: addrForm[name], onValue: (value: string) => setAddrForm(form => ({ ...form, [name]: value })),
   })
   const infoField = (name: keyof typeof infoForm) => ({
@@ -456,7 +466,12 @@ function Profile() {
             {showAddressForm ? <>
               <h3>{editingAddressId ? i18n.t('Edit Address') : i18n.t('New Address')}</h3>
               <form className="shop-form shop-address-form" onSubmit={event => { event.preventDefault(); saveAddress() }}>
-                <Field {...addressField('label')} label={i18n.t('Address label')} half autoFocus />
+                {/* A saved address keeps its country, because the two forms share almost no fields. */}
+                {!editingAddressId && <CountrySelect id="address-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations}
+                  onChange={country => setAddrForm(form => ({ ...form, country, street: '', city: '' }))} />}
+                <Field {...addressField('label')} label={i18n.t('Address label')} half={!addrForm.country} autoFocus />
+                {addrForm.country ? <AbroadAddressFields prefix="address" country={addrForm.country} form={addrForm}
+                  onChange={change => setAddrForm(form => ({ ...form, ...change }))} /> : <>
                 <Field {...addressField('area')} label={i18n.t('Area')} half required />
                 <Field {...addressField('city')} label={i18n.t('City')} half required />
                 <Field {...addressField('block')} label={i18n.t('Block')} half required />
@@ -464,6 +479,7 @@ function Profile() {
                 <Field {...addressField('building')} label={i18n.t('Building')} half />
                 <Field {...addressField('floor')} label={i18n.t('Floor')} half />
                 <Field {...addressField('apartment')} label={i18n.t('Apartment')} half />
+                </>}
                 <FormError>{addrError}</FormError>
                 <div className="shop-form-actions">
                   <SubmitButton busy={saving}>{saving ? i18n.t('Saving...') : i18n.t('Save')}</SubmitButton>

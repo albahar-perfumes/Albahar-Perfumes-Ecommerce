@@ -1,4 +1,5 @@
 import { fetchApi } from './core'
+import type { Duties } from '../../../../server/lib/destinations'
 import type { CartItem, Order } from '../types'
 import { cartLines } from '../pricing'
 import { browserOrderSource } from '../orderSource'
@@ -42,10 +43,11 @@ export function initiatePayment(data: {
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>
   coupon_code?: string
   expected_total?: number
+  expected_duties?: Duties
   expected_prices: { price: number; list_price: number | null }[]
   notes?: string
   address_id?: number
-  address?: { label?: string; street: string; city: string; area: string; block?: string; building?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number }
+  address?: { label?: string; street: string; city: string; area: string; block?: string; building?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number; country?: string; recipient?: string; region?: string; postal_code?: string }
   guest_email?: string
   guest_name?: string
   phone?: string
