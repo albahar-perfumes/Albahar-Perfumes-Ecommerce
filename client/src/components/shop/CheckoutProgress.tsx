@@ -34,8 +34,8 @@ export function CheckoutProgress({ current, direct }: { current: 'cart' | 'deliv
   </ol>
 }
 
-/** The Kuwait estimate from the store settings, or the estimate of the country the shopper chose. */
-export function DeliveryEstimate({ abroad }: { abroad?: Destination['estimate'] }) {
+/** The Kuwait estimate from the store settings, or the estimate of the country the shopper chose. Null hides it while that country's estimate is unknown. */
+export function DeliveryEstimate({ abroad }: { abroad?: Destination['estimate'] | null }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { settings, failed, reload } = useSettings()
@@ -43,7 +43,7 @@ export function DeliveryEstimate({ abroad }: { abroad?: Destination['estimate'] 
   // A new promise starts at the first line, even during a keyboard scroll.
   const restoreFocus = useRef(false)
   // The server sends an empty text while staff still have to finish it.
-  if (text === '') return null
+  if (text === '' || abroad === null) return null
   return <div key={text} className="order-estimate" role="region" aria-label={i18n.t('Delivery estimate')} tabIndex={text ? 0 : undefined}
     ref={node => {
       if (!node) return

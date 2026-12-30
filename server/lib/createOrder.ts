@@ -5,7 +5,7 @@ import { blockedPhones, deliveryPhone } from './refusals.js'
 import { isKuwaitAddress } from './kuwaitAddressData.js'
 import { quoteItems, type Line as OrderItemInput } from './pricing.js'
 import { discountFor } from './discounts.js'
-import { quoteExport } from './international.js'
+import { quoteExport, type ForeignAddress } from './international.js'
 import type { Duties, ExportRecord } from './destinations.js'
 
 // Item validation is part of order intake's interface: every caller (customer
@@ -36,6 +36,8 @@ interface CreateOrderParams {
   checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery'; expectedDuties?: Duties }
   notes?: string
   addressId?: number
+  /** An address abroad typed at checkout. It stays on the order and never joins the account's saved addresses. */
+  address?: ForeignAddress
   shippingFee?: number
   wholesale?: boolean
   expectedSubtotal?: number
@@ -61,6 +63,20 @@ export function parseOrderShipping<T extends Record<string, unknown>>(order: T):
   return order
 }
 
+/** Splits a discount over the lines it applies to, by their value. The shares add up to the discount exactly. */
+function paidFils(lines: { price: number; quantity: number }[], eligible: object[], discount: number) {
+  const value = (line: { price: number; quantity: number }) => Math.round(line.price * 1000) * line.quantity
+  const base = lines.reduce((sum, line) => eligible.includes(line) ? sum + value(line) : sum, 0)
+  const off = Math.round(discount * 1000)
+  let seen = 0
+  return lines.map(line => {
+    if (!off || !eligible.includes(line)) return value(line)
+    const before = Math.round(off * seen / base)
+    seen += value(line)
+    return value(line) - (Math.round(off * seen / base) - before)
+  })
+}
+
 export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const db = getDb()
   const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, staffId } = params
@@ -69,8 +85,8 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
   let country = 'KW'
   const method = params.checkout?.method ?? 'online'
   const cash = method === 'cash_on_delivery'
-  if (addressId) {
-    const addr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(addressId, userId) as Record<string, unknown> | undefined
+  if (params.address || addressId) {
+    const addr: Record<string, unknown> | undefined = params.address ?? db.prepare<unknown[], Record<string, unknown>>('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(addressId, userId)
     if (cash && (!addr || !isKuwaitAddress(addr))) throw new Error('CASH_ADDRESS')
     if (addr && addr.country !== 'KW') {
       // Only the shop's checkout shows the duties, the restrictions and the fee for another country.
@@ -135,10 +151,11 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
       if (blocked.length) throw new Error('EXPORT_BLOCKED')
       if (fee === null) throw new Error('EXPORT_TOO_HEAVY')
       // The carrier refuses to declare less than this at customs.
-      if (total - discount < 0.1) throw new Error('EXPORT_VALUE')
+      if (Math.round((total - discount) * 1000) < 100) throw new Error('EXPORT_VALUE')
       if (params.checkout?.expectedDuties !== duties) throw new Error('CHECKOUT_TOTAL_CHANGED')
       abroad = { fee, freeOver }
-      exported = { duties, estimate, lines: parcel.lines.map((line, i) => ({ ...line, unitPrice: quote.lines[i].price })) }
+      const paid = paidFils(quote.lines, redemption?.eligible ?? [], discount)
+      exported = { duties, estimate, lines: parcel.lines.map((line, i) => ({ ...line, unitPrice: quote.lines[i].price, paidFils: paid[i] })) }
     }
     const threshold = abroad ? abroad.freeOver : params.checkout ? getSettings().freeDeliveryThreshold : null
     const fee = threshold !== null && Math.round((total - discount) * 1000) >= Math.round(threshold * 1000) ? 0 : abroad?.fee ?? shippingFee ?? 0

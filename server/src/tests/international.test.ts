@@ -22,7 +22,7 @@ async function send(method: string, path: string, body?: unknown, headers?: Auth
 }
 const save = (country: string, destination: object, revision = 0, headers = owner) =>
   send('PUT', `/api/admin/destinations/${country}`, { revision, destination }, headers)
-const saveProduct = (shipping: object, revision = 0) => send('PUT', '/api/admin/products/2/shipping', { revision, shipping }, owner)
+const saveProduct = (shipping: object, revision = 0, id = 2) => send('PUT', `/api/admin/products/${id}/shipping`, { revision, shipping }, owner)
 const quote = async (quantity = 1, country = 'SA') => {
   const result = await send('POST', '/api/shipping/quote', { country, items: [{ product_id: 2, quantity }] })
   return { ...result, data: result.data as unknown as ExportQuote }
@@ -45,6 +45,12 @@ const ship = (id: number, headers = packer) => send('POST', `/api/admin/orders/$
 const change = (id: number, status: string) => send('PATCH', `/api/admin/orders/${id}/status`, { status }, owner)
 const read = async (id: number) => (await send('GET', `/api/admin/orders/${id}`, undefined, owner)).data
 const refresh = (id: number) => send('POST', `/api/admin/orders/${id}/shipment/refresh`, undefined, packer)
+const link = (id: number, attempt = 1) => send('POST', `/api/admin/orders/${id}/shipment/link`, { number: '12345678', reference: `ALB-${id}-${attempt}` }, packer)
+const absent = (id: number) => send('POST', '/api/delivery/confirm-absent', { order_id: id, reference: `ALB-${id}-1`, note: 'Not in the portal' }, packer)
+const settle = (id: number, request: number, approved: boolean) =>
+  send('POST', `/api/admin/orders/${id}/shipment/cancellation`, { number: '99514490680', request, approved, note: 'Email from the carrier' }, packer)
+const customs = (id: number, attempt = 1) => send('POST', `/api/admin/orders/${id}/customs`, { status: 'held', reference: `ALB-${id}-${attempt}` }, packer)
+const addCoupon = (code: string, value: number) => app.db.prepare("INSERT INTO coupons (code, type, value, min_order, active) VALUES (?, 'fixed', ?, 0, 1)").run(code, value)
 const stock = () => app.db.prepare('SELECT stock FROM products WHERE id=2').pluck().get()
 
 before(async () => {
@@ -63,7 +69,7 @@ beforeEach(async () => {
   app.carrier.events.clear()
   app.carrier.shipment = undefined
   app.carrier.cancellation = () => Response.json({ data: { status: 'Pending' } })
-  app.db.exec(`DELETE FROM return_items; DELETE FROM redemptions; DELETE FROM orders; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5 WHERE id=2;
+  app.db.exec(`DELETE FROM return_items; DELETE FROM redemptions; DELETE FROM orders; DELETE FROM sales; DELETE FROM coupons WHERE id>6; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5 WHERE id=2;
     UPDATE destinations SET revision=0, data=json_set(data, '$.enabled', json('false'));
     UPDATE pages SET published=draft WHERE slug='policy:international'`)
   assert.equal((await saveProduct(musk)).status, 200)
@@ -94,6 +100,10 @@ it('charges for size or weight, whichever is higher, and refuses a parcel above 
   // 20 × 20 × 10 cm counts as 0.8 kg.
   await saveProduct({ ...musk, parcels: { 0: { weightG: 100, lengthCm: 20, widthCm: 20, heightCm: 10 } } }, 1)
   assert.equal((await quote(1)).data.fee, 9.5)
+  // Together these weigh 0.4 kg and measure 0.9 kg. The higher weight of each item would add up to 1.1 kg.
+  await saveProduct({ ...musk, parcels: { 1: { weightG: 300, lengthCm: 10, widthCm: 10, heightCm: 5 } } }, 0, 1)
+  const mixed = await send('POST', '/api/shipping/quote', { country: 'SA', items: [{ product_id: 2, quantity: 1 }, { product_id: 1, variant_id: 1, quantity: 1 }] })
+  assert.equal(mixed.data.fee, 9.5)
   await save('SA', { ...open, rates: [{ upToKg: 1.005, fee: 7 }] }, 1)
   await saveProduct({ ...musk, parcels: { 0: { weightG: 1005, lengthCm: 1, widthCm: 1, heightCm: 1 } } }, 2)
   assert.equal((await quote(1)).data.fee, 7, 'the limit itself still fits')
@@ -141,6 +151,33 @@ it('uses the free delivery amount of the country, after the discount', async () 
   assert.equal((await checkout({ expected_total: 1006, coupon_code: 'FLAT500' })).status, 200)
 })
 
+it('declares the discount only on the products that it applies to', async () => {
+  await saveProduct({ ...musk, origin: 'KW', parcels: { 1: { weightG: 300, lengthCm: 10, widthCm: 10, heightCm: 5 } } }, 0, 1)
+  const sale = app.db.prepare("INSERT INTO sales (name, type, value, starts_at) VALUES ('Musk', 'fixed', 650, '2020-01-01')").run().lastInsertRowid
+  app.db.prepare('INSERT INTO sale_targets (sale_id, product_id) VALUES (?, 2)').run(sale)
+  const id = await paidOrder({ items: [{ product_id: 1, variant_id: 1, quantity: 1 }, { product_id: 2, quantity: 2 }], expected_total: 3209.5, coupon_code: 'FLAT500' })
+  await ship(id)
+  const { customs_value_amount, goods_origin_country_code, items } = app.carrier.requests.at(-1)!.body
+  assert.deepEqual([customs_value_amount, goods_origin_country_code, (items as { price: number }[]).map(i => i.price)], [3200, 'IN', [1500, 850]])
+})
+
+it('accepts goods worth exactly 100 fils after the discount and nothing less', async () => {
+  addCoupon('LEAVES100', 1499.9)
+  addCoupon('LEAVES99', 1499.901)
+  assert.equal((await checkout({ coupon_code: 'LEAVES99', expected_total: 6.099 })).error, 'EXPORT_VALUE')
+  assert.equal((await checkout({ coupon_code: 'LEAVES100', expected_total: 6.1 })).status, 200)
+})
+
+it('keeps a guest apart from the account that has the same email', async () => {
+  app.db.exec("UPDATE users SET phone='+96550000001' WHERE id=1")
+  const guest = { guest_email: 'customer@test.com', guest_name: undefined }
+  assert.equal((await checkout({ ...guest, phone: undefined })).error, 'INTERNATIONAL_PHONE')
+  assert.equal((await checkout(guest)).status, 200)
+  const { customer: payer, customerExtraData } = getLastUpayChargeBody() as { customer: { name: string; mobile: string }; customerExtraData: string }
+  assert.deepEqual([payer.name, payer.mobile, JSON.parse(customerExtraData).city], ['Guest', '+966501234567', 'Riyadh'])
+  assert.equal(app.db.prepare("SELECT count(*) FROM addresses WHERE country<>'KW'").pluck().get(), 0)
+})
+
 it('books one parcel with the paid value and the customs details', async () => {
   const id = await paidOrder({ items: [{ product_id: 2, quantity: 3 }], expected_total: 4059.5, coupon_code: 'PERCENT10' })
   assert.equal((await ship(id, customer)).status, 403)
@@ -185,17 +222,19 @@ it('holds a booking with an unclear answer until staff find or rule out the parc
   assert.equal((await ship(other)).error, 'SHIPMENT_UNKNOWN')
   assert.equal((await ship(id)).status, 409)
   assert.equal((await change(id, 'cancelled')).status, 409)
-  const link = (order: number) => send('POST', `/api/admin/orders/${order}/shipment/link`, { number: '12345678' }, packer)
   assert.equal((await link(id)).status, 409, 'the carrier does not know this number')
   app.carrier.events.set('12345678', 'Waiting Pickup')
   const linked = await Promise.all([link(id), link(other)])
   assert.deepEqual(linked.map(result => result.status), [200, 409], 'one parcel belongs to one order')
   const order = await read(id)
   assert.deepEqual([order.status, order.delivery_id], ['packed', '12345678'])
-  const absent = await send('POST', '/api/delivery/confirm-absent', { order_id: other, reference: `ALB-${other}-1`, note: 'Not in the portal' }, packer)
-  assert.equal(absent.status, 200)
-  app.carrier.shipment = undefined
-  assert.equal((await ship(other)).status, 200)
+  assert.equal((await absent(other)).status, 200)
+  assert.equal((await ship(other)).error, 'SHIPMENT_UNKNOWN')
+  app.db.prepare("UPDATE orders SET delivery_id='99999999' WHERE id=?").run(id)
+  app.carrier.events.set('12345678', 'Delivered')
+  assert.equal((await link(other, 1)).status, 409, 'the form shows the first booking')
+  assert.equal((await link(other, 2)).status, 200)
+  assert.equal((await read(other)).status, 'delivered', 'the parcel arrived before staff found it')
 })
 
 it('marks a booking interrupted by a restart as unclear', async () => {
@@ -222,6 +261,7 @@ it('follows known tracking events and only shows the others', async () => {
   assert.equal((await read(id)).status, 'dispatched')
   assert.equal(await url(), 'https://pnm.test/tracking?num=99514490680')
   assert.equal(await track('Waiting Pickup'), 'dispatched')
+  assert.equal((await read(id)).delivery_status, 'picked_up')
   assert.equal(await track('Delivered'), 'delivered')
   assert.equal((await refresh(id)).status, 409)
 })
@@ -230,10 +270,12 @@ it('lets staff record the steps that the carrier does not report', async () => {
   const id = await paidOrder()
   await ship(id)
   assert.equal((await change(id, 'delivery_failed')).status, 400, 'the carrier has not collected the parcel, so a second booking could duplicate it')
-  assert.equal((await send('POST', `/api/admin/orders/${id}/customs`, { status: 'held' }, packer)).status, 200)
+  assert.equal((await customs(id)).status, 200)
   assert.equal((await read(id)).customs_status, 'held')
   for (const status of ['dispatched', 'delivery_failed', 'confirmed']) assert.equal((await change(id, status)).status, 200, status)
   assert.equal((await ship(id)).status, 200)
+  assert.equal((await customs(id, 1)).status, 409, 'the form shows the first parcel')
+  assert.equal((await read(id)).customs_status, null)
 })
 
 it('keeps the order and its stock until the carrier approves the cancellation', async () => {
@@ -249,16 +291,27 @@ it('keeps the order and its stock until the carrier approves the cancellation', 
   assert.ok(both.every(result => result.status === 409))
   assert.equal((await change(id, 'cancelled')).error, 'SHIPMENT_CANCEL_PENDING')
   assert.equal(app.carrier.requests.filter(r => r.path.endsWith('/cancel')).length, 1)
-  app.carrier.events.set('99514490680', 'Waiting Pickup')
-  await refresh(id)
+  for (const title of ['Waiting Pickup', 'Cancelled']) {
+    app.carrier.events.set('99514490680', title)
+    await refresh(id)
+  }
   const waiting = await read(id)
   assert.deepEqual([waiting.status, waiting.delivery_status, stock()], ['packed', 'cancel_requested', 4])
-  const settle = (approved: boolean) => send('POST', `/api/admin/orders/${id}/shipment/cancellation`, { number: '99514490680', approved, note: 'Email from the carrier' }, packer)
-  assert.equal((await settle(false)).status, 200)
+  const first = Number(waiting.cancel_request)
+  assert.equal((await settle(id, first, false)).status, 200)
   assert.equal((await read(id)).delivery_status, 'waiting_pickup')
-  await change(id, 'cancelled')
-  assert.equal((await settle(true)).status, 200)
-  assert.equal((await settle(true)).status, 409)
+
+  let answer = (_: Response) => {}
+  app.carrier.requests.length = 0
+  app.carrier.cancellation = () => new Promise(resolve => { answer = resolve })
+  const asking = change(id, 'cancelled')
+  while (!app.carrier.requests.length) await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal((await settle(id, first + 1, true)).status, 409, 'the carrier has not answered yet')
+  answer(Response.json({ data: { status: 'Pending' } }))
+  assert.equal((await asking).error, 'SHIPMENT_CANCEL_PENDING')
+  assert.equal((await settle(id, first, true)).status, 409, 'the decision is about the first request')
+  assert.equal((await settle(id, first + 1, true)).status, 200)
+  assert.equal((await settle(id, first + 1, true)).status, 409)
   assert.equal((await read(id)).status, 'confirmed')
   assert.equal((await change(id, 'cancelled')).status, 200)
   assert.equal(stock(), 5)
@@ -278,16 +331,20 @@ it('accepts a late parcel from abroad when the customer asked for the return in 
   for (const status of ['dispatched', 'delivered']) assert.equal((await change(id, status)).status, 200, status)
   app.db.prepare("UPDATE order_history SET created_at=datetime('now','-40 days') WHERE order_id=? AND new_value='delivered'").run(id)
   const day = (ago: number) => new Date(Date.now() + 3 * 3600000 - ago * 86400000).toISOString().slice(0, 10)
-  const giveBack = async (requested?: string) => {
+  const giveBack = async (requested?: string, part: object = { kind: 'full' }) => {
     const event = app.db.prepare('SELECT max(id) FROM order_history WHERE order_id=?').pluck().get(id)
     const res = await app.fetch(`/api/admin/orders/${id}/returns`, { method: 'POST', headers: { ...owner, 'If-Match': `"${event}"` },
-      body: JSON.stringify({ kind: 'full', sealed: true, branch: 'fahad', requested }) })
+      body: JSON.stringify({ ...part, sealed: true, branch: 'fahad', requested }) })
     return (await res.json() as Json).error
   }
   assert.equal(await giveBack(), 'REQUEST_DATE_REQUIRED')
   assert.equal(await giveBack(day(41)), 'RETURN_WINDOW', 'before the delivery')
   assert.equal(await giveBack(day(0)), 'RETURN_WINDOW', 'after the window')
+  const audits = () => app.db.prepare("SELECT count(*) FROM admin_audit WHERE action='record_international_return' AND target_id=?").pluck().get(id)
+  assert.equal(await giveBack(day(39), { kind: 'partial', items: [{ item_id: 999999, quantity: 1 }] }), 'INVALID_RETURN')
+  assert.equal(audits(), 0)
   assert.equal(await giveBack(day(39)), undefined)
+  assert.equal(audits(), 1)
   assert.deepEqual([(await read(id)).status, stock()], ['returned', 5])
 })
 

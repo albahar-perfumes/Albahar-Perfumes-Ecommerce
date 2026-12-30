@@ -70,7 +70,7 @@ function Profile() {
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null)
   const [addrForm, setAddrForm] = useState(blankAddress)
   const [addrError, setAddrError] = useState('')
-  const destinations = useDestinations()
+  const destinations = useDestinations() ?? []
   const [saving, setSaving] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{ message: string; action: (session?: { Authorization: string }) => void } | null>(null)
   const [editingInfo, setEditingInfo] = useState(false)
@@ -468,7 +468,7 @@ function Profile() {
               <form className="shop-form shop-address-form" onSubmit={event => { event.preventDefault(); saveAddress() }}>
                 {/* A saved address keeps its country, because the two forms share almost no fields. */}
                 {!editingAddressId && <CountrySelect id="address-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations}
-                  onChange={country => setAddrForm(form => ({ ...form, country, street: '', city: '' }))} />}
+                  onChange={country => setAddrForm(form => ({ ...form, country, street: '', city: '', region: '', postal_code: '' }))} />}
                 <Field {...addressField('label')} label={i18n.t('Address label')} half={!addrForm.country} autoFocus />
                 {addrForm.country ? <AbroadAddressFields prefix="address" country={addrForm.country} form={addrForm}
                   onChange={change => setAddrForm(form => ({ ...form, ...change }))} /> : <>

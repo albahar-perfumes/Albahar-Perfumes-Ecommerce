@@ -1,5 +1,5 @@
 import { i18n } from '@lingui/core'
-import { cancelRequested } from '../../../server/lib/destinations'
+import { isCancelling } from '../../../server/lib/destinations'
 import { countryAbroad } from './abroad'
 import type { AdminOrder, Permission } from './types'
 
@@ -28,7 +28,7 @@ export function orderSteps(order: AdminOrder): OrderSteps {
   if (courier === 'reserving') steps.booking = 'pack_and_book_courier'
   else if (!closed && ['confirmed', 'packed', 'dispatched'].includes(status)) steps.check = 'pack_and_book_courier'
   // Pack N Move does not document its tracking events, so staff can record the steps that the shop does not recognize.
-  if (steps.check && countryAbroad(order) && delivery !== cancelRequested) {
+  if (steps.check && countryAbroad(order) && !isCancelling(delivery)) {
     if (status !== 'confirmed') steps.advance = 'pack_and_book_courier'
     if (status === 'dispatched') steps.fail = 'pack_and_book_courier'
   }
@@ -43,7 +43,7 @@ export function orderSteps(order: AdminOrder): OrderSteps {
   if (payment === 'paid' && !pending && (order.refundable_fils ?? 0) > 0) steps.refund = 'record_payments_and_refunds'
   if (status === 'delivered' && returnable(order).length) steps.return = 'record_payments_and_refunds'
   if (order.settlement_status === 'pending') steps.settle = 'mark_settlements_received'
-  if (['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying' && delivery !== cancelRequested) steps.cancel = 'cancel_orders'
+  if (['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying' && !isCancelling(delivery)) steps.cancel = 'cancel_orders'
   return steps
 }
 

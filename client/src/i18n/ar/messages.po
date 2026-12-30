@@ -8939,3 +8939,8 @@ msgstr "نحصّل المبلغ بالدينار الكويتي، لذلك يح�
 #: src/pages/admin/OrderForms.tsx
 msgid "Date the customer asked for the return"
 msgstr "تاريخ طلب العميل للإرجاع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Open for orders"
+msgstr "مفتوح للطلبات"

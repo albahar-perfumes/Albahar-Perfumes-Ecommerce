@@ -10,9 +10,9 @@ const contents = { alcohol: 'Contains alcohol', oil: 'Oil based, no alcohol', so
 
 /** The customs document for one parcel. The customer's own invoice is separate. */
 export function commercialInvoice(res: Response, id: number) {
-  const order = getDb().prepare(`SELECT date(o.created_at,'+3 hours') AS date, o.total, o.discount, o.shipping_fee, o.shipping_address,
+  const order = getDb().prepare(`SELECT date(o.created_at,'+3 hours') AS date, o.total, o.shipping_fee, o.shipping_address,
     o.export_data, o.delivery_id, u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=? AND o.country<>'KW'`).get(id) as {
-    date: string; total: number; discount: number; shipping_fee: number; shipping_address: string; export_data: string; delivery_id: string | null; email: string } | undefined
+    date: string; total: number; shipping_fee: number; shipping_address: string; export_data: string; delivery_id: string | null; email: string } | undefined
   if (!order) return void res.status(404).json({ ok: false, error: 'Order not found' })
   const to = JSON.parse(order.shipping_address) as ForeignAddress & { phone: string }
   const { lines, duties } = JSON.parse(order.export_data) as ExportRecord
@@ -33,12 +33,12 @@ export function commercialInvoice(res: Response, id: number) {
   row([to.phone, order.email].join('   '))
   rule()
   for (const line of lines) {
-    row(line.name, money(line.unitPrice * line.quantity))
-    row(`${line.quantity} × ${money(line.unitPrice)}   HS ${line.hsCode}   Origin ${line.origin}   ${(line.weightG * line.quantity / 1000).toFixed(3)} kg`, '', 10)
+    const discount = Math.round(line.unitPrice * 1000) * line.quantity - line.paidFils
+    row(line.name, money(line.paidFils / 1000))
+    row(`${line.quantity} × ${money(line.unitPrice)}${discount ? `   Discount ${money(discount / 1000)}` : ''}   HS ${line.hsCode}   Origin ${line.origin}   ${(line.weightG * line.quantity / 1000).toFixed(3)} kg`, '', 10)
     row([contents[line.contents], line.agarwood && 'Contains agarwood'].filter(Boolean).join('   '), '', 10)
   }
   rule()
-  if (order.discount) row('Discount', money(-order.discount))
   row('Declared value of goods', money(order.total - order.shipping_fee), 14)
   row('Shipping paid by the buyer', money(order.shipping_fee))
   row('Currency', 'KWD')

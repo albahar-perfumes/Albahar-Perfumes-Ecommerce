@@ -770,6 +770,7 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         ALTER TABLE orders ADD COLUMN country TEXT NOT NULL DEFAULT 'KW';
         ALTER TABLE orders ADD COLUMN export_data TEXT;
         ALTER TABLE orders ADD COLUMN customs_status TEXT CHECK (customs_status IN ('waiting','held','cleared'));
+        ALTER TABLE orders ADD COLUMN cancel_request INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE orders ADD COLUMN delivery_label_url TEXT;
         ALTER TABLE orders ADD COLUMN delivery_event TEXT;
         ALTER TABLE orders ADD COLUMN delivery_checked_at TEXT`)

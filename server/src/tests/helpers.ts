@@ -26,7 +26,7 @@ export function getLastUpayChargeBody(): Record<string, unknown> | null { return
 const carrier = {
   requests: [] as { path: string; body: Record<string, unknown> }[],
   shipment: undefined as (() => Response | Promise<Response>) | undefined,
-  cancellation: () => Response.json({ data: { status: 'Pending' } }),
+  cancellation: (): Response | Promise<Response> => Response.json({ data: { status: 'Pending' } }),
   events: new Map<string, string>(),
 }
 async function packNMove(url: string, init?: RequestInit) {

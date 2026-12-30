@@ -4,7 +4,7 @@ import { checkDelivery, confirmBookingAbsent, dispatchDelivery, HttpError, markO
 import { countryAbroad } from '../../lib/abroad'
 import { courierEvent, receiveSettlements, submitOrderAction } from '../../lib/api/admin'
 import { bookShipment, linkShipment, refreshShipment, setCustomsStatus, settleCancellation } from '../../lib/api/shipping'
-import { cancelRequested } from '../../../../server/lib/destinations'
+import { cancelRequested, isCancelling } from '../../../../server/lib/destinations'
 import { branchLabel, customsLabel, deliveryLabel, statusLabel } from '../../lib/orderLabels'
 import { nextStatus, stepError } from '../../lib/orderSteps'
 import type { AdminOrder, CustomsStatus } from '../../lib/types'
@@ -128,7 +128,7 @@ export function useOrderChanges() {
 
     cancel: (order: AdminOrder) => write(order, () => updateOrderStatus(order, 'cancelled'),
       becomes('cancelled', i18n.t('Order {id} is cancelled.', { id: order.id })),
-      error => code(error) === 'SHIPMENT_CANCEL_PENDING' ? { agrees: now => now.delivery_status === cancelRequested,
+      error => code(error) === 'SHIPMENT_CANCEL_PENDING' ? { agrees: now => isCancelling(now.delivery_status),
         text: i18n.t('Pack N Move is reviewing the cancellation. The order stays open until you record its decision.') }
         : error instanceof HttpError && error.status === 502 ? error.message : updateFailed(error)),
 

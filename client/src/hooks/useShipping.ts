@@ -3,9 +3,9 @@ import type { Country, ExportQuote } from '../../../server/lib/destinations'
 import { getDestinations, quoteShipping, type OpenDestination } from '../lib/api/shipping'
 import { useLocalStorage } from './useLocalStorage'
 
-/** Empty while loading and while the shop only delivers in Kuwait, so the page shows no country choice. */
+/** Undefined until the server answers. Empty while the shop only delivers in Kuwait, so the page shows no country choice. */
 export function useDestinations() {
-  const [destinations, setDestinations] = useState<OpenDestination[]>([])
+  const [destinations, setDestinations] = useState<OpenDestination[]>()
   useEffect(() => {
     const ac = new AbortController()
     getDestinations(ac.signal).then(data => { if (!ac.signal.aborted) setDestinations(data) }, () => {})
@@ -14,10 +14,13 @@ export function useDestinations() {
   return destinations
 }
 
-/** The country chosen in the cart, which checkout uses for a new address. */
-export function useShippingCountry(destinations: OpenDestination[]) {
-  const [saved, save] = useLocalStorage<Country | null>('ship-to', null, true, { writeInitial: false })
-  return [destinations.find(d => d.country === saved), save] as const
+/** The country chosen in the cart, which checkout uses to suggest an address. Null means that the shopper has not chosen one that is open. */
+export function useShippingCountry(destinations: OpenDestination[] | undefined) {
+  const [saved, setCountry] = useLocalStorage<Country | 'KW' | null>('ship-to', null, true, { writeInitial: false })
+  const shipTo = destinations?.find(d => d.country === saved)
+  // Keep the choice while the list loads, so checkout never falls back to an address in another country.
+  const country = saved === 'KW' || !destinations || shipTo ? saved : null
+  return { country, shipTo, setCountry }
 }
 
 /** The delivery price abroad for these lines. The quote is missing while it loads and after a failure. */

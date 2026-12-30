@@ -209,10 +209,12 @@ export type OrderQueue = 'pack' | 'failed' | 'refund' | 'courier' | 'settlement'
 
 export type CustomsStatus = 'waiting' | 'held' | 'cleared'
 export interface AdminOrder extends Order {
-  /** KW, or the country that Pack N Move ships this order to. Only orders abroad use the next four fields. */
+  /** KW, or the country that Pack N Move ships this order to. Only orders abroad use the next five fields. */
   country?: string
   duties?: Duties | null
   customs_status?: CustomsStatus | null
+  /** Counts the cancellation requests, so a decision applies only to the request staff saw. */
+  cancel_request?: number
   delivery_label_url?: string | null
   /** The latest tracking event in the carrier's own words. */
   delivery_event?: { title: string; notes: string; location: string; at: string } | null

@@ -60,7 +60,7 @@ export function AddressSelector({
       {showAddrForm && (
         <div className="my-3 space-y-3">
           <CountrySelect id="checkout-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations}
-            onChange={country => onAddrFormChange({ ...addrForm, country, city: country ? '' : 'Kuwait', street: '', latitude: undefined, longitude: undefined })} />
+            onChange={country => onAddrFormChange({ ...addrForm, country, city: country ? '' : 'Kuwait', street: '', region: '', postal_code: '', latitude: undefined, longitude: undefined })} />
           <label className="block"><span className="text-sm text-ink-dim mb-1 block">{i18n.t('Label (e.g. Home)')}</span>
             <Input type="text" value={addrForm.label} onChange={(e) => onAddrFormChange({ ...addrForm, label: e.target.value })} autoComplete="off" />
           </label>

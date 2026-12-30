@@ -1,5 +1,5 @@
 import { i18n } from '@lingui/core'
-import { cancelRequested, type Duties } from '../../../server/lib/destinations'
+import { cancelRequested, cancelSending, type Duties } from '../../../server/lib/destinations'
 import { countryAbroad } from './abroad'
 import { nextStatus, type OrderStep } from './orderSteps'
 import type { AdminOrder, CustomsStatus, RefundMethod } from './types'
@@ -20,7 +20,7 @@ export function deliveryLabel(status?: string) {
     case 'delivered_to_warehouse': case 'processing': return i18n.t('At the Pack N Move warehouse')
     case 'in_transit': return i18n.t('In transit')
     case 'out_for_delivery': return i18n.t('Out for delivery')
-    case cancelRequested: return i18n.t('Cancellation requested')
+    case cancelSending: case cancelRequested: return i18n.t('Cancellation requested')
     case 'completed': case 'delivered': return i18n.t('Delivered')
     case 'failed': return i18n.t('Not delivered')
     case 'canceled': return i18n.t('Cancelled')

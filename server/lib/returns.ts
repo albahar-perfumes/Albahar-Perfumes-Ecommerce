@@ -33,7 +33,6 @@ export function receiveReturn(id: number, staffId: number, request: z.infer<type
       if (!request.requested) return 'REQUEST_DATE_REQUIRED'
       const day = (time: number) => new Date(time).toISOString().slice(0, 10)
       if (request.requested < day(delivered) || request.requested > day(Math.min(now, end))) return 'RETURN_WINDOW'
-      logAdminAction(staffId, 'record_international_return', 'order', id, { requested: request.requested })
     }
 
     const lines = db.prepare(`SELECT id AS item_id, product_id, variant_id,
@@ -48,6 +47,7 @@ export function receiveReturn(id: number, staffId: number, request: z.infer<type
       if (received.length !== request.items.length || remaining.some(i => (quantities.get(i.item_id) ?? 0) > i.quantity)
         || remaining.every(i => quantities.get(i.item_id) === i.quantity)) return 'INVALID_RETURN'
     }
+    if (order.country !== 'KW') logAdminAction(staffId, 'record_international_return', 'order', id, { requested: request.requested })
     const actor = { staffId }
     const event = request.kind === 'full'
       ? changeOrder(id, { status: 'returned' }, actor, request.branch)

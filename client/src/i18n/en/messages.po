@@ -8939,3 +8939,8 @@ msgstr "We charge in Kuwaiti dinars, so your bank sets the final amount."
 #: src/pages/admin/OrderForms.tsx
 msgid "Date the customer asked for the return"
 msgstr "Date the customer asked for the return"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Open for orders"
+msgstr "Open for orders"

@@ -1,7 +1,7 @@
 import { getDb } from '../db/index.js'
 import { isDeliveryCode } from './armada.js'
 import { logAdminAction } from './audit.js'
-import { cancelRequested, type ExportRecord } from './destinations.js'
+import { cancelRequested, cancelSending, isCancelling, type ExportRecord } from './destinations.js'
 import { sendShipmentEmail } from './email.js'
 import type { ForeignAddress } from './international.js'
 import { changeOrder, releaseBooking } from './orderState.js'
@@ -11,12 +11,11 @@ type Order = Record<string, unknown> & { id: number }
 const readOrder = (id: number) => getDb().prepare("SELECT * FROM orders WHERE id=? AND country<>'KW'").get(id) as Order | undefined
 
 const packages = { alcohol: 'perfume', oil: 'liquid', solid: 'others' } as const
-const net = (order: Order) => Math.round((Number(order.total) - Number(order.shipping_fee)) * 1000) / 1000
 
 /** The carrier accepts one origin per parcel, so this is the origin of most of its value. The invoice lists them all. */
 export function mainOrigin(lines: ExportRecord['lines']) {
   const value = new Map<string, number>()
-  for (const line of lines) value.set(line.origin, (value.get(line.origin) ?? 0) + line.unitPrice * line.quantity)
+  for (const line of lines) value.set(line.origin, (value.get(line.origin) ?? 0) + line.paidFils)
   return [...value].sort((a, b) => b[1] - a[1])[0][0]
 }
 
@@ -36,8 +35,6 @@ export async function bookShipment(id: number, staffId: number) {
 
   const address = JSON.parse(String(claim.shipping_address)) as ForeignAddress & { phone: string }
   const { lines } = JSON.parse(String(claim.export_data)) as ExportRecord
-  // Customs must see the price the customer paid, so a discount lowers each line. Six decimals keep the sum exact to the fils.
-  const paid = net(claim) / lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
   const email = db.prepare('SELECT email FROM users WHERE id=?').pluck().get(claim.user_id) as string
   const receiver = await createContact({
     person_name: address.recipient, company_name: address.recipient.length < 3 ? 'Customer' : address.recipient.slice(0, 35),
@@ -50,22 +47,21 @@ export async function bookShipment(id: number, staffId: number) {
   const shipper = Number(process.env.PNM_SHIPPER_ID)
   const shipment = await createShipment({
     reference_1: reference, shipping_pnm_date: new Date(Date.now() + 864e5).toISOString().slice(0, 19), items_type: 'parcel',
-    currency_code: 'KWD', customs_value_amount: net(claim),
+    currency_code: 'KWD', customs_value_amount: lines.reduce((sum, line) => sum + line.paidFils, 0) / 1000,
     description_of_goods: [...new Set(lines.map(line => line.name))].join(', ').slice(0, 100),
     goods_origin_country_code: mainOrigin(lines), shipper_id: shipper || undefined, receiver_id: receiver,
     items: lines.map(line => ({
-      name: line.name, qty: line.quantity, price: Math.round(line.unitPrice * paid * 1e6) / 1e6, package_type: packages[line.contents], hs_code: line.hsCode,
+      // Customs must see the price the customer paid. Six decimals keep the line exact to the fils.
+      name: line.name, qty: line.quantity, price: Math.round(line.paidFils / line.quantity * 1000) / 1e6, package_type: packages[line.contents], hs_code: line.hsCode,
       // The carrier ignores quantity when it weighs and measures a line, so each line describes all of its units.
       weight: line.weightG * line.quantity / 1000, length: line.lengthCm, width: line.widthCm, height: line.heightCm * line.quantity,
     })),
   })
-  if (shipment === 'unknown') {
-    db.prepare("UPDATE orders SET delivery_status='booking_unknown' WHERE id=? AND booking_reference=? AND delivery_id='reserving'").run(id, reference)
-    return 'unknown' as const
+  if (shipment !== 'unknown') {
+    if ('error' in shipment) return release(shipment.error)
+    if (attach(id, reference, shipment, staffId)) return shipment
   }
-  if ('error' in shipment) return release(shipment.error)
-  if (attach(id, reference, shipment, staffId)) return shipment
-  // The carrier answered with a number that another order holds, so staff must look at its portal.
+  // The answer was lost, or it has a number that another order holds. Staff must look at the carrier's portal.
   db.prepare("UPDATE orders SET delivery_status='booking_unknown' WHERE id=? AND booking_reference=? AND delivery_id='reserving'").run(id, reference)
   return 'unknown' as const
 }
@@ -83,16 +79,20 @@ function attach(id: number, reference: string, shipment: { number: string; statu
   })()
 }
 
-/** Finishes a booking whose answer was lost. The carrier cannot search by reference, so staff read the number in its portal. */
-export async function linkShipment(id: number, number: string, staffId: number) {
+/** Finishes the booking with this reference, whose answer was lost. The carrier cannot search by reference, so staff read the number in its portal. */
+export async function linkShipment(id: number, reference: string, number: string, staffId: number) {
   const order = readOrder(id)
-  if (order?.delivery_id !== 'reserving' || order.delivery_status !== 'booking_unknown' || !isDeliveryCode(number)) return false
-  if (!await trackShipment(number)) return false
+  if (order?.delivery_id !== 'reserving' || order.delivery_status !== 'booking_unknown' || order.booking_reference !== reference || !isDeliveryCode(number)) return false
+  const event = await trackShipment(number)
+  if (!event) return false
   const origin = new URL(process.env.PNM_API_URL!).origin
-  const linked = attach(id, String(order.booking_reference), {
+  const linked = attach(id, reference, {
     number, status: 'waiting_pickup', trackingUrl: `${origin}/tracking?num=${encodeURIComponent(number)}`, labelUrl: null }, staffId)
-  if (linked) logAdminAction(staffId, 'link_shipment', 'order', id, { number, reference: order.booking_reference })
-  return linked
+  if (!linked) return false
+  logAdminAction(staffId, 'link_shipment', 'order', id, { number, reference })
+  // The parcel can be on its way already.
+  if (applyEvent(readOrder(id)!, event) === 'dispatched') notifyShipped(id)
+  return true
 }
 
 // The carrier documents these shipment statuses but not its tracking titles. Any other title is shown
@@ -104,13 +104,15 @@ function applyEvent(order: Order, event: TrackingEvent) {
   const db = getDb()
   const title = event.title.trim().toLowerCase().replace(/[\s-]+/g, '_').replace('cancelled', 'canceled')
   const known = [...onTheWay, ...waiting, 'delivered', 'canceled'].includes(title)
-  // A cancellation under review stays visible until the parcel moves or the carrier cancels it.
-  const status = !known || (order.delivery_status === cancelRequested && waiting.includes(title)) ? order.delivery_status : title
+  // During a cancellation, staff record the carrier's decision before anything changes. A collected parcel never waits for pickup again.
+  const shownOnly = !known || isCancelling(order.delivery_status) || (order.status === 'dispatched' && waiting.includes(title))
+  const status = shownOnly ? order.delivery_status : title
   return db.transaction(() => {
     const updated = db.prepare(`UPDATE orders SET delivery_event=?, delivery_status=?, delivery_checked_at=datetime('now')
       WHERE id=? AND delivery_id=? AND delivery_retry_attempt=? AND delivery_status IS ? AND status=?`)
       .run(JSON.stringify(event), status, order.id, order.delivery_id, order.delivery_retry_attempt, order.delivery_status, order.status)
     if (!updated.changes) return false
+    if (shownOnly) return true
     if (title === 'canceled') releaseBooking(order.id, 'pack_n_move')
     const moved = onTheWay.includes(title) || title === 'delivered'
     if (moved && order.status === 'packed') changeOrder(order.id, { status: 'dispatched' }, 'pack_n_move')
@@ -138,6 +140,8 @@ export async function refreshShipment(id: number) {
 export function startShipmentTracking() {
   // No booking survives a restart, so staff must check one that was in progress.
   getDb().prepare("UPDATE orders SET delivery_status='booking_unknown' WHERE country<>'KW' AND delivery_id='reserving' AND delivery_status IS NULL").run()
+  // The carrier may have received a cancellation whose answer was lost, so staff must ask for its decision.
+  getDb().prepare('UPDATE orders SET delivery_status=? WHERE delivery_status=?').run(cancelRequested, cancelSending)
   let running = false
   async function check() {
     if (running) return
@@ -162,28 +166,29 @@ export function notifyShipped(id: number) {
 
 /** Asks the carrier to cancel. Returns null once the carrier has approved it, and why the order must wait otherwise. */
 export async function requestCancellation(order: Record<string, unknown>, staffId: number) {
-  if (order.delivery_status === cancelRequested) return { status: 409, error: 'SHIPMENT_CANCEL_PENDING' }
+  if (isCancelling(order.delivery_status)) return { status: 409, error: 'SHIPMENT_CANCEL_PENDING' }
   // Claim the request first, so two staff members never ask the carrier twice.
-  const move = (from: unknown, to: unknown) => getDb().prepare(`UPDATE orders SET delivery_status=?
+  const move = (from: unknown, to: unknown) => getDb().prepare(`UPDATE orders SET delivery_status=?, cancel_request=cancel_request+${to === cancelSending ? 1 : 0}
     WHERE id=? AND delivery_id=? AND delivery_retry_attempt=? AND delivery_status IS ? AND status='packed'`)
     .run(to, order.id, order.delivery_id, order.delivery_retry_attempt, from).changes
-  if (!move(order.delivery_status, cancelRequested)) return { status: 409, error: 'STALE_ORDER' }
+  if (!move(order.delivery_status, cancelSending)) return { status: 409, error: 'STALE_ORDER' }
   const answer = await cancelShipment(String(order.delivery_id), 'Cancelled by the store')
   if (answer === 'approved') return null
   if (answer !== 'pending') {
-    move(cancelRequested, order.delivery_status)
+    move(cancelSending, order.delivery_status)
     return { status: 502, error: answer.error }
   }
+  move(cancelSending, cancelRequested)
   logAdminAction(staffId, 'request_shipment_cancellation', 'order', Number(order.id), { number: order.delivery_id })
   return { status: 409, error: 'SHIPMENT_CANCEL_PENDING' }
 }
 
-/** Staff record the carrier's decision, because the API has no way to read it. */
-export function settleCancellation(id: number, number: string, approved: boolean, note: string, staffId: number) {
+/** Staff record the carrier's decision on one request, because the API has no way to read it. */
+export function settleCancellation(id: number, number: string, request: number, approved: boolean, note: string, staffId: number) {
   const db = getDb()
   return db.transaction(() => {
-    const updated = db.prepare(`UPDATE orders SET delivery_status=? WHERE id=? AND country<>'KW' AND status='packed' AND delivery_id=? AND delivery_status=?`)
-      .run(approved ? 'canceled' : 'waiting_pickup', id, number, cancelRequested)
+    const updated = db.prepare(`UPDATE orders SET delivery_status=? WHERE id=? AND country<>'KW' AND status='packed' AND delivery_id=? AND delivery_status=? AND cancel_request=?`)
+      .run(approved ? 'canceled' : 'waiting_pickup', id, number, cancelRequested, request)
     if (!updated.changes) return false
     if (approved) releaseBooking(id, 'pack_n_move')
     logAdminAction(staffId, 'settle_shipment_cancellation', 'order', id, { number, approved, note })

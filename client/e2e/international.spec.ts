@@ -114,6 +114,50 @@ test('checkout starts with the saved address in the chosen country and prices ea
   await expect(page.getByRole('radio', { name: /Cash on delivery/ })).not.toBeChecked()
 })
 
+test('checkout follows a return to Kuwait in the cart', async ({ page }) => {
+  await shop(page, { '/api/addresses': [riyadh, kuwait] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await page.goto('/cart')
+  await page.getByLabel('Deliver to').selectOption('')
+  await page.getByRole('link', { name: 'Checkout' }).click()
+  await expect(page.getByRole('radio', { name: /Home/ })).toBeChecked()
+  await expect(page.getByRole('button', { name: /^Pay 12\.000/ })).toBeEnabled()
+})
+
+test('checkout keeps the chosen country while the list of countries loads', async ({ page }) => {
+  await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  let answer = () => {}
+  const held = new Promise<void>(resolve => { answer = resolve })
+  await page.route('**/api/shipping/destinations', async route => { await held; await route.fallback() })
+  await page.goto('/checkout')
+  await expect(page.getByRole('button', { name: /^Pay 16\.000/ })).toBeEnabled()
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
+  await expect(page.getByText('Within 24 hours')).toHaveCount(0)
+  answer()
+  await page.locator('#add-address').click()
+  await expect(page.getByLabel('Country')).toHaveValue('SA')
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
+})
+
+test('another country clears the old postal code and shows its own estimate', async ({ page }) => {
+  await shop(page)
+  await page.goto('/checkout')
+  await expect(page.getByText('Within 24 hours')).toBeVisible()
+  await page.locator('#add-address').click()
+  await page.getByLabel('Country').selectOption('SA')
+  await expect(page.getByText(estimate.en)).toBeVisible()
+  await expect(page.getByText('Within 24 hours')).toHaveCount(0)
+  await page.getByLabel('Postal code').fill('12211')
+  await page.getByLabel('Country').selectOption('QA')
+  await expect(page.getByLabel(/^Postal code/)).toHaveValue('')
+})
+
+test('delivery is not complete while the order cannot go to the address', async ({ page }) => {
+  await shop(page, { '/api/addresses': [riyadh], '/api/shipping/quote': { ...quote, fee: null, blocked: [{ product_id: 1, variant_id: null }] } }, { user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await page.goto('/checkout')
+  await expect(page.getByText(/We cannot ship these products to Saudi Arabia: Musk/)).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Checkout progress' }).locator('[aria-current=step]')).toHaveText('Delivery')
+})
+
 test('a failed price keeps payment closed until Retry succeeds', async ({ page }) => {
   await shop(page, { '/api/addresses': [riyadh] }, { user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
   let down = true
@@ -163,7 +207,7 @@ test.describe('staff', () => {
     const linked = page.waitForRequest('**/api/admin/orders/21/shipment/link')
     await sheet.getByLabel('Shipment number from the portal').fill('12345678')
     await sheet.getByRole('button', { name: 'Use this shipment' }).click()
-    expect((await linked).postDataJSON()).toEqual({ number: '12345678' })
+    expect((await linked).postDataJSON()).toEqual({ number: '12345678', reference: 'ALB-21-1' })
   })
 
   test('a country cannot open before the policy is published, and the draft stays', async ({ page }) => {
@@ -184,7 +228,29 @@ test.describe('staff', () => {
     refused = false
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Saved.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Saudi Arabia · Open' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Saudi Arabia · Open for orders' })).toBeVisible()
+  })
+
+  test('staff cannot start on another country until the save finishes', async ({ page }) => {
+    const closed = (country: string) => ({ country, revision: 0, enabled: false, estimate: { ar: '', en: '' }, duties: 'DAP', freeOver: null, rates: [], allowAlcohol: false, allowAgarwood: false, exchangeRate: null })
+    await shop(page, { '/api/admin/destinations': { ready: true, destinations: [closed('SA'), closed('QA')] } }, { user: { id: 1, role: 'owner' } })
+    let answer = () => {}
+    const held = new Promise<void>(resolve => { answer = resolve })
+    await page.route('**/api/admin/destinations/SA', async route => {
+      await held
+      await route.fulfill({ json: { ok: true, data: { ...closed('SA'), revision: 1 } } })
+    })
+    await page.goto('/admin/destinations')
+    const qatar = page.getByRole('button', { name: 'Qatar · Closed' })
+    await page.getByLabel('Delivery estimate (EN)').fill(estimate.en)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(qatar).toHaveAttribute('aria-disabled', 'true')
+    await qatar.click({ force: true })
+    await expect(page.getByRole('switch', { name: 'Ship orders to Saudi Arabia' })).toBeVisible()
+    answer()
+    await expect(page.getByText('Saved.')).toBeVisible()
+    await qatar.click()
+    await expect(page.getByRole('switch', { name: 'Ship orders to Qatar' })).toBeVisible()
   })
 
   test('staff save the customs details and parcel of a product', async ({ page }) => {

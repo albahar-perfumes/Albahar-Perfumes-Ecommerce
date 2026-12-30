@@ -15,7 +15,7 @@ import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 import { blockedPhones, deliveryPhone, orderPhone, phoneDigits, updateRefusals, validPhone } from '../../lib/refusals.js'
 import { receiveReturn, returnRequest } from '../../lib/returns.js'
 import { commercialInvoice } from '../../lib/commercialInvoice.js'
-import { cancelRequested, type ExportRecord } from '../../lib/destinations.js'
+import { isCancelling, type ExportRecord } from '../../lib/destinations.js'
 import { bookShipment, linkShipment, notifyShipped, refreshShipment, settleCancellation } from '../../lib/shipments.js'
 import { recordRefund, refundableBalance, refundRequest } from '../../lib/refunds.js'
 
@@ -235,7 +235,7 @@ router.patch('/orders/:id/status', changeStatus, async (req, res) => {
     return
   }
   // Pack N Move does not document its tracking events, so staff can record a step that the shop did not recognize.
-  const booked = existing.country !== 'KW' && !!existing.delivery_id && existing.delivery_status !== cancelRequested
+  const booked = existing.country !== 'KW' && !!existing.delivery_id && !isCancelling(existing.delivery_status)
   const manualProgress = (booked && existing.status === 'dispatched' && status === 'delivery_failed') || ((booked || !existing.delivery_id) && (status === 'dispatched' || status === 'delivered'))
   if ((!manualProgress && status !== 'confirmed' && status !== 'cancelled') || !isValidTransition(String(existing.status), status)) {
     res.status(400).json({ ok: false, error: `Cannot transition from '${existing.status}' to '${status}'` })
@@ -271,8 +271,9 @@ router.post('/orders/:id/shipment', ship, async (req, res) => {
 })
 
 router.post('/orders/:id/shipment/link', ship, async (req, res) => {
-  const number = typeof req.body?.number === 'string' ? req.body.number.trim() : ''
-  if (!await linkShipment(Number(req.params.id), number, req.user!.id)) {
+  const parsed = z.object({ number: z.string().trim(), reference: z.string() }).strict().safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Shipment number and booking reference required' })
+  if (!await linkShipment(Number(req.params.id), parsed.data.reference, parsed.data.number, req.user!.id)) {
     return void res.status(409).json({ ok: false, error: 'Pack N Move did not confirm this number' })
   }
   res.json({ ok: true, data: null })
@@ -285,23 +286,23 @@ router.post('/orders/:id/shipment/refresh', ship, async (req, res) => {
   res.json({ ok: true, data: result })
 })
 
-const decision = z.object({ number: z.string(), approved: z.boolean(), note: z.string().trim().min(1).max(500) }).strict()
+const decision = z.object({ number: z.string(), request: z.number().int(), approved: z.boolean(), note: z.string().trim().min(1).max(500) }).strict()
 router.post('/orders/:id/shipment/cancellation', ship, (req, res) => {
   const parsed = decision.safeParse(req.body)
   if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid decision' })
-  const { number, approved, note } = parsed.data
-  if (!settleCancellation(Number(req.params.id), number, approved, note, req.user!.id)) {
+  const { number, request, approved, note } = parsed.data
+  if (!settleCancellation(Number(req.params.id), number, request, approved, note, req.user!.id)) {
     return void res.status(409).json({ ok: false, error: 'STALE_ORDER' })
   }
   res.json({ ok: true, data: null })
 })
 
-const customs = z.object({ status: z.enum(['waiting', 'held', 'cleared']) }).strict()
+const customs = z.object({ status: z.enum(['waiting', 'held', 'cleared']), reference: z.string() }).strict()
 router.post('/orders/:id/customs', ship, (req, res) => {
   const parsed = customs.safeParse(req.body)
   if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid customs status' })
-  const saved = getDb().prepare("UPDATE orders SET customs_status=? WHERE id=? AND country<>'KW' AND status IN ('packed','dispatched')")
-    .run(parsed.data.status, Number(req.params.id))
+  const saved = getDb().prepare("UPDATE orders SET customs_status=? WHERE id=? AND country<>'KW' AND status IN ('packed','dispatched') AND booking_reference=?")
+    .run(parsed.data.status, Number(req.params.id), parsed.data.reference)
   if (!saved.changes) return void res.status(409).json({ ok: false, error: 'No active shipment' })
   logAdminAction(req.user!.id, 'set_customs_status', 'order', Number(req.params.id), parsed.data)
   res.json({ ok: true, data: null })

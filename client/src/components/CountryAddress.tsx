@@ -5,17 +5,17 @@ import type { OpenDestination } from '../lib/api/shipping'
 import { Field } from './shop/ShopPage'
 
 /** Renders nothing while the shop only delivers in Kuwait. An empty value means Kuwait. */
-export function CountrySelect({ id, label, value, destinations, disabled, onChange }: {
-  id: string; label: string; value?: Country; destinations: OpenDestination[]; disabled?: boolean; onChange: (country?: Country) => void
+export function CountrySelect({ id, label, value, destinations, onChange }: {
+  id: string; label: string; value?: Country; destinations: OpenDestination[]; onChange: (country?: Country) => void
 }) {
   const { i18n } = useLingui()
   const open = destinations.map(d => d.country)
-  // A saved address can be in a country that has closed since.
+  // The country chosen in the cart shows before the list loads.
   const options = value && !open.includes(value) ? [...open, value] : open
   if (!options.length) return null
   return <div className="shop-field shop-country">
     <label htmlFor={id}>{label}</label>
-    <select id={id} value={value ?? ''} disabled={disabled} onChange={e => onChange(options.find(c => c === e.target.value))}>
+    <select id={id} value={value ?? ''} onChange={e => onChange(options.find(c => c === e.target.value))}>
       <option value="">{i18n.t('Kuwait')}</option>
       {options.map(country => <option key={country} value={country}>{countryName(country)}</option>)}
     </select>

@@ -570,7 +570,7 @@ The five main pages are at the bottom of the screen: Today, Orders, Stock, Custo
 Staff with "Edit store settings" open **International shipping** in the admin. Each country has its own rates, delivery estimate, exchange rate, free delivery amount and duties terms. A country can open only when it has rates, both estimates and an exchange rate, and the international policy is published. The shop shows no country choice while every country is closed.
 
 1. Open each product and complete its shipping details: customs code, origin, contents, agarwood, allowed countries and the packed weight and size of each unit. Shoppers abroad cannot order a product until this is complete.
-2. The fee uses the actual weight or the size weight (cm³ / 5000), whichever is higher. It never uses the Kuwait delivery fee or free delivery amount.
+2. The fee uses the actual weight or the size weight (cm³ / 5000) of the whole parcel, whichever is higher. It never uses the Kuwait delivery fee or free delivery amount.
 3. Customers abroad pay online in KWD. The total in their own currency is approximate. The server asks uPayments for its card page, because KNET takes only Kuwaiti cards.
 4. On a confirmed order, staff book Pack N Move, then print the shipping label and the commercial invoice.
 5. If Pack N Move does not confirm a booking, staff look for the order reference in its portal. They enter the shipment number, or release the hold if the portal has no shipment. The server never books again by itself.

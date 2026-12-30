@@ -123,9 +123,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid' | 'country'>('')
   const destinations = useDestinations()
-  const [shipTo] = useShippingCountry(destinations)
+  const { country: shipTo } = useShippingCountry(destinations)
   // Until the shopper chooses, use the default address, or an address in the country chosen in the cart.
-  const suggested = shipTo ? addresses.find(a => a.country === shipTo.country) : addresses[0]
+  const suggested = shipTo ? addresses.find(a => (countryAbroad(a) ?? 'KW') === shipTo) : addresses[0]
   const selectedAddress = chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : suggested?.id ?? null
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
   const abroad = countryAbroad(selectedAddress === -1 ? guestAddress : addresses.find(a => a.id === selectedAddress))
@@ -304,7 +304,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
     : quote.closed ? i18n.t('We do not deliver to {country} at the moment.', { country: countryName(abroad) })
     : blockedNames.length ? i18n.t('We cannot ship these products to {country}: {products}. Remove them or choose another address.', { country: countryName(abroad), products: [...new Set(blockedNames)].join(locale === 'ar' ? '، ' : ', ') })
     : quote.exported?.tooHeavy ? tooHeavyNote(abroad)
-    : subtotal - discount < 0.1 ? i18n.t('We cannot ship an order of this value abroad.') : ''
+    : Math.round((subtotal - discount) * 1000) < 100 ? i18n.t('We cannot ship an order of this value abroad.') : ''
   const limit = cashLimitRejected ? undefined : settings?.cashOrderLimit
   const cashLimitError = i18n.t('Your total exceeds the cash limit. Please pay online.')
   const cashAddressError = i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
@@ -553,7 +553,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
     )
   }
 
-  const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !guestEmailError && !phoneError
+  // An open address form shows the estimate of its own country.
+  const estimateFor = showAddrForm ? addrForm.country : abroad
+  const estimate = estimateFor && ((estimateFor === abroad && quote?.exported) || destinations?.find(d => d.country === estimateFor))?.estimate
+  const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !exportProblem && !guestEmailError && !phoneError
   return (
     <div ref={checkoutRef} className="g1-shop order-page">
       <Seo title={i18n.t('Checkout')} />
@@ -587,7 +590,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       </>}
       <div className="order-layout" data-account={!!user || undefined} inert={!!submission || loadingSelection} aria-hidden={!!submission || loadingSelection}>
         <div className="order-form">
-          <DeliveryEstimate abroad={abroad && (quote?.exported ?? destinations.find(d => d.country === abroad))?.estimate} />
+          <DeliveryEstimate abroad={estimateFor && (estimate ?? null)} />
           <div className="order-heading">
             <h2>{i18n.t('Contact Information')}</h2>
             {!user && <span className="text-sm text-ink-muted">{i18n.t('Guest checkout')}</span>}
@@ -623,7 +626,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
             </div>
           </div>
           <AddressSelector
-            destinations={destinations}
+            destinations={destinations ?? []}
             addresses={addresses}
             loadingAddr={loadingAddr}
             showAddrForm={showAddrForm}
@@ -634,7 +637,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
             guestAddress={guestAddress}
             onToggleForm={() => {
               setShowAddrForm(!showAddrForm); setAddrError('')
-              if (addrForm === emptyAddress && shipTo) setAddrForm({ ...emptyAddress, country: shipTo.country, city: '' })
+              if (addrForm === emptyAddress && shipTo && shipTo !== 'KW') setAddrForm({ ...emptyAddress, country: shipTo, city: '' })
             }}
             onAddrFormChange={form => {
               setAddrForm(form)

@@ -47,8 +47,8 @@ export function Shipment({ order, changes, busy, allowed }: Props) {
         <option value="" disabled>{customsLabel()}</option>
         {customs.map(status => <option key={status} value={status}>{customsLabel(status)}</option>)}
       </select></label>}
-    {number === 'reserving' && <Unconfirmed order={order} changes={changes} busy={busy} allowed={allowed} />}
-    {order.delivery_status === cancelRequested && <Cancellation order={order} changes={changes} busy={busy} allowed={allowed} />}
+    {number === 'reserving' && <Unconfirmed key={order.booking_reference} order={order} changes={changes} busy={busy} allowed={allowed} />}
+    {order.delivery_status === cancelRequested && <Cancellation key={order.cancel_request} order={order} changes={changes} busy={busy} allowed={allowed} />}
   </section>
 }
 

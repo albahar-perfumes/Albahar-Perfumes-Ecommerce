@@ -32,13 +32,13 @@ function shipment<T = null>({ id }: AdminOrder, step = '', body?: object, header
 
 export const bookShipment = (order: AdminOrder) => shipment<{ number: string }>(order, '', undefined, seenCourier(order))
 /** Finishes a booking whose answer was lost, with the number staff found in the Pack N Move portal. */
-export const linkShipment = (order: AdminOrder, number: string) => shipment(order, '/link', { number })
+export const linkShipment = (order: AdminOrder, number: string) => shipment(order, '/link', { number, reference: order.booking_reference })
 export const refreshShipment = (order: AdminOrder) => shipment<{ changed: boolean; delivery_status: string; title: string }>(order, '/refresh')
 export const settleCancellation = (order: AdminOrder, approved: boolean, note: string) =>
-  shipment(order, '/cancellation', { number: order.delivery_id, approved, note })
+  shipment(order, '/cancellation', { number: order.delivery_id, request: order.cancel_request, approved, note })
 
-export function setCustomsStatus({ id }: AdminOrder, status: CustomsStatus) {
-  return fetchApi<null>(`/admin/orders/${id}/customs`, { method: 'POST', body: JSON.stringify({ status }) })
+export function setCustomsStatus({ id, booking_reference: reference }: AdminOrder, status: CustomsStatus) {
+  return fetchApi<null>(`/admin/orders/${id}/customs`, { method: 'POST', body: JSON.stringify({ status, reference }) })
 }
 
 export type SavedShipping = { shipping: ProductShipping; revision: number }

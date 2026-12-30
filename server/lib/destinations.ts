@@ -64,8 +64,14 @@ export type ExportRecord = {
   estimate: Bilingual
   lines: (Parcel & {
     product_id: number; variant_id: number | null; name: string; quantity: number; unitPrice: number
+    /** What the customer paid for the whole line, in fils, after the discount. */
+    paidFils: number
     hsCode: string; origin: string; contents: Contents; agarwood: boolean
   })[]
 }
 
+/** The carrier has not answered the cancellation request yet, so there is no decision to record. */
+export const cancelSending = 'cancel_sending'
+/** The carrier reviews the cancellation. Staff record its decision. */
 export const cancelRequested = 'cancel_requested'
+export const isCancelling = (status: unknown) => status === cancelSending || status === cancelRequested

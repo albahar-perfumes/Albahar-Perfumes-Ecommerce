@@ -81,8 +81,8 @@ export function quoteExport(db: Db, code: unknown, items: Line[]) {
   if (!destination) return null
   const name = db.prepare('SELECT name_en FROM products WHERE id=?').pluck()
   const blocked: ExportQuote['blocked'] = []
-  const lines: Omit<ExportRecord['lines'][number], 'unitPrice'>[] = []
-  let grams = 0
+  const lines: Omit<ExportRecord['lines'][number], 'unitPrice' | 'paidFils'>[] = []
+  let actual = 0, volumetric = 0
   for (const item of items) {
     const { product_id, quantity } = item, variant_id = item.variant_id ?? null
     const saved = readProductShipping(db, product_id)?.shipping
@@ -93,11 +93,13 @@ export function quoteExport(db: Db, code: unknown, items: Line[]) {
       blocked.push({ product_id, variant_id })
       continue
     }
-    // Couriers charge for size when a light parcel is large: cm³ / 5000 is its weight in kg.
-    grams += Math.max(packed.weightG, packed.lengthCm * packed.widthCm * packed.heightCm / 5) * quantity
+    actual += packed.weightG * quantity
+    volumetric += packed.lengthCm * packed.widthCm * packed.heightCm / 5 * quantity
     lines.push({ ...packed, product_id, variant_id, name: String(name.get(product_id)), quantity,
       hsCode: saved.hsCode, origin: saved.origin, contents: saved.contents, agarwood: saved.agarwood })
   }
+  // Couriers charge for size when a light parcel is large: cm³ / 5000 is its weight in kg. They compare whole parcels, not items.
+  const grams = Math.max(actual, volumetric)
   // The margin is for floating point, where 1.005 kg is 1004.9999999999999 g.
   const rate = destination.rates.find(rate => grams <= rate.upToKg * 1000 + 0.001)
   const { country, freeOver, duties, estimate, exchangeRate } = destination

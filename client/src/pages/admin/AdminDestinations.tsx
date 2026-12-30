@@ -21,6 +21,7 @@ export default function AdminDestinations() {
   const [saved, setSaved] = useState<Partial<Record<string, AdminDestination>>>({})
   const [open, setOpen] = useState<string>()
   const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [next, setNext] = useState<string>()
   const list = data?.destinations.map(d => saved[d.country] ?? d) ?? []
   const current = list.find(d => d.country === open) ?? list[0]
@@ -32,11 +33,11 @@ export default function AdminDestinations() {
       {data && !data.ready && <p role="alert" className="mb-4 bg-surface px-3 py-2.5 font-semibold">
         {i18n.t('Pack N Move is not connected, so shoppers cannot choose any of these countries. Ask the developer to add its address and key to the server.')}</p>}
       <div role="group" aria-label={i18n.t('Countries')} className="flex flex-wrap gap-2 mb-4">
-        {list.map(d => <button key={d.country} type="button" className="admin-chip" aria-pressed={d === current}
-          onClick={() => { if (d !== current) { if (dirty) setNext(d.country); else show(d.country) } }}>
-          {countryName(d.country)} · {d.enabled ? i18n.t('Open') : i18n.t('Closed')}</button>)}
+        {list.map(d => <button key={d.country} type="button" className="admin-chip" aria-pressed={d === current} aria-disabled={saving}
+          onClick={() => { if (d !== current && !saving) { if (dirty) setNext(d.country); else show(d.country) } }}>
+          {countryName(d.country)} · {d.enabled ? i18n.t('Open for orders') : i18n.t('Closed')}</button>)}
       </div>
-      {current && <DestinationForm key={`${current.country} ${current.revision}`} destination={current} onDirty={() => setDirty(true)}
+      {current && <DestinationForm key={`${current.country} ${current.revision}`} destination={current} saving={saving} setSaving={setSaving} onDirty={() => setDirty(true)}
         justSaved={saved[current.country] === current} reload={() => { setSaved({}); setDirty(false); reload() }}
         onSaved={d => { setSaved(all => ({ ...all, [d.country]: d })); setDirty(false) }} />}
     </PageState>
@@ -45,14 +46,13 @@ export default function AdminDestinations() {
   </div>
 }
 
-function DestinationForm({ destination, justSaved, onDirty, onSaved, reload }: {
-  destination: AdminDestination; justSaved: boolean; onDirty: () => void; onSaved: (saved: AdminDestination) => void; reload: () => void
+function DestinationForm({ destination, saving, setSaving, justSaved, onDirty, onSaved, reload }: {
+  destination: AdminDestination; saving: boolean; setSaving: (saving: boolean) => void; justSaved: boolean; onDirty: () => void; onSaved: (saved: AdminDestination) => void; reload: () => void
 }) {
   const { i18n } = useLingui()
   const { country, revision } = destination
   const [enabled, setEnabled] = useState(destination.enabled)
   const [rates, setRates] = useState(destination.rates.map(rate => ({ upToKg: String(rate.upToKg), fee: rate.fee.toFixed(3) })))
-  const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState(false)
   const [error, setError] = useState('')
   const change = () => { setTouched(true); setError(''); onDirty() }
@@ -73,8 +73,7 @@ function DestinationForm({ destination, justSaved, onDirty, onSaved, reload }: {
       }))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'FAILED')
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
   function problem() {
     switch (error) {

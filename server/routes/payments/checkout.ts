@@ -11,7 +11,7 @@ import { getSettings } from '../../lib/settings.js'
 import { deliveryPhone, validPhone } from '../../lib/refusals.js'
 import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
 import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
-import { addForeignAddress, foreignAddress, internationalPhone } from '../../lib/international.js'
+import { foreignAddress, internationalPhone } from '../../lib/international.js'
 
 const router = Router()
 const attemptId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
@@ -132,19 +132,18 @@ router.post('/checkout', async (req, res) => {
     }
     const user = db.prepare(`SELECT id, name_ar, name_en, email, phone, locale FROM users WHERE ${isGuest ? 'email' : 'id'}=?`)
       .get(isGuest ? guest_email : req.user!.id) as { id: number; name_ar: string; name_en: string; email: string; phone: string | null; locale: string }
-    const customerPhone = (abroad ? internationalPhone : deliveryPhone)(req.body.phone || user.phone)
+    const customerPhone = (abroad ? internationalPhone : deliveryPhone)(req.body.phone || (isGuest && abroad ? null : user.phone))
     if (customerPhone === null) throw new Error('INTERNATIONAL_PHONE')
     if (cash && !validPhone(customerPhone)) throw new Error('CASH_PHONE')
     let addressId = address_id
-    if (foreign) addressId = addForeignAddress(db, user.id, foreign.data)
-    if (!addressId) {
+    if (!addressId && !foreign) {
       const coords = typeof fullAddr.latitude === 'number' && typeof fullAddr.longitude === 'number'
       addressId = Number(db.prepare(`INSERT INTO addresses (user_id,label,street,city,area,block,building,floor,apartment,latitude,longitude,is_default)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,0)`).run(user.id, fullAddr.label || null, fullAddr.street, fullAddr.city, fullAddr.area,
         fullAddr.block || null, fullAddr.building || null, fullAddr.floor || null, fullAddr.apartment || null,
         coords ? fullAddr.latitude : null, coords ? fullAddr.longitude : null).lastInsertRowid)
     }
-    const { orderId } = createOrder({ userId: user.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId,
+    const { orderId } = createOrder({ userId: user.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId, address: foreign?.data,
       orderSource: { source: tag(req.body.utm_source), medium: tag(req.body.utm_medium), campaign: tag(req.body.utm_campaign) },
       guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && user.locale === 'ar') ? 'ar' : 'en') : undefined,
       expectedPrices: req.body.expected_prices, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee,
@@ -210,7 +209,7 @@ router.post('/checkout', async (req, res) => {
     },
     language: useAr ? 'ar' : 'en',
     reference: { id: paymentReference },
-    customer: { uniqueId: String(user.id), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
+    customer: { uniqueId: String(user.id), name: isGuest ? guest_name || 'Guest' : user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     cancelUrl: `${SERVER_URL}/api/payment/cancel?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     notificationUrl: `${SERVER_URL}/api/payment/webhook`,
@@ -220,7 +219,7 @@ router.post('/checkout', async (req, res) => {
   if (abroad) upayBody.paymentGateway = { src: 'cc' }
 
   if (addressStr) {
-    upayBody.customerExtraData = JSON.stringify(db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(result.addressId, user.id))
+    upayBody.customerExtraData = JSON.stringify(foreign?.data ?? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(result.addressId, user.id))
   }
 
   const upayResult = await upayCharge(upayBody)
