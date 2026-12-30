@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type Ref, type RefObject } from 'react'
 import { useLingui } from '@lingui/react'
 import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { AdminPagination } from '../../components/AdminPagination'
@@ -42,10 +42,28 @@ export function AdminOrders() {
   const view = params.get('view') === 'settlement' ? 'settlement' : 'queue', q = params.get('q')?.trim() ?? ''
   const [arrival, setArrival] = useState({ view, q, visit: 0 })
   if (arrival.view !== view || arrival.q !== q) setArrival({ view, q, visit: arrival.visit + (own ? 0 : 1) })
-  return <Orders key={arrival.visit} linked={{ view, q }} again={arrival.visit > 0} />
+  const { i18n } = useLingui()
+  const { locale } = useLocale()
+  const { user } = useAuth()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const list = useRef<OrdersHandle>(null)
+  return (
+    <>
+      <Seo title={i18n.t('Manage Orders')} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
+        <h1 ref={heading} tabIndex={-1} className="flex-1 text-3xl font-display font-semibold outline-none">{i18n.t('Orders')}</h1>
+        {/* A manual order stays as it is, even while it saves, when a link starts the lists again. */}
+        {hasPermission(user, 'create_manual_orders') && <ManualOrder locale={locale} canSetWholesale={hasPermission(user, 'edit_wholesale_prices')}
+          refresh={() => list.current?.refresh()} onSaved={text => list.current?.saved(text)} />}
+      </div>
+      <Orders key={arrival.visit} ref={list} heading={heading} linked={{ view, q }} again={arrival.visit > 0} />
+    </>
+  )
 }
 
-function Orders({ linked, again }: { linked: Linked; again: boolean }) {
+type OrdersHandle = { refresh: () => void; saved: (message: string) => void }
+
+function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; heading: RefObject<HTMLHeadingElement | null>; linked: Linked; again: boolean }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { user } = useAuth()
@@ -87,6 +105,7 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
     i18n.t('Failed to load orders'), JSON.stringify({ canView, filters })
   )
   useEffect(() => { changes.refresh.current = refresh }, [changes.refresh, refresh])
+  useImperativeHandle(ref, () => ({ refresh, saved: message => { setNotice(message); refresh() } }), [refresh])
 
   function changePage(page: number) {
     setNotice('')
@@ -132,7 +151,6 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
     result?.read && Number(id) !== open?.order.id && !orders.some(o => o.id === Number(id)) ? [result.text] : []).join(' ')
   const message = [notice, removed].filter(Boolean).join(' ')
   const messageText = useRef<HTMLParagraphElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const covered = !!open || settling
   const wasCovered = useRef(again)
   useEffect(() => {
@@ -142,7 +160,7 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
       else if (wasCovered.current) focusInView(heading.current)
     }
     wasCovered.current = covered
-  }, [covered, message])
+  }, [covered, message, heading])
 
   const number = filters.q.replace(/^ALB-(?=\p{Nd}+$)/iu, '')
   const typedDigits = /\p{L}|@/u.test(number) ? '' : number.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).replace(/\D/g, '')
@@ -191,12 +209,6 @@ function Orders({ linked, again }: { linked: Linked; again: boolean }) {
 
   return (
     <>
-      <Seo title={i18n.t('Manage Orders')} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
-        <h1 ref={heading} tabIndex={-1} className="flex-1 text-3xl font-display font-semibold outline-none">{i18n.t('Orders')}</h1>
-        {can('create_manual_orders') && <ManualOrder locale={locale} canSetWholesale={can('edit_wholesale_prices')} refresh={refresh} onSaved={text => { setNotice(text); refresh() }} />}
-      </div>
-
       {canView && <>
         <div className="grid gap-3 mb-2 xl:grid-cols-[minmax(0,26rem)_auto] xl:justify-start xl:items-center">
           <form role="search" className="relative" onSubmit={e => { e.preventDefault(); show({ q: typed }) }}>

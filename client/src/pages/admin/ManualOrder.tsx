@@ -10,6 +10,7 @@ import { getDraftAddresses, type DraftAddress } from '../../lib/api/admin'
 import { focusInView } from '../../lib/focusInView'
 import { formatAddress } from '../../lib/formatAddress'
 import { formatKWD, lineFils } from '../../lib/pricing'
+import { UnsavedChanges } from './UnsavedChanges'
 
 // Keep the attempt ID across page reloads until we know whether the server saved the order.
 // If the response is lost, the server uses the same ID to find the order on retry.
@@ -67,6 +68,8 @@ export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { loc
   }, [addresses])
   const [draftItems, setDraftItems] = useState<Array<{ product_id: string; variant_id: string; quantity: string }>>([{ product_id: '', variant_id: '', quantity: '1' }])
   const [draftNotes, setDraftNotes] = useState('')
+  // Closing the sheet discards the customer, so that choice counts only while the sheet is open.
+  const unsaved = !!draftNotes.trim() || draftItems.some(item => item.product_id || item.quantity !== '1') || (shown && !!draftUser)
   const units = draftItems.map(item => {
     const line = item.variant_id ? variants.find(v => v.id === Number(item.variant_id)) : products.find(p => p.id === Number(item.product_id))
     const price = wholesale ? line?.wholesale_price : line?.price
@@ -196,6 +199,23 @@ export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { loc
   }
 
   return <>
+    <UnsavedChanges when={unsaved}>
+      {createdOrderId != null && (
+        <ConfirmDialog
+          message={i18n.t('We already saved order #{id}. Create a second order with the details now in the form?', { id: createdOrderId })}
+          onConfirm={() => {
+            endManualOrderAttempt()
+            setCreatedOrderId(null)
+            handleDraftSubmit()
+          }}
+          onCancel={() => {
+            setCreatedOrderId(null)
+            // Saving disables this button, so the dialog cannot return focus to it.
+            createButton.current?.focus()
+          }}
+        />
+      )}
+    </UnsavedChanges>
     <Button onClick={openDraftForm} variant="secondary" className="min-h-12 max-w-full px-3! py-1.5! rounded-none! border-ink-muted! font-semibold">{i18n.t('Manual order')}</Button>
     {shown && <Sheet title={i18n.t('Manual order')} locked={savingDraft} onClose={() => setShown(false)}>
       <fieldset ref={draftForm} disabled={savingDraft} className="min-w-0 space-y-3">
@@ -269,21 +289,6 @@ export function ManualOrder({ locale, canSetWholesale, onSaved, refresh }: { loc
         {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
         <Button ref={createButton} onClick={handleDraftSubmit} className="w-full min-h-12 px-3! rounded-none! disabled:opacity-60">{i18n.t('Create Order')}</Button>
       </fieldset>
-      {createdOrderId != null && (
-        <ConfirmDialog
-          message={i18n.t('We already saved order #{id}. Create a second order with the details now in the form?', { id: createdOrderId })}
-          onConfirm={() => {
-            endManualOrderAttempt()
-            setCreatedOrderId(null)
-            handleDraftSubmit()
-          }}
-          onCancel={() => {
-            setCreatedOrderId(null)
-            // Saving disables this button, so the dialog cannot return focus to it.
-            createButton.current?.focus()
-          }}
-        />
-      )}
     </Sheet>}
   </>
 }

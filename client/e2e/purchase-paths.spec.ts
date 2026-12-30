@@ -1732,6 +1732,7 @@ test('a late answer to an earlier manual order form does not end the attempt a n
   await submit()
   await expect.poll(() => attempts.length).toBe(1)
   await page.goBack() // The form covers the menu while it saves.
+  await page.getByRole('dialog', { name: 'Leave this page?' }).getByRole('button', { name: 'Confirm' }).click()
   await expect(create).toBeHidden() // The old screen stays until the next one has loaded.
   await orders.click()
   await submit()

@@ -476,3 +476,158 @@ for (const locale of ['ar', 'en']) for (const width of [390, 320]) test(`the pag
   await sheet.getByRole('checkbox').first().check()
   await check('.admin-sheet', 'settlement')
 })
+
+const manualOrder = {
+  en: { open: 'Manual order', customer: 'Select a customer', product: 'Product 1', notes: 'Notes (optional)', create: 'Create Order', logout: 'Logout', cancel: 'Cancel', confirm: 'Confirm',
+    leave: 'Leave this page? You will lose your unsaved changes.', leaving: 'Log out? You will lose your unsaved changes.' },
+  ar: { open: 'طلب يدوي', customer: 'اختر عميلاً', product: 'المنتج 1', notes: 'ملاحظات (اختياري)', create: 'إنشاء طلب', logout: 'تسجيل الخروج', cancel: 'إلغاء', confirm: 'تأكيد',
+    leave: 'هل تريد مغادرة الصفحة؟ ستفقد التغييرات غير المحفوظة.', leaving: 'هل تريد تسجيل الخروج؟ ستفقد التغييرات غير المحفوظة.' },
+}
+async function openManualOrders(page: Page, locale: 'en' | 'ar') {
+  await openOrders(page, queue(), undefined, locale)
+  await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
+    users: [{ id: 2, email: 'buyer@example.test', name_en: 'Buyer', name_ar: 'مشترٍ', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', name_ar: 'عود', price: 10 }], variants: [] } } }))
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: [] } }))
+  const t = manualOrder[locale], sheet = page.locator('dialog.admin-sheet')
+  return { t, sheet, open: page.getByRole('button', { name: t.open }), question: page.getByRole('dialog', { name: t.leave }), reviews: page.locator('.admin-side a[href="/admin/reviews"]'),
+    product: sheet.getByRole('combobox', { name: t.product }), notes: sheet.getByRole('textbox', { name: t.notes }) }
+}
+
+for (const locale of ['en', 'ar'] as const) test(`leaving Orders asks while a closed manual order keeps products or notes in ${locale}`, async ({ page }) => {
+  const { t, sheet, open, question, reviews, product, notes } = await openManualOrders(page, locale)
+  const cancel = question.getByRole('button', { name: t.cancel })
+  await page.goto('/admin/orders?q=18')
+  await open.click()
+  await notes.fill('Gift')
+  await notes.fill('')
+  await sheet.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  // A manual order without entries is not a change.
+  await reviews.click()
+  await expect(page).toHaveURL(/reviews$/)
+
+  await page.goBack()
+  await open.click()
+  await product.selectOption('3')
+  await notes.fill('Gift')
+  await sheet.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await reviews.click()
+  await cancel.click()
+  await expect(question).toHaveCount(0)
+  await page.getByRole('button', { name: t.logout }).click()
+  const logout = page.getByRole('dialog', { name: t.leaving })
+  await logout.getByRole('button', { name: t.cancel }).click()
+  const closing = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const browserQuestion = await closing
+  expect(browserQuestion.type()).toBe('beforeunload')
+  await browserQuestion.dismiss()
+
+  // A link to another list starts this screen again, and the products and notes stay.
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveValue('18')
+  await page.getByRole('main').locator('a[href="/admin/orders"]').click()
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveValue('')
+  await open.click()
+  await expect(product).toHaveValue('3')
+  await expect(notes).toHaveValue('Gift')
+  await sheet.press('Escape')
+  await reviews.click()
+  await question.getByRole('button', { name: t.confirm }).click()
+  await expect(page).toHaveURL(/reviews$/)
+})
+
+test('a manual order that saves while staff return to another list no longer asks', async ({ page }) => {
+  const { t, sheet, open, question, reviews, product, notes } = await openManualOrders(page, 'en')
+  const saved = Promise.withResolvers<void>()
+  await page.route('**/api/admin/orders/draft', async route => {
+    await saved.promise
+    await route.fulfill({ status: 201, json: { ok: true, data: { id: 88 } } })
+  })
+  await page.goto('/admin/orders?q=18')
+  const search = page.getByRole('main').getByRole('searchbox', { includeHidden: true })
+  await page.getByRole('main').locator('a[href="/admin/orders"]').click()
+  await expect(search).toHaveValue('')
+  await open.click()
+  await sheet.getByRole('combobox', { name: t.customer }).selectOption('2')
+  await product.selectOption('3')
+  await notes.fill('Gift')
+  await sheet.getByRole('button', { name: t.create }).click()
+  await page.goBack()
+  await expect(search).toHaveValue('18')
+  saved.resolve()
+  await expect(page.getByRole('status').filter({ hasText: 'Order #88 created.' })).toBeVisible()
+  await expect(sheet).toHaveCount(0)
+  await reviews.click()
+  await expect(page).toHaveURL(/reviews$/)
+  await expect(question).toHaveCount(0)
+})
+
+for (const locale of ['en', 'ar'] as const) test(`the question about a second order waits for the one about leaving in ${locale}`, async ({ page }) => {
+  const { t, sheet, open, question, product, notes } = await openManualOrders(page, locale)
+  const attempts: string[] = []
+  let answer = Promise.withResolvers<void>()
+  await page.route('**/api/admin/orders/draft', async route => {
+    attempts.push(route.request().postDataJSON().attempt)
+    // The server saves the first order, but its answer is lost.
+    if (attempts.length === 1) return route.abort()
+    await answer.promise
+    await route.fulfill({ status: 409, json: { ok: false, error: 'ORDER_ALREADY_CREATED', data: { id: 88 } } })
+  })
+  await page.goto('/admin/reviews')
+  await page.locator('.admin-side a[href="/admin/orders"]').click()
+  await open.click()
+  await sheet.getByRole('combobox', { name: t.customer }).selectOption('2')
+  await product.selectOption('3')
+  const create = sheet.getByRole('button', { name: t.create, includeHidden: true })
+  await create.click()
+  await expect(sheet.getByRole('alert')).toBeVisible()
+  await notes.fill('Gift')
+  const second = page.getByRole('dialog', { name: '88' })
+
+  async function answerWhileLeaving() {
+    answer = Promise.withResolvers<void>()
+    await create.click()
+    await expect(create).toBeDisabled()
+    await page.goBack()
+    await expect(question).toBeVisible()
+    answer.resolve()
+    await expect(create).toBeEnabled()
+    await expect(page.locator('dialog[data-question]')).toHaveCount(1)
+  }
+  await answerWhileLeaving()
+  await question.getByRole('button', { name: t.cancel }).click()
+  await expect(second.getByRole('button', { name: t.cancel })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(second).toHaveCount(0)
+  await expect(create).toBeFocused()
+  await expect(notes).toHaveValue('Gift')
+
+  await answerWhileLeaving()
+  await question.getByRole('button', { name: t.confirm }).click()
+  await expect(page).toHaveURL(/reviews$/)
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  expect(attempts).toEqual([attempts[0], attempts[0], attempts[0]])
+})
+
+test('Back asks inside an open manual order, and a saved one no longer asks', async ({ page }) => {
+  const { t, sheet, open, question, reviews, product, notes } = await openManualOrders(page, 'en')
+  await page.route('**/api/admin/orders/draft', route => route.fulfill({ status: 201, json: { ok: true, data: { id: 88 } } }))
+  await page.goto('/admin/reviews')
+  await page.locator('.admin-side a[href="/admin/orders"]').click()
+  await open.click()
+  await sheet.getByRole('combobox', { name: t.customer }).selectOption('2')
+  await product.selectOption('3')
+  await notes.fill('Gift')
+  await page.goBack()
+  await expect(question.getByRole('button', { name: t.cancel })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+  await expect(sheet).toBeVisible()
+  await expect(notes).toBeFocused()
+  await expect(notes).toHaveValue('Gift')
+  await sheet.getByRole('button', { name: t.create }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Order #88 created.' })).toBeVisible()
+  await reviews.click()
+  await expect(page).toHaveURL(/reviews$/)
+})
