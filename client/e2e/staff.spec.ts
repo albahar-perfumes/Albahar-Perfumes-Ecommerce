@@ -662,6 +662,54 @@ test('a refused new category keeps the focus away from a category that is open f
   await expect(name).toBeFocused()
 })
 
+test('staff can delete a post again after the server refuses', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_pages_and_content'])
+  let sent = 0
+  await page.route('**/api/admin/blog', route => route.fulfill({ json: { ok: true, data: [onePost] } }))
+  await page.route('**/api/admin/blog/1', route => { sent++; return route.fulfill({ status: 500, json: { ok: false, error: 'Delete refused' } }) })
+  await page.goto('/admin/blog')
+  const question = page.getByRole('dialog', { name: 'Delete this post?' })
+  for (const attempt of [1, 2]) {
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await question.getByRole('button', { name: 'Confirm' }).click()
+    await expect(page.getByRole('alert')).toContainText('Delete refused')
+    expect(sent).toBe(attempt)
+    // The error replaces the list until staff open and close the form.
+    await page.getByRole('button', { name: 'New Post' }).click()
+    await page.locator('main').getByRole('button', { name: 'Cancel' }).click()
+  }
+})
+
+for (const path of ['documents', 'library']) test(`the focus moves to a new item in ${path} after its upload ends behind the question about leaving`, async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_documents_and_library', 'manage_reviews'])
+  const uploaded = Promise.withResolvers<void>()
+  const data = path === 'documents' ? twoDocuments : twoBooks, list = path === 'documents' ? 'documents' : 'books'
+  const items = (data as unknown as Record<string, Record<string, unknown>[]>)[list]
+  await page.route(`**/api/admin/${path}`, async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { ok: true, data } })
+    await uploaded.promise
+    await route.fulfill({ json: { ok: true, data: { ...data, [list]: [...items, { ...items[0], id: 9, title_en: 'Rose', title_ar: 'ورد' }], id: 9 } } })
+  })
+  await page.goto('/admin/reviews')
+  await page.locator(`.admin-side a[href="/admin/${path}"]`).click()
+  // An edit to another item keeps the question open after the upload.
+  await page.locator('main textarea').last().fill('Edited')
+  await page.getByRole('button', { name: path === 'documents' ? 'Upload a document' : 'Add a book' }).click()
+  for (const field of await page.locator('main').getByRole('textbox').all()) await field.fill('Rose')
+  if (path === 'library') await page.getByRole('radio', { name: 'English' }).check()
+  await page.getByLabel('Choose a PDF').setInputFiles({ name: 'rose.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+  await page.locator('main form button[type=submit]').click()
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await page.goBack()
+  const cancel = page.getByRole('dialog', { name: leaveQuestion.en }).getByRole('button', { name: 'Cancel' })
+  await expect(cancel).toBeFocused()
+  uploaded.resolve()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(cancel).toBeFocused()
+  await cancel.click()
+  await expect(page.getByRole('heading', { name: 'Rose', exact: true })).toBeFocused()
+})
+
 test('a thumbnail address stays in its field after a failed save', async ({ page }) => {
   await new StaffSession(page).signIn(['manage_pages_and_content'])
   await page.route('**/api/admin/instagram/posts', route => route.fulfill({ json: { ok: true, data: [{ id: 1, url: 'https://www.instagram.com/p/a/', thumbnail_url: null, caption: null }] } }))

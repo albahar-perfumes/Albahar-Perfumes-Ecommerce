@@ -9,6 +9,7 @@ import { ShopIcon } from '../../components/shop/ShopIcon'
 import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import { useLocale } from '../../contexts/LocaleContext'
 import { changeDocument, deleteDocument, type AdminDocument, type DocumentChange, type DocumentLibrary, type DocumentProduct } from '../../lib/api/documents'
+import { afterQuestion } from '../../lib/afterQuestion'
 import { fileSize } from '../../lib/fileSize'
 import { shopImages } from '../../lib/shopImages'
 import { Notice, PdfPicker, PublishState, TitleFields, UploadForm, UploadStatus, type NewDocument } from './documents/DocumentParts'
@@ -43,7 +44,7 @@ export default function AdminDocuments() {
   const row = useRef<HTMLButtonElement>(null)
   const [focus, setFocus] = useState<{ target: 'detail' | 'row' | 'heading' }>()
   useEffect(() => {
-    if (focus) ({ detail, row, heading })[focus.target].current?.focus()
+    if (focus) return afterQuestion(() => ({ detail, row, heading })[focus.target].current?.focus())
   }, [focus])
 
   function show(next: typeof open, target: 'detail' | 'row' | 'heading') {

@@ -4,6 +4,7 @@ import { Button } from '../../../components/Button'
 import { ShopIcon } from '../../../components/shop/ShopIcon'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { orderProductDocuments, type AdminDocument } from '../../../lib/api/documents'
+import { afterQuestion } from '../../../lib/afterQuestion'
 import { fileSize } from '../../../lib/fileSize'
 import { Notice, PublishState, UploadForm, type NewDocument } from './DocumentParts'
 import { useDocuments, type Documents } from './useDocuments'
@@ -20,7 +21,7 @@ export function ProductDocumentsEditor({ product, name, onUnsaved }: { product: 
   // The list changes height, so return to the button once the new list is on screen.
   const [changes, setChanges] = useState(0)
   const returnToAdd = () => setChanges(n => n + 1)
-  useEffect(() => {
+  useEffect(() => afterQuestion(() => {
     const active = document.activeElement
     if (!changes || !add.current || !active) return
     if (active !== document.body && active !== add.current) {
@@ -30,7 +31,7 @@ export function ProductDocumentsEditor({ product, name, onUnsaved }: { product: 
     }
     add.current.focus({ preventScroll: true })
     add.current.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-  }, [changes])
+  }), [changes])
   const heading = i18n.t('Product documents')
   if (!library) return <section>
     <h3 className="font-semibold">{heading}</h3>

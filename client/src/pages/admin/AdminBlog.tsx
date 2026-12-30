@@ -67,10 +67,8 @@ export function AdminBlog() {
 
   function remove() {
     if (!deleteId) return
-    deleteAdminBlogPost(deleteId).then(() => {
-      setDeleteId(null)
-      load()
-    }).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Delete failed')))
+    setDeleteId(null)
+    deleteAdminBlogPost(deleteId).then(load).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Delete failed')))
   }
 
   return (

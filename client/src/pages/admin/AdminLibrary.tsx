@@ -9,6 +9,7 @@ import { ShopIcon } from '../../components/shop/ShopIcon'
 import { useLocale } from '../../contexts/LocaleContext'
 import { pdfLimit } from '../../lib/api/documents'
 import { bookPath, changeBook, coverMissing, deleteBook, getBooks, orderBooks, uploadBook, type AdminBook, type BookChange, type BookLanguage } from '../../lib/api/library'
+import { afterQuestion } from '../../lib/afterQuestion'
 import { fileSize } from '../../lib/fileSize'
 import { Notice, PdfPicker, PublishState, UploadStatus } from './documents/DocumentParts'
 import { usePdfList, type Explain, type UploadTarget } from './documents/useDocuments'
@@ -47,7 +48,7 @@ export default function AdminLibrary() {
   const moved = useRef<{ id: number; by: 1 | -1 }>(undefined)
   const [focus, setFocus] = useState<{ target: 'detail' | 'row' | 'heading' }>()
   useEffect(() => {
-    if (focus) ({ detail, row, heading })[focus.target].current?.focus()
+    if (focus) return afterQuestion(() => ({ detail, row, heading })[focus.target].current?.focus())
   }, [focus])
 
   // Both change the latest draft, because a cover can finish uploading while staff type.
