@@ -38,7 +38,8 @@ export function WeighingScreen({ pours, total, summary, estimate, poured, onPour
       if (document.visibilityState !== 'visible') return
       try {
         const next = await navigator.wakeLock?.request('screen')
-        if (closed) void next?.release()
+        // Hiding and showing the page can ask again before the first answer. One lock is enough.
+        if (closed || (lock && !lock.released)) void next?.release()
         else lock = next
       } catch { /* The browser can refuse, such as on a low battery. */ }
     }

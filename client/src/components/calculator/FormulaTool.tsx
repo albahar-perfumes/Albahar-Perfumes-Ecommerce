@@ -2,15 +2,25 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
-import { formatWeight, highestAmount, parseNumber, parseSum, roundDown } from '../../lib/calculator'
+import { formatWeight, highestAmount, parseNumber, roundDown } from '../../lib/calculator'
 import { Button } from '../Button'
 import { ShopIcon } from '../shop/ShopIcon'
 import { aboutVolume, Both, Box, changeThenFocus, ColumnWeight, exactPercent, highestText, ltr, Money, NameBox, named, overText, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
-import { blankRow, exampleDraft, isBlank, limits, pinPack, pinPacks, readDraft, settlePack, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from './formulaDraft'
+import { blankRow, exampleDraft, isBlank, limits, parseAmount, pinPack, pinPacks, readDraft, settlePack, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from './formulaDraft'
 import { PrintSheet, WeighingScreen, type Pour } from './Weighing'
 
 type Column = 'name' | 'amount' | 'strength' | 'batchStrength' | 'pack' | 'price'
 const cellId = (row: number, column: Column) => `calc-row-${row}-${column}`
+
+interface UndoStep {
+  /** Read when it is shown, because the shopper can switch the language after the step. */
+  text: () => string
+  restore: (draft: Draft) => Draft
+  /** False once a later edit replaced what the step changed. */
+  applies?: (draft: Draft) => boolean
+  /** It replaces the whole formula, so undoing it can be undone too. */
+  swaps?: true
+}
 
 export function FormulaTool({ active }: { active: boolean }) {
   const { i18n } = useLingui()
@@ -26,10 +36,11 @@ export function FormulaTool({ active }: { active: boolean }) {
   const [weighing, setWeighing] = useState(false)
   // The browser's Back button can open another tool under the weighing screen.
   if (weighing && !active) setWeighing(false)
-  // Poured marks outlive the weighing screen until the formula changes.
+  // Poured marks outlive the weighing screen until its list changes.
   const [poured, setPoured] = useState<{ formula: string; ids: string[] }>({ formula: '', ids: [] })
   const [moreOpen, setMoreOpen] = useState(draft.twoStrengths || draft.oilDensity !== exampleDraft.oilDensity)
-  const [undo, setUndo] = useState<{ text: string; restore: (draft: Draft) => Draft; /** It replaces the whole formula, so it can be undone too. */ swaps?: true }>()
+  const [steps, setSteps] = useState<UndoStep[]>([])
+  const undoAt = steps.findLastIndex(step => !step.applies || step.applies(draft))
 
   const change = (part: Partial<Draft>) => setSaved({ ...draft, ...part })
   const changeRow = (id: number, part: Partial<DraftRow>) => change({ rows: draft.rows.map(row => row.id === id ? { ...row, ...part } : row) })
@@ -39,9 +50,9 @@ export function FormulaTool({ active }: { active: boolean }) {
     starts.current = false
   }
   const changePack = (row: DraftRow, part: Parameters<typeof typePack>[2]) => changeRow(row.id, typePack(draft, row, part))
-  const samples = { patchouli: i18n.t('Patchouli oil'), rose: i18n.t('Rose oil'), sandalwood: i18n.t('Sandalwood oil') }
+  const samples = () => ({ patchouli: i18n.t('Patchouli oil'), rose: i18n.t('Rose oil'), sandalwood: i18n.t('Sandalwood oil') })
   const unnamed = (i: number) => i18n.t('Material {number}', { number: i + 1 })
-  const typedName = (row: DraftRow) => row.sample ? samples[row.sample] : row.name
+  const typedName = (row: DraftRow) => row.sample ? samples()[row.sample] : row.name
   const nameOf = (row: DraftRow, i: number) => typedName(row).trim() || unnamed(i)
   const solvent = draft.solvent === 'other' ? i18n.t('Other solvent') : solventNames()[draft.solvent]
   const forBottles = i18n.t('{count, plural, one {for one bottle} other {for {number} bottles}}', { count: bottles, number: ltr(bottles) })
@@ -57,10 +68,11 @@ export function FormulaTool({ active }: { active: boolean }) {
     const rows = draft.rows.filter(other => other !== row)
     changeThenFocus(() => {
       change({ rows: rows.length ? rows : [blankRow(draft.rows)] })
-      setUndo({
-        text: i18n.t('Removed {name}.', { name: named(nameOf(row, i)) }),
-        restore: now => ({ ...now, rows: now.rows.every(isBlank) ? [removed] : now.rows.toSpliced(i, 0, { ...removed, id: blankRow(now.rows).id }) }),
-      })
+      // Earlier steps count on the position of each row, so an empty one is a step too. The last empty row stays.
+      if (rows.length || !isBlank(row)) setSteps([...steps, {
+        text: () => i18n.t('Removed {name}.', { name: named(nameOf(row, i)) }),
+        restore: now => ({ ...now, rows: !rows.length && now.rows.every(isBlank) ? [removed] : now.rows.toSpliced(i, 0, { ...removed, id: blankRow(now.rows).id }) }),
+      }])
     }, 'calc-add')
   }
   /** Keeps the bottle and the settings. The prices of the last formula go. */
@@ -68,21 +80,23 @@ export function FormulaTool({ active }: { active: boolean }) {
     changeThenFocus(() => {
       change({ solventPrice: '', rows: [blankRow()] })
       setView('amounts')
-      setPoured({ formula: '', ids: [] })
-      setUndo({ text: i18n.t('Started a new formula.'), restore: () => draft, swaps: true })
+      // A second press finds nothing to keep.
+      if (draft.solventPrice || !draft.rows.every(isBlank)) setSteps([...steps, { text: () => i18n.t('Started a new formula.'), restore: () => draft, swaps: true }])
     }, cellId(0, 'name'))
   }
   function diluteRow(i: number, { strength, change: diluted }: NonNullable<ReturnType<typeof suggestDilution>>) {
     const row = draft.rows[i], { id } = row
     // With two strengths, the amount and strength of the trial are not part of the swap.
-    const before = twoStrengths ? { batchStrength: row.batchStrength } : { amount: row.amount, strength: row.strength }
+    const before: Partial<DraftRow> = twoStrengths ? { batchStrength: row.batchStrength } : { amount: row.amount, strength: row.strength }
+    const boxes = twoStrengths ? ['batchStrength'] as const : ['amount', 'strength'] as const
     changeThenFocus(() => {
       changeRow(id, diluted)
       setView('amounts')
-      setUndo({
-        text: i18n.t('{name} is now a {strength} dilution.', { name: named(nameOf(row, i)), strength: percentText(strength) }),
+      setSteps([...steps, {
+        text: () => i18n.t('{name} is now a {strength} dilution.', { name: named(nameOf(row, i)), strength: percentText(strength) }),
         restore: now => ({ ...now, rows: pinPacks(now).rows.map(other => other.id === id ? { ...other, ...before } : other) }),
-      })
+        applies: now => now.rows.some(other => other.id === id && boxes.every(box => other[box] === diluted[box])),
+      }])
     }, cellId(i, twoStrengths ? 'batchStrength' : 'strength'))
   }
   /** Enter goes from a name to its amount, then down the column, and adds a row after the last full one. */
@@ -133,6 +147,7 @@ export function FormulaTool({ active }: { active: boolean }) {
     ...result.solvent ? [{ id: 'solvent', name: solvent, detail: aboutVolume(result.solventMl * bottles), weight: result.solvent * bottles, small: solventSmall }] : [],
   ] : []
   const formulaKey = JSON.stringify([draft.solvent, draft.rows.map(row => row.sample ?? row.name), solved.rows.map(row => row.strength), pours.map(pour => formatWeight(pour.weight))])
+  if (poured.ids.length && poured.formula !== formulaKey) setPoured({ formula: '', ids: [] })
   const summary = result && [
     `${ltr(solved.size)} ${i18n.t(draft.unit)}`,
     i18n.t('{strength} oil', { strength: percentText(result.concentration) }),
@@ -219,11 +234,11 @@ export function FormulaTool({ active }: { active: boolean }) {
         const { line, problem: rowProblem, priced: has, unreadable, packs, asksPack } = solved.rows[i]
         const small = line && tooSmall(line.weight * bottles)
         const dilution = small && suggestDilution(draft, i, solved)
-        const typedAmount = parseSum(row.amount) ?? 0
+        const typedAmount = parseAmount(draft, row) ?? 0
         const wrongPack = unreadable.pack ? row.pack : unreadable.price ? row.price : undefined
         const tooSmallText = i18n.t('Too small for a {scale} g scale.', { scale: ltr('0.01') })
         const note = rowProblem === 'missing' ? undefined
-          : rowProblem === 'amount' ? !Number.isNaN(typedAmount) ? rangeText(highestAmount, typedAmount) : i18n.t('Type the amount as a number such as {example} or {sum}, without a mark between thousands.', { example: ltr('2.5'), sum: ltr('1+0.5') })
+          : rowProblem === 'amount' ? !Number.isNaN(typedAmount) ? rangeText(highestAmount, typedAmount) : percent ? rangeText('100%', row.amount) : i18n.t('Type the amount as a number such as {example} or {sum}, without a mark between thousands.', { example: ltr('2.5'), sum: ltr('1+0.5') })
           : rowProblem ? rangeText('100%', row[rowProblem] ?? row.strength)
             : wrongPack !== undefined ? `${!Number.isNaN(parseNumber(wrongPack)) ? rangeText(highestAmount, wrongPack) : i18n.t('Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })}${small ? ` ${tooSmallText}` : ''}`
             : small && asksPack ? tooSmallText
@@ -266,9 +281,11 @@ export function FormulaTool({ active }: { active: boolean }) {
       <div className="calc-line calc-add">
         <div className="calc-cells">
           <button id="calc-add" type="button" onClick={addRow}><ShopIcon name="plus" />{i18n.t('Add a material')}</button>
-          <p className="calc-undo" role="status">{undo && <>{undo.text} <button type="button" onClick={() => changeThenFocus(() => {
-            setSaved(undo.restore(draft))
-            setUndo(undo.swaps && { text: i18n.t('Your earlier formula is back.'), restore: () => draft, swaps: true })
+          <p className="calc-undo" role="status">{undoAt >= 0 && <>{steps[undoAt].text()} <button type="button" onClick={() => changeThenFocus(() => {
+            const { restore, swaps } = steps[undoAt], earlier = steps.slice(0, undoAt)
+            setSaved(restore(draft))
+            // The formula it replaces waits behind the earlier steps, so each one can still be reached.
+            setSteps(swaps ? [{ text: () => i18n.t('Your earlier formula is back.'), restore: () => draft, swaps }, ...earlier] : earlier)
           }, 'calc-add')}>{i18n.t('Undo')}</button></>}</p>
         </div>
         <div className="calc-out" />
@@ -365,7 +382,7 @@ export function FormulaTool({ active }: { active: boolean }) {
     </section>}
 
     {result && summary && weighing && <WeighingScreen pours={pours} total={batch} summary={summary} estimate={estimate}
-      poured={poured.formula === formulaKey ? poured.ids : []} onPoured={ids => setPoured({ formula: formulaKey, ids })} onClose={() => setWeighing(false)} />}
+      poured={poured.ids} onPoured={ids => setPoured({ formula: formulaKey, ids })} onClose={() => setWeighing(false)} />}
     {result && summary && <PrintSheet pours={pours} total={batch} summary={summary} estimate={estimate} />}
   </>
 }

@@ -9,8 +9,8 @@
  */
 export function parseNumber(text: string): number | undefined {
   const plain = text.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replaceAll('،', ',')
-  // A lone point is a number still being typed.
-  if (!plain || plain === '.') return undefined
+  // A lone decimal mark is a number still being typed.
+  if (/^[.,٫]?$/.test(plain)) return undefined
   // 1,000 can mean one or a thousand, so it is not guessed. 0,125 can only be a decimal. The Arabic thousands mark
   // is refused too, because it is easily typed for the decimal mark.
   if (/^[1-9]\d{0,2},\d{3}$/.test(plain)) return NaN
@@ -19,10 +19,11 @@ export function parseNumber(text: string): number | undefined {
   return Number(number) || (/[1-9]/.test(number) ? Number.MIN_VALUE : 0)
 }
 
-/** Trial additions can be typed as a sum, such as 1+0.5+0.2. */
+/** Trial additions can be typed as a sum, such as 1+0.5+0.2. After a plus, it is undefined until the next number is there. */
 export function parseSum(text: string): number | undefined {
-  const parts = text.split('+').map(parseNumber).filter(part => part !== undefined)
-  return parts.length ? total(parts) : undefined
+  const parts = text.split('+').map(parseNumber), last = parts.pop()
+  if (parts.includes(undefined)) return NaN
+  return last === undefined ? undefined : total([...parts.map(part => part ?? 0), last])
 }
 
 /** Far above any real batch, and short enough to show on a phone. */
@@ -46,7 +47,9 @@ const leftOver = (whole: number, part: number) => whole - part < whole * 1e-12 ?
 const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0)
 
 /** Whether a strength passes a limit by more than floating-point arithmetic can explain. */
-export const above = (strength: number, limit: number) => strength > limit * (1 + 1e-12)
+export const above = (strength: number, limit: number, margin = 1e-12) => strength > limit * (1 + margin)
+/** For limits that must never be passed. It covers a few rounding errors of the computer. */
+export const strictMargin = 2e-15
 
 /** The estimated weight of a filled bottle. It assumes the liquids keep their volume when mixed. */
 export function bottleWeight(ml: number, concentration: number, oilDensity: number, solventDensity: number) {
@@ -230,8 +233,8 @@ export const formatSmall = (value: number) => value > 0 && value < 0.00005 ? '<0
 export const formatPercent = (value: number) => value > 0 && value < 0.01 ? formatSmall(value) : value.toFixed(2)
 export const formatVolume = (ml: number) => ml > 0 && ml < 0.05 ? '<0.1' : ml.toFixed(1)
 
-/** Rounds a highest concentration down, so the shown value never passes the limit. The margin is smaller than the one in `above`. */
+/** Rounds a highest concentration down, so the shown value never passes the limit. */
 export function roundDown(percent: number) {
   const scale = percent < 0.1 ? 10000 : 100
-  return Math.floor(percent * scale * (1 + 1e-13)) / scale
+  return Math.floor(percent * scale * (1 + strictMargin)) / scale
 }

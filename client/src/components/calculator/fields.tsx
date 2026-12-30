@@ -48,7 +48,7 @@ export function weightColumn(weights: number[]) {
   return { long, style: { '--chars': whole + (long ? 4 : 3) } as CSSProperties }
 }
 
-/** A weight in a column. A hidden zero keeps the decimal points in line when another weight has three decimals. */
+/** A weight in a column. A hidden zero keeps the decimal points close to one line when another weight has three decimals. */
 export function ColumnWeight({ grams, long }: { grams: number; long: boolean }) {
   const zero = long && weightDigits(grams) === 2 && <i aria-hidden="true">0</i>
   const arabic = i18n.locale === 'ar'

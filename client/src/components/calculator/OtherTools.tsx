@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
 import {
-  above, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
+  above, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, strictMargin, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
 import { Amount, Box, changeThenFocus, ColumnWeight, exactPercent, highestText, ltr, NameBox, named, overText, smallText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
@@ -25,11 +25,9 @@ function useRows(initial: [string, string?][]) {
   }
 }
 
-const wrongNumber = (value: number | undefined) => Number.isNaN(value)
-
 /** The first box with a wrong number, for the message about it. */
 type Typed = [value: number | undefined, text: string, highest: number | string]
-const firstWrong = (boxes: Typed[]) => boxes.find(([value]) => wrongNumber(value))
+const firstWrong = (boxes: Typed[]) => boxes.find(([value]) => Number.isNaN(value))
 
 /** The questions share one layout: choose, type, read the answer. */
 function Tool<Mode extends string>({ title, question, modes, mode, onMode, fields, rows, answer, problem, note, children }: {
@@ -122,19 +120,19 @@ export function DiluteTool() {
   return <Tool title={i18n.t('Dilute a material')} question={i18n.t('What do you know?')} mode={mode} onMode={setMode}
     modes={{ total: i18n.t('The total I need'), material: i18n.t('My material weight'), solvent: i18n.t('My solvent weight'), again: i18n.t('I add a dilution to a mix') }}
     fields={<>
-      {mode === 'total' && <Box {...box('total')} label={i18n.t('Total you need')} invalid={wrongNumber(amount)} suffix={<UnitSelect label={i18n.t('Size unit')} value={unit} onValue={setUnit} />} />}
-      {mode === 'material' && <Box {...box('material')} label={i18n.t('Material you have')} invalid={wrongNumber(amount)} suffix={gram} />}
-      {mode === 'solvent' && <Box {...box('solvent')} label={i18n.t('Solvent you have')} invalid={wrongNumber(amount)} suffix={gram} />}
-      <Box {...box('current')} label={i18n.t('Strength now')} invalid={wrongNumber(current)} suffix="%" />
-      {mode === 'again' ? <Box {...box('share')} label={i18n.t('Its share of the new mix')} invalid={wrongNumber(share)} suffix="%" />
-        : <Box {...box('wanted')} label={i18n.t('Strength you want')} invalid={wrongNumber(wanted) || tooWeak} suffix="%" />}
+      {mode === 'total' && <Box {...box('total')} label={i18n.t('Total you need')} invalid={Number.isNaN(amount)} suffix={<UnitSelect label={i18n.t('Size unit')} value={unit} onValue={setUnit} />} />}
+      {mode === 'material' && <Box {...box('material')} label={i18n.t('Material you have')} invalid={Number.isNaN(amount)} suffix={gram} />}
+      {mode === 'solvent' && <Box {...box('solvent')} label={i18n.t('Solvent you have')} invalid={Number.isNaN(amount)} suffix={gram} />}
+      <Box {...box('current')} label={i18n.t('Strength now')} invalid={Number.isNaN(current)} suffix="%" />
+      {mode === 'again' ? <Box {...box('share')} label={i18n.t('Its share of the new mix')} invalid={Number.isNaN(share)} suffix="%" />
+        : <Box {...box('wanted')} label={i18n.t('Strength you want')} invalid={Number.isNaN(wanted) || tooWeak} suffix="%" />}
       {byVolume && <>
         <div className="calc-box"><label htmlFor="calc-dilute-solvent-type">{i18n.t('Solvent')}</label><div className="calc-box-in">
           <select id="calc-dilute-solvent-type" value={solvent} onChange={event => setSolvent(event.target.value as keyof typeof solvents)}>
             {Object.entries(solventNames()).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </div></div>
-        <Box {...box('density')} label={i18n.t('Oil density')} invalid={wrongNumber(density)} suffix={i18n.t('g/ml')} />
+        <Box {...box('density')} label={i18n.t('Oil density')} invalid={Number.isNaN(density)} suffix={i18n.t('g/ml')} />
       </>}
     </>}
     problem={wrong ? rangeText(wrong[2], wrong[1])
@@ -158,19 +156,19 @@ export function AlcoholTool() {
   const oil = typedOil !== undefined && typedOil >= 100 ? NaN : typedOil
   const tooWeak = !!current && !!wanted && wanted > current
   const wrong = firstWrong([mode === 'weaken' ? [volume, values.volume, highestAmount] : [batch, values.batch, highestAmount], [current, values.current, '100%'], [wanted, values.wanted, '100%']])
-  const wrongOil = mode === 'batch' && wrongNumber(oil)
+  const wrongOil = mode === 'batch' && Number.isNaN(oil)
   const weaker = mode === 'weaken' && volume && current && wanted ? weakenAlcohol(volume, current, wanted) : undefined
   const mix = mode === 'batch' && batch && oil !== undefined && !wrongOil && current && wanted ? alcoholForBatch(batch, oil, current, wanted) : undefined
 
   return <Tool title={i18n.t('Alcohol and water')} question={i18n.t('What are you making?')} mode={mode} onMode={setMode}
     modes={{ weaken: i18n.t('Weaker alcohol'), batch: i18n.t('Alcohol for a perfume') }}
     fields={<>
-      {mode === 'weaken' ? <Box {...box('volume')} label={i18n.t('Alcohol you have')} invalid={wrongNumber(volume)} suffix={i18n.t('ml')} /> : <>
-        <Box {...box('batch')} label={i18n.t('Whole perfume weight')} invalid={wrongNumber(batch)} suffix={i18n.t('g')} />
-        <Box {...box('oil')} label={i18n.t('Oil share')} invalid={wrongNumber(oil)} suffix="%" />
+      {mode === 'weaken' ? <Box {...box('volume')} label={i18n.t('Alcohol you have')} invalid={Number.isNaN(volume)} suffix={i18n.t('ml')} /> : <>
+        <Box {...box('batch')} label={i18n.t('Whole perfume weight')} invalid={Number.isNaN(batch)} suffix={i18n.t('g')} />
+        <Box {...box('oil')} label={i18n.t('Oil share')} invalid={Number.isNaN(oil)} suffix="%" />
       </>}
-      <Box {...box('current')} label={i18n.t('Alcohol strength now')} invalid={wrongNumber(current)} suffix="%" />
-      <Box {...box('wanted')} label={i18n.t('Alcohol strength you want')} invalid={wrongNumber(wanted) || tooWeak} suffix="%" />
+      <Box {...box('current')} label={i18n.t('Alcohol strength now')} invalid={Number.isNaN(current)} suffix="%" />
+      <Box {...box('wanted')} label={i18n.t('Alcohol strength you want')} invalid={Number.isNaN(wanted) || tooWeak} suffix="%" />
     </>}
     problem={wrong ? rangeText(wrong[2], wrong[1])
       : wrongOil ? smallText(values.oil) ?? i18n.t('Check the marked box. The oil share is a number from {low} to less than {high}.', { low: ltr('0%'), high: ltr('100%') })
@@ -195,22 +193,30 @@ export function AccordTool() {
   const total = parsePositive(values.total)
   const list = mode === 'steps' ? steps : parts
   const numbers = list.rows.map((row, i) => mode === 'steps' && i === list.rows.length - 1 ? 0 : inRange(parseNumber(row.first)))
-  // A named material without parts would silently drop out of the accord.
-  const missing = (i: number) => numbers[i] === undefined && (mode === 'steps' || !!list.rows[i].name.trim())
-  const bad = (value: number | undefined) => wrongNumber(value) || (mode === 'steps' && value !== undefined && value > 100)
+  const notes = [i18n.t('Base note'), i18n.t('Heart note'), i18n.t('Top note')]
+  // A named material without parts would silently drop out of the accord. The three notes have names of their own.
+  const missing = (i: number) => numbers[i] === undefined && (mode === 'steps' || i < notes.length || !!list.rows[i].name.trim())
+  const bad = (value: number | undefined) => Number.isNaN(value) || (mode === 'steps' && value !== undefined && value > 100)
   const usable = total && !numbers.some(bad)
-  const noParts = mode === 'parts' ? list.rows.filter((_, i) => missing(i)) : []
   const weights = !usable || numbers.some((_, i) => missing(i)) ? undefined
     : (mode === 'parts' ? accordParts : accordSteps)(total, numbers.map(value => value ?? 0))
-  const notes = [i18n.t('Base note'), i18n.t('Heart note'), i18n.t('Top note')]
   const placeholder = (i: number) => notes[i] ?? i18n.t('Material {number}', { number: i + 1 })
   const names = [values.first || i18n.t('First material'), values.second || i18n.t('Second material')]
-  const wrong = wrongNumber(total) || (mode !== 'pair' && numbers.some(bad))
+  function problem() {
+    if (Number.isNaN(total)) return rangeText(highestAmount, values.total)
+    if (mode === 'pair') return
+    const wrong = list.rows.find((_, i) => bad(numbers[i]))?.first
+    if (wrong !== undefined) return mode === 'parts' ? rangeText(highestAmount, wrong)
+      : smallText(wrong) ?? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') })
+    const unfinished = list.rows.flatMap((row, i) => missing(i) ? [named(row.name.trim() || placeholder(i))] : [])
+    if (unfinished.length) return i18n.t('Type an amount, or 0 to leave it out: {names}.', { names: unfinished.join(i18n.locale === 'ar' ? '، ' : ', ') })
+    if (mode === 'parts' && !numbers.some(Boolean)) return i18n.t('Type parts above {low} for at least one material.', { low: ltr(0) })
+  }
 
   return <Tool title={i18n.t('Accord ratios')} question={i18n.t('How do you split the accord?')} mode={mode} onMode={setMode}
     modes={{ parts: i18n.t('In parts'), steps: i18n.t('Step by step'), pair: i18n.t('Two-material trials') }}
     fields={<>
-      <Box {...box('total')} label={mode === 'pair' ? i18n.t('Weight of each trial') : i18n.t('Accord weight')} invalid={wrongNumber(total)} suffix={i18n.t('g')} />
+      <Box {...box('total')} label={mode === 'pair' ? i18n.t('Weight of each trial') : i18n.t('Accord weight')} invalid={Number.isNaN(total)} suffix={i18n.t('g')} />
       {mode === 'pair' && <>
         <Box {...box('first')} words label={i18n.t('First material')} placeholder={i18n.t('Patchouli oil')} />
         <Box {...box('second')} words label={i18n.t('Second material')} placeholder={i18n.t('Rose oil')} />
@@ -226,7 +232,7 @@ export function AccordTool() {
       <tbody>{[9, 8, 7, 6, 5, 4, 3, 2, 1].map(first => <tr key={first}><th scope="row"><bdi dir={i18n.locale === 'ar' ? 'rtl' : 'ltr'}>{first} : {10 - first}</bdi></th>
         <td><Weight grams={total * first / 10} /></td><td><Weight grams={total * (10 - first) / 10} /></td></tr>)}</tbody>
     </table> : <Answers items={undefined} /> : undefined}
-    problem={!wrong ? noParts.length === 0 ? mode === 'parts' && !numbers.some(Boolean) && i18n.t('Type parts above {low} for at least one material.', { low: ltr(0) }) : i18n.t('Type an amount, or 0 to leave it out: {names}.', { names: noParts.map(row => named(row.name)).join(i18n.locale === 'ar' ? '، ' : ', ') }) : (wrongNumber(total) ? rangeText(highestAmount, values.total) : mode === 'steps' ? smallText(steps.rows.find((_, i) => bad(numbers[i]))?.first ?? '') ?? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') }) : rangeText(highestAmount, parts.rows.find(row => wrongNumber(inRange(parseNumber(row.first))))?.first ?? ''))} />
+    problem={problem()} />
 }
 
 /** It opens blank. An example limit could be taken for an official one. */
@@ -263,18 +269,18 @@ export function IfraTool() {
   return <Tool title={i18n.t('IFRA limits')} question={i18n.t('What does the limit cover?')} mode={mode} onMode={setMode}
     modes={{ substance: i18n.t('One substance'), phototoxic: i18n.t('Phototoxic oils'), furocoumarins: i18n.t('Furocoumarins') }}
     fields={<>
-      {mode !== 'phototoxic' && <Box {...box(mode)} label={i18n.t('Limit from the supplier')} invalid={wrongNumber(limit)} suffix={unit} />}
-      <Box {...box('planned')} label={i18n.t('Perfume strength you plan')} invalid={wrongNumber(planned)} suffix="%" />
+      {mode !== 'phototoxic' && <Box {...box(mode)} label={i18n.t('Limit from the supplier')} invalid={Number.isNaN(limit)} suffix={unit} />}
+      <Box {...box('planned')} label={i18n.t('Perfume strength you plan')} invalid={Number.isNaN(planned)} suffix="%" />
       <p className="calc-help">{i18n.t('Use the limit for your product type. The IFRA certificate from your supplier lists it.')}</p>
     </>}
     rows={<RowList key={mode} list={list} prefix={`calc-${mode}`} placeholder={i => i18n.t('Material {number}', { number: i + 1 })} cells={(row, i) => <>
-      <Box id={`calc-${mode}-${row.id}-first`} className="calc-cell" label={i18n.t('Share of the oils')} suffix="%" value={row.first} onValue={first => list.change(row.id, { first })} invalid={wrongNumber(rows[i].share)} missing={rows[i].used && rows[i].share === undefined} />
-      <Box id={`calc-${mode}-${row.id}-second`} className="calc-cell" suffix={unit} value={row.second} onValue={second => list.change(row.id, { second })} invalid={wrongNumber(rows[i].second)} missing={rows[i].used && rows[i].second === undefined}
+      <Box id={`calc-${mode}-${row.id}-first`} className="calc-cell" label={i18n.t('Share of the oils')} suffix="%" value={row.first} onValue={first => list.change(row.id, { first })} invalid={Number.isNaN(rows[i].share)} missing={rows[i].used && rows[i].share === undefined} />
+      <Box id={`calc-${mode}-${row.id}-second`} className="calc-cell" suffix={unit} value={row.second} onValue={second => list.change(row.id, { second })} invalid={Number.isNaN(rows[i].second)} missing={rows[i].used && rows[i].second === undefined}
         label={mode === 'substance' ? i18n.t('Substance in it') : mode === 'phototoxic' ? i18n.t('Its limit') : i18n.t('Furocoumarins in it')} />
     </>} />}
     problem={wrong ? rangeText(wrong[2], wrong[1])
       : over && i18n.t('The shares add up to {total}. Bring them to {limit} or less.', { total: overText(shares), limit: ltr('100%') })}
-    answer={<Answers warning={highest !== undefined && !!planned && above(planned, highest) && i18n.t('The strength you plan is above this limit.')}
+    answer={<Answers warning={highest !== undefined && !!planned && above(planned, highest, strictMargin) && i18n.t('The strength you plan is above this limit.')}
       items={!ready ? undefined : [
         highest !== undefined && [i18n.t('Highest perfume strength'), <bdi>{highestText(highest)}</bdi>, true],
         !!substance && [i18n.t('Total in the oils'), content(substance.inFormula)],

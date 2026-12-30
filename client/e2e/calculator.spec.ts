@@ -65,6 +65,13 @@ test('a poured mark belongs to one material, and Back closes the weighing screen
   await panel(page).getByLabel('Material name').last().fill('Amber')
   await page.getByRole('button', { name: 'Start weighing' }).click()
   await expect(screen.getByRole('button', { name: /Amber/ })).toHaveAttribute('aria-pressed', 'false')
+  // A mark that a new weight cleared stays cleared when the old weight comes back.
+  await screen.getByRole('button', { name: /Patchouli/ }).click()
+  await page.keyboard.press('Escape')
+  await panel(page).getByLabel('Bottle size').fill('51')
+  await panel(page).getByLabel('Bottle size').fill('50')
+  await page.getByRole('button', { name: 'Start weighing' }).click()
+  await expect(screen.getByRole('button', { name: /Patchouli/ })).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.press('Escape')
 
   // Back closes the weighing screen when it opens another tool.
@@ -89,7 +96,7 @@ test('a formula that cannot be made shows why and never a weight', async ({ page
   await row(page, 'Rose oil').getByLabel('Percentage').fill('99')
   await expect(panel(page).locator('[role=alert]')).toContainText('107%')
   await row(page, 'Rose oil').getByLabel('Percentage').fill('-1')
-  await expect(row(page, 'Rose oil')).toContainText('Type the amount as a number')
+  await expect(row(page, 'Rose oil')).toContainText('Type a plain number')
   await expect(total(page)).toHaveText('')
   // A material without an amount is not left out in silence.
   await row(page, 'Rose oil').getByLabel('Percentage').fill('')
@@ -127,6 +134,21 @@ test('a new formula can be undone both ways, and a price that cannot be read get
   await expect(panel(page).getByLabel('Material name')).toHaveCount(2)
 })
 
+test('a double press loses nothing', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  const undo = page.getByRole('button', { name: 'Undo' })
+  await page.getByRole('button', { name: /^Remove/ }).first().dblclick()
+  await expect(panel(page).getByLabel('Material name')).toHaveCount(1)
+  await undo.click()
+  await undo.click()
+  await expect(total(page)).toContainText('41.62 g')
+  await expect(row(page, 'Patchouli oil').locator('.calc-weight')).toHaveText('4.38 g')
+  await page.getByRole('button', { name: 'New formula' }).dblclick()
+  await expect(panel(page).getByLabel('Material name')).toHaveCount(1)
+  await undo.click()
+  await expect(panel(page).locator('.calc-sum p')).toHaveText('Cost per bottle 5.525 KWD')
+})
+
 test('undoing a dilution leaves later work alone', async ({ page, baseURL }) => {
   await open(page, baseURL)
   await row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' }).fill('0.01')
@@ -134,13 +156,17 @@ test('undoing a dilution leaves later work alone', async ({ page, baseURL }) => 
   await expect(row(page, 'Rose oil').getByLabel('Strength', { exact: true })).toBeFocused()
   await expect(row(page, 'Rose oil').getByLabel('Strength', { exact: true })).toHaveValue('1')
   await expect(row(page, 'Rose oil')).toContainText('The price is for your \u206610%\u2069 pack')
-  await panel(page).getByLabel('Bottle size').fill('100')
+  await panel(page).getByLabel('Bottle size').fill('60')
   await row(page, 'Patchouli oil').getByRole('textbox', { name: 'Amount' }).fill('4')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(row(page, 'Rose oil').getByLabel('Strength', { exact: true })).toHaveValue('10')
   await expect(row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' })).toHaveValue('0.01')
-  await expect(panel(page).getByLabel('Bottle size')).toHaveValue('100')
+  await expect(panel(page).getByLabel('Bottle size')).toHaveValue('60')
   await expect(row(page, 'Patchouli oil').getByRole('textbox', { name: 'Amount' })).toHaveValue('4')
+  // A new amount for the same material replaces the dilution, so there is nothing left to undo.
+  await page.getByRole('button', { name: /^Use a/ }).click()
+  await row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' }).fill('4.5')
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
 })
 
 test('a price stays with the strength it was typed for', async ({ page, baseURL }) => {
@@ -203,6 +229,9 @@ test('the other tools answer the worked examples', async ({ page, baseURL }) => 
   await page.getByRole('link', { name: 'Accord ratios' }).click()
   await panel(page).getByLabel('Accord weight').fill('80')
   await expect(row(page, 'Base note').locator('.calc-weight')).toHaveText('43.64 g')
+  await row(page, 'Heart note').getByLabel('Parts').fill('')
+  await expect(panel(page).locator('[role=alert]')).toContainText('Heart note')
+  await expect(row(page, 'Base note').locator('.calc-weight')).toHaveText('')
   await page.getByRole('radio', { name: 'Step by step' }).check()
   await expect(row(page, 'Top note').locator('.calc-weight')).toHaveText('36.00 g')
 
@@ -252,12 +281,12 @@ test('the calculator works when the browser blocks storage', async ({ page, base
 for (const locale of ['ar', 'en']) test(`the ${locale} phone page fits, and has no accessibility errors`, async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 780 })
   await open(page, baseURL, { locale })
+  await page.evaluate(axe.source)
   for (const [i, tool] of ['formula', 'dilute', 'alcohol', 'accord', 'ifra'].entries()) {
     const link = page.locator('.calc-tools a').nth(i)
     await link.click()
     await expect(link).toHaveAttribute('aria-current', 'page')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.evaluate(axe.source)
     const violations = await page.evaluate(async () => {
       const { violations } = await window.axe.run('main')
       return violations.map(({ id, nodes }) => `${id}: ${nodes.map(node => node.target).join(', ')}`)

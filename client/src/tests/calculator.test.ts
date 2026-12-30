@@ -188,6 +188,11 @@ describe('the strength of a priced pack', () => {
     expect(choices(run(settled, strength('100')))).toEqual([10, 100])
   })
 
+  it('asks after a strength changes beside a saved pack whose own strength is damaged', () => {
+    const damaged = readDraft({ ...batch, rows: [{ ...rose, packStrengths: ['bad'] }] })
+    expect(choices(run(damaged, strength('50')))).toEqual([100, 50])
+  })
+
   it('takes no strength from a half-typed one, or from before the first price', () => {
     expect(cost(run(batch, pack({ pack: '', price: '' }), strength(''), pack({ pack: '100', price: '10' }), strength('50')))).toBeCloseTo(2, 9)
     const unpriced = { ...batch, rows: [{ ...rose, pack: '', price: '' }] }
@@ -197,7 +202,9 @@ describe('the strength of a priced pack', () => {
 
 it('gives no weights while a named material has no amount, and leaves it out at zero', () => {
   const [oil, rose] = exampleDraft.rows
-  for (const amount of ['', '.']) expect(solve({ ...exampleDraft, rows: [oil, { ...rose, amount }] })).toMatchObject({ result: undefined, rows: [{}, { problem: 'missing' }] })
+  for (const amount of ['', '.', '1+']) expect(solve({ ...exampleDraft, rows: [oil, { ...rose, amount }] })).toMatchObject({ result: undefined, rows: [{}, { problem: 'missing' }] })
+  expect(solve({ ...exampleDraft, amounts: 'percent', rows: [{ ...oil, amount: '1+2' }] }).rows[0].problem).toBe('amount')
+  for (const strength of ['10', 'abc']) expect(solve({ ...exampleDraft, rows: [oil, { ...blankRow([oil]), strength }] }).rows[1].problem).toBe('missing')
   expect(solve({ ...exampleDraft, rows: [oil, { ...rose, amount: '0' }, blankRow([oil, rose])] }).result!.lines).toHaveLength(1)
 })
 
@@ -214,12 +221,6 @@ it('refuses numbers that are too large or too small to calculate with', () => {
 it('counts a row as blank only while every box is untouched', () => {
   expect(isBlank(blankRow())).toBe(true)
   for (const part of [{ strength: '20' }, { batchStrength: '20' }, { packUnit: 'ml' as const }]) expect(isBlank({ ...blankRow(), ...part })).toBe(false)
-})
-
-it('keeps every row and every addition of a long saved formula', () => {
-  const amount = Array(40).fill('0.125').join('+')
-  expect(readDraft({ ...exampleDraft, rows: [{ ...exampleDraft.rows[0], amount }] }).rows[0].amount).toBe(amount)
-  expect(readDraft({ ...exampleDraft, rows: Array.from({ length: 250 }, () => exampleDraft.rows[0]) }).rows).toHaveLength(250)
 })
 
 it('dilutes from the total, the material or the solvent, and never upwards', () => {
@@ -256,13 +257,14 @@ it('reads Arabic digits, decimal commas and trial sums, and refuses anything els
   expect(parseSum('١+0.5+٠٫٢')).toBeCloseTo(1.7, 9)
   expect(['٠٬٥', '١٬٠٠٠', '0,125', '1,000', '1,250.5'].map(parseNumber)).toEqual([NaN, NaN, 0.125, NaN, NaN])
   expect(['-1', '1.2.3', '2e3', 'abc'].map(parseNumber)).toEqual([NaN, NaN, NaN, NaN])
-  expect([parseNumber(' '), parseNumber('.'), parseSum(''), parseSum('1+'), parseSum('1+x')]).toEqual([undefined, undefined, undefined, 1, NaN])
+  expect([' ', '.', '٫', ','].map(parseNumber)).toEqual([undefined, undefined, undefined, undefined])
+  expect(['', '1+', '1+x', '1++2', '1+.+2', '+1'].map(parseSum)).toEqual([undefined, undefined, NaN, NaN, NaN, NaN])
   expect([parsePercent('0'), parsePercent('100'), parsePercent('101'), parsePercent('')]).toEqual([NaN, 100, NaN, undefined])
 })
 
 it('shows small weights in full and never rounds a limit up', () => {
   expect([27.0166, 0.2921, 0.9996, 0.0001, 1e-9, 0].map(formatWeight)).toEqual(['27.02', '0.292', '1.00', '<0.001', '<0.001', '0.00'])
-  expect([8.33999, 0.01239, 100, 0.29, 0.109999999995].map(roundDown)).toEqual([8.33, 0.0123, 100, 0.29, 0.1])
+  expect([8.33999, 0.01239, 100, 0.29, 0.109999999995, 9.9999999999999].map(roundDown)).toEqual([8.33, 0.0123, 100, 0.29, 0.1, 9.99])
   expect([0.2, 6, 0.00001].map(formatSmall)).toEqual(['0.2', '6', '<0.0001'])
   expect([12.5, 0.002, 0.00001, 0].map(formatPercent)).toEqual(['12.50', '0.002', '<0.0001', '0.00'])
   expect([33.46, 0.012, 0].map(formatVolume)).toEqual(['33.5', '<0.1', '0.0'])

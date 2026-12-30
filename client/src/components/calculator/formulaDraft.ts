@@ -38,8 +38,8 @@ export interface DraftRow {
 
 export const blankRow = (rows: DraftRow[] = []): DraftRow =>
   ({ id: Math.max(0, ...rows.map(row => row.id)) + 1, name: '', amount: '', strength: '100', pack: '', packUnit: 'g', price: '' })
-export const isBlank = (row: DraftRow) => !row.sample && !row.name && !row.amount && !row.pack && !row.price
-  && row.strength === '100' && row.batchStrength === undefined && row.packUnit === 'g'
+export const isBlank = (row: DraftRow) => !row.sample && ![row.name, row.amount, row.pack, row.price, row.batchStrength].some(text => text?.trim())
+  && row.strength === '100' && row.packUnit === 'g'
 
 export const exampleDraft: Draft = {
   size: '50', unit: 'ml', bottles: '1', amounts: 'parts', concentration: '20', oilOnly: false,
@@ -97,6 +97,9 @@ export function typePack(draft: Draft, row: DraftRow, part: Pick<Partial<DraftRo
   return hasPack(next) ? addChoice(draft, next) : { ...next, ...noPack }
 }
 
+/** Only trial amounts can be sums. A percentage is one number. */
+export const parseAmount = (draft: Draft, row: DraftRow) => draft.amounts === 'percent' ? parseNumber(row.amount) : parseSum(row.amount)
+
 /** Reads the draft and calculates it. Weights cover one bottle. */
 export function solve(draft: Draft) {
   const percent = draft.amounts === 'percent'
@@ -115,13 +118,13 @@ export function solve(draft: Draft) {
   if (!oilDensity) wrong.add('oilDensity')
 
   const rows = draft.rows.map(row => {
-    const amount = inRange(parseSum(row.amount)), strength = parsePercent(row.strength)
+    const amount = inRange(parseAmount(draft, row)), strength = parsePercent(row.strength)
     const batchStrength = parsePercent(usedStrength(draft, row)), packs = packChoices(draft, row)
     const packSize = parsePositive(row.pack), packPrice = inRange(parseNumber(row.price))
     const asksPack = packs.length > 1
     const problem = Number.isNaN(amount) ? 'amount' as const
       // A material that was started and left without an amount would silently drop out of the batch.
-      : amount === undefined && (row.sample || [row.name, row.amount, row.pack, row.price].some(text => text.trim())) ? 'missing' as const
+      : amount === undefined && !isBlank(row) ? 'missing' as const
       : !amount ? undefined
         : !strength ? 'strength' as const : !batchStrength ? 'batchStrength' as const : undefined
     return {
@@ -195,16 +198,17 @@ export function readDraft(value: unknown): Draft {
   if (!saved || !Array.isArray(saved.rows)) return exampleDraft
   const rows = saved.rows.flatMap((item, i): DraftRow[] => {
     const row = record(item)
+    const packStrengths = Array.isArray(row?.packStrengths) ? row.packStrengths.filter(isStrength) : []
     return row ? [{
       id: i + 1,
       sample: exampleDraft.rows.find(example => example.sample === row.sample)?.sample,
       name: text(row.name, ''), amount: text(row.amount, ''), strength: text(row.strength, '100'),
       batchStrength: typeof row.batchStrength === 'string' ? row.batchStrength : undefined,
       pack: text(row.pack, ''), packUnit: row.packUnit === 'ml' ? 'ml' : 'g', price: text(row.price, ''),
-      packStrengths: Array.isArray(row.packStrengths) ? row.packStrengths.filter(isStrength) : undefined,
+      packStrengths,
       typedStrength: isStrength(row.typedStrength) ? row.typedStrength : undefined,
       // A saved pack without a strength takes the one in use.
-      packOpen: row.packOpen === true || !Array.isArray(row.packStrengths) ? true : undefined,
+      packOpen: row.packOpen === true || !packStrengths.length ? true : undefined,
     }] : []
   })
   const solvent = saved.solvent
