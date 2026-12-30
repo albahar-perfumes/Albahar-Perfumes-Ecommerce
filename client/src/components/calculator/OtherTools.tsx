@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
 import {
-  accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
+  above, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
 import { Amount, Box, ColumnWeight, highestText, ltr, NameBox, named, overText, percentText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
@@ -147,7 +147,7 @@ export function DiluteTool() {
       </>}
     </>}
     problem={wrong ? rangeText(wrong[2], wrong[1])
-      : tooWeak && i18n.t('The strength you want must be lower than the strength now.')}
+      : tooWeak && (mode === 'solvent' ? i18n.t('The strength you want must be lower than the strength now.') : i18n.t('The strength you want cannot be higher than the strength now.'))}
     answer={<Answers items={mode === 'again' ? current && share ? [[i18n.t('New strength'), <bdi dir="ltr">{formatSmall(current * share / 100)}%</bdi>, true]] : undefined
       : answer && [
         mode !== 'material' && [i18n.t('Material'), <Weight grams={answer.material} />, true],
@@ -183,7 +183,7 @@ export function AlcoholTool() {
     </>}
     problem={wrong ? rangeText(wrong[2], wrong[1])
       : wrongOil ? i18n.t('Check the marked box. The oil share is a number from {low} to less than {high}.', { low: ltr('0%'), high: ltr('100%') })
-      : tooWeak && i18n.t('The strength you want must be lower than the strength now.')}
+      : tooWeak && i18n.t('The strength you want cannot be higher than the strength now.')}
     answer={<Answers items={weaker ? [
       [i18n.t('Water to add'), <><Volume ml={weaker.waterMl} /><small><Weight grams={weaker.water} /></small></>, true],
       [i18n.t('You get'), <Volume ml={weaker.finalMl} />],
@@ -203,7 +203,7 @@ export function AccordTool() {
   const parts = useRows([['6'], ['4'], ['1']]), steps = useRows([['25'], ['40'], ['']])
   const total = parsePositive(values.total)
   const list = mode === 'steps' ? steps : parts
-  const numbers = list.rows.map((row, i) => mode === 'steps' && i === list.rows.length - 1 ? 0 : parseNumber(row.first))
+  const numbers = list.rows.map((row, i) => mode === 'steps' && i === list.rows.length - 1 ? 0 : inRange(parseNumber(row.first)))
   const bad = (value: number | undefined) => wrongNumber(value) || (mode === 'steps' && value !== undefined && value > 100)
   const usable = total && !numbers.some(bad)
   const weights = !usable ? undefined
@@ -234,7 +234,7 @@ export function AccordTool() {
       <tbody>{[9, 8, 7, 6, 5, 4, 3, 2, 1].map(first => <tr key={first}><th scope="row"><bdi dir={i18n.locale === 'ar' ? 'rtl' : 'ltr'}>{first} : {10 - first}</bdi></th>
         <td><Weight grams={total * first / 10} /></td><td><Weight grams={total * (10 - first) / 10} /></td></tr>)}</tbody>
     </table> : <Answers items={undefined} /> : undefined}
-    problem={wrong && (wrongNumber(total) ? rangeText(highestAmount, values.total) : mode === 'steps' ? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') }) : rangeText(highestAmount, parts.rows.find(row => wrongNumber(parseNumber(row.first)))?.first ?? ''))} />
+    problem={wrong && (wrongNumber(total) ? rangeText(highestAmount, values.total) : mode === 'steps' ? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') }) : rangeText(highestAmount, parts.rows.find(row => wrongNumber(inRange(parseNumber(row.first))))?.first ?? ''))} />
 }
 
 /** It opens blank. An example limit could be taken for an official one. */
@@ -282,7 +282,7 @@ export function IfraTool() {
     </>} />}
     problem={wrong ? rangeText(wrong[2], wrong[1])
       : over && i18n.t('The shares add up to {total}. Bring them to {limit} or less.', { total: overText(shares), limit: ltr('100%') })}
-    answer={<Answers warning={highest !== undefined && !!planned && planned > highest + 1e-9 && i18n.t('The strength you plan is above this limit.')}
+    answer={<Answers warning={highest !== undefined && !!planned && above(planned, highest) && i18n.t('The strength you plan is above this limit.')}
       items={!ready ? undefined : [
         highest !== undefined && [i18n.t('Highest perfume strength'), <bdi>{highestText(highest)}</bdi>, true],
         !!substance && [i18n.t('Total in the oils'), content(substance.inFormula)],

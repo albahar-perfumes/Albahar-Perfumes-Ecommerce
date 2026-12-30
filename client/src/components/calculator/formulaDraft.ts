@@ -1,4 +1,4 @@
-import { formula, parseNumber, parsePercent, parsePositive, parseSum, solvents } from '../../lib/calculator'
+import { formula, inRange, parseNumber, parsePercent, parsePositive, parseSum, solvents } from '../../lib/calculator'
 
 /** The formula as typed. Numbers stay text, so half-typed values survive a reload. */
 export interface Draft {
@@ -30,6 +30,8 @@ export interface DraftRow {
   price: string
   /** The strength the price was typed for. Without it, the price is for the strength in use. */
   packStrength?: string
+  /** The strength was typed after the price, so the pack can have either strength until the maker says. */
+  askPack?: true
 }
 
 export const blankRow = (rows: DraftRow[] = []): DraftRow =>
@@ -59,14 +61,29 @@ export function pricedStrength(draft: Draft, row: DraftRow) {
   return row.packStrength ?? ((row.pack || row.price) && parsePercent(used) ? used : undefined)
 }
 
-/** Call this whenever strengths change. Each price stays with the strength it was typed for. */
-export const keepPrices = (from: Draft, to: Draft): Draft => ({
-  ...to,
-  rows: to.rows.map(row => {
-    const old = from.rows.find(other => other.id === row.id)
-    return old ? { ...row, packStrength: pricedStrength(from, old) } : row
-  }),
-})
+/** Call this before changing how strengths are read, so that each price stays with the strength it was typed for. */
+export const pinPrices = (draft: Draft): Draft => ({ ...draft, rows: draft.rows.map(row => ({ ...row, packStrength: pricedStrength(draft, row) })) })
+
+/** A row before its strength is typed over. */
+export const beforeTyping = (draft: Draft, row: DraftRow) =>
+  ({ id: row.id, used: usedStrength(draft, row), packStrength: pricedStrength(draft, row), askPack: row.askPack })
+
+/**
+ * Types a strength. A pack that already has a price may be the old one or a new one, so the page asks.
+ * `before` is the row as it was when typing began, because a half-typed strength belongs to no pack.
+ */
+export function typeStrength(draft: Draft, row: DraftRow, part: Pick<Partial<DraftRow>, 'strength' | 'batchStrength'>, before: ReturnType<typeof beforeTyping>): DraftRow {
+  const next = { ...row, ...part }
+  const used = usedStrength(draft, next)
+  const unclear = !!before.packStrength && parsePercent(before.packStrength) !== parsePercent(used)
+  return { ...next, packStrength: before.packStrength, askPack: used === before.used ? before.askPack : unclear || undefined }
+}
+
+/** Types a pack. Emptying both boxes forgets the old pack. */
+export function typePack(row: DraftRow, part: Pick<Partial<DraftRow>, 'pack' | 'price'>): DraftRow {
+  const next = { ...row, ...part }
+  return next.pack.trim() || next.price.trim() ? next : { ...next, packStrength: undefined, askPack: undefined }
+}
 
 /** Reads the draft and calculates it. Weights cover one bottle. */
 export function solve(draft: Draft) {
@@ -86,19 +103,22 @@ export function solve(draft: Draft) {
   if (!oilDensity) wrong.add('oilDensity')
 
   const rows = draft.rows.map(row => {
-    const amount = parseSum(row.amount), strength = parsePercent(row.strength)
+    const amount = inRange(parseSum(row.amount)), strength = parsePercent(row.strength)
     const batchStrength = parsePercent(usedStrength(draft, row)), packStrength = parsePercent(row.packStrength ?? '')
-    const packSize = parsePositive(row.pack), packPrice = parseNumber(row.price)
+    const packSize = parsePositive(row.pack), packPrice = inRange(parseNumber(row.price))
+    const asksPack = !!row.askPack && !!packStrength && !!batchStrength && packStrength !== batchStrength
     const problem = Number.isNaN(amount) ? 'amount' as const
+      // A material that was started and left without an amount would silently drop out of the batch.
+      : amount === undefined && (row.sample || [row.name, row.amount, row.pack, row.price].some(text => text.trim())) ? 'missing' as const
       : !amount ? undefined
         : !strength ? 'strength' as const : !batchStrength ? 'batchStrength' as const : undefined
     return {
-      problem,
+      problem, asksPack,
       priced: { size: !!packSize, price: packPrice !== undefined && !Number.isNaN(packPrice) },
       unreadable: { pack: Number.isNaN(packSize), price: Number.isNaN(packPrice) },
       // A row without an amount takes no part in the calculation.
       input: amount && strength && batchStrength
-        ? { amount, strength, batchStrength, packStrength: packStrength || undefined, packSize: packSize || undefined, packUnit: row.packUnit, packPrice: Number.isNaN(packPrice) ? undefined : packPrice }
+        ? { amount, strength, batchStrength, packStrength: asksPack ? undefined : packStrength || undefined, packSize: packSize || undefined, packUnit: row.packUnit, packPrice: asksPack || Number.isNaN(packPrice) ? undefined : packPrice }
         : undefined,
     }
   })
@@ -106,7 +126,7 @@ export function solve(draft: Draft) {
   // An oil mix can still hold materials diluted with the solvent.
   const usesSolvent = !oilOnly || inputs.some(({ packStrength, batchStrength }) => packStrength && packStrength > batchStrength)
   if (usesSolvent && !solventDensity) wrong.add('otherDensity')
-  const solventPrice = parseNumber(draft.solventPrice)
+  const solventPrice = inRange(parseNumber(draft.solventPrice))
   const blocked = rows.some(row => row.problem) || !inputs.length
   const answer = blocked || wrong.size || !size || !bottles || !oilDensity ? undefined : formula({
     mode: percent ? 'percent' : oilOnly ? 'oil' : 'parts',
@@ -136,14 +156,14 @@ export const tooSmall = (grams: number) => grams < 0.02 - 1e-9
  * Undefined when the formula has no solvent to give up for it.
  */
 export function suggestDilution(draft: Draft, i: number, { rows, bottles, oilOnly, twoStrengths }: ReturnType<typeof solve>) {
-  const { input, line } = rows[i]
-  if (!input || !line || oilOnly) return
+  const { input, line, asksPack } = rows[i]
+  if (!input || !line || oilOnly || asksPack) return
   const strength = [10, 1].find(option => option < input.batchStrength && !tooSmall(line.pure * bottles * 100 / option))
   if (!strength) return
   const change: Partial<DraftRow> = {
     ...twoStrengths ? { batchStrength: String(strength) }
       : { amount: String(Number((input.amount * input.batchStrength / strength).toFixed(9))), strength: String(strength) },
-    packStrength: String(input.packStrength ?? input.batchStrength),
+    packStrength: String(input.packStrength ?? input.batchStrength), askPack: undefined,
   }
   const { result } = solve({ ...draft, rows: draft.rows.map((row, at) => at === i ? { ...row, ...change } : row) })
   // The dilution must not leave a pour of solvent that is too small instead.
@@ -168,6 +188,7 @@ export function readDraft(value: unknown): Draft {
       batchStrength: typeof row.batchStrength === 'string' ? row.batchStrength : undefined,
       pack: text(row.pack, ''), packUnit: row.packUnit === 'ml' ? 'ml' : 'g', price: text(row.price, ''),
       packStrength: typeof row.packStrength === 'string' ? row.packStrength : undefined,
+      askPack: row.askPack === true ? true : undefined,
     }] : []
   })
   const solvent = saved.solvent

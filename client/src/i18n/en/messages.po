@@ -8492,6 +8492,11 @@ msgstr "Check the price"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "Check the pack strength"
+msgstr "Check the pack strength"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Pack size missing"
 msgstr "Pack size missing"
 
@@ -8698,6 +8703,16 @@ msgstr "Use a {strength} dilution"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "Pack strength"
+msgstr "Pack strength"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Which strength is the pack you priced?"
+msgstr "Which strength is the pack you priced?"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "The price is for your {strength} pack. The solvent row counts what dilutes it."
 msgstr "The price is for your {strength} pack. The solvent row counts what dilutes it."
 
@@ -8756,6 +8771,16 @@ msgstr "Price per litre"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "Type an amount, or 0 to leave it out: {names}."
+msgstr "Type an amount, or 0 to leave it out: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Go to the amount"
+msgstr "Go to the amount"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Add prices to see the cost"
 msgstr "Add prices to see the cost"
 
@@ -8766,6 +8791,11 @@ msgstr "Cost per bottle"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "The cost is incomplete. Check the pack strength: {names}."
+msgstr "The cost is incomplete. Check the pack strength: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "The cost is incomplete. Check the price and pack size: {names}."
 msgstr "The cost is incomplete. Check the price and pack size: {names}."
 
@@ -8773,6 +8803,11 @@ msgstr "The cost is incomplete. Check the price and pack size: {names}."
 #: src/components/calculator/FormulaTool.tsx
 msgid "The cost is incomplete. Check the price: {names}."
 msgstr "The cost is incomplete. Check the price: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Go to the pack strength"
+msgstr "Go to the pack strength"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8924,6 +8959,11 @@ msgstr "Strength you want"
 #: src/components/calculator/OtherTools.tsx
 msgid "The strength you want must be lower than the strength now."
 msgstr "The strength you want must be lower than the strength now."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "The strength you want cannot be higher than the strength now."
+msgstr "The strength you want cannot be higher than the strength now."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx

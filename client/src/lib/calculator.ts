@@ -12,7 +12,8 @@ export function parseNumber(text: string): number | undefined {
   // is refused too, because it is easily typed for the decimal mark.
   if (/^[1-9]\d{0,2},\d{3}$/.test(plain)) return NaN
   const number = plain.replace(/[٫,]/, '.')
-  return /^(\d+\.?\d*|\.\d+)$/.test(number) ? Number(number) : NaN
+  const value = /^(\d+\.?\d*|\.\d+)$/.test(number) ? Number(number) : NaN
+  return Number.isFinite(value) ? value : NaN
 }
 
 /** Trial additions can be typed as a sum, such as 1+0.5+0.2. */
@@ -23,15 +24,23 @@ export function parseSum(text: string): number | undefined {
 
 /** Far above any real batch, and short enough to show on a phone. */
 export const highestAmount = 1_000_000
+/** Far below anything that can be weighed, and large enough to divide by. */
+const lowestAmount = 1e-9
+/** Zero is allowed. It leaves a material out. */
+export const inRange = (number: number | undefined, highest = highestAmount) =>
+  !number || (number >= lowestAmount && number <= highest) ? number : NaN
 
 /** A blank box stays undefined. Zero is as unusable as text, so both are NaN and callers can test for truth. */
 export function parsePositive(text: string, highest = highestAmount) {
   const number = parseNumber(text)
-  return number === undefined || (number > 0 && number <= highest) ? number : NaN
+  return number === 0 ? NaN : inRange(number, highest)
 }
 export const parsePercent = (text: string) => parsePositive(text, 100)
 
 const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0)
+
+/** Whether a strength passes a limit by more than floating-point arithmetic can explain. */
+export const above = (strength: number, limit: number) => strength > limit * (1 + 1e-9)
 
 /** The estimated weight of a filled bottle. It assumes the liquids keep their volume when mixed. */
 export function bottleWeight(ml: number, concentration: number, oilDensity: number, solventDensity: number) {
@@ -85,7 +94,7 @@ export function formula({ mode, rows, size, unit, concentration, oilDensity, sol
   const percentages = total(rows.map(row => row.amount))
   // Typed decimals such as 33.3 + 66.7 can add up to a hair over 100.
   if (mode === 'percent' && percentages > 100 + 1e-9) return { problem: 'over', percentages } as const
-  if (mode === 'parts' && concentration > highest + 1e-9) return { problem: 'weak', highest } as const
+  if (mode === 'parts' && above(concentration, highest)) return { problem: 'weak', highest } as const
 
   const finished = mode === 'parts' ? concentration : mode === 'percent' ? pureTotal : highest
   const density = mode === 'oil' ? oilDensity : mixDensity(finished, oilDensity, solventDensity)
@@ -185,7 +194,7 @@ export function accordSteps(grams: number, shares: number[]) {
   let left = grams
   return shares.map((share, i) => {
     const weight = i === shares.length - 1 ? left : left * share / 100
-    left -= weight
+    left = Math.max(0, left - weight)
     return weight
   })
 }

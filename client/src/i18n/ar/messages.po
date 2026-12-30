@@ -8492,6 +8492,11 @@ msgstr "راجع السعر"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "Check the pack strength"
+msgstr "راجع تركيز العبوة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Pack size missing"
 msgstr "حجم العبوة ناقص"
 
@@ -8698,6 +8703,16 @@ msgstr "استخدم تخفيف {strength}"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "Pack strength"
+msgstr "تركيز العبوة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Which strength is the pack you priced?"
+msgstr "ما تركيز العبوة التي كتبت سعرها؟"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "The price is for your {strength} pack. The solvent row counts what dilutes it."
 msgstr "السعر لعبوتك بتركيز {strength}. تكلفة مذيب التخفيف محسوبة في صف المذيب."
 
@@ -8756,6 +8771,16 @@ msgstr "سعر اللتر"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "Type an amount, or 0 to leave it out: {names}."
+msgstr "اكتب المقدار، أو 0 لاستبعاد المادة: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Go to the amount"
+msgstr "اذهب إلى المقدار"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Add prices to see the cost"
 msgstr "أضف الأسعار لتظهر التكلفة"
 
@@ -8766,6 +8791,11 @@ msgstr "تكلفة الزجاجة"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "The cost is incomplete. Check the pack strength: {names}."
+msgstr "التكلفة غير مكتملة. راجع تركيز العبوة: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "The cost is incomplete. Check the price and pack size: {names}."
 msgstr "التكلفة غير مكتملة. راجع السعر وحجم العبوة: {names}."
 
@@ -8773,6 +8803,11 @@ msgstr "التكلفة غير مكتملة. راجع السعر وحجم الع�
 #: src/components/calculator/FormulaTool.tsx
 msgid "The cost is incomplete. Check the price: {names}."
 msgstr "التكلفة غير مكتملة. راجع السعر: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Go to the pack strength"
+msgstr "اذهب إلى تركيز العبوة"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8924,6 +8959,11 @@ msgstr "التركيز المطلوب"
 #: src/components/calculator/OtherTools.tsx
 msgid "The strength you want must be lower than the strength now."
 msgstr "يجب أن يكون التركيز المطلوب أقل من التركيز الآن."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "The strength you want cannot be higher than the strength now."
+msgstr "لا يمكن أن يكون التركيز المطلوب أعلى من التركيز الحالي."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx

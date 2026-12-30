@@ -160,6 +160,8 @@
 .calc-answer dl + p { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--g1-gold); color: var(--g1-gold); font-weight: 600; }
 .calc-answer table td { font-size: 1.375rem; font-weight: 600; }
 .calc-answer table td .calc-unit { font-size: .7em; }
+.calc-answer table th { overflow-wrap: anywhere; }
+.calc-answer tbody th, .calc-answer thead th:first-child { white-space: nowrap; }
 .calc .calc-answer :is(th, td) { padding: 7px 4px; border-color: var(--g1-hairline); }
 .calc-caution { margin-top: 18px; font-weight: 600; }
 .calc-side-sheet { border-top-color: var(--line); }
@@ -220,7 +222,6 @@
   .calc-solvent .calc-fills, .calc-solvent .calc-own { grid-column: 2 / 4; }
   [data-two=true] .calc-solvent .calc-fills, [data-two=true] .calc-solvent .calc-own { grid-column: 1 / 4; }
   .calc-solvent .calc-litre, [data-two=true] .calc-solvent .calc-litre { grid-column: 2 / 4; }
-  .calc-sheet[data-view=amounts] .calc-pack-note { display: none; }
   /* Costs sit on sand, so nobody weighs a price. */
   [data-view=prices] .calc-out { background: var(--color-surface); color: var(--color-ink); border-bottom-color: var(--line); }
   [data-view=prices] .calc-out .calc-weight { display: none; }
@@ -228,7 +229,7 @@
   [data-view=prices] .calc-head .calc-out .calc-cost { font-size: 1.0625rem; }
   [data-view=prices] .calc-out .calc-unit { font-size: .7em; }
   [data-view=prices] .calc-out em { font-size: 1rem; }
-  .calc-out .calc-cost .calc-amount { white-space: normal; font-size: min(1em, (var(--out) - var(--out-pad)) / (var(--length) * .6)); }
+  .calc-out .calc-cost .calc-amount { white-space: normal; font-size: min(1em, max((var(--out) - var(--out-pad)) / (var(--length) * .6 + 2.4), min((var(--out) - var(--out-pad)) / (var(--length) * .6), .8125rem))); }
   .shop-page [data-view=prices] .calc-out small { color: var(--color-ink); }
   .calc-work { grid-template-columns: minmax(0, 1fr) 300px; gap: 0 24px; }
   .calc-no-out .calc-cells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
@@ -338,7 +339,10 @@
 
 @media (max-width: 379px) {
   .calc { --out: 126px; }
-  .calc-tools a, .calc-box.calc-mode select { font-size: .875rem; }
+  .calc-tools a { font-size: .875rem; }
+  .calc-box.calc-mode select { padding-inline: 4px 16px; font-size: .8125rem; }
+  .calc-setup { grid-template-columns: 119px 62px minmax(0, 1fr); column-gap: 6px; }
+  .calc-setup .calc-box input, .calc-sheet .calc-price input { padding-inline: 4px; }
 }
 
 /* The formula tool prints its weighing sheet. The other tools print as they look. */
