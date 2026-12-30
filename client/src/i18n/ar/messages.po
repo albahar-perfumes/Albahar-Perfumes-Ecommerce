@@ -1536,6 +1536,9 @@ msgstr "إزالة"
 #: src/pages/CartPage.tsx
 #: src/pages/CheckoutPage.tsx
 #: src/pages/ProfilePage.tsx
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+#: src/components/calculator/Weighing.tsx
 msgid "Total"
 msgstr "المجموع"
 
@@ -2467,6 +2470,7 @@ msgstr "تسوق أفضل العطور والعود والبخور وزيوت ا
 #: src/pages/ProductsPage.tsx
 #: src/pages/admin/AdminProducts.tsx
 #: src/pages/admin/AdminSales.tsx
+#: src/components/calculator/OtherTools.tsx
 msgid "Category"
 msgstr "التصنيف"
 
@@ -3259,6 +3263,7 @@ msgstr "النوع"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
 #: src/pages/admin/AdminSales.tsx
+#: src/components/calculator/FormulaTool.tsx
 msgid "Percentage"
 msgstr "نسبة مئوية"
 
@@ -5144,6 +5149,7 @@ msgstr "أقسام البحر"
 #: src/components/Header.tsx
 #: src/components/HomeOils.tsx
 #: src/components/ReviewPopup.tsx
+#: src/components/calculator/Weighing.tsx
 msgid "Close"
 msgstr "إغلاق"
 
@@ -5251,6 +5257,8 @@ msgstr "زعفران دافئ ومسك أبيض"
 
 #. js-lingui-explicit-id
 #: src/components/HomeOffer.tsx
+#: src/components/calculator/fields.tsx
+#: src/components/calculator/FormulaTool.tsx
 msgid "KWD"
 msgstr "د.ك"
 
@@ -5258,6 +5266,8 @@ msgstr "د.ك"
 #: src/components/HomeOffer.tsx
 #: src/components/HomeOils.tsx
 #: src/components/ProductCard.tsx
+#: src/components/calculator/fields.tsx
+#: src/components/calculator/OtherTools.tsx
 msgid "ml"
 msgstr "مل"
 
@@ -5395,6 +5405,8 @@ msgstr "نفد من المخزون"
 
 #. js-lingui-explicit-id
 #: src/components/ProductCard.tsx
+#: src/components/calculator/fields.tsx
+#: src/components/calculator/OtherTools.tsx
 msgid "g"
 msgstr "غ"
 
@@ -6367,6 +6379,8 @@ msgstr "المنتجات المرتبطة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminDocuments.tsx
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
 msgid "Remove {name}"
 msgstr "إزالة {name}"
 
@@ -7022,6 +7036,7 @@ msgstr "حذف {name}"
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPolicy.tsx
 #: src/pages/admin/SizeEditor.tsx
+#: src/components/calculator/FormulaTool.tsx
 msgid "Undo"
 msgstr "تراجع"
 
@@ -8305,3 +8320,842 @@ msgstr "إزالة الغلاف"
 #: src/pages/admin/library/LibraryParts.tsx
 msgid "Choose a JPG, PNG or WebP image up to 8 MB. A 3:4 image fits without cropping. If you skip the image, the shop shows the title on a plain cover."
 msgstr "اختر صورة بصيغة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت. تظهر الصورة كاملة إذا كانت نسبة عرضها إلى ارتفاعها 3:4. إذا لم تختر صورة، يظهر عنوان الكتاب على غلاف بسيط."
+
+#. js-lingui-explicit-id
+#: src/pages/CalculatorPage.tsx
+msgid "Formula and cost"
+msgstr "التركيبة والتكلفة"
+
+#. js-lingui-explicit-id
+#: src/pages/CalculatorPage.tsx
+msgid "Formula"
+msgstr "التركيبة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+#: src/pages/CalculatorPage.tsx
+msgid "Dilute a material"
+msgstr "تخفيف مادة"
+
+#. js-lingui-explicit-id
+#: src/pages/CalculatorPage.tsx
+msgid "Dilute"
+msgstr "التخفيف"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+#: src/pages/CalculatorPage.tsx
+msgid "Alcohol and water"
+msgstr "الكحول والماء"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+#: src/pages/CalculatorPage.tsx
+msgid "Alcohol"
+msgstr "الكحول"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+#: src/pages/CalculatorPage.tsx
+msgid "Accord ratios"
+msgstr "نسب الأكورد"
+
+#. js-lingui-explicit-id
+#: src/pages/CalculatorPage.tsx
+msgid "Accord"
+msgstr "الأكورد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+#: src/pages/CalculatorPage.tsx
+msgid "IFRA limits"
+msgstr "حدود IFRA"
+
+#. js-lingui-explicit-id
+#: src/components/Footer.tsx
+#: src/pages/CalculatorPage.tsx
+msgid "Perfume calculator"
+msgstr "حاسبة العطور"
+
+#. js-lingui-explicit-id
+#: src/pages/CalculatorPage.tsx
+msgid "Free calculator for perfume makers: formula weights and cost, dilution, alcohol and water, accords and IFRA limits."
+msgstr "حاسبة مجانية لصنّاع العطور: أوزان التركيبة وتكلفتها، والتخفيف، والكحول والماء، ونسب الأكورد، وحدود IFRA."
+
+#. js-lingui-explicit-id
+#: src/pages/CalculatorPage.tsx
+msgid "Calculator tools"
+msgstr "أدوات الحاسبة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
+msgid "Check the marked box. It needs a number above {low} and no more than {high}."
+msgstr "راجع الخانة المحددة. اكتب رقمًا أكبر من {low} ولا يزيد على {high}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
+msgid "Ethanol {strength}"
+msgstr "إيثانول {strength}"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Patchouli oil"
+msgstr "زيت الباتشولي"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Rose oil"
+msgstr "زيت الورد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Sandalwood oil"
+msgstr "زيت الصندل"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Material {number}"
+msgstr "المادة {number}"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Other solvent"
+msgstr "مذيب آخر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "{count, plural, one {for one bottle} other {for # bottles}}"
+msgstr "{count, plural, one {لزجاجة واحدة} two {لزجاجتين} few {لـ # زجاجات} many {لـ # زجاجة} other {لـ # زجاجة}}"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Removed {name}."
+msgstr "حُذفت المادة: {name}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Started a new formula."
+msgstr "بدأت تركيبة جديدة."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "about {volume} ml"
+msgstr "نحو {volume} مل"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "{strength} oil"
+msgstr "الزيت {strength}"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Total weight {weight}."
+msgstr "الوزن الكلي {weight}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "EDT"
+msgstr "تواليت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "EDP"
+msgstr "بارفان"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Extrait"
+msgstr "إكستريه"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Price missing"
+msgstr "السعر ناقص"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Bottle size"
+msgstr "حجم الزجاجة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Size unit"
+msgstr "وحدة الحجم"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Bottles"
+msgstr "العدد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Amounts in"
+msgstr "المقادير"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Parts or grams"
+msgstr "أجزاء أو غرامات"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "% of perfume"
+msgstr "% من العطر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Perfume strength from your percentages"
+msgstr "تركيز العطر من نسبك"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Perfume strength"
+msgstr "تركيز العطر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Oil only"
+msgstr "زيت فقط"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Bottles must be a whole number from {low} to {high}."
+msgstr "اكتب عدد الزجاجات رقمًا صحيحًا من {low} إلى {high}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "These materials cannot reach {wanted}. The highest strength for this formula is {highest}."
+msgstr "لا تصل هذه المواد إلى {wanted}. أعلى تركيز ممكن لهذه التركيبة {highest}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Use {strength}"
+msgstr "استخدم {strength}"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "The percentages add up to {total}. Bring them to {limit} or less."
+msgstr "مجموع النسب {total}. اجعله {limit} أو أقل."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Show in the rows"
+msgstr "ما يظهر في الصفوف"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Amounts"
+msgstr "المقادير"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Prices"
+msgstr "الأسعار"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+#: src/components/calculator/Weighing.tsx
+msgid "Material"
+msgstr "المادة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Amount"
+msgstr "المقدار"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Trial strength"
+msgstr "تركيز التجربة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/Weighing.tsx
+msgid "Strength"
+msgstr "التركيز"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Batch strength"
+msgstr "تركيز التحضير"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Pack size"
+msgstr "حجم العبوة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Pack price"
+msgstr "سعر العبوة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/Weighing.tsx
+msgid "Weight"
+msgstr "الوزن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Cost"
+msgstr "التكلفة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Type the amount as a number, such as {example} or {sum}."
+msgstr "اكتب المقدار رقمًا، مثل {example} أو {sum}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Strength must be above {low} and no more than {high}."
+msgstr "اكتب تركيزًا أكبر من {low} ولا يزيد على {high}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Too small for a {scale} g scale. Dilute this material to {strength}, then weigh {weight} of it."
+msgstr "هذا الوزن أصغر مما يقيسه ميزان {scale} غ. خفّف المادة إلى {strength}، ثم زِن منها {weight}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Too small for a {scale} g scale. Make a larger batch."
+msgstr "هذا الوزن أصغر مما يقيسه ميزان {scale} غ. حضّر كمية أكبر."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Type a material and its amount."
+msgstr "اكتب اسم المادة ومقدارها."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Material name"
+msgstr "اسم المادة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Trial"
+msgstr "التجربة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Batch"
+msgstr "التحضير"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Pack unit"
+msgstr "وحدة العبوة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Add a material"
+msgstr "أضف مادة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Your earlier formula is back."
+msgstr "عادت تركيبتك السابقة."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Solvent"
+msgstr "المذيب"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Density"
+msgstr "الكثافة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "g/ml"
+msgstr "غ/مل"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Fills the rest"
+msgstr "يكمّل الباقي"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Price per litre"
+msgstr "سعر اللتر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Add prices to see the cost"
+msgstr "أضف الأسعار لتظهر التكلفة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Cost per bottle"
+msgstr "تكلفة الزجاجة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "The cost is incomplete. Price missing: {names}."
+msgstr "التكلفة غير مكتملة. السعر ناقص: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Add the price"
+msgstr "أكمل السعر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Start weighing"
+msgstr "ابدأ الوزن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Print weighing sheet"
+msgstr "اطبع ورقة الوزن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "New formula"
+msgstr "تركيبة جديدة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "More settings"
+msgstr "إعدادات إضافية"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "Oil density"
+msgstr "كثافة الزيت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Oud oils are often between {low} and {high} g/ml. The weight of a filled bottle is an estimate."
+msgstr "كثافة دهن العود غالبًا بين {low} و{high} غ/مل. وزن الزجاجة الممتلئة تقديري."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "I test with diluted materials and make the batch at another strength"
+msgstr "أجرّب بمواد مخففة وأحضّر الكمية بتركيز آخر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Formula details"
+msgstr "تفاصيل التركيبة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Pure weight"
+msgstr "الوزن الصافي"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Share of oils"
+msgstr "من الزيوت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Share of perfume"
+msgstr "من العطر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "All oils together"
+msgstr "الزيوت معًا"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Cost per bottle so far"
+msgstr "تكلفة الزجاجة حتى الآن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Cost for all bottles"
+msgstr "تكلفة كل الزجاجات"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Cost for all bottles so far"
+msgstr "تكلفة كل الزجاجات حتى الآن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Fill in the boxes to see the answer."
+msgstr "املأ الخانات لتظهر النتيجة."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "What do you know?"
+msgstr "ما الذي تعرفه؟"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "The total I need"
+msgstr "الكمية المطلوبة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "My material weight"
+msgstr "وزن المادة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "My solvent weight"
+msgstr "وزن المذيب"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "I add a dilution to a mix"
+msgstr "أضيف مادة مخففة إلى خليط"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Total you need"
+msgstr "الكمية المطلوبة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Material you have"
+msgstr "المادة التي عندك"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Solvent you have"
+msgstr "المذيب الذي عندك"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Strength now"
+msgstr "التركيز الآن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Its share of the new mix"
+msgstr "نسبتها في الخليط الجديد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Strength you want"
+msgstr "التركيز المطلوب"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "The strength you want must be lower than the strength now."
+msgstr "يجب أن يكون التركيز المطلوب أقل من التركيز الآن."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "New strength"
+msgstr "التركيز الجديد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "What are you making?"
+msgstr "ماذا تحضّر؟"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Weaker alcohol"
+msgstr "كحول بتركيز أقل"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Alcohol for a perfume"
+msgstr "كحول لعطر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Alcohol you have"
+msgstr "الكحول الذي عندك"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Whole perfume weight"
+msgstr "وزن العطر كله"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Oil share"
+msgstr "نسبة الزيت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Alcohol strength now"
+msgstr "تركيز الكحول الآن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Alcohol strength you want"
+msgstr "تركيز الكحول المطلوب"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Water to add"
+msgstr "الماء الذي تضيفه"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "You get"
+msgstr "الناتج"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Water"
+msgstr "الماء"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Oils"
+msgstr "الزيوت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Alcohol strengths are by volume at {temperature}. Water can turn a perfume cloudy, so try a small amount first."
+msgstr "تركيز الكحول بالحجم عند {temperature}. قد يعكّر الماء العطر، فجرّب كمية صغيرة أولًا."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Base note"
+msgstr "القاعدة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Heart note"
+msgstr "القلب"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Top note"
+msgstr "المقدمة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "First material"
+msgstr "المادة الأولى"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Second material"
+msgstr "المادة الثانية"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "How do you split the accord?"
+msgstr "كيف تقسّم الأكورد؟"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "In parts"
+msgstr "بالأجزاء"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Step by step"
+msgstr "خطوة بخطوة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Two-material trials"
+msgstr "تجارب مادتين"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Weight of each trial"
+msgstr "وزن كل تجربة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Accord weight"
+msgstr "وزن الأكورد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Each share comes from what the materials above leave."
+msgstr "تُحسب كل حصة مما تتركه المواد التي قبلها."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Takes the rest"
+msgstr "تأخذ الباقي"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Share of the rest"
+msgstr "حصتها من الباقي"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Parts"
+msgstr "الأجزاء"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Ratio"
+msgstr "النسبة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Check the marked box. Each share is a number from {low} to {high}."
+msgstr "راجع الخانة المحددة. اكتب كل حصة رقمًا من {low} إلى {high}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Check the marked box. It needs a number."
+msgstr "راجع الخانة المحددة. اكتب رقمًا."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "What does the limit cover?"
+msgstr "على ماذا ينطبق الحد؟"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "One substance"
+msgstr "مادة مقيّدة واحدة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Phototoxic oils"
+msgstr "زيوت ذات سمّية ضوئية"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Furocoumarins"
+msgstr "الفوروكومارينات"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Limit from the supplier"
+msgstr "الحد من المورّد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Perfume strength you plan"
+msgstr "تركيز العطر الذي تنويه"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Use the limit for your product type. The IFRA certificate from your supplier lists it."
+msgstr "استخدم الحد الخاص بنوع منتجك. تجده في شهادة IFRA من المورّد."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Share of the oils"
+msgstr "نسبتها من الزيوت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Substance in it"
+msgstr "المادة المقيّدة فيها"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Its limit"
+msgstr "حدّها"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Furocoumarins in it"
+msgstr "الفوروكومارينات فيها"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "The shares add up to {total}. Bring them to {limit} or less."
+msgstr "مجموع النسب في التركيبة {total}. اجعله {limit} أو أقل."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "The strength you plan is above this limit."
+msgstr "التركيز الذي تنويه أعلى من هذا الحد."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Highest perfume strength"
+msgstr "أعلى تركيز للعطر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Total in the oils"
+msgstr "المجموع في الزيوت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "In the perfume at {strength}"
+msgstr "في العطر عند تركيز {strength}"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "This is arithmetic, not a safety approval."
+msgstr "هذه نتيجة حسابية، وليست موافقة على سلامة المنتج."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "IFRA categories for attar and bakhoor"
+msgstr "فئات IFRA للعطور الزيتية والبخور"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Use"
+msgstr "الاستعمال"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Perfume for skin"
+msgstr "عطر للجسم"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Body oil"
+msgstr "زيت للجسم"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Intimate areas"
+msgstr "المناطق الحساسة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Fabric spray"
+msgstr "بخاخ للأقمشة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Reed diffuser"
+msgstr "معطّر بالأعواد"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "From the guidance for IFRA Amendment 51. Check the latest version before you rely on it."
+msgstr "من الدليل المرافق للتعديل 51 من IFRA. راجع أحدث نسخة قبل الاعتماد عليه."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/Weighing.tsx
+msgid "Weighing"
+msgstr "الوزن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/Weighing.tsx
+msgid "Zero the scale before each material. Tap a material once it is poured."
+msgstr "صفّر الميزان قبل كل مادة، ثم اضغط عليها بعد صبّها."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/Weighing.tsx
+msgid "Poured"
+msgstr "صُبّت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/Weighing.tsx
+msgid "Weighing sheet"
+msgstr "ورقة الوزن"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "Incense"
+msgstr "بخور"

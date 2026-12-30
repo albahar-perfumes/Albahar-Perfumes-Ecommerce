@@ -24,6 +24,7 @@ router.get('/sitemap.xml', (_req, res) => {
     { url: '/products', priority: '0.9', changefreq: 'daily' },
     { url: '/contact', priority: '0.5', changefreq: 'monthly' },
     { url: '/services', priority: '0.5', changefreq: 'monthly' },
+    { url: '/calculator', priority: '0.6', changefreq: 'monthly' },
     ...publicPolicies(livePolicies()).map(slug => ({ url: `/${slug}`, priority: '0.3', changefreq: 'monthly' })),
     { url: '/blog', priority: '0.6', changefreq: 'weekly' },
     ...books.length ? [{ url: '/library', priority: '0.6', changefreq: 'weekly' }] : [],

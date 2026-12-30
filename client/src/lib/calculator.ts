@@ -1,0 +1,207 @@
+/**
+ * The arithmetic behind /calculator. Weights are in grams, volumes in millilitres and densities in g/ml at 20 °C.
+ * Percentages arrive as typed, such as 20 for 20%. Nothing is rounded here.
+ */
+
+/** Reads a typed number, in Arabic or Latin digits. A blank box is undefined and anything unreadable is NaN. */
+export function parseNumber(text: string): number | undefined {
+  const plain = text.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replaceAll('٬', '').replaceAll('،', ',')
+  // A lone point is a number still being typed.
+  if (!plain || plain === '.') return undefined
+  // 1,000 can mean one or a thousand, so it is not guessed. 0,125 can only be a decimal.
+  if (/^[1-9]\d{0,2},\d{3}$/.test(plain)) return NaN
+  const number = plain.replace(/[٫,]/, '.')
+  return /^(\d+\.?\d*|\.\d+)$/.test(number) ? Number(number) : NaN
+}
+
+/** Trial additions can be typed as a sum, such as 1+0.5+0.2. */
+export function parseSum(text: string): number | undefined {
+  const parts = text.split('+').map(parseNumber).filter(part => part !== undefined)
+  return parts.length ? total(parts) : undefined
+}
+
+/** Far above any real batch, and short enough to show on a phone. */
+export const highestAmount = 1_000_000
+
+/** A blank box stays undefined. Zero is as unusable as text, so both are NaN and callers can test for truth. */
+export function parsePositive(text: string, highest = highestAmount) {
+  const number = parseNumber(text)
+  return number === undefined || (number > 0 && number <= highest) ? number : NaN
+}
+export const parsePercent = (text: string) => parsePositive(text, 100)
+
+const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0)
+
+/** The estimated weight of a filled bottle. It assumes the liquids keep their volume when mixed. */
+export function bottleWeight(ml: number, concentration: number, oilDensity: number, solventDensity: number) {
+  return ml * mixDensity(concentration, oilDensity, solventDensity)
+}
+function mixDensity(concentration: number, oilDensity: number, solventDensity: number) {
+  const oil = concentration / 100
+  return 1 / (oil / oilDensity + (1 - oil) / solventDensity)
+}
+
+export const solvents = { ethanol: 0.8074, dpg: 1.023, ipm: 0.853, tec: 1.137 }
+
+export interface FormulaRow {
+  amount: number
+  /** The strength of the bottle that the amount was measured from. */
+  strength: number
+  /** The strength of the bottle used for the batch, when it differs. */
+  batchStrength?: number
+  packSize?: number
+  packUnit: 'g' | 'ml'
+  packPrice?: number
+}
+
+export interface Formula {
+  /** Parts of the oil mix, percentages of the finished perfume, or an oil mix without solvent. */
+  mode: 'parts' | 'percent' | 'oil'
+  rows: FormulaRow[]
+  size: number
+  unit: 'ml' | 'g'
+  /** Used by parts only. The other modes derive it from the rows. */
+  concentration: number
+  oilDensity: number
+  solventDensity: number
+  /** Per litre. */
+  solventPrice?: number
+}
+
+export function formula({ mode, rows, size, unit, concentration, oilDensity, solventDensity, solventPrice }: Formula) {
+  const pureAmounts = rows.map(row => row.amount * row.strength / 100)
+  const pureTotal = total(pureAmounts)
+  if (!(pureTotal > 0)) return { problem: 'empty' } as const
+
+  const strengths = rows.map(row => (mode === 'percent' ? row.strength : row.batchStrength ?? row.strength) / 100)
+  const pureShares = pureAmounts.map(amount => amount / pureTotal)
+  // What the mix weighs for each gram of pure oil in it.
+  const mixPerPure = total(pureShares.map((share, i) => share / strengths[i]))
+  const highest = 100 / mixPerPure
+
+  const percentages = total(rows.map(row => row.amount))
+  // Typed decimals such as 33.3 + 66.7 can add up to a hair over 100.
+  if (mode === 'percent' && percentages > 100 + 1e-9) return { problem: 'over', percentages } as const
+  if (mode === 'parts' && concentration > highest + 1e-9) return { problem: 'weak', highest } as const
+
+  const finished = mode === 'parts' ? concentration : mode === 'percent' ? pureTotal : highest
+  const density = mode === 'oil' ? oilDensity : mixDensity(finished, oilDensity, solventDensity)
+  const batch = unit === 'g' ? size : size * density
+  const pureWeight = batch * finished / 100
+
+  const lines = rows.map((row, i) => {
+    const pure = pureWeight * pureShares[i]
+    const weight = pure / strengths[i]
+    const packWeight = row.packSize && row.packSize * (row.packUnit === 'ml' ? oilDensity : 1)
+    return {
+      weight,
+      pure,
+      oilShare: pureShares[i] * 100,
+      finishedShare: pure / batch * 100,
+      cost: packWeight && row.packPrice !== undefined ? weight * row.packPrice / packWeight : undefined,
+    }
+  })
+  const mix = total(lines.map(line => line.weight))
+  const solvent = mode === 'oil' ? 0 : Math.max(0, batch - mix)
+  const solventMl = solvent / solventDensity
+  const solventCost = solvent < 1e-9 ? 0 : solventPrice === undefined ? undefined : solventMl / 1000 * solventPrice
+  const costs = [...lines.map(line => line.cost), solventCost]
+  const known = total(costs.map(cost => cost ?? 0))
+  return {
+    problem: undefined,
+    lines, batch, mix, solvent, solventMl, solventCost,
+    /** Approximate, like the bottle weight. */
+    mixMl: batch / density - solventMl,
+    concentration: finished,
+    /** For one bottle. */
+    cost: known,
+    costComplete: costs.every(cost => cost !== undefined),
+  } as const
+}
+
+/** How much of a bottle to dilute, from the wanted total or from what is already on the scale. */
+export function dilute(known: 'total' | 'material' | 'solvent', grams: number, current: number, wanted: number) {
+  if (wanted > current) return
+  if (known === 'solvent' && wanted === current) return
+  const material = known === 'total' ? grams * wanted / current
+    : known === 'material' ? grams : grams * wanted / (current - wanted)
+  const sum = material * current / wanted
+  return { material, solvent: sum - material, total: sum }
+}
+
+// OIML R 22 at 20 °C: the density in kg/m³ of ethanol and water, from the ethanol's share of the weight.
+const oiml = [998.20123, -192.9769495, 389.1238958, -1668.103923, 13522.15441, -88292.78388, 306287.4042, -613838.1234, 747017.2998, -547846.1354, 223446.0334, -39032.85426]
+const densityByWeight = (share: number) => oiml.reduceRight((sum, factor) => sum * share + factor, 0)
+
+/** The ethanol's share of the weight, from 0 to 1, for a strength by volume. */
+function ethanolShare(strength: number) {
+  let low = 0, high = 1
+  for (let i = 0; i < 60; i++) {
+    const share = (low + high) / 2
+    if (share * densityByWeight(share) / densityByWeight(1) < strength / 100) low = share
+    else high = share
+  }
+  return (low + high) / 2
+}
+const alcoholDensity = (strength: number) => densityByWeight(ethanolShare(strength)) / 1000
+
+/** The water that weakens alcohol. The mixture shrinks, so its volume is less than the two added together. */
+export function weakenAlcohol(ml: number, current: number, wanted: number) {
+  if (wanted > current) return
+  const finalMl = ml * current / wanted
+  const water = Math.max(0, finalMl * alcoholDensity(wanted) - ml * alcoholDensity(current))
+  return { water, waterMl: water / alcoholDensity(0), finalMl }
+}
+
+/** The alcohol and water that complete a batch after its oils. */
+export function alcoholForBatch(grams: number, oil: number, current: number, wanted: number) {
+  if (wanted > current) return
+  const liquid = grams * (1 - oil / 100)
+  const alcohol = liquid * ethanolShare(wanted) / ethanolShare(current)
+  const water = liquid - alcohol
+  return { alcohol, alcoholMl: alcohol / alcoholDensity(current), water, waterMl: water / alcoholDensity(0) }
+}
+
+/** Parts such as 6 to 4 to 1. */
+export function accordParts(grams: number, parts: number[]) {
+  const sum = total(parts)
+  return sum > 0 ? parts.map(part => grams * part / sum) : undefined
+}
+
+/** Each percentage takes that much of what is left. The last material takes the rest. */
+export function accordSteps(grams: number, shares: number[]) {
+  let left = grams
+  return shares.map((share, i) => {
+    const weight = i === shares.length - 1 ? left : left * share / 100
+    left -= weight
+    return weight
+  })
+}
+
+/**
+ * The highest concentration for one restricted substance spread over several materials.
+ * The content and the limit share a unit: percent, or ppm for furocoumarins.
+ */
+export function substanceLimit(rows: { share: number; content: number }[], limit: number) {
+  const inFormula = total(rows.map(row => row.share / 100 * row.content))
+  return { inFormula, highest: inFormula > 0 ? Math.min(100, limit / inFormula * 100) : 100 }
+}
+
+/** The highest concentration for phototoxic oils that each have a limit. Their shares of the limits add up. */
+export function phototoxicLimit(rows: { share: number; limit: number }[]) {
+  const used = total(rows.map(row => row.share / row.limit))
+  return used > 0 ? Math.min(100, 100 / used) : 100
+}
+
+/** Three decimals below 1 g, for scales that read 0.001 g. */
+export const weightDigits = (grams: number) => grams > 0 && grams < 0.9995 ? 3 : 2
+export const formatWeight = (grams: number) => grams > 0 && grams < 0.0005 ? '<0.001' : grams.toFixed(weightDigits(grams))
+
+/** Up to four decimals without trailing zeros, because restricted amounts can be very small. */
+export const formatSmall = (value: number) => value > 0 && value < 0.00005 ? '<0.0001' : String(Number(value.toFixed(4)))
+
+/** Rounds a highest concentration down, so the shown value never passes the limit. */
+export function roundDown(percent: number) {
+  const scale = percent < 0.1 ? 10000 : 100
+  return Math.floor(percent * scale + 1e-9) / scale
+}

@@ -15,6 +15,7 @@ const header = [
   { ar: 'تواصل معنا', en: 'Contact Us', url: '/contact' },
 ]
 const support = [
+  { ar: 'حاسبة العطور', en: 'Perfume calculator', url: '/calculator' },
   { ar: 'المدونة', en: 'Blog', url: '/blog' },
   { ar: 'طلب اتفاقية عدم إفصاح', en: 'NDA Request', url: '/nda-request' },
   { ar: 'الشكاوى', en: 'Complaints', url: '/complaints' },

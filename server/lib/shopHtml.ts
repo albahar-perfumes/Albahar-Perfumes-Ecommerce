@@ -52,6 +52,9 @@ export const arabic = {
   '{size} MB': '{size} ميغابايت',
   'Services': 'الخدمات',
   'Professional perfume compliance and certification services in Kuwait': 'خدمات احترافية للامتثال والشهادات للعطور في الكويت',
+  'Perfume calculator': 'حاسبة العطور',
+  'Free calculator for perfume makers: formula weights and cost, dilution, alcohol and water, accords and IFRA limits.':
+    'حاسبة مجانية لصنّاع العطور: أوزان التركيبة وتكلفتها، والتخفيف، والكحول والماء، ونسب الأكورد، وحدود IFRA.',
   'Contact Us': 'تواصل معنا',
   'Get in touch with {brand} in Kuwait': 'تواصل مع {brand} في الكويت',
   'Terms & Conditions': 'الشروط والأحكام',

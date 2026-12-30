@@ -111,6 +111,7 @@ export function Footer({ departments, waiting, groups: published, home, footerRe
       <nav className="shop-support" aria-label={groups ? i18n.t('Cookie settings') : i18n.t('Support')}>
         {!groups && <>
           <StoreLink to="/services">{i18n.t('Services')}</StoreLink>
+          <StoreLink to="/calculator">{i18n.t('Perfume calculator')}</StoreLink>
           <StoreLink to="/blog">{i18n.t('Blog')}</StoreLink>
           <StoreLink to="/nda-request">{i18n.t('NDA Request')}</StoreLink>
           <StoreLink to="/complaints">{i18n.t('Complaints')}</StoreLink>

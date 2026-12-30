@@ -22,6 +22,7 @@ const appPages = /^\/(?:cart|checkout|login|signup|profile|orders\/[^/]+\/tracki
 
 const fixedPages = {
   '/services': ['Services', 'Professional perfume compliance and certification services in Kuwait'],
+  '/calculator': ['Perfume calculator', 'Free calculator for perfume makers: formula weights and cost, dilution, alcohol and water, accords and IFRA limits.'],
   '/contact': ['Contact Us', 'Get in touch with {brand} in Kuwait'],
   // The app fills these two with the store's earlier texts until staff publish them.
   '/terms': ['Terms & Conditions', null],
