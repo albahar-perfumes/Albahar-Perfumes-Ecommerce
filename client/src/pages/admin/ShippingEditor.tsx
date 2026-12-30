@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react'
+import { useMemo, useState, type SubmitEvent } from 'react'
 import { useLingui } from '@lingui/react'
 import { countryCodes, originCodes, type Contents, type Parcel, type ProductShipping } from '../../../../server/lib/destinations'
 import { Input } from '../../components/Input'
@@ -34,10 +34,12 @@ function ShippingForm({ product, saved: { shipping, revision }, justSaved, onDir
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const sizes = sizesOf(product)
-  const [origins] = useState(() => {
+  const origins = useMemo(() => {
     const names = new Intl.DisplayNames(locale, { type: 'region' })
     return originCodes.map(code => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, locale))
-  })
+  }, [locale])
+  // The options change places with the language, so the browser must not keep the choice itself.
+  const [origin, setOrigin] = useState(shipping.origin)
   const [parcels, setParcels] = useState(() => Object.fromEntries(Object.entries(shipping.parcels).map(([size, parcel]) =>
     [size, Object.fromEntries(measures.map(name => [name, String(parcel[name])])) as Partial<Record<keyof Parcel, string>>])))
   const [touched, setTouched] = useState(false)
@@ -53,7 +55,7 @@ function ShippingForm({ product, saved: { shipping, revision }, justSaved, onDir
     const data = new FormData(event.currentTarget)
     const contents = data.get('contents'), agarwood = data.get('agarwood')
     const next: ProductShipping = {
-      hsCode: String(data.get('hsCode')).trim(), origin: String(data.get('origin')),
+      hsCode: String(data.get('hsCode')).trim(), origin,
       contents: isContents(contents) ? contents : null, agarwood: agarwood ? agarwood === 'yes' : null,
       countries: countryCodes.filter(code => data.getAll('countries').includes(code)),
       parcels: Object.fromEntries(sizes.filter(({ id }) => started(id)).map(({ id }) => {
@@ -73,7 +75,7 @@ function ShippingForm({ product, saved: { shipping, revision }, justSaved, onDir
     <fieldset disabled={saving} className="min-w-0 space-y-3">
       <div className={grid}>
         <label>{i18n.t('Customs (HS) code')}<Input name="hsCode" dir="ltr" inputMode="numeric" pattern="\d{6,12}" title={i18n.t('6 to 12 digits')} defaultValue={shipping.hsCode} /></label>
-        <label>{i18n.t('Country of origin')}<select name="origin" defaultValue={shipping.origin} onChange={change}>
+        <label>{i18n.t('Country of origin')}<select value={origin} onChange={e => { setOrigin(e.target.value); change() }}>
           <option value="">{i18n.t('Not checked')}</option>
           {origins.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
         </select></label>

@@ -284,7 +284,7 @@ function Profile() {
       readAddresses()
     }).catch((e) => {
       setAddrError(e instanceof Error && e.message === 'INVALID_ADDRESS' ? i18n.t('Fill in the required address fields.')
-        : e instanceof Error ? e.message : (i18n.t('Save failed')))
+        : i18n.t('Save failed'))
       setSaving(false)
     })
   }

@@ -87,3 +87,12 @@ export const cancelRequested = 'cancel_requested'
 export const cancelUnknown = 'cancel_unknown'
 /** The parcel must not leave the store or change with tracking until the cancellation is decided. */
 export const isCancelling = (status: unknown) => status === cancelSending || status === cancelRequested || status === cancelUnknown
+
+/**
+ * Identifies the courier attempt staff saw, for If-Match. The event is the newest one that concerns the courier.
+ * A refused or released booking adds no event, so the attempt number counts too. Abroad, so does each cancellation request and its decision.
+ */
+export function courierTag(order: { country?: unknown; delivery_retry_attempt?: unknown; cancel_request?: unknown; delivery_status?: unknown }, event: number) {
+  const cancellation = (order.country ?? 'KW') === 'KW' ? '' : `-${order.cancel_request ?? 0}${isCancelling(order.delivery_status) ? '-open' : ''}`
+  return `"${order.delivery_retry_attempt ?? 0}-${event}${cancellation}"`
+}

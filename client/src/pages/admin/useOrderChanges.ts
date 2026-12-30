@@ -124,7 +124,8 @@ export function useOrderChanges() {
       return { agrees, text: branch === null ? i18n.t('Pack N Move booked for order {id}. The shipment number is {number}.', { id: order.id, number: booked })
         : i18n.t('Courier booked for order {id} from {branch}.', { id: order.id, branch: branchLabel(branch) }) }
     }, error => {
-      if (error instanceof HttpError && error.status === 502) refused()
+      // Without its settings, the server does not start an attempt.
+      if (error instanceof HttpError && error.status === 502 && code(error) !== 'SHIPMENT_NOT_CONFIGURED') refused()
       if (code(error) === 'STALE_ORDER') return stepError('STALE_ORDER')
       return shipmentError(error) ?? ((branch !== null && code(error)) || i18n.t('Dispatch failed'))
     // The form goes away by itself once the order has a booking. Until then, keep the branch staff chose.

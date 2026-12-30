@@ -32,7 +32,7 @@ export function CartPage() {
   const { shipTo, setCountry } = useShippingCountry()
   const { quote, closed, failed: quoteFailed, retry: retryQuote } = useShippingQuote(shipTo, shippingLines(items))
   const refused = closed || (!!quote && (quote.tooHeavy || quote.blocked.length > 0))
-  const estimate = quote?.estimate ?? destinations?.find(d => d.country === shipTo)?.estimate
+  const estimate = closed ? null : quote?.estimate ?? destinations?.find(d => d.country === shipTo)?.estimate
   const fee = quote?.freeOver != null && total >= quote.freeOver ? 0 : quote?.fee ?? null
   const priced = quote && !refused && fee !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -66,7 +66,7 @@ export function CartPage() {
             const blocked = quote?.blocked.some(line => line.product_id === product.id && line.variant_id === (variant?.id ?? null))
             return <li key={id} className="g1-cart-item">
               <Link to={productUrl(product.slug || String(product.id), variant?.id)} state={{ shopBack: true }}
-                className="g1-cart-product" aria-label={label} aria-describedby={atLimit ? `stock-${id}` : undefined}
+                className="g1-cart-product" aria-label={label} aria-describedby={[atLimit && `stock-${id}`, blocked && `blocked-${id}`].filter(Boolean).join(' ') || undefined}
                 onClick={e => rememberShopLink(e, key, id)} ref={el => {
                   if (el) rows.current.set(id, el); else rows.current.delete(id)
                   restoreShopFocus(el, key, id)
@@ -74,7 +74,7 @@ export function CartPage() {
                 <span className="g1-cart-photo"><ShopPhoto src={shopImages(product.images)[0]} size={200} /></span>
                 <span><strong>{name}</strong>{size && <bdi>{size}</bdi>}
                   {atLimit && <span id={`stock-${id}`} className="order-limit block text-sm text-ink-muted">{i18n.t('Quantity limit reached')}</span>}
-                  {blocked && shipTo && <span className="order-blocked">{i18n.t('We cannot ship this product to {country}.', { country: countryName(shipTo) })}</span>}
+                  {blocked && shipTo && <span id={`blocked-${id}`} className="order-blocked">{i18n.t('We cannot ship this product to {country}.', { country: countryName(shipTo) })}</span>}
                 </span>
               </Link>
               <div className="g1-price">

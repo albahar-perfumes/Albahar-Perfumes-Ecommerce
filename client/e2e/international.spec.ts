@@ -82,7 +82,7 @@ test('a guest abroad sees the price and duties, then pays by card with the full 
 test('the cart names a product that cannot go to the country and lets the shopper choose Kuwait', async ({ page }) => {
   await shop(page, { '/api/shipping/quote': { ...quote, fee: null, blocked: [{ product_id: 1, variant_id: null }] } }, { 'ship-to': 'SA' })
   await page.goto('/cart')
-  await expect(page.getByText('We cannot ship this product to Saudi Arabia.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Musk' })).toHaveAccessibleDescription('We cannot ship this product to Saudi Arabia.')
   await expect(page.getByRole('button', { name: 'Checkout' })).toBeDisabled()
   await page.getByLabel('Deliver to').selectOption('')
   await expect(page.getByRole('link', { name: 'Checkout' })).toBeVisible()
@@ -134,6 +134,41 @@ test('checkout never replaces a closed country with another address', async ({ p
   await expect(page.getByRole('button', { name: /^Pay 12\.000/ })).toBeEnabled()
 })
 
+test('checkout asks for another country when the chosen one closes and has no saved address', async ({ page }) => {
+  await shop(page, { '/api/shipping/destinations': [], '/api/addresses': [kuwait] }, { 'ship-to': 'SA', ...shopper })
+  await page.goto('/checkout')
+  const note = page.getByText('We do not deliver to Saudi Arabia at the moment.')
+  await expect(note).toBeVisible()
+  await expect(page.getByRole('radio', { name: /Home/ })).not.toBeChecked()
+  await expect(page.getByRole('button', { name: /^Pay/ })).toBeDisabled()
+  await page.locator('#add-address').click()
+  await expect(page.getByLabel('Country')).toHaveValue('SA')
+  await page.getByLabel('Country').selectOption('')
+  await expect(note).toHaveCount(0)
+  await page.locator('#add-address').click()
+  await expect(note).toBeVisible()
+  await page.getByRole('radio', { name: /Home/ }).check()
+  await expect(note).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Pay 12\.000/ })).toBeEnabled()
+})
+
+test('a country that closes during payment leaves no old estimate or error', async ({ page }) => {
+  await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', ...shopper })
+  await page.route('**/api/checkout', async route => {
+    await page.route('**/api/shipping/quote', closed)
+    return closed(route)
+  })
+  await page.goto('/checkout')
+  await page.getByRole('button', { name: /^Pay 16\.000/ }).click()
+  await expect(page.getByText('We do not deliver to Saudi Arabia at the moment.')).toBeVisible()
+  await expect(page.getByText(estimate.en)).toHaveCount(0)
+  const refused = page.getByText('We cannot ship this order to the selected address. Review it and try again.')
+  await expect(refused).toBeVisible()
+  await page.getByRole('radio', { name: /Home/ }).check()
+  await expect(refused).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Pay 12\.000/ })).toBeEnabled()
+})
+
 test('checkout starts in Kuwait, like the cart, until the shopper chooses a country', async ({ page }) => {
   await shop(page, { '/api/addresses': [riyadh, kuwait] }, shopper)
   let sent: unknown
@@ -148,15 +183,27 @@ test('checkout starts in Kuwait, like the cart, until the shopper chooses a coun
   expect(sent).toMatchObject({ address_id: 7, expected_total: 12 })
 })
 
-test('checkout keeps the country of the chosen address after a cancelled payment', async ({ page, baseURL }) => {
-  await shop(page, { '/api/addresses': [kuwait, riyadh], '/api/payment/status': { status: 'cancelled' },
+test('checkout keeps the chosen address after a cancelled payment and never replaces it', async ({ page, baseURL }) => {
+  const jeddah = { ...riyadh, id: 9, label: 'Office', recipient: 'Another Person', city: 'Jeddah' }
+  const addresses: object[] = [kuwait, { ...kuwait, id: 10 }, { ...kuwait, id: 11 }, { ...kuwait, id: 12 }, riyadh, jeddah]
+  await shop(page, { '/api/addresses': addresses, '/api/payment/status': { status: 'cancelled' },
     '/api/checkout': { url: `${baseURL}/payment/return?status=cancelled&order_id=32&sig=test`, order_id: 32 } }, shopper)
   await page.goto('/checkout')
-  await page.getByRole('radio', { name: /Riyadh/ }).check()
-  await page.getByRole('button', { name: /^Pay 16\.000/ }).click()
+  const office = page.getByRole('radio', { name: /Office/ }), pay = page.getByRole('button', { name: /^Pay 16\.000/ })
+  await office.check()
+  await pay.click()
   await page.getByRole('link', { name: 'Back to Checkout' }).click()
-  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
-  await expect(page.getByRole('button', { name: /^Pay 16\.000/ })).toBeEnabled()
+  await expect(office).toBeChecked()
+  await expect(pay).toBeEnabled()
+  // The list is longer than its box, so the page scrolls it to the address.
+  await expect.poll(() => office.evaluate(radio => {
+    const row = radio.closest('label')!.getBoundingClientRect(), list = radio.closest('.order-addresses')!.getBoundingClientRect()
+    return row.top >= list.top - 1 && row.bottom <= list.bottom + 1
+  })).toBe(true)
+  addresses.pop()
+  await page.reload()
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeVisible()
+  await expect(page.locator('input[name=address]:checked')).toHaveCount(0)
 })
 
 test('the cart asks for a new price when the shopper returns to a country', async ({ page }) => {
@@ -225,6 +272,20 @@ test('an address cannot change while it is being saved', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled()
   finish()
   await expect(page.getByLabel('Street address')).toHaveCount(0)
+})
+
+test('a failed address save is explained in Arabic and returns to the button', async ({ page }) => {
+  await shop(page, {}, { 'ship-to': 'SA', locale: 'ar', ...shopper })
+  await page.route('**/api/addresses', route => route.request().method() === 'POST'
+    ? route.fulfill({ status: 500, json: { ok: false, error: 'Internal server error' } }) : route.fallback())
+  await page.goto('/checkout')
+  await page.locator('#add-address').click()
+  for (const [id, value] of [['recipient', 'Sara Ali'], ['street', '12 King Fahd Road'], ['city', 'Riyadh'], ['postal_code', '12211']]) await page.locator(`#checkout-${id}`).fill(value)
+  const save = page.getByRole('button', { name: 'حفظ العنوان' })
+  await save.click()
+  await expect(page.locator('#address-error')).toHaveText('فشل الحفظ')
+  await expect(save).toBeFocused()
+  await expect(page.locator('#checkout-recipient')).toHaveValue('Sara Ali')
 })
 
 test('checkout starts with the saved address in the chosen country and prices each address again', async ({ page }) => {
@@ -319,9 +380,15 @@ test.describe('staff', () => {
     })
     await sheet.getByRole('button', { name: /book courier/i }).click()
     await expect(sheet.getByRole('radio')).toHaveCount(0) // Armada's branches do not apply.
+    const tags: (string | undefined)[] = []
+    page.on('request', request => { if (request.url().endsWith('/shipment')) tags.push(request.headers()['if-match']) })
+    await page.route('**/api/admin/orders/21/shipment', route => route.fulfill({ status: 502, json: { ok: false, error: 'SHIPMENT_NOT_CONFIGURED' } }), { times: 1 })
+    await sheet.getByRole('button', { name: /book courier/i }).click()
+    await expect(sheet.getByText('Pack N Move is not set up on the server.')).toBeVisible()
     await sheet.getByRole('button', { name: /book courier/i }).click()
     await expect(sheet.getByRole('link', { name: 'Shipping label' })).toHaveAttribute('href', 'https://pnm.example.test/label')
     await expect(sheet.getByRole('button', { name: 'Commercial invoice' })).toBeVisible()
+    expect(tags).toEqual(['"0-0-0"', '"0-0-0"'])
   })
 
   test('staff see why a parcel has no label and where to print it', async ({ page }) => {
@@ -368,7 +435,9 @@ test.describe('staff', () => {
     await page.route('**/api/admin/destinations/SA', route => refused ? route.fulfill({ status: 422, json: { ok: false, error: 'POLICY_REQUIRED' } })
       : route.fulfill({ json: { ok: true, data: { ...route.request().postDataJSON().destination, country: 'SA', revision: 1 } } }))
     await page.goto('/admin/destinations')
-    await page.getByRole('switch', { name: 'Ship orders to Saudi Arabia' }).check()
+    const toggle = page.getByRole('switch', { name: 'Ship orders to Saudi Arabia' })
+    await toggle.check()
+    expect(await toggle.evaluate(node => node.clientWidth)).toBeGreaterThan(40) // Its thumb moves 20 pixels.
     await page.getByRole('button', { name: 'Add rate' }).click()
     await page.getByLabel('Up to (kg)').fill('0.5')
     await page.getByLabel('Fee (KD)').fill('6')
@@ -421,8 +490,9 @@ test.describe('staff', () => {
       sent = route.request().postDataJSON()
       return route.fulfill({ json: { ok: true, data: { shipping, revision: 1 } } })
     })
-    await page.getByRole('button', { name: 'Save shipping details' }).click()
-    await expect(page.getByText('Saved.')).toBeVisible()
-    expect(sent).toEqual({ revision: 0, shipping })
+    await page.getByRole('button', { name: 'العربية' }).first().click()
+    await expect(page.getByRole('combobox', { name: /^بلد المنشأ/ }).locator('option:checked')).toHaveText('الهند')
+    await page.getByRole('button', { name: 'حفظ بيانات الشحن' }).click()
+    await expect.poll(() => sent).toEqual({ revision: 0, shipping })
   })
 })

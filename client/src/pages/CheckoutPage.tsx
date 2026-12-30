@@ -46,6 +46,8 @@ interface Submission {
   request: ReturnType<typeof initiatePayment>
 }
 const pendingCash = new Map<string, Submission>()
+// The saved address of the last payment in this tab. A shopper who returns from a cancelled payment must not pay for another recipient.
+const paidAddress = 'checkout-address'
 const stockRefusal = /insufficient stock|stock conflict|one of its sizes|does not belong/i
 
 export function CheckoutPage() {
@@ -124,8 +126,14 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid' | 'country'>('')
   const destinations = useDestinations()
   const { shipTo, setCountry } = useShippingCountry()
-  // Until the shopper chooses, use the first address in the country that the cart shows. Never pick another country for them.
-  const suggested = addresses.find(a => countryAbroad(a) === shipTo)
+  const [lastPaid] = useState(() => {
+    try { return sessionStorage.getItem(paidAddress) } catch { return null }
+  })
+  const paidPrefix = `${user?.id}:${shipTo ?? 'KW'}:`
+  // Until the shopper chooses, use the address of their last payment, or the first one in the country that the cart shows.
+  // Never pick another country for them, or another address when the last one is gone.
+  const suggested = lastPaid?.startsWith(paidPrefix) ? addresses.find(a => countryAbroad(a) === shipTo && lastPaid === paidPrefix + a.id)
+    : addresses.find(a => countryAbroad(a) === shipTo)
   const selectedAddress = chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : suggested?.id ?? null
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
   const abroad = countryAbroad(selectedAddress === -1 ? guestAddress : addresses.find(a => a.id === selectedAddress))
@@ -300,7 +308,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
     const product = items.find(item => item.product.id === line.product_id)?.product
     return locale === 'ar' ? product?.name_ar : product?.name_en
   }) ?? []
-  const exportProblem = !abroad || !quote ? ''
+  const missingFor = showAddrForm ? addrForm.country : shipTo
+  const exportProblem = !destination && missingFor && destinations && !destinations.some(d => d.country === missingFor) ? closedNote(missingFor)
+    : !abroad || !quote ? ''
     : quote.closed ? closedNote(abroad)
     : blockedNames.length ? i18n.t('We cannot ship these products to {country}: {products}. Remove them or choose another address.', { country: countryName(abroad), products: [...new Set(blockedNames)].join(locale === 'ar' ? '، ' : ', ') })
     : quote.exported?.tooHeavy ? tooHeavyNote(abroad)
@@ -422,7 +432,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       setAddrForm(emptyAddress)
       setPayError('')
     } catch (e) {
-      setAddrError(e instanceof Error ? e.message : 'FAILED')
+      setAddrError(e instanceof Error && e.message === 'INVALID_ADDRESS' ? e.message : 'FAILED')
     } finally {
       setSavingAddr(false)
     }
@@ -453,6 +463,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
     setPayError('')
     setPhoneError('')
+    try { if (user) sessionStorage.setItem(paidAddress, `${user.id}:${abroad ?? 'KW'}:${selectedAddress}`) } catch { /* The shopper can still pay. */ }
     const send = (cash_attempt?: string) => initiatePayment({
       locale,
       cash_attempt,
@@ -557,7 +568,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
   // An open address form shows the estimate of its own country. Before there is an address, use the country from the cart.
   const estimateFor = showAddrForm ? addrForm.country : destination ? abroad : shipTo
-  const estimate = estimateFor && ((estimateFor === abroad && quote?.exported) || destinations?.find(d => d.country === estimateFor))?.estimate
+  const estimate = estimateFor && !(estimateFor === abroad && quote?.closed)
+    ? ((estimateFor === abroad && quote?.exported) || destinations?.find(d => d.country === estimateFor))?.estimate : null
   const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !exportProblem && !guestEmailError && !phoneError
   return (
     <div ref={checkoutRef} className="g1-shop order-page">
@@ -633,14 +645,13 @@ function Checkout({ selection }: { selection: Selection | null }) {
             loadingAddr={loadingAddr}
             showAddrForm={showAddrForm}
             addrForm={addrForm}
-            addrError={addrError === 'REQUIRED' || addrError === 'INVALID_ADDRESS' ? addrForm.country ? i18n.t('Fill in the required address fields.') : i18n.t('Area, street and block are required') : addrError === 'FAILED' ? i18n.t('Save failed') : addrError}
+            addrError={addrError === 'REQUIRED' || addrError === 'INVALID_ADDRESS' ? addrForm.country ? i18n.t('Fill in the required address fields.') : i18n.t('Area, street and block are required') : addrError && i18n.t('Save failed')}
             savingAddr={savingAddr}
             selectedAddress={selectedAddress}
             guestAddress={guestAddress}
             onToggleForm={() => {
               setShowAddrForm(!showAddrForm); setAddrError('')
-              const open = !destinations || destinations.some(d => d.country === shipTo)
-              if (addrForm === emptyAddress && shipTo && open) setAddrForm({ ...emptyAddress, country: shipTo, city: '' })
+              if (addrForm === emptyAddress && shipTo) setAddrForm({ ...emptyAddress, country: shipTo, city: '' })
             }}
             onAddrFormChange={form => {
               setAddrForm(form)
@@ -649,7 +660,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
             onSaveAddress={saveAddress}
             onSelectAddress={id => {
               if (id !== selectedAddress) {
-                setQuote(null); setQuoteError(null); setSelectedAddress(id)
+                setQuote(null); setQuoteError(null); setPayError(''); setSelectedAddress(id)
                 setCountry(countryAbroad(id === -1 ? guestAddress : addresses.find(a => a.id === id)))
               }
             }}

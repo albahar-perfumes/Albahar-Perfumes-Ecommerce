@@ -42,11 +42,24 @@ export function AddressSelector({
   const missing = (value: string) => !!addrError && !value.trim()
   const saved = useRef<HTMLInputElement>(null)
   const wasEditing = useRef(false)
+  const save = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // The form is disabled during a save, which drops the focus. Return it after a failure.
+    if (!savingAddr && addrError && document.activeElement === document.body) save.current?.focus()
+  }, [savingAddr, addrError])
   useEffect(() => {
     // Saving removes the focused button. Keep the selected radio visible even in a long list.
     if (wasEditing.current && !showAddrForm && document.activeElement === document.body) saved.current?.focus()
     wasEditing.current = showAddrForm
   }, [showAddrForm])
+  useEffect(() => {
+    // The page can choose an address below the visible part of a long list. Scroll only the list.
+    const row = saved.current?.closest('label'), list = row?.parentElement
+    if (!row || !list) return
+    const { top, bottom } = row.getBoundingClientRect(), box = list.getBoundingClientRect()
+    if (top < box.top) list.scrollTop -= box.top - top
+    else if (bottom > box.bottom) list.scrollTop += bottom - box.bottom
+  }, [selectedAddress, loadingAddr])
 
   return (
     <section className="order-address" aria-busy={loadingAddr || savingAddr}>
@@ -117,7 +130,7 @@ export function AddressSelector({
           <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} /></>}
 
           {addrError && <p id="address-error" role="alert" className="text-sm">{addrError}</p>}
-          <Button type="button" onClick={onSaveAddress}>{i18n.t('Save Address')}</Button>
+          <Button ref={save} type="button" onClick={onSaveAddress}>{i18n.t('Save Address')}</Button>
         </fieldset>
       )}
 

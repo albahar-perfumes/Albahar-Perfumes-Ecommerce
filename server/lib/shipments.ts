@@ -5,7 +5,7 @@ import { cancelRequested, cancelSending, cancelUnknown, isCancelling, type Expor
 import { sendShipmentEmail } from './email.js'
 import type { ForeignAddress } from './international.js'
 import { changeOrder, releaseBooking } from './orderState.js'
-import { cancelShipment, createContact, createShipment, packNMoveReady, trackShipment, type Refusal, type Shipment, type TrackingEvent } from './packNMove.js'
+import { cancelShipment, compareTimes, createContact, createShipment, packNMoveReady, trackShipment, type Refusal, type Shipment, type TrackingEvent } from './packNMove.js'
 
 type Order = Record<string, unknown> & { id: number }
 const readOrder = (id: number) => getDb().prepare("SELECT * FROM orders WHERE id=? AND country<>'KW'").get(id) as Order | undefined
@@ -111,13 +111,19 @@ function applyEvent(order: Order, event: TrackingEvent) {
   const db = getDb()
   const title = event.title.trim().toLowerCase().replace(/[\s-]+/g, '_').replace('cancelled', 'canceled')
   const step = steps.indexOf(title)
-  // During a cancellation, staff record the carrier's decision before anything changes. A late event never takes a parcel back a step.
-  const shownOnly = isCancelling(order.delivery_status) || (title !== 'canceled' && (step < 0 || step < steps.indexOf(String(order.delivery_status))))
+  const latest = order.delivery_event ? JSON.parse(String(order.delivery_event)) as TrackingEvent : null
+  const age = compareTimes(event.at, latest?.at ?? '')
+  // Tracking frees a parcel for a new booking only while it is in the store and nothing newer is known. After that, staff record the failure.
+  const applies = title === 'canceled' ? order.status === 'packed' && age > 0
+    // A late event never takes a parcel back a step.
+    : step >= 0 && step >= steps.indexOf(String(order.delivery_status))
+  // During a cancellation, staff record the carrier's decision before anything changes.
+  const shownOnly = isCancelling(order.delivery_status) || !applies
   const status = shownOnly ? order.delivery_status : title
   return db.transaction(() => {
     const updated = db.prepare(`UPDATE orders SET delivery_event=?, delivery_status=?, delivery_checked_at=datetime('now')
       WHERE id=? AND delivery_id=? AND delivery_retry_attempt=? AND cancel_request=? AND delivery_status IS ? AND status=?`)
-      .run(JSON.stringify(event), status, order.id, order.delivery_id, order.delivery_retry_attempt, order.cancel_request, order.delivery_status, order.status)
+      .run(JSON.stringify(latest && age < 0 ? latest : event), status, order.id, order.delivery_id, order.delivery_retry_attempt, order.cancel_request, order.delivery_status, order.status)
     if (!updated.changes) return false
     if (shownOnly) return true
     if (title === 'canceled') releaseBooking(order.id, 'pack_n_move')

@@ -45,6 +45,9 @@ export async function createContact(receiver: Receiver): Promise<number | Refusa
   return accepted(answer) && typeof id === 'number' ? id : refusal(answer)
 }
 
+// The other documented status is "canceled". Orders also keep states of the shop itself in this field, so nothing else may enter it.
+const bookedStatuses = ['waiting_validation', 'waiting_pickup', 'picked_up', 'delivered_to_warehouse', 'processing']
+
 export type ShipmentRequest = {
   reference_1: string; shipping_pnm_date: string; items_type: 'parcel'; currency_code: 'KWD'
   customs_value_amount: number; description_of_goods: string; goods_origin_country_code: string
@@ -64,12 +67,15 @@ export async function createShipment(request: ShipmentRequest): Promise<Shipment
   // Staff must check a parcel that is cancelled from the start before they send it or book again.
   if (/^cancell?ed$/i.test(String(data.status))) return 'unknown'
   return {
-    number, status: typeof data.status === 'string' ? data.status : 'waiting_pickup',
+    number, status: bookedStatuses.find(status => status === data.status) ?? 'waiting_pickup',
     trackingUrl: https(data.tracking_url), providerError: words(data.provider_error),
     // Which of these the account receives depends on its settings.
     labelUrl: https(data.label_url) ?? https(data.provider_label_url) ?? https(data.vendor_label_url) ?? https(data.label_url_4x6),
   }
 }
+
+/** Orders two times from the carrier. It sends microseconds, which Date drops, so the text decides within one millisecond. */
+export const compareTimes = (a: string, b: string) => (Date.parse(a) || 0) - (Date.parse(b) || 0) || (a < b ? -1 : a > b ? 1 : 0)
 
 export type TrackingEvent = { title: string; notes: string; location: string; at: string }
 /** The latest event. Null when the carrier did not answer or does not know the number. */
@@ -78,8 +84,10 @@ export async function trackShipment(number: string): Promise<TrackingEvent | nul
   if (!answer || !accepted(answer) || !Array.isArray(answer.body.trackingResult)) return null
   const events = answer.body.trackingResult.map(object)
   // The carrier marks the current event but does not document the mark or the order of the list.
-  const time = (event: Record<string, unknown>) => Date.parse(String(event.updated_at)) || 0
-  const event = events.find(event => event.is_current === true) ?? events.sort((a, b) => time(a) - time(b)).at(-1)
+  // A cancellation frees the parcel for another booking, so it never wins a tie.
+  const cancels = (event: Record<string, unknown>) => Number(/^cancell?ed$/i.test(String(event.title).trim()))
+  const event = events.find(event => event.is_current === true)
+    ?? events.sort((a, b) => compareTimes(String(a.updated_at), String(b.updated_at)) || cancels(b) - cancels(a)).at(-1)
   if (typeof event?.title !== 'string' || !event.title) return null
   const text = (value: unknown) => typeof value === 'string' ? value.slice(0, 300) : ''
   return { title: text(event.title), notes: text(event.notes), location: text(event.location), at: text(event.updated_at) }

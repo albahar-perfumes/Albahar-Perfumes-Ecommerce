@@ -1,4 +1,5 @@
 import { getDb } from '../db/index.js'
+import { courierTag } from './destinations.js'
 
 const moves = {
   placed: ['confirmed', 'cancelled'],
@@ -104,11 +105,10 @@ export function matchesRevision(id: number, tag: string | undefined) {
   return tag === `"${revision}"`
 }
 
-// Identifies the courier attempt staff saw. A refused or released booking adds no event, so the attempt number
-// counts too. Invoices and settlements do not concern the courier.
+// Invoices and settlements do not concern the courier.
 export function matchesCourierRevision(order: Record<string, unknown>, tag: string | undefined) {
-  const event = getDb().prepare("SELECT coalesce(max(id),0) FROM order_history WHERE order_id=? AND field NOT IN ('invoice','settlement')").pluck().get(order.id)
-  return tag === `"${order.delivery_retry_attempt}-${event}"`
+  const event = getDb().prepare("SELECT coalesce(max(id),0) FROM order_history WHERE order_id=? AND field NOT IN ('invoice','settlement')").pluck().get(order.id) as number
+  return tag === courierTag(order, event)
 }
 
 export function historyFor(ids: number[]) {

@@ -180,7 +180,7 @@
 .admin-step :focus-visible { outline-offset: -3px; }
 
 .admin-app .admin-fields label.admin-check { display: flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; font-size: 1rem; }
-.admin-fields [type='checkbox'] { flex: none; width: 20px; height: 20px; accent-color: var(--color-primary-button); }
+.admin-fields [type='checkbox']:not(.admin-switch) { flex: none; width: 20px; height: 20px; accent-color: var(--color-primary-button); }
 .admin-section { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--color-border); }
 .admin-section > h2 { margin-bottom: 8px; font-size: 1.125rem; font-weight: 680; }
 .admin-fields details, details.admin-fields { border-top: 1px solid var(--color-border); }

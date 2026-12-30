@@ -1,4 +1,5 @@
 import { fetchApi, fetchPage, request } from './core'
+import { courierTag } from '../../../../server/lib/destinations'
 import type { OrderStatus } from '../config'
 import type { ApiResponse, OrderQueue, RefundMethod, ReturnedItem } from '../types'
 import type { Address, Product, AdminOrder, Order, Coupon, AdminCustomer, CustomerOrder, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
@@ -100,8 +101,7 @@ const seen = ({ history }: AdminOrder) => ({ 'If-Match': `"${history?.[0]?.id ??
 /** The newest event that concerns the courier. */
 export const courierEvent = ({ history }: AdminOrder) => history?.find(h => h.field !== 'invoice' && h.field !== 'settlement')?.id ?? 0
 
-/** Identifies the courier attempt staff saw. A refused booking adds no event, so the attempt number counts too. */
-export const seenCourier = (order: AdminOrder) => ({ 'If-Match': `"${order.delivery_retry_attempt ?? 0}-${courierEvent(order)}"` })
+export const seenCourier = (order: AdminOrder) => ({ 'If-Match': courierTag(order, courierEvent(order)) })
 
 export function updateOrderStatus(order: AdminOrder, status: string, signal?: AbortSignal) {
   return fetchApi<Order>(`/admin/orders/${order.id}/status`, { method: 'PATCH', headers: seenCourier(order), body: JSON.stringify({ status }) }, signal)
