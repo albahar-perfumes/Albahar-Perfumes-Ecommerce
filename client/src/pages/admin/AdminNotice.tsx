@@ -44,20 +44,25 @@ export function AdminNotice() {
       : offlineOn === screen && user ? i18n.t('Back online.') : ''
 
   const bar = useRef<HTMLDivElement>(null)
-  const shown = !!message
+  const lastHeight = useRef(0)
   useLayoutEffect(() => {
     const element = bar.current
-    if (!shown || !element) return
+    if (!message || !element) {
+      lastHeight.current = 0
+      return
+    }
     // Text size and language change the height. The stylesheet uses it to scroll focused fields clear of the notice.
     const style = document.documentElement.style
     style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
     const observer = new ResizeObserver(() => {
+      const grown = element.offsetHeight - lastHeight.current
+      lastHeight.current = element.offsetHeight
       style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
       // The browser scrolls only when focus moves, so also clear the field already in use.
       const field = document.activeElement
       if (!field?.matches(':focus-visible') || field.contains(element) || element.contains(field) || field.closest('dialog, [role=dialog]')) return
       if (field instanceof HTMLElement && field.isContentEditable) {
-        // In a long text, only the line with the cursor matters. The editor's toolbar covers more than the notice.
+        // In a long text, only the line with the cursor matters. The editor's toolbar and buttons cover more than the notice.
         const { focusNode, focusOffset } = getSelection()!
         if (!focusNode || !field.contains(focusNode)) return
         const range = document.createRange()
@@ -65,8 +70,11 @@ export function AdminNotice() {
         // A cursor in an empty line has no size.
         const node = focusNode.childNodes[focusOffset] ?? focusNode.lastChild ?? focusNode
         const line = range.getBoundingClientRect().height ? range : node instanceof Element ? node : node.parentElement!
-        const covered = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), { top, bottom } = line.getBoundingClientRect()
+        const padding = getComputedStyle(document.documentElement), { top, bottom } = line.getBoundingClientRect()
+        const covered = parseFloat(padding.scrollPaddingTop), end = innerHeight - parseFloat(padding.scrollPaddingBottom)
         if (top < covered && bottom > 0) window.scrollBy({ top: top - covered, behavior: 'instant' })
+        // The editor holds the text still, except at the top of the page. A line that was already out of view stays there.
+        else if (window.scrollY <= 0 && top - grown < end) window.scrollBy({ top: Math.max(0, Math.min(grown, bottom - end, top - covered)), behavior: 'instant' })
         return
       }
       const notice = element.getBoundingClientRect(), { top, bottom } = field.getBoundingClientRect()
@@ -77,7 +85,8 @@ export function AdminNotice() {
       observer.disconnect()
       style.removeProperty('--admin-notice-height')
     }
-  }, [shown])
+    // A new observer for each message runs after the editor's own, so the two never scroll for the same change.
+  }, [message])
 
   return (
     <div ref={bar} className={message ? 'sticky top-0 z-30 flex flex-wrap items-center gap-x-4 px-4 py-1 border-b border-border bg-surface-raised text-ink text-sm' : undefined}>
