@@ -23,6 +23,7 @@ const row = (page: Page, name: string) => panel(page).getByRole('group', { name,
 const total = (page: Page) => panel(page).locator('.calc-sum .calc-out')
 
 test('a maker edits the example and finds it again after a reload', async ({ page, baseURL }) => {
+  test.slow() // The reload fetches the unbundled client again.
   await open(page, baseURL)
   await expect(row(page, 'Patchouli oil').locator('.calc-weight')).toHaveText('4.38 g')
   await expect(row(page, 'Solvent').locator('.calc-weight')).toContainText('27.02 g')
@@ -50,6 +51,7 @@ test('a maker edits the example and finds it again after a reload', async ({ pag
 })
 
 test('a poured mark belongs to one material, and Back closes the weighing screen', async ({ page, baseURL }) => {
+  test.slow() // Firefox can take long to load the unbundled client.
   await open(page, baseURL)
   await page.getByRole('button', { name: 'Start weighing' }).click()
   const screen = page.getByRole('dialog', { name: 'Weighing' })

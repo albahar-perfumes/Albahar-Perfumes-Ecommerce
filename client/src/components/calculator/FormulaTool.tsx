@@ -1,24 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { flushSync } from 'react-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { formatWeight, highestAmount, parseNumber, parseSum, roundDown } from '../../lib/calculator'
 import { Button } from '../Button'
 import { ShopIcon } from '../shop/ShopIcon'
-import { aboutVolume, Both, Box, ColumnWeight, exactPercent, highestText, ltr, Money, NameBox, named, overText, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
+import { aboutVolume, Both, Box, changeThenFocus, ColumnWeight, exactPercent, highestText, ltr, Money, NameBox, named, overText, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
 import { blankRow, exampleDraft, isBlank, limits, pinPack, pinPacks, readDraft, settlePack, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from './formulaDraft'
 import { PrintSheet, WeighingScreen, type Pour } from './Weighing'
 
 type Column = 'name' | 'amount' | 'strength' | 'batchStrength' | 'pack' | 'price'
 const cellId = (row: number, column: Column) => `calc-row-${row}-${column}`
-
-/** WebKit does not always scroll to a box that takes the focus while the page changes height. */
-function focusOn(id: string, block: ScrollLogicalPosition = 'nearest') {
-  const target = document.getElementById(id)
-  target?.focus()
-  target?.scrollIntoView({ block })
-}
 
 export function FormulaTool({ active }: { active: boolean }) {
   const { i18n } = useLingui()
@@ -38,12 +30,6 @@ export function FormulaTool({ active }: { active: boolean }) {
   const [poured, setPoured] = useState<{ formula: string; ids: string[] }>({ formula: '', ids: [] })
   const [moreOpen, setMoreOpen] = useState(draft.twoStrengths || draft.oilDensity !== exampleDraft.oilDensity)
   const [undo, setUndo] = useState<{ text: string; restore: (draft: Draft) => Draft; /** It replaces the whole formula, so it can be undone too. */ swaps?: true }>()
-  const focusNext = useRef<string>(undefined)
-  useEffect(() => {
-    if (!focusNext.current) return
-    focusOn(focusNext.current)
-    focusNext.current = undefined
-  })
 
   const change = (part: Partial<Draft>) => setSaved({ ...draft, ...part })
   const changeRow = (id: number, part: Partial<DraftRow>) => change({ rows: draft.rows.map(row => row.id === id ? { ...row, ...part } : row) })
@@ -61,39 +47,43 @@ export function FormulaTool({ active }: { active: boolean }) {
   const forBottles = i18n.t('{count, plural, one {for one bottle} other {for {number} bottles}}', { count: bottles, number: ltr(bottles) })
 
   function addRow() {
-    change({ rows: [...draft.rows, blankRow(draft.rows)] })
-    setView('amounts')
-    focusNext.current = cellId(draft.rows.length, 'name')
+    changeThenFocus(() => {
+      change({ rows: [...draft.rows, blankRow(draft.rows)] })
+      setView('amounts')
+    }, cellId(draft.rows.length, 'name'))
   }
   function removeRow(i: number) {
     const row = draft.rows[i], removed = pinPack(draft, row)
     const rows = draft.rows.filter(other => other !== row)
-    change({ rows: rows.length ? rows : [blankRow(draft.rows)] })
-    setUndo({
-      text: i18n.t('Removed {name}.', { name: named(nameOf(row, i)) }),
-      restore: now => ({ ...now, rows: now.rows.every(isBlank) ? [removed] : now.rows.toSpliced(i, 0, { ...removed, id: blankRow(now.rows).id }) }),
-    })
-    focusNext.current = 'calc-add'
+    changeThenFocus(() => {
+      change({ rows: rows.length ? rows : [blankRow(draft.rows)] })
+      setUndo({
+        text: i18n.t('Removed {name}.', { name: named(nameOf(row, i)) }),
+        restore: now => ({ ...now, rows: now.rows.every(isBlank) ? [removed] : now.rows.toSpliced(i, 0, { ...removed, id: blankRow(now.rows).id }) }),
+      })
+    }, 'calc-add')
   }
   /** Keeps the bottle and the settings. The prices of the last formula go. */
   function startAgain() {
-    change({ solventPrice: '', rows: [blankRow()] })
-    setView('amounts')
-    setPoured({ formula: '', ids: [] })
-    setUndo({ text: i18n.t('Started a new formula.'), restore: () => draft, swaps: true })
-    focusNext.current = cellId(0, 'name')
+    changeThenFocus(() => {
+      change({ solventPrice: '', rows: [blankRow()] })
+      setView('amounts')
+      setPoured({ formula: '', ids: [] })
+      setUndo({ text: i18n.t('Started a new formula.'), restore: () => draft, swaps: true })
+    }, cellId(0, 'name'))
   }
   function diluteRow(i: number, { strength, change: diluted }: NonNullable<ReturnType<typeof suggestDilution>>) {
     const row = draft.rows[i], { id } = row
     // With two strengths, the amount and strength of the trial are not part of the swap.
     const before = twoStrengths ? { batchStrength: row.batchStrength } : { amount: row.amount, strength: row.strength }
-    changeRow(id, diluted)
-    setView('amounts')
-    setUndo({
-      text: i18n.t('{name} is now a {strength} dilution.', { name: named(nameOf(row, i)), strength: percentText(strength) }),
-      restore: now => ({ ...now, rows: pinPacks(now).rows.map(other => other.id === id ? { ...other, ...before } : other) }),
-    })
-    focusNext.current = cellId(i, twoStrengths ? 'batchStrength' : 'strength')
+    changeThenFocus(() => {
+      changeRow(id, diluted)
+      setView('amounts')
+      setUndo({
+        text: i18n.t('{name} is now a {strength} dilution.', { name: named(nameOf(row, i)), strength: percentText(strength) }),
+        restore: now => ({ ...now, rows: pinPacks(now).rows.map(other => other.id === id ? { ...other, ...before } : other) }),
+      })
+    }, cellId(i, twoStrengths ? 'batchStrength' : 'strength'))
   }
   /** Enter goes from a name to its amount, then down the column, and adds a row after the last full one. */
   function onKeyDown(event: KeyboardEvent) {
@@ -126,10 +116,8 @@ export function FormulaTool({ active }: { active: boolean }) {
   const packNames = needPrice.filter(({ i }) => packUnclear(i)).length
   const noAmount = draft.rows.flatMap((row, i) => solved.rows[i].problem === 'missing' ? [{ row, i }] : [])
 
-  /** Opens the view first, because a hidden box cannot take the focus. */
   function goTo(next: typeof view, id: string) {
-    flushSync(() => setView(next))
-    focusOn(id, 'center')
+    changeThenFocus(() => setView(next), id, 'center')
   }
   function fixPrice() {
     const first = needPrice[0]
@@ -199,16 +187,10 @@ export function FormulaTool({ active }: { active: boolean }) {
     <div className="calc-alert" role="alert">
       {wrongBox ? <><p>{wrongBox[0] === 'bottles' ? i18n.t('Bottles must be a whole number from {low} to {high}.', { low: ltr(1), high: ltr(limits.bottles) }) : rangeText(wrongBox[1], draft[wrongBox[0]])}</p>
         {/* This box can be far below, in settings that are closed. */}
-        {wrongBox[0] === 'oilDensity' && <button type="button" onClick={() => {
-          flushSync(() => setMoreOpen(true))
-          focusOn('calc-oil-density', 'center')
-        }}>{i18n.t('Go to the oil density')}</button>}</>
+        {wrongBox[0] === 'oilDensity' && <button type="button" onClick={() => changeThenFocus(() => setMoreOpen(true), 'calc-oil-density', 'center')}>{i18n.t('Go to the oil density')}</button>}</>
         : problem?.problem === 'weak' ? <>
           <p>{i18n.t('These materials cannot reach {wanted}. The highest strength for this formula is {highest}.', { wanted: exactPercent(parseNumber(draft.concentration) ?? 0), highest: highestText(problem.highest) })}</p>
-          {roundDown(problem.highest) > 0 && <button type="button" onClick={() => {
-            change({ concentration: String(roundDown(problem.highest)) })
-            focusNext.current = 'calc-concentration'
-          }}>{i18n.t('Use {strength}', { strength: highestText(problem.highest) })}</button>}
+          {roundDown(problem.highest) > 0 && <button type="button" onClick={() => changeThenFocus(() => change({ concentration: String(roundDown(problem.highest)) }), 'calc-concentration')}>{i18n.t('Use {strength}', { strength: highestText(problem.highest) })}</button>}
         </>
           : problem?.problem === 'over' ? <p>{i18n.t('The percentages add up to {total}. Bring them to {limit} or less.', { total: overText(problem.percentages), limit: ltr('100%') })}</p>
             : null}
@@ -271,10 +253,7 @@ export function FormulaTool({ active }: { active: boolean }) {
             {showPack && <div className="calc-note" role="group" aria-label={i18n.t('Pack strength')}>
               <p>{asksPack ? i18n.t('Which strength is the pack you priced?') : packs[0] > batchStrength ? i18n.t('The price is for your {strength} pack. The solvent row counts what dilutes it.', { strength: exactPercent(packs[0]) })
                 : i18n.t('The price is for a {strength} pack, which is weaker than this material.', { strength: exactPercent(packs[0]) })}</p>
-              {(asksPack ? packs : [batchStrength]).map((strength, at) => <button key={strength} type="button" id={at ? undefined : `calc-pack-strength-${i}`} onClick={() => {
-                changeRow(row.id, settlePack(strength))
-                focusNext.current = cellId(i, view === 'prices' ? 'price' : 'strength')
-              }}>{i18n.t('My pack is {strength}', { strength: exactPercent(strength) })}</button>)}
+              {(asksPack ? packs : [batchStrength]).map((strength, at) => <button key={strength} type="button" id={at ? undefined : `calc-pack-strength-${i}`} onClick={() => changeThenFocus(() => changeRow(row.id, settlePack(strength)), cellId(i, view === 'prices' ? 'price' : 'strength'))}>{i18n.t('My pack is {strength}', { strength: exactPercent(strength) })}</button>)}
             </div>}
           </div>
           <div className="calc-out">
@@ -287,11 +266,10 @@ export function FormulaTool({ active }: { active: boolean }) {
       <div className="calc-line calc-add">
         <div className="calc-cells">
           <button id="calc-add" type="button" onClick={addRow}><ShopIcon name="plus" />{i18n.t('Add a material')}</button>
-          <p className="calc-undo" role="status">{undo && <>{undo.text} <button type="button" onClick={() => {
+          <p className="calc-undo" role="status">{undo && <>{undo.text} <button type="button" onClick={() => changeThenFocus(() => {
             setSaved(undo.restore(draft))
             setUndo(undo.swaps && { text: i18n.t('Your earlier formula is back.'), restore: () => draft, swaps: true })
-            focusNext.current = 'calc-add'
-          }}>{i18n.t('Undo')}</button></>}</p>
+          }, 'calc-add')}>{i18n.t('Undo')}</button></>}</p>
         </div>
         <div className="calc-out" />
       </div>

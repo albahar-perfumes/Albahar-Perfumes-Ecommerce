@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { CSSProperties, ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { formatPercent, formatSmall, formatVolume, formatWeight, lowestAmount, parseNumber, roundDown, weightDigits } from '../../lib/calculator'
@@ -28,6 +29,17 @@ export const Weight = ({ grams }: { grams: number }) => <Amount unit={i18n.t('g'
 export const Volume = ({ ml }: { ml: number }) => <Amount unit={i18n.t('ml')}>{formatVolume(ml)}</Amount>
 export const aboutVolume = (ml: number) => ml > 0 && ml < 0.05 ? i18n.t('less than {volume} ml', { volume: ltr(0.1) }) : i18n.t('about {volume} ml', { volume: ltr(formatVolume(ml)) })
 export const Money = ({ value }: { value: number }) => <Amount unit={i18n.t('KWD')}>{value.toFixed(3)}</Amount>
+
+/**
+ * Makes a change, then moves the focus to a box that is new or was hidden before it.
+ * WebKit does not always scroll to a box that takes the focus while the page changes height.
+ */
+export function changeThenFocus(change: () => void, id: string, block: ScrollLogicalPosition = 'nearest') {
+  flushSync(change)
+  const target = document.getElementById(id)
+  target?.focus()
+  target?.scrollIntoView({ block })
+}
 
 /** What a column of weights needs to line up: whether any has three decimals, and the longest one for the type size. */
 export function weightColumn(weights: number[]) {

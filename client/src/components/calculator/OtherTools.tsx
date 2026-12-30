@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
 import {
   above, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
-import { Amount, Box, ColumnWeight, exactPercent, highestText, ltr, NameBox, named, overText, smallText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
+import { Amount, Box, changeThenFocus, ColumnWeight, exactPercent, highestText, ltr, NameBox, named, overText, smallText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
 
 /** The typed text of a tool's boxes, and a shorthand that connects one box to it. */
 function useBoxes<T extends Record<string, string>>(prefix: string, initial: T) {
@@ -80,12 +80,6 @@ function RowList({ list, prefix, placeholder, cells, weights }: {
   weights?: { rows: number[] | undefined; total: number | undefined }
 }) {
   const { i18n } = useLingui()
-  const focusNext = useRef<string>(undefined)
-  useEffect(() => {
-    if (!focusNext.current) return
-    document.getElementById(focusNext.current)?.focus()
-    focusNext.current = undefined
-  })
   const { long, style } = weightColumn(weights?.rows ? [...weights.rows, weights.total ?? 0] : [])
   return <div className={`calc-sheet calc-side-sheet${weights ? '' : ' calc-no-out'}`} style={style}>
     {list.rows.map((row, i) => <div key={row.id} className="calc-line" role="group" aria-label={row.name || placeholder(i)}>
@@ -93,15 +87,12 @@ function RowList({ list, prefix, placeholder, cells, weights }: {
         <NameBox id={`${prefix}-${row.id}-name`} label={i18n.t('Material name')} value={row.name} placeholder={placeholder(i)} onValue={name => list.change(row.id, { name })} />
         {cells(row, i)}
         <button type="button" className="calc-drop" disabled={list.rows.length < 2} aria-label={i18n.t('Remove {name}', { name: named(row.name || placeholder(i)) })}
-          onClick={() => { list.remove(row.id); focusNext.current = `${prefix}-add` }}><ShopIcon name="close" /></button>
+          onClick={() => changeThenFocus(() => list.remove(row.id), `${prefix}-add`)}><ShopIcon name="close" /></button>
       </div>
       {weights && <div className="calc-out"><span className="calc-weight">{weights.rows && <ColumnWeight grams={weights.rows[i]} long={long} />}</span></div>}
     </div>)}
     <div className="calc-line calc-add">
-      <div className="calc-cells"><button id={`${prefix}-add`} type="button" onClick={() => {
-        list.add()
-        focusNext.current = `${prefix}-${Math.max(...list.rows.map(row => row.id)) + 1}-name`
-      }}><ShopIcon name="plus" />{i18n.t('Add a material')}</button></div>
+      <div className="calc-cells"><button id={`${prefix}-add`} type="button" onClick={() => changeThenFocus(list.add, `${prefix}-${Math.max(...list.rows.map(row => row.id)) + 1}-name`)}><ShopIcon name="plus" />{i18n.t('Add a material')}</button></div>
       {weights && <div className="calc-out" />}
     </div>
     {weights && <div className="calc-line calc-sum">
