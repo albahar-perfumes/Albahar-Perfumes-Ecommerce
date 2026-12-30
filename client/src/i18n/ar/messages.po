@@ -9004,3 +9004,13 @@ msgstr "لم ترد Pack N Move على طلب الإلغاء. يبقى الطل�
 #: src/lib/orderLabels.ts
 msgid "Cancellation not confirmed"
 msgstr "لم يتأكد الإلغاء"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Tracking shows that this shipment is cancelled. Check it in the Pack N Move portal and record what you see before you book again."
+msgstr "يظهر في التتبع أن هذه الشحنة ملغاة. تحقق منها في بوابة Pack N Move وسجّل ما تراه قبل الحجز مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "This address has changed. Check it before you pay."
+msgstr "تغيّر هذا العنوان. راجعه قبل الدفع."

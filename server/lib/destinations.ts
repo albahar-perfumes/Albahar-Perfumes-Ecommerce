@@ -85,8 +85,10 @@ export const cancelSending = 'cancel_sending'
 export const cancelRequested = 'cancel_requested'
 /** The answer to a cancellation request was lost, so the carrier may be reviewing it. Staff record its decision or ask again. */
 export const cancelUnknown = 'cancel_unknown'
+/** Tracking says that the parcel is cancelled. Staff check the portal, because freeing a parcel that still moves would book a second one. */
+export const cancelReported = 'cancel_reported'
 /** The parcel must not leave the store or change with tracking until the cancellation is decided. */
-export const isCancelling = (status: unknown) => status === cancelSending || status === cancelRequested || status === cancelUnknown
+export const isCancelling = (status: unknown) => status === cancelSending || status === cancelRequested || status === cancelUnknown || status === cancelReported
 
 /**
  * Identifies the courier attempt staff saw, for If-Match. The event is the newest one that concerns the courier.

@@ -163,7 +163,7 @@ describe('payment', () => {
     await app.fetch(`/api/payment/cancel?order_id=${id}&sig=${signOrderId(id)}`, { redirect: 'manual' })
     assert.strictEqual(variantStock(), before)
     const status = await app.fetch(`/api/payment/status?order_id=${id}&sig=${signOrderId(id)}`)
-    assert.deepStrictEqual(await status.json(), { ok: true, data: { status: 'cancelled' } })
+    assert.deepStrictEqual(await status.json(), { ok: true, data: { status: 'cancelled', address_id: 1 } })
     for (let i = 0; i < 2; i++) {
       const late = await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=late`)
       assert.match(late.headers.get('location') ?? '', /status=review/)

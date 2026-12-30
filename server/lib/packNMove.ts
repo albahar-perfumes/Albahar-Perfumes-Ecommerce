@@ -78,19 +78,18 @@ export async function createShipment(request: ShipmentRequest): Promise<Shipment
 export const compareTimes = (a: string, b: string) => (Date.parse(a) || 0) - (Date.parse(b) || 0) || (a < b ? -1 : a > b ? 1 : 0)
 
 export type TrackingEvent = { title: string; notes: string; location: string; at: string }
-/** The latest event. Null when the carrier did not answer or does not know the number. */
-export async function trackShipment(number: string): Promise<TrackingEvent | null> {
+/** The latest event and the titles of all events. Null when the carrier did not answer or does not know the number. */
+export async function trackShipment(number: string): Promise<{ event: TrackingEvent; titles: string[] } | null> {
   const answer = await call('GET', `/shipments/track?pnm_number=${encodeURIComponent(number)}`)
   if (!answer || !accepted(answer) || !Array.isArray(answer.body.trackingResult)) return null
   const events = answer.body.trackingResult.map(object)
   // The carrier marks the current event but does not document the mark or the order of the list.
-  // A cancellation frees the parcel for another booking, so it never wins a tie.
-  const cancels = (event: Record<string, unknown>) => Number(/^cancell?ed$/i.test(String(event.title).trim()))
   const event = events.find(event => event.is_current === true)
-    ?? events.sort((a, b) => compareTimes(String(a.updated_at), String(b.updated_at)) || cancels(b) - cancels(a)).at(-1)
+    ?? events.sort((a, b) => compareTimes(String(a.updated_at), String(b.updated_at))).at(-1)
   if (typeof event?.title !== 'string' || !event.title) return null
   const text = (value: unknown) => typeof value === 'string' ? value.slice(0, 300) : ''
-  return { title: text(event.title), notes: text(event.notes), location: text(event.location), at: text(event.updated_at) }
+  return { event: { title: text(event.title), notes: text(event.notes), location: text(event.location), at: text(event.updated_at) },
+    titles: events.map(event => text(event.title)) }
 }
 
 /** The carrier reviews each cancellation, so "pending" does not free the parcel or its stock. */

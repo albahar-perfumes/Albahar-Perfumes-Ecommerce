@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLingui } from '@lingui/react'
-import { cancelRequested, cancelUnknown } from '../../../../server/lib/destinations'
+import { cancelReported, cancelRequested, cancelUnknown } from '../../../../server/lib/destinations'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
@@ -22,7 +22,7 @@ export function Shipment({ order, changes, busy, allowed }: Props) {
   const { id, delivery_id: number, delivery_event: event } = order
   const country = countryAbroad(order)
   const moving = ['packed', 'dispatched'].includes(order.status)
-  const deciding = order.delivery_status === cancelRequested || order.delivery_status === cancelUnknown
+  const deciding = [cancelRequested, cancelUnknown, cancelReported].some(status => status === order.delivery_status)
   async function invoice() {
     setFailed(false)
     try { saveFile(await fetchPdf(`/admin/orders/${id}/commercial-invoice`), `ALB-${id}-commercial-invoice.pdf`) } catch { setFailed(true) }
@@ -87,6 +87,7 @@ function Cancellation({ order, changes, busy, allowed }: Props) {
   const settle = (approved: boolean) => { if (!busy && note.trim()) void changes.settleCancellation(order, approved, note.trim()) }
   return <>
     <p className="font-semibold">{order.delivery_status === cancelRequested ? i18n.t('Pack N Move is reviewing the cancellation. Record its decision here.')
+      : order.delivery_status === cancelReported ? i18n.t('Tracking shows that this shipment is cancelled. Check it in the Pack N Move portal and record what you see before you book again.')
       : i18n.t('Pack N Move did not answer the cancellation. Look for the request in its portal. If it is there, record the decision here. If not, cancel the order again.')}</p>
     {allowed && <>
       <label className="block">{i18n.t('Where did you see the decision?')}<Input className="mt-1 min-h-12" maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>

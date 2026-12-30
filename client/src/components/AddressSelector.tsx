@@ -58,7 +58,8 @@ export function AddressSelector({
     if (!row || !list) return
     const { top, bottom } = row.getBoundingClientRect(), box = list.getBoundingClientRect()
     if (top < box.top) list.scrollTop -= box.top - top
-    else if (bottom > box.bottom) list.scrollTop += bottom - box.bottom
+    // Show the start of an address that is taller than the list.
+    else if (bottom > box.bottom) list.scrollTop += Math.min(bottom - box.bottom, top - box.top)
   }, [selectedAddress, loadingAddr])
 
   return (

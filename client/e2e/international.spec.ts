@@ -186,13 +186,20 @@ test('checkout starts in Kuwait, like the cart, until the shopper chooses a coun
 test('checkout keeps the chosen address after a cancelled payment and never replaces it', async ({ page, baseURL }) => {
   const jeddah = { ...riyadh, id: 9, label: 'Office', recipient: 'Another Person', city: 'Jeddah' }
   const addresses: object[] = [kuwait, { ...kuwait, id: 10 }, { ...kuwait, id: 11 }, { ...kuwait, id: 12 }, riyadh, jeddah]
-  await shop(page, { '/api/addresses': addresses, '/api/payment/status': { status: 'cancelled' },
+  await shop(page, { '/api/addresses': addresses, '/api/payment/status': { status: 'cancelled', address_id: 9 },
     '/api/checkout': { url: `${baseURL}/payment/return?status=cancelled&order_id=32&sig=test`, order_id: 32 } }, shopper)
   await page.goto('/checkout')
   const office = page.getByRole('radio', { name: /Office/ }), pay = page.getByRole('button', { name: /^Pay 16\.000/ })
   await office.check()
   await pay.click()
-  await page.getByRole('link', { name: 'Back to Checkout' }).click()
+  const back = page.getByRole('link', { name: 'Back to Checkout' })
+  await expect(back).toHaveAttribute('href', '/checkout?address=9') // Also opens in a new tab.
+  await page.goBack()
+  await expect(office).toBeChecked()
+  await page.goForward()
+  // The cart in another tab can change the country meanwhile.
+  await page.evaluate(() => localStorage.setItem('ship-to', '"KW"'))
+  await back.click()
   await expect(office).toBeChecked()
   await expect(pay).toBeEnabled()
   // The list is longer than its box, so the page scrolls it to the address.
@@ -200,10 +207,45 @@ test('checkout keeps the chosen address after a cancelled payment and never repl
     const row = radio.closest('label')!.getBoundingClientRect(), list = radio.closest('.order-addresses')!.getBoundingClientRect()
     return row.top >= list.top - 1 && row.bottom <= list.bottom + 1
   })).toBe(true)
+  // A later order starts from the default address again.
+  await page.goto('/cart')
+  await page.getByRole('link', { name: 'Checkout' }).click()
+  await expect(page.locator('input[name=address]').first()).toBeChecked()
+  await page.goto('/checkout?address=9')
+  await expect(office).toBeChecked()
   addresses.pop()
   await page.reload()
   await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeVisible()
   await expect(page.locator('input[name=address]:checked')).toHaveCount(0)
+})
+
+test('checkout shows a saved address again when it changed in another tab', async ({ page }) => {
+  const addresses = [riyadh]
+  await shop(page, { '/api/addresses': addresses }, { 'ship-to': 'SA', ...shopper })
+  let sent: { expected_address?: object } = {}
+  await page.route('**/api/checkout', route => {
+    sent = route.request().postDataJSON()
+    addresses[0] = { ...riyadh, street: '99 Olaya Street' }
+    return route.fulfill({ status: 400, json: { ok: false, error: 'ADDRESS_CHANGED' } })
+  })
+  await page.goto('/checkout')
+  await page.getByRole('button', { name: /^Pay 16\.000/ }).click()
+  await expect(page.getByText('This address has changed. Check it before you pay.')).toBeVisible()
+  await expect(page.getByText(/99 Olaya Street/)).toBeVisible()
+  expect(sent.expected_address).toMatchObject({ street: riyadh.street, recipient: riyadh.recipient })
+})
+
+test('a long address shows its start and its radio button in the list', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 660 })
+  await shop(page, { '/api/addresses': [kuwait, { ...riyadh, street: 'A long street name '.repeat(13) }] }, { 'ship-to': 'SA', ...shopper })
+  await page.goto('/checkout')
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  await page.getByRole('radio', { name: /Home/ }).check()
+  await page.getByRole('radio', { name: /Riyadh/ }).evaluate((radio: HTMLInputElement) => radio.click())
+  await expect.poll(() => page.getByRole('radio', { name: /Riyadh/ }).evaluate(radio => {
+    const box = radio.closest('.order-addresses')!.getBoundingClientRect(), { top, bottom } = radio.getBoundingClientRect()
+    return top >= box.top && bottom <= box.bottom
+  })).toBe(true)
 })
 
 test('the cart asks for a new price when the shopper returns to a country', async ({ page }) => {
@@ -289,7 +331,7 @@ test('a failed address save is explained in Arabic and returns to the button', a
 })
 
 test('checkout starts with the saved address in the chosen country and prices each address again', async ({ page }) => {
-  await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', ...shopper })
   await page.goto('/checkout')
   await expect(page.getByRole('button', { name: /^Pay 16\.000/ })).toBeEnabled()
   await page.getByRole('radio', { name: /Home/ }).check()
@@ -301,7 +343,7 @@ test('checkout starts with the saved address in the chosen country and prices ea
 })
 
 test('checkout follows a return to Kuwait in the cart', async ({ page }) => {
-  await shop(page, { '/api/addresses': [riyadh, kuwait] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await shop(page, { '/api/addresses': [riyadh, kuwait] }, { 'ship-to': 'SA', ...shopper })
   await page.goto('/cart')
   await page.getByLabel('Deliver to').selectOption('')
   await page.getByRole('link', { name: 'Checkout' }).click()
@@ -310,7 +352,7 @@ test('checkout follows a return to Kuwait in the cart', async ({ page }) => {
 })
 
 test('checkout keeps the chosen country while the list of countries loads', async ({ page }) => {
-  await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', ...shopper })
   let answer = () => {}
   const held = new Promise<void>(resolve => { answer = resolve })
   await page.route('**/api/shipping/destinations', async route => { await held; await route.fallback() })
@@ -338,14 +380,14 @@ test('another country clears the old postal code and shows its own estimate', as
 })
 
 test('delivery is not complete while the order cannot go to the address', async ({ page }) => {
-  await shop(page, { '/api/addresses': [riyadh], '/api/shipping/quote': { ...quote, fee: null, blocked: [{ product_id: 1, variant_id: null }] } }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await shop(page, { '/api/addresses': [riyadh], '/api/shipping/quote': { ...quote, fee: null, blocked: [{ product_id: 1, variant_id: null }] } }, { 'ship-to': 'SA', ...shopper })
   await page.goto('/checkout')
   await expect(page.getByText(/We cannot ship these products to Saudi Arabia: Musk/)).toBeVisible()
   await expect(page.getByRole('list', { name: 'Checkout progress' }).locator('[aria-current=step]')).toHaveText('Delivery')
 })
 
 test('a failed price keeps payment closed until Retry succeeds', async ({ page }) => {
-  await shop(page, { '/api/addresses': [riyadh] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await shop(page, { '/api/addresses': [riyadh] }, { 'ship-to': 'SA', ...shopper })
   let down = true
   await page.route('**/api/shipping/quote', route => down ? route.fulfill({ status: 400, json: { ok: false, error: 'Unavailable' } }) : route.fallback())
   await page.goto('/checkout')
@@ -415,6 +457,41 @@ test.describe('staff', () => {
     await sheet.getByLabel('أين اطّلعت على القرار؟').fill('البوابة')
     await sheet.getByRole('button', { name: 'رُفض الإلغاء وتستمر الشحنة' }).click()
     expect((await decided).postDataJSON()).toEqual({ number: '99514490680', request: 1, approved: false, note: 'البوابة' })
+  })
+
+  test('the cancel form does not return after staff record the decision', async ({ page }) => {
+    const value = { ...order(), status: 'packed', delivery_id: '99514490680', delivery_status: 'waiting_pickup', cancel_request: 0 }
+    await open(page, value)
+    await page.route('**/api/admin/orders/21/status', route => {
+      Object.assign(value, { delivery_status: 'cancel_requested', cancel_request: 1 })
+      return route.fulfill({ status: 409, json: { ok: false, error: 'SHIPMENT_CANCEL_PENDING' } })
+    })
+    await page.route('**/api/admin/orders/21/shipment/cancellation', route => {
+      value.delivery_status = 'waiting_pickup'
+      return route.fulfill({ json: { ok: true, data: null } })
+    })
+    const sheet = page.getByRole('dialog'), cancel = sheet.getByRole('button', { name: 'Cancel order' })
+    await cancel.click()
+    await expect(sheet.getByText('Cancel order 21?')).toBeVisible()
+    await cancel.click()
+    await sheet.getByLabel('Where did you see the decision?').fill('Portal')
+    await sheet.getByRole('button', { name: 'Rejected, shipment continues' }).click()
+    // The sheet has read the order again, so cancelling is possible again.
+    await expect(sheet.getByLabel('Where did you see the decision?')).toHaveCount(0)
+    await expect(sheet.getByText('Cancel order 21?')).toHaveCount(0)
+    await expect(sheet.getByText('The shipment for order 21 continues.')).toBeVisible()
+    await expect(cancel).toBeVisible()
+  })
+
+  test('staff check the portal before a parcel that tracking shows as cancelled can be booked again', async ({ page }) => {
+    await open(page, { ...order(), status: 'packed', delivery_id: '99514490680', delivery_status: 'cancel_reported', cancel_request: 1 }, 'ar')
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByText('يظهر في التتبع أن هذه الشحنة ملغاة. تحقق منها في بوابة Pack N Move وسجّل ما تراه قبل الحجز مرة أخرى.')).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'خرج للتوصيل' })).toHaveCount(0)
+    const decided = page.waitForRequest('**/api/admin/orders/21/shipment/cancellation')
+    await sheet.getByLabel('أين اطّلعت على القرار؟').fill('البوابة')
+    await sheet.getByRole('button', { name: 'رُفض الإلغاء وتستمر الشحنة' }).click()
+    expect((await decided).postDataJSON()).toMatchObject({ request: 1, approved: false })
   })
 
   test('staff attach the shipment from the portal when the booking answer was lost', async ({ page }) => {

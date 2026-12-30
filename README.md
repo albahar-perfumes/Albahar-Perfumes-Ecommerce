@@ -574,7 +574,7 @@ Staff with "Edit store settings" open **International shipping** in the admin. E
 3. Customers abroad pay online in KWD. The total in their own currency is approximate. The server asks uPayments for its card page, because KNET takes only Kuwaiti cards.
 4. On a confirmed order, staff book Pack N Move, then print the shipping label and the commercial invoice. If Pack N Move sends no label, staff print it in its portal. The order shows any error from the courier that Pack N Move uses.
 5. If Pack N Move does not confirm a booking, staff look for the order reference in its portal. They enter the shipment number, or release the hold if the portal has no shipment. The server never books again by itself.
-6. Pack N Move reviews every cancellation. The order and its stock stay as they are until staff record the decision. If a cancellation gets no answer, the parcel cannot leave the store until staff record the decision or cancel again. Once the parcel has left the store, a "Cancelled" event in its tracking changes nothing. Staff check the portal and record the failed delivery.
+6. Pack N Move reviews every cancellation. The order and its stock stay as they are until staff record the decision. If a cancellation gets no answer, the parcel cannot leave the store until staff record the decision or cancel again. A "Cancelled" event in the tracking never frees a parcel by itself. In the store, the parcel waits until staff check the portal and record what they see. After dispatch, staff check the portal and record the failed delivery.
 7. For a return from abroad, staff enter the date the customer asked for it. That date must be within the return window. The parcel itself can arrive later.
 
 ### International launch checklist

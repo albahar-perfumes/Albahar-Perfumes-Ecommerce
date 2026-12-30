@@ -63,7 +63,9 @@ router.get('/payment/status', async (req, res) => {
   }
   const buy_now = getDb().prepare(`SELECT i.product_id, i.variant_id, i.quantity
     FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=? AND o.buy_now=1`).get(orderId)
-  res.json({ ok: true, data: { status, buy_now } })
+  // A retry must go to the same saved address, in any tab.
+  const address_id = status !== 'cancelled' ? undefined : getDb().prepare('SELECT address_id FROM orders WHERE id=?').pluck().get(orderId)
+  res.json({ ok: true, data: { status, buy_now, address_id } })
 })
 
 router.get('/payment/order-items', (req, res) => {

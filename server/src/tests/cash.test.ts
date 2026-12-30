@@ -69,7 +69,7 @@ it('checks the destination and final total before confirming a guest cash order 
   const cancelled = await app.fetch(`/api/admin/orders/${data.order_id}/status`, { method: 'PATCH', headers: owner, body: '{"status":"cancelled"}' })
   assert.equal(cancelled.status, 200)
   const reopened = await app.fetch(`/api/payment/status?order_id=${data.order_id}&sig=${data.sig}`)
-  assert.deepEqual(await reopened.json(), { ok: true, data: { status: 'cancelled' } })
+  assert.partialDeepStrictEqual(await reopened.json(), { ok: true, data: { status: 'cancelled' } })
   assert.equal((await items()).status, 404)
 })
 

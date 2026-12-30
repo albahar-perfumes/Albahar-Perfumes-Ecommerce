@@ -85,7 +85,8 @@ export function useOrderChanges() {
       setResult(id, typeof result === 'string' ? { text: result, failed: true, agrees: () => true } : result)
       // After a lost answer or a newer change, the next read brings a new revision. Sending the same form again could then
       // record a refund twice, so staff must start again from the current details.
-      return code(error) === 'STALE_ORDER' || !(keepForm ?? (error instanceof HttpError && error.status < 500))
+      // A cancellation that the carrier reviews was sent, so its form is done too.
+      return ['STALE_ORDER', 'SHIPMENT_CANCEL_PENDING'].includes(code(error)) || !(keepForm ?? (error instanceof HttpError && error.status < 500))
     } finally {
       pendingWrites.delete(id)
       finish(id)

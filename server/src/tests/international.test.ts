@@ -326,7 +326,7 @@ it('reads the newest tracking event when the carrier does not mark the current o
   assert.equal((await read(id)).status, 'delivered')
 })
 
-it('never frees a parcel for a second booking because of an old or late cancellation event', async () => {
+it('never frees a parcel for a second booking because of a tracking event', async () => {
   const id = await paidOrder()
   await ship(id)
   const track = async (title: string, time: string) => {
@@ -337,29 +337,46 @@ it('never frees a parcel for a second booking because of an old or late cancella
   }
   assert.deepEqual(await track('Waiting Pickup', '09:00'), ['packed', 'waiting_pickup', 'Waiting Pickup'])
   assert.deepEqual(await track('Cancelled', '08:00'), ['packed', 'waiting_pickup', 'Waiting Pickup'])
+  assert.equal((await refresh(id)).data.title, 'Waiting Pickup', 'staff see the event that the order shows')
+  assert.deepEqual(await track('Cancelled', '10:00'), ['packed', 'cancel_reported', 'Cancelled'])
+  for (const result of [await ship(id), await change(id, 'dispatched'), await change(id, 'cancelled')]) assert.ok(result.status >= 400)
+  assert.equal((await settle(id, 1, false)).status, 200)
+  assert.deepEqual(await track('Cancelled', '10:00'), ['packed', 'waiting_pickup', 'Cancelled'], 'staff have already checked this event')
   assert.deepEqual(await track('Out for delivery', '14:00'), ['dispatched', 'out_for_delivery', 'Out for delivery'])
   assert.deepEqual(await track('Picked Up', '10:00'), ['dispatched', 'out_for_delivery', 'Out for delivery'])
   assert.deepEqual(await track('Cancelled', '12:00'), ['dispatched', 'out_for_delivery', 'Out for delivery'])
   assert.deepEqual(await track('Cancelled', '15:00'), ['dispatched', 'out_for_delivery', 'Cancelled'])
   assert.equal((await ship(id)).status, 409)
+})
 
-  // The fake carrier always answers with the same number, and one parcel belongs to one order.
-  const next = async () => {
-    app.db.exec("UPDATE orders SET delivery_id='1' || id WHERE delivery_id='99514490680'")
-    const order = await paidOrder()
-    assert.equal((await ship(order)).status, 200)
-    return order
-  }
-  const inStore = await next()
-  app.carrier.history = [{ title: 'Cancelled', updated_at: '2026-12-30T12:00:00Z' }]
-  assert.equal((await refresh(inStore)).status, 200)
-  const freed = await read(inStore)
-  assert.deepEqual([freed.status, freed.delivery_status], ['confirmed', 'canceled'], 'the carrier cancelled a parcel that is still in the store')
+it('knows that the courier has a parcel whose pickup and cancellation arrive together', async () => {
+  const id = await paidOrder()
+  await ship(id)
+  app.carrier.history = ['Picked Up', 'In transit', 'Cancelled'].map((title, i) => ({ title, updated_at: `2026-12-30T10:${i}0:00Z` }))
+  assert.deepEqual((await refresh(id)).data, { changed: true, delivery_status: 'in_transit', title: 'Cancelled' })
+  assert.equal((await read(id)).status, 'dispatched')
+  assert.equal((await ship(id)).status, 409)
+  app.carrier.history = ['Delivered', 'Survey sent'].map((title, i) => ({ title, updated_at: `2026-12-30T11:${i}0:00Z` }))
+  await refresh(id)
+  assert.equal((await read(id)).status, 'delivered')
+})
 
-  const unclear = await next()
-  app.carrier.history = ['Delivered', 'Cancelled'].map(title => ({ title, updated_at: '2026-12-30T12:00:00Z' }))
-  await refresh(unclear)
-  assert.equal((await read(unclear)).status, 'delivered', 'a cancellation never wins over another event of the same time')
+it('keeps the newest tracking event when two answers arrive in reverse order', async () => {
+  const id = await paidOrder()
+  await ship(id)
+  let answer = () => {}
+  const asked = new Promise<void>(received => {
+    app.carrier.tracked = () => { received(); return new Promise(resolve => { answer = resolve }) }
+  })
+  const first = refresh(id)
+  await asked
+  app.carrier.tracked = undefined
+  app.carrier.history = [{ title: 'Waiting Pickup', updated_at: '2026-12-30T13:00:00.123009Z' }]
+  assert.equal((await refresh(id)).status, 200)
+  app.carrier.history = [{ title: 'Cancelled', updated_at: '2026-12-30T13:00:00.123002Z' }]
+  answer()
+  assert.deepEqual((await first).data, { changed: false, delivery_status: 'waiting_pickup', title: 'Waiting Pickup' })
+  assert.equal((await ship(id)).status, 409)
 })
 
 it('holds a booking that the carrier has already cancelled', async () => {
@@ -368,8 +385,18 @@ it('holds a booking that the carrier has already cancelled', async () => {
   assert.equal((await ship(id)).error, 'SHIPMENT_UNKNOWN')
   app.carrier.events.set('12345678', 'Cancelled')
   assert.equal((await link(id)).status, 200)
+  assert.equal((await read(id)).delivery_status, 'cancel_reported')
+  assert.equal((await send('POST', `/api/admin/orders/${id}/shipment/cancellation`, { number: '12345678', request: 1, approved: true, note: 'Portal' }, owner)).status, 200)
   const order = await read(id)
   assert.deepEqual([order.status, order.delivery_status], ['confirmed', 'canceled'])
+})
+
+it('refuses a saved address that changed after the shopper saw it', async () => {
+  const shown = (await send('POST', '/api/addresses', riyadh, customer)).data as unknown as { id: number }
+  const pay = (expected_address: object) => send('POST', '/api/checkout', { items: [{ product_id: 2, quantity: 1 }], address_id: shown.id, expected_address, phone: '+966501234567',
+    expected_total: 0 }, customer)
+  assert.notEqual((await pay(shown)).error, 'ADDRESS_CHANGED')
+  assert.equal((await pay({ ...shown, recipient: 'Someone Else' })).error, 'ADDRESS_CHANGED')
 })
 
 it('lets staff record the steps that the carrier does not report', async () => {

@@ -1,7 +1,7 @@
 import { getDb } from '../db/index.js'
 import { isDeliveryCode } from './armada.js'
 import { logAdminAction } from './audit.js'
-import { cancelRequested, cancelSending, cancelUnknown, isCancelling, type ExportRecord } from './destinations.js'
+import { cancelReported, cancelRequested, cancelSending, cancelUnknown, isCancelling, type ExportRecord } from './destinations.js'
 import { sendShipmentEmail } from './email.js'
 import type { ForeignAddress } from './international.js'
 import { changeOrder, releaseBooking } from './orderState.js'
@@ -90,15 +90,15 @@ function attach(id: number, reference: string, shipment: Shipment, staffId: numb
 export async function linkShipment(id: number, reference: string, number: string, staffId: number) {
   const order = readOrder(id)
   if (order?.delivery_id !== 'reserving' || order.delivery_status !== 'booking_unknown' || order.booking_reference !== reference || !isDeliveryCode(number)) return false
-  const event = await trackShipment(number)
-  if (!event) return false
+  const tracking = await trackShipment(number)
+  if (!tracking) return false
   const origin = new URL(process.env.PNM_API_URL!).origin
   const linked = attach(id, reference, {
     number, status: 'waiting_pickup', trackingUrl: `${origin}/tracking?num=${encodeURIComponent(number)}`, labelUrl: null, providerError: null }, staffId)
   if (!linked) return false
   logAdminAction(staffId, 'link_shipment', 'order', id, { number, reference })
   // The parcel can be on its way already.
-  if (applyEvent(readOrder(id)!, event) === 'dispatched') notifyShipped(id)
+  if (applyTracking(readOrder(id)!, tracking) === 'dispatched') notifyShipped(id)
   return true
 }
 
@@ -107,29 +107,33 @@ export async function linkShipment(id: number, reference: string, number: string
 const steps = ['waiting_validation', 'waiting_pickup', 'picked_up', 'delivered_to_warehouse', 'processing', 'in_transit', 'out_for_delivery', 'delivered']
 const pickedUp = steps.indexOf('picked_up')
 
-function applyEvent(order: Order, event: TrackingEvent) {
+const statusOf = (title: string) => title.trim().toLowerCase().replace(/[\s-]+/g, '_').replace('cancelled', 'canceled')
+
+function applyTracking(order: Order, { event, titles }: NonNullable<Awaited<ReturnType<typeof trackShipment>>>) {
   const db = getDb()
-  const title = event.title.trim().toLowerCase().replace(/[\s-]+/g, '_').replace('cancelled', 'canceled')
-  const step = steps.indexOf(title)
-  const latest = order.delivery_event ? JSON.parse(String(order.delivery_event)) as TrackingEvent : null
+  // Several events can arrive between two checks. The furthest step counts, so a late event never takes a parcel back
+  // and a cancellation never hides that the courier has the parcel.
+  const step = Math.max(...[String(order.delivery_status), ...titles.map(statusOf)].map(status => steps.indexOf(status)))
+  // Another answer can arrive while this one is on its way, so compare with the event saved now.
+  const saved = db.prepare('SELECT delivery_event FROM orders WHERE id=?').pluck().get(order.id) as string | null
+  const latest = saved ? JSON.parse(saved) as TrackingEvent : null
   const age = compareTimes(event.at, latest?.at ?? '')
-  // Tracking frees a parcel for a new booking only while it is in the store and nothing newer is known. After that, staff record the failure.
-  const applies = title === 'canceled' ? order.status === 'packed' && age > 0
-    // A late event never takes a parcel back a step.
-    : step >= 0 && step >= steps.indexOf(String(order.delivery_status))
+  const isNew = !latest || age > 0 || (age === 0 && event.title !== latest.title)
+  // Tracking never frees a parcel for a new booking. It only asks staff to check, once for each event. After dispatch, staff record the failure.
+  const reported = statusOf(event.title) === 'canceled' && order.status === 'packed' && step < pickedUp && isNew
   // During a cancellation, staff record the carrier's decision before anything changes.
-  const shownOnly = isCancelling(order.delivery_status) || !applies
-  const status = shownOnly ? order.delivery_status : title
+  const shownOnly = isCancelling(order.delivery_status) || !(reported || step >= 0)
+  const status = shownOnly ? order.delivery_status : reported ? cancelReported : steps[step]
   return db.transaction(() => {
-    const updated = db.prepare(`UPDATE orders SET delivery_event=?, delivery_status=?, delivery_checked_at=datetime('now')
+    const updated = db.prepare(`UPDATE orders SET delivery_event=?, delivery_status=?, cancel_request=cancel_request+?, delivery_checked_at=datetime('now')
       WHERE id=? AND delivery_id=? AND delivery_retry_attempt=? AND cancel_request=? AND delivery_status IS ? AND status=?`)
-      .run(JSON.stringify(latest && age < 0 ? latest : event), status, order.id, order.delivery_id, order.delivery_retry_attempt, order.cancel_request, order.delivery_status, order.status)
+      .run(JSON.stringify(isNew ? event : latest), status, reported && !shownOnly ? 1 : 0,
+        order.id, order.delivery_id, order.delivery_retry_attempt, order.cancel_request, order.delivery_status, order.status)
     if (!updated.changes) return false
     if (shownOnly) return true
-    if (title === 'canceled') releaseBooking(order.id, 'pack_n_move')
     const moved = step >= pickedUp
     if (moved && order.status === 'packed') changeOrder(order.id, { status: 'dispatched' }, 'pack_n_move')
-    if (title === 'delivered') changeOrder(order.id, { status: 'delivered' }, 'pack_n_move')
+    if (status === 'delivered') changeOrder(order.id, { status: 'delivered' }, 'pack_n_move')
     return moved && order.status === 'packed' ? 'dispatched' : true
   })()
 }
@@ -138,15 +142,16 @@ function applyEvent(order: Order, event: TrackingEvent) {
 export async function refreshShipment(id: number) {
   const order = readOrder(id)
   if (!order || !isDeliveryCode(order.delivery_id) || !['packed', 'dispatched'].includes(String(order.status))) return false
-  const event = await trackShipment(order.delivery_id)
-  if (!event) {
+  const tracking = await trackShipment(order.delivery_id)
+  if (!tracking) {
     // Move on to the other parcels before asking about this one again.
     getDb().prepare("UPDATE orders SET delivery_checked_at=datetime('now') WHERE id=?").run(id)
     return null
   }
-  if (applyEvent(order, event) === 'dispatched') notifyShipped(id)
+  if (applyTracking(order, tracking) === 'dispatched') notifyShipped(id)
   const now = readOrder(id)!
-  return { changed: now.status !== order.status || now.delivery_status !== order.delivery_status, delivery_status: String(now.delivery_status), title: event.title }
+  const shown = now.delivery_event ? JSON.parse(String(now.delivery_event)) as TrackingEvent : tracking.event
+  return { changed: now.status !== order.status || now.delivery_status !== order.delivery_status, delivery_status: String(now.delivery_status), title: shown.title }
 }
 
 /** The carrier sends no updates of its own, so ask about the parcels checked longest ago. */
@@ -207,8 +212,8 @@ export async function requestCancellation(order: Record<string, unknown>, staffI
 export function settleCancellation(id: number, number: string, request: number, approved: boolean, note: string, staffId: number) {
   const db = getDb()
   return db.transaction(() => {
-    const updated = db.prepare(`UPDATE orders SET delivery_status=? WHERE id=? AND country<>'KW' AND status='packed' AND delivery_id=? AND delivery_status IN (?,?) AND cancel_request=?`)
-      .run(approved ? 'canceled' : 'waiting_pickup', id, number, cancelRequested, cancelUnknown, request)
+    const updated = db.prepare(`UPDATE orders SET delivery_status=? WHERE id=? AND country<>'KW' AND status='packed' AND delivery_id=? AND delivery_status IN (?,?,?) AND cancel_request=?`)
+      .run(approved ? 'canceled' : 'waiting_pickup', id, number, cancelRequested, cancelUnknown, cancelReported, request)
     if (!updated.changes) return false
     if (approved) releaseBooking(id, 'pack_n_move')
     logAdminAction(staffId, 'settle_shipment_cancellation', 'order', id, { number, approved, note })

@@ -14,6 +14,7 @@ import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 import { foreignAddress, internationalPhone } from '../../lib/international.js'
 
 const router = Router()
+const addressFields = ['recipient', 'street', 'city', 'region', 'postal_code', 'area', 'block', 'building', 'floor', 'apartment', 'latitude', 'longitude']
 const attemptId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 // Keep the unique attempt after the recovery window, so a stale replay cannot buy again.
 const expired = "unixepoch(o.created_at) <= unixepoch('now', '-1 day')"
@@ -124,6 +125,12 @@ router.post('/checkout', async (req, res) => {
         if (!prior.order_id || prior.expired || prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
         return { orderId: prior.order_id, replay: true } as const
       }
+    }
+    // The shopper can edit a saved address in another tab. Never send the parcel to one that this page did not show.
+    const shown = req.body.expected_address as Record<string, unknown> | undefined
+    if (address_id && shown) {
+      const saved = db.prepare('SELECT * FROM addresses WHERE id=?').get(address_id) as Record<string, unknown> | undefined
+      if (!saved || addressFields.some(field => (saved[field] ?? '') !== (shown[field] ?? ''))) throw new Error('ADDRESS_CHANGED')
     }
     if (isGuest) {
       db.prepare(`INSERT INTO users(email,name_en,name_ar,password_hash,role,locale)

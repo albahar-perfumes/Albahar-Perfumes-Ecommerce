@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot, cartTotal } from '../lib/pricing'
-import { buyNowSelection, cashAttempt, loadSelection, type Selection } from '../lib/buyNow'
+import { buyNowSelection, cashAttempt, loadSelection, positiveInt, type Selection } from '../lib/buyNow'
 import { productUrl } from '../lib/shopNavigation'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee, HttpError } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
@@ -43,11 +43,17 @@ interface Submission {
   phone: string
   total: number
   cash: boolean
+  /** Set for a saved address. */
+  addressId?: number | null
   request: ReturnType<typeof initiatePayment>
 }
 const pendingCash = new Map<string, Submission>()
-// The saved address of the last payment in this tab. A shopper who returns from a cancelled payment must not pay for another recipient.
-const paidAddress = 'checkout-address'
+/** Keeps the address of a payment for Back and Reload. Nothing on the page changes, so the router need not know. */
+function keepAddress(id: number) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('address', String(id))
+  window.history.replaceState(window.history.state, '', url)
+}
 const stockRefusal = /insufficient stock|stock conflict|one of its sizes|does not belong/i
 
 export function CheckoutPage() {
@@ -114,6 +120,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [chosenAddress, setSelectedAddress] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
   const [loadingAddr, setLoadingAddr] = useState(!!user)
+  const [addressCheck, setAddressCheck] = useState(0)
   const [showAddrForm, setShowAddrForm] = useState(false)
   const [addrForm, setAddrForm] = useState(emptyAddress)
   const [addrError, setAddrError] = useState('')
@@ -126,14 +133,13 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid' | 'country'>('')
   const destinations = useDestinations()
   const { shipTo, setCountry } = useShippingCountry()
-  const [lastPaid] = useState(() => {
-    try { return sessionStorage.getItem(paidAddress) } catch { return null }
-  })
-  const paidPrefix = `${user?.id}:${shipTo ?? 'KW'}:`
-  // Until the shopper chooses, use the address of their last payment, or the first one in the country that the cart shows.
-  // Never pick another country for them, or another address when the last one is gone.
-  const suggested = lastPaid?.startsWith(paidPrefix) ? addresses.find(a => countryAbroad(a) === shipTo && lastPaid === paidPrefix + a.id)
-    : addresses.find(a => countryAbroad(a) === shipTo)
+  // After a payment, the link holds its address. A shopper who tries again must not pay for another recipient.
+  const [params] = useSearchParams()
+  const [paidAddress] = useState(() => params.get('address'))
+  useEffect(() => { if (paidAddress !== null && chosenAddress && chosenAddress > 0) keepAddress(chosenAddress) }, [paidAddress, chosenAddress])
+  // Until the shopper chooses, use the address of that payment, or the first one in the country that the cart shows.
+  // Never pick another country for them, or another address when that one is gone.
+  const suggested = paidAddress !== null ? addresses.find(a => a.id === positiveInt(paidAddress)) : addresses.find(a => countryAbroad(a) === shipTo)
   const selectedAddress = chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : suggested?.id ?? null
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
   const abroad = countryAbroad(selectedAddress === -1 ? guestAddress : addresses.find(a => a.id === selectedAddress))
@@ -197,6 +203,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
         try {
           if (!selection) sessionStorage.setItem(`checkout:${result.order_id}`, submission.snapshot)
         } catch { /* A payment can proceed even if the cart cannot be saved. */ }
+        if (submission.addressId) keepAddress(submission.addressId)
         window.location.href = result.url
       } else {
         setPayError('GATEWAY')
@@ -234,8 +241,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setCash(false)
         setPhone(submission.phone)
       }
+      if (raw === 'ADDRESS_CHANGED') setAddressCheck(n => n + 1)
       const stale = raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
-      if (stale || raw === 'DESTINATION_CLOSED' || raw.startsWith('EXPORT_') || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
+      if (stale || raw === 'ADDRESS_CHANGED' || raw === 'DESTINATION_CLOSED' || raw.startsWith('EXPORT_') || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
         setRetry(n => n + 1)
         if (raw !== 'CASH_LIMIT') reloadSettings()
@@ -270,7 +278,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       if (!ac.signal.aborted) setPayError('LOAD')
     }).finally(() => { if (!ac.signal.aborted) setLoadingAddr(false) })
     return () => ac.abort()
-  }, [user?.id, token, checkSession])
+  }, [user?.id, token, checkSession, addressCheck])
 
   useEffect(() => {
     if (!destination || parcel === '[]') return
@@ -371,6 +379,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
     if (/one of its sizes/i.test(msg)) return i18n.t('A product in your cart is now sold by size — please re-add it from its product page')
     switch (msg) {
       case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
+      case 'ADDRESS_CHANGED': return i18n.t('This address has changed. Check it before you pay.')
       case 'CASH_ADDRESS': return cashAddressError
       case 'CASH_STORAGE': return i18n.t('No order was placed. Free up browser storage for cash on delivery or pay online.')
       case 'CASH_PENDING': return i18n.t('Your cash order is processing in another tab.')
@@ -463,7 +472,6 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
     setPayError('')
     setPhoneError('')
-    try { if (user) sessionStorage.setItem(paidAddress, `${user.id}:${abroad ?? 'KW'}:${selectedAddress}`) } catch { /* The shopper can still pay. */ }
     const send = (cash_attempt?: string) => initiatePayment({
       locale,
       cash_attempt,
@@ -475,13 +483,14 @@ function Checkout({ selection }: { selection: Selection | null }) {
       expected_duties: quote?.exported?.duties,
       expected_prices: items.map(item => ({ price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null })),
       address_id: user ? (selectedAddress || undefined) : undefined,
+      expected_address: addresses.find(a => a.id === selectedAddress),
       address: guestAddress ?? undefined,
       notes: notes || undefined,
       phone: trimmedPhone,
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
     }, login)
     const request = attempt ? attempt.submit(cash, checkSession, send) : send()
-    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
+    const pending = { userId: user?.id, addressId: user ? selectedAddress : undefined, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
     // Finish cart bookkeeping even when the shopper leaves the route.
     if (cash) pendingCash.set(snapshot, pending)
     request.then(result => {

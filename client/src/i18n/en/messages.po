@@ -9004,3 +9004,13 @@ msgstr "Pack N Move did not answer the cancellation. The order stays on hold."
 #: src/lib/orderLabels.ts
 msgid "Cancellation not confirmed"
 msgstr "Cancellation not confirmed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Tracking shows that this shipment is cancelled. Check it in the Pack N Move portal and record what you see before you book again."
+msgstr "Tracking shows that this shipment is cancelled. Check it in the Pack N Move portal and record what you see before you book again."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "This address has changed. Check it before you pay."
+msgstr "This address has changed. Check it before you pay."

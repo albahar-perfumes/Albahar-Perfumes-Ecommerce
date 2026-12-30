@@ -97,10 +97,10 @@ function DestinationForm({ destination, saving, setSaving, justSaved, onDirty, o
         <p className="text-sm text-ink-muted">{i18n.t('Each rate covers parcels up to its weight. A shopper cannot order a parcel that is heavier than the last rate. A large, light parcel counts by its size.')}</p>
         {rates.map((rate, i) => {
           const set = (part: Partial<typeof rate>) => setRates(all => all.map((old, j) => i === j ? { ...old, ...part } : old))
-          return <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2.5 items-end mt-2">
-            <label>{i18n.t('Up to (kg)')}<Input dir="ltr" type="number" inputMode="decimal" step="0.001" max="100" required
+          return <div key={i} className="flex flex-wrap gap-2.5 items-end mt-2">
+            <label className="flex-[1_1_6.5rem]">{i18n.t('Up to (kg)')}<Input dir="ltr" type="number" inputMode="decimal" step="0.001" max="100" required
               min={i ? Number(rates[i - 1].upToKg) + 0.001 : 0.001} value={rate.upToKg} onChange={e => set({ upToKg: e.target.value })} /></label>
-            <label>{i18n.t('Fee (KD)')}<Input dir="ltr" type="number" inputMode="decimal" step="0.001" min="0.001" required value={rate.fee} onChange={e => set({ fee: e.target.value })} /></label>
+            <label className="flex-[1_1_6.5rem]">{i18n.t('Fee (KD)')}<Input dir="ltr" type="number" inputMode="decimal" step="0.001" min="0.001" required value={rate.fee} onChange={e => set({ fee: e.target.value })} /></label>
             <button type="button" className="admin-link text-destructive" aria-label={i18n.t('Remove rate {number}', { number: i + 1 })}
               onClick={() => { setRates(all => all.filter((_, j) => j !== i)); change() }}>{i18n.t('Remove')}</button>
           </div>
