@@ -2,17 +2,17 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
-import { parseNumber, roundDown, weightDigits } from '../../lib/calculator'
+import { parseNumber, roundDown } from '../../lib/calculator'
 import { Button } from '../Button'
 import { ShopIcon } from '../shop/ShopIcon'
-import { Both, Box, ColumnWeight, ltr, Money, NameBox, named, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightText } from './fields'
-import { blankRow, exampleDraft, limits, readDraft, solve, tooSmall, type Draft, type DraftRow } from './formulaDraft'
+import { Both, Box, ColumnWeight, ltr, Money, NameBox, named, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
+import { blankRow, exampleDraft, isBlank, limits, readDraft, smallest, solve, suggestDilution, type Draft, type DraftRow } from './formulaDraft'
 import { PrintSheet, WeighingScreen, type Pour } from './Weighing'
 
 type Column = 'name' | 'amount' | 'strength' | 'batchStrength' | 'pack' | 'price'
 const cellId = (row: number, column: Column) => `calc-row-${row}-${column}`
 
-export function FormulaTool() {
+export function FormulaTool({ active }: { active: boolean }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const rangeText = useRangeText()
@@ -24,8 +24,10 @@ export function FormulaTool() {
   // Narrow screens show the amounts or the prices of each row. Wide ones show both.
   const [view, setView] = useState<'amounts' | 'prices'>('amounts')
   const [weighing, setWeighing] = useState(false)
-  // Poured marks outlive the weighing screen until a weight changes.
-  const [poured, setPoured] = useState<{ weights: string; ids: string[] }>({ weights: '', ids: [] })
+  // The browser's Back button can open another tool under the weighing screen.
+  if (weighing && !active) setWeighing(false)
+  // Poured marks outlive the weighing screen until the formula changes.
+  const [poured, setPoured] = useState<{ formula: string; ids: string[] }>({ formula: '', ids: [] })
   const [moreOpen, setMoreOpen] = useState(draft.twoStrengths || draft.oilDensity !== exampleDraft.oilDensity)
   const [undo, setUndo] = useState<{ text: string; restore: (draft: Draft) => Draft; /** It replaces the whole formula, so it can be undone too. */ swaps?: true }>()
   const focusNext = useRef<string>(undefined)
@@ -55,7 +57,7 @@ export function FormulaTool() {
     change({ rows: rows.length ? rows : [blankRow(draft.rows)] })
     setUndo({
       text: i18n.t('Removed {name}.', { name: named(nameOf(row, i)) }),
-      restore: now => ({ ...now, rows: rows.length ? now.rows.toSpliced(i, 0, { ...row, id: blankRow(now.rows).id }) : [row] }),
+      restore: now => ({ ...now, rows: now.rows.every(isBlank) ? [row] : now.rows.toSpliced(i, 0, { ...row, id: blankRow(now.rows).id }) }),
     })
     focusNext.current = 'calc-add'
   }
@@ -63,8 +65,19 @@ export function FormulaTool() {
   function startAgain() {
     change({ solventPrice: '', rows: [blankRow()] })
     setView('amounts')
+    setPoured({ formula: '', ids: [] })
     setUndo({ text: i18n.t('Started a new formula.'), restore: () => draft, swaps: true })
     focusNext.current = cellId(0, 'name')
+  }
+  function diluteRow(i: number, { strength, draft: diluted }: NonNullable<ReturnType<typeof suggestDilution>>) {
+    const row = draft.rows[i], name = named(nameOf(row, i))
+    setSaved(diluted)
+    setUndo({
+      text: diluted.rows[i].pack === row.pack ? i18n.t('{name} is now a {strength} dilution.', { name, strength: percentText(strength) })
+        : i18n.t('{name} is now a {strength} dilution. Its pack makes {size} of it.', { name, strength: percentText(strength), size: `${ltr(diluted.rows[i].pack)} ${i18n.t(row.packUnit)}` }),
+      restore: () => draft, swaps: true,
+    })
+    focusNext.current = cellId(i, twoStrengths ? 'batchStrength' : 'strength')
   }
   /** Enter goes from a name to its amount, then down the column, and adds a row after the last full one. */
   function onKeyDown(event: KeyboardEvent) {
@@ -81,9 +94,8 @@ export function FormulaTool() {
     else addRow()
   }
 
-  const weights = result ? [...result.lines.map(line => line.weight), result.solvent].map(weight => weight * bottles) : []
-  const long = weights.some(weight => weightDigits(weight) === 3)
   const batch = (result?.batch ?? 0) * bottles
+  const { long, style } = weightColumn(result ? [...result.lines.map(line => line.weight * bottles), result.solvent * bottles, batch] : [])
   const solventNeedsPrice = !!result && priced && result.solventCost === undefined
   const needPrice = priced ? draft.rows.flatMap((row, i) => solved.rows[i].line && solved.rows[i].line?.cost === undefined ? [{ row, i }] : []) : []
   const missingNames = [...needPrice.map(({ row, i }) => nameOf(row, i)), ...solventNeedsPrice ? [solvent] : []].map(named)
@@ -97,11 +109,11 @@ export function FormulaTool() {
   const pours: Pour[] = result ? [
     ...draft.rows.flatMap((row, i) => {
       const { line, strength } = solved.rows[i]
-      return line ? [{ id: String(row.id), name: nameOf(row, i), detail: percentText(strength ?? 100), weight: line.weight * bottles }] : []
+      return line ? [{ id: String(row.id), name: nameOf(row, i), detail: percentText(strength ?? 100), weight: line.weight * bottles, small: line.weight * bottles < smallest }] : []
     }),
     ...result.solvent * bottles >= 0.0005 ? [{ id: 'solvent', name: solvent, detail: i18n.t('about {volume} ml', { volume: ltr((result.solventMl * bottles).toFixed(1)) }), weight: result.solvent * bottles }] : [],
   ] : []
-  const pourWeights = pours.map(pour => `${pour.id}:${pour.weight.toFixed(3)}`).join()
+  const formulaKey = JSON.stringify([draft.solvent, draft.rows.map(row => row.sample ?? row.name), solved.rows.map(row => row.strength), pours.map(pour => pour.weight.toFixed(3))])
   const summary = result && [
     `${ltr(solved.size)} ${i18n.t(draft.unit)}`,
     i18n.t('{strength} oil', { strength: percentText(result.concentration) }),
@@ -117,7 +129,9 @@ export function FormulaTool() {
   }, [spoken])
 
   const presets = [[10, i18n.t('EDT')], [18, i18n.t('EDP')], [25, i18n.t('Extrait')]] as const
-  const noPrice = <em>{i18n.t('Price missing')}</em>
+  const noPrice = (i?: number) => <em>{(i === undefined ? solved.unreadableSolventPrice : solved.rows[i].unreadable.pack || solved.rows[i].unreadable.price) ? i18n.t('Check the price')
+    : i !== undefined && solved.rows[i].priced.price ? i18n.t('Pack size missing') : i18n.t('Price missing')}</em>
+  const wrongBox = ([['size', limits.size], ['bottles', limits.bottles], ['concentration', '100%'], ['otherDensity', limits.density], ['oilDensity', limits.density]] as const).find(([field]) => wrong.has(field))
 
   return <>
     <div className="calc-setup">
@@ -146,8 +160,7 @@ export function FormulaTool() {
     </div>
 
     <div className="calc-alert" role="alert">
-      {wrong.size ? <p>{wrong.has('bottles') && !wrong.has('size') ? i18n.t('Bottles must be a whole number from {low} to {high}.', { low: ltr(1), high: ltr(limits.bottles) })
-        : rangeText(wrong.has('size') ? limits.size : wrong.has('concentration') ? '100%' : limits.density)}</p>
+      {wrongBox ? <p>{wrongBox[0] === 'bottles' ? i18n.t('Bottles must be a whole number from {low} to {high}.', { low: ltr(1), high: ltr(limits.bottles) }) : rangeText(wrongBox[1], draft[wrongBox[0]])}</p>
         : problem?.problem === 'weak' ? <>
           <p>{i18n.t('These materials cannot reach {wanted}. The highest strength for this formula is {highest}.', { wanted: percentText(parseNumber(draft.concentration) ?? 0), highest: percentText(roundDown(problem.highest)) })}</p>
           <button type="button" onClick={() => {
@@ -159,7 +172,7 @@ export function FormulaTool() {
             : null}
     </div>
 
-    <div className={`calc-sheet${long ? ' calc-three' : ''}${batch >= 1000 ? ' calc-long' : batch >= 100 ? ' calc-hundreds' : ''}`} data-view={view} data-two={twoStrengths} onKeyDown={onKeyDown}>
+    <div className="calc-sheet" style={style} data-view={view} data-two={twoStrengths} onKeyDown={onKeyDown}>
       <div className="calc-line calc-head">
         <div className="calc-cells">
           <div className="calc-views" role="group" aria-label={i18n.t('Show in the rows')}>
@@ -177,35 +190,37 @@ export function FormulaTool() {
       </div>
 
       {draft.rows.map((row, i) => {
-        const { line, problem: rowProblem, priced: has, unreadable, strength } = solved.rows[i]
-        const small = line && tooSmall(line.weight * bottles, line.pure * bottles, strength ?? 100)
+        const { line, problem: rowProblem, priced: has, unreadable } = solved.rows[i]
+        const small = line && line.weight * bottles < smallest
+        const dilution = small && suggestDilution(draft, i, solved)
         const note = rowProblem === 'amount' ? i18n.t('Type the amount as a number, such as {example} or {sum}.', { example: ltr('2.5'), sum: ltr('1+0.5') })
           : rowProblem ? i18n.t('Strength must be above {low} and no more than {high}.', { low: ltr('0%'), high: ltr('100%') })
-            : small ? small.dilution
-              ? i18n.t('Too small for a {scale} g scale. Dilute this material to {strength}, then weigh {weight} of it.', { scale: ltr('0.01'), strength: percentText(small.dilution.strength), weight: weightText(small.dilution.weight) })
+            : unreadable.pack || unreadable.price ? i18n.t('Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })
+            : small ? dilution
+              ? i18n.t('Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}.', { scale: ltr('0.01'), strength: percentText(dilution.strength), weight: weightText(dilution.weight) })
               : i18n.t('Too small for a {scale} g scale. Make a larger batch.', { scale: ltr('0.01') })
-              : i === 0 && !solved.rows.some(other => other.input || other.problem) ? i18n.t('Type a material and its amount.') : undefined
+              : i === 0 && !solved.rows.some(other => other.input || other.problem) ? i18n.t('Type a material and its amount. Weigh each addition, because drops differ in size.') : undefined
         const noteId = note && `calc-note-${row.id}`
         const needs = needPrice.some(need => need.i === i)
         const cell = (column: Exclude<Column, 'name' | 'batchStrength'>) => ({ id: cellId(i, column), value: row[column], onValue: (value: string) => changeRow(row.id, { [column]: value }) })
         return <div key={row.id} className={`calc-line${small ? ' calc-tiny' : ''}`} role="group" aria-label={nameOf(row, i)}>
           <div className="calc-cells">
             <NameBox id={cellId(i, 'name')} label={i18n.t('Material name')} placeholder={unnamed(i)} value={typedName(row)} onValue={name => changeRow(row.id, { name, sample: undefined })} />
-            <Box {...cell('amount')} className="calc-cell calc-amount-cell" label={percent ? i18n.t('Percentage') : i18n.t('Amount')} suffix={percent ? '%' : undefined}
+            <Box {...cell('amount')} className="calc-cell calc-amount-cell" label={percent ? <Both full={i18n.t('Percentage')} short={i18n.t('Percent')} /> : i18n.t('Amount')} suffix={percent ? '%' : undefined} sum={i18n.t('Add another amount')}
               invalid={rowProblem === 'amount'} describedBy={noteId} />
             <Box {...cell('strength')} className="calc-cell calc-strength" label={twoStrengths ? <Both full={i18n.t('Trial strength')} short={i18n.t('Trial')} /> : i18n.t('Strength')} suffix="%"
               invalid={rowProblem === 'strength'} describedBy={noteId} />
             {twoStrengths && <Box id={cellId(i, 'batchStrength')} className="calc-cell calc-batch" label={<Both full={i18n.t('Batch strength')} short={i18n.t('Batch')} />} suffix="%"
               value={row.batchStrength ?? row.strength} onValue={batchStrength => changeRow(row.id, { batchStrength })} invalid={rowProblem === 'batchStrength'} describedBy={noteId} />}
-            <Box {...cell('pack')} className="calc-cell calc-pack" label={i18n.t('Pack size')} missing={needs && !has.size} invalid={unreadable.pack}
+            <Box {...cell('pack')} className="calc-cell calc-pack" label={i18n.t('Pack size')} missing={needs && !has.size} invalid={unreadable.pack} describedBy={noteId}
               suffix={<UnitSelect label={i18n.t('Pack unit')} value={row.packUnit} onValue={packUnit => changeRow(row.id, { packUnit })} />} />
-            <Box {...cell('price')} className="calc-cell calc-price" label={i18n.t('Pack price')} missing={needs && !has.price} invalid={unreadable.price} suffix={i18n.t('KWD')} />
+            <Box {...cell('price')} className="calc-cell calc-price" label={i18n.t('Pack price')} missing={needs && !has.price} invalid={unreadable.price} describedBy={noteId} suffix={i18n.t('KWD')} />
             <button type="button" className="calc-drop" aria-label={i18n.t('Remove {name}', { name: named(nameOf(row, i)) })} onClick={() => removeRow(i)}><ShopIcon name="close" /></button>
-            {note && <p className="calc-note" id={noteId}>{note}</p>}
+            {note && <div className="calc-note"><p id={noteId}>{note}</p>{dilution && !unreadable.pack && !unreadable.price && <button type="button" onClick={() => diluteRow(i, dilution)}>{i18n.t('Use a {strength} dilution', { strength: percentText(dilution.strength) })}</button>}</div>}
           </div>
           <div className="calc-out">
             <span className="calc-weight">{line && <ColumnWeight grams={line.weight * bottles} long={long} />}</span>
-            <span className="calc-cost">{line && (line.cost !== undefined ? <Money value={line.cost * bottles} /> : priced && noPrice)}</span>
+            <span className="calc-cost">{line && (line.cost !== undefined ? <Money value={line.cost * bottles} /> : priced && noPrice(i))}</span>
           </div>
         </div>
       })}
@@ -237,7 +252,7 @@ export function FormulaTool() {
         </div>
         <div className="calc-out">
           <span className="calc-weight">{result && <><ColumnWeight grams={result.solvent * bottles} long={long} /><small>{i18n.t('about {volume} ml', { volume: ltr((result.solventMl * bottles).toFixed(1)) })}</small></>}</span>
-          <span className="calc-cost">{result && (result.solventCost !== undefined ? <Money value={result.solventCost * bottles} /> : priced && noPrice)}</span>
+          <span className="calc-cost">{result && (result.solventCost !== undefined ? <Money value={result.solventCost * bottles} /> : priced && noPrice())}</span>
         </div>
       </div>}
 
@@ -246,7 +261,7 @@ export function FormulaTool() {
           <strong>{i18n.t('Total')}</strong>
           {result && <p>{!priced ? i18n.t('Add prices to see the cost')
             : result.costComplete ? <>{i18n.t('Cost per bottle')} <b><Money value={result.cost} /></b></>
-              : <><span className="calc-missing">{i18n.t('The cost is incomplete. Price missing: {names}.', { names: missingNames.join(locale === 'ar' ? '، ' : ', ') })}</span> <button type="button" onClick={fixPrice}>{i18n.t('Add the price')}</button></>}</p>}
+              : <><span className="calc-missing">{i18n.t('The cost is incomplete. Check the price and pack size: {names}.', { names: missingNames.join(locale === 'ar' ? '، ' : ', ') })}</span> <button type="button" onClick={fixPrice}>{i18n.t('Go to the price')}</button></>}</p>}
         </div>
         <div className="calc-out">
           <span className="calc-weight">{result && <ColumnWeight grams={batch} long={long} />}</span>
@@ -290,26 +305,27 @@ export function FormulaTool() {
               <td role="cell" data-label={i18n.t('Pure weight')}><Weight grams={line.pure * bottles} /></td>
               <td role="cell" data-label={i18n.t('Share of oils')}><Percent value={line.oilShare} /></td>
               <td role="cell" data-label={i18n.t('Share of perfume')}><Percent value={line.finishedShare} /></td>
-              {priced && <td role="cell" data-label={i18n.t('Cost')}>{line.cost !== undefined ? <Money value={line.cost * bottles} /> : noPrice}</td>}
+              {priced && <td role="cell" data-label={i18n.t('Cost')}>{line.cost !== undefined ? <Money value={line.cost * bottles} /> : noPrice(i)}</td>}
             </tr>
           })}
           {!oilOnly && <tr role="row">
             <th role="rowheader" scope="row">{solvent}</th>
             <td role="cell" data-label={i18n.t('Weight')}><Weight grams={result.solvent * bottles} /></td>
             <td role="cell" className="calc-none" /><td role="cell" className="calc-none" /><td role="cell" className="calc-none" />
-            {priced && <td role="cell" data-label={i18n.t('Cost')}>{result.solventCost !== undefined ? <Money value={result.solventCost * bottles} /> : noPrice}</td>}
+            {priced && <td role="cell" data-label={i18n.t('Cost')}>{result.solventCost !== undefined ? <Money value={result.solventCost * bottles} /> : noPrice()}</td>}
           </tr>}
         </tbody>
       </table>
       <dl>
         <div><dt>{i18n.t('All oils together')}</dt><dd><Weight grams={result.mix * bottles} /> <small>{i18n.t('about {volume} ml', { volume: ltr((result.mixMl * bottles).toFixed(1)) })}</small></dd></div>
+        <div><dt>{i18n.t('Strength of the oil mix')}</dt><dd><Percent value={result.mixStrength} /></dd></div>
         {priced && <div><dt>{result.costComplete ? i18n.t('Cost per bottle') : i18n.t('Cost per bottle so far')}</dt><dd><b><Money value={result.cost} /></b></dd></div>}
         {priced && bottles > 1 && <div><dt>{result.costComplete ? i18n.t('Cost for all bottles') : i18n.t('Cost for all bottles so far')}</dt><dd><Money value={result.cost * bottles} /></dd></div>}
       </dl>
     </section>}
 
     {result && summary && weighing && <WeighingScreen pours={pours} total={batch} summary={summary}
-      poured={poured.weights === pourWeights ? poured.ids : []} onPoured={ids => setPoured({ weights: pourWeights, ids })} onClose={() => setWeighing(false)} />}
+      poured={poured.formula === formulaKey ? poured.ids : []} onPoured={ids => setPoured({ formula: formulaKey, ids })} onClose={() => setWeighing(false)} />}
     {result && summary && <PrintSheet pours={pours} total={batch} summary={summary} />}
   </>
 }

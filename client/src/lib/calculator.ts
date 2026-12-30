@@ -5,10 +5,11 @@
 
 /** Reads a typed number, in Arabic or Latin digits. A blank box is undefined and anything unreadable is NaN. */
 export function parseNumber(text: string): number | undefined {
-  const plain = text.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replaceAll('٬', '').replaceAll('،', ',')
+  const plain = text.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replaceAll('،', ',')
   // A lone point is a number still being typed.
   if (!plain || plain === '.') return undefined
-  // 1,000 can mean one or a thousand, so it is not guessed. 0,125 can only be a decimal.
+  // 1,000 can mean one or a thousand, so it is not guessed. 0,125 can only be a decimal. The Arabic thousands mark
+  // is refused too, because it is easily typed for the decimal mark.
   if (/^[1-9]\d{0,2},\d{3}$/.test(plain)) return NaN
   const number = plain.replace(/[٫,]/, '.')
   return /^(\d+\.?\d*|\.\d+)$/.test(number) ? Number(number) : NaN
@@ -113,6 +114,8 @@ export function formula({ mode, rows, size, unit, concentration, oilDensity, sol
     /** Approximate, like the bottle weight. */
     mixMl: batch / density - solventMl,
     concentration: finished,
+    /** Pure oil in the oils as weighed, before the solvent. */
+    mixStrength: pureWeight / mix * 100,
     /** For one bottle. */
     cost: known,
     costComplete: costs.every(cost => cost !== undefined),
@@ -126,7 +129,7 @@ export function dilute(known: 'total' | 'material' | 'solvent', grams: number, c
   const material = known === 'total' ? grams * wanted / current
     : known === 'material' ? grams : grams * wanted / (current - wanted)
   const sum = material * current / wanted
-  return { material, solvent: sum - material, total: sum }
+  return { material, solvent: Math.max(0, sum - material), total: sum }
 }
 
 // OIML R 22 at 20 °C: the density in kg/m³ of ethanol and water, from the ethanol's share of the weight.
@@ -158,7 +161,7 @@ export function alcoholForBatch(grams: number, oil: number, current: number, wan
   if (wanted > current) return
   const liquid = grams * (1 - oil / 100)
   const alcohol = liquid * ethanolShare(wanted) / ethanolShare(current)
-  const water = liquid - alcohol
+  const water = Math.max(0, liquid - alcohol)
   return { alcohol, alcoholMl: alcohol / alcoholDensity(current), water, waterMl: water / alcoholDensity(0) }
 }
 
@@ -193,9 +196,11 @@ export function phototoxicLimit(rows: { share: number; limit: number }[]) {
   return used > 0 ? Math.min(100, 100 / used) : 100
 }
 
+/** Anything smaller is left over from floating-point arithmetic. */
+const nothing = 1e-9
 /** Three decimals below 1 g, for scales that read 0.001 g. */
-export const weightDigits = (grams: number) => grams > 0 && grams < 0.9995 ? 3 : 2
-export const formatWeight = (grams: number) => grams > 0 && grams < 0.0005 ? '<0.001' : grams.toFixed(weightDigits(grams))
+export const weightDigits = (grams: number) => grams > nothing && grams < 0.9995 ? 3 : 2
+export const formatWeight = (grams: number) => grams > nothing && grams < 0.0005 ? '<0.001' : grams.toFixed(weightDigits(grams))
 
 /** Up to four decimals without trailing zeros, because restricted amounts can be very small. */
 export const formatSmall = (value: number) => value > 0 && value < 0.00005 ? '<0.0001' : String(Number(value.toFixed(4)))

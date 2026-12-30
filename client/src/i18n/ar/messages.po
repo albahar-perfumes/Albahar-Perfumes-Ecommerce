@@ -8389,6 +8389,11 @@ msgstr "أدوات الحاسبة"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/fields.tsx
+msgid "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
+msgstr "راجع الخانة المحددة. اكتب رقمًا مثل {whole} أو {decimal}، من دون فاصلة للآلاف."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
 msgid "Check the marked box. It needs a number above {low} and no more than {high}."
 msgstr "راجع الخانة المحددة. اكتب رقمًا أكبر من {low} ولا يزيد على {high}."
 
@@ -8442,6 +8447,16 @@ msgstr "بدأت تركيبة جديدة."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "{name} is now a {strength} dilution."
+msgstr "أصبحت {name} مخففة بتركيز {strength}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "{name} is now a {strength} dilution. Its pack makes {size} of it."
+msgstr "أصبحت {name} مخففة بتركيز {strength}. تكفي عبوتها لتحضير {size} منها."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "about {volume} ml"
 msgstr "نحو {volume} مل"
 
@@ -8458,17 +8473,27 @@ msgstr "الوزن الكلي {weight}."
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
 msgid "EDT"
-msgstr "تواليت"
+msgstr "EDT"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
 msgid "EDP"
-msgstr "بارفان"
+msgstr "EDP"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
 msgid "Extrait"
 msgstr "إكستريه"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Check the price"
+msgstr "راجع السعر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Pack size missing"
+msgstr "حجم العبوة ناقص"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8617,8 +8642,13 @@ msgstr "اكتب تركيزًا أكبر من {low} ولا يزيد على {high
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Too small for a {scale} g scale. Dilute this material to {strength}, then weigh {weight} of it."
-msgstr "هذا الوزن أصغر مما يقيسه ميزان {scale} غ. خفّف المادة إلى {strength}، ثم زِن منها {weight}."
+msgid "Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands."
+msgstr "اكتب حجم العبوة وسعرها رقمين مثل {whole} أو {decimal}، من دون فاصلة للآلاف."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
+msgstr "هذا الوزن أصغر مما يقيسه ميزان {scale} غ. إذا خُففت المادة إلى {strength} يصبح وزنها {weight}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8627,14 +8657,24 @@ msgstr "هذا الوزن أصغر مما يقيسه ميزان {scale} غ. حض
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Type a material and its amount."
-msgstr "اكتب اسم المادة ومقدارها."
+msgid "Type a material and its amount. Weigh each addition, because drops differ in size."
+msgstr "اكتب اسم المادة ومقدارها. زِن كل إضافة، لأن حجم القطرات يختلف."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
 #: src/components/calculator/OtherTools.tsx
 msgid "Material name"
 msgstr "اسم المادة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Percent"
+msgstr "النسبة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Add another amount"
+msgstr "أضف مقدارًا آخر"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8650,6 +8690,11 @@ msgstr "التحضير"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Pack unit"
 msgstr "وحدة العبوة"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Use a {strength} dilution"
+msgstr "استخدم تخفيف {strength}"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8701,13 +8746,13 @@ msgstr "تكلفة الزجاجة"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "The cost is incomplete. Price missing: {names}."
-msgstr "التكلفة غير مكتملة. السعر ناقص: {names}."
+msgid "The cost is incomplete. Check the price and pack size: {names}."
+msgstr "التكلفة غير مكتملة. راجع السعر وحجم العبوة: {names}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Add the price"
-msgstr "أكمل السعر"
+msgid "Go to the price"
+msgstr "اذهب إلى السعر"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8769,6 +8814,11 @@ msgstr "من العطر"
 #: src/components/calculator/FormulaTool.tsx
 msgid "All oils together"
 msgstr "الزيوت معًا"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Strength of the oil mix"
+msgstr "تركيز خليط الزيوت"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8897,6 +8947,11 @@ msgstr "تركيز الكحول المطلوب"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
+msgid "Check the marked box. The oil share is a number from {low} to less than {high}."
+msgstr "راجع الخانة المحددة. اكتب نسبة الزيت رقمًا من {low} إلى أقل من {high}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
 msgid "Water to add"
 msgstr "الماء الذي تضيفه"
 
@@ -9007,11 +9062,6 @@ msgstr "راجع الخانة المحددة. اكتب كل حصة رقمًا م
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
-msgid "Check the marked box. It needs a number."
-msgstr "راجع الخانة المحددة. اكتب رقمًا."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/OtherTools.tsx
 msgid "What does the limit cover?"
 msgstr "على ماذا ينطبق الحد؟"
 
@@ -9038,7 +9088,7 @@ msgstr "الحد من المورّد"
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
 msgid "Perfume strength you plan"
-msgstr "تركيز العطر الذي تنويه"
+msgstr "تركيز العطر المخطط له"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
@@ -9073,7 +9123,7 @@ msgstr "مجموع النسب في التركيبة {total}. اجعله {limit} 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
 msgid "The strength you plan is above this limit."
-msgstr "التركيز الذي تنويه أعلى من هذا الحد."
+msgstr "التركيز المخطط له أعلى من هذا الحد."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
@@ -9134,6 +9184,11 @@ msgstr "معطّر بالأعواد"
 #: src/components/calculator/OtherTools.tsx
 msgid "From the guidance for IFRA Amendment 51. Check the latest version before you rely on it."
 msgstr "من الدليل المرافق للتعديل 51 من IFRA. راجع أحدث نسخة قبل الاعتماد عليه."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/Weighing.tsx
+msgid "Too small for a {scale} g scale."
+msgstr "أصغر مما يقيسه ميزان {scale} غ."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/Weighing.tsx

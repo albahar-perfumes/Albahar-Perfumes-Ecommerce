@@ -1,17 +1,19 @@
 import axe from 'axe-core'
 import { expect, test, type Page } from '@playwright/test'
 
+const withoutServer = (page: Page, baseURL: string | undefined) => page.context().route('**/*', route => {
+  const url = new URL(route.request().url())
+  if (url.origin !== baseURL) return route.abort()
+  if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
+  return route.continue()
+})
+
 async function open(page: Page, baseURL: string | undefined, { locale = 'en', tool = '' } = {}) {
   await page.addInitScript(value => {
     localStorage.setItem('locale', value)
     localStorage.setItem('cookie-consent:v1', 'rejected')
   }, locale)
-  await page.context().route('**/*', route => {
-    const url = new URL(route.request().url())
-    if (url.origin !== baseURL) return route.abort()
-    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, data: [], total: 0 } })
-    return route.continue()
-  })
+  await withoutServer(page, baseURL)
   await page.goto(`/calculator${tool && `?tool=${tool}`}`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
@@ -20,7 +22,7 @@ const panel = (page: Page) => page.locator('.calc-panel:not([hidden])')
 const row = (page: Page, name: string) => panel(page).getByRole('group', { name, exact: true })
 const total = (page: Page) => panel(page).locator('.calc-sum .calc-out')
 
-test('a maker edits the example, weighs it and finds it again after a reload', async ({ page, baseURL }) => {
+test('a maker edits the example and finds it again after a reload', async ({ page, baseURL }) => {
   await open(page, baseURL)
   await expect(row(page, 'Patchouli oil').locator('.calc-weight')).toHaveText('4.38 g')
   await expect(row(page, 'Solvent').locator('.calc-weight')).toContainText('27.02 g')
@@ -28,15 +30,15 @@ test('a maker edits the example, weighs it and finds it again after a reload', a
   await expect(panel(page).locator('.calc-sum p')).toHaveText('Cost per bottle 5.525 KWD')
 
   // Enter goes down the column and adds a row after the last one.
-  await row(page, 'Sandalwood oil').getByLabel('Amount').press('Enter')
+  await row(page, 'Sandalwood oil').getByRole('textbox', { name: 'Amount' }).press('Enter')
   await expect(panel(page).getByLabel('Material name').last()).toBeFocused()
   await page.keyboard.type('Musk')
   await page.keyboard.press('Enter')
   // 1.5 of 7.2 pure parts, in 8.324 g of pure oil.
   await page.keyboard.type('١+٠٫٥')
   await expect(row(page, 'Musk').locator('.calc-weight')).toHaveText('1.73 g')
-  await expect(panel(page).locator('.calc-sum p')).toContainText('The cost is incomplete. Price missing: \u2068Musk\u2069.')
-  await page.getByRole('button', { name: 'Add the price' }).click()
+  await expect(panel(page).locator('.calc-sum p')).toContainText('The cost is incomplete. Check the price and pack size: \u2068Musk\u2069.')
+  await page.getByRole('button', { name: 'Go to the price' }).click()
   await expect(row(page, 'Musk').getByLabel('Pack size')).toBeFocused()
 
   await page.getByRole('button', { name: /^Remove .*Musk/ }).click()
@@ -45,20 +47,32 @@ test('a maker edits the example, weighs it and finds it again after a reload', a
   await expect(row(page, 'Musk')).toBeVisible()
   await page.reload()
   await expect(row(page, 'Musk').locator('.calc-weight')).toHaveText('1.73 g')
+})
 
+test('a poured mark belongs to one material, and Back closes the weighing screen', async ({ page, baseURL }) => {
+  await open(page, baseURL)
   await page.getByRole('button', { name: 'Start weighing' }).click()
   const screen = page.getByRole('dialog', { name: 'Weighing' })
-  const musk = screen.getByRole('button', { name: /Musk/ })
-  await musk.click()
-  await expect(musk).toHaveAttribute('aria-pressed', 'true')
+  const sandalwood = screen.getByRole('button', { name: /Sandalwood/ })
+  await sandalwood.click()
+  await expect(sandalwood).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Start weighing' }).click()
-  await expect(musk).toHaveAttribute('aria-pressed', 'true')
+  await expect(sandalwood).toHaveAttribute('aria-pressed', 'true')
   await screen.getByRole('button', { name: 'Close' }).click()
-  // A mark belongs to one weight. It must not survive a change of batch.
-  await panel(page).getByLabel('Bottles').fill('2')
+  await panel(page).getByLabel('Material name').last().fill('Amber')
   await page.getByRole('button', { name: 'Start weighing' }).click()
-  await expect(musk).toHaveAttribute('aria-pressed', 'false')
+  await expect(screen.getByRole('button', { name: /Amber/ })).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Escape')
+
+  // Back closes the weighing screen when it opens another tool.
+  await page.getByRole('link', { name: 'IFRA limits' }).click()
+  await expect(page.getByRole('heading', { name: 'IFRA limits' })).toBeVisible()
+  await page.getByRole('link', { name: 'Formula and cost' }).click()
+  await page.getByRole('button', { name: 'Start weighing' }).click()
+  await page.goBack()
+  await panel(page).getByLabel('Perfume strength you plan').fill('5')
+  await expect(page.locator('dialog.calc-weigh')).toHaveCount(0)
 })
 
 test('a formula that cannot be made shows why and never a weight', async ({ page, baseURL }) => {
@@ -87,12 +101,18 @@ test('a new formula can be undone both ways, and a price that cannot be read get
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(row(page, 'Rose oil')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(row(page, 'Oud').getByLabel('Amount')).toHaveValue('2')
+  await expect(row(page, 'Oud').getByRole('textbox', { name: 'Amount' })).toHaveValue('2')
   await row(page, 'Oud').getByLabel('Pack price').fill('1,250')
   await expect(row(page, 'Oud').getByLabel('Pack price')).toHaveAttribute('aria-invalid', 'true')
   await expect(panel(page).locator('.calc-sum p')).toContainText('The cost is incomplete')
+  // Materials typed after the last one was removed stay when it comes back.
+  await page.getByRole('button', { name: /^Remove .*Oud/ }).click()
+  await panel(page).getByLabel('Material name').fill('Amber')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(panel(page).getByLabel('Material name')).toHaveCount(2)
+  await page.getByRole('button', { name: /^Remove .*Amber/ }).click()
   // Enter on an empty last row leaves the table instead of adding another one.
-  await row(page, 'Oud').getByLabel('Amount').press('Enter')
+  await row(page, 'Oud').getByRole('textbox', { name: 'Amount' }).press('Enter')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await expect(panel(page).getByLabel('Material name')).toHaveCount(2)
@@ -120,9 +140,10 @@ test('the other tools answer the worked examples', async ({ page, baseURL }) => 
   await page.getByRole('link', { name: 'IFRA limits' }).click()
   // No limit is suggested. The maker types the supplier's.
   await expect(answer).toContainText('Fill in the boxes')
-  await panel(page).getByLabel('Limit from the supplier').fill('0.5')
   await panel(page).getByLabel('Share of the oils').fill('6')
   await panel(page).getByLabel('Substance in it').fill('100')
+  await expect(answer).toContainText('6%')
+  await panel(page).getByLabel('Limit from the supplier').fill('0.5')
   await expect(answer).toContainText('8.33%')
   await panel(page).getByLabel('Perfume strength you plan').fill('9')
   await expect(answer).toContainText('above this limit')
@@ -149,11 +170,7 @@ test('the calculator works when the browser blocks storage', async ({ page, base
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError') } })
   })
-  await page.context().route('**/*', route => {
-    const url = new URL(route.request().url())
-    if (url.origin !== baseURL) return route.abort()
-    return url.pathname.startsWith('/api/') ? route.fulfill({ json: { ok: true, data: [], total: 0 } }) : route.continue()
-  })
+  await withoutServer(page, baseURL)
   await page.goto('/calculator')
   await page.locator('#calc-size').fill('100')
   await expect(total(page)).toContainText('83.24')

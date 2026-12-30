@@ -32,6 +32,7 @@ export interface DraftRow {
 
 export const blankRow = (rows: DraftRow[] = []): DraftRow =>
   ({ id: Math.max(0, ...rows.map(row => row.id)) + 1, name: '', amount: '', strength: '100', pack: '', packUnit: 'g', price: '' })
+export const isBlank = (row: DraftRow) => !row.sample && !row.name && !row.amount && !row.pack && !row.price
 
 export const exampleDraft: Draft = {
   size: '50', unit: 'ml', bottles: '1', amounts: 'parts', concentration: '20', oilOnly: false,
@@ -86,7 +87,7 @@ export function solve(draft: Draft) {
   const blocked = rows.some(row => row.problem) || !inputs.length
   const answer = blocked || wrong.size || !size || !bottles || !oilDensity ? undefined : formula({
     mode: percent ? 'percent' : oilOnly ? 'oil' : 'parts',
-    rows: inputs, size, unit: draft.unit, concentration: concentration ?? 0, oilDensity, solventDensity: solventDensity ?? 1,
+    rows: inputs, size, unit: draft.unit, concentration: concentration ?? 0, oilDensity, solventDensity: solventDensity || 1,
     solventPrice: Number.isNaN(solventPrice) ? undefined : solventPrice,
   })
   const ok = answer && !answer.problem ? answer : undefined
@@ -99,19 +100,35 @@ export function solve(draft: Draft) {
     result: ok,
     rows: rows.map(row => ({ ...row, strength: row.input?.batchStrength, line: row.input && ok?.lines[next++] })),
     unreadableSolventPrice: Number.isNaN(solventPrice),
-    /** Nobody asked for a cost until the first price is in. A price that cannot be read counts, so it gets a message. */
-    priced: !!ok?.lines.some(line => line.cost !== undefined) || rows.some(row => row.unreadable.pack || row.unreadable.price),
+    /** Nobody asked for a cost until something about a price is typed. */
+    priced: (!oilOnly && !!draft.solventPrice.trim()) || draft.rows.some((row, i) => rows[i].input && (row.pack.trim() || row.price.trim())),
   }
 }
 
+/** A 0.01 g scale cannot weigh less than this reliably. */
+export const smallest = 0.02
+
 /**
- * A 0.01 g scale cannot weigh less than 0.02 g reliably. Weighing more of a weaker dilution gives the same oil.
- * Returns undefined for a weight that is fine, and no dilution when even 1% is too small.
+ * The same formula with one material as a 10% or 1% dilution, which weighs enough for the scale.
+ * Undefined when the formula has no solvent to give up for it.
  */
-export function tooSmall(weight: number, pure: number, strength: number) {
-  if (weight >= 0.02) return
-  const dilution = [10, 1].find(option => option < strength && pure * 100 / option >= 0.02)
-  return { dilution: dilution && { strength: dilution, weight: pure * 100 / dilution } }
+export function suggestDilution(draft: Draft, i: number, { rows, bottles, oilOnly, twoStrengths }: ReturnType<typeof solve>) {
+  const { input, line } = rows[i]
+  if (!input || !line || oilOnly) return
+  const strength = [10, 1].find(option => option < input.batchStrength && line.pure * bottles * 100 / option >= smallest)
+  if (!strength) return
+  const times = input.batchStrength / strength
+  const multiply = (value: number) => String(Number((value * times).toFixed(9)))
+  const diluted: Draft = {
+    ...draft,
+    rows: draft.rows.map((row, at) => at !== i ? row : {
+      ...row,
+      ...twoStrengths ? { batchStrength: String(strength) } : { amount: multiply(input.amount), strength: String(strength) },
+      // The pack makes that much more of the dilution, for the same price.
+      pack: input.packSize ? multiply(input.packSize) : row.pack,
+    }),
+  }
+  return solve(diluted).result && { strength, weight: line.pure * bottles * 100 / strength, draft: diluted }
 }
 
 const text = (value: unknown, fallback: string) => typeof value === 'string' ? value.slice(0, 80) : fallback
@@ -122,7 +139,7 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
 export function readDraft(value: unknown): Draft {
   const saved = record(value)
   if (!saved || !Array.isArray(saved.rows)) return exampleDraft
-  const rows = saved.rows.slice(0, 200).flatMap((item, i): DraftRow[] => {
+  const rows = saved.rows.flatMap((item, i): DraftRow[] => {
     const row = record(item)
     return row ? [{
       id: i + 1,

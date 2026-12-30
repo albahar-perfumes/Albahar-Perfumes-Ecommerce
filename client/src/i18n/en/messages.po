@@ -8389,6 +8389,11 @@ msgstr "Calculator tools"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/fields.tsx
+msgid "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
+msgstr "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
 msgid "Check the marked box. It needs a number above {low} and no more than {high}."
 msgstr "Check the marked box. It needs a number above {low} and no more than {high}."
 
@@ -8442,6 +8447,16 @@ msgstr "Started a new formula."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "{name} is now a {strength} dilution."
+msgstr "{name} is now a {strength} dilution."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "{name} is now a {strength} dilution. Its pack makes {size} of it."
+msgstr "{name} is now a {strength} dilution. Its pack makes {size} of it."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "about {volume} ml"
 msgstr "about {volume} ml"
 
@@ -8469,6 +8484,16 @@ msgstr "EDP"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Extrait"
 msgstr "Extrait"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Check the price"
+msgstr "Check the price"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Pack size missing"
+msgstr "Pack size missing"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8617,8 +8642,13 @@ msgstr "Strength must be above {low} and no more than {high}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Too small for a {scale} g scale. Dilute this material to {strength}, then weigh {weight} of it."
-msgstr "Too small for a {scale} g scale. Dilute this material to {strength}, then weigh {weight} of it."
+msgid "Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands."
+msgstr "Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
+msgstr "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8627,14 +8657,24 @@ msgstr "Too small for a {scale} g scale. Make a larger batch."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Type a material and its amount."
-msgstr "Type a material and its amount."
+msgid "Type a material and its amount. Weigh each addition, because drops differ in size."
+msgstr "Type a material and its amount. Weigh each addition, because drops differ in size."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
 #: src/components/calculator/OtherTools.tsx
 msgid "Material name"
 msgstr "Material name"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Percent"
+msgstr "Percent"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Add another amount"
+msgstr "Add another amount"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8650,6 +8690,11 @@ msgstr "Batch"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Pack unit"
 msgstr "Pack unit"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Use a {strength} dilution"
+msgstr "Use a {strength} dilution"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8701,13 +8746,13 @@ msgstr "Cost per bottle"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "The cost is incomplete. Price missing: {names}."
-msgstr "The cost is incomplete. Price missing: {names}."
+msgid "The cost is incomplete. Check the price and pack size: {names}."
+msgstr "The cost is incomplete. Check the price and pack size: {names}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Add the price"
-msgstr "Add the price"
+msgid "Go to the price"
+msgstr "Go to the price"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8769,6 +8814,11 @@ msgstr "Share of perfume"
 #: src/components/calculator/FormulaTool.tsx
 msgid "All oils together"
 msgstr "All oils together"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Strength of the oil mix"
+msgstr "Strength of the oil mix"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8897,6 +8947,11 @@ msgstr "Alcohol strength you want"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
+msgid "Check the marked box. The oil share is a number from {low} to less than {high}."
+msgstr "Check the marked box. The oil share is a number from {low} to less than {high}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
 msgid "Water to add"
 msgstr "Water to add"
 
@@ -9004,11 +9059,6 @@ msgstr "Ratio"
 #: src/components/calculator/OtherTools.tsx
 msgid "Check the marked box. Each share is a number from {low} to {high}."
 msgstr "Check the marked box. Each share is a number from {low} to {high}."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/OtherTools.tsx
-msgid "Check the marked box. It needs a number."
-msgstr "Check the marked box. It needs a number."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
@@ -9134,6 +9184,11 @@ msgstr "Reed diffuser"
 #: src/components/calculator/OtherTools.tsx
 msgid "From the guidance for IFRA Amendment 51. Check the latest version before you rely on it."
 msgstr "From the guidance for IFRA Amendment 51. Check the latest version before you rely on it."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/Weighing.tsx
+msgid "Too small for a {scale} g scale."
+msgstr "Too small for a {scale} g scale."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/Weighing.tsx

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accordParts, accordSteps, alcoholForBatch, dilute, formatSmall, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
+import { exampleDraft, readDraft, solve, suggestDilution } from '../components/calculator/formulaDraft'
 
 const row = (amount: number, strength = 100, more: Partial<Formula['rows'][number]> = {}) => ({ amount, strength, packUnit: 'g' as const, ...more })
 const base: Formula = { mode: 'parts', rows: [], size: 50, unit: 'ml', concentration: 20, oilDensity: 0.95, solventDensity: solvents.ethanol }
@@ -64,10 +65,31 @@ describe('formula', () => {
   })
 })
 
+it('swaps a material that is too small to weigh for a dilution, and keeps the perfume and its cost', () => {
+  const [oil, trace] = exampleDraft.rows
+  for (const twoStrengths of [false, true]) {
+    const draft = { ...exampleDraft, twoStrengths, rows: [oil, { ...trace, amount: '0.003', strength: '100' }] }
+    const before = solve(draft), diluted = suggestDilution(draft, 1, before)
+    const after = solve(diluted!.draft)
+    expect(diluted!.strength).toBe(10)
+    expect(after.rows[1].line!.weight).toBeCloseTo(before.rows[1].line!.weight * 10, 9)
+    expect(after.rows[1].line!.cost).toBeCloseTo(before.rows[1].line!.cost!, 9)
+    expect(after.result!.batch).toBeCloseTo(before.result!.batch, 9)
+    expect(after.result!.solvent + after.result!.mix).toBeCloseTo(after.result!.batch, 9)
+    const oilOnly = { ...draft, oilOnly: true }
+    expect(suggestDilution(oilOnly, 1, solve(oilOnly))).toBeUndefined()
+  }
+})
+
+it('keeps every row of a long saved formula', () => {
+  expect(readDraft({ ...exampleDraft, rows: Array.from({ length: 250 }, () => exampleDraft.rows[0]) }).rows).toHaveLength(250)
+})
+
 it('dilutes from the total, the material or the solvent, and never upwards', () => {
   expect(dilute('total', 100, 20, 5)).toEqual({ material: 25, solvent: 75, total: 100 })
   expect(dilute('material', 100, 45, 10)?.solvent).toBeCloseTo(350, 6)
   expect(dilute('solvent', 4, 45, 10)?.material).toBeCloseTo(1.142857, 6)
+  expect(formatWeight(dilute('material', 15, 1.1, 1.1)!.solvent)).toBe('0.00')
   expect(dilute('total', 100, 5, 20)).toBeUndefined()
   expect(dilute('solvent', 4, 10, 10)).toBeUndefined()
 })
@@ -94,7 +116,7 @@ it('adds a restricted substance and phototoxic oils up across materials', () => 
 it('reads Arabic digits, decimal commas and trial sums, and refuses anything else', () => {
   expect(['٣٫٥', '3,5', '۰.۲', '.5', ' 7 '].map(parseNumber)).toEqual([3.5, 3.5, 0.2, 0.5, 7])
   expect(parseSum('١+0.5+٠٫٢')).toBeCloseTo(1.7, 9)
-  expect(['١٬٠٠٠', '0,125', '1,000', '1,250.5'].map(parseNumber)).toEqual([1000, 0.125, NaN, NaN])
+  expect(['٠٬٥', '١٬٠٠٠', '0,125', '1,000', '1,250.5'].map(parseNumber)).toEqual([NaN, NaN, 0.125, NaN, NaN])
   expect(['-1', '1.2.3', '2e3', 'abc'].map(parseNumber)).toEqual([NaN, NaN, NaN, NaN])
   expect([parseNumber(' '), parseNumber('.'), parseSum(''), parseSum('1+'), parseSum('1+x')]).toEqual([undefined, undefined, undefined, 1, NaN])
   expect([parsePercent('0'), parsePercent('100'), parsePercent('101'), parsePercent('')]).toEqual([NaN, 100, NaN, undefined])

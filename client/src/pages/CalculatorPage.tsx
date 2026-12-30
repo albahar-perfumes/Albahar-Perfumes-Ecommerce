@@ -35,6 +35,6 @@ export function CalculatorPage() {
       {tools.map(({ id, full, short }) => <Link key={id} to={id === 'formula' ? '/calculator' : `/calculator?tool=${id}`} preventScrollReset aria-current={id === current.id ? 'page' : undefined}><Both full={full} short={short} /></Link>)}
     </nav>
     {/* Every tool stays mounted, so its numbers are still there after a look at another one. */}
-    {tools.map(({ id, Tool }) => <div key={id} className="calc-panel" hidden={id !== current.id} onKeyDown={toNextBox}><Tool /></div>)}
+    {tools.map(({ id, Tool }) => <div key={id} className="calc-panel" hidden={id !== current.id} onKeyDown={toNextBox}><Tool active={id === current.id} /></div>)}
   </div>
 }

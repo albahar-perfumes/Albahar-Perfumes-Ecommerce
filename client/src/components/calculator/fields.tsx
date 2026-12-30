@@ -1,8 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
-import { formatWeight, weightDigits } from '../../lib/calculator'
+import { formatWeight, parseNumber, weightDigits } from '../../lib/calculator'
 
 /** Keeps a number or sign in order inside a translated Arabic sentence. */
 export const ltr = (text: string | number) => `\u2066${text}\u2069`
@@ -18,6 +18,13 @@ export const Percent = ({ value }: { value: number }) => <bdi dir="ltr">{value.t
 export const Weight = ({ grams }: { grams: number }) => <Amount unit={i18n.t('g')}>{formatWeight(grams)}</Amount>
 export const Volume = ({ ml }: { ml: number }) => <Amount unit={i18n.t('ml')}>{ml.toFixed(1)}</Amount>
 export const Money = ({ value }: { value: number }) => <Amount unit={i18n.t('KWD')}>{value.toFixed(3)}</Amount>
+
+/** What a column of weights needs to line up: whether any has three decimals, and the longest one for the type size. */
+export function weightColumn(weights: number[]) {
+  const long = weights.some(weight => weightDigits(weight) === 3)
+  const whole = Math.max(1, ...weights.map(weight => formatWeight(weight).indexOf('.')))
+  return { long, style: { '--chars': whole + (long ? 4 : 3) } as CSSProperties }
+}
 
 /** A weight in a column. A hidden zero keeps the decimal points in line when another weight has three decimals. */
 export function ColumnWeight({ grams, long }: { grams: number; long: boolean }) {
@@ -44,17 +51,25 @@ interface BoxProps {
   className?: string
   /** Names keep the page's direction and keyboard. */
   words?: boolean
+  /** Accepts additions such as 1+0.5. The phone's number pad has no plus, so the box shows one. */
+  sum?: string
   placeholder?: string
 }
 
-export function Box({ id, label, value, onValue, suffix, invalid, missing, describedBy, className = '', words, placeholder }: BoxProps) {
+export function Box({ id, label, value, onValue, suffix, invalid, missing, describedBy, className = '', words, sum, placeholder }: BoxProps) {
   return <div className={`calc-box ${className}`}>
     <label htmlFor={id}>{label}</label>
     <div className="calc-box-in">
       <input id={id} value={value} placeholder={placeholder} autoComplete="off" enterKeyHint="next" maxLength={words ? 80 : 40}
         {...words ? { className: 'calc-words' } : { inputMode: 'decimal', dir: 'ltr' }}
         aria-invalid={invalid || undefined} aria-describedby={describedBy} data-missing={missing || undefined}
-        onChange={event => onValue(event.target.value)} onFocus={event => event.target.select()} />
+        onChange={event => onValue(event.target.value)} onFocus={event => { if (!event.target.value.includes('+')) event.target.select() }} />
+      {sum && <button type="button" className="calc-plus" aria-label={sum} onPointerDown={event => event.preventDefault()} onClick={() => {
+        onValue(`${value}+`)
+        const input = document.getElementById(id) as HTMLInputElement
+        input.focus()
+        requestAnimationFrame(() => input.setSelectionRange(input.value.length, input.value.length))
+      }}>+</button>}
       {typeof suffix === 'string' ? <span className="calc-unit">{suffix}</span> : suffix}
     </div>
   </div>
@@ -75,10 +90,12 @@ export function NameBox({ id, label, value, placeholder, onValue }: { id: string
   </div>
 }
 
-/** The message for a box whose number is missing or out of range. */
+/** The message for a box whose text is not a number, or whose number is out of range. */
 export function useRangeText() {
   const { i18n } = useLingui()
-  return (high: number | string) => i18n.t('Check the marked box. It needs a number above {low} and no more than {high}.', { low: ltr(0), high: ltr(high) })
+  return (high: number | string, text: string) => Number.isNaN(parseNumber(text))
+    ? i18n.t('Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('2.5') })
+    : i18n.t('Check the marked box. It needs a number above {low} and no more than {high}.', { low: ltr(0), high: ltr(high) })
 }
 
 export const solventNames = () => ({ ethanol: i18n.t('Ethanol {strength}', { strength: ltr('96%') }), dpg: 'DPG', ipm: 'IPM', tec: 'TEC' })

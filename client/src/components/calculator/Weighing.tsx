@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLingui } from '@lingui/react'
-import { weightDigits } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
-import { ColumnWeight, Weight } from './fields'
+import { ColumnWeight, ltr, Weight, weightColumn } from './fields'
 
 /** One thing to weigh. The weighing screen and the printed sheet show the same list. */
 export interface Pour {
@@ -11,6 +10,13 @@ export interface Pour {
   /** The strength of the bottle to pour from, or the solvent's volume. */
   detail: string
   weight: number
+  /** Less than a 0.01 g scale can weigh. */
+  small?: boolean
+}
+
+function TooSmall() {
+  const { i18n } = useLingui()
+  return <span className="calc-too-small">{i18n.t('Too small for a {scale} g scale.', { scale: ltr('0.01') })}</span>
 }
 
 interface Props {
@@ -43,9 +49,8 @@ export function WeighingScreen({ pours, total, summary, poured, onPoured, onClos
     }
   }, [])
 
-  const long = pours.some(pour => weightDigits(pour.weight) === 3)
-  const wide = pours.some(pour => pour.weight >= 100 || (long && pour.weight >= 10))
-  return <dialog ref={dialog} className={`calc-weigh${wide ? ' calc-long' : ''}`} aria-labelledby="calc-weigh-title" onClose={onClose}>
+  const { long, style } = weightColumn(pours.map(pour => pour.weight))
+  return <dialog ref={dialog} className="calc-weigh" style={style} aria-labelledby="calc-weigh-title" onClose={onClose}>
     <header>
       <div><h2 id="calc-weigh-title">{i18n.t('Weighing')}</h2><p>{summary}</p></div>
       <button type="button" onClick={() => dialog.current?.close()}>{i18n.t('Close')}</button>
@@ -55,7 +60,7 @@ export function WeighingScreen({ pours, total, summary, poured, onPoured, onClos
       const done = poured.includes(pour.id)
       return <li key={pour.id}>
         <button type="button" aria-pressed={done} onClick={() => onPoured(done ? poured.filter(id => id !== pour.id) : [...poured, pour.id])}>
-          <span className="calc-who"><strong>{pour.name}</strong> <small>{pour.detail}</small> {done && <span className="calc-tick"><ShopIcon name="check" />{i18n.t('Poured')}</span>}</span>
+          <span className="calc-who"><strong>{pour.name}</strong> <small>{pour.detail}</small> {pour.small && !done && <TooSmall />} {done && <span className="calc-tick"><ShopIcon name="check" />{i18n.t('Poured')}</span>}</span>
           <span className="calc-big"><ColumnWeight grams={pour.weight} long={long} /></span>
         </button>
       </li>
@@ -72,7 +77,7 @@ export function PrintSheet({ pours, total, summary }: Props) {
     <p>{summary}</p>
     <table>
       <thead><tr><td /><th scope="col">{i18n.t('Material')}</th><th scope="col">{i18n.t('Strength')}</th><th scope="col">{i18n.t('Weight')}</th></tr></thead>
-      <tbody>{pours.map(pour => <tr key={pour.id}><td><span className="calc-square" /></td><td>{pour.name}</td><td>{pour.detail}</td><td><Weight grams={pour.weight} /></td></tr>)}</tbody>
+      <tbody>{pours.map(pour => <tr key={pour.id}><td><span className="calc-square" /></td><td>{pour.name} {pour.small && <TooSmall />}</td><td>{pour.detail}</td><td><Weight grams={pour.weight} /></td></tr>)}</tbody>
       <tfoot><tr><td /><td colSpan={2}>{i18n.t('Total')}</td><td><Weight grams={total} /></td></tr></tfoot>
     </table>
   </section>
