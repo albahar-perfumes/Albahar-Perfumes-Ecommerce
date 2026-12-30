@@ -43,7 +43,12 @@ export function ConfirmDialog({ message, onConfirm, onCancel }: ConfirmDialogPro
   }, [])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="confirm-msg" onKeyDown={e => { if (e.key === 'Escape') onCancel() }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="confirm-msg" onKeyDown={e => {
+      if (e.key !== 'Escape') return
+      // Escape would also close a dialog that this question appears in.
+      e.preventDefault()
+      onCancel()
+    }}>
       <div ref={dialogRef} tabIndex={-1} className="bg-surface-raised rounded-lg p-[min(1.5rem,6vw)] max-w-sm mx-[min(1rem,4vw)] max-h-[95dvh] overflow-y-auto shadow-[0_8px_32px_oklch(0_0_0/0.15)] outline-none animate-scale-in">
         <p id="confirm-msg" className="text-sm mb-6">{message}</p>
         <div className="flex flex-wrap gap-3 justify-end [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button]:min-h-11 [&_button]:min-w-11">

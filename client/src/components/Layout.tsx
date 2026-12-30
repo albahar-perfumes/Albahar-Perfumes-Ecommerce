@@ -51,11 +51,18 @@ export function Layout() {
       </Helmet>
       {!admin && <SeoFallback />}
       <a href="#main-content" tabIndex={0} onClick={event => {
-        if (!isStaffPreview(path, hash)) return
+        if (!admin) return
+        // The link would add a history entry that the router did not create, so Back to it could not ask about unsaved changes.
         event.preventDefault()
         const main = document.getElementById('main-content')
-        main?.focus({ preventScroll: true })
-        main?.scrollIntoView({ behavior: 'instant' })
+        if (!main) return
+        if (!isStaffPreview(path, hash)) {
+          // AdminLayout explains why this area cannot always take focus.
+          main.tabIndex = -1
+          main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true })
+        }
+        main.focus({ preventScroll: true })
+        main.scrollIntoView({ behavior: 'instant' })
       }} className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:min-h-11 focus:px-4 focus:py-2 focus:bg-[var(--color-primary-button)] focus:text-white">
         {i18n.t('Skip to content')}
       </a>

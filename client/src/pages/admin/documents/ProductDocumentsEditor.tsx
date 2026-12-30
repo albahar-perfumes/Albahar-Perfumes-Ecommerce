@@ -8,7 +8,10 @@ import { fileSize } from '../../../lib/fileSize'
 import { Notice, PublishState, UploadForm, type NewDocument } from './DocumentParts'
 import { useDocuments, type Documents } from './useDocuments'
 
-export function ProductDocumentsEditor({ product, name }: { product: number; name: string }) {
+/** The open dialog, and whether it holds anything that staff would lose if they left. */
+export type DocumentsDialog = { element: HTMLElement; unsaved: boolean }
+
+export function ProductDocumentsEditor({ product, name, onDialog }: { product: number; name: string; onDialog: (dialog?: DocumentsDialog) => void }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const documents = useDocuments()
@@ -84,13 +87,13 @@ export function ProductDocumentsEditor({ product, name }: { product: number; nam
     </li>)}</ol> : <p>{i18n.t('No documents linked. This section appears on the product page once you add a published document.')}</p>}
     <Button ref={add} type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => { if (!busy) setAdding(true) }}>{i18n.t('Add documents')}</Button>
     <Notice documents={documents} />
-    {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked}
+    {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked} onDialog={onDialog}
       onAdd={async ids => { await save([...linked, ...ids], i18n.t('Added to this product.')); returnToAdd() }} onClose={() => { setAdding(false); returnToAdd() }} />}
   </section>
 }
 
-function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
-  documents: Documents; product: number; name: string; linked: number[]; onAdd: (ids: number[]) => void; onClose: () => void
+function AddDocuments({ documents, product, name, linked, onDialog, onAdd, onClose }: {
+  documents: Documents; product: number; name: string; linked: number[]; onDialog: (dialog?: DocumentsDialog) => void; onAdd: (ids: number[]) => void; onClose: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -99,7 +102,12 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
   const [uploading, setUploading] = useState(!free.length)
   const [draft, setDraft] = useState<NewDocument>()
   const dialog = useRef<HTMLDialogElement>(null)
+  const unsaved = !!documents.upload || picked.length > 0 || (!!draft && Object.values(draft).some(Boolean))
   useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    if (dialog.current) onDialog({ element: dialog.current, unsaved })
+    return () => onDialog()
+  }, [unsaved, onDialog])
   // The close event arrives later, when a file check could already have started the upload.
   function close() {
     documents.cancelUpload()

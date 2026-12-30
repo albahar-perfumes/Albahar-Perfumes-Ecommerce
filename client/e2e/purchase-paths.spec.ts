@@ -1491,6 +1491,31 @@ test.describe('product editor', () => {
     await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 })
   })
 
+  test('leaving a product asks while its documents dialog holds a new document', async ({ page }) => {
+    // The upload never ends.
+    await page.route('**/api/admin/documents', route => route.request().method() === 'GET' ? route.fulfill(answer({ documents: [], products: [] })) : undefined)
+    await page.getByRole('link', { name: 'Product documents' }).click()
+    await expect(page.getByRole('heading', { name: 'Product documents' })).toBeVisible()
+    await page.goBack()
+    await page.getByRole('button', { name: 'Add documents' }).click()
+    const adding = page.getByRole('dialog', { name: 'Add PDFs to Oud' }), question = page.getByRole('dialog', { name: 'Leave this page?' }), title = field(page, 'English title')
+    const leave = () => page.evaluate(() => history.forward())
+    await title.fill('Guide')
+    await leave()
+    await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(question).toHaveCount(0)
+    await expect(adding).toBeVisible()
+    await expect(title).toHaveValue('Guide')
+    await field(page, 'Arabic title').fill('دليل')
+    await page.getByLabel('Choose a PDF').setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+    await page.getByRole('button', { name: 'Upload', exact: true }).click()
+    await expect(adding.getByRole('progressbar')).toBeVisible()
+    await leave()
+    await question.getByRole('button', { name: 'Confirm' }).click()
+    await expect(page).toHaveURL(/\/admin\/documents$/)
+  })
+
   for (const lang of ['en', 'ar']) test(`the focused control stays visible when a document save finishes late in ${lang}`, async ({ page }) => {
     const saving = Promise.withResolvers<void>()
     const documents = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title_en: `Care guide ${i + 1}`, title_ar: `دليل العناية ${i + 1}`, size: 1000, published: true }))

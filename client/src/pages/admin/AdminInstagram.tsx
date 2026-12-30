@@ -55,6 +55,7 @@ export function AdminInstagram() {
   async function handleManualThumbnail(id: number) {
     const url = manualUrl[id]?.trim()
     if (!url) return
+    setActionError('')
     setSavingManual((prev) => ({ ...prev, [id]: true }))
     try {
       await updateAdminInstagramPostThumbnail(id, url)
@@ -84,6 +85,7 @@ export function AdminInstagram() {
         </p>
         <textarea
           value={urlInput}
+          readOnly={saving}
           onChange={(e) => setUrlInput(e.target.value)}
           rows={6}
           className="w-full border border-border rounded-lg p-3 text-sm bg-white dark:bg-bg resize-none"
@@ -108,9 +110,11 @@ export function AdminInstagram() {
         </div>
       )}
 
+      {actionError && <p role="alert" className="text-destructive mb-3">{actionError}</p>}
+
       <PageState
         loading={loading}
-        error={fetchError || actionError}
+        error={fetchError}
         empty={!loading && !!(posts) && posts.length === 0}
         emptyMessage={i18n.t('No Instagram posts configured. Add URLs above to show your feed.')}
       >
@@ -139,6 +143,7 @@ export function AdminInstagram() {
                     <input
                       type="text"
                       value={manualUrl[post.id] ?? ''}
+                      readOnly={savingManual[post.id]}
                       onChange={(e) => setManualUrl((prev) => ({ ...prev, [post.id]: e.target.value }))}
                       placeholder={i18n.t('Image URL')}
                       className="min-w-0 flex-1 text-xs px-2 py-1 rounded border border-white/30 bg-white/90 text-black placeholder-gray-500"

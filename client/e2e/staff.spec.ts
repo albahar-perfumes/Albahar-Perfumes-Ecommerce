@@ -480,9 +480,11 @@ const forms: { name: string; path: string; permission: Permission; data?: unknow
 ]
 for (const { name, path, permission, data = [], open, also, field, save } of forms) test(`leaving ${name} asks first and Cancel keeps the entries`, async ({ page }) => {
   await new StaffSession(page).signIn([permission, 'manage_reviews'])
-  for (const url of path === 'settings' ? ['settings', 'admin/settings'] : [`admin/${path}`]) await page.route(`**/api/${url}`, route => route.fulfill({ json: { ok: true, data } }))
-  await page.route(`**/api/admin/${path}/1`, route => route.fulfill({ json: { ok: true, data } }))
-  await page.route(`**/api/admin/${path}/9`, route => route.fulfill({ json: { ok: true, data } }))
+  const saving = Promise.withResolvers<void>()
+  for (const url of [path === 'settings' ? path : '', `admin/${path}`, `admin/${path}/1`, `admin/${path}/9`]) await page.route(`**/api/${url}`, async route => {
+    if (route.request().method() !== 'GET') await saving.promise
+    await route.fulfill({ json: { ok: true, data } })
+  })
   const side = page.locator('.admin-side'), dialog = page.getByRole('dialog'), language = side.locator('.shop-language')
   const reviews = side.locator('a[href="/admin/reviews"]'), entry = field(page), text = path === 'settings' ? '30' : 'https://www.instagram.com/p/typed/'
   const keep = async (question: string) => {
@@ -526,11 +528,59 @@ for (const { name, path, permission, data = [], open, also, field, save } of for
   await expect(entry).toHaveValue(text)
   if (save) {
     await page.getByRole('button', { name: save, exact: true }).click()
+    // Text typed now would be lost when the save finishes.
+    await expect(entry).not.toBeEditable()
+    saving.resolve()
     await expect(path === 'settings' ? page.getByText('Settings saved') : page.locator('main').getByRole('button', { name: /^Edit/ })).toBeVisible()
   }
   await reviews.click()
   if (!save) await dialog.getByRole('button', { name: 'Confirm' }).click()
   await expect(page).toHaveURL(/reviews$/)
+})
+
+test('Back asks after the skip link, and only once while the logout question is open', async ({ page }) => {
+  await new StaffSession(page).signIn(['edit_store_settings', 'manage_reviews'])
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: savedSettings } }))
+  await page.goto('/admin/reviews')
+  await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  await expect(page.locator('#main-content')).toBeFocused()
+  await page.getByRole('link', { name: 'Store settings' }).click()
+  const days = page.getByLabel('Return window for sealed products (days)'), dialog = page.getByRole('dialog'), cancel = dialog.getByRole('button', { name: 'Cancel' })
+  await days.fill('30')
+  await page.goBack()
+  await expect(dialog).toContainText(leaveQuestion.en)
+  await cancel.click()
+  await page.getByRole('button', { name: 'Logout' }).click()
+  await expect(cancel).toBeFocused()
+  await page.goBack()
+  await expect(page).toHaveURL(/settings$/)
+  await expect(dialog).toHaveCount(1)
+  await expect(dialog).toContainText('Log out?')
+  await expect(cancel).toBeFocused()
+  await cancel.click()
+  await page.goBack()
+  await expect(dialog).toContainText(leaveQuestion.en)
+  await cancel.click()
+  await expect(days).toHaveValue('30')
+})
+
+test('a thumbnail address stays in its field after a failed save', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_pages_and_content'])
+  await page.route('**/api/admin/instagram/posts', route => route.fulfill({ json: { ok: true, data: [{ id: 1, url: 'https://www.instagram.com/p/a/', thumbnail_url: null, caption: null }] } }))
+  const saving = Promise.withResolvers<void>()
+  await page.route('**/api/admin/instagram/posts/1', async route => {
+    await saving.promise
+    await route.fulfill({ status: 500, json: { ok: false, error: 'Not saved' } })
+  })
+  await page.goto('/admin/instagram')
+  const address = page.getByPlaceholder('Image URL')
+  await address.fill('https://example.test/oud.jpg')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(address).not.toBeEditable()
+  saving.resolve()
+  await expect(page.getByRole('alert')).toContainText('Not saved')
+  await expect(address).toHaveValue('https://example.test/oud.jpg')
+  await expect(address).toBeEditable()
 })
 
 test('changing the section of the store settings asks before it clears entries', async ({ page }) => {

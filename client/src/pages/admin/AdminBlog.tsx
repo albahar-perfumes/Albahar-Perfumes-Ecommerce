@@ -8,6 +8,7 @@ import { Input, Textarea } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import type { BlogPost } from '../../lib/types'
+import { useFailedSaveFocus } from '../../hooks/useInlineEditor'
 import { useUnsavedChanges } from './useUnsavedChanges'
 
 const EMPTY = { title_ar: '', title_en: '', excerpt_ar: '', excerpt_en: '', body_ar: '', body_en: '', image_url: '', meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '', published: false }
@@ -26,6 +27,8 @@ export function AdminBlog() {
   const [opened, setOpened] = useState(EMPTY)
   const unsaved = showForm && (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).some(key => form[key] !== opened[key])
   const { dialog, ask } = useUnsavedChanges(unsaved)
+  const [saving, setSaving] = useState(false)
+  const title = useFailedSaveFocus(!!error && !saving)
   const [deleteId, setDeleteId] = useState<number | null>(null)
 
   const [revision, setRevision] = useState(0)
@@ -49,6 +52,7 @@ export function AdminBlog() {
       return
     }
     setError('')
+    setSaving(true)
     const data = { ...form, published: form.published ? 1 : 0 } as Partial<BlogPost>
     const action = editId
       ? updateAdminBlogPost(editId, data)
@@ -58,7 +62,7 @@ export function AdminBlog() {
       setEditId(null)
       setForm(EMPTY)
       load()
-    }).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Save failed')))
+    }).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Save failed'))).finally(() => setSaving(false))
   }
 
   function remove() {
@@ -74,7 +78,7 @@ export function AdminBlog() {
       <Seo title={i18n.t('Manage Blog')} />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Blog Posts')}</h1>
-        <Button onClick={() => { setShowForm(!showForm); if (!showForm) { setEditId(null); setForm(EMPTY); setOpened(EMPTY); setError('') } }}>
+        <Button disabled={saving} onClick={() => { setShowForm(!showForm); if (!showForm) { setEditId(null); setForm(EMPTY); setOpened(EMPTY); setError('') } }}>
           {showForm ? i18n.t('Cancel') : i18n.t('New Post')}
         </Button>
       </div>
@@ -82,9 +86,9 @@ export function AdminBlog() {
       {error && <p className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
 
       {showForm && (
-        <div className="p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
+        <fieldset disabled={saving} className="min-w-0 p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Input placeholder={i18n.t('Title (EN) *')} value={form.title_en} onChange={(e) => setForm({ ...form, title_en: e.target.value })} />
+            <Input ref={title} placeholder={i18n.t('Title (EN) *')} value={form.title_en} onChange={(e) => setForm({ ...form, title_en: e.target.value })} />
             <Input placeholder={i18n.t('Title (AR) *')} value={form.title_ar} onChange={(e) => setForm({ ...form, title_ar: e.target.value })} />
             <Input placeholder={i18n.t('Excerpt (EN)')} value={form.excerpt_en} onChange={(e) => setForm({ ...form, excerpt_en: e.target.value })} />
             <Input placeholder={i18n.t('Excerpt (AR)')} value={form.excerpt_ar} onChange={(e) => setForm({ ...form, excerpt_ar: e.target.value })} />
@@ -101,7 +105,7 @@ export function AdminBlog() {
             {i18n.t('Published')}
           </label>
           <Button onClick={save}>{editId ? i18n.t('Update Post') : i18n.t('Create Post')}</Button>
-        </div>
+        </fieldset>
       )}
 
       <PageState loading={loading} error={error} empty={!loading && !error && posts.length === 0} emptyMessage={i18n.t('No posts yet')}>
@@ -118,7 +122,7 @@ export function AdminBlog() {
                   </p>
                 </div>
                 <div className="flex gap-2 shrink-0">
-                  <Button variant="ghost" onClick={() => ask(unsaved, () => { setEditId(p.id); setForm(formOf(p)); setOpened(formOf(p)); setShowForm(true) })}>{i18n.t('Edit')}</Button>
+                  <Button variant="ghost" disabled={saving} onClick={() => ask(unsaved, () => { setEditId(p.id); setForm(formOf(p)); setOpened(formOf(p)); setShowForm(true) })}>{i18n.t('Edit')}</Button>
                   <Button variant="ghost" onClick={() => setDeleteId(p.id)} className="text-destructive">{i18n.t('Delete')}</Button>
                 </div>
               </div>
