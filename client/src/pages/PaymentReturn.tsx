@@ -172,7 +172,8 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   } else if (status === 'cancelled') {
     title = i18n.t('Payment Cancelled')
     intro = i18n.t('Payment was not completed. You can try again.')
-    const address = user && paidAddress ? `${direct ? '&' : '?'}address=${paidAddress}` : ''
+    // A deleted address leaves this empty, so checkout asks for one instead of choosing another.
+    const address = user && paidAddress !== undefined ? `${direct ? '&' : '?'}address=${paidAddress ?? ''}` : ''
     actions = <ButtonLink to={(direct ?? '/checkout') + address}>{i18n.t('Back to Checkout')}</ButtonLink>
     links = trackOrder()
   } else {

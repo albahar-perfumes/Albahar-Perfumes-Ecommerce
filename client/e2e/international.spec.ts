@@ -215,18 +215,43 @@ test('checkout keeps the chosen address after a cancelled payment', async ({ pag
 test('checkout replaces neither the default address nor a deleted address of a cancelled payment', async ({ page }) => {
   test.slow() // Firefox takes over 20 seconds for these page loads.
   const addresses = [kuwait, riyadh, jeddah]
-  await shop(page, { '/api/addresses': addresses }, shopper)
+  await shop(page, { '/api/addresses': addresses, '/api/payment/status': { status: 'cancelled', address_id: null } }, shopper)
   await page.goto('/checkout?address=9')
   await expect(page.getByRole('radio', { name: /Office/ })).toBeChecked()
   // A later order starts from the default address again.
   await page.goto('/cart')
   await page.getByRole('link', { name: 'Checkout' }).click()
   await expect(page.locator('input[name=address]').first()).toBeChecked()
-  await page.goto('/checkout?address=9')
-  await expect(page.getByRole('radio', { name: /Office/ })).toBeChecked()
   addresses.pop()
-  await page.reload()
+  // The order loses its address when the shopper deletes it.
+  await page.goto('/payment/return?status=cancelled&order_id=32&sig=test')
+  await page.getByRole('link', { name: 'Back to Checkout' }).click({ timeout: 15000 })
   await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeVisible()
+  await expect(page.locator('input[name=address]:checked')).toHaveCount(0)
+})
+
+test('checkout asks for an address again when the submitted one is gone', async ({ page }) => {
+  const addresses = [riyadh, jeddah]
+  await shop(page, { '/api/addresses': addresses }, { 'ship-to': 'SA', ...shopper })
+  await page.route('**/api/checkout', route => {
+    addresses.shift()
+    return route.fulfill({ status: 400, json: { ok: false, error: 'ADDRESS_CHANGED' } })
+  })
+  await page.goto('/checkout')
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
+  let answer = () => {}
+  await page.route('**/api/addresses', async route => {
+    await new Promise<void>(resolve => { answer = resolve })
+    return route.fallback()
+  })
+  const pay = page.getByRole('button', { name: /^Pay 16\.000/ })
+  await pay.click()
+  await expect(page.getByText('This address has changed. Check it before you pay.')).toBeVisible()
+  // An address saved now would be missing from the list that is on its way.
+  await expect(page.locator('#add-address')).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Pay/ })).toBeDisabled()
+  answer()
+  await expect(page.getByRole('radio', { name: /Office/ })).toBeVisible()
   await expect(page.locator('input[name=address]:checked')).toHaveCount(0)
 })
 

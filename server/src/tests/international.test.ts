@@ -336,8 +336,6 @@ it('never frees a parcel for a second booking because of a tracking event', asyn
     return [order.status, order.delivery_status, (order.delivery_event as { title: string }).title]
   }
   assert.deepEqual(await track('Waiting Pickup', '09:00'), ['packed', 'waiting_pickup', 'Waiting Pickup'])
-  assert.deepEqual(await track('Cancelled', '08:00'), ['packed', 'waiting_pickup', 'Waiting Pickup'])
-  assert.equal((await refresh(id)).data.title, 'Waiting Pickup', 'staff see the event that the order shows')
   assert.deepEqual(await track('Cancelled', '10:00'), ['packed', 'cancel_reported', 'Cancelled'])
   for (const result of [await ship(id), await change(id, 'dispatched'), await change(id, 'cancelled')]) assert.ok(result.status >= 400)
   assert.equal((await settle(id, 1, false)).status, 200)
@@ -361,9 +359,33 @@ it('knows that the courier has a parcel whose pickup and cancellation arrive tog
   assert.equal((await read(id)).status, 'delivered')
 })
 
-it('keeps the newest tracking event when two answers arrive in reverse order', async () => {
+it('holds a parcel for every new cancellation, whatever its time or place in the history', async () => {
   const id = await paidOrder()
   await ship(id)
+  const pickup = { title: 'Waiting Pickup', updated_at: '2026-12-30T12:00:00Z' }
+  const track = async (...history: object[]) => {
+    app.carrier.history = history
+    await refresh(id)
+    return (await read(id)).delivery_status
+  }
+  assert.equal(await track(pickup), 'waiting_pickup')
+  const histories = [
+    [{ title: 'Cancelled', updated_at: '2026-12-30T13:00:00Z' }, { title: 'Refund processed', updated_at: '2026-12-30T13:05:00Z' }],
+    ...['2026-12-30T12:00:00.000+00:00', 'bad', ''].map(updated_at => [{ title: 'Cancelled', updated_at }, pickup]),
+  ]
+  for (const [i, history] of histories.entries()) {
+    assert.equal(await track(...history), 'cancel_reported', JSON.stringify(history))
+    assert.equal((await change(id, 'dispatched')).status, 400)
+    assert.equal((await settle(id, i + 1, false)).status, 200)
+    assert.equal(await track(...history), 'waiting_pickup', 'staff have already checked this cancellation')
+  }
+  assert.equal(await track(...histories[0], { title: 'Picked Up', updated_at: '2026-12-30T14:00:00Z' }), 'picked_up')
+})
+
+it('holds a cancelled parcel when another answer arrives first', async () => {
+  const id = await paidOrder()
+  await ship(id)
+  app.db.prepare("UPDATE orders SET delivery_status='waiting_validation' WHERE id=?").run(id)
   let answer = () => {}
   const asked = new Promise<void>(received => {
     app.carrier.tracked = () => { received(); return new Promise(resolve => { answer = resolve }) }
@@ -371,11 +393,13 @@ it('keeps the newest tracking event when two answers arrive in reverse order', a
   const first = refresh(id)
   await asked
   app.carrier.tracked = undefined
-  app.carrier.history = [{ title: 'Waiting Pickup', updated_at: '2026-12-30T13:00:00.123009Z' }]
-  assert.equal((await refresh(id)).status, 200)
-  app.carrier.history = [{ title: 'Cancelled', updated_at: '2026-12-30T13:00:00.123002Z' }]
+  const pickup = { title: 'Waiting Pickup', updated_at: '2026-12-30T10:00:00Z' }
+  app.carrier.history = [pickup]
+  assert.equal((await refresh(id)).data.delivery_status, 'waiting_pickup')
+  app.carrier.history = [pickup, { title: 'Cancelled', updated_at: '2026-12-30T12:00:00Z' }]
   answer()
-  assert.deepEqual((await first).data, { changed: false, delivery_status: 'waiting_pickup', title: 'Waiting Pickup' })
+  assert.deepEqual((await first).data, { changed: true, delivery_status: 'cancel_reported', title: 'Cancelled' })
+  assert.equal((await change(id, 'dispatched')).status, 400)
   assert.equal((await ship(id)).status, 409)
 })
 

@@ -140,7 +140,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
   // Until the shopper chooses, use the address of that payment, or the first one in the country that the cart shows.
   // Never pick another country for them, or another address when that one is gone.
   const suggested = paidAddress !== null ? addresses.find(a => a.id === positiveInt(paidAddress)) : addresses.find(a => countryAbroad(a) === shipTo)
-  const selectedAddress = chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : suggested?.id ?? null
+  const selectedAddress = chosenAddress === null ? suggested?.id ?? null
+    : chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : null
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
   const abroad = countryAbroad(selectedAddress === -1 ? guestAddress : addresses.find(a => a.id === selectedAddress))
   const cash = cashChosen && !abroad
@@ -241,7 +242,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setCash(false)
         setPhone(submission.phone)
       }
-      if (raw === 'ADDRESS_CHANGED') setAddressCheck(n => n + 1)
+      if (raw === 'ADDRESS_CHANGED') {
+        setLoadingAddr(true)
+        setAddressCheck(n => n + 1)
+      }
       const stale = raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
       if (stale || raw === 'ADDRESS_CHANGED' || raw === 'DESTINATION_CLOSED' || raw.startsWith('EXPORT_') || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
@@ -472,6 +476,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
     setPayError('')
     setPhoneError('')
+    // Paying confirms the suggested address. If it is gone afterwards, the shopper must choose again.
+    setSelectedAddress(selectedAddress)
     const send = (cash_attempt?: string) => initiatePayment({
       locale,
       cash_attempt,

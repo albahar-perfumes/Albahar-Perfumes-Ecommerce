@@ -109,32 +109,39 @@ const pickedUp = steps.indexOf('picked_up')
 
 const statusOf = (title: string) => title.trim().toLowerCase().replace(/[\s-]+/g, '_').replace('cancelled', 'canceled')
 
-function applyTracking(order: Order, { event, titles }: NonNullable<Awaited<ReturnType<typeof trackShipment>>>) {
+/** The event that the order shows, and the times of the cancellations that staff were already asked to check. */
+type SavedEvent = TrackingEvent & { cancellations?: string[] }
+
+function applyTracking(asked: Order, { event, events }: NonNullable<Awaited<ReturnType<typeof trackShipment>>>) {
   const db = getDb()
-  // Several events can arrive between two checks. The furthest step counts, so a late event never takes a parcel back
-  // and a cancellation never hides that the courier has the parcel.
-  const step = Math.max(...[String(order.delivery_status), ...titles.map(statusOf)].map(status => steps.indexOf(status)))
-  // Another answer can arrive while this one is on its way, so compare with the event saved now.
-  const saved = db.prepare('SELECT delivery_event FROM orders WHERE id=?').pluck().get(order.id) as string | null
-  const latest = saved ? JSON.parse(saved) as TrackingEvent : null
-  const age = compareTimes(event.at, latest?.at ?? '')
-  const isNew = !latest || age > 0 || (age === 0 && event.title !== latest.title)
-  // Tracking never frees a parcel for a new booking. It only asks staff to check, once for each event. After dispatch, staff record the failure.
-  const reported = statusOf(event.title) === 'canceled' && order.status === 'packed' && step < pickedUp && isNew
-  // During a cancellation, staff record the carrier's decision before anything changes.
-  const shownOnly = isCancelling(order.delivery_status) || !(reported || step >= 0)
-  const status = shownOnly ? order.delivery_status : reported ? cancelReported : steps[step]
   return db.transaction(() => {
-    const updated = db.prepare(`UPDATE orders SET delivery_event=?, delivery_status=?, cancel_request=cancel_request+?, delivery_checked_at=datetime('now')
-      WHERE id=? AND delivery_id=? AND delivery_retry_attempt=? AND cancel_request=? AND delivery_status IS ? AND status=?`)
-      .run(JSON.stringify(isNew ? event : latest), status, reported && !shownOnly ? 1 : 0,
-        order.id, order.delivery_id, order.delivery_retry_attempt, order.cancel_request, order.delivery_status, order.status)
-    if (!updated.changes) return false
-    if (shownOnly) return true
-    const moved = step >= pickedUp
-    if (moved && order.status === 'packed') changeOrder(order.id, { status: 'dispatched' }, 'pack_n_move')
+    // Another answer can arrive while this one is on its way, so continue from the order as it is now.
+    // An answer from before a new booking or a new cancellation request says nothing about either.
+    const order = readOrder(asked.id)
+    if (!order || !['packed', 'dispatched'].includes(String(order.status)) || order.delivery_id !== asked.delivery_id
+      || order.delivery_retry_attempt !== asked.delivery_retry_attempt || order.cancel_request !== asked.cancel_request) return false
+    // Several events can arrive between two checks. The furthest step counts, so a late event never takes a parcel back
+    // and a cancellation never hides that the courier has the parcel.
+    const step = Math.max(...[String(order.delivery_status), ...events.map(e => statusOf(e.title))].map(status => steps.indexOf(status)))
+    const latest = order.delivery_event ? JSON.parse(String(order.delivery_event)) as SavedEvent : null
+    const age = compareTimes(event.at, latest?.at ?? '')
+    const isNew = !latest || age > 0 || (age === 0 && event.title !== latest.title)
+    // Tracking never frees a parcel for a new booking. It only asks staff to check, once for each cancellation. The carrier does
+    // not document its times or their order, so neither can excuse a cancellation. After dispatch, staff record the failure.
+    const checked = latest?.cancellations ?? []
+    const cancelled = events.filter(e => statusOf(e.title) === 'canceled' && !checked.includes(e.at)).map(e => e.at)
+    // During a cancellation, staff record the carrier's decision before anything changes.
+    const open = isCancelling(order.delivery_status)
+    const reported = !open && order.status === 'packed' && step < pickedUp && cancelled.length > 0
+    const status = reported ? cancelReported : open || step < 0 ? order.delivery_status : steps[step]
+    const saved: SavedEvent = { ...(latest && !isNew ? latest : event), cancellations: reported ? [...checked, ...cancelled] : checked }
+    db.prepare(`UPDATE orders SET delivery_event=?, delivery_status=?, cancel_request=cancel_request+?, delivery_checked_at=datetime('now') WHERE id=?`)
+      .run(JSON.stringify(saved), status, reported ? 1 : 0, order.id)
+    if (open || reported) return true
+    const moved = step >= pickedUp && order.status === 'packed'
+    if (moved) changeOrder(order.id, { status: 'dispatched' }, 'pack_n_move')
     if (status === 'delivered') changeOrder(order.id, { status: 'delivered' }, 'pack_n_move')
-    return moved && order.status === 'packed' ? 'dispatched' : true
+    return moved ? 'dispatched' : true
   })()
 }
 

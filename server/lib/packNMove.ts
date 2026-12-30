@@ -78,8 +78,8 @@ export async function createShipment(request: ShipmentRequest): Promise<Shipment
 export const compareTimes = (a: string, b: string) => (Date.parse(a) || 0) - (Date.parse(b) || 0) || (a < b ? -1 : a > b ? 1 : 0)
 
 export type TrackingEvent = { title: string; notes: string; location: string; at: string }
-/** The latest event and the titles of all events. Null when the carrier did not answer or does not know the number. */
-export async function trackShipment(number: string): Promise<{ event: TrackingEvent; titles: string[] } | null> {
+/** The latest event and all events. Null when the carrier did not answer or does not know the number. */
+export async function trackShipment(number: string): Promise<{ event: TrackingEvent; events: TrackingEvent[] } | null> {
   const answer = await call('GET', `/shipments/track?pnm_number=${encodeURIComponent(number)}`)
   if (!answer || !accepted(answer) || !Array.isArray(answer.body.trackingResult)) return null
   const events = answer.body.trackingResult.map(object)
@@ -88,8 +88,8 @@ export async function trackShipment(number: string): Promise<{ event: TrackingEv
     ?? events.sort((a, b) => compareTimes(String(a.updated_at), String(b.updated_at))).at(-1)
   if (typeof event?.title !== 'string' || !event.title) return null
   const text = (value: unknown) => typeof value === 'string' ? value.slice(0, 300) : ''
-  return { event: { title: text(event.title), notes: text(event.notes), location: text(event.location), at: text(event.updated_at) },
-    titles: events.map(event => text(event.title)) }
+  const read = (event: Record<string, unknown>) => ({ title: text(event.title), notes: text(event.notes), location: text(event.location), at: text(event.updated_at) })
+  return { event: read(event), events: events.map(read) }
 }
 
 /** The carrier reviews each cancellation, so "pending" does not free the parcel or its stock. */
