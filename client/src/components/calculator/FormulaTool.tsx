@@ -58,7 +58,7 @@ export function FormulaTool({ active }: { active: boolean }) {
   const typedName = (row: DraftRow) => row.sample ? samples[row.sample] : row.name
   const nameOf = (row: DraftRow, i: number) => typedName(row).trim() || unnamed(i)
   const solvent = draft.solvent === 'other' ? i18n.t('Other solvent') : solventNames()[draft.solvent]
-  const forBottles = i18n.t('{count, plural, one {for one bottle} other {for # bottles}}', { count: bottles })
+  const forBottles = i18n.t('{count, plural, one {for one bottle} other {for {number} bottles}}', { count: bottles, number: ltr(bottles) })
 
   function addRow() {
     change({ rows: [...draft.rows, blankRow(draft.rows)] })
@@ -239,11 +239,12 @@ export function FormulaTool({ active }: { active: boolean }) {
         const dilution = small && suggestDilution(draft, i, solved)
         const typedAmount = parseSum(row.amount) ?? 0
         const wrongPack = unreadable.pack ? row.pack : unreadable.price ? row.price : undefined
+        const tooSmallText = i18n.t('Too small for a {scale} g scale.', { scale: ltr('0.01') })
         const note = rowProblem === 'missing' ? undefined
           : rowProblem === 'amount' ? !Number.isNaN(typedAmount) ? rangeText(highestAmount, typedAmount) : i18n.t('Type the amount as a number such as {example} or {sum}, without a mark between thousands.', { example: ltr('2.5'), sum: ltr('1+0.5') })
           : rowProblem ? rangeText('100%', row[rowProblem] ?? row.strength)
-            : wrongPack !== undefined ? !Number.isNaN(parseNumber(wrongPack)) ? rangeText(highestAmount, wrongPack) : i18n.t('Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })
-            : small && asksPack ? i18n.t('Too small for a {scale} g scale.', { scale: ltr('0.01') })
+            : wrongPack !== undefined ? `${!Number.isNaN(parseNumber(wrongPack)) ? rangeText(highestAmount, wrongPack) : i18n.t('Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })}${small ? ` ${tooSmallText}` : ''}`
+            : small && asksPack ? tooSmallText
             : small ? dilution
               ? i18n.t('Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}.', { scale: ltr('0.01'), strength: percentText(dilution.strength), weight: weightText(dilution.weight) })
               : i18n.t('Too small for a {scale} g scale. Make a larger batch.', { scale: ltr('0.01') })

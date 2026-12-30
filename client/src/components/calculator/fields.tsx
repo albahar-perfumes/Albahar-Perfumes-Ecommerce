@@ -96,7 +96,7 @@ export function UnitSelect({ label, value, onValue }: { label: string; value: 'g
 export function NameBox({ id, label, value, placeholder, onValue }: { id: string; label: string; value: string; placeholder: string; onValue: (value: string) => void }) {
   return <div className="calc-name">
     <label className="sr-only" htmlFor={id}>{label}</label>
-    <input id={id} value={value} placeholder={placeholder} autoComplete="off" enterKeyHint="next" maxLength={80} onChange={event => onValue(event.target.value)} />
+    <input id={id} value={value} dir={value ? 'auto' : undefined} placeholder={placeholder} autoComplete="off" enterKeyHint="next" maxLength={80} onChange={event => onValue(event.target.value)} />
   </div>
 }
 

@@ -62,10 +62,16 @@
 [data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 124px 108px 108px 142px 108px 44px; }
 .calc-name { min-width: 0; }
 .calc-name input, .calc-name select { width: 100%; height: 48px; padding-inline: 0 4px; font-size: 1.0625rem; font-weight: 600; border: 1px solid transparent; border-bottom-color: var(--line); background-color: transparent; }
+/* A name in the other language keeps its start in view, and stays in line with the names around it. */
+.calc-name input { padding-inline: 0; }
+.calc-name input:dir(ltr):lang(ar) { text-align: right; }
+.calc-name input:dir(rtl):lang(en) { text-align: left; }
 .calc-name :is(input, select):hover { border-bottom-color: var(--color-ink-muted); }
 .calc-name input::placeholder { color: var(--color-ink-muted); font-weight: 400; opacity: 1; }
 .calc-cell label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .calc-cell { position: relative; }
+/* Room for seven characters, also beside the plus button. */
+.calc-sheet .calc-cell input { padding-inline: 7px; }
 .calc-drop { display: grid; place-items: center; width: 44px; height: 44px; color: var(--color-ink-muted); }
 .calc-drop:hover { color: var(--color-primary-text); background: var(--color-surface); }
 .calc-drop:disabled { opacity: .35; }
@@ -280,11 +286,10 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .calc-sheet .calc-cell label, .calc-solvent .calc-cell label, .calc-side-sheet .calc-line:first-child .calc-cell label { position: absolute; inset-block-start: 3px; inset-inline: 8px; width: auto; height: auto; clip-path: none; font-size: .8125rem; font-weight: 400; line-height: 1.4; color: var(--color-ink-muted); white-space: nowrap; pointer-events: none; }
   .calc-sheet .calc-cell input { height: 54px; padding: 19px 8px 0; }
   .calc-sheet .calc-cell .calc-unit { padding-block-start: 19px; padding-inline-end: 8px; font-size: .875rem; }
-  .calc-sheet :is(.calc-strength, .calc-batch) input { padding-inline: 6px 0; }
-  .calc-sheet :is(.calc-strength, .calc-batch) input:lang(ar) { padding-inline: 0 6px; }
-  .calc-sheet .calc-price input { padding-inline: 6px; }
-  .calc-sheet .calc-amount-cell input { padding-inline: 4px; }
-  .calc-sheet :is(.calc-strength, .calc-batch) .calc-unit { padding-inline-end: 6px; }
+  .calc-sheet :is(.calc-amount-cell, .calc-pack, .calc-price) input { padding-inline: 4px; }
+  .calc-sheet :is(.calc-strength, .calc-batch) input { padding-inline: 4px 0; }
+  .calc-sheet :is(.calc-strength, .calc-batch) input:lang(ar) { padding-inline: 0 4px; }
+  .calc-sheet :is(.calc-strength, .calc-batch) .calc-unit { padding-inline-end: 3px; }
   .calc-sheet .calc-cell:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
   .calc-sheet .calc-cell .calc-box-in:focus-within { outline: 0; }
   .calc-sheet .calc-cell:has([aria-invalid=true]) { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
@@ -336,6 +341,7 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .calc-modes span { padding-inline: 8px; font-size: .9375rem; }
   .calc-work { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
   .calc-fields { grid-template-columns: 1fr 1fr; gap: 12px 8px; padding-block: 16px; }
+  .calc-fields .calc-box input { padding-inline: 8px; }
   .calc-answer { margin-inline: calc(-1 * var(--g1-pad)); padding: 18px var(--g1-pad); }
   .calc-side-sheet .calc-cells { grid-template-columns: minmax(0, 1fr); }
   .calc-side-sheet .calc-drop { grid-column: 1; }
@@ -345,12 +351,14 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .calc-no-out .calc-drop { grid-column: 2; }
 }
 
-@media (max-width: 379px) {
+@media (max-width: 389px) {
   .calc { --out: 126px; }
   .calc-tools a { font-size: .875rem; }
   .calc-box.calc-mode select { padding-inline: 4px 16px; font-size: .8125rem; }
   .calc-setup { grid-template-columns: 119px 62px minmax(0, 1fr); column-gap: 6px; }
-  .calc-setup .calc-box input, .calc-sheet .calc-price input { padding-inline: 4px; }
+  .calc-setup .calc-box input { padding-inline: 4px; }
+  .calc-sheet .calc-cells { column-gap: 4px; padding-inline-end: 4px; }
+  [data-view=amounts] .calc-cells { grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr); }
   /* The pack size and its price each get a row. */
   [data-view=prices] .calc-line:has(.calc-pack) .calc-cells { grid-template-columns: minmax(0, 1fr); }
   [data-view=prices] .calc-line .calc-drop { grid-column: 1; }
@@ -363,8 +371,8 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .calc-conc { flex-wrap: wrap; }
   .calc-presets { flex-basis: 100%; }
   .calc-name :is(input, select) { padding-inline: 0; font-size: .9375rem; }
-  .calc-cells { grid-template-columns: minmax(0, 1fr); }
-  .calc-drop { grid-column: 1; }
+  [data-view=amounts] .calc-cells, [data-two=true][data-view=amounts] .calc-cells { grid-template-columns: minmax(0, 1fr); }
+  .calc-drop, [data-two=true][data-view=amounts] .calc-drop { grid-column: 1; }
 }
 
 /* The formula tool prints its weighing sheet. The other tools print their boxes and answers, in black on white. */
@@ -376,7 +384,7 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   html:has(.calc) { color-scheme: light; }
   :is(html, body, .storefront, main):has(.calc), .calc { background: #fff; }
   .storefront .calc { --color-bg: #fff; --color-surface: #fff; --color-ink: #000; --color-ink-muted: #444; --color-border: #999; --color-primary: var(--g1-wine); --color-primary-text: var(--g1-wine); color: #000; }
-  .storefront .calc :is(.calc-answer, .calc-out), .storefront .calc :is(.calc-answer, .calc-out) * { background: none; color: #000; }
+  .storefront .calc :is(.calc-answer, .calc-out), .storefront .calc :is(.calc-answer, .calc-out) * { background: none; border-color: #999; color: #000; }
   .calc-actions { display: none; }
   .calc :is(.calc-modes :checked + span, [aria-pressed=true]) { background: none; border-color: #000; box-shadow: inset 0 0 0 2px #000; color: #000; }
   .calc-print { display: block; page: calc-sheet; color: #000; }

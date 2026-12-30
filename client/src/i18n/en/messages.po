@@ -8447,8 +8447,8 @@ msgstr "Other solvent"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "{count, plural, one {for one bottle} other {for # bottles}}"
-msgstr "{count, plural, one {for one bottle} other {for # bottles}}"
+msgid "{count, plural, one {for one bottle} other {for {number} bottles}}"
+msgstr "{count, plural, one {for one bottle} other {for {number} bottles}}"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8668,6 +8668,12 @@ msgstr "Cost"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/Weighing.tsx
+msgid "Too small for a {scale} g scale."
+msgstr "Too small for a {scale} g scale."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Type the amount as a number such as {example} or {sum}, without a mark between thousands."
 msgstr "Type the amount as a number such as {example} or {sum}, without a mark between thousands."
 
@@ -8675,12 +8681,6 @@ msgstr "Type the amount as a number such as {example} or {sum}, without a mark b
 #: src/components/calculator/FormulaTool.tsx
 msgid "Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands."
 msgstr "Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/FormulaTool.tsx
-#: src/components/calculator/Weighing.tsx
-msgid "Too small for a {scale} g scale."
-msgstr "Too small for a {scale} g scale."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx

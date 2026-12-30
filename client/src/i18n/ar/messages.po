@@ -8447,8 +8447,8 @@ msgstr "مذيب آخر"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "{count, plural, one {for one bottle} other {for # bottles}}"
-msgstr "{count, plural, one {لزجاجة واحدة} two {لزجاجتين} few {لـ # زجاجات} many {لـ # زجاجة} other {لـ # زجاجة}}"
+msgid "{count, plural, one {for one bottle} other {for {number} bottles}}"
+msgstr "{count, plural, one {لزجاجة واحدة} two {لزجاجتين} few {لـ {number} زجاجات} many {لـ {number} زجاجة} other {لـ {number} زجاجة}}"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8668,6 +8668,12 @@ msgstr "التكلفة"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/Weighing.tsx
+msgid "Too small for a {scale} g scale."
+msgstr "أصغر مما يقيسه ميزان {scale} غ."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Type the amount as a number such as {example} or {sum}, without a mark between thousands."
 msgstr "اكتب المقدار رقمًا مثل {example} أو {sum}، من دون فاصلة للآلاف."
 
@@ -8675,12 +8681,6 @@ msgstr "اكتب المقدار رقمًا مثل {example} أو {sum}، من د
 #: src/components/calculator/FormulaTool.tsx
 msgid "Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands."
 msgstr "اكتب حجم العبوة وسعرها رقمين مثل {whole} أو {decimal}، من دون فاصلة للآلاف."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/FormulaTool.tsx
-#: src/components/calculator/Weighing.tsx
-msgid "Too small for a {scale} g scale."
-msgstr "أصغر مما يقيسه ميزان {scale} غ."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
