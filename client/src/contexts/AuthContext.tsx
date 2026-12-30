@@ -202,7 +202,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     setRequestedLogout(true)
-    setLogoutFailed(false)
     // Another tab can have replaced this page's login. This logout ends the one in use now.
     const ending = activeToken() ?? token
     // A confirmation can stay open while the login it was for is logged out. That logout still knows which login to end.

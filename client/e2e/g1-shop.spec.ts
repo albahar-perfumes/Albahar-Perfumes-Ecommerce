@@ -2203,6 +2203,53 @@ for (const second of ['saved', 'refused']) test(`logging out twice in one tab en
   await expect(warning).toHaveCount(0)
 })
 
+test('the warning stays until both logins are ended when the second logout comes during a slow retry', async ({ page, context }) => {
+  test.slow() // Three page loads fetch the unbundled client.
+  const token = await serveLongTokens(context)
+  await page.goto('/admin/homepage?lang=en#preview=private-link')
+  const main = page.getByRole('main')
+  const logIn = main.getByRole('button', { name: 'Login', exact: true })
+  await expect(logIn).toBeVisible()
+  await fillStorage(page, 0)
+  const sent: (string | undefined)[] = []
+  const answers = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  let connected = false
+  await context.route('**/api/auth/logout', route => route.abort())
+  await page.route('**/api/auth/logout', async route => {
+    if (!connected) return route.abort()
+    const answer = answers[sent.length]
+    sent.push(route.request().headers().authorization)
+    await answer?.promise
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  const warning = page.getByRole('status').filter({ hasText: 'Keep this page open.' })
+  const logOut = page.getByRole('button', { name: 'Logout' })
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await logIn.click()
+  await logOut.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(warning).toBeVisible()
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.evaluate(() => localStorage.removeItem('fill'))
+  await sendLogin(other)
+  await expect(other.getByRole('main').getByText('Huda home')).toBeVisible()
+  await logOut.click()
+  connected = true
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => sent).toEqual([`Bearer ${token(1)}`])
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(logOut).toHaveCount(0)
+  await expect(warning).toBeVisible()
+  answers[0].resolve()
+  await expect.poll(() => sent).toEqual([`Bearer ${token(1)}`, `Bearer ${token(2)}`])
+  await expect(warning).toBeVisible()
+  answers[1].resolve()
+  await expect(warning).toHaveCount(0)
+  await expect(logIn).toBeVisible()
+})
+
 test('confirming a second logout after the first one failed still ends that login', async ({ page, context }) => {
   await serveAccounts(context)
   const ended: (string | undefined)[] = []
