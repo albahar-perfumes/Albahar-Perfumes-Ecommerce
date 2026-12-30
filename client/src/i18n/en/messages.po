@@ -8389,6 +8389,16 @@ msgstr "Calculator tools"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/fields.tsx
+msgid "less than {volume} ml"
+msgstr "less than {volume} ml"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
+msgid "about {volume} ml"
+msgstr "about {volume} ml"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
 msgid "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 msgstr "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 
@@ -8452,16 +8462,6 @@ msgstr "{name} is now a {strength} dilution."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "{name} is now a {strength} dilution. Its pack makes {size} of it."
-msgstr "{name} is now a {strength} dilution. Its pack makes {size} of it."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/FormulaTool.tsx
-msgid "about {volume} ml"
-msgstr "about {volume} ml"
-
-#. js-lingui-explicit-id
-#: src/components/calculator/FormulaTool.tsx
 msgid "{strength} oil"
 msgstr "{strength} oil"
 
@@ -8499,6 +8499,16 @@ msgstr "Pack size missing"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Price missing"
 msgstr "Price missing"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Type the price as a plain number such as {whole} or {decimal}, without a mark between thousands."
+msgstr "Type the price as a plain number such as {whole} or {decimal}, without a mark between thousands."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Too small for a {scale} g scale. Make a larger batch."
+msgstr "Too small for a {scale} g scale. Make a larger batch."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8632,13 +8642,8 @@ msgstr "Cost"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Type the amount as a number, such as {example} or {sum}."
-msgstr "Type the amount as a number, such as {example} or {sum}."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/FormulaTool.tsx
-msgid "Strength must be above {low} and no more than {high}."
-msgstr "Strength must be above {low} and no more than {high}."
+msgid "Type the amount as a number such as {example} or {sum}, without a mark between thousands."
+msgstr "Type the amount as a number such as {example} or {sum}, without a mark between thousands."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8649,11 +8654,6 @@ msgstr "Type the pack size and price as plain numbers such as {whole} or {decima
 #: src/components/calculator/FormulaTool.tsx
 msgid "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
 msgstr "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/FormulaTool.tsx
-msgid "Too small for a {scale} g scale. Make a larger batch."
-msgstr "Too small for a {scale} g scale. Make a larger batch."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8698,6 +8698,21 @@ msgstr "Use a {strength} dilution"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "The price is for your {strength} pack. The solvent row counts what dilutes it."
+msgstr "The price is for your {strength} pack. The solvent row counts what dilutes it."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "The price is for a {strength} pack, which is weaker than this material."
+msgstr "The price is for a {strength} pack, which is weaker than this material."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "My pack is {strength}"
+msgstr "My pack is {strength}"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 #: src/components/calculator/OtherTools.tsx
 msgid "Add a material"
 msgstr "Add a material"
@@ -8726,6 +8741,11 @@ msgstr "g/ml"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "For the dilutions"
+msgstr "For the dilutions"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Fills the rest"
 msgstr "Fills the rest"
 
@@ -8748,6 +8768,11 @@ msgstr "Cost per bottle"
 #: src/components/calculator/FormulaTool.tsx
 msgid "The cost is incomplete. Check the price and pack size: {names}."
 msgstr "The cost is incomplete. Check the price and pack size: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "The cost is incomplete. Check the price: {names}."
+msgstr "The cost is incomplete. Check the price: {names}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8904,6 +8929,11 @@ msgstr "The strength you want must be lower than the strength now."
 #: src/components/calculator/OtherTools.tsx
 msgid "New strength"
 msgstr "New strength"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
+msgid "These weights are estimates. They depend on the densities of the oil and the solvent."
+msgstr "These weights are estimates. They depend on the densities of the oil and the solvent."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx

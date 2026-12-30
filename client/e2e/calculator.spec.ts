@@ -8,13 +8,13 @@ const withoutServer = (page: Page, baseURL: string | undefined) => page.context(
   return route.continue()
 })
 
-async function open(page: Page, baseURL: string | undefined, { locale = 'en', tool = '' } = {}) {
+async function open(page: Page, baseURL: string | undefined, { locale = 'en' } = {}) {
   await page.addInitScript(value => {
     localStorage.setItem('locale', value)
     localStorage.setItem('cookie-consent:v1', 'rejected')
   }, locale)
   await withoutServer(page, baseURL)
-  await page.goto(`/calculator${tool && `?tool=${tool}`}`)
+  await page.goto('/calculator')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
 /** The open tool. The others stay in the page, hidden. */
@@ -118,8 +118,38 @@ test('a new formula can be undone both ways, and a price that cannot be read get
   await expect(panel(page).getByLabel('Material name')).toHaveCount(2)
 })
 
+test('undoing a dilution leaves later work alone', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  await row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' }).fill('0.01')
+  await page.getByRole('button', { name: /^Use a/ }).click()
+  await expect(row(page, 'Rose oil').getByLabel('Strength')).toBeFocused()
+  await expect(row(page, 'Rose oil').getByLabel('Strength')).toHaveValue('1')
+  await expect(row(page, 'Rose oil')).toContainText('The price is for your \u206610%\u2069 pack')
+  await panel(page).getByLabel('Bottle size').fill('100')
+  await row(page, 'Patchouli oil').getByRole('textbox', { name: 'Amount' }).fill('4')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row(page, 'Rose oil').getByLabel('Strength')).toHaveValue('10')
+  await expect(row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' })).toHaveValue('0.01')
+  await expect(panel(page).getByLabel('Bottle size')).toHaveValue('100')
+  await expect(row(page, 'Patchouli oil').getByRole('textbox', { name: 'Amount' })).toHaveValue('4')
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('the plus button continues a sum', async ({ page, baseURL }) => {
+    await open(page, baseURL)
+    const amount = row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' })
+    await amount.tap()
+    const plus = row(page, 'Rose oil').getByRole('button', { name: 'Add another amount' })
+    await plus.tap()
+    await page.keyboard.type('0.5')
+    await expect(amount).toHaveValue('2+0.5')
+  })
+})
+
 test('the other tools answer the worked examples', async ({ page, baseURL }) => {
-  await open(page, baseURL, { tool: 'dilute' })
+  await open(page, baseURL)
+  await page.getByRole('link', { name: 'Dilute a material' }).click()
   const answer = panel(page).locator('.calc-answer')
   await panel(page).getByLabel('Strength now').fill('20')
   await panel(page).getByLabel('Strength you want').fill('5')
@@ -152,6 +182,9 @@ test('the other tools answer the worked examples', async ({ page, baseURL }) => 
   await row(page, 'Material 1').getByLabel('Share of the oils').fill('10')
   await row(page, 'Material 1').getByLabel('Furocoumarins in it').fill('3050')
   await expect(answer).toContainText('1.63%')
+  // A named material without numbers would raise the limit if it were left out.
+  await row(page, 'Material 2').getByLabel('Material name').fill('Bergamot')
+  await expect(answer).toContainText('Fill in the boxes')
   // The numbers typed in another tool are still there.
   await page.goBack()
   await expect(panel(page).getByLabel('Accord weight')).toHaveValue('80')
@@ -163,7 +196,8 @@ test('the printed page holds only the weighing sheet', async ({ page, baseURL })
   await expect(page.getByRole('heading', { name: 'Weighing sheet' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toBeHidden()
   await expect(page.locator('.store-footer')).toBeHidden()
-  await expect(page.locator('.calc-print tbody tr')).toHaveCount(4)
+  // Three materials, the solvent and the total.
+  await expect(page.locator('.calc-print tbody tr')).toHaveCount(5)
 })
 
 test('the calculator works when the browser blocks storage', async ({ page, baseURL }) => {
@@ -178,8 +212,11 @@ test('the calculator works when the browser blocks storage', async ({ page, base
 
 for (const locale of ['ar', 'en']) test(`the ${locale} phone page fits, and has no accessibility errors`, async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 780 })
-  for (const tool of ['formula', 'dilute', 'alcohol', 'accord', 'ifra']) {
-    await open(page, baseURL, { locale, tool })
+  await open(page, baseURL, { locale })
+  for (const [i, tool] of ['formula', 'dilute', 'alcohol', 'accord', 'ifra'].entries()) {
+    const link = page.locator('.calc-tools a').nth(i)
+    await link.click()
+    await expect(link).toHaveAttribute('aria-current', 'page')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.evaluate(axe.source)
     const violations = await page.evaluate(async () => {

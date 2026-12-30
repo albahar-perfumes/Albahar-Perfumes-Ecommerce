@@ -2,21 +2,24 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
-import { formatWeight, parseNumber, weightDigits } from '../../lib/calculator'
+import { formatPercent, formatSmall, formatVolume, formatWeight, parseNumber, roundDown, weightDigits } from '../../lib/calculator'
 
 /** Keeps a number or sign in order inside a translated Arabic sentence. */
 export const ltr = (text: string | number) => `\u2066${text}\u2069`
 /** Keeps a typed name from reordering the sentence around it. */
 export const named = (name: string) => `\u2068${name}\u2069`
-export const percentText = (value: number) => ltr(`${Number(value.toFixed(4))}%`)
+export const percentText = (value: number) => ltr(`${formatSmall(value)}%`)
+/** A highest strength, rounded down. */
+export const highestText = (value: number) => ltr(`${roundDown(value) || '<0.0001'}%`)
 export const weightText = (grams: number) => `${ltr(formatWeight(grams))} ${i18n.t('g')}`
 
 export function Amount({ children, unit }: { children: ReactNode; unit: string }) {
   return <span className="calc-amount"><bdi dir="ltr">{children}</bdi> <span className="calc-unit">{unit}</span></span>
 }
-export const Percent = ({ value }: { value: number }) => <bdi dir="ltr">{value.toFixed(2)}%</bdi>
+export const Percent = ({ value }: { value: number }) => <bdi dir="ltr">{formatPercent(value)}%</bdi>
 export const Weight = ({ grams }: { grams: number }) => <Amount unit={i18n.t('g')}>{formatWeight(grams)}</Amount>
-export const Volume = ({ ml }: { ml: number }) => <Amount unit={i18n.t('ml')}>{ml.toFixed(1)}</Amount>
+export const Volume = ({ ml }: { ml: number }) => <Amount unit={i18n.t('ml')}>{formatVolume(ml)}</Amount>
+export const aboutVolume = (ml: number) => ml > 0 && ml < 0.05 ? i18n.t('less than {volume} ml', { volume: ltr(0.1) }) : i18n.t('about {volume} ml', { volume: ltr(formatVolume(ml)) })
 export const Money = ({ value }: { value: number }) => <Amount unit={i18n.t('KWD')}>{value.toFixed(3)}</Amount>
 
 /** What a column of weights needs to line up: whether any has three decimals, and the longest one for the type size. */
@@ -64,7 +67,7 @@ export function Box({ id, label, value, onValue, suffix, invalid, missing, descr
         {...words ? { className: 'calc-words' } : { inputMode: 'decimal', dir: 'ltr' }}
         aria-invalid={invalid || undefined} aria-describedby={describedBy} data-missing={missing || undefined}
         onChange={event => onValue(event.target.value)} onFocus={event => { if (!event.target.value.includes('+')) event.target.select() }} />
-      {sum && <button type="button" className="calc-plus" aria-label={sum} onPointerDown={event => event.preventDefault()} onClick={() => {
+      {sum && <button type="button" className="calc-plus" aria-label={sum} onMouseDown={event => event.preventDefault()} onClick={() => {
         onValue(`${value}+`)
         const input = document.getElementById(id) as HTMLInputElement
         input.focus()

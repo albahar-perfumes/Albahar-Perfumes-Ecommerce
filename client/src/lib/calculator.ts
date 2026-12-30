@@ -53,6 +53,8 @@ export interface FormulaRow {
   packSize?: number
   packUnit: 'g' | 'ml'
   packPrice?: number
+  /** The strength that was bought, when the bottle is a dilution of it. */
+  packStrength?: number
 }
 
 export interface Formula {
@@ -94,18 +96,25 @@ export function formula({ mode, rows, size, unit, concentration, oilDensity, sol
     const pure = pureWeight * pureShares[i]
     const weight = pure / strengths[i]
     const packWeight = row.packSize && row.packSize * (row.packUnit === 'ml' ? oilDensity : 1)
+    // A pack cannot make a material stronger than itself, so its price says nothing about one.
+    const bought = !row.packStrength ? weight : row.packStrength / 100 >= strengths[i] ? pure / row.packStrength * 100 : undefined
     return {
       weight,
       pure,
+      /** Solvent already inside a dilution of the bought material. */
+      diluent: weight - (bought ?? weight),
       oilShare: pureShares[i] * 100,
       finishedShare: pure / batch * 100,
-      cost: packWeight && row.packPrice !== undefined ? weight * row.packPrice / packWeight : undefined,
+      cost: packWeight && bought !== undefined && row.packPrice !== undefined ? bought * row.packPrice / packWeight : undefined,
     }
   })
   const mix = total(lines.map(line => line.weight))
-  const solvent = mode === 'oil' ? 0 : Math.max(0, batch - mix)
+  // Subtraction can leave a trace of solvent that is not there.
+  const solvent = mode === 'oil' || batch - mix < batch * 1e-9 ? 0 : batch - mix
   const solventMl = solvent / solventDensity
-  const solventCost = solvent < 1e-9 ? 0 : solventPrice === undefined ? undefined : solventMl / 1000 * solventPrice
+  // Dilutions use up solvent too, so making one never changes the cost.
+  const solventBought = solvent + total(lines.map(line => line.diluent))
+  const solventCost = solventBought < batch * 1e-9 ? 0 : solventPrice === undefined ? undefined : solventBought / solventDensity / 1000 * solventPrice
   const costs = [...lines.map(line => line.cost), solventCost]
   const known = total(costs.map(cost => cost ?? 0))
   return {
@@ -204,6 +213,10 @@ export const formatWeight = (grams: number) => grams > nothing && grams < 0.0005
 
 /** Up to four decimals without trailing zeros, because restricted amounts can be very small. */
 export const formatSmall = (value: number) => value > 0 && value < 0.00005 ? '<0.0001' : String(Number(value.toFixed(4)))
+
+/** Two decimals, or up to four for a trace, so that a material never shows as 0%. */
+export const formatPercent = (value: number) => value > 0 && value < 0.01 ? formatSmall(value) : value.toFixed(2)
+export const formatVolume = (ml: number) => ml > nothing && ml < 0.05 ? '<0.1' : ml.toFixed(1)
 
 /** Rounds a highest concentration down, so the shown value never passes the limit. */
 export function roundDown(percent: number) {

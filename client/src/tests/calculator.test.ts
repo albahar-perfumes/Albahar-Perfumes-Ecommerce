@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { accordParts, accordSteps, alcoholForBatch, dilute, formatSmall, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
-import { exampleDraft, readDraft, solve, suggestDilution } from '../components/calculator/formulaDraft'
+import { accordParts, accordSteps, alcoholForBatch, dilute, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
+import { blankRow, exampleDraft, isBlank, keepPrices, readDraft, solve, suggestDilution, type Draft } from '../components/calculator/formulaDraft'
 
 const row = (amount: number, strength = 100, more: Partial<Formula['rows'][number]> = {}) => ({ amount, strength, packUnit: 'g' as const, ...more })
 const base: Formula = { mode: 'parts', rows: [], size: 50, unit: 'ml', concentration: 20, oilDensity: 0.95, solventDensity: solvents.ethanol }
@@ -65,20 +65,60 @@ describe('formula', () => {
   })
 })
 
-it('swaps a material that is too small to weigh for a dilution, and keeps the perfume and its cost', () => {
-  const [oil, trace] = exampleDraft.rows
-  for (const twoStrengths of [false, true]) {
-    const draft = { ...exampleDraft, twoStrengths, rows: [oil, { ...trace, amount: '0.003', strength: '100' }] }
-    const before = solve(draft), diluted = suggestDilution(draft, 1, before)
-    const after = solve(diluted!.draft)
-    expect(diluted!.strength).toBe(10)
-    expect(after.rows[1].line!.weight).toBeCloseTo(before.rows[1].line!.weight * 10, 9)
-    expect(after.rows[1].line!.cost).toBeCloseTo(before.rows[1].line!.cost!, 9)
-    expect(after.result!.batch).toBeCloseTo(before.result!.batch, 9)
-    expect(after.result!.solvent + after.result!.mix).toBeCloseTo(after.result!.batch, 9)
-    const oilOnly = { ...draft, oilOnly: true }
-    expect(suggestDilution(oilOnly, 1, solve(oilOnly))).toBeUndefined()
+describe('a dilution for a material that is too small to weigh', () => {
+  const musk = { ...blankRow(), id: 1, name: 'Musk', amount: '99.95', pack: '100', price: '20' }
+  const rose = { ...blankRow(), id: 2, name: 'Rose', amount: '0.05', pack: '1', price: '10' }
+  const batch: Draft = { ...exampleDraft, size: '10', unit: 'g', rows: [musk, rose] }
+  function dilute(draft: Draft) {
+    const suggestion = suggestDilution(draft, 1, solve(draft))
+    if (!suggestion) throw new Error('no dilution')
+    return { ...suggestion, draft: { ...draft, rows: [draft.rows[0], { ...draft.rows[1], ...suggestion.change }] } }
   }
+
+  it('keeps the perfume and the whole cost', () => {
+    for (const twoStrengths of [false, true]) {
+      const draft = { ...batch, twoStrengths }
+      const before = solve(draft), { strength, draft: diluted } = dilute(draft), after = solve(diluted)
+      expect(strength).toBe(1)
+      expect(after.rows[1].line!.weight).toBeCloseTo(before.rows[1].line!.weight * 100, 9)
+      expect(after.rows[0].line!.weight).toBeCloseTo(before.rows[0].line!.weight, 9)
+      expect(after.result!.batch).toBeCloseTo(10, 9)
+      expect(before.result!.cost).toBeCloseTo(0.489067, 6)
+      expect(after.result!.cost).toBeCloseTo(before.result!.cost, 9)
+    }
+  })
+
+  it('still needs a solvent price when the dilution uses up the solvent', () => {
+    const draft: Draft = { ...batch, size: '100', amounts: 'percent', solventPrice: '', rows: [{ ...musk, amount: '99.9' }, { ...rose, amount: '0.001' }] }
+    const after = solve(dilute(draft).draft)
+    expect(after.result!.solvent).toBe(0)
+    expect(after.result!.costComplete).toBe(false)
+  })
+
+  it('keeps a price with the strength it was typed for', () => {
+    const { draft } = dilute({ ...batch, size: '100', twoStrengths: true })
+    // The rose goes back to 100%: 0.01 g at 10 KWD per gram.
+    for (const part of [{ twoStrengths: false }, { amounts: 'percent' as const }]) {
+      const line = solve(keepPrices(draft, { ...draft, ...part, rows: [musk, { ...draft.rows[1], amount: part.amounts ? '0.01' : '0.05' }] })).rows[1].line!
+      expect(line.weight).toBeCloseTo(0.01, 9)
+      expect(line.cost).toBeCloseTo(0.1, 9)
+    }
+    // A 10% pack cannot price pure oil.
+    const trial = { ...batch, twoStrengths: true, rows: [musk, { ...rose, batchStrength: '10' }] }
+    const weak = keepPrices(trial, { ...trial, twoStrengths: false })
+    expect(solve(weak).rows[1].line!.cost).toBeUndefined()
+    expect(solve(keepPrices(weak, { ...weak, twoStrengths: true })).rows[1].line!.cost).toBeGreaterThan(0)
+  })
+
+  it('is not offered without solvent to spare', () => {
+    const oilOnly = { ...batch, oilOnly: true }
+    expect(suggestDilution(oilOnly, 1, solve(oilOnly))).toBeUndefined()
+  })
+})
+
+it('counts a row as blank only while every box is untouched', () => {
+  expect(isBlank(blankRow())).toBe(true)
+  for (const part of [{ strength: '20' }, { batchStrength: '20' }, { packUnit: 'ml' as const }]) expect(isBlank({ ...blankRow(), ...part })).toBe(false)
 })
 
 it('keeps every row of a long saved formula', () => {
@@ -126,4 +166,6 @@ it('shows small weights in full and never rounds a limit up', () => {
   expect([27.0166, 0.2921, 0.9996, 0.0001, 0].map(formatWeight)).toEqual(['27.02', '0.292', '1.00', '<0.001', '0.00'])
   expect([8.33999, 0.01239, 100].map(roundDown)).toEqual([8.33, 0.0123, 100])
   expect([0.2, 6, 0.00001].map(formatSmall)).toEqual(['0.2', '6', '<0.0001'])
+  expect([12.5, 0.002, 0.00001, 0].map(formatPercent)).toEqual(['12.50', '0.002', '<0.0001', '0.00'])
+  expect([33.46, 0.012, 0].map(formatVolume)).toEqual(['33.5', '<0.1', '0.0'])
 })

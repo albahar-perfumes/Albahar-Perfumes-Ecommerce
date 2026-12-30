@@ -77,8 +77,9 @@ export function PrintSheet({ pours, total, summary }: Props) {
     <p>{summary}</p>
     <table>
       <thead><tr><td /><th scope="col">{i18n.t('Material')}</th><th scope="col">{i18n.t('Strength')}</th><th scope="col">{i18n.t('Weight')}</th></tr></thead>
-      <tbody>{pours.map(pour => <tr key={pour.id}><td><span className="calc-square" /></td><td>{pour.name} {pour.small && <TooSmall />}</td><td>{pour.detail}</td><td><Weight grams={pour.weight} /></td></tr>)}</tbody>
-      <tfoot><tr><td /><td colSpan={2}>{i18n.t('Total')}</td><td><Weight grams={total} /></td></tr></tfoot>
+      <tbody>{pours.map(pour => <tr key={pour.id}><td><span className="calc-square" /></td><td>{pour.name} {pour.small && <TooSmall />}</td><td>{pour.detail}</td><td><Weight grams={pour.weight} /></td></tr>)}
+        {/* Browsers repeat a table footer on every page, where the total would look like that page's. */}
+        <tr className="calc-print-total"><td /><td colSpan={2}>{i18n.t('Total')}</td><td><Weight grams={total} /></td></tr></tbody>
     </table>
   </section>
 }

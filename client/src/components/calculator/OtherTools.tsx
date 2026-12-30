@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
 import {
-  accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, parseNumber, parsePercent, parsePositive, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol,
+  accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
-import { Amount, Box, ColumnWeight, ltr, NameBox, named, percentText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
+import { Amount, Box, ColumnWeight, highestText, ltr, NameBox, named, percentText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
 
 /** The typed text of a tool's boxes, and a shorthand that connects one box to it. */
 function useBoxes<T extends Record<string, string>>(prefix: string, initial: T) {
@@ -43,7 +43,7 @@ function Tool<Mode extends string>({ title, question, modes, mode, onMode, field
   /** Accords show their answer beside each row instead. */
   answer?: ReactNode
   problem?: string | false
-  note?: string
+  note?: string | false
   children?: ReactNode
 }) {
   return <section className={`calc-tool${answer === undefined ? ' calc-one' : ''}`}>
@@ -153,7 +153,8 @@ export function DiluteTool() {
         mode !== 'material' && [i18n.t('Material'), <Weight grams={answer.material} />, true],
         mode !== 'solvent' && [i18n.t('Solvent'), <Weight grams={answer.solvent} />, true],
         (mode !== 'total' || byVolume) && [i18n.t('Total'), <Weight grams={answer.total} />],
-      ]} />} />
+      ]} />}
+    note={byVolume && i18n.t('These weights are estimates. They depend on the densities of the oil and the solvent.')} />
 }
 
 export function AlcoholTool() {
@@ -251,9 +252,10 @@ export function IfraTool() {
   const rows = list.rows.map(row => {
     const share = parsePercent(row.first)
     const typed = mode === 'phototoxic' ? parsePercent(row.second) : parseNumber(row.second)
-    return { share, second: typed !== undefined && typed > highestContent ? NaN : typed }
+    // A name alone counts. Leaving that material out would raise the highest strength.
+    return { share, second: typed !== undefined && typed > highestContent ? NaN : typed, used: !!(row.name.trim() || row.first.trim() || row.second.trim()) }
   })
-  const used = rows.filter(row => row.share !== undefined || row.second !== undefined)
+  const used = rows.filter(row => row.used)
   const complete = used.flatMap(({ share, second }) => share && second !== undefined && !Number.isNaN(second) ? [{ share, content: second, limit: second }] : [])
   const shares = complete.reduce((sum, row) => sum + row.share, 0)
   const highestTyped = inParts ? '1000000 ppm' : '100%'
@@ -274,15 +276,15 @@ export function IfraTool() {
       <p className="calc-help">{i18n.t('Use the limit for your product type. The IFRA certificate from your supplier lists it.')}</p>
     </>}
     rows={<RowList key={mode} list={list} prefix={`calc-${mode}`} placeholder={i => i18n.t('Material {number}', { number: i + 1 })} cells={(row, i) => <>
-      <Box id={`calc-${mode}-${row.id}-first`} className="calc-cell" label={i18n.t('Share of the oils')} suffix="%" value={row.first} onValue={first => list.change(row.id, { first })} invalid={wrongNumber(rows[i].share)} />
-      <Box id={`calc-${mode}-${row.id}-second`} className="calc-cell" suffix={unit} value={row.second} onValue={second => list.change(row.id, { second })} invalid={wrongNumber(rows[i].second)}
+      <Box id={`calc-${mode}-${row.id}-first`} className="calc-cell" label={i18n.t('Share of the oils')} suffix="%" value={row.first} onValue={first => list.change(row.id, { first })} invalid={wrongNumber(rows[i].share)} missing={rows[i].used && rows[i].share === undefined} />
+      <Box id={`calc-${mode}-${row.id}-second`} className="calc-cell" suffix={unit} value={row.second} onValue={second => list.change(row.id, { second })} invalid={wrongNumber(rows[i].second)} missing={rows[i].used && rows[i].second === undefined}
         label={mode === 'substance' ? i18n.t('Substance in it') : mode === 'phototoxic' ? i18n.t('Its limit') : i18n.t('Furocoumarins in it')} />
     </>} />}
     problem={wrong ? rangeText(wrong[2], wrong[1])
       : over && i18n.t('The shares add up to {total}. Bring them to {limit} or less.', { total: percentText(shares), limit: ltr('100%') })}
     answer={<Answers warning={highest !== undefined && !!planned && planned > highest + 1e-9 && i18n.t('The strength you plan is above this limit.')}
       items={!ready ? undefined : [
-        highest !== undefined && [i18n.t('Highest perfume strength'), <bdi dir="ltr">{roundDown(highest) || '<0.0001'}%</bdi>, true],
+        highest !== undefined && [i18n.t('Highest perfume strength'), <bdi>{highestText(highest)}</bdi>, true],
         !!substance && [i18n.t('Total in the oils'), content(substance.inFormula)],
         !!substance && !!planned && [i18n.t('In the perfume at {strength}', { strength: percentText(planned) }), content(substance.inFormula * planned / 100)],
       ]} />}

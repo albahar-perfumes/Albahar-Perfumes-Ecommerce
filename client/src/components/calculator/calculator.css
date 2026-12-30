@@ -40,7 +40,7 @@
 .calc-presets button:hover { border-color: var(--color-ink-muted); }
 .calc-presets [aria-pressed=true], .calc-views [aria-pressed=true] { background: var(--color-primary-button); border-color: var(--color-primary-button); color: var(--g1-pale); }
 .calc-conc-now { flex: 1 1 300px; display: flex; align-items: center; gap: 14px; min-height: 48px; }
-.calc-conc-now strong { font-size: 1.375rem; }
+.calc-conc-now strong { font-size: 1.375rem; white-space: nowrap; }
 
 /* Messages */
 .calc-alert:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 12px 18px; margin-block: 0 16px; border: 2px solid var(--color-primary); color: var(--color-primary-text); font-weight: 600; }
@@ -49,12 +49,12 @@
 /* The sheet */
 .calc-plus { display: none; }
 @media (pointer: coarse) {
-  .calc-box-in:focus-within .calc-plus { display: grid; place-items: center; flex: none; align-self: stretch; width: 32px; border-inline-start: 1px solid var(--line); font-size: 1.375rem; }
+  .calc-box-in:focus-within .calc-plus { display: grid; place-items: center; flex: none; align-self: stretch; width: 44px; border-inline-start: 1px solid var(--line); font-size: 1.375rem; }
 }
 .calc-sheet { border-top: 1px solid var(--color-ink); }
 .calc-line { display: grid; grid-template-columns: minmax(0, 1fr) var(--out); }
-.calc-cells { display: grid; grid-template-columns: minmax(0, 1fr) 104px 112px 158px 132px 44px; align-items: center; gap: 8px; padding: 10px 0; padding-inline-end: 10px; border-bottom: 1px solid var(--line); }
-[data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 96px 104px 104px 146px 122px 44px; }
+.calc-cells { display: grid; grid-template-columns: minmax(0, 1fr) 124px 104px 158px 132px 44px; align-items: center; gap: 8px; padding: 10px 0; padding-inline-end: 10px; border-bottom: 1px solid var(--line); }
+[data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 124px 96px 96px 146px 122px 44px; }
 .calc-name { min-width: 0; }
 .calc-name input, .calc-name select { width: 100%; height: 48px; padding-inline: 0 4px; font-size: 1.0625rem; font-weight: 600; border: 1px solid transparent; border-bottom-color: var(--line); background: transparent; }
 .calc-name :is(input, select):hover { border-bottom-color: var(--color-ink-muted); }
@@ -200,7 +200,7 @@
   .calc-head .calc-column { display: none; }
   .calc-head .calc-cells { display: flex; padding-block: 0; }
   .calc-views button { min-height: 48px; padding-inline: 16px; font-weight: 600; }
-  .calc-cells, [data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 96px 112px 44px; }
+  .calc-cells, [data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 124px 100px 44px; }
   [data-view=prices] .calc-cells, [data-two=true][data-view=prices] .calc-cells { grid-template-columns: minmax(0, 1fr) 136px 100px 44px; }
   .calc-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* A box with an error shows in both views, below the others, until the maker leaves it. */
@@ -213,6 +213,7 @@
   .calc-solvent .calc-fills, .calc-solvent .calc-own { grid-column: 2 / 4; }
   [data-two=true] .calc-solvent .calc-fills, [data-two=true] .calc-solvent .calc-own { grid-column: 1 / 4; }
   .calc-solvent .calc-litre, [data-two=true] .calc-solvent .calc-litre { grid-column: 2 / 4; }
+  .calc-sheet[data-view=amounts] .calc-pack-note { display: none; }
   /* Costs sit on sand, so nobody weighs a price. */
   [data-view=prices] .calc-out { background: var(--color-surface); color: var(--color-ink); border-bottom-color: var(--line); }
   [data-view=prices] .calc-out .calc-weight { display: none; }
@@ -235,13 +236,14 @@
   .calc-tools a { flex: 1 1 auto; justify-content: center; min-height: 46px; min-width: 44px; font-size: .9375rem; }
   .calc .calc-full { display: none; } .calc .calc-short { display: inline; }
 
-  .calc-setup { display: grid; grid-template-columns: 1.05fr .5fr 1.2fr; gap: 10px 8px; margin-block: 14px; }
+  .calc-setup { display: grid; grid-template-columns: minmax(124px, 1.05fr) minmax(64px, .55fr) minmax(0, 1.2fr); gap: 10px 8px; margin-block: 14px; }
   .calc-setup > .calc-box { width: auto; }
   .calc-box label { margin-bottom: 2px; font-size: .875rem; }
-  .calc-setup .calc-box input { padding-inline: 10px; }
+  .calc-setup .calc-box input { padding-inline: 6px; font-size: 1rem; }
   .calc-box.calc-mode select { padding-inline: 6px; font-size: .9375rem; }
   .calc-help { grid-column: 1 / -1; }
-  .calc-unit-select { min-width: 50px; }
+  .calc-unit-select { min-width: 46px; }
+  .calc-setup .calc-unit-select { width: 46px; padding-inline: 4px; }
   .calc-conc, .calc-conc-now { grid-column: 1 / -1; }
   .calc-conc { gap: 6px; }
   .calc-conc .calc-box { width: 88px; }
@@ -252,7 +254,7 @@
 
   /* The dark column runs to the edge of the screen. */
   .calc-sheet { margin-inline-end: calc(-1 * var(--g1-pad)); }
-  .calc-cells, [data-two=true] .calc-cells, [data-two=true][data-view=amounts] .calc-cells, [data-view=prices] .calc-cells, [data-two=true][data-view=prices] .calc-cells { grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr); gap: 6px; padding-block: 8px; padding-inline-end: 8px; }
+  .calc-cells, [data-two=true] .calc-cells, [data-two=true][data-view=amounts] .calc-cells, [data-view=prices] .calc-cells, [data-two=true][data-view=prices] .calc-cells { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); gap: 6px; padding-block: 8px; padding-inline-end: 8px; }
   .calc-name, [data-two=true][data-view=amounts] .calc-name { grid-column: 1 / -1; grid-row: 1; }
   .calc-line:has(.calc-drop) .calc-name { padding-inline-end: 44px; }
   .calc-drop, [data-two=true][data-view=amounts] .calc-drop { grid-column: 2; grid-row: 1; justify-self: end; }
@@ -326,7 +328,7 @@
 
 @media (max-width: 379px) {
   .calc { --out: 126px; }
-  .calc-tools a { font-size: .875rem; }
+  .calc-tools a, .calc-box.calc-mode select { font-size: .875rem; }
 }
 
 /* The formula tool prints its weighing sheet. The other tools print as they look. */
@@ -342,6 +344,7 @@
   .calc-print tr { break-inside: avoid; }
   .calc .calc-print :is(th, td):last-child { text-align: end; }
   .calc .calc-print tbody td:last-child { font-size: 22pt; font-weight: 600; }
-  .calc .calc-print tfoot td { font-weight: 700; }
+  .calc-print-total { break-before: avoid; }
+  .calc .calc-print .calc-print-total td { font-weight: 700; }
   .calc-square { display: block; width: 14pt; height: 14pt; border: 1pt solid #000; }
 }
