@@ -134,6 +134,31 @@ test('undoing a dilution leaves later work alone', async ({ page, baseURL }) => 
   await expect(row(page, 'Patchouli oil').getByRole('textbox', { name: 'Amount' })).toHaveValue('4')
 })
 
+test('a price stays with the strength it was typed for', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  const cost = panel(page).locator('.calc-sum p')
+  const rose = row(page, 'Rose oil')
+  await page.getByText('More settings').click()
+  const two = page.getByRole('checkbox', { name: /I test with diluted/ })
+  await two.check()
+  // The pack holds a 10% dilution, which cannot price pure oil.
+  await rose.getByLabel('Batch strength').fill('100')
+  await expect(rose).toContainText('The price is for a \u206610%\u2069 pack')
+  await expect(cost).toContainText('The cost is incomplete')
+  await two.uncheck()
+  await expect(cost).toHaveText('Cost per bottle 5.525 KWD')
+
+  // A removed material comes back with its price, whatever changed meanwhile.
+  await two.check()
+  await rose.getByLabel('Trial strength').fill('100')
+  await rose.getByLabel('Batch strength').fill('10')
+  await page.getByRole('button', { name: /^Remove .*Rose/ }).click()
+  await two.uncheck()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(rose).toContainText('The price is for a \u206610%\u2069 pack')
+  await expect(cost).toContainText('The cost is incomplete')
+})
+
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   test('the plus button continues a sum', async ({ page, baseURL }) => {

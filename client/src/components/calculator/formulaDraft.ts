@@ -28,7 +28,7 @@ export interface DraftRow {
   pack: string
   packUnit: 'g' | 'ml'
   price: string
-  /** The strength the pack was priced at, once the row uses another one. */
+  /** The strength the price was typed for. Without it, the price is for the strength in use. */
   packStrength?: string
 }
 
@@ -53,17 +53,20 @@ type SetupField = 'size' | 'bottles' | 'concentration' | 'oilDensity' | 'otherDe
 /** The strength of the bottle used for the batch. */
 const usedStrength = ({ twoStrengths, amounts }: Draft, row: DraftRow) => twoStrengths && amounts === 'parts' ? row.batchStrength ?? row.strength : row.strength
 
-/** Call this when strengths change without the maker typing them. Each price stays with the strength it was typed for. */
-export function keepPrices(from: Draft, to: Draft): Draft {
-  return {
-    ...to,
-    rows: to.rows.map(row => {
-      const old = from.rows.find(other => other.id === row.id)
-      const priced = old && (old.packStrength ?? (old.pack || old.price ? usedStrength(from, old) : undefined))
-      return { ...row, packStrength: priced === usedStrength(to, row) ? undefined : priced }
-    }),
-  }
+/** The strength that a row's price was typed for. */
+export function pricedStrength(draft: Draft, row: DraftRow) {
+  const used = usedStrength(draft, row)
+  return row.packStrength ?? ((row.pack || row.price) && parsePercent(used) ? used : undefined)
 }
+
+/** Call this whenever strengths change. Each price stays with the strength it was typed for. */
+export const keepPrices = (from: Draft, to: Draft): Draft => ({
+  ...to,
+  rows: to.rows.map(row => {
+    const old = from.rows.find(other => other.id === row.id)
+    return old ? { ...row, packStrength: pricedStrength(from, old) } : row
+  }),
+})
 
 /** Reads the draft and calculates it. Weights cover one bottle. */
 export function solve(draft: Draft) {
@@ -125,8 +128,8 @@ export function solve(draft: Draft) {
   }
 }
 
-/** A 0.01 g scale cannot weigh less than this reliably. */
-export const smallest = 0.02
+/** A 0.01 g scale cannot weigh less than 0.02 g reliably. The margin allows for floating-point arithmetic. */
+export const tooSmall = (grams: number) => grams < 0.02 - 1e-9
 
 /**
  * One material as a 10% or 1% dilution, which weighs enough for the scale. The perfume and its cost stay the same.
@@ -135,7 +138,7 @@ export const smallest = 0.02
 export function suggestDilution(draft: Draft, i: number, { rows, bottles, oilOnly, twoStrengths }: ReturnType<typeof solve>) {
   const { input, line } = rows[i]
   if (!input || !line || oilOnly) return
-  const strength = [10, 1].find(option => option < input.batchStrength && line.pure * bottles * 100 / option >= smallest)
+  const strength = [10, 1].find(option => option < input.batchStrength && !tooSmall(line.pure * bottles * 100 / option))
   if (!strength) return
   const change: Partial<DraftRow> = {
     ...twoStrengths ? { batchStrength: String(strength) }
@@ -144,11 +147,11 @@ export function suggestDilution(draft: Draft, i: number, { rows, bottles, oilOnl
   }
   const { result } = solve({ ...draft, rows: draft.rows.map((row, at) => at === i ? { ...row, ...change } : row) })
   // The dilution must not leave a pour of solvent that is too small instead.
-  if (!result || (result.solvent && result.solvent * bottles < smallest)) return
+  if (!result || (result.solvent && tooSmall(result.solvent * bottles))) return
   return { strength, weight: line.pure * bottles * 100 / strength, change }
 }
 
-const text = (value: unknown, fallback: string) => typeof value === 'string' ? value.slice(0, 80) : fallback
+const text = (value: unknown, fallback: string) => typeof value === 'string' ? value : fallback
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
 

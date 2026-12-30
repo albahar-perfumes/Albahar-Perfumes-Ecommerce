@@ -9,12 +9,16 @@ export const ltr = (text: string | number) => `\u2066${text}\u2069`
 /** Keeps a typed name from reordering the sentence around it. */
 export const named = (name: string) => `\u2068${name}\u2069`
 export const percentText = (value: number) => ltr(`${formatSmall(value)}%`)
+/** A total above 100%, which must not round to 100%. */
+export const overText = (value: number) => formatSmall(value) === '100' ? ltr('>100%') : percentText(value)
 /** A highest strength, rounded down. */
 export const highestText = (value: number) => ltr(`${roundDown(value) || '<0.0001'}%`)
 export const weightText = (grams: number) => `${ltr(formatWeight(grams))} ${i18n.t('g')}`
 
 export function Amount({ children, unit }: { children: ReactNode; unit: string }) {
-  return <span className="calc-amount"><bdi dir="ltr">{children}</bdi> <span className="calc-unit">{unit}</span></span>
+  // The length lets a very long answer shrink to fit.
+  const style = typeof children === 'string' ? { '--length': children.length } as CSSProperties : undefined
+  return <span className="calc-amount" style={style}><bdi dir="ltr">{children}</bdi> <span className="calc-unit">{unit}</span></span>
 }
 export const Percent = ({ value }: { value: number }) => <bdi dir="ltr">{formatPercent(value)}%</bdi>
 export const Weight = ({ grams }: { grams: number }) => <Amount unit={i18n.t('g')}>{formatWeight(grams)}</Amount>
@@ -63,8 +67,8 @@ export function Box({ id, label, value, onValue, suffix, invalid, missing, descr
   return <div className={`calc-box ${className}`}>
     <label htmlFor={id}>{label}</label>
     <div className="calc-box-in">
-      <input id={id} value={value} placeholder={placeholder} autoComplete="off" enterKeyHint="next" maxLength={words ? 80 : 40}
-        {...words ? { className: 'calc-words' } : { inputMode: 'decimal', dir: 'ltr' }}
+      <input id={id} value={value} placeholder={placeholder} autoComplete="off" enterKeyHint="next"
+        {...words ? { className: 'calc-words', maxLength: 80 } : { inputMode: 'decimal', dir: 'ltr' }}
         aria-invalid={invalid || undefined} aria-describedby={describedBy} data-missing={missing || undefined}
         onChange={event => onValue(event.target.value)} onFocus={event => { if (!event.target.value.includes('+')) event.target.select() }} />
       {sum && <button type="button" className="calc-plus" aria-label={sum} onMouseDown={event => event.preventDefault()} onClick={() => {

@@ -5,8 +5,8 @@ import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { parseNumber, roundDown } from '../../lib/calculator'
 import { Button } from '../Button'
 import { ShopIcon } from '../shop/ShopIcon'
-import { aboutVolume, Both, Box, ColumnWeight, highestText, ltr, Money, NameBox, named, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
-import { blankRow, exampleDraft, isBlank, keepPrices, limits, readDraft, smallest, solve, suggestDilution, type Draft, type DraftRow } from './formulaDraft'
+import { aboutVolume, Both, Box, ColumnWeight, highestText, ltr, Money, NameBox, named, overText, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
+import { blankRow, exampleDraft, isBlank, keepPrices, limits, pricedStrength, readDraft, solve, suggestDilution, tooSmall, type Draft, type DraftRow } from './formulaDraft'
 import { PrintSheet, WeighingScreen, type Pour } from './Weighing'
 
 type Column = 'name' | 'amount' | 'strength' | 'batchStrength' | 'pack' | 'price'
@@ -39,6 +39,7 @@ export function FormulaTool({ active }: { active: boolean }) {
 
   const change = (part: Partial<Draft>) => setSaved({ ...draft, ...part })
   const changeRow = (id: number, part: Partial<DraftRow>) => change({ rows: draft.rows.map(row => row.id === id ? { ...row, ...part } : row) })
+  const changeStrength = (id: number, part: Partial<DraftRow>) => setSaved(keepPrices(draft, { ...draft, rows: draft.rows.map(row => row.id === id ? { ...row, ...part } : row) }))
   const samples = { patchouli: i18n.t('Patchouli oil'), rose: i18n.t('Rose oil'), sandalwood: i18n.t('Sandalwood oil') }
   const unnamed = (i: number) => i18n.t('Material {number}', { number: i + 1 })
   const typedName = (row: DraftRow) => row.sample ? samples[row.sample] : row.name
@@ -52,12 +53,12 @@ export function FormulaTool({ active }: { active: boolean }) {
     focusNext.current = cellId(draft.rows.length, 'name')
   }
   function removeRow(i: number) {
-    const row = draft.rows[i]
+    const row = draft.rows[i], removed = { ...row, packStrength: pricedStrength(draft, row) }
     const rows = draft.rows.filter(other => other !== row)
     change({ rows: rows.length ? rows : [blankRow(draft.rows)] })
     setUndo({
       text: i18n.t('Removed {name}.', { name: named(nameOf(row, i)) }),
-      restore: now => ({ ...now, rows: now.rows.every(isBlank) ? [row] : now.rows.toSpliced(i, 0, { ...row, id: blankRow(now.rows).id }) }),
+      restore: now => ({ ...now, rows: now.rows.every(isBlank) ? [removed] : now.rows.toSpliced(i, 0, { ...removed, id: blankRow(now.rows).id }) }),
     })
     focusNext.current = 'calc-add'
   }
@@ -70,12 +71,14 @@ export function FormulaTool({ active }: { active: boolean }) {
     focusNext.current = cellId(0, 'name')
   }
   function diluteRow(i: number, { strength, change: diluted }: NonNullable<ReturnType<typeof suggestDilution>>) {
-    const row = draft.rows[i], { id, amount, strength: typed, batchStrength } = row
+    const row = draft.rows[i], { id } = row
+    // With two strengths, the amount and strength of the trial are not part of the swap.
+    const before = twoStrengths ? { batchStrength: row.batchStrength } : { amount: row.amount, strength: row.strength }
     changeRow(id, diluted)
     setView('amounts')
     setUndo({
       text: i18n.t('{name} is now a {strength} dilution.', { name: named(nameOf(row, i)), strength: percentText(strength) }),
-      restore: now => keepPrices(now, { ...now, rows: now.rows.map(other => other.id === id ? { ...other, amount, strength: typed, batchStrength } : other) }),
+      restore: now => keepPrices(now, { ...now, rows: now.rows.map(other => other.id === id ? { ...other, ...before } : other) }),
     })
     focusNext.current = cellId(i, twoStrengths ? 'batchStrength' : 'strength')
   }
@@ -107,11 +110,11 @@ export function FormulaTool({ active }: { active: boolean }) {
     focusNext.current = !first ? 'calc-solvent-price' : cellId(first.i, solved.rows[first.i].priced.size ? 'price' : 'pack')
   }
 
-  const solventSmall = !!result?.solvent && result.solvent * bottles < smallest
+  const solventSmall = !!result?.solvent && tooSmall(result.solvent * bottles)
   const pours: Pour[] = result ? [
     ...draft.rows.flatMap((row, i) => {
       const { line, strength } = solved.rows[i]
-      return line ? [{ id: String(row.id), name: nameOf(row, i), detail: percentText(strength ?? 100), weight: line.weight * bottles, small: line.weight * bottles < smallest }] : []
+      return line ? [{ id: String(row.id), name: nameOf(row, i), detail: percentText(strength ?? 100), weight: line.weight * bottles, small: tooSmall(line.weight * bottles) }] : []
     }),
     ...result.solvent ? [{ id: 'solvent', name: solvent, detail: aboutVolume(result.solventMl * bottles), weight: result.solvent * bottles, small: solventSmall }] : [],
   ] : []
@@ -172,7 +175,7 @@ export function FormulaTool({ active }: { active: boolean }) {
             focusNext.current = 'calc-concentration'
           }}>{i18n.t('Use {strength}', { strength: highestText(problem.highest) })}</button>}
         </>
-          : problem?.problem === 'over' ? <p>{i18n.t('The percentages add up to {total}. Bring them to {limit} or less.', { total: percentText(problem.percentages), limit: ltr('100%') })}</p>
+          : problem?.problem === 'over' ? <p>{i18n.t('The percentages add up to {total}. Bring them to {limit} or less.', { total: overText(problem.percentages), limit: ltr('100%') })}</p>
             : null}
     </div>
 
@@ -195,7 +198,7 @@ export function FormulaTool({ active }: { active: boolean }) {
 
       {draft.rows.map((row, i) => {
         const { line, problem: rowProblem, priced: has, unreadable } = solved.rows[i]
-        const small = line && line.weight * bottles < smallest
+        const small = line && tooSmall(line.weight * bottles)
         const dilution = small && suggestDilution(draft, i, solved)
         const note = rowProblem === 'amount' ? i18n.t('Type the amount as a number such as {example} or {sum}, without a mark between thousands.', { example: ltr('2.5'), sum: ltr('1+0.5') })
           : rowProblem ? rangeText('100%', row[rowProblem] ?? row.strength)
@@ -214,10 +217,10 @@ export function FormulaTool({ active }: { active: boolean }) {
             <NameBox id={cellId(i, 'name')} label={i18n.t('Material name')} placeholder={unnamed(i)} value={typedName(row)} onValue={name => changeRow(row.id, { name, sample: undefined })} />
             <Box {...cell('amount')} className="calc-cell calc-amount-cell" label={percent ? <Both full={i18n.t('Percentage')} short={i18n.t('Percent')} /> : i18n.t('Amount')} suffix={percent ? '%' : undefined} sum={percent ? undefined : i18n.t('Add another amount')}
               invalid={rowProblem === 'amount'} describedBy={noteId} />
-            <Box {...cell('strength')} className="calc-cell calc-strength" label={twoStrengths ? <Both full={i18n.t('Trial strength')} short={i18n.t('Trial')} /> : i18n.t('Strength')} suffix="%"
+            <Box {...cell('strength')} onValue={strength => changeStrength(row.id, { strength })} className="calc-cell calc-strength" label={twoStrengths ? <Both full={i18n.t('Trial strength')} short={i18n.t('Trial')} /> : i18n.t('Strength')} suffix="%"
               invalid={rowProblem === 'strength'} describedBy={noteId} />
             {twoStrengths && <Box id={cellId(i, 'batchStrength')} className="calc-cell calc-batch" label={<Both full={i18n.t('Batch strength')} short={i18n.t('Batch')} />} suffix="%"
-              value={row.batchStrength ?? row.strength} onValue={batchStrength => changeRow(row.id, { batchStrength })} invalid={rowProblem === 'batchStrength'} describedBy={noteId} />}
+              value={row.batchStrength ?? row.strength} onValue={batchStrength => changeStrength(row.id, { batchStrength })} invalid={rowProblem === 'batchStrength'} describedBy={noteId} />}
             <Box {...cell('pack')} className="calc-cell calc-pack" label={i18n.t('Pack size')} missing={needs && !has.size} invalid={unreadable.pack} describedBy={noteId}
               suffix={<UnitSelect label={i18n.t('Pack unit')} value={row.packUnit} onValue={packUnit => changeRow(row.id, { packUnit })} />} />
             <Box {...cell('price')} className="calc-cell calc-price" label={i18n.t('Pack price')} missing={needs && !has.price} invalid={unreadable.price} describedBy={noteId} suffix={i18n.t('KWD')} />

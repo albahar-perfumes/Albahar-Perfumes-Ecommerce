@@ -22,7 +22,10 @@
 .calc-box input:dir(ltr):lang(ar) { text-align: right; }
 .calc-box input.calc-words { text-align: start; }
 .calc-box .calc-unit { flex: none; padding-inline-end: 12px; color: var(--color-ink-muted); font-size: .9375rem; }
-.calc-box select { height: 46px; font-size: 1rem; background-color: transparent; padding-inline: 10px; }
+.calc-box select { height: 46px; font-size: 1rem; padding-inline: 10px 20px; }
+/* Browsers reserve different room for their own arrow, which cut the unit off. */
+.calc select { appearance: none; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 11px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 6px center / 5px 5px no-repeat; }
+.calc select:dir(rtl) { background-position: left 6px center, left 11px center; }
 .calc-mode select, .calc-box-in > select:only-child { width: 100%; }
 .calc-unit-select { flex: none; min-width: 58px; border-inline-start: 1px solid var(--line); }
 .calc option { background: var(--color-bg); color: var(--color-ink); }
@@ -44,7 +47,7 @@
 
 /* Messages */
 .calc-alert:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 12px 18px; margin-block: 0 16px; border: 2px solid var(--color-primary); color: var(--color-primary-text); font-weight: 600; }
-.calc-alert button, .calc-note button, .calc-sum p button, .calc-undo button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; color: var(--color-primary-text); }
+.calc-alert button, .calc-note button, .calc-sum p button, .calc-undo button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; color: var(--color-primary-text); min-width: 44px; }
 
 /* The sheet */
 .calc-plus { display: none; }
@@ -53,10 +56,10 @@
 }
 .calc-sheet { border-top: 1px solid var(--color-ink); }
 .calc-line { display: grid; grid-template-columns: minmax(0, 1fr) var(--out); }
-.calc-cells { display: grid; grid-template-columns: minmax(0, 1fr) 124px 104px 158px 132px 44px; align-items: center; gap: 8px; padding: 10px 0; padding-inline-end: 10px; border-bottom: 1px solid var(--line); }
-[data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 124px 96px 96px 146px 122px 44px; }
+.calc-cells { display: grid; grid-template-columns: minmax(0, 1fr) 124px 112px 154px 148px 44px; align-items: center; gap: 8px; padding: 10px 0; padding-inline-end: 10px; border-bottom: 1px solid var(--line); }
+[data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 124px 108px 108px 142px 108px 44px; }
 .calc-name { min-width: 0; }
-.calc-name input, .calc-name select { width: 100%; height: 48px; padding-inline: 0 4px; font-size: 1.0625rem; font-weight: 600; border: 1px solid transparent; border-bottom-color: var(--line); background: transparent; }
+.calc-name input, .calc-name select { width: 100%; height: 48px; padding-inline: 0 4px; font-size: 1.0625rem; font-weight: 600; border: 1px solid transparent; border-bottom-color: var(--line); background-color: transparent; }
 .calc-name :is(input, select):hover { border-bottom-color: var(--color-ink-muted); }
 .calc-name input::placeholder { color: var(--color-ink-muted); font-weight: 400; opacity: 1; }
 .calc-cell label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -89,6 +92,7 @@
 .calc-add .calc-cells > button:hover { text-decoration: underline; text-underline-offset: 5px; }
 .calc-solvent .calc-fills { grid-column: 2 / 4; }
 [data-two=true] .calc-solvent .calc-fills { grid-column: 2 / 5; }
+[data-two=true] .calc-price .calc-unit { display: none; }
 .calc-fills { color: var(--color-ink-muted); }
 .calc-solvent .calc-litre { grid-column: 4 / 6; }
 [data-two=true] .calc-solvent .calc-litre { grid-column: 5 / 7; }
@@ -142,10 +146,12 @@
 .calc-work { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 0 40px; margin-top: 24px; border-top: 1px solid var(--color-ink); }
 .calc-one .calc-work { grid-template-columns: minmax(0, 1fr); }
 .calc-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: end; gap: 18px 16px; padding-block: 24px; }
-.calc-answer { padding: 26px 30px; background: var(--g1-ink); color: var(--g1-pale); }
+.calc-answer { container-type: inline-size; padding: 26px 30px; background: var(--g1-ink); color: var(--g1-pale); }
 .calc-answer dl { display: grid; gap: 16px; }
 .calc-answer dt { font-weight: 600; color: var(--g1-light); }
 .calc-answer dd { font-size: 1.25rem; }
+.calc-answer dd .calc-amount { font-size: min(1em, 100cqi / (var(--length) * .6 + 1.6)); }
+.calc-answer td .calc-amount { font-size: min(1em, (100cqi - 84px) / (var(--length) * 1.15 + 1.6)); }
 .calc-answer .calc-main dd { font-size: 3rem; font-weight: 600; line-height: 1.25; }
 .calc-answer .calc-main .calc-unit { font-size: .5em; font-weight: 500; }
 .shop-page .calc-answer small { display: block; font-size: 1.125rem; font-weight: 400; color: var(--g1-light); }
@@ -194,14 +200,15 @@
 .calc-print { display: none; }
 
 /* Below this width the rows show amounts or prices, not both. */
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .calc { --out: 200px; }
   .calc-head .calc-views { display: flex; }
   .calc-head .calc-column { display: none; }
-  .calc-head .calc-cells { display: flex; padding-block: 0; }
+  .calc-head .calc-cells { display: flex; align-items: stretch; padding-block: 0; }
   .calc-views button { min-height: 48px; padding-inline: 16px; font-weight: 600; }
-  .calc-cells, [data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 124px 100px 44px; }
-  [data-view=prices] .calc-cells, [data-two=true][data-view=prices] .calc-cells { grid-template-columns: minmax(0, 1fr) 136px 100px 44px; }
+  .calc-cells, [data-two=true] .calc-cells { grid-template-columns: minmax(0, 1fr) 124px 112px 44px; }
+  [data-view=prices] .calc-cells, [data-two=true][data-view=prices] .calc-cells { grid-template-columns: minmax(0, 1fr) 142px 108px 44px; }
+  .calc-price .calc-unit { display: none; }
   .calc-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* A box with an error shows in both views, below the others, until the maker leaves it. */
   .calc-sheet[data-view=amounts] .calc-cells :is(.calc-pack, .calc-price, .calc-litre):not(:has([aria-invalid=true]), :focus-within), .calc-sheet[data-view=prices] .calc-cells :is(.calc-amount-cell, .calc-strength, .calc-batch, .calc-fills):not(:has([aria-invalid=true]), :focus-within) { display: none; }
@@ -221,7 +228,7 @@
   [data-view=prices] .calc-head .calc-out .calc-cost { font-size: 1.0625rem; }
   [data-view=prices] .calc-out .calc-unit { font-size: .7em; }
   [data-view=prices] .calc-out em { font-size: 1rem; }
-  .calc-out .calc-cost .calc-amount { white-space: normal; overflow-wrap: anywhere; }
+  .calc-out .calc-cost .calc-amount { white-space: normal; font-size: min(1em, (var(--out) - var(--out-pad)) / (var(--length) * .6)); }
   .shop-page [data-view=prices] .calc-out small { color: var(--color-ink); }
   .calc-work { grid-template-columns: minmax(0, 1fr) 300px; gap: 0 24px; }
   .calc-no-out .calc-cells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
@@ -240,10 +247,10 @@
   .calc-setup > .calc-box { width: auto; }
   .calc-box label { margin-bottom: 2px; font-size: .875rem; }
   .calc-setup .calc-box input { padding-inline: 6px; font-size: 1rem; }
-  .calc-box.calc-mode select { padding-inline: 6px; font-size: .9375rem; }
+  .calc-box.calc-mode select { padding-inline: 6px 18px; font-size: .9375rem; }
   .calc-help { grid-column: 1 / -1; }
   .calc-unit-select { min-width: 46px; }
-  .calc-setup .calc-unit-select { width: 46px; padding-inline: 4px; }
+  .calc-setup .calc-unit-select { width: 46px; padding-inline: 4px 18px; }
   .calc-conc, .calc-conc-now { grid-column: 1 / -1; }
   .calc-conc { gap: 6px; }
   .calc-conc .calc-box { width: 88px; }
@@ -265,6 +272,10 @@
   .calc-sheet .calc-cell label, .calc-solvent .calc-cell label, .calc-side-sheet .calc-line:first-child .calc-cell label { position: absolute; inset-block-start: 3px; inset-inline: 8px; width: auto; height: auto; clip-path: none; font-size: .8125rem; font-weight: 400; line-height: 1.4; color: var(--color-ink-muted); white-space: nowrap; pointer-events: none; }
   .calc-sheet .calc-cell input { height: 54px; padding: 19px 8px 0; }
   .calc-sheet .calc-cell .calc-unit { padding-block-start: 19px; padding-inline-end: 8px; font-size: .875rem; }
+  .calc-sheet :is(.calc-strength, .calc-batch) input { padding-inline: 6px 0; }
+  .calc-sheet :is(.calc-strength, .calc-batch) input:lang(ar) { padding-inline: 0 6px; }
+  .calc-sheet .calc-price input { padding-inline: 6px; }
+  .calc-sheet :is(.calc-strength, .calc-batch) .calc-unit { padding-inline-end: 6px; }
   .calc-sheet .calc-cell:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
   .calc-sheet .calc-cell .calc-box-in:focus-within { outline: 0; }
   .calc-sheet .calc-cell:has([aria-invalid=true]) { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
@@ -272,10 +283,9 @@
   .calc-sheet .calc-cell:has([data-missing]) { border: 2px dashed var(--color-primary); }
   [data-two=true] .calc-line .calc-amount-cell { grid-column: 1 / -1; }
   [data-two=true][data-view=amounts] .calc-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .calc-sheet .calc-cell .calc-unit-select { height: 54px; min-width: 46px; padding: 19px 4px 0; border: 0; font-size: .9375rem; }
+  .calc-sheet .calc-cell .calc-unit-select { height: 54px; min-width: 46px; padding-block: 19px 0; padding-inline: 4px 18px; background-position-y: calc(50% + 9px); border: 0; font-size: .9375rem; }
   [data-view=prices] { --out: 128px; }
   [data-view=prices] .calc-line:has(.calc-pack) .calc-cells { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); }
-  .calc-sheet .calc-price .calc-unit { display: none; }
   .calc-solvent .calc-fills, [data-two=true] .calc-solvent .calc-fills, .calc-solvent .calc-own, .calc-solvent .calc-litre, [data-two=true] .calc-solvent .calc-litre { grid-column: 1 / -1; }
   .calc-solvent .calc-fills { line-height: 1.5; }
   .calc-sheet .calc-solvent :is(.calc-litre, .calc-own) { display: block; }

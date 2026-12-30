@@ -4,7 +4,7 @@ import {
   accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
-import { Amount, Box, ColumnWeight, highestText, ltr, NameBox, named, percentText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
+import { Amount, Box, ColumnWeight, highestText, ltr, NameBox, named, overText, percentText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
 
 /** The typed text of a tool's boxes, and a shorthand that connects one box to it. */
 function useBoxes<T extends Record<string, string>>(prefix: string, initial: T) {
@@ -281,7 +281,7 @@ export function IfraTool() {
         label={mode === 'substance' ? i18n.t('Substance in it') : mode === 'phototoxic' ? i18n.t('Its limit') : i18n.t('Furocoumarins in it')} />
     </>} />}
     problem={wrong ? rangeText(wrong[2], wrong[1])
-      : over && i18n.t('The shares add up to {total}. Bring them to {limit} or less.', { total: percentText(shares), limit: ltr('100%') })}
+      : over && i18n.t('The shares add up to {total}. Bring them to {limit} or less.', { total: overText(shares), limit: ltr('100%') })}
     answer={<Answers warning={highest !== undefined && !!planned && planned > highest + 1e-9 && i18n.t('The strength you plan is above this limit.')}
       items={!ready ? undefined : [
         highest !== undefined && [i18n.t('Highest perfume strength'), <bdi>{highestText(highest)}</bdi>, true],

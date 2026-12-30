@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accordParts, accordSteps, alcoholForBatch, dilute, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
-import { blankRow, exampleDraft, isBlank, keepPrices, readDraft, solve, suggestDilution, type Draft } from '../components/calculator/formulaDraft'
+import { blankRow, exampleDraft, isBlank, keepPrices, readDraft, solve, suggestDilution, tooSmall, type Draft } from '../components/calculator/formulaDraft'
 
 const row = (amount: number, strength = 100, more: Partial<Formula['rows'][number]> = {}) => ({ amount, strength, packUnit: 'g' as const, ...more })
 const base: Formula = { mode: 'parts', rows: [], size: 50, unit: 'ml', concentration: 20, oilDensity: 0.95, solventDensity: solvents.ethanol }
@@ -110,6 +110,12 @@ describe('a dilution for a material that is too small to weigh', () => {
     expect(solve(keepPrices(weak, { ...weak, twoStrengths: true })).rows[1].line!.cost).toBeGreaterThan(0)
   })
 
+  it('is not needed for exactly 0.02 g', () => {
+    const draft: Draft = { ...batch, size: '100', amounts: 'percent', rows: [{ ...musk, amount: '99.98' }] }
+    expect(tooSmall(solve(draft).result!.solvent)).toBe(false)
+    expect(tooSmall(0.0199)).toBe(true)
+  })
+
   it('is not offered without solvent to spare', () => {
     const oilOnly = { ...batch, oilOnly: true }
     expect(suggestDilution(oilOnly, 1, solve(oilOnly))).toBeUndefined()
@@ -121,7 +127,9 @@ it('counts a row as blank only while every box is untouched', () => {
   for (const part of [{ strength: '20' }, { batchStrength: '20' }, { packUnit: 'ml' as const }]) expect(isBlank({ ...blankRow(), ...part })).toBe(false)
 })
 
-it('keeps every row of a long saved formula', () => {
+it('keeps every row and every addition of a long saved formula', () => {
+  const amount = Array(40).fill('0.125').join('+')
+  expect(readDraft({ ...exampleDraft, rows: [{ ...exampleDraft.rows[0], amount }] }).rows[0].amount).toBe(amount)
   expect(readDraft({ ...exampleDraft, rows: Array.from({ length: 250 }, () => exampleDraft.rows[0]) }).rows).toHaveLength(250)
 })
 
