@@ -542,6 +542,7 @@ test('Back asks after the skip link, and only once while the logout question is 
   await new StaffSession(page).signIn(['edit_store_settings', 'manage_reviews'])
   await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: savedSettings } }))
   await page.goto('/admin/reviews')
+  await expect(page.getByRole('heading', { name: 'Reviews' })).toBeVisible()
   await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
   await expect(page.locator('#main-content')).toBeFocused()
   await page.getByRole('link', { name: 'Store settings' }).click()
