@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
+import { cancelUnknown } from '../../../../server/lib/destinations'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
 import { countryAbroad, countryName } from '../../lib/abroad'
@@ -92,6 +93,7 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
     const booked = order.delivery_id && !['canceled', 'failed'].includes(String(order.delivery_status))
     return body(i18n.t('Cancel order {id}?', { id }), i18n.t('Cancel order'), () => void save(changes.cancel(opened)), <ul className="space-y-2">
       <li>{collected ? i18n.t('The courier collected the items. They will not go back into stock.') : i18n.t('The items go back into stock.')}</li>
+      {order.delivery_status === cancelUnknown && <li>{i18n.t('Pack N Move did not answer the last cancellation. This asks again.')}</li>}
       {booked && <li>{abroad ? i18n.t('Pack N Move reviews every cancellation. Until it approves, the order stays open and its items stay out of stock.')
         : i18n.t('The Armada booking is cancelled.')}</li>}
       {order.payment_status === 'paid' && <li>{i18n.t('The customer has paid. Record the refund after you cancel.')}</li>}

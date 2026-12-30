@@ -334,8 +334,9 @@ function Profile() {
     })
   }
 
+  // The answer to a save closes the form, so later edits would be lost. Read-only fields keep their focus, unlike disabled ones.
   const addressField = (name: 'label' | 'area' | 'city' | 'block' | 'street' | 'building' | 'floor' | 'apartment') => ({
-    id: `address-${name}`, name, value: addrForm[name], onValue: (value: string) => setAddrForm(form => ({ ...form, [name]: value })),
+    id: `address-${name}`, name, readOnly: saving, value: addrForm[name], onValue: (value: string) => setAddrForm(form => ({ ...form, [name]: value })),
   })
   const infoField = (name: keyof typeof infoForm) => ({
     id: `info-${name}`, name, value: infoForm[name], onValue: (value: string) => setInfoForm(form => ({ ...form, [name]: value })),
@@ -467,10 +468,10 @@ function Profile() {
               <h3>{editingAddressId ? i18n.t('Edit Address') : i18n.t('New Address')}</h3>
               <form className="shop-form shop-address-form" onSubmit={event => { event.preventDefault(); saveAddress() }}>
                 {/* A saved address keeps its country, because the two forms share almost no fields. */}
-                {!editingAddressId && <CountrySelect id="address-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations}
+                {!editingAddressId && <CountrySelect id="address-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations} disabled={saving}
                   onChange={country => setAddrForm(form => ({ ...form, country, street: '', city: '', region: '', postal_code: '' }))} />}
                 <Field {...addressField('label')} label={i18n.t('Address label')} half={!addrForm.country} autoFocus />
-                {addrForm.country ? <AbroadAddressFields prefix="address" country={addrForm.country} form={addrForm}
+                {addrForm.country ? <AbroadAddressFields prefix="address" country={addrForm.country} form={addrForm} readOnly={saving}
                   onChange={change => setAddrForm(form => ({ ...form, ...change }))} /> : <>
                 <Field {...addressField('area')} label={i18n.t('Area')} half required />
                 <Field {...addressField('city')} label={i18n.t('City')} half required />
@@ -483,7 +484,7 @@ function Profile() {
                 <FormError>{addrError}</FormError>
                 <div className="shop-form-actions">
                   <SubmitButton busy={saving}>{saving ? i18n.t('Saving...') : i18n.t('Save')}</SubmitButton>
-                  <Button type="button" variant="ghost" onClick={closeAddress}>{i18n.t('Cancel')}</Button>
+                  <Button type="button" variant="ghost" disabled={saving} onClick={closeAddress}>{i18n.t('Cancel')}</Button>
                 </div>
               </form>
             </> : <>

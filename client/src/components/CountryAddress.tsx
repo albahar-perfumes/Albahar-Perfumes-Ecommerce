@@ -5,17 +5,17 @@ import type { OpenDestination } from '../lib/api/shipping'
 import { Field } from './shop/ShopPage'
 
 /** Renders nothing while the shop only delivers in Kuwait. An empty value means Kuwait. */
-export function CountrySelect({ id, label, value, destinations, onChange }: {
-  id: string; label: string; value?: Country; destinations: OpenDestination[]; onChange: (country?: Country) => void
+export function CountrySelect({ id, label, value, destinations, disabled, onChange }: {
+  id: string; label: string; value?: Country; destinations: OpenDestination[]; disabled?: boolean; onChange: (country?: Country) => void
 }) {
   const { i18n } = useLingui()
   const open = destinations.map(d => d.country)
-  // The country chosen in the cart shows before the list loads.
+  // The country chosen in the cart shows before the list loads, and after the country closes.
   const options = value && !open.includes(value) ? [...open, value] : open
   if (!options.length) return null
   return <div className="shop-field shop-country">
     <label htmlFor={id}>{label}</label>
-    <select id={id} value={value ?? ''} onChange={e => onChange(options.find(c => c === e.target.value))}>
+    <select id={id} disabled={disabled} value={value ?? ''} onChange={e => onChange(options.find(c => c === e.target.value))}>
       <option value="">{i18n.t('Kuwait')}</option>
       {options.map(country => <option key={country} value={country}>{countryName(country)}</option>)}
     </select>
@@ -23,13 +23,13 @@ export function CountrySelect({ id, label, value, destinations, onChange }: {
 }
 
 /** The address fields for every country outside Kuwait. The maximum lengths are the courier's. */
-export function AbroadAddressFields({ prefix, country, form, invalid, onChange }: {
-  prefix: string; country: Country; form: AbroadFields; invalid?: boolean; onChange: (change: Partial<AbroadFields>) => void
+export function AbroadAddressFields({ prefix, country, form, invalid, readOnly, onChange }: {
+  prefix: string; country: Country; form: AbroadFields; invalid?: boolean; readOnly?: boolean; onChange: (change: Partial<AbroadFields>) => void
 }) {
   const { i18n } = useLingui()
   const { postalCode } = countries[country]
   const field = (name: keyof AbroadFields, maxLength: number, required = true) => ({
-    id: `${prefix}-${name}`, name, maxLength, required, value: form[name] ?? '', type: 'text',
+    id: `${prefix}-${name}`, name, maxLength, required, readOnly, value: form[name] ?? '', type: 'text',
     'aria-invalid': invalid && required && !form[name]?.trim(), onValue: (value: string) => onChange({ [name]: value }),
   })
   return <>

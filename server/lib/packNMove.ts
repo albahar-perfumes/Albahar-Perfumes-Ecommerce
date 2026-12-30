@@ -10,7 +10,7 @@ const https = (value: unknown) => typeof value === 'string' && /^https:\/\//i.te
 /** Returns null when nothing proves what the carrier did with the request. */
 async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Answer | null> {
   const { url, key } = config()
-  if (!url || !key) return { status: 400, body: { message: 'Pack N Move is not configured' } }
+  if (!url || !key) return null
   try {
     const res = await fetch(url + path, {
       method, redirect: 'error', signal: AbortSignal.timeout(20000), body: body ? JSON.stringify(body) : undefined,
@@ -28,20 +28,21 @@ async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promi
 }
 
 const accepted = ({ status }: Answer) => status >= 200 && status < 300
-function reason({ status, body }: Answer) {
-  const text = body.message || body.error
-  return typeof text === 'string' && text.trim() ? text.slice(0, 500) : `Pack N Move returned ${status}`
-}
+const words = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim().slice(0, 500) : null
+
+/** The admin translates the code. The reason is in the carrier's own words. */
+export type Refusal = { error: 'SHIPMENT_REFUSED' | 'SHIPMENT_NOT_SENT' | 'SHIPMENT_NOT_CONFIGURED'; reason?: string | null }
+const refusal = ({ body }: Answer): Refusal => ({ error: 'SHIPMENT_REFUSED', reason: words(body.message) ?? words(body.error) })
 
 export type Receiver = {
   person_name: string; company_name: string; phone: string; email: string
   line_1: string; line_2?: string; city: string; post_code: string; country_code: string
 }
-export async function createContact(receiver: Receiver): Promise<number | { error: string }> {
+export async function createContact(receiver: Receiver): Promise<number | Refusal> {
   const answer = await call('POST', '/address_books', receiver)
-  if (!answer) return { error: 'Pack N Move did not save the address. Try again.' }
+  if (!answer) return { error: 'SHIPMENT_NOT_SENT' }
   const id = object(answer.body.data).id
-  return accepted(answer) && typeof id === 'number' ? id : { error: reason(answer) }
+  return accepted(answer) && typeof id === 'number' ? id : refusal(answer)
 }
 
 export type ShipmentRequest = {
@@ -50,18 +51,21 @@ export type ShipmentRequest = {
   shipper_id?: number; receiver_id: number
   items: { name: string; qty: number; price: number; weight: number; package_type: string; hs_code: string; length: number; width: number; height: number }[]
 }
-export type Shipment = { number: string; status: string; trackingUrl: string | null; labelUrl: string | null }
+/** Pack N Move hands parcels to another courier, such as Aramex. If that courier refuses one, there is an error and usually no label. */
+export type Shipment = { number: string; status: string; trackingUrl: string | null; labelUrl: string | null; providerError: string | null }
 
 /** On an unclear answer keep the claim: a second request can book a second parcel. */
-export async function createShipment(request: ShipmentRequest): Promise<Shipment | { error: string } | 'unknown'> {
+export async function createShipment(request: ShipmentRequest): Promise<Shipment | Refusal | 'unknown'> {
   const answer = await call('POST', '/shipments', request)
   if (!answer) return 'unknown'
-  if (!accepted(answer)) return { error: reason(answer) }
+  if (!accepted(answer)) return refusal(answer)
   const data = object(answer.body.data), number = String(data.pnm_number ?? '')
   if (!/^\d{5,30}$/.test(number) || (data.reference_1 && data.reference_1 !== request.reference_1)) return 'unknown'
   return {
     number, status: typeof data.status === 'string' ? data.status : 'waiting_pickup',
-    trackingUrl: https(data.tracking_url), labelUrl: https(data.label_url),
+    trackingUrl: https(data.tracking_url), providerError: words(data.provider_error),
+    // Which of these the account receives depends on its settings.
+    labelUrl: https(data.label_url) ?? https(data.provider_label_url) ?? https(data.vendor_label_url) ?? https(data.label_url_4x6),
   }
 }
 
@@ -78,13 +82,12 @@ export async function trackShipment(number: string): Promise<TrackingEvent | nul
 }
 
 /** The carrier reviews each cancellation, so "pending" does not free the parcel or its stock. */
-export async function cancelShipment(number: string, why: string): Promise<'approved' | 'pending' | { error: string }> {
+export async function cancelShipment(number: string, why: string): Promise<'approved' | 'pending' | 'rejected' | 'unknown' | Refusal> {
   const answer = await call('POST', '/shipments/cancel', { pnm_number: number, reason: why })
-  if (!answer) return { error: 'Pack N Move did not answer. Try again.' }
+  if (!answer) return 'unknown'
   const status = String((object(answer.body.data).status ?? answer.body.status) || '').toLowerCase()
-  if (accepted(answer)) {
-    return status === 'approved' ? 'approved' : status === 'rejected' ? { error: 'Pack N Move rejected the cancellation' } : 'pending'
-  }
+  if (accepted(answer)) return status === 'approved' || status === 'rejected' ? status : 'pending'
   // An earlier request already waits for review, for example after its answer was lost.
-  return /already has pending cancell?ation/i.test(reason(answer)) ? 'pending' : { error: reason(answer) }
+  const refused = refusal(answer)
+  return /already has pending cancell?ation/i.test(refused.reason ?? '') ? 'pending' : refused
 }

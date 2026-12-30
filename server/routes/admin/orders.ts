@@ -243,7 +243,10 @@ router.patch('/orders/:id/status', changeStatus, async (req, res) => {
   }
   if (status === 'cancelled') {
     const failure = await cancelOrder(existing, req.user!.id)
-    if (failure) return void res.status(failure.status).json({ ok: false, error: failure.error })
+    if (failure) {
+      const { status, error, ...data } = failure
+      return void res.status(status).json({ ok: false, error, data })
+    }
   } else {
     db.transaction(() => {
       changeOrder(Number(req.params.id), { status }, { staffId: req.user!.id })
@@ -264,9 +267,9 @@ router.post('/orders/:id/shipment', ship, async (req, res) => {
   const revision = req.get('If-Match')
   if (revision !== undefined && !matchesCourierRevision(order, revision)) return void res.status(412).json({ ok: false, error: 'STALE_ORDER' })
   const shipment = await bookShipment(id, req.user!.id)
-  if (shipment === 'busy') return void res.status(409).json({ ok: false, error: 'This order cannot be shipped now' })
+  if (shipment === 'busy') return void res.status(409).json({ ok: false, error: 'SHIPMENT_BUSY' })
   if (shipment === 'unknown') return void res.status(409).json({ ok: false, error: 'SHIPMENT_UNKNOWN' })
-  if ('error' in shipment) return void res.status(502).json({ ok: false, error: shipment.error })
+  if ('error' in shipment) return void res.status(502).json({ ok: false, error: shipment.error, data: { reason: shipment.reason } })
   res.json({ ok: true, data: shipment })
 })
 

@@ -19,7 +19,7 @@ import { CountrySelect } from '../components/CountryAddress'
 import { ExportNotice } from '../components/shop/ExportNotice'
 import { useDestinations, useShippingCountry, useShippingQuote } from '../hooks/useShipping'
 import { shippingLines } from '../lib/api/shipping'
-import { countryName, tooHeavyNote } from '../lib/abroad'
+import { closedNote, countryName, tooHeavyNote } from '../lib/abroad'
 import '../components/shop/purchase.css'
 
 export function CartPage() {
@@ -29,9 +29,10 @@ export function CartPage() {
   const { key } = useLocation()
   const prices = useCartPrices(refreshPrices)
   const destinations = useDestinations()
-  const { country, shipTo, setCountry } = useShippingCountry(destinations)
-  const { quote, failed: quoteFailed, retry: retryQuote } = useShippingQuote(shipTo?.country, shippingLines(items))
-  const refused = !!quote && (quote.tooHeavy || quote.blocked.length > 0)
+  const { shipTo, setCountry } = useShippingCountry()
+  const { quote, closed, failed: quoteFailed, retry: retryQuote } = useShippingQuote(shipTo, shippingLines(items))
+  const refused = closed || (!!quote && (quote.tooHeavy || quote.blocked.length > 0))
+  const estimate = quote?.estimate ?? destinations?.find(d => d.country === shipTo)?.estimate
   const fee = quote?.freeOver != null && total >= quote.freeOver ? 0 : quote?.fee ?? null
   const priced = quote && !refused && fee !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -73,7 +74,7 @@ export function CartPage() {
                 <span className="g1-cart-photo"><ShopPhoto src={shopImages(product.images)[0]} size={200} /></span>
                 <span><strong>{name}</strong>{size && <bdi>{size}</bdi>}
                   {atLimit && <span id={`stock-${id}`} className="order-limit block text-sm text-ink-muted">{i18n.t('Quantity limit reached')}</span>}
-                  {blocked && shipTo && <span className="order-blocked">{i18n.t('We cannot ship this product to {country}.', { country: countryName(shipTo.country) })}</span>}
+                  {blocked && shipTo && <span className="order-blocked">{i18n.t('We cannot ship this product to {country}.', { country: countryName(shipTo) })}</span>}
                 </span>
               </Link>
               <div className="g1-price">
@@ -101,13 +102,13 @@ export function CartPage() {
           <div><span>{i18n.t('Subtotal')}</span><bdi dir="ltr">{formatKWD(total)}</bdi></div>
           <div><span>{i18n.t('Delivery')}</span>{priced ? <bdi dir="ltr">{formatKWD(fee)}</bdi> : <span>{i18n.t('Calculated at checkout')}</span>}</div>
         </div>
-        <CountrySelect id="ship-to" label={i18n.t('Deliver to')} value={shipTo?.country} destinations={destinations ?? []} onChange={country => setCountry(country ?? 'KW')} />
-        {refused && shipTo && <p id="export-problem" role="alert">{quote.tooHeavy ? tooHeavyNote(shipTo.country)
-          : i18n.t('Some products cannot be shipped to {country}. Remove them or choose another country.', { country: countryName(shipTo.country) })}</p>}
+        <CountrySelect id="ship-to" label={i18n.t('Deliver to')} value={shipTo} destinations={destinations ?? []} onChange={setCountry} />
+        {refused && shipTo && <p id="export-problem" role="alert">{closed ? closedNote(shipTo) : quote?.tooHeavy ? tooHeavyNote(shipTo)
+          : i18n.t('Some products cannot be shipped to {country}. Remove them or choose another country.', { country: countryName(shipTo) })}</p>}
         {quoteFailed && <p id="quote-problem" role="alert">{i18n.t('Failed to load data')}{' '}
           <button type="button" className="min-h-11 underline" onClick={retryQuote}>{i18n.t('Retry')}</button></p>}
         {priced && <ExportNotice quote={quote} total={total + fee} />}
-        <DeliveryEstimate abroad={country && country !== 'KW' ? shipTo?.estimate ?? null : undefined} />
+        <DeliveryEstimate abroad={shipTo && (estimate ?? null)} />
         <CartPriceNotice {...prices} />
         <OrderAction total={priced ? Math.round((total + fee) * 1000) / 1000 : total}>
           {shipTo && !priced ? <button type="button" className="g1-buy" disabled aria-describedby={refused ? 'export-problem' : quoteFailed ? 'quote-problem' : undefined}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></button>

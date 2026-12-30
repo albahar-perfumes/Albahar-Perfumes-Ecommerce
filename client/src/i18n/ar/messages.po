@@ -8692,11 +8692,6 @@ msgstr "من 6 إلى 12 رقمًا"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ShippingEditor.tsx
-msgid "Country of origin (two letters, such as KW)"
-msgstr "بلد المنشأ (حرفان بالإنجليزية، مثل KW)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ShippingEditor.tsx
 msgid "Contents"
 msgstr "المحتويات"
 
@@ -8944,3 +8939,68 @@ msgstr "تاريخ طلب العميل للإرجاع"
 #: src/pages/admin/AdminDestinations.tsx
 msgid "Open for orders"
 msgstr "مفتوح للطلبات"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Pack N Move did not answer the last cancellation. This asks again."
+msgstr "لم ترد Pack N Move على طلب الإلغاء السابق. سيُرسَل الطلب مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "The courier that Pack N Move uses refused this shipment. Correct it in the Pack N Move portal before you send the parcel."
+msgstr "رفضت شركة الشحن التي تتعامل معها Pack N Move هذه الشحنة. صحّح بياناتها في بوابة Pack N Move قبل إرسال الطرد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move sent no label. Open shipment {number} in its portal and print the label there."
+msgstr "لم ترسل Pack N Move ملصق الشحن. افتح الشحنة {number} في بوابتها واطبع الملصق من هناك."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move did not answer the cancellation. Look for the request in its portal. If it is there, record the decision here. If not, cancel the order again."
+msgstr "لم ترد Pack N Move على طلب الإلغاء. ابحث عن الطلب في بوابتها. إذا وجدته فسجّل القرار هنا، وإلا فألغِ الطلب مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Country of origin"
+msgstr "بلد المنشأ"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "This order cannot be shipped now. Check its latest details."
+msgstr "لا يمكن شحن هذا الطلب الآن. راجع أحدث تفاصيله."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not save the address, so nothing was booked. Try again."
+msgstr "لم تحفظ Pack N Move العنوان، لذلك لم تُحجز أي شحنة. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move is not set up on the server."
+msgstr "لم يتم إعداد Pack N Move على الخادم."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move rejected the cancellation. The shipment continues."
+msgstr "رفضت Pack N Move الإلغاء. الشحنة مستمرة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move refused this request: {reason}"
+msgstr "رفضت Pack N Move هذا الطلب: {reason}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move refused this request."
+msgstr "رفضت Pack N Move هذا الطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not answer the cancellation. The order stays on hold."
+msgstr "لم ترد Pack N Move على طلب الإلغاء. يبقى الطلب معلّقًا."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cancellation not confirmed"
+msgstr "لم يتأكد الإلغاء"

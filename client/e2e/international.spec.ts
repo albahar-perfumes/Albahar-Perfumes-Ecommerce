@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { answerOrders } from './orders'
 
 const estimate = { en: '3 to 5 working days', ar: '3 إلى 5 أيام عمل' }
@@ -31,7 +31,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 })
 
 test('the shop shows no country while every country is closed', async ({ page }) => {
-  await shop(page, { '/api/shipping/destinations': [] }, { 'ship-to': 'SA' })
+  await shop(page, { '/api/shipping/destinations': [] })
   await page.goto('/cart')
   await expect(page.getByRole('link', { name: 'Checkout' })).toBeVisible()
   await expect(page.getByText('Calculated at checkout')).toBeVisible()
@@ -102,6 +102,103 @@ test('the cart waits for the price abroad, and Retry recovers it', async ({ page
   await expect(page.getByText('16.000')).toBeVisible()
 })
 
+test('the cart keeps a country that cannot be confirmed and stops a restricted order', async ({ page }) => {
+  await shop(page, { '/api/shipping/quote': { ...quote, fee: null, blocked: [{ product_id: 1, variant_id: null }] } }, { 'ship-to': 'SA' })
+  await page.route('**/api/shipping/destinations', route => route.fulfill({ status: 400, json: { ok: false, error: 'Unavailable' } }))
+  await page.goto('/cart')
+  await expect(page.getByLabel('Deliver to')).toHaveValue('SA')
+  await expect(page.getByText('We cannot ship this product to Saudi Arabia.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeDisabled()
+})
+
+const closed = (route: Route) => route.fulfill({ status: 409, json: { ok: false, error: 'DESTINATION_CLOSED' } })
+test('the cart asks for another choice when the chosen country closes', async ({ page }) => {
+  await shop(page, { '/api/shipping/destinations': [] }, { 'ship-to': 'SA' })
+  await page.route('**/api/shipping/quote', closed)
+  await page.goto('/cart')
+  await expect(page.getByText('We do not deliver to Saudi Arabia at the moment.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeDisabled()
+  await page.getByLabel('Deliver to').selectOption('')
+  await expect(page.getByRole('link', { name: 'Checkout' })).toBeVisible()
+})
+
+const shopper = { user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' }
+test('checkout never replaces a closed country with another address', async ({ page }) => {
+  await shop(page, { '/api/shipping/destinations': [], '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', ...shopper })
+  await page.route('**/api/shipping/quote', closed)
+  await page.goto('/checkout')
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
+  await expect(page.getByText('We do not deliver to Saudi Arabia at the moment.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Pay/ })).toBeDisabled()
+  await page.getByRole('radio', { name: /Home/ }).check()
+  await expect(page.getByRole('button', { name: /^Pay 12\.000/ })).toBeEnabled()
+})
+
+test('checkout starts in Kuwait, like the cart, until the shopper chooses a country', async ({ page }) => {
+  await shop(page, { '/api/addresses': [riyadh, kuwait] }, shopper)
+  let sent: unknown
+  await page.route('**/api/checkout', route => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 400, json: { ok: false, error: 'GATEWAY' } })
+  })
+  await page.goto('/checkout')
+  await expect(page.getByRole('radio', { name: /Home/ })).toBeChecked()
+  await page.getByRole('button', { name: /^Pay 12\.000/ }).click()
+  await expect(page.getByText('Payment gateway unreachable')).toBeVisible()
+  expect(sent).toMatchObject({ address_id: 7, expected_total: 12 })
+})
+
+test('an order abroad can be paid while the Kuwait settings are unavailable', async ({ page }) => {
+  await shop(page, { '/api/addresses': [riyadh] }, { 'ship-to': 'SA', ...shopper })
+  await page.route('**/api/settings', route => route.fulfill({ status: 400, json: { ok: false, error: 'Unavailable' } }))
+  await page.goto('/checkout')
+  await expect(page.getByText(estimate.en)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Pay 16\.000/ })).toBeEnabled()
+})
+
+test('an address cannot change while it is being saved', async ({ page }) => {
+  await shop(page, { '/api/addresses': [kuwait] }, shopper)
+  let answer = () => {}
+  const held = new Promise<void>(resolve => { answer = resolve })
+  await page.route('**/api/addresses', async route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await held
+    return route.fulfill({ json: { ok: true, data: { ...riyadh, id: 99 } } })
+  })
+  const fill = async () => {
+    await page.getByLabel('Country').selectOption('SA')
+    for (const [name, value] of [['Full name of the recipient', 'Sara Ali'], ['Street address', '12 King Fahd Road'], ['Postal code', '12211']]) await page.getByLabel(name).fill(value)
+    await page.getByLabel('City', { exact: true }).fill('Riyadh')
+  }
+  await page.goto('/checkout')
+  await page.locator('#add-address').click()
+  await fill()
+  await page.getByRole('button', { name: 'Save Address' }).click()
+  await expect(page.getByLabel('Country')).toBeDisabled()
+  await expect(page.getByLabel('Street address')).toBeDisabled()
+  await expect(page.getByRole('radio', { name: /Home/ })).toBeDisabled()
+  answer()
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
+  await expect(page.getByRole('button', { name: /^Pay 16\.000/ })).toBeEnabled()
+
+  let finish = () => {}
+  const again = new Promise<void>(resolve => { finish = resolve })
+  await page.route('**/api/addresses', async route => {
+    if (route.request().method() === 'POST') await again
+    return route.fallback()
+  })
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Add Address' }).click()
+  await fill()
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.click()
+  await expect(page.getByLabel('Country')).toBeDisabled()
+  await expect(page.getByLabel('Street address')).not.toBeEditable()
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  finish()
+  await expect(page.getByLabel('Street address')).toHaveCount(0)
+})
+
 test('checkout starts with the saved address in the chosen country and prices each address again', async ({ page }) => {
   await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
   await page.goto('/checkout')
@@ -152,14 +249,14 @@ test('another country clears the old postal code and shows its own estimate', as
 })
 
 test('delivery is not complete while the order cannot go to the address', async ({ page }) => {
-  await shop(page, { '/api/addresses': [riyadh], '/api/shipping/quote': { ...quote, fee: null, blocked: [{ product_id: 1, variant_id: null }] } }, { user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await shop(page, { '/api/addresses': [riyadh], '/api/shipping/quote': { ...quote, fee: null, blocked: [{ product_id: 1, variant_id: null }] } }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
   await page.goto('/checkout')
   await expect(page.getByText(/We cannot ship these products to Saudi Arabia: Musk/)).toBeVisible()
   await expect(page.getByRole('list', { name: 'Checkout progress' }).locator('[aria-current=step]')).toHaveText('Delivery')
 })
 
 test('a failed price keeps payment closed until Retry succeeds', async ({ page }) => {
-  await shop(page, { '/api/addresses': [riyadh] }, { user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
+  await shop(page, { '/api/addresses': [riyadh] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
   let down = true
   await page.route('**/api/shipping/quote', route => down ? route.fulfill({ status: 400, json: { ok: false, error: 'Unavailable' } }) : route.fallback())
   await page.goto('/checkout')
@@ -175,8 +272,8 @@ test.describe('staff', () => {
   const order = () => ({ id: 21, status: 'confirmed', country: 'SA', duties: 'DAP', payment_method: 'online', payment_status: 'paid', total: 16, shipping_fee: 6,
     items: [{ id: 1, product_name_en: 'Musk', product_name_ar: 'مسك', quantity: 1, unit_price: 10 }], history: [] as object[], created_at: '2026-01-01 10:00:00',
     user_name_en: 'Sara', user_name_ar: 'سارة', user_email: 'sara@example.test', shipping_address: JSON.stringify({ ...riyadh, phone: '+966501234567' }) })
-  async function open(page: Page, value: ReturnType<typeof order> & Record<string, unknown>) {
-    await shop(page, {}, { user: { id: 1, role: 'owner' } })
+  async function open(page: Page, value: ReturnType<typeof order> & Record<string, unknown>, locale = 'en') {
+    await shop(page, {}, { user: { id: 1, role: 'owner' }, locale })
     await page.route('**/api/admin/orders?*', route => answerOrders(route, [value]))
     await page.route(/\/api\/admin\/orders\/\d+$/, route => answerOrders(route, [value]))
     await page.goto('/admin/orders')
@@ -197,6 +294,32 @@ test.describe('staff', () => {
     await sheet.getByRole('button', { name: /book courier/i }).click()
     await expect(sheet.getByRole('link', { name: 'Shipping label' })).toHaveAttribute('href', 'https://pnm.example.test/label')
     await expect(sheet.getByRole('button', { name: 'Commercial invoice' })).toBeVisible()
+  })
+
+  test('staff see why a parcel has no label and where to print it', async ({ page }) => {
+    await open(page, { ...order(), status: 'packed', delivery_id: '99514490680', delivery_status: 'waiting_validation', delivery_label_url: null, delivery_error: 'Invalid receiver address' })
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByText('Invalid receiver address')).toBeVisible()
+    await expect(sheet.getByText('Pack N Move sent no label. Open shipment 99514490680 in its portal and print the label there.')).toBeVisible()
+  })
+
+  test('a cancellation without an answer keeps the parcel in the store until staff record the decision', async ({ page }) => {
+    const value = { ...order(), status: 'packed', delivery_id: '99514490680', delivery_status: 'waiting_pickup', cancel_request: 0 }
+    await open(page, value, 'ar')
+    await page.route('**/api/admin/orders/21/status', route => {
+      Object.assign(value, { delivery_status: 'cancel_unknown', cancel_request: 1 })
+      return route.fulfill({ status: 502, json: { ok: false, error: 'SHIPMENT_CANCEL_UNKNOWN' } })
+    })
+    const sheet = page.getByRole('dialog'), cancel = sheet.getByRole('button', { name: 'إلغاء الطلب' })
+    await cancel.click()
+    await cancel.click()
+    await expect(sheet.getByText('لم ترد Pack N Move على طلب الإلغاء. يبقى الطلب معلّقًا.')).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'خرج للتوصيل' })).toHaveCount(0)
+    await expect(cancel).toBeVisible()
+    const decided = page.waitForRequest('**/api/admin/orders/21/shipment/cancellation')
+    await sheet.getByLabel('أين اطّلعت على القرار؟').fill('البوابة')
+    await sheet.getByRole('button', { name: 'رُفض الإلغاء وتستمر الشحنة' }).click()
+    expect((await decided).postDataJSON()).toEqual({ number: '99514490680', request: 1, approved: false, note: 'البوابة' })
   })
 
   test('staff attach the shipment from the portal when the booking answer was lost', async ({ page }) => {
@@ -259,7 +382,7 @@ test.describe('staff', () => {
       { user: { id: 1, role: 'owner' } })
     await page.goto('/admin/products/1')
     await page.getByLabel('Customs (HS) code').fill('33030010')
-    await page.getByLabel(/^Country of origin/).fill('in')
+    await page.getByRole('combobox', { name: /^Country of origin/ }).selectOption('India')
     await page.getByRole('combobox', { name: /^Contents/ }).selectOption('oil')
     await page.getByRole('combobox', { name: /^Agarwood/ }).selectOption('no')
     await page.getByRole('checkbox', { name: 'Saudi Arabia' }).check()

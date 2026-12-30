@@ -5,7 +5,7 @@ import { getDelivery, getWallet, estimateFee, isDeliveryCode } from '../lib/arma
 import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
-import { getAreaNames, getAreaData, isKuwaitAddress } from '../lib/kuwaitAddressData.js'
+import { getAreaNames, getAreaData, isKuwaitAddress, namesAnotherCountry } from '../lib/kuwaitAddressData.js'
 import { matchesCourierRevision } from '../lib/orderState.js'
 import { bookDelivery, deliveryAddress, currentStep, reconcileDelivery, DELIVERY_STEPS, TERMINAL } from '../lib/booking.js'
 
@@ -207,7 +207,8 @@ router.post('/delivery/estimate', async (req, res) => {
     return
   }
 
-  const fee = await estimateFee({
+  // Armada only delivers in Kuwait, so it never receives an address abroad.
+  const fee = namesAnotherCountry(address) ? null : await estimateFee({
     branchKey: branch_key,
     address: {
       area: address.area as string,

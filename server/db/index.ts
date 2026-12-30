@@ -772,6 +772,7 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         ALTER TABLE orders ADD COLUMN customs_status TEXT CHECK (customs_status IN ('waiting','held','cleared'));
         ALTER TABLE orders ADD COLUMN cancel_request INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE orders ADD COLUMN delivery_label_url TEXT;
+        ALTER TABLE orders ADD COLUMN delivery_error TEXT;
         ALTER TABLE orders ADD COLUMN delivery_event TEXT;
         ALTER TABLE orders ADD COLUMN delivery_checked_at TEXT`)
       // Every country starts closed. Staff open one after they fill in its rates, estimate and policy.

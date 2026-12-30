@@ -1,5 +1,5 @@
 import { i18n } from '@lingui/core'
-import { isCancelling } from '../../../server/lib/destinations'
+import { cancelUnknown, isCancelling } from '../../../server/lib/destinations'
 import { countryAbroad } from './abroad'
 import type { AdminOrder, Permission } from './types'
 
@@ -43,7 +43,7 @@ export function orderSteps(order: AdminOrder): OrderSteps {
   if (payment === 'paid' && !pending && (order.refundable_fils ?? 0) > 0) steps.refund = 'record_payments_and_refunds'
   if (status === 'delivered' && returnable(order).length) steps.return = 'record_payments_and_refunds'
   if (order.settlement_status === 'pending') steps.settle = 'mark_settlements_received'
-  if (['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying' && !isCancelling(delivery)) steps.cancel = 'cancel_orders'
+  if (['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying' && (!isCancelling(delivery) || delivery === cancelUnknown)) steps.cancel = 'cancel_orders'
   return steps
 }
 

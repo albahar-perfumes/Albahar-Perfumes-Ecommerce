@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { getDb } from '../db/index.js'
-import { countries, countryCodes, isCountry, type AdminDestination, type Country, type Destination, type ExportQuote, type ExportRecord, type ProductShipping } from './destinations.js'
+import { countries, countryCodes, isCountry, originCodes, type AdminDestination, type Country, type Destination, type ExportQuote, type ExportRecord, type ProductShipping } from './destinations.js'
 import { packNMoveReady } from './packNMove.js'
 import type { Line } from './pricing.js'
 import { phoneDigits, validPhone } from './refusals.js'
@@ -23,7 +23,7 @@ export const destinationInput = z.object({
 const cm = z.number().positive().max(200)
 const parcel = z.object({ weightG: z.number().int().positive().max(100_000), lengthCm: cm, widthCm: cm, heightCm: cm }).strict()
 export const productShippingInput = z.object({
-  hsCode: z.string().regex(/^(\d{6,12})?$/), origin: z.string().regex(/^([A-Z]{2})?$/),
+  hsCode: z.string().regex(/^(\d{6,12})?$/), origin: z.string().refine(code => !code || originCodes.includes(code)),
   contents: z.enum(['alcohol', 'oil', 'solid']).nullable(), agarwood: z.boolean().nullable(),
   countries: z.array(country).transform(list => [...new Set(list)]),
   parcels: z.record(z.string().regex(/^\d+$/), parcel),

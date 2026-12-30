@@ -4,7 +4,7 @@ import { checkDelivery, confirmBookingAbsent, dispatchDelivery, HttpError, markO
 import { countryAbroad } from '../../lib/abroad'
 import { courierEvent, receiveSettlements, submitOrderAction } from '../../lib/api/admin'
 import { bookShipment, linkShipment, refreshShipment, setCustomsStatus, settleCancellation } from '../../lib/api/shipping'
-import { cancelRequested, isCancelling } from '../../../../server/lib/destinations'
+import { isCancelling } from '../../../../server/lib/destinations'
 import { branchLabel, customsLabel, deliveryLabel, statusLabel } from '../../lib/orderLabels'
 import { nextStatus, stepError } from '../../lib/orderSteps'
 import type { AdminOrder, CustomsStatus } from '../../lib/types'
@@ -94,6 +94,20 @@ export function useOrderChanges() {
 
   const becomes = (status: string, text: string) => () => ({ text, agrees: (now: AdminOrder) => now.status === status })
   const code = (error: unknown) => error instanceof Error ? error.message : ''
+  /** Undefined for an error that is not about Pack N Move. Only a refusal has the carrier's own words, which stay as they are. */
+  const shipmentError = (error: unknown) => {
+    switch (code(error)) {
+      case 'SHIPMENT_UNKNOWN': return i18n.t('Pack N Move did not confirm the booking. Check its portal before you book again.')
+      case 'SHIPMENT_BUSY': return i18n.t('This order cannot be shipped now. Check its latest details.')
+      case 'SHIPMENT_NOT_SENT': return i18n.t('Pack N Move did not save the address, so nothing was booked. Try again.')
+      case 'SHIPMENT_NOT_CONFIGURED': return i18n.t('Pack N Move is not set up on the server.')
+      case 'SHIPMENT_CANCEL_REJECTED': return i18n.t('Pack N Move rejected the cancellation. The shipment continues.')
+      case 'SHIPMENT_REFUSED': {
+        const { reason } = (error as HttpError).data as { reason?: string | null }
+        return reason ? i18n.t('Pack N Move refused this request: {reason}', { reason }) : i18n.t('Pack N Move refused this request.')
+      }
+    }
+  }
   const updateFailed = (error: unknown) => code(error) === 'STALE_ORDER' ? stepError('STALE_ORDER') : i18n.t('Update failed')
 
   return {
@@ -111,8 +125,8 @@ export function useOrderChanges() {
         : i18n.t('Courier booked for order {id} from {branch}.', { id: order.id, branch: branchLabel(branch) }) }
     }, error => {
       if (error instanceof HttpError && error.status === 502) refused()
-      if (code(error) === 'SHIPMENT_UNKNOWN') return i18n.t('Pack N Move did not confirm the booking. Check its portal before you book again.')
-      return code(error) === 'STALE_ORDER' ? stepError('STALE_ORDER') : code(error) || i18n.t('Dispatch failed')
+      if (code(error) === 'STALE_ORDER') return stepError('STALE_ORDER')
+      return shipmentError(error) ?? ((branch !== null && code(error)) || i18n.t('Dispatch failed'))
     // The form goes away by itself once the order has a booking. Until then, keep the branch staff chose.
     }, true),
 
@@ -130,7 +144,9 @@ export function useOrderChanges() {
       becomes('cancelled', i18n.t('Order {id} is cancelled.', { id: order.id })),
       error => code(error) === 'SHIPMENT_CANCEL_PENDING' ? { agrees: now => isCancelling(now.delivery_status),
         text: i18n.t('Pack N Move is reviewing the cancellation. The order stays open until you record its decision.') }
-        : error instanceof HttpError && error.status === 502 ? error.message : updateFailed(error)),
+        : code(error) === 'SHIPMENT_CANCEL_UNKNOWN' ? { failed: true, agrees: now => isCancelling(now.delivery_status),
+          text: i18n.t('Pack N Move did not answer the cancellation. The order stays on hold.') }
+        : shipmentError(error) ?? (error instanceof HttpError && error.status === 502 ? error.message : updateFailed(error))),
 
     markPaid: (order: AdminOrder) => write(order, () => markOrderPaid(order.id), () => ({
       text: i18n.t('Payment status for order {id} is now Paid.', { id: order.id }), agrees: now => now.payment_status === 'paid',
@@ -145,7 +161,7 @@ export function useOrderChanges() {
 
     settleCancellation: (order: AdminOrder, approved: boolean, note: string) => write(order, () => settleCancellation(order, approved, note), () => ({
       text: approved ? i18n.t('The shipment is cancelled. You can now cancel order {id} or book it again.', { id: order.id }) : i18n.t('The shipment for order {id} continues.', { id: order.id }),
-      agrees: now => now.delivery_status !== cancelRequested,
+      agrees: now => !isCancelling(now.delivery_status),
     }), updateFailed),
 
     setCustoms: (order: AdminOrder, status: CustomsStatus) => write(order, () => setCustomsStatus(order, status), () => ({

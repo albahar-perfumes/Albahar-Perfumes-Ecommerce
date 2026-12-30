@@ -25,7 +25,7 @@ import { AddressSelector, type AddressForm } from '../components/AddressSelector
 import type { Address, CartItem } from '../lib/types'
 import { asLogin } from '../lib/api/core'
 import { quoteShipping, shippingLines } from '../lib/api/shipping'
-import { countryAbroad, countryName, missingAbroad, tooHeavyNote } from '../lib/abroad'
+import { closedNote, countryAbroad, countryName, missingAbroad, tooHeavyNote } from '../lib/abroad'
 import { useDestinations, useShippingCountry } from '../hooks/useShipping'
 import { ExportNotice } from '../components/shop/ExportNotice'
 import { countries, type ExportQuote } from '../../../server/lib/destinations'
@@ -123,9 +123,9 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid' | 'country'>('')
   const destinations = useDestinations()
-  const { country: shipTo } = useShippingCountry(destinations)
-  // Until the shopper chooses, use the default address, or an address in the country chosen in the cart.
-  const suggested = shipTo ? addresses.find(a => (countryAbroad(a) ?? 'KW') === shipTo) : addresses[0]
+  const { shipTo } = useShippingCountry()
+  // Until the shopper chooses, use the first address in the country that the cart shows. Never pick another country for them.
+  const suggested = addresses.find(a => countryAbroad(a) === shipTo)
   const selectedAddress = chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : suggested?.id ?? null
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
   const abroad = countryAbroad(selectedAddress === -1 ? guestAddress : addresses.find(a => a.id === selectedAddress))
@@ -301,7 +301,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
     return locale === 'ar' ? product?.name_ar : product?.name_en
   }) ?? []
   const exportProblem = !abroad || !quote ? ''
-    : quote.closed ? i18n.t('We do not deliver to {country} at the moment.', { country: countryName(abroad) })
+    : quote.closed ? closedNote(abroad)
     : blockedNames.length ? i18n.t('We cannot ship these products to {country}: {products}. Remove them or choose another address.', { country: countryName(abroad), products: [...new Set(blockedNames)].join(locale === 'ar' ? '، ' : ', ') })
     : quote.exported?.tooHeavy ? tooHeavyNote(abroad)
     : Math.round((subtotal - discount) * 1000) < 100 ? i18n.t('We cannot ship an order of this value abroad.') : ''
@@ -315,8 +315,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
     : grandTotal > limit ? cashLimitError
     : !destination || !quote ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
-  // An empty estimate has loaded too. Shoppers can still buy without one.
-  const hasEstimate = settings?.deliveryEstimate?.[locale] !== undefined
+  // An empty estimate has loaded too. Shoppers can still buy without one. Abroad, the quote brings its own estimate.
+  const hasEstimate = !!abroad || settings?.deliveryEstimate?.[locale] !== undefined
   const cashRefusal = payError === 'CASH_LIMIT' || payError === 'CASH_BLOCKED'
   const disabled = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || !!exportProblem || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = cash ? i18n.t('Place order') : i18n.t('Pay')
@@ -637,7 +637,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
             guestAddress={guestAddress}
             onToggleForm={() => {
               setShowAddrForm(!showAddrForm); setAddrError('')
-              if (addrForm === emptyAddress && shipTo && shipTo !== 'KW') setAddrForm({ ...emptyAddress, country: shipTo, city: '' })
+              const open = !destinations || destinations.some(d => d.country === shipTo)
+              if (addrForm === emptyAddress && shipTo && open) setAddrForm({ ...emptyAddress, country: shipTo, city: '' })
             }}
             onAddrFormChange={form => {
               setAddrForm(form)

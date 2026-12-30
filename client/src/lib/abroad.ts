@@ -13,6 +13,8 @@ export function dutiesNote(duties: Duties, country: Country) {
     : i18n.t('Import duties and taxes are not included. You pay them before you receive your parcel in {country}.', { country: countryName(country) })
 }
 
+export const closedNote = (country: Country) => i18n.t('We do not deliver to {country} at the moment.', { country: countryName(country) })
+
 export const tooHeavyNote = (country: Country) => i18n.t('This order is too heavy to ship to {country}. Reduce the quantities or place separate orders.', { country: countryName(country) })
 
 /** A guide for the shopper. The shop always charges in KWD. */

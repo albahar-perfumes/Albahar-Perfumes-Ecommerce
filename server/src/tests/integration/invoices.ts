@@ -1,23 +1,8 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { createFullTestApp, type TestApp } from '../helpers.js'
+import { createFullTestApp, pdfText as extract, type TestApp } from '../helpers.js'
 
 const as = (token: string, method = 'GET') => ({ method, headers: { Authorization: `Bearer ${token}` } })
-
-async function extract(response: Response) {
-  assert.equal(response.status, 200)
-  const task = getDocument({ data: new Uint8Array(await response.arrayBuffer()) })
-  try {
-    const pdf = await task.promise
-    const text: string[] = []
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const content = await (await pdf.getPage(i)).getTextContent()
-      for (const item of content.items) if ('str' in item) text.push(item.str)
-    }
-    return text.join(' ').replace(/\s+/g, ' ')
-  } finally { await task.destroy() }
-}
 
 describe('order invoices', () => {
   let app: TestApp

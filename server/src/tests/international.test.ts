@@ -2,8 +2,7 @@ import { after, before, beforeEach, it } from 'node:test'
 import { createHmac } from 'node:crypto'
 import assert from 'node:assert/strict'
 import type { AdminDestination, ExportQuote, ProductShipping } from '../../lib/destinations.js'
-import { startShipmentTracking } from '../../lib/shipments.js'
-import { createFullTestApp, getLastUpayChargeBody, type TestApp } from './helpers.js'
+import { createFullTestApp, getLastUpayChargeBody, pdfText, type TestApp } from './helpers.js'
 
 let app: TestApp
 type Auth = { Authorization: string }
@@ -57,6 +56,7 @@ before(async () => {
   process.env.PNM_API_URL = 'https://pnm.test/api'
   process.env.PNM_API_KEY = 'test-pnm-key'
   process.env.PNM_SHIPPER_ID = '55'
+  process.env.ARMADA_BRANCH_QURAIN = 'q'.repeat(24)
   app = await createFullTestApp()
   const auth = async (...login: Parameters<TestApp['loginAs']>) => ({ Authorization: `Bearer ${(await app.loginAs(...login)).token}` })
   owner = await auth('owner')
@@ -68,8 +68,9 @@ beforeEach(async () => {
   app.carrier.requests.length = 0
   app.carrier.events.clear()
   app.carrier.shipment = undefined
+  app.carrier.tracked = undefined
   app.carrier.cancellation = () => Response.json({ data: { status: 'Pending' } })
-  app.db.exec(`DELETE FROM return_items; DELETE FROM redemptions; DELETE FROM orders; DELETE FROM sales; DELETE FROM coupons WHERE id>6; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5 WHERE id=2;
+  app.db.exec(`DELETE FROM return_items; DELETE FROM redemptions; DELETE FROM orders; DELETE FROM sales; DELETE FROM coupons WHERE id>6; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5, price=1500 WHERE id=2;
     UPDATE destinations SET revision=0, data=json_set(data, '$.enabled', json('false'));
     UPDATE pages SET published=draft WHERE slug='policy:international'`)
   assert.equal((await saveProduct(musk)).status, 200)
@@ -118,6 +119,7 @@ it('blocks a product until staff classify it and the country allows its contents
     await saveProduct({ ...musk, ...part }, i + 1)
     assert.equal((await quote()).data.blocked.length, expected, JSON.stringify(part))
   }
+  assert.equal((await saveProduct({ ...musk, origin: 'ZZ' }, cases.length + 1)).status, 400, 'no country has this code')
   assert.equal((await checkout()).error, 'EXPORT_BLOCKED')
   assert.equal(stock(), 5)
   await save('SA', { ...open, allowAgarwood: true }, 1)
@@ -161,6 +163,18 @@ it('declares the discount only on the products that it applies to', async () => 
   assert.deepEqual([customs_value_amount, goods_origin_country_code, (items as { price: number }[]).map(i => i.price)], [3200, 'IN', [1500, 850]])
 })
 
+it('declares the exact total of a line whose price does not divide evenly', async () => {
+  app.db.exec('UPDATE products SET stock=2000, price=1 WHERE id=2')
+  await saveProduct({ ...musk, parcels: { 0: { weightG: 1, lengthCm: 1, widthCm: 1, heightCm: 1 } } }, 1)
+  await save('SA', { ...open, rates: [{ upToKg: 5, fee: 6 }] }, 1)
+  addCoupon('ONEFILS', 0.001)
+  const id = await paidOrder({ items: [{ product_id: 2, quantity: 2000 }], expected_total: 2005.999, coupon_code: 'ONEFILS' })
+  assert.equal((await ship(id)).status, 200)
+  const { customs_value_amount, items } = app.carrier.requests.at(-1)!.body
+  assert.equal(customs_value_amount, 1999.999)
+  assert.deepEqual((items as { qty: number; price: number; weight: number }[]).map(i => [i.qty, i.price, i.weight]), [[1, 0.999, 0.001], [1999, 1, 1.999]])
+})
+
 it('accepts goods worth exactly 100 fils after the discount and nothing less', async () => {
   addCoupon('LEAVES100', 1499.9)
   addCoupon('LEAVES99', 1499.901)
@@ -191,15 +205,32 @@ it('books one parcel with the paid value and the customs details', async () => {
   assert.deepEqual(booking.items, [{ name: 'Test Musk', qty: 3, price: 1350, package_type: 'liquid', hs_code: '33030010', weight: 0.9, length: 10, width: 10, height: 15 }])
   const order = await read(id)
   assert.deepEqual([order.status, order.delivery_id, order.delivery_status], ['packed', '99514490680', 'waiting_pickup'])
-  const invoice = await app.fetch(`/api/admin/orders/${id}/commercial-invoice`, { headers: packer })
-  assert.equal(invoice.headers.get('content-type'), 'application/pdf')
-  assert.equal((await invoice.text()).slice(0, 4), '%PDF')
+  const invoice = await pdfText(await app.fetch(`/api/admin/orders/${id}/commercial-invoice`, { headers: packer }))
+  for (const text of ['99514490680', 'Sara Ali', 'Test Musk 4050.000 KWD', '3 × 1500.000 KWD Discount 450.000 KWD HS 33030010 Origin IN 0.900 kg',
+    'Declared value of goods 4050.000 KWD', 'Shipping paid by the buyer 9.500 KWD', 'DAP']) assert.ok(invoice.includes(text), `${text} in ${invoice}`)
+})
+
+it('keeps the error of the courier that Pack N Move uses, and any label it sends', async () => {
+  const book = async (answer: object) => {
+    const id = await paidOrder()
+    app.carrier.shipment = () => Response.json({ data: { pnm_number: String(70000000 + id), status: 'waiting_validation', label_url: null, ...answer } }, { status: 201 })
+    await ship(id)
+    const order = await read(id)
+    return [order.status, order.delivery_label_url, order.delivery_error]
+  }
+  assert.deepEqual(await book({ provider_error: 'Invalid receiver address' }), ['packed', null, 'Invalid receiver address'])
+  assert.deepEqual(await book({ provider_label_url: 'https://pnm.test/label/2' }), ['packed', 'https://pnm.test/label/2', null])
 })
 
 it('never sends an order abroad with Armada or a Kuwait order with Pack N Move', async () => {
   const id = await paidOrder()
   assert.equal((await send('POST', '/api/delivery/dispatch', { order_id: id, branch_key: 'fahad' }, packer)).ok, false)
   assert.equal((await send('POST', '/api/delivery/estimate', { address: { ...riyadh, area: 'Olaya' } })).data.kuwait_address, false)
+  const { data: saved } = await send('POST', '/api/addresses', riyadh, customer)
+  assert.equal((await send('POST', '/api/delivery/estimate', { address_id: saved.id }, customer)).data.kuwait_address, false)
+  assert.equal(app.armada.estimates.length, 0)
+  await send('POST', '/api/delivery/estimate', { address: { area: 'Salmiya', street: 'Street 1', block: '1' } })
+  assert.equal(app.armada.estimates.length, 1)
   app.db.exec("INSERT INTO orders (id,user_id,total,status,payment_status,upi_status) VALUES (9000,1,15,'confirmed','paid','paid')")
   assert.equal((await ship(9000)).status, 409)
   assert.deepEqual([app.armada.bookings.length, app.carrier.requests.length], [0, 0])
@@ -209,7 +240,7 @@ it('lets staff retry a refused booking', async () => {
   const id = await paidOrder()
   app.carrier.shipment = () => Response.json({ message: 'The HS code is invalid' }, { status: 422 })
   const refused = await ship(id)
-  assert.deepEqual([refused.status, refused.error], [502, 'The HS code is invalid'])
+  assert.deepEqual([refused.status, refused.error, refused.data], [502, 'SHIPMENT_REFUSED', { reason: 'The HS code is invalid' }])
   app.carrier.shipment = undefined
   assert.equal((await ship(id)).status, 200)
   assert.equal(app.carrier.requests.at(-1)?.body.reference_1, `ALB-${id}-2`)
@@ -237,11 +268,15 @@ it('holds a booking with an unclear answer until staff find or rule out the parc
   assert.equal((await read(other)).status, 'delivered', 'the parcel arrived before staff found it')
 })
 
-it('marks a booking interrupted by a restart as unclear', async () => {
-  const id = await paidOrder()
+it('marks a booking or cancellation interrupted by a restart as unclear', async () => {
+  const id = await paidOrder(), other = await paidOrder()
   app.db.prepare("UPDATE orders SET delivery_id='reserving', booking_reference=? WHERE id=?").run(`ALB-${id}-1`, id)
+  await ship(other)
+  app.db.prepare("UPDATE orders SET delivery_status='cancel_sending' WHERE id=?").run(other)
+  const { startShipmentTracking } = await import('../../lib/shipments.js')
   startShipmentTracking()
   assert.equal((await read(id)).delivery_status, 'booking_unknown')
+  assert.equal((await read(other)).delivery_status, 'cancel_unknown')
 })
 
 it('follows known tracking events and only shows the others', async () => {
@@ -262,6 +297,9 @@ it('follows known tracking events and only shows the others', async () => {
   assert.equal(await url(), 'https://pnm.test/tracking?num=99514490680')
   assert.equal(await track('Waiting Pickup'), 'dispatched')
   assert.equal((await read(id)).delivery_status, 'picked_up')
+  for (const title of ['Out for delivery', 'In transit', 'Picked Up']) await track(title)
+  const late = await read(id)
+  assert.deepEqual([late.delivery_status, (late.delivery_event as { title: string }).title], ['out_for_delivery', 'Picked Up'])
   assert.equal(await track('Delivered'), 'delivered')
   assert.equal((await refresh(id)).status, 409)
 })
@@ -283,8 +321,14 @@ it('keeps the order and its stock until the carrier approves the cancellation', 
   await ship(id)
   const pending = app.carrier.cancellation
   app.carrier.cancellation = () => new Response('gateway', { status: 504 })
-  assert.equal((await change(id, 'cancelled')).status, 502)
-  assert.equal((await read(id)).delivery_status, 'waiting_pickup')
+  assert.equal((await change(id, 'cancelled')).error, 'SHIPMENT_CANCEL_UNKNOWN')
+  app.carrier.events.set('99514490680', 'Cancelled')
+  await refresh(id)
+  assert.equal((await change(id, 'dispatched')).status, 400, 'the carrier may be cancelling this parcel')
+  app.carrier.cancellation = () => Response.json({ message: 'Try later' }, { status: 422 })
+  const again = await change(id, 'cancelled')
+  assert.deepEqual([again.error, again.data], ['SHIPMENT_REFUSED', { reason: 'Try later' }])
+  assert.equal((await read(id)).delivery_status, 'cancel_unknown', 'a refused retry says nothing about the first request')
   app.carrier.cancellation = pending
   app.carrier.requests.length = 0
   const both = await Promise.all([change(id, 'cancelled'), change(id, 'cancelled')])
@@ -315,6 +359,33 @@ it('keeps the order and its stock until the carrier approves the cancellation', 
   assert.equal((await read(id)).status, 'confirmed')
   assert.equal((await change(id, 'cancelled')).status, 200)
   assert.equal(stock(), 5)
+})
+
+it('lets staff record the decision on a cancellation without an answer', async () => {
+  const id = await paidOrder()
+  await ship(id)
+  app.carrier.cancellation = () => new Response('gateway', { status: 504 })
+  await change(id, 'cancelled')
+  assert.equal((await settle(id, 1, false)).status, 200)
+  assert.equal((await change(id, 'dispatched')).status, 200)
+})
+
+it('ignores a tracking answer that is older than the decision on a cancellation', async () => {
+  const id = await paidOrder()
+  await ship(id)
+  app.carrier.events.set('99514490680', 'Cancelled')
+  let answer = () => {}
+  const asked = new Promise<void>(received => {
+    app.carrier.tracked = () => { received(); return new Promise(resolve => { answer = resolve }) }
+  })
+  const reading = refresh(id)
+  await asked
+  await change(id, 'cancelled')
+  assert.equal((await settle(id, 1, false)).status, 200)
+  answer()
+  await reading
+  const order = await read(id)
+  assert.deepEqual([order.status, order.delivery_status], ['packed', 'waiting_pickup'])
 })
 
 it('cancels at once when the carrier approves at once', async () => {

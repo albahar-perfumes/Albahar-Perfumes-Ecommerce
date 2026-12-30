@@ -8692,11 +8692,6 @@ msgstr "6 to 12 digits"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ShippingEditor.tsx
-msgid "Country of origin (two letters, such as KW)"
-msgstr "Country of origin (two letters, such as KW)"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/ShippingEditor.tsx
 msgid "Contents"
 msgstr "Contents"
 
@@ -8944,3 +8939,68 @@ msgstr "Date the customer asked for the return"
 #: src/pages/admin/AdminDestinations.tsx
 msgid "Open for orders"
 msgstr "Open for orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Pack N Move did not answer the last cancellation. This asks again."
+msgstr "Pack N Move did not answer the last cancellation. This asks again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "The courier that Pack N Move uses refused this shipment. Correct it in the Pack N Move portal before you send the parcel."
+msgstr "The courier that Pack N Move uses refused this shipment. Correct it in the Pack N Move portal before you send the parcel."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move sent no label. Open shipment {number} in its portal and print the label there."
+msgstr "Pack N Move sent no label. Open shipment {number} in its portal and print the label there."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move did not answer the cancellation. Look for the request in its portal. If it is there, record the decision here. If not, cancel the order again."
+msgstr "Pack N Move did not answer the cancellation. Look for the request in its portal. If it is there, record the decision here. If not, cancel the order again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Country of origin"
+msgstr "Country of origin"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "This order cannot be shipped now. Check its latest details."
+msgstr "This order cannot be shipped now. Check its latest details."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not save the address, so nothing was booked. Try again."
+msgstr "Pack N Move did not save the address, so nothing was booked. Try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move is not set up on the server."
+msgstr "Pack N Move is not set up on the server."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move rejected the cancellation. The shipment continues."
+msgstr "Pack N Move rejected the cancellation. The shipment continues."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move refused this request: {reason}"
+msgstr "Pack N Move refused this request: {reason}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move refused this request."
+msgstr "Pack N Move refused this request."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not answer the cancellation. The order stays on hold."
+msgstr "Pack N Move did not answer the cancellation. The order stays on hold."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cancellation not confirmed"
+msgstr "Cancellation not confirmed"

@@ -57,8 +57,9 @@ export function AddressSelector({
         </Button>
       </div>
 
+      {/* The answer to a save closes the form and selects the new address, so nothing here can change until then. */}
       {showAddrForm && (
-        <div className="my-3 space-y-3">
+        <fieldset className="my-3 space-y-3" disabled={savingAddr}>
           <CountrySelect id="checkout-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations}
             onChange={country => onAddrFormChange({ ...addrForm, country, city: country ? '' : 'Kuwait', street: '', region: '', postal_code: '', latitude: undefined, longitude: undefined })} />
           <label className="block"><span className="text-sm text-ink-dim mb-1 block">{i18n.t('Label (e.g. Home)')}</span>
@@ -116,15 +117,15 @@ export function AddressSelector({
           <input type="hidden" name="city" value={addrForm.city || 'Kuwait'} /></>}
 
           {addrError && <p id="address-error" role="alert" className="text-sm">{addrError}</p>}
-          <Button type="button" onClick={onSaveAddress} disabled={savingAddr}>{i18n.t('Save Address')}</Button>
-        </div>
+          <Button type="button" onClick={onSaveAddress}>{i18n.t('Save Address')}</Button>
+        </fieldset>
       )}
 
       {!loadingAddr && (addresses.length > 0 || guestAddress) ? (
         <div className="order-addresses">
           {addresses.map((a) => (
             <label key={a.id}>
-              <input type="radio" name="address" ref={selectedAddress === a.id ? saved : undefined} checked={selectedAddress === a.id} onChange={() => onSelectAddress(a.id)} />
+              <input type="radio" name="address" disabled={savingAddr} ref={selectedAddress === a.id ? saved : undefined} checked={selectedAddress === a.id} onChange={() => onSelectAddress(a.id)} />
               <div className="text-sm">
                 <p className="font-medium">{a.label || i18n.t('Address')}</p>
                 <p className="text-ink-dim">{formatAddress(a, i18n.t('Blk'), i18n.t('Bldg'))}</p>

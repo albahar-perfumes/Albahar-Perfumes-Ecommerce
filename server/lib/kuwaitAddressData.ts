@@ -251,11 +251,14 @@ function inKuwait(lat: number, lon: number) {
   return inside
 }
 
+/** The address names a country other than Kuwait. Older addresses name none. */
+export function namesAnotherCountry({ country, country_code }: Record<string, unknown>) {
+  return [country, country_code].some(value => value != null && (typeof value !== 'string' || !/^(kw|kwt|kuwait|الكويت)$/i.test(value.trim())))
+}
+
 export function isKuwaitAddress(address: Record<string, unknown>) {
-  const { country, country_code, city, area, latitude, longitude } = address
-  for (const value of [country, country_code]) {
-    if (value != null && (typeof value !== 'string' || !/^(kw|kwt|kuwait|الكويت)$/i.test(value.trim()))) return false
-  }
+  const { city, area, latitude, longitude } = address
+  if (namesAnotherCountry(address)) return false
   if (typeof city !== 'string' || (!/^(kuwait|الكويت)$/i.test(city.trim()) && !localAreas.has(city.trim().toLowerCase()))) return false
   if (typeof area !== 'string' || !area.trim()) return false
   if (latitude == null && longitude == null) return localAreas.has(area.trim().toLowerCase())

@@ -1,7 +1,9 @@
 import { createServer, type Server } from 'node:http'
 import { createHmac } from 'node:crypto'
+import assert from 'node:assert/strict'
 import Database from 'better-sqlite3'
 import express from 'express'
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { initializeDb, setTestDb } from '../../db/index.js'
 import { sessionMiddleware } from '../../middleware/session.js'
 import { resetSecretForTesting } from '../../lib/token.js'
@@ -22,18 +24,35 @@ let _lastUpayChargeBody: Record<string, unknown> | null = null
 export const paymentFake = { captured: false, reads: 0 }
 export function getLastUpayChargeBody(): Record<string, unknown> | null { return _lastUpayChargeBody }
 
+export async function pdfText(response: Response) {
+  assert.equal(response.status, 200)
+  const task = getDocument({ data: new Uint8Array(await response.arrayBuffer()) })
+  try {
+    const pdf = await task.promise
+    const text: string[] = []
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const content = await (await pdf.getPage(i)).getTextContent()
+      for (const item of content.items) if ('str' in item) text.push(item.str)
+    }
+    return text.join(' ').replace(/\s+/g, ' ')
+  } finally { await task.destroy() }
+}
+
 /** Pack N Move, answering the way its demo account does. */
 const carrier = {
   requests: [] as { path: string; body: Record<string, unknown> }[],
   shipment: undefined as (() => Response | Promise<Response>) | undefined,
   cancellation: (): Response | Promise<Response> => Response.json({ data: { status: 'Pending' } }),
   events: new Map<string, string>(),
+  /** Runs after the carrier has read an event and before its answer arrives. */
+  tracked: undefined as (() => Promise<void>) | undefined,
 }
 async function packNMove(url: string, init?: RequestInit) {
   if (new Headers(init?.headers).get('Authorization') !== 'test-pnm-key') return Response.json({ message: 'Unauthenticated' }, { status: 401 })
   const { pathname, searchParams } = new URL(url)
   if (pathname === '/api/shipments/track') {
     const title = carrier.events.get(searchParams.get('pnm_number') ?? '')
+    await carrier.tracked?.()
     if (!title) return Response.json({ message: 'wrong pnm_number' }, { status: 404 })
     return Response.json({ trackingResult: [{ title, notes: 'Note', location: 'Kuwait', updated_at: '2026-12-30 10:00:00', is_current: true }] })
   }
@@ -54,6 +73,7 @@ function setupGlobalMock() {
     deliveries: new Map<string, Record<string, unknown>>(),
     wallet: { balance: 10, warning_balance_level: 5, currency: 'KWD' },
     reads: [] as string[],
+    estimates: [] as string[],
     alerts: [] as string[],
     hold: undefined as Promise<void> | undefined,
     unavailable: false,
@@ -72,7 +92,10 @@ function setupGlobalMock() {
         armada.bookings.push(JSON.parse(String(init.body)))
         return armada.book()
       }
-      if (init?.method !== 'GET') return Response.json({ error: 'offline' }, { status: 503 })
+      if (init?.method !== 'GET') {
+        if (path.includes('estimate')) armada.estimates.push(String(init?.body))
+        return Response.json({ error: 'offline' }, { status: 503 })
+      }
       const headers = new Headers(init.headers)
       const timestamp = headers.get('x-armada-timestamp')
       const expected = createHmac('sha256', 'test-armada-secret').update(`${timestamp}.GET.${path}.`).digest('hex')

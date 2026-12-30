@@ -216,6 +216,8 @@ export interface AdminOrder extends Order {
   /** Counts the cancellation requests, so a decision applies only to the request staff saw. */
   cancel_request?: number
   delivery_label_url?: string | null
+  /** Why the courier that Pack N Move uses refused the parcel, in its own words. */
+  delivery_error?: string | null
   /** The latest tracking event in the carrier's own words. */
   delivery_event?: { title: string; notes: string; location: string; at: string } | null
   queue: OrderQueue | null

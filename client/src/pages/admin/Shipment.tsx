@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLingui } from '@lingui/react'
-import { cancelRequested } from '../../../../server/lib/destinations'
+import { cancelRequested, cancelUnknown } from '../../../../server/lib/destinations'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
@@ -22,6 +22,7 @@ export function Shipment({ order, changes, busy, allowed }: Props) {
   const { id, delivery_id: number, delivery_event: event } = order
   const country = countryAbroad(order)
   const moving = ['packed', 'dispatched'].includes(order.status)
+  const deciding = order.delivery_status === cancelRequested || order.delivery_status === cancelUnknown
   async function invoice() {
     setFailed(false)
     try { saveFile(await fetchPdf(`/admin/orders/${id}/commercial-invoice`), `ALB-${id}-commercial-invoice.pdf`) } catch { setFailed(true) }
@@ -40,6 +41,9 @@ export function Shipment({ order, changes, busy, allowed }: Props) {
       <button type="button" className={`${link} cursor-pointer`} onClick={() => void invoice()}>{i18n.t('Commercial invoice')}</button>
       {order.delivery_tracking_url && <a href={order.delivery_tracking_url} target="_blank" rel="noreferrer" className={link}>{i18n.t('Tracking')}</a>}
     </div>
+    {moving && order.delivery_error && <p className="text-destructive font-semibold">
+      {i18n.t('The courier that Pack N Move uses refused this shipment. Correct it in the Pack N Move portal before you send the parcel.')} <bdi>{order.delivery_error}</bdi></p>}
+    {moving && !order.delivery_label_url && <p>{i18n.t('Pack N Move sent no label. Open shipment {number} in its portal and print the label there.', { number })}</p>}
     {failed && <p role="alert" className="text-destructive">{i18n.t('Could not open the commercial invoice. Try again.')}</p>}
     {allowed && moving && <label className="block">{i18n.t('Change the customs status')}
       <select className="block w-full min-h-12 mt-1 p-2 border border-ink-muted bg-bg" aria-disabled={busy} value={order.customs_status ?? ''}
@@ -47,8 +51,8 @@ export function Shipment({ order, changes, busy, allowed }: Props) {
         <option value="" disabled>{customsLabel()}</option>
         {customs.map(status => <option key={status} value={status}>{customsLabel(status)}</option>)}
       </select></label>}
-    {number === 'reserving' && <Unconfirmed key={order.booking_reference} order={order} changes={changes} busy={busy} allowed={allowed} />}
-    {order.delivery_status === cancelRequested && <Cancellation key={order.cancel_request} order={order} changes={changes} busy={busy} allowed={allowed} />}
+    {number === 'reserving' && <Unconfirmed order={order} changes={changes} busy={busy} allowed={allowed} />}
+    {deciding && <Cancellation key={order.cancel_request} order={order} changes={changes} busy={busy} allowed={allowed} />}
   </section>
 }
 
@@ -82,7 +86,8 @@ function Cancellation({ order, changes, busy, allowed }: Props) {
   const [note, setNote] = useState('')
   const settle = (approved: boolean) => { if (!busy && note.trim()) void changes.settleCancellation(order, approved, note.trim()) }
   return <>
-    <p className="font-semibold">{i18n.t('Pack N Move is reviewing the cancellation. Record its decision here.')}</p>
+    <p className="font-semibold">{order.delivery_status === cancelRequested ? i18n.t('Pack N Move is reviewing the cancellation. Record its decision here.')
+      : i18n.t('Pack N Move did not answer the cancellation. Look for the request in its portal. If it is there, record the decision here. If not, cancel the order again.')}</p>
     {allowed && <>
       <label className="block">{i18n.t('Where did you see the decision?')}<Input className="mt-1 min-h-12" maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>
       <div className="admin-two">

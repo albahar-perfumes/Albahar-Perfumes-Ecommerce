@@ -366,7 +366,7 @@ npm run dev   # fresh DB will be created and seeded automatically
 3. Set `PNM_API_URL`, `PNM_API_KEY` and `PNM_SHIPPER_ID`, then restart the server.
 4. Complete the [international launch checklist](#international-launch-checklist) before you open a country.
 
-Pack N Move sends no webhooks. The server asks for the status of up to 40 parcels every 30 minutes.
+Pack N Move sends no webhooks. The server asks for the status of up to 40 parcels every 30 minutes. An event that arrives late never moves a parcel back a step.
 
 ### WhatsApp notifications (Kapso)
 
@@ -572,9 +572,9 @@ Staff with "Edit store settings" open **International shipping** in the admin. E
 1. Open each product and complete its shipping details: customs code, origin, contents, agarwood, allowed countries and the packed weight and size of each unit. Shoppers abroad cannot order a product until this is complete.
 2. The fee uses the actual weight or the size weight (cm³ / 5000) of the whole parcel, whichever is higher. It never uses the Kuwait delivery fee or free delivery amount.
 3. Customers abroad pay online in KWD. The total in their own currency is approximate. The server asks uPayments for its card page, because KNET takes only Kuwaiti cards.
-4. On a confirmed order, staff book Pack N Move, then print the shipping label and the commercial invoice.
+4. On a confirmed order, staff book Pack N Move, then print the shipping label and the commercial invoice. If Pack N Move sends no label, staff print it in its portal. The order shows any error from the courier that Pack N Move uses.
 5. If Pack N Move does not confirm a booking, staff look for the order reference in its portal. They enter the shipment number, or release the hold if the portal has no shipment. The server never books again by itself.
-6. Pack N Move reviews every cancellation. The order and its stock stay as they are until staff record the decision.
+6. Pack N Move reviews every cancellation. The order and its stock stay as they are until staff record the decision. If a cancellation gets no answer, the parcel cannot leave the store until staff record the decision or cancel again.
 7. For a return from abroad, staff enter the date the customer asked for it. That date must be within the return window. The parcel itself can arrive later.
 
 ### International launch checklist
