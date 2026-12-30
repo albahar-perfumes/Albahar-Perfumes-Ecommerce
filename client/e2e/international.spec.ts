@@ -183,9 +183,11 @@ test('checkout starts in Kuwait, like the cart, until the shopper chooses a coun
   expect(sent).toMatchObject({ address_id: 7, expected_total: 12 })
 })
 
-test('checkout keeps the chosen address after a cancelled payment and never replaces it', async ({ page, baseURL }) => {
-  const jeddah = { ...riyadh, id: 9, label: 'Office', recipient: 'Another Person', city: 'Jeddah' }
-  const addresses: object[] = [kuwait, { ...kuwait, id: 10 }, { ...kuwait, id: 11 }, { ...kuwait, id: 12 }, riyadh, jeddah]
+const jeddah = { ...riyadh, id: 9, label: 'Office', recipient: 'Another Person', city: 'Jeddah' }
+
+test('checkout keeps the chosen address after a cancelled payment', async ({ page, baseURL }) => {
+  test.slow() // Firefox takes over 20 seconds for these page loads.
+  const addresses = [kuwait, { ...kuwait, id: 10 }, { ...kuwait, id: 11 }, { ...kuwait, id: 12 }, riyadh, jeddah]
   await shop(page, { '/api/addresses': addresses, '/api/payment/status': { status: 'cancelled', address_id: 9 },
     '/api/checkout': { url: `${baseURL}/payment/return?status=cancelled&order_id=32&sig=test`, order_id: 32 } }, shopper)
   await page.goto('/checkout')
@@ -193,7 +195,8 @@ test('checkout keeps the chosen address after a cancelled payment and never repl
   await office.check()
   await pay.click()
   const back = page.getByRole('link', { name: 'Back to Checkout' })
-  await expect(back).toHaveAttribute('href', '/checkout?address=9') // Also opens in a new tab.
+  // The page loads twice, because it removes the signature from its address first.
+  await expect(back).toHaveAttribute('href', '/checkout?address=9', { timeout: 15000 }) // Also opens in a new tab.
   await page.goBack()
   await expect(office).toBeChecked()
   await page.goForward()
@@ -207,12 +210,20 @@ test('checkout keeps the chosen address after a cancelled payment and never repl
     const row = radio.closest('label')!.getBoundingClientRect(), list = radio.closest('.order-addresses')!.getBoundingClientRect()
     return row.top >= list.top - 1 && row.bottom <= list.bottom + 1
   })).toBe(true)
+})
+
+test('checkout replaces neither the default address nor a deleted address of a cancelled payment', async ({ page }) => {
+  test.slow() // Firefox takes over 20 seconds for these page loads.
+  const addresses = [kuwait, riyadh, jeddah]
+  await shop(page, { '/api/addresses': addresses }, shopper)
+  await page.goto('/checkout?address=9')
+  await expect(page.getByRole('radio', { name: /Office/ })).toBeChecked()
   // A later order starts from the default address again.
   await page.goto('/cart')
   await page.getByRole('link', { name: 'Checkout' }).click()
   await expect(page.locator('input[name=address]').first()).toBeChecked()
   await page.goto('/checkout?address=9')
-  await expect(office).toBeChecked()
+  await expect(page.getByRole('radio', { name: /Office/ })).toBeChecked()
   addresses.pop()
   await page.reload()
   await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeVisible()
