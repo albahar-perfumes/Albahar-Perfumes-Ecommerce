@@ -21,7 +21,9 @@ export function AdminCategories() {
   const [form, setForm] = useState({ name_ar: '', name_en: '', slug: '', parent_id: '' })
   const [actionError, setActionError] = useState('')
   const [saving, setSaving] = useState(false)
-  const name = useFailedSaveFocus(!!actionError && !saving)
+  const [failed, setFailed] = useState<'new' | 'row'>()
+  const newName = useFailedSaveFocus(failed === 'new' && !saving)
+  const rowName = useFailedSaveFocus(failed === 'row' && !saving)
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [editId, setEditId] = useState<number | null>(null)
   const [editData, setEditData] = useState<Partial<Category>>({})
@@ -41,6 +43,7 @@ export function AdminCategories() {
       return
     }
     setActionError('')
+    setFailed(undefined)
     setSaving(true)
     createAdminCategory({
       name_ar: form.name_ar,
@@ -52,12 +55,13 @@ export function AdminCategories() {
       setForm({ name_ar: '', name_en: '', slug: '', parent_id: '' })
       setActionError('')
       load()
-    }).catch((e) => setActionError(e instanceof Error ? e.message : (i18n.t('Creation failed')))).finally(() => setSaving(false))
+    }).catch((e) => { setFailed('new'); setActionError(e instanceof Error ? e.message : (i18n.t('Creation failed'))) }).finally(() => setSaving(false))
   }
 
   function saveEdit() {
     if (editId == null) return
     setActionError('')
+    setFailed(undefined)
     setSaving(true)
     updateAdminCategory(editId, {
       name_ar: editData.name_ar || '',
@@ -68,7 +72,7 @@ export function AdminCategories() {
       setEditId(null)
       setEditData({})
       load()
-    }).catch((e) => setActionError(e instanceof Error ? e.message : (i18n.t('Update failed')))).finally(() => setSaving(false))
+    }).catch((e) => { setFailed('row'); setActionError(e instanceof Error ? e.message : (i18n.t('Update failed'))) }).finally(() => setSaving(false))
   }
 
   function confirmDelete(id: number) {
@@ -87,7 +91,7 @@ export function AdminCategories() {
 
       {showForm && (
         <fieldset disabled={saving} className="min-w-0 p-4 mb-6 rounded-xl border border-neutral-border space-y-3 max-w-md">
-          <Input ref={editId === null ? name : undefined} type="text" placeholder={i18n.t('Name (EN) *')} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} />
+          <Input ref={newName} type="text" placeholder={i18n.t('Name (EN) *')} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} />
           <Input type="text" placeholder={i18n.t('Name (AR) *')} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
           <Input type="text" placeholder={i18n.t('Slug * (e.g. musk-oils)')} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
             <select value={form.parent_id} onChange={(e) => setForm({ ...form, parent_id: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-neutral-border bg-white dark:bg-surface-raised text-sm">
@@ -117,7 +121,7 @@ export function AdminCategories() {
                 <Fragment key={c.id}>
                   <tr className="border-b border-neutral-subtle">
                     <td className="py-2 text-xs font-mono">{c.id}</td>
-                    <td className="py-2"><Input ref={name} type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
+                    <td className="py-2"><Input ref={rowName} type="text" value={editData.name_en || ''} onChange={(e) => setEditData({ ...editData, name_en: e.target.value })} /></td>
                     <td className="py-2"><Input type="text" value={editData.name_ar || ''} onChange={(e) => setEditData({ ...editData, name_ar: e.target.value })} /></td>
                     <td className="py-2"><Input type="text" value={editData.slug || ''} onChange={(e) => setEditData({ ...editData, slug: e.target.value })} /></td>
                     <td className="py-2">

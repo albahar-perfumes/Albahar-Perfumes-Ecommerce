@@ -13,7 +13,7 @@ import { PageState } from '../../components/PageState'
 import { Input, Textarea } from '../../components/Input'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { ProductFields, PhotoFields } from './ProductFields'
-import { ProductDocumentsEditor, type DocumentsDialog } from './documents/ProductDocumentsEditor'
+import { ProductDocumentsEditor } from './documents/ProductDocumentsEditor'
 import { AdminHeading } from './AdminHeading'
 import { SizeEditor, SizeProblem } from './SizeEditor'
 import { UnsavedChanges } from './UnsavedChanges'
@@ -74,7 +74,7 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
   const [newSize, setNewSize] = useState(false)
   const [addingSize, setAddingSize] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [documentsDialog, setDocumentsDialog] = useState<DocumentsDialog>()
+  const [addingDocuments, setAddingDocuments] = useState(false)
   const [creating, setCreating] = useState(false)
   const [sending, setSending] = useState(false)
   const [deleting, setDeleting] = useState<Size | 'product'>()
@@ -310,7 +310,7 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
         </form></details>}
     </Section>}
     {!!id && can(user, 'manage_documents_and_library') && <div className="admin-section">
-      <ProductDocumentsEditor product={id} name={locale === 'ar' ? product.name_ar : product.name_en} onDialog={setDocumentsDialog} /></div>}
+      <ProductDocumentsEditor product={id} name={locale === 'ar' ? product.name_ar : product.name_en} onUnsaved={setAddingDocuments} /></div>}
     {!!id && catalogue && <div className="admin-section">{shownIn('delete')}<button type="button" className="admin-button text-destructive" aria-disabled={saving || uploading}
       onClick={() => { if (!saving && !uploading) setDeleting('product') }}>{i18n.t('Delete product')}</button></div>}
     {deleting && <ConfirmDialog message={deleting === 'product' ? i18n.t('Delete this product?') : i18n.t('Delete the size {name}?', { name: locale === 'ar' ? deleting.name_ar : deleting.name_en })}
@@ -320,7 +320,7 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
         else removeSize(deleting)
       }} />}
     {/* A value typed back during a save matches `product`, but the save is about to replace it. */}
-    <UnsavedChanges within={documentsDialog?.element} when={dirty || sending || newSize || uploading || !!documentsDialog?.unsaved || amounts.lost !== undefined || isUnsaved(sizeDraft)} />
+    <UnsavedChanges when={dirty || sending || newSize || uploading || addingDocuments || amounts.lost !== undefined || isUnsaved(sizeDraft)} />
   </>
 }
 

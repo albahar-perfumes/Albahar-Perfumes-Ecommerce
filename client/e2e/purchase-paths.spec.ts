@@ -1507,6 +1507,22 @@ test.describe('product editor', () => {
     await expect(question).toHaveCount(0)
     await expect(adding).toBeVisible()
     await expect(title).toHaveValue('Guide')
+    // A click outside the question must not let Escape close the dialog behind it.
+    await leave()
+    await expect(question).toBeVisible()
+    await page.mouse.click(5, 5)
+    await page.keyboard.press('Escape')
+    await expect(question).toHaveCount(0)
+    await expect(title).toHaveValue('Guide')
+    // Back right after typing.
+    await title.fill('')
+    await title.evaluate((field: HTMLTextAreaElement) => {
+      field.focus()
+      document.execCommand('insertText', false, 'Guide')
+      history.forward()
+    })
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(title).toHaveValue('Guide')
     await field(page, 'Arabic title').fill('دليل')
     await page.getByLabel('Choose a PDF').setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
     await page.getByRole('button', { name: 'Upload', exact: true }).click()

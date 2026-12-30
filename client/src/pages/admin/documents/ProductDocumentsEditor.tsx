@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { Button } from '../../../components/Button'
 import { ShopIcon } from '../../../components/shop/ShopIcon'
@@ -8,10 +8,8 @@ import { fileSize } from '../../../lib/fileSize'
 import { Notice, PublishState, UploadForm, type NewDocument } from './DocumentParts'
 import { useDocuments, type Documents } from './useDocuments'
 
-/** The open dialog, and whether it holds anything that staff would lose if they left. */
-export type DocumentsDialog = { element: HTMLElement; unsaved: boolean }
-
-export function ProductDocumentsEditor({ product, name, onDialog }: { product: number; name: string; onDialog: (dialog?: DocumentsDialog) => void }) {
+/** `onUnsaved` tells the product screen, which asks before staff leave, whether the dialog holds anything they would lose. */
+export function ProductDocumentsEditor({ product, name, onUnsaved }: { product: number; name: string; onUnsaved: (unsaved: boolean) => void }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const documents = useDocuments()
@@ -87,13 +85,13 @@ export function ProductDocumentsEditor({ product, name, onDialog }: { product: n
     </li>)}</ol> : <p>{i18n.t('No documents linked. This section appears on the product page once you add a published document.')}</p>}
     <Button ref={add} type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => { if (!busy) setAdding(true) }}>{i18n.t('Add documents')}</Button>
     <Notice documents={documents} />
-    {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked} onDialog={onDialog}
+    {adding && <AddDocuments documents={documents} product={product} name={name} linked={linked} onUnsaved={onUnsaved}
       onAdd={async ids => { await save([...linked, ...ids], i18n.t('Added to this product.')); returnToAdd() }} onClose={() => { setAdding(false); returnToAdd() }} />}
   </section>
 }
 
-function AddDocuments({ documents, product, name, linked, onDialog, onAdd, onClose }: {
-  documents: Documents; product: number; name: string; linked: number[]; onDialog: (dialog?: DocumentsDialog) => void; onAdd: (ids: number[]) => void; onClose: () => void
+function AddDocuments({ documents, product, name, linked, onUnsaved, onAdd, onClose }: {
+  documents: Documents; product: number; name: string; linked: number[]; onUnsaved: (unsaved: boolean) => void; onAdd: (ids: number[]) => void; onClose: () => void
 }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -104,10 +102,11 @@ function AddDocuments({ documents, product, name, linked, onDialog, onAdd, onClo
   const dialog = useRef<HTMLDialogElement>(null)
   const unsaved = !!documents.upload || picked.length > 0 || (!!draft && Object.values(draft).some(Boolean))
   useEffect(() => { dialog.current?.showModal() }, [])
-  useEffect(() => {
-    if (dialog.current) onDialog({ element: dialog.current, unsaved })
-    return () => onDialog()
-  }, [unsaved, onDialog])
+  // Before the browser can handle the next event, such as Back right after a paste.
+  useLayoutEffect(() => {
+    onUnsaved(unsaved)
+    return () => onUnsaved(false)
+  }, [unsaved, onUnsaved])
   // The close event arrives later, when a file check could already have started the upload.
   function close() {
     documents.cancelUpload()

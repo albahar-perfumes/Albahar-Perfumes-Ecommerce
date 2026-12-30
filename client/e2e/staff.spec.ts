@@ -565,6 +565,98 @@ test('Back asks after the skip link, and only once while the logout question is 
   await expect(days).toHaveValue('30')
 })
 
+test('Back over the phone menu asks one question, and the menu waits behind it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await new StaffSession(page).signIn(['edit_store_settings', 'manage_reviews'])
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: savedSettings } }))
+  await page.goto('/admin/reviews')
+  const more = page.getByRole('button', { name: 'Other pages' }), menu = page.getByRole('dialog', { name: 'Other pages' })
+  const question = page.getByRole('dialog', { name: leaveQuestion.en }), cancel = question.getByRole('button', { name: 'Cancel' })
+  await more.click()
+  await menu.getByRole('link', { name: 'Store settings' }).click()
+  const days = page.getByLabel('Return window for sealed products (days)')
+  await days.fill('30')
+  await more.click()
+  await page.goBack()
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  // A link in the menu closes it and asks as well.
+  await menu.getByRole('link', { name: 'Reviews' }).click()
+  await expect(cancel).toBeFocused()
+  await expect(menu).toHaveCount(0)
+  await cancel.click()
+  await more.click()
+  await menu.getByRole('button', { name: 'Logout' }).click()
+  await expect(page.getByRole('dialog', { name: 'Log out? You will lose your unsaved changes.' }).getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(days).toHaveValue('30')
+})
+
+test('a late answer cannot take the focus from the question about leaving', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_staff', 'manage_reviews'])
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 1, role: 'owner', name_en: 'Owner' })))
+  const member = { id: 9, name: 'Dana', email: 'dana@example.test', phone: null, permissions: ['manage_reviews'], disabled: false }
+  await page.route('**/api/admin/staff', route => route.fulfill({ json: { ok: true, data: [member] } }))
+  let sent = 0
+  let answer = Promise.withResolvers<void>()
+  await page.route('**/api/auth/password', async route => {
+    sent++
+    await answer.promise
+    await route.fulfill({ status: 400, json: { ok: false, error: 'Wrong password' } })
+  })
+  await page.route('**/api/admin/staff/9', async route => {
+    await answer.promise
+    await route.fulfill({ json: { ok: true, data: member } })
+  })
+  await page.goto('/admin/reviews')
+  await page.getByRole('link', { name: 'Staff', exact: true }).click()
+  await page.getByRole('button', { name: 'Change my password' }).click()
+  await page.getByLabel('Current password').fill('wrong-password')
+  await page.getByLabel('New Password', { exact: true }).fill('new-password-1')
+  await page.getByLabel('Confirm new password').fill('new-password-1')
+  await page.getByRole('button', { name: 'Change password', exact: true }).click()
+  const question = page.getByRole('dialog', { name: leaveQuestion.en }), cancel = question.getByRole('button', { name: 'Cancel' })
+  await page.goBack()
+  await expect(cancel).toBeFocused()
+  answer.resolve()
+  await expect(page.getByText('Your current password is incorrect.')).toBeVisible()
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+  expect(sent).toBe(1)
+  await page.locator('main').getByRole('button', { name: 'Cancel' }).click()
+
+  // The question closes when a save leaves nothing to lose.
+  answer = Promise.withResolvers()
+  await page.locator('main').getByRole('button', { name: /^Edit/ }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Dana A')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.goBack()
+  await expect(cancel).toBeFocused()
+  answer.resolve()
+  await expect(question).toHaveCount(0)
+  await expect(page).toHaveURL(/staff$/)
+  await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible()
+})
+
+test('a refused new category keeps the focus away from a category that is open for editing', async ({ page }) => {
+  await new StaffSession(page).signIn(['edit_products_and_stock'])
+  await page.route('**/api/admin/categories', route => route.request().method() === 'GET' ? route.fulfill({ json: { ok: true, data: oneCategory } })
+    : route.fulfill({ status: 400, json: { ok: false, error: 'Slug already exists' } }))
+  await page.goto('/admin/categories')
+  await page.locator('main').getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Add Category' }).click()
+  const name = page.getByPlaceholder('Name (EN) *')
+  await name.fill('Rose')
+  await page.getByPlaceholder('Name (AR) *').fill('ورد')
+  await page.getByPlaceholder(/^Slug/).fill('oud')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Slug already exists')
+  await expect(name).toBeFocused()
+})
+
 test('a thumbnail address stays in its field after a failed save', async ({ page }) => {
   await new StaffSession(page).signIn(['manage_pages_and_content'])
   await page.route('**/api/admin/instagram/posts', route => route.fulfill({ json: { ok: true, data: [{ id: 1, url: 'https://www.instagram.com/p/a/', thumbnail_url: null, caption: null }] } }))
