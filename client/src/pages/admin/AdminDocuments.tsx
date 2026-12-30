@@ -8,13 +8,23 @@ import { Seo } from '../../components/Seo'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import { useLocale } from '../../contexts/LocaleContext'
-import { changeDocument, deleteDocument, type AdminDocument, type DocumentChange, type DocumentProduct } from '../../lib/api/documents'
+import { changeDocument, deleteDocument, type AdminDocument, type DocumentChange, type DocumentLibrary, type DocumentProduct } from '../../lib/api/documents'
 import { fileSize } from '../../lib/fileSize'
 import { shopImages } from '../../lib/shopImages'
-import { Notice, PdfPicker, PublishState, TitleFields, UploadForm, UploadStatus } from './documents/DocumentParts'
+import { Notice, PdfPicker, PublishState, TitleFields, UploadForm, UploadStatus, type NewDocument } from './documents/DocumentParts'
 import { useDocuments } from './documents/useDocuments'
+import { UnsavedChanges } from './UnsavedChanges'
 
 type Draft = Omit<DocumentChange, 'published'>
+
+/** What a draft would change in the saved document. */
+function changesOf(d: AdminDocument, draft: Draft, library: DocumentLibrary | null) {
+  const { remove = [] } = draft
+  // Someone else can delete a product after it was added here.
+  const add = draft.add?.filter(id => library?.products.some(p => p.id === id)) ?? []
+  const titles = { title_ar: draft.title_ar ?? d.title_ar, title_en: draft.title_en ?? d.title_en }
+  return { titles, add, remove, dirty: titles.title_ar !== d.title_ar || titles.title_en !== d.title_en || add.length > 0 || remove.length > 0 }
+}
 
 export default function AdminDocuments() {
   const { i18n } = useLingui()
@@ -26,6 +36,7 @@ export default function AdminDocuments() {
   const [listing, setListing] = useState(true)
   // Keep unsaved edits when staff look at another document.
   const [drafts, setDrafts] = useState<Record<number, Draft>>({})
+  const [newDocument, setNewDocument] = useState<NewDocument>()
   const [deleting, setDeleting] = useState<AdminDocument>()
   const heading = useRef<HTMLHeadingElement>(null)
   const detail = useRef<HTMLHeadingElement>(null)
@@ -54,6 +65,7 @@ export default function AdminDocuments() {
   const linked = (id: number) => library?.products.filter(p => p.documents.includes(id)) ?? []
   const products = (count: number) => i18n.t('{count, plural, =0 {No products} one {# product} other {# products}}', { count })
   const detailOpen = !listing && (open === 'new' || list.some(d => d.id === open))
+  const unsaved = !!documents.upload || (!!newDocument && Object.values(newDocument).some(Boolean)) || list.some(d => changesOf(d, drafts[d.id] ?? {}, library).dirty)
 
   return <div className="max-w-6xl">
     <Seo title={page} />
@@ -79,7 +91,7 @@ export default function AdminDocuments() {
           </Button>
           {!shown ? <>
             <h2 ref={detail} tabIndex={-1} className="text-lg font-semibold">{i18n.t('Upload a document')}</h2>
-            <UploadForm documents={documents} onDone={id => show(id, 'detail')} onCancel={() => show(null, 'heading')} />
+            <UploadForm documents={documents} draft={newDocument} edit={setNewDocument} onDone={id => show(id, 'detail')} onCancel={() => show(null, 'heading')} />
           </> : <DocumentEditor key={shown.id} heading={detail} document={shown} title={title(shown)} documents={documents} linked={linked(shown.id)}
             draft={drafts[shown.id] ?? {}} setDraft={draft => setDrafts(current => ({ ...current, [shown.id]: draft }))}
             onDelete={() => setDeleting(shown)} />}
@@ -87,6 +99,7 @@ export default function AdminDocuments() {
       </div>}
     </PageState>
     <Notice documents={documents} />
+    <UnsavedChanges when={unsaved} />
     {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
       message={i18n.t('Delete "{title}"? {products} linked. The link will show "Page Not Found". You cannot undo this here.', { title: title(deleting), products: products(linked(deleting.id).length) })}
       onConfirm={async () => {
@@ -107,14 +120,10 @@ function DocumentEditor({ heading, document: d, title, documents, linked, draft,
   const locked = busy && !upload
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
-  const { remove = [] } = draft
-  // Someone else can delete a product after it was added here.
-  const add = draft.add?.filter(id => library?.products.some(p => p.id === id)) ?? []
-  const titles = { title_ar: draft.title_ar ?? d.title_ar, title_en: draft.title_en ?? d.title_en }
+  const { titles, add, remove, dirty } = changesOf(d, draft, library)
   const chosen = library?.products.filter(p => add.includes(p.id) || (linked.includes(p) && !remove.includes(p.id))) ?? []
   const term = query.trim().toLowerCase()
   const matches = term ? library?.products.filter(p => !chosen.includes(p) && `${p.name_ar}\n${p.name_en}`.toLowerCase().includes(term)).slice(0, 8) ?? [] : []
-  const dirty = titles.title_ar !== d.title_ar || titles.title_en !== d.title_en || add.length > 0 || remove.length > 0
   const link = `${window.location.origin}/documents/${d.public_id}`
   const name = (p: DocumentProduct) => p[`name_${locale}`]
   const photo = (p: DocumentProduct) => <span className="size-11 shrink-0 bg-surface [&_:is(picture,img)]:size-full [&_img]:object-cover"><ShopPhoto src={shopImages(p.images)[0]} size={44} /></span>

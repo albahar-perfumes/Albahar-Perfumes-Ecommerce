@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { PageState } from '../../components/PageState'
 import { i18n } from '@lingui/core'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { UnsavedChanges } from './UnsavedChanges'
 
 export function AdminInstagram() {
   useLingui()
@@ -69,6 +70,7 @@ export function AdminInstagram() {
   return (
     <div>
       <Seo title={i18n.t('Manage Instagram Feed')} />
+      <UnsavedChanges when={!!urlInput.trim() || !!posts?.some(post => !post.thumbnail_url && manualUrl[post.id]?.trim())} />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Instagram Feed')}</h1>
       </div>

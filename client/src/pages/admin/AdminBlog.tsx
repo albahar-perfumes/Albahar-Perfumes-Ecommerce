@@ -8,8 +8,11 @@ import { Input, Textarea } from '../../components/Input'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import type { BlogPost } from '../../lib/types'
+import { useUnsavedChanges } from './useUnsavedChanges'
 
 const EMPTY = { title_ar: '', title_en: '', excerpt_ar: '', excerpt_en: '', body_ar: '', body_en: '', image_url: '', meta_title_ar: '', meta_title_en: '', meta_description_ar: '', meta_description_en: '', published: false }
+
+const formOf = (p: BlogPost): typeof EMPTY => ({ title_en: p.title_en, title_ar: p.title_ar, excerpt_en: p.excerpt_en || '', excerpt_ar: p.excerpt_ar || '', body_en: p.body_en, body_ar: p.body_ar, image_url: p.image_url || '', meta_title_en: p.meta_title_en || '', meta_title_ar: p.meta_title_ar || '', meta_description_en: p.meta_description_en || '', meta_description_ar: p.meta_description_ar || '', published: !!p.published })
 
 export function AdminBlog() {
   useLingui()
@@ -19,6 +22,10 @@ export function AdminBlog() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(EMPTY)
   const [editId, setEditId] = useState<number | null>(null)
+  // The form as it opened.
+  const [opened, setOpened] = useState(EMPTY)
+  const unsaved = showForm && (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).some(key => form[key] !== opened[key])
+  const { dialog, ask } = useUnsavedChanges(unsaved)
   const [deleteId, setDeleteId] = useState<number | null>(null)
 
   const [revision, setRevision] = useState(0)
@@ -67,7 +74,7 @@ export function AdminBlog() {
       <Seo title={i18n.t('Manage Blog')} />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Blog Posts')}</h1>
-        <Button onClick={() => { setShowForm(!showForm); if (!showForm) { setEditId(null); setForm(EMPTY); setError('') } }}>
+        <Button onClick={() => { setShowForm(!showForm); if (!showForm) { setEditId(null); setForm(EMPTY); setOpened(EMPTY); setError('') } }}>
           {showForm ? i18n.t('Cancel') : i18n.t('New Post')}
         </Button>
       </div>
@@ -111,7 +118,7 @@ export function AdminBlog() {
                   </p>
                 </div>
                 <div className="flex gap-2 shrink-0">
-                  <Button variant="ghost" onClick={() => { setEditId(p.id); setForm({ title_en: p.title_en, title_ar: p.title_ar, excerpt_en: p.excerpt_en || '', excerpt_ar: p.excerpt_ar || '', body_en: p.body_en, body_ar: p.body_ar, image_url: p.image_url || '', meta_title_en: p.meta_title_en || '', meta_title_ar: p.meta_title_ar || '', meta_description_en: p.meta_description_en || '', meta_description_ar: p.meta_description_ar || '', published: !!p.published }); setShowForm(true) }}>{i18n.t('Edit')}</Button>
+                  <Button variant="ghost" onClick={() => ask(unsaved, () => { setEditId(p.id); setForm(formOf(p)); setOpened(formOf(p)); setShowForm(true) })}>{i18n.t('Edit')}</Button>
                   <Button variant="ghost" onClick={() => setDeleteId(p.id)} className="text-destructive">{i18n.t('Delete')}</Button>
                 </div>
               </div>
@@ -120,6 +127,7 @@ export function AdminBlog() {
         </div>
       </PageState>
 
+      {dialog}
       {deleteId && (
         <ConfirmDialog
           message={i18n.t('Delete this post?')}

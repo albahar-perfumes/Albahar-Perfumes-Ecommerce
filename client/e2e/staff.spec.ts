@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { Permission } from '../src/lib/types'
 
 class StaffSession {
@@ -446,6 +446,130 @@ test('staff schedule a sale in Kuwait time, see the overlap and pause it', async
     ['POST', '/api/admin/sales', { name: 'Large bottles', type: 'fixed', value: 2.5, starts_at: '2026-01-31T21:00:00.000Z', ends_at: '2026-02-01T21:00:00.000Z', targets: [{ product_id: 1, variant_id: 11 }] }],
     ['PATCH', '/api/admin/sales/5', { active: false }],
   ])
+})
+
+const leaveQuestion = { en: 'Leave this page? You will lose your unsaved changes.', ar: 'هل تريد مغادرة الصفحة؟ ستفقد التغييرات غير المحفوظة.' }
+const pdf = { name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') }
+const oneCategory = [{ id: 1, name_en: 'Oud', name_ar: 'عود', slug: 'oud', parent_id: null }]
+const onePost = { id: 1, title_en: 'Oud', title_ar: 'عود', slug: 'oud', excerpt_ar: null, excerpt_en: null, body_en: 'About oud', body_ar: 'عن العود', image_url: null, published: 0, created_at: '2026-01-01T00:00:00Z' }
+const onePartner = { id: 1, name: 'Noura', phone: '50001234', notes: '', active: 1 }
+const oneStaff = { id: 9, name: 'Dana', email: 'dana@example.test', phone: null, permissions: ['manage_reviews'], disabled: false }
+const twoDocuments = { documents: [{ id: 1, public_id: 'a', title_ar: 'دليل', title_en: 'Guide', size: 9, published: false }, { id: 2, public_id: 'b', title_ar: 'شهادة', title_en: 'Certificate', size: 9, published: false }], products: [] }
+const twoBooks = { books: ['Oud', 'Musk'].map((title_en, i) => ({ id: i + 1, slug: title_en, title_ar: 'كتاب', title_en, description_ar: 'وصف', description_en: 'About', language: 'en', cover: null, size: 9, published: false })) }
+const savedSettings = { deliveryFee: 2, freeDeliveryThreshold: null, cashOrderLimit: 50, returnDays: 14, deliveryEstimate: { ar: 'اليوم', en: 'Today' }, whatsapp: '96550001234', phone: '50001234', email: '',
+  announcement: { ar: '', en: '', enabled: false, link: '' }, popularSearches: [{ ar: 'عود', en: 'Oud' }] }
+
+/** `open` shows a form, `field` is what staff type in, and `save` saves it. */
+const forms: { name: string; path: string; permission: Permission; data?: unknown; open?: string; also?: (page: Page) => Promise<unknown>; field: (page: Page) => Locator; save?: string }[] = [
+  { name: 'a new staff member', path: 'staff', permission: 'manage_staff', open: 'Add staff member', field: page => page.locator('[name=name]') },
+  { name: 'an edited staff member', path: 'staff', permission: 'manage_staff', data: [oneStaff], open: 'Edit', field: page => page.locator('[name=name]'), save: 'Save' },
+  { name: 'a new post', path: 'blog', permission: 'manage_pages_and_content', open: 'New Post', field: page => page.locator('main textarea').first() },
+  { name: 'an edited post', path: 'blog', permission: 'manage_pages_and_content', data: [onePost], open: 'Edit', field: page => page.locator('main textarea').first(), save: 'Update Post' },
+  { name: 'a new category', path: 'categories', permission: 'edit_products_and_stock', open: 'Add Category', field: page => page.locator('main input').first() },
+  { name: 'an edited category', path: 'categories', permission: 'edit_products_and_stock', data: oneCategory, open: 'Edit', field: page => page.locator('main input').first(), save: 'Save' },
+  { name: 'an edited partner', path: 'partners', permission: 'manage_sales_and_discount_codes', data: [onePartner], open: 'Edit', field: page => page.locator('[name=notes]'), save: 'Save partner' },
+  { name: 'a store setting', path: 'settings', permission: 'edit_store_settings', data: savedSettings, field: page => page.locator('[name=returnDays]'), save: 'Save section' },
+  { name: 'post links', path: 'instagram', permission: 'manage_pages_and_content', field: page => page.locator('main textarea') },
+  // Staff look at another item before they leave, so the entries belong to one that is no longer on screen.
+  { name: 'an earlier document', path: 'documents', permission: 'manage_documents_and_library', data: twoDocuments, open: 'Guide', field: page => page.locator('main textarea').last(),
+    also: page => page.locator('main li button').last().click() },
+  { name: 'a new document', path: 'documents', permission: 'manage_documents_and_library', data: twoDocuments, open: 'Upload a document', field: page => page.locator('main textarea').last(),
+    also: page => page.locator('main li button').last().click() },
+  { name: 'an earlier book', path: 'library', permission: 'manage_documents_and_library', data: twoBooks, open: 'Oud', field: page => page.locator('main textarea').last(),
+    also: page => page.locator('main li button').nth(3).click() },
+]
+for (const { name, path, permission, data = [], open, also, field, save } of forms) test(`leaving ${name} asks first and Cancel keeps the entries`, async ({ page }) => {
+  await new StaffSession(page).signIn([permission, 'manage_reviews'])
+  for (const url of path === 'settings' ? ['settings', 'admin/settings'] : [`admin/${path}`]) await page.route(`**/api/${url}`, route => route.fulfill({ json: { ok: true, data } }))
+  await page.route(`**/api/admin/${path}/1`, route => route.fulfill({ json: { ok: true, data } }))
+  await page.route(`**/api/admin/${path}/9`, route => route.fulfill({ json: { ok: true, data } }))
+  const side = page.locator('.admin-side'), dialog = page.getByRole('dialog'), language = side.locator('.shop-language')
+  const reviews = side.locator('a[href="/admin/reviews"]'), entry = field(page), text = path === 'settings' ? '30' : 'https://www.instagram.com/p/typed/'
+  const keep = async (question: string) => {
+    await expect(dialog).toHaveText(new RegExp(`^${question.replace(/[?.]/g, '\\$&')}`))
+    await dialog.getByRole('button').first().click()
+    await expect(dialog).toHaveCount(0)
+  }
+  const start = async () => {
+    await side.locator(`a[href="/admin/${path}"]`).click()
+    if (open) await page.locator('main').getByRole('button', { name: new RegExp(`^${open}`) }).click()
+    await expect(entry).toBeVisible()
+  }
+  await page.goto('/admin/reviews')
+  await start()
+  // Entries that staff take back are not a change.
+  const saved = await entry.inputValue()
+  await entry.fill(text)
+  await entry.fill(saved)
+  await reviews.click()
+  await expect(page).toHaveURL(/reviews$/)
+
+  await start()
+  await entry.fill(text)
+  await also?.(page)
+  await reviews.click()
+  await keep(leaveQuestion.en)
+  await language.click()
+  await page.goBack()
+  await keep(leaveQuestion.ar)
+  await language.click()
+  await page.getByRole('button', { name: 'Logout' }).click()
+  await keep('Log out? You will lose your unsaved changes.')
+  // Closing the tab and reloading it raise the same browser question.
+  const closing = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const browserQuestion = await closing
+  expect(browserQuestion.type()).toBe('beforeunload')
+  await browserQuestion.dismiss()
+
+  if (also) await page.locator('main').getByRole('button', { name: new RegExp(`^${open}`) }).click()
+  await expect(entry).toHaveValue(text)
+  if (save) {
+    await page.getByRole('button', { name: save, exact: true }).click()
+    await expect(path === 'settings' ? page.getByText('Settings saved') : page.locator('main').getByRole('button', { name: /^Edit/ })).toBeVisible()
+  }
+  await reviews.click()
+  if (!save) await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page).toHaveURL(/reviews$/)
+})
+
+test('changing the section of the store settings asks before it clears entries', async ({ page }) => {
+  await new StaffSession(page).signIn(['edit_store_settings'])
+  await page.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: savedSettings } }))
+  await page.goto('/admin/settings')
+  const dialog = page.getByRole('dialog'), contact = page.getByRole('button', { name: 'Contact details' }), searches = page.getByRole('button', { name: 'Popular searches' })
+  const days = page.getByLabel('Return window for sealed products (days)'), term = page.getByLabel('English 1')
+  await days.fill('30')
+  await contact.click()
+  await expect(dialog).toContainText(leaveQuestion.en)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(days).toHaveValue('30')
+  await searches.click()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await term.fill('Rose')
+  await contact.click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(term).toHaveValue('Rose')
+  await term.fill('Oud')
+  await contact.click()
+  await expect(page.getByLabel('WhatsApp with country code')).toBeVisible()
+})
+
+for (const [kind, path] of [['document', 'documents'], ['book cover', 'library']]) test(`leaving asks while a ${kind} uploads`, async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_documents_and_library', 'manage_reviews'])
+  // The upload never ends.
+  await page.route(`**/api/admin/${path}**`, route => route.request().method() === 'GET' ? route.fulfill({ json: { ok: true, data: { ...twoDocuments, ...twoBooks } } }) : undefined)
+  await page.route('**/api/admin/library/cover', () => {})
+  await page.goto(`/admin/${path}`)
+  if (path === 'documents') await page.getByLabel('Replace file').setInputFiles(pdf)
+  else {
+    await page.getByRole('button', { name: 'Add a book' }).click()
+    await page.getByLabel('Choose a cover').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('cover') })
+  }
+  await expect(page.locator('main').getByText(/^\d+%$/)).toBeVisible()
+  await page.getByRole('link', { name: 'Reviews' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('main').getByText(/^\d+%$/)).toBeVisible()
 })
 
 test('a failed wholesale change shows the saved setting and can be retried', async ({ page }) => {

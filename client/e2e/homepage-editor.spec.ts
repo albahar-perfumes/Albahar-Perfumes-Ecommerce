@@ -400,6 +400,33 @@ test.describe('homepage editor with a shared draft', () => {
     })
   }
 
+  for (const path of ['homepage', 'pages/eid']) test(`a preview link pasted into the ${path} editor asks before it discards edits`, async ({ page }) => {
+    await page.route('**/api/admin/pages/eid', route => route.fulfill({ json: { ok: true, data: { kind: 'campaign', slug: 'eid', search: { title: title('Eid', 'العيد'), description: title('', '') }, image: null, live: false,
+      revision: 1, draft: sections, published: null, updated: null, publishedBy: null, canRestore: false } } }))
+    await page.goto('/admin/instagram?lang=en')
+    await page.goto(`/admin/${path}`)
+    await page.getByRole('button', { name: /^\d Gifts/ }).click()
+    const field = page.getByLabel('Title · English'), dialog = page.getByRole('dialog')
+    await field.fill('Presents')
+    const paste = () => page.evaluate(() => { location.hash = 'preview=private-link' })
+    for (const way of [paste, paste, () => page.evaluate(() => history.forward())]) {
+      await way()
+      await expect(dialog).toContainText('Leave the editor?')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(field).toHaveValue('Presents')
+      await expect(field).toBeFocused()
+      await expect(page).toHaveURL(new RegExp(`/admin/${path}$`))
+    }
+    await paste()
+    await dialog.getByRole('button', { name: 'Leave' }).click()
+    await expect(page).toHaveURL(/#preview=private-link$/)
+    await expect(field).toHaveCount(0)
+    await expect(page.locator('.he-brand')).toHaveText('Draft preview')
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`/admin/${path}$`))
+    await expect(page.getByRole('button', { name: /^\d Gifts/ })).toBeVisible()
+  })
+
   for (const lang of ['en', 'ar']) test(`large text on a phone wraps the editor's buttons only between words in ${lang}`, async ({ page }) => {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 })

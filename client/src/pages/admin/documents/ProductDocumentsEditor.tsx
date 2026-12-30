@@ -5,7 +5,7 @@ import { ShopIcon } from '../../../components/shop/ShopIcon'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { orderProductDocuments, type AdminDocument } from '../../../lib/api/documents'
 import { fileSize } from '../../../lib/fileSize'
-import { Notice, PublishState, UploadForm } from './DocumentParts'
+import { Notice, PublishState, UploadForm, type NewDocument } from './DocumentParts'
 import { useDocuments, type Documents } from './useDocuments'
 
 export function ProductDocumentsEditor({ product, name }: { product: number; name: string }) {
@@ -97,6 +97,7 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
   const free = documents.library?.documents.filter(d => !linked.includes(d.id)) ?? []
   const [picked, setPicked] = useState<number[]>([])
   const [uploading, setUploading] = useState(!free.length)
+  const [draft, setDraft] = useState<NewDocument>()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
   // The close event arrives later, when a file check could already have started the upload.
@@ -112,7 +113,7 @@ function AddDocuments({ documents, product, name, linked, onAdd, onClose }: {
       <h2 id="add-documents" className="min-w-0 flex-1 basis-48 text-lg font-semibold">{i18n.t('Add PDFs to {name}', { name })}</h2>
       {!documents.upload && <Button type="button" variant="ghost" className="min-h-11 min-w-11 shrink-0" onClick={close}>{i18n.t('Close')}</Button>}
     </div>
-    {uploading ? <UploadForm documents={documents} product={product} onDone={close}
+    {uploading ? <UploadForm documents={documents} product={product} draft={draft} edit={setDraft} onDone={close}
       onCancel={() => { documents.clearRejected(); if (free.length) setUploading(false); else close() }} />
       : <form onSubmit={e => { e.preventDefault(); onAdd(picked); close() }}>
         <ul className="border-t border-border">{free.map(d => <li key={d.id} className="border-b border-border">

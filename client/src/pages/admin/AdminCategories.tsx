@@ -10,6 +10,7 @@ import { PageState } from '../../components/PageState'
 import type { Category } from '../../lib/types'
 import { i18n } from '@lingui/core'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
+import { useUnsavedChanges } from './useUnsavedChanges'
 
 export function AdminCategories() {
   useLingui()
@@ -21,6 +22,9 @@ export function AdminCategories() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [editId, setEditId] = useState<number | null>(null)
   const [editData, setEditData] = useState<Partial<Category>>({})
+  const editing = categories?.find(c => c.id === editId)
+  const edited = !!editing && (['name_ar', 'name_en', 'slug', 'parent_id'] as const).some(key => (editData[key] ?? '') !== (editing[key] ?? ''))
+  const { dialog, ask } = useUnsavedChanges(edited || (showForm && Object.values(form).some(Boolean)))
 
   function getParentName(id: number): string {
     const parent = categories?.find((p) => p.id === id)
@@ -131,7 +135,7 @@ export function AdminCategories() {
                   <td className="py-2 font-mono text-xs">{c.slug}</td>
                   <td className="py-2">{c.parent_id ? getParentName(c.parent_id) : (i18n.t('—'))}</td>
                   <td className="py-2 flex gap-2">
-                    <Button onClick={() => { setEditId(c.id); setEditData({ name_ar: c.name_ar, name_en: c.name_en, slug: c.slug, parent_id: c.parent_id }) }} variant="ghost">{i18n.t('Edit')}</Button>
+                    <Button onClick={() => ask(edited, () => { setEditId(c.id); setEditData({ name_ar: c.name_ar, name_en: c.name_en, slug: c.slug, parent_id: c.parent_id }) })} variant="ghost">{i18n.t('Edit')}</Button>
                     <Button onClick={() => confirmDelete(c.id)} variant="ghost">{i18n.t('Delete')}</Button>
                   </td>
                 </tr>
@@ -141,6 +145,7 @@ export function AdminCategories() {
         </table>
       </div>
       </PageState>
+      {dialog}
       {confirmDeleteId != null && (
         <ConfirmDialog
           message={i18n.t('Delete this category? Products in it will lose their category.')}

@@ -8,6 +8,7 @@ import { useSettings, type SettingsPatch, type StoreSettings } from '../../conte
 import { HttpError } from '../../lib/api/core'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 import { focusOnMount } from './focusOnMount'
+import { useUnsavedChanges } from './useUnsavedChanges'
 
 /** Pasted text can contain line separators, which a dot does not match but the server accepts. */
 const visibleText = `[\\s\\S]*${visibleCharacter}[\\s\\S]*`
@@ -39,6 +40,8 @@ export default function AdminSettings() {
   const focusAddTerm = useRef(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
   const tabbing = useRef(false)
+  const unsaved = !!searches || Object.keys(draft).length > 0
+  const { dialog, ask } = useUnsavedChanges(unsaved)
 
   // Only Tab scrolls to a field. After a press, the second click of a double-click would land on another line.
   // Waiting for keyup is too late: Firefox can undo a scroll made then.
@@ -74,15 +77,22 @@ export default function AdminSettings() {
   const saved = settings.popularSearches ?? []
   const terms = searches?.to ?? saved
   function editTerms(next: typeof terms) {
-    setSearches({ from: saved, ...searches, to: next, reloading: undefined })
+    const same = !searches?.stale && JSON.stringify(next) === JSON.stringify(saved)
+    setSearches(same ? undefined : { from: saved, ...searches, to: next, reloading: undefined })
     setResult(null)
   }
   function field(name: string, saved: string | number | null) {
-    return { name, value: draft[name] ?? saved ?? '', onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setDraft({ ...draft, [name]: event.target.value })
+    return { name, value: draft[name] ?? saved ?? '', onChange: ({ target }: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      edit(name, target.value, saved)
       // Check only what staff change, so an older unfinished text does not block the rest of the section.
-      if (section === 'delivery') checkBrackets(event.target)
+      if (section === 'delivery') checkBrackets(target, target.value !== String(saved ?? ''))
     } }
+  }
+  /** Keeps only the entries that differ from the saved settings. */
+  function edit(name: string, value: string, saved: string | number | boolean | null) {
+    const next = { ...draft, [name]: value }
+    if (value === String(saved ?? '')) delete next[name]
+    setDraft(next)
   }
   function checkBrackets(input: HTMLInputElement | HTMLTextAreaElement | null, check = true) {
     input?.setCustomValidity(check && /[[\]]/.test(input.value) ? i18n.t('Fill in the missing details and remove the [square brackets].') : '')
@@ -126,14 +136,14 @@ export default function AdminSettings() {
     <form onSubmit={submit} onChange={() => setResult(null)} className="max-w-5xl">
       <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
         <h1 className="font-display text-3xl">{i18n.t('Store settings')}</h1>
-        <Button disabled={saving || searches?.stale || (!searches && !Object.keys(draft).length)}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
+        <Button disabled={saving || searches?.stale || !unsaved}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
       </div>
       <div className="grid lg:grid-cols-[12rem_1fr] gap-6">
         <nav className="flex flex-wrap lg:flex-col gap-1 lg:border-e border-border pe-3">
           {Object.entries(sections).map(([key, label]) => (
             <button type="button" key={key} disabled={saving} aria-pressed={key === section}
               className="min-h-11 px-3 text-start rounded-sm hover:bg-surface aria-pressed:bg-primary-dim/30 aria-pressed:text-primary-text"
-              onClick={() => { if (key !== section) { setSection(key); setDraft({}); setSearches(undefined); setResult(null) } }}>{label}</button>
+              onClick={() => { if (key !== section) ask(unsaved, () => { setSection(key); setDraft({}); setSearches(undefined); setResult(null) }) }}>{label}</button>
           ))}
         </nav>
         <fieldset key={section} disabled={saving} className="min-w-0 grid sm:grid-cols-2 gap-4 items-end [&_input]:mt-1">
@@ -169,7 +179,7 @@ export default function AdminSettings() {
             <label className="flex items-center min-h-11 gap-2">
               <input type="checkbox" role="switch" name="homepageVideoEnabled"
                 checked={draft.homepageVideoEnabled === undefined ? settings.homepageVideoEnabled : draft.homepageVideoEnabled === 'true'}
-                onChange={e => setDraft({ homepageVideoEnabled: String(e.target.checked) })} />
+                onChange={e => edit('homepageVideoEnabled', String(e.target.checked), settings.homepageVideoEnabled)} />
               {i18n.t('Enable video in the shop')}
             </label>
             <p>{i18n.t('When video is off, shoppers see the poster. Staff can still play the preview.')}</p>
@@ -193,7 +203,7 @@ export default function AdminSettings() {
             <label>{i18n.t('Snapchat')}<Input dir="ltr" type="url" required {...field('snapchat', settings.snapchat)} /></label>
           </>}
           {section === 'announcement' && <>
-            <label className="flex items-center min-h-11 gap-2"><input name="enabled" type="checkbox" checked={barOn} onChange={e => setDraft({ ...draft, enabled: String(e.target.checked) })} />{i18n.t('Show announcement')}</label>
+            <label className="flex items-center min-h-11 gap-2"><input name="enabled" type="checkbox" checked={barOn} onChange={e => edit('enabled', String(e.target.checked), settings.announcement.enabled)} />{i18n.t('Show announcement')}</label>
             <label>{i18n.t('Link (optional)')}<Input dir="ltr" {...field('link', settings.announcement.link)} /></label>
           </>}
           {(section === 'delivery' || section === 'announcement') && (['ar', 'en'] as const).map(lang => {
@@ -215,6 +225,7 @@ export default function AdminSettings() {
           {result === 'error' && <p className="sm:col-span-2 text-destructive" role="alert">{i18n.t('Could not save this section. Check the fields and try again.')}</p>}
         </fieldset>
       </div>
+      {dialog}
     </form>
   )
 }
