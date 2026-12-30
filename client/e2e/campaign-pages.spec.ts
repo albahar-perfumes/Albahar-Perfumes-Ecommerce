@@ -593,6 +593,88 @@ test('staff can see the line they edit, and preview the language they edit', asy
   await expect(page.getByRole('heading', { level: 1, name: 'الشحن والتوصيل' })).toBeVisible()
 })
 
+for (const lang of ['en', 'ar']) for (const [width, height, scale] of [[390, 844, 100], [320, 720, 200], [320, 568, 200]]) {
+  test(`the policy line that staff edit stays in view when the connection drops and returns, in ${lang} at ${width} x ${height}`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width, height })
+    await page.addInitScript(lang => localStorage.setItem('locale', JSON.stringify(lang)), lang)
+    await signIn(page, ['manage_pages_and_content'])
+    const long = '<p>Sample text</p>'.repeat(60)
+    await policiesApi(page, baseURL, [policy('shipping', { ar: long.replaceAll('Sample text', 'نص تجريبي'), en: long })])
+    const sheet = page.locator(`.pe-sheet[lang=${lang}]`)
+    /** Where the line with the cursor is, and whether staff can see all of it. */
+    const line = () => page.evaluate(() => {
+      const element = getSelection()!.focusNode!.parentElement!, { left, right, top, bottom } = element.getBoundingClientRect()
+      return { top, seen: [top + 2, bottom - 2].every(y => document.elementFromPoint((left + right) / 2, y) === element) }
+    })
+    for (const from of [300, 0]) {
+      await page.goto('/admin/policies/shipping')
+      await page.addStyleTag({ content: `html { font-size: ${scale}% !important }` })
+      await expect(sheet).toBeVisible()
+      // WebKit asks for the Arabic font only after it draws the text, and the font moves the text.
+      await page.evaluate(async () => {
+        const drawn = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await drawn()
+        await document.fonts.ready
+        await drawn()
+      })
+      await page.evaluate(from => scrollTo({ top: from, behavior: 'instant' }), from)
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(from)
+      // The cursor goes in the lowest line that is fully on the screen.
+      await sheet.evaluate((sheet: HTMLElement) => {
+        const bar = document.querySelector('.he-publish')!, end = getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : innerHeight
+        const line = [...sheet.children].filter(line => line.getBoundingClientRect().bottom <= end).at(-1)!
+        sheet.focus({ preventScroll: true })
+        getSelection()!.collapse(line.firstChild, 2)
+      })
+      const before = await line()
+      expect(before.seen).toBe(true)
+      for (const offline of [true, false]) {
+        await context.setOffline(offline)
+        await expect(page.getByRole('status').filter({ hasText: offline ? /^(Offline|لا يوجد اتصال)\./ : /^(Back online|عاد الاتصال)\./ })).toBeVisible({ timeout: 15000 })
+        await expect.poll(async () => (await line()).seen).toBe(true)
+        if (from) expect(Math.abs((await line()).top - before.top)).toBeLessThanOrEqual(1)
+        await expect(sheet).toBeFocused()
+      }
+    }
+    await page.keyboard.type('x')
+    await expect.poll(async () => (await line()).seen).toBe(true)
+  })
+}
+
+test('the page stays where staff scrolled when "Update ready" replaces "Back online", and shows their line after they rotate the phone', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, ['manage_pages_and_content'])
+  const long = '<p>Sample text</p>'.repeat(60)
+  await policiesApi(page, baseURL, [policy('shipping', { ar: long, en: long })])
+  await page.goto('/admin/policies/shipping?lang=en')
+  const line = page.locator('.pe-sheet[lang=en] p').nth(20), notice = page.getByRole('status')
+  await line.click()
+  await context.setOffline(true)
+  await expect(notice.filter({ hasText: 'Offline.' })).toBeVisible()
+  await context.setOffline(false)
+  await expect(notice.filter({ hasText: 'Back online.' })).toBeVisible({ timeout: 15000 })
+  // Staff read on until the line with the cursor is behind the message.
+  await line.evaluate(line => scrollBy({ top: line.getBoundingClientRect().top - 10, behavior: 'instant' }))
+  const top = () => line.evaluate(line => Math.round(line.getBoundingClientRect().top))
+  const before = await top()
+  expect(before).toBeLessThan(20)
+  await page.route('**/admin', route => route.fulfill({ contentType: 'text/html', body: '<script type="module" crossorigin src="/assets/index-next.js"></script>' }))
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(notice.filter({ hasText: 'Update ready.' })).toBeVisible()
+  // The message is handled after the browser's next layout.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect(await top()).toBe(before)
+
+  // In portrait the toolbar sticks to the top of the screen, where the line was.
+  await page.setViewportSize({ width: 844, height: 390 })
+  await line.evaluate(line => scrollBy({ top: line.getBoundingClientRect().top - 90, behavior: 'instant' }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => line.evaluate(line => {
+    const { left, right, top } = line.getBoundingClientRect()
+    return document.elementFromPoint((left + right) / 2, top + 2) === line
+  })).toBe(true)
+})
+
 // The server refuses a change to an older version with 409. A lost answer says nothing about what happened.
 for (const status of [409, 502]) test(`a policy change that the server answers with ${status} never hides a colleague's work`, async ({ page, baseURL }) => {
   await signIn(page, ['manage_pages_and_content'])
