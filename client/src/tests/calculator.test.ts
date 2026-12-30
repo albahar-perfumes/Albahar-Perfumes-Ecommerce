@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accordParts, accordSteps, alcoholForBatch, dilute, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
-import { beforeTyping, blankRow, exampleDraft, isBlank, pinPrices, readDraft, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft } from '../components/calculator/formulaDraft'
+import { blankRow, exampleDraft, isBlank, pinPack, pinPacks, readDraft, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from '../components/calculator/formulaDraft'
 
 const row = (amount: number, strength = 100, more: Partial<Formula['rows'][number]> = {}) => ({ amount, strength, packUnit: 'g' as const, ...more })
 const base: Formula = { mode: 'parts', rows: [], size: 50, unit: 'ml', concentration: 20, oilDensity: 0.95, solventDensity: solvents.ethanol }
@@ -99,15 +99,15 @@ describe('a dilution for a material that is too small to weigh', () => {
     const { draft } = dilute({ ...batch, size: '100', twoStrengths: true })
     // The rose goes back to 100%: 0.01 g at 10 KWD per gram.
     for (const part of [{ twoStrengths: false }, { amounts: 'percent' as const }]) {
-      const line = solve({ ...draft, ...part, rows: [musk, { ...pinPrices(draft).rows[1], amount: part.amounts ? '0.01' : '0.05' }] }).rows[1].line!
+      const line = solve({ ...draft, ...part, rows: [musk, { ...pinPacks(draft).rows[1], amount: part.amounts ? '0.01' : '0.05' }] }).rows[1].line!
       expect(line.weight).toBeCloseTo(0.01, 9)
       expect(line.cost).toBeCloseTo(0.1, 9)
     }
     // A 10% pack cannot price pure oil.
     const trial = { ...batch, twoStrengths: true, rows: [musk, { ...rose, batchStrength: '10' }] }
-    const weak = { ...pinPrices(trial), twoStrengths: false }
+    const weak = { ...pinPacks(trial), twoStrengths: false }
     expect(solve(weak).rows[1].line!.cost).toBeUndefined()
-    expect(solve({ ...pinPrices(weak), twoStrengths: true }).rows[1].line!.cost).toBeGreaterThan(0)
+    expect(solve({ ...pinPacks(weak), twoStrengths: true }).rows[1].line!.cost).toBeGreaterThan(0)
   })
 
   it('is not needed for exactly 0.02 g', () => {
@@ -122,40 +122,59 @@ describe('a dilution for a material that is too small to weigh', () => {
   })
 })
 
-describe('a strength typed after the price', () => {
+describe('the strength of a priced pack', () => {
   const rose = { ...blankRow(), name: 'Rose', amount: '1', pack: '100', price: '10' }
   const batch: Draft = { ...exampleDraft, size: '100', unit: 'g', concentration: '10', solventPrice: '0', rows: [rose] }
+  const change = (draft: Draft, row: (row: DraftRow) => DraftRow): Draft => ({ ...draft, rows: draft.rows.map(row) })
   /** Types key by key, as the page does. */
-  function type(row: typeof rose, strength: string) {
-    const before = beforeTyping(batch, row)
-    return [...strength].reduce((now, _, i) => typeStrength(batch, now, { strength: strength.slice(0, i + 1) }, before), typeStrength(batch, row, { strength: '' }, before))
-  }
-  const cost = (row: typeof rose) => {
-    const { result } = solve({ ...batch, rows: [row] })
+  const strength = (text: string, box: 'strength' | 'batchStrength' = 'strength') => (draft: Draft) =>
+    ['', ...text].reduce((now, _, i) => change(now, row => typeStrength(now, row, { [box]: text.slice(0, i) })), change(draft, row => row.packStrengths ? row : pinPack(draft, row)))
+  const pack = (part: Parameters<typeof typePack>[2]) => (draft: Draft) => change(draft, row => typePack(draft, row, part))
+  const settle = (draft: Draft) => change(draft, row => ({ ...row, packStrengths: [10], askPack: undefined }))
+  const run = (draft: Draft, ...steps: ((draft: Draft) => Draft)[]) => steps.reduce((now, step) => step(now), draft)
+  const cost = (draft: Draft) => {
+    const { result } = solve(draft)
     return result?.costComplete ? result.cost : undefined
   }
+  const choices = (draft: Draft) => solve(draft).rows[0].packs
 
-  it('asks which strength the pack is, and never guesses a cost', () => {
-    expect(cost(rose)).toBeCloseTo(1, 9)
-    const asked = type(rose, '10')
-    expect(solve({ ...batch, rows: [asked] }).rows[0].asksPack).toBe(true)
-    expect(cost(asked)).toBeUndefined()
-    // A new price alone could be a correction or another pack.
-    expect(cost(typePack(asked, { price: '4' }))).toBeUndefined()
-    expect(cost({ ...asked, askPack: undefined })).toBeCloseTo(1, 9)
-    expect(cost({ ...asked, askPack: undefined, packStrength: '10' })).toBeCloseTo(10, 9)
-    expect(cost(type(asked, '100'))).toBeCloseTo(1, 9)
+  // Each one leaves a pack bought at 100% beside a material used at 10%.
+  const weakened: Record<string, Draft> = {
+    typing: run(batch, strength('10')),
+    'typing the batch strength': run({ ...batch, twoStrengths: true }, strength('10', 'batchStrength')),
+    'the second strength': { ...pinPacks({ ...batch, twoStrengths: true, rows: [{ ...rose, strength: '10', batchStrength: '100' }] }), twoStrengths: false },
+    'the amounts setting': { ...pinPacks({ ...batch, twoStrengths: true, rows: [{ ...rose, amount: '100', strength: '10', batchStrength: '100' }] }), amounts: 'percent' },
+    'the dilution button': change(batch, row => ({ ...pinPack(batch, row), strength: '10' })),
+  }
+
+  for (const [name, draft] of Object.entries(weakened)) it(`asks about a pack edited after ${name}, and never guesses`, () => {
+    for (const part of [{ price: '6' }, { pack: '50' }, { packUnit: 'ml' as const }]) {
+      const edited = run(draft, pack(part))
+      expect(cost(edited)).toBeUndefined()
+      expect(choices(edited)).toEqual([100, 10])
+      // The question stays when the strength goes back, because the pack may be the newer one.
+      expect(choices(run(edited, strength('100', edited.twoStrengths ? 'batchStrength' : 'strength')))).toEqual([100, 10])
+    }
+    expect(cost(run(draft, pack({ price: '6' }), pack({ pack: '50' }), settle))).toBeCloseTo(12, 9)
+    expect(cost(run(draft, pack({ pack: '' }), pack({ price: '' }), pack({ pack: '50' }), pack({ price: '6' })))).toBeCloseTo(12, 9)
   })
 
-  it('forgets the old pack once both of its boxes are empty', () => {
-    const emptied = typePack(typePack(type(rose, '10'), { pack: '' }), { price: '' })
-    expect(cost(typePack(typePack(emptied, { pack: '100' }), { price: '10' }))).toBeCloseTo(10, 9)
+  it('needs no answer while the pack is untouched', () => {
+    expect(cost(batch)).toBeCloseTo(1, 9)
+    expect(cost(run(batch, strength('10'), strength('100')))).toBeCloseTo(1, 9)
+    expect(cost(weakened['the dilution button'])).toBeCloseTo(1, 9)
   })
 
-  it('takes no strength from a half-typed one', () => {
-    const typed = type({ ...rose, strength: '' }, '50')
-    expect(typed.packStrength).toBeUndefined()
-    expect(cost(typed)).toBeCloseTo(2, 9)
+  it('asks again when the strength changes after an answer', () => {
+    const settled = run(batch, strength('10'), settle)
+    expect(cost(settled)).toBeCloseTo(10, 9)
+    expect(choices(run(settled, strength('100')))).toEqual([10, 100])
+  })
+
+  it('takes no strength from a half-typed one, or from before the first price', () => {
+    expect(cost(run({ ...batch, rows: [{ ...rose, strength: '' }] }, strength('50')))).toBeCloseTo(2, 9)
+    const unpriced = { ...batch, rows: [{ ...rose, pack: '', price: '' }] }
+    expect(cost(run(unpriced, strength('10'), pack({ pack: '100' }), pack({ price: '10' })))).toBeCloseTo(10, 9)
   })
 })
 
@@ -167,8 +186,11 @@ it('gives no weights while a named material has no amount, and leaves it out at 
 
 it('refuses numbers that are too large or too small to calculate with', () => {
   const [oil] = exampleDraft.rows
-  for (const amount of ['9'.repeat(400), '9'.repeat(200), `0.${'0'.repeat(320)}1`]) expect(solve({ ...exampleDraft, rows: [{ ...oil, amount }] }).rows[0].problem).toBe('amount')
+  for (const amount of ['9'.repeat(400), '9'.repeat(200), `0.${'0'.repeat(320)}1`, `0.${'0'.repeat(400)}1`]) expect(solve({ ...exampleDraft, rows: [{ ...oil, amount }] }).rows[0].problem).toBe('amount')
   expect(solve({ ...exampleDraft, rows: [{ ...oil, price: '9'.repeat(400) }] }).rows[0].unreadable.price).toBe(true)
+  expect(solve({ ...exampleDraft, solventPrice: `0.${'0'.repeat(400)}1` }).unreadableSolventPrice).toBe(true)
+  // Half a gram of solvent in a tonne is still there.
+  expect(solve({ ...exampleDraft, size: '100000', unit: 'g', amounts: 'percent', rows: [{ ...oil, amount: '99.99999995' }] }).result!.solvent * 10_000).toBeCloseTo(0.5, 3)
   expect(formula({ ...base, rows: [row(1, 0.00000002)], concentration: 0.00000003 }).problem).toBe('weak')
 })
 

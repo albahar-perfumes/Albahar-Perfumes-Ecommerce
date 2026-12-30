@@ -8399,6 +8399,11 @@ msgstr "نحو {volume} مل"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/fields.tsx
+msgid "Check the marked box. The smallest number it takes is {low}."
+msgstr "راجع الخانة المحددة. أصغر رقم تقبله هو {low}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
 msgid "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 msgstr "راجع الخانة المحددة. اكتب رقمًا مثل {whole} أو {decimal}، من دون فاصلة للآلاف."
 
@@ -8771,6 +8776,7 @@ msgstr "سعر اللتر"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
 msgid "Type an amount, or 0 to leave it out: {names}."
 msgstr "اكتب المقدار، أو 0 لاستبعاد المادة: {names}."
 
@@ -8872,6 +8878,16 @@ msgstr "من العطر"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "Of oils"
+msgstr "من الزيوت"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Of perfume"
+msgstr "من العطر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "All oils together"
 msgstr "الزيوت معًا"
 
@@ -8963,7 +8979,7 @@ msgstr "يجب أن يكون التركيز المطلوب أقل من التر�
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
 msgid "The strength you want cannot be higher than the strength now."
-msgstr "لا يمكن أن يكون التركيز المطلوب أعلى من التركيز الحالي."
+msgstr "لا يمكن أن يكون التركيز المطلوب أعلى من التركيز الآن."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx

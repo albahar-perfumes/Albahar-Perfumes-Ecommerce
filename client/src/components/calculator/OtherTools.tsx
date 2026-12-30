@@ -163,7 +163,7 @@ export function AlcoholTool() {
   const [mode, setMode] = useState<'weaken' | 'batch'>('weaken')
   const { values, box } = useBoxes('calc-alcohol', { volume: '1000', batch: '100', oil: '20', current: '96', wanted: '80' })
   const current = parsePercent(values.current), wanted = parsePercent(values.wanted)
-  const volume = parsePositive(values.volume), batch = parsePositive(values.batch), typedOil = parseNumber(values.oil)
+  const volume = parsePositive(values.volume), batch = parsePositive(values.batch), typedOil = inRange(parseNumber(values.oil))
   const oil = typedOil !== undefined && typedOil >= 100 ? NaN : typedOil
   const tooWeak = !!current && !!wanted && wanted > current
   const wrong = firstWrong([mode === 'weaken' ? [volume, values.volume, highestAmount] : [batch, values.batch, highestAmount], [current, values.current, '100%'], [wanted, values.wanted, '100%']])
@@ -204,12 +204,13 @@ export function AccordTool() {
   const total = parsePositive(values.total)
   const list = mode === 'steps' ? steps : parts
   const numbers = list.rows.map((row, i) => mode === 'steps' && i === list.rows.length - 1 ? 0 : inRange(parseNumber(row.first)))
+  // A named material without parts would silently drop out of the accord.
+  const missing = (i: number) => numbers[i] === undefined && (mode === 'steps' || !!list.rows[i].name.trim())
   const bad = (value: number | undefined) => wrongNumber(value) || (mode === 'steps' && value !== undefined && value > 100)
   const usable = total && !numbers.some(bad)
-  const weights = !usable ? undefined
-    : mode === 'parts' ? accordParts(total, numbers.map(value => value ?? 0))
-      // A blank share would give its whole weight to the next material without a word.
-      : numbers.includes(undefined) ? undefined : accordSteps(total, numbers.map(value => value ?? 0))
+  const noParts = mode === 'parts' ? list.rows.filter((_, i) => missing(i)) : []
+  const weights = !usable || numbers.some((_, i) => missing(i)) ? undefined
+    : (mode === 'parts' ? accordParts : accordSteps)(total, numbers.map(value => value ?? 0))
   const notes = [i18n.t('Base note'), i18n.t('Heart note'), i18n.t('Top note')]
   const placeholder = (i: number) => notes[i] ?? i18n.t('Material {number}', { number: i + 1 })
   const names = [values.first || i18n.t('First material'), values.second || i18n.t('Second material')]
@@ -228,13 +229,13 @@ export function AccordTool() {
     rows={mode !== 'pair' && <RowList key={mode} list={list} prefix={`calc-${mode}`} placeholder={placeholder} weights={{ rows: weights, total }}
       cells={(row, i) => mode === 'steps' && i === list.rows.length - 1 ? <p className="calc-fills">{i18n.t('Takes the rest')}</p>
         : <Box id={`calc-${mode}-${row.id}-first`} className="calc-cell" label={mode === 'steps' ? i18n.t('Share of the rest') : i18n.t('Parts')} suffix={mode === 'steps' ? '%' : undefined}
-          value={row.first} onValue={first => list.change(row.id, { first })} invalid={bad(numbers[i])} missing={mode === 'steps' && numbers[i] === undefined} />} />}
+          value={row.first} onValue={first => list.change(row.id, { first })} invalid={bad(numbers[i])} missing={missing(i)} />} />}
     answer={mode === 'pair' ? total ? <table>
       <thead><tr><th scope="col">{i18n.t('Ratio')}</th>{names.map((name, i) => <th key={i} scope="col">{name}</th>)}</tr></thead>
       <tbody>{[9, 8, 7, 6, 5, 4, 3, 2, 1].map(first => <tr key={first}><th scope="row"><bdi dir={i18n.locale === 'ar' ? 'rtl' : 'ltr'}>{first} : {10 - first}</bdi></th>
         <td><Weight grams={total * first / 10} /></td><td><Weight grams={total * (10 - first) / 10} /></td></tr>)}</tbody>
     </table> : <Answers items={undefined} /> : undefined}
-    problem={wrong && (wrongNumber(total) ? rangeText(highestAmount, values.total) : mode === 'steps' ? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') }) : rangeText(highestAmount, parts.rows.find(row => wrongNumber(inRange(parseNumber(row.first))))?.first ?? ''))} />
+    problem={!wrong ? noParts.length > 0 && i18n.t('Type an amount, or 0 to leave it out: {names}.', { names: noParts.map(row => named(row.name)).join(i18n.locale === 'ar' ? '، ' : ', ') }) : (wrongNumber(total) ? rangeText(highestAmount, values.total) : mode === 'steps' ? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') }) : rangeText(highestAmount, parts.rows.find(row => wrongNumber(inRange(parseNumber(row.first))))?.first ?? ''))} />
 }
 
 /** It opens blank. An example limit could be taken for an official one. */
@@ -251,9 +252,9 @@ export function IfraTool() {
 
   const rows = list.rows.map(row => {
     const share = parsePercent(row.first)
-    const typed = mode === 'phototoxic' ? parsePercent(row.second) : parseNumber(row.second)
+    const second = mode === 'phototoxic' ? parsePercent(row.second) : inRange(parseNumber(row.second), highestContent)
     // A name alone counts. Leaving that material out would raise the highest strength.
-    return { share, second: typed !== undefined && typed > highestContent ? NaN : typed, used: !!(row.name.trim() || row.first.trim() || row.second.trim()) }
+    return { share, second, used: !!(row.name.trim() || row.first.trim() || row.second.trim()) }
   })
   const used = rows.filter(row => row.used)
   const complete = used.flatMap(({ share, second }) => share && second !== undefined && !Number.isNaN(second) ? [{ share, content: second, limit: second }] : [])

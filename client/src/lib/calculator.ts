@@ -3,7 +3,10 @@
  * Percentages arrive as typed, such as 20 for 20%. Nothing is rounded here.
  */
 
-/** Reads a typed number, in Arabic or Latin digits. A blank box is undefined and anything unreadable is NaN. */
+/**
+ * Reads a typed number, in Arabic or Latin digits. A blank box is undefined and anything unreadable is NaN.
+ * A number too large or too small for the computer stays outside every range, so it never turns into zero.
+ */
 export function parseNumber(text: string): number | undefined {
   const plain = text.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replaceAll('،', ',')
   // A lone point is a number still being typed.
@@ -12,8 +15,8 @@ export function parseNumber(text: string): number | undefined {
   // is refused too, because it is easily typed for the decimal mark.
   if (/^[1-9]\d{0,2},\d{3}$/.test(plain)) return NaN
   const number = plain.replace(/[٫,]/, '.')
-  const value = /^(\d+\.?\d*|\.\d+)$/.test(number) ? Number(number) : NaN
-  return Number.isFinite(value) ? value : NaN
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(number)) return NaN
+  return Number(number) || (/[1-9]/.test(number) ? Number.MIN_VALUE : 0)
 }
 
 /** Trial additions can be typed as a sum, such as 1+0.5+0.2. */
@@ -25,7 +28,7 @@ export function parseSum(text: string): number | undefined {
 /** Far above any real batch, and short enough to show on a phone. */
 export const highestAmount = 1_000_000
 /** Far below anything that can be weighed, and large enough to divide by. */
-const lowestAmount = 1e-9
+export const lowestAmount = 1e-9
 /** Zero is allowed. It leaves a material out. */
 export const inRange = (number: number | undefined, highest = highestAmount) =>
   !number || (number >= lowestAmount && number <= highest) ? number : NaN
@@ -119,11 +122,11 @@ export function formula({ mode, rows, size, unit, concentration, oilDensity, sol
   })
   const mix = total(lines.map(line => line.weight))
   // Subtraction can leave a trace of solvent that is not there.
-  const solvent = mode === 'oil' || batch - mix < batch * 1e-9 ? 0 : batch - mix
+  const solvent = mode === 'oil' || batch - mix < batch * 1e-12 ? 0 : batch - mix
   const solventMl = solvent / solventDensity
   // Dilutions use up solvent too, so making one never changes the cost.
   const solventBought = solvent + total(lines.map(line => line.diluent))
-  const solventCost = solventBought < batch * 1e-9 ? 0 : solventPrice === undefined ? undefined : solventBought / solventDensity / 1000 * solventPrice
+  const solventCost = solventBought < batch * 1e-12 ? 0 : solventPrice === undefined ? undefined : solventBought / solventDensity / 1000 * solventPrice
   const costs = [...lines.map(line => line.cost), solventCost]
   const known = total(costs.map(cost => cost ?? 0))
   return {

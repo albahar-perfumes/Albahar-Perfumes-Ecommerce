@@ -8399,6 +8399,11 @@ msgstr "about {volume} ml"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/fields.tsx
+msgid "Check the marked box. The smallest number it takes is {low}."
+msgstr "Check the marked box. The smallest number it takes is {low}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
 msgid "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 msgstr "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 
@@ -8771,6 +8776,7 @@ msgstr "Price per litre"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
 msgid "Type an amount, or 0 to leave it out: {names}."
 msgstr "Type an amount, or 0 to leave it out: {names}."
 
@@ -8869,6 +8875,16 @@ msgstr "Share of oils"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Share of perfume"
 msgstr "Share of perfume"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Of oils"
+msgstr "Of oils"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Of perfume"
+msgstr "Of perfume"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
