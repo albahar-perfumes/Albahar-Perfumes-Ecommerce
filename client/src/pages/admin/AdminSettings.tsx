@@ -5,7 +5,9 @@ import { visibleCharacter } from '../../../../server/lib/settingTexts'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
 import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
+import { HttpError } from '../../lib/api/core'
 import { ShopIcon } from '../../components/shop/ShopIcon'
+import { focusOnMount } from './focusOnMount'
 
 /** Pasted text can contain line separators, which a dot does not match but the server accepts. */
 const visibleText = `[\\s\\S]*${visibleCharacter}[\\s\\S]*`
@@ -31,7 +33,8 @@ export default function AdminSettings() {
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
-  const [searches, setSearches] = useState<StoreSettings['popularSearches']>()
+  // `stale` means that a colleague changed the list after staff started from it. `reloading` holds the settings that staff chose to replace, until they edit again.
+  const [searches, setSearches] = useState<NonNullable<SettingsPatch['popularSearches']> & { stale?: boolean; reloading?: StoreSettings }>()
   const addTerm = useRef<HTMLButtonElement>(null)
   const focusAddTerm = useRef(false)
   const [result, setResult] = useState<'saved' | 'error' | null>(null)
@@ -60,14 +63,18 @@ export default function AdminSettings() {
     </div>
   )
 
+  // Keep the warning and the typed text until the latest settings arrive.
+  if (searches?.reloading && searches.reloading !== settings) setSearches(undefined)
+
   const sections = {
     delivery: i18n.t('Delivery and returns'), contact: i18n.t('Contact details'),
     social: i18n.t('Social links'), announcement: i18n.t('Announcement bar'),
     homepage: i18n.t('Homepage video'), searches: i18n.t('Popular searches'),
   }
-  const terms = searches ?? settings.popularSearches ?? []
+  const saved = settings.popularSearches ?? []
+  const terms = searches?.to ?? saved
   function editTerms(next: typeof terms) {
-    setSearches(next)
+    setSearches({ from: saved, ...searches, to: next, reloading: undefined })
     setResult(null)
   }
   function field(name: string, saved: string | number | null) {
@@ -83,7 +90,7 @@ export default function AdminSettings() {
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     const changes: SettingsPatch = {}
-    if (searches) changes.popularSearches = searches.map(({ ar, en }) => ({ ar: ar.trim(), en: en.trim() }))
+    if (searches) changes.popularSearches = { from: searches.from, to: searches.to.map(({ ar, en }) => ({ ar: ar.trim(), en: en.trim() })) }
     for (const [name, raw] of Object.entries(draft)) {
       const value = raw.trim()
       switch (name) {
@@ -105,7 +112,12 @@ export default function AdminSettings() {
     if (!Object.keys(changes).length || saving) return
     setSaving(true)
     try { await save(changes); setDraft({}); setSearches(undefined); setResult('saved') }
-    catch { setResult('error') }
+    catch (error) {
+      if (searches && error instanceof HttpError && error.status === 409) {
+        setSearches({ ...searches, stale: true })
+        reload()
+      } else setResult('error')
+    }
     finally { setSaving(false) }
   }
   const copy = section === 'announcement' ? settings.announcement : settings.deliveryEstimate
@@ -114,7 +126,7 @@ export default function AdminSettings() {
     <form onSubmit={submit} onChange={() => setResult(null)} className="max-w-5xl">
       <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
         <h1 className="font-display text-3xl">{i18n.t('Store settings')}</h1>
-        <Button disabled={saving || (!searches && !Object.keys(draft).length)}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
+        <Button disabled={saving || searches?.stale || (!searches && !Object.keys(draft).length)}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
       </div>
       <div className="grid lg:grid-cols-[12rem_1fr] gap-6">
         <nav className="flex flex-wrap lg:flex-col gap-1 lg:border-e border-border pe-3">
@@ -128,6 +140,10 @@ export default function AdminSettings() {
           {section === 'searches' && <div className="sm:col-span-2 space-y-4">
             <h2 className="text-xl font-display">{sections.searches}</h2>
             <p>{i18n.t('Shoppers see these terms in order when they open search. Add up to 12 terms in both languages.')}</p>
+            {searches?.stale && <div role="alert" tabIndex={-1} ref={focusOnMount} className="flex flex-wrap items-center gap-x-3 text-destructive outline-none">
+              <p>{i18n.t('Another editor saved changes. Reload to open the latest version.')} {i18n.t('Unsaved changes will be lost.')}</p>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => { setSearches({ ...searches, reloading: settings }); reload() }}>{i18n.t('Reload')}</Button>
+            </div>}
             {terms.map((term, i) => <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
               {(['ar', 'en'] as const).map(lang => <label key={lang} className="min-w-0 col-start-1 sm:col-auto">
                 {lang === 'ar' ? i18n.t('Arabic') : i18n.t('English')} {i + 1}

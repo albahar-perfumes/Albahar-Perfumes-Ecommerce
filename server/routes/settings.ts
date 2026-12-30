@@ -5,8 +5,8 @@ import { requirePermission } from '../middleware/auth.js'
 export const adminSettings = Router()
 adminSettings.patch('/settings', requirePermission('edit_store_settings'), (req, res) => {
   const parsed = settingsPatch.safeParse(req.body)
-  const data = parsed.success && saveSettings(parsed.data, req.user!.id)
-  if (!data) return void res.status(400).json({ ok: false, error: 'Invalid store settings' })
+  const data = parsed.success ? saveSettings(parsed.data, req.user!.id) : 400
+  if (typeof data === 'number') return void res.status(data).json({ ok: false, error: data === 409 ? 'Popular searches changed' : 'Invalid store settings' })
   res.json({ ok: true, data })
 })
 

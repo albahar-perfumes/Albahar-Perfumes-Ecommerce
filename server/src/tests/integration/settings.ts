@@ -32,10 +32,10 @@ describe('store settings', () => {
   })
 
   it('publishes an ordered list of bilingual searches and lets settings editors clear it', async () => {
-    const edit = (token: string, popularSearches: unknown) => app.fetch('/api/admin/settings', {
-      method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ popularSearches }),
-    })
     const read = async () => (await (await app.fetch('/api/settings')).json() as { data: { popularSearches: object[] } }).data.popularSearches
+    const edit = async (token: string, to: unknown, from?: object[]) => app.fetch('/api/admin/settings', {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ popularSearches: { from: from ?? await read(), to } }),
+    })
     const editor = await app.loginAs('staff', ['edit_store_settings'])
     const author = await app.loginAs('staff', ['manage_pages_and_content'])
     const terms = [{ ar: 'ورد', en: 'Rose' }, { ar: 'عود', en: 'Oud' }]
@@ -47,6 +47,13 @@ describe('store settings', () => {
       assert.equal((await edit(editor.token, bad)).status, 400)
     }
     assert.deepEqual(await read(), terms)
+    // A form that opened before a colleague added a term.
+    const newer = [...terms, { ar: 'مسك', en: 'Musk' }]
+    assert.equal((await edit(editor.token, newer, terms)).status, 200)
+    assert.equal((await edit(editor.token, [terms[0]], terms)).status, 409)
+    assert.deepEqual(await read(), newer)
+    // The answer to a save was lost, so staff send it again.
+    assert.equal((await edit(editor.token, newer, terms)).status, 200)
     assert.equal((await edit(editor.token, [])).status, 200)
     assert.deepEqual(await read(), [])
   })
@@ -100,9 +107,10 @@ describe('store settings', () => {
     // Everything a shopper receives: the settings and the data inside a product page.
     const shopper = async () => JSON.stringify(await read()) + productPage('<div id="root"></div>', { slug: 'test-oud', lang: 'en', site: 'https://shop.test', path: '/products/test-oud' })
     const done = { ar: 'عود', en: 'Oud' }
+    const { popularSearches: from } = await read(editor.token), searches = (to: object[]) => ({ popularSearches: { from, to } })
     // Brackets, and texts that shoppers would see as nothing: a right-to-left mark and a blank Braille cell.
     for (const bad of [{ announcement: { en: 'Delivery [unfinished]' } }, { announcement: { enabled: true, ar: '‏', en: 'Delivery' } },
-      { popularSearches: [done, { ar: 'عود', en: 'Oud [unfinished]' }] }, { popularSearches: [done, { ar: '⠀', en: 'Rose' }] }]) {
+      searches([done, { ar: 'عود', en: 'Oud [unfinished]' }]), searches([done, { ar: '⠀', en: 'Rose' }])]) {
       assert.equal((await save(bad)).status, 400, JSON.stringify(bad))
     }
     // Texts saved before this check.
@@ -121,6 +129,9 @@ describe('store settings', () => {
       for (const unfinished of ['unfinished', 'ناقص']) assert.ok(!seen.includes(unfinished), `${unfinished}, enabled ${enabled}`)
       assert.equal((await read(editor.token)).announcement.en, 'Delivery [unfinished]')
     }
+    // Staff can complete the older term.
+    const { popularSearches: older } = await read(editor.token)
+    assert.equal((await save({ popularSearches: { from: older, to: [done, { ar: 'ورد', en: 'Rose' }] } })).status, 200)
     assert.equal((await save({ announcement: { enabled: true } })).status, 400)
     assert.equal((await save({ announcement: { ar: 'توصيل اليوم', en: 'Delivery today', enabled: true } })).status, 200)
     assert.equal((await read()).announcement.enabled, true)
