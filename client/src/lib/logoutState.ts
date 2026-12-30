@@ -6,8 +6,8 @@ import { withLock } from './locks'
 const KEY = 'logout-unfinished'
 // Saved instead when full storage has no room for the token. Only the tab that logged out then knows which login to end.
 const NO_TOKEN = '1'
-// Use memory only when storage is blocked or has no room for the token. When it could save NO_TOKEN, another tab may
-// have finished logging out and signed someone else in.
+// Use memory only when storage is blocked or has no room for the token. Another tab may have finished logging out and
+// signed someone else in. `marked` tells whether storage kept NO_TOKEN.
 let fallback: { login: string; marked: boolean } | null = null
 // Changes with every logout request, so a login can tell whether one came after it.
 export const LATEST_KEY = 'latest-logout'
@@ -81,7 +81,12 @@ export function logoutUnfinished() {
 export function unfinishedLogout() {
   const login = unfinished()
   if (login === null) return null
-  const current = () => unfinished() === login && (!fallback?.marked || localStorage.getItem(KEY) === NO_TOKEN)
+  const current = () => {
+    if (unfinished() !== login) return false
+    if (!fallback) return true
+    // The logout removed the saved token, so a saved one belongs to a newer login.
+    try { return !localStorage.getItem('token') && (!fallback.marked || localStorage.getItem(KEY) === NO_TOKEN) } catch { return true }
+  }
   return { token: login === NO_TOKEN ? null : login, current }
 }
 
@@ -116,14 +121,19 @@ export function setLogoutUnfinished(value: boolean, token: string | null = null)
       // Storage can be full. The saved user is no longer needed, and other tabs wait for the token before they react.
       localStorage.removeItem('user')
       try { save(login) } catch {
-        save(NO_TOKEN)
-        fallback = { login, marked: true }
+        // The saved token takes the room that this one needs. The marker has to be there before it goes.
+        localStorage.setItem(KEY, NO_TOKEN)
+        localStorage.removeItem('token')
+        try { save(login) } catch {
+          fallback = { login, marked: true }
+          save(NO_TOKEN)
+        }
       }
     }
   } catch {
     shared = false
     if (value) {
-      fallback = { login, marked: false }
+      fallback ??= { login, marked: false }
       latestFallback = id
     }
   }
