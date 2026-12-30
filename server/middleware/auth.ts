@@ -29,6 +29,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser
+      /** The request still carries a login that was logged out. */
+      loginEnded?: boolean
     }
   }
 }

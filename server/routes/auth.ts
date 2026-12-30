@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { getDb } from '../db/index.js'
 import { auditStaff } from '../lib/audit.js'
 import { permissionsFor, requireAuth, type AuthUser } from '../middleware/auth.js'
+import { endLogin } from '../middleware/session.js'
 import type { AccountRole } from '../lib/permissions.js'
 import { signToken } from '../lib/token.js'
 import { sendPasswordResetEmail } from '../lib/email.js'
@@ -125,7 +126,8 @@ router.post('/login', async (req, res) => {
   res.json({ ok: true, data: withToken(res, safe) })
 })
 
-router.post('/logout', (_req, res) => {
+router.post('/logout', (req, res) => {
+  endLogin(req)
   res.clearCookie('token', { path: '/' })
   res.json({ ok: true, data: null })
 })

@@ -39,15 +39,22 @@ interface TokenPayload {
   v: number
   iat: number
   exp: number
+  /** Makes every login's token different, so one can end without the others. Older tokens have none. */
+  jti?: string
 }
 
 export function signToken(id: number, email: string, role: string, sessionVersion: number): string {
   const iat = Math.floor(Date.now() / 1000)
   const exp = iat + TOKEN_EXPIRY_SECONDS
-  const payload: TokenPayload = { id, email, role, v: sessionVersion, iat, exp }
+  const payload: TokenPayload = { id, email, role, v: sessionVersion, iat, exp, jti: randomBytes(12).toString('base64url') }
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
   const sig = createHmac('sha256', getSecret()).update(encoded).digest('base64url')
   return `${encoded}.${sig}`
+}
+
+/** Names one login in ended_logins. It works for tokens without a jti too. */
+export function tokenSignature(token: string) {
+  return token.slice(token.indexOf('.') + 1)
 }
 
 export function verifyToken(token: string): TokenPayload | null {
