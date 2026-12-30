@@ -17,7 +17,7 @@ export default function AdminPartners() {
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const [edited, setEdited] = useState(false)
-  const nameInput = useFailedSaveFocus(failed && !saving)
+  const nameInput = useFailedSaveFocus(failed, saving)
   const current = editor === 'new' ? null : editor
   async function save(form: FormData) {
     setSaving(true); setFailed(false)

@@ -28,7 +28,7 @@ export function AdminBlog() {
   const unsaved = showForm && (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).some(key => form[key] !== opened[key])
   const { dialog, ask } = useUnsavedChanges(unsaved)
   const [saving, setSaving] = useState(false)
-  const title = useFailedSaveFocus(!!error && !saving)
+  const title = useFailedSaveFocus(!!error, saving)
   const [deleteId, setDeleteId] = useState<number | null>(null)
 
   const [revision, setRevision] = useState(0)

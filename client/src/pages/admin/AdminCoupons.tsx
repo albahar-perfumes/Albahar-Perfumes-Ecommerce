@@ -27,7 +27,7 @@ export default function AdminCoupons() {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const [changed, setChanged] = useState(false)
-  const codeInput = useFailedSaveFocus(!!failure && !busy)
+  const codeInput = useFailedSaveFocus(!!failure, busy)
   const code = editor === 'new' ? null : editor
   const failureMessage = failure === 'DUPLICATE_CODE' ? i18n.t('This discount code already exists.')
     : failure === 'CODE_IN_USE' ? i18n.t('Orders use this discount code. Deactivate it instead.')

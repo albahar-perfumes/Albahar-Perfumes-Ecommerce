@@ -643,8 +643,13 @@ test('a late answer cannot take the focus from the question about leaving', asyn
 
 test('a refused new category keeps the focus away from a category that is open for editing', async ({ page }) => {
   await new StaffSession(page).signIn(['edit_products_and_stock'])
-  await page.route('**/api/admin/categories', route => route.request().method() === 'GET' ? route.fulfill({ json: { ok: true, data: oneCategory } })
-    : route.fulfill({ status: 400, json: { ok: false, error: 'Slug already exists' } }))
+  await page.route('**/api/admin/categories', route => route.fulfill({ json: { ok: true, data: oneCategory } }))
+  // The answer arrives before the browser next draws the page, while the disabled button still has the focus.
+  await page.addInitScript(() => {
+    const send = window.fetch
+    window.fetch = (input, init) => init?.method === 'POST' && String(input).endsWith('/admin/categories')
+      ? Promise.resolve(Response.json({ ok: false, error: 'Slug already exists' }, { status: 400 })) : send(input, init)
+  })
   await page.goto('/admin/categories')
   await page.locator('main').getByRole('button', { name: 'Edit' }).click()
   await page.getByRole('button', { name: 'Add Category' }).click()
