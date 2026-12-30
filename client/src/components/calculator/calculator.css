@@ -156,7 +156,7 @@
 .calc-modes label:hover span { border-color: var(--color-ink-muted); }
 .calc-modes :checked + span { background: var(--color-primary-button); border-color: var(--color-primary-button); color: var(--g1-pale); }
 .calc-modes :focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.calc-work { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 0 40px; margin-top: 24px; border-top: 1px solid var(--color-ink); }
+.calc-work { display: grid; grid-template-columns: minmax(0, 1fr) 25rem; gap: 0 40px; margin-top: 24px; border-top: 1px solid var(--color-ink); }
 .calc-one .calc-work { grid-template-columns: minmax(0, 1fr); }
 .calc-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: end; gap: 18px 16px; padding-block: 24px; }
 .calc-answer { container-type: inline-size; padding: 26px 30px; background: var(--g1-ink); color: var(--g1-pale); }
@@ -174,6 +174,7 @@
 .calc-answer table td { font-size: 1.375rem; font-weight: 600; }
 .calc-answer table td .calc-unit { font-size: .7em; }
 .calc-answer table th { overflow-wrap: anywhere; }
+.calc .calc-answer thead th { font-size: min(.9375rem, 5.5cqi); }
 .calc-answer tbody th, .calc-answer thead th:first-child { white-space: nowrap; }
 .calc .calc-answer :is(th, td) { padding: 7px 4px; border-color: var(--g1-hairline); }
 .calc-caution { margin-top: 18px; font-weight: 600; }
@@ -190,7 +191,7 @@
 .calc-tool .calc-alert:not(:empty) { margin-block: 16px 0; }
 
 /* Weighing screen */
-.calc-weigh { --side: max(18px, (100vw - 1000px) / 2); width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; background: var(--g1-ink); color: var(--g1-pale); font-family: var(--g1-body); overflow-wrap: anywhere; }
+.calc-weigh { --side: max(18px, (100vw - 1000px) / 2); width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; background: var(--g1-ink); color: var(--g1-pale); font-family: var(--g1-body); overflow-wrap: break-word; }
 /* Scrolling past the end of the list must not move the page below. */
 html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .calc-weigh[open] { display: flex; flex-direction: column; }
@@ -214,10 +215,11 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .calc-weigh .calc-big { text-align: right; font-size: min(clamp(3.25rem, 9vw, 5.5rem), 58vw / (var(--chars) * .58 + .6)); font-weight: 600; line-height: 1.1; }
 .calc-weigh .calc-big .calc-unit { font-size: .42em; font-weight: 500; }
 .calc-weigh i { visibility: hidden; font-style: normal; }
-.calc-weigh [aria-pressed=true] .calc-big { font-size: 1.75rem; font-weight: 400; color: var(--g1-light); }
+.calc-weigh [aria-pressed=true] .calc-big { font-size: min(1.75rem, 58vw / (var(--chars) * .58 + .6)); font-weight: 400; color: var(--g1-light); }
 .calc-weigh [aria-pressed=true] { min-height: 72px; }
 .calc-weigh [aria-pressed=true] small { display: none; }
-.calc-weigh footer { display: flex; justify-content: space-between; padding-block: 18px; font-size: 1.375rem; font-weight: 600; }
+.calc-weigh footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-block: 18px; font-size: 1.375rem; font-weight: 600; }
+.calc-weigh footer .calc-amount { font-size: min(1em, 80vw / (var(--length) * .6 + 2)); }
 
 .calc-print { display: none; }
 
@@ -252,14 +254,15 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   [data-view=prices] .calc-out em { font-size: 1rem; }
   .calc-out .calc-cost .calc-amount { white-space: normal; font-size: min(1em, max((var(--out) - var(--out-pad)) / (var(--length) * .6 + 2.4), min((var(--out) - var(--out-pad)) / (var(--length) * .6), .8125rem))); }
   .shop-page [data-view=prices] .calc-out small { color: var(--color-ink); }
-  .calc-work { grid-template-columns: minmax(0, 1fr) 300px; gap: 0 24px; }
+  .calc-work { grid-template-columns: minmax(0, 1fr) 18.75rem; gap: 0 24px; }
   .calc-no-out .calc-cells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
   .calc-no-out .calc-name { grid-column: 1 / 3; }
   .calc-no-out .calc-drop { grid-column: 3; grid-row: 1; }
 }
 
 @media (max-width: 47.5em) {
-  .calc { --out: 142px; --out-pad: 30px; --big: 1.9375rem; padding-top: 14px; }
+  /* A wide screen gets this layout with enlarged text. Its page margin is wider, and the dark column holds it. */
+  .calc { --out: max(142px, min(34vw, 5.5rem + var(--g1-pad))); --out-pad: max(30px, 10px + var(--g1-pad)); --big: 1.9375rem; padding-top: 14px; }
   .calc-tools { gap: 0; margin-top: 2px; justify-content: space-between; }
   .calc-tools a { flex: 1 1 auto; justify-content: center; min-height: 46px; min-width: 44px; font-size: .9375rem; }
   .calc .calc-full { display: none; } .calc .calc-short { display: inline; }
@@ -305,7 +308,7 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   [data-two=true] .calc-line .calc-amount-cell { grid-column: 1 / -1; }
   [data-two=true][data-view=amounts] .calc-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .calc-sheet .calc-cell .calc-unit-select { height: 3.375rem; min-width: 2.875rem; padding-block: 1.1875rem 0; padding-inline: 4px 18px; background-position-y: calc(50% + .5625rem); border: 0; font-size: .9375rem; }
-  [data-view=prices] { --out: 128px; }
+  [data-view=prices] { --out: max(128px, min(34vw, 5.5rem + var(--g1-pad))); }
   [data-view=prices] .calc-line:has(.calc-pack) .calc-cells { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); }
   .calc-solvent .calc-fills, [data-two=true] .calc-solvent .calc-fills, .calc-solvent .calc-own, .calc-solvent .calc-litre, [data-two=true] .calc-solvent .calc-litre { grid-column: 1 / -1; }
   .calc-solvent .calc-fills { line-height: 1.5; }
@@ -373,6 +376,11 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   [data-view=prices] .calc-line .calc-drop { grid-column: 1; }
 }
 
+/* The weight goes below its material, so that a long name keeps its words whole. */
+@media (max-width: 23em) {
+  .calc-weigh ul { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* A small phone, or one with enlarged text. Its boxes go below each other, so that a number stays whole while it is typed. */
 @media (max-width: 22.4375em) {
   .calc-setup .calc-size { flex: 1.6 1 8rem; } .calc-setup .calc-count { flex: 1 1 5rem; } .calc-setup .calc-mode { flex-basis: 100%; }
@@ -396,8 +404,7 @@ html:has(.calc-weigh[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .calc-details tr { grid-template-columns: minmax(0, 1fr); }
   .calc-details dl > div { flex-wrap: wrap; }
   .calc-plain { font-size: .8125rem; }
-  .calc-weigh header { flex-wrap: wrap; }
-  .calc-weigh ul { grid-template-columns: minmax(0, 1fr); }
+  .calc-weigh header, .calc-conc-now { flex-wrap: wrap; }
   .calc .calc-plain thead th { font-size: inherit; }
 }
 

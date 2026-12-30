@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { above, aboveHundred, accordParts, accordSteps, alcoholForBatch, dilute, exact, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
+import { above, aboveHundred, accordParts, accordSteps, alcoholForBatch, dilute, exact, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, tooManyDigits, weakenAlcohol, type Formula } from '../lib/calculator'
 import { blankRow, exampleDraft, isBlank, pinPacks, readDraft, settlePack, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from '../components/calculator/formulaDraft'
 
 const row = (amount: number, strength = 100, more: Partial<Formula['rows'][number]> = {}) => ({ amount, strength, packUnit: 'g' as const, ...more })
@@ -274,6 +274,18 @@ it('reads Arabic digits, decimal commas and trial sums, and refuses anything els
   expect([' ', '.', '٫', ','].map(parseNumber)).toEqual([undefined, undefined, undefined, undefined])
   expect(['', '1+', '1+x', '1++2', '1+.+2', '+1'].map(parseSum)).toEqual([undefined, undefined, NaN, NaN, NaN, NaN])
   expect([parsePercent('0'), parsePercent('100'), parsePercent('101'), parsePercent('')]).toEqual([NaN, 100, NaN, undefined])
+})
+
+it('takes only numbers and sums that it can keep exactly', () => {
+  // The computer reads the first one as 64.02, which is above it.
+  const long = ['64.01999999999999', '100.000000000000001', '٠٫١٢٣٤٥٦٧٨٩٠١٢٣٤٥٦', '100000+0.0000000001']
+  expect(long.map(parseSum)).toEqual([NaN, NaN, NaN, NaN])
+  expect(long.map(tooManyDigits)).toEqual([true, true, true, true])
+  expect(['64.0199999999999', '1.50000000000000000000', '0.000000000123456789012345', '1+x', '1+', ''].map(tooManyDigits)).toEqual([false, false, false, false, false, false])
+  expect([parseSum(Array(19).fill('0.472').join('+')), parseSum(Array(28).fill('0,03').join('+')), parseSum('1000000+0.00000001')]).toEqual([8.968, 0.84, 1000000.00000001])
+  // Equal parts of 10% and 30% reach exactly 20%.
+  const [oil] = exampleDraft.rows, sum = Array(19).fill('0.472').join('+')
+  expect(solve({ ...exampleDraft, rows: [{ ...oil, amount: '8.968', strength: '10' }, { ...oil, id: 2, amount: sum, strength: '30' }] }).result?.concentration).toBe(20)
 })
 
 it('shows small weights in full and never rounds a limit up', () => {

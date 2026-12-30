@@ -176,6 +176,22 @@ test('undoing a dilution leaves later work alone', async ({ page, baseURL }) => 
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
 })
 
+test('a dilution hidden by a setting can still be undone after an earlier step', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  await row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' }).fill('0.005')
+  await page.getByText('More settings').click()
+  await page.getByRole('checkbox', { name: /I test with diluted/ }).check()
+  await page.getByRole('button', { name: /^Remove .*Sandalwood/ }).click()
+  await page.getByRole('button', { name: /^Use a/ }).first().click()
+  await panel(page).getByLabel('Amounts in').selectOption('percent')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row(page, 'Sandalwood oil')).toBeVisible()
+  await panel(page).getByLabel('Amounts in').selectOption('parts')
+  await expect(row(page, 'Rose oil').getByLabel('Batch strength')).toHaveValue('1')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row(page, 'Rose oil').getByLabel('Batch strength')).toHaveValue('10')
+})
+
 test('a price stays with the strength it was typed for', async ({ page, baseURL }) => {
   await open(page, baseURL)
   const cost = panel(page).locator('.calc-sum p')

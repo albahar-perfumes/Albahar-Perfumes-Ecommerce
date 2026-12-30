@@ -8404,6 +8404,11 @@ msgstr "راجع الخانة المحددة. أصغر رقم تقبله هو {l
 
 #. js-lingui-explicit-id
 #: src/components/calculator/fields.tsx
+msgid "Check the marked box. Use no more than {limit} digits."
+msgstr "راجع الخانة المحددة. لا تكتب أكثر من {limit} رقمًا."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
 msgid "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 msgstr "راجع الخانة المحددة. اكتب رقمًا مثل {whole} أو {decimal}، من دون فاصلة للآلاف."
 

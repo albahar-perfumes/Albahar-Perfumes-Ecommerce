@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
-import { formatPercent, formatSmall, formatVolume, formatWeight, lowestAmount, parseNumber, plain, roundDown, weightDigits, type Fraction } from '../../lib/calculator'
+import { formatPercent, formatSmall, formatVolume, formatWeight, lowestAmount, mostDigits, parseNumber, plain, roundDown, tooManyDigits, weightDigits, type Fraction } from '../../lib/calculator'
 
 /** Keeps a number or sign in order inside a translated Arabic sentence. */
 export const ltr = (text: string | number) => `\u2066${text}\u2069`
@@ -111,8 +111,9 @@ export function NameBox({ id, label, value, placeholder, onValue }: { id: string
   </div>
 }
 
-/** The message for a number above zero that is too small to calculate with. */
+/** The message for a number that is too long or too small to calculate with. */
 export function smallText(typed: string | number) {
+  if (typeof typed === 'string' && tooManyDigits(typed)) return i18n.t('Check the marked box. Use no more than {limit} digits.', { limit: ltr(mostDigits) })
   const value = typeof typed === 'string' ? parseNumber(typed) : typed
   return value && value < lowestAmount ? i18n.t('Check the marked box. The smallest number it takes is {low}.', { low: ltr(plain(lowestAmount)) }) : undefined
 }

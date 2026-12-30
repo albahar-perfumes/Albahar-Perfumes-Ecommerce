@@ -8404,6 +8404,11 @@ msgstr "Check the marked box. The smallest number it takes is {low}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/fields.tsx
+msgid "Check the marked box. Use no more than {limit} digits."
+msgstr "Check the marked box. Use no more than {limit} digits."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/fields.tsx
 msgid "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 msgstr "Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands."
 

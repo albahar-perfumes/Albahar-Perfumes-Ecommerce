@@ -3,19 +3,30 @@
  * Percentages arrive as typed, such as 20 for 20%. Nothing is rounded here.
  */
 
+/** The computer keeps this many digits of any number exactly. It would round a longer one, perhaps past a limit. */
+export const mostDigits = 15
+const tooLong = (digits: string) => digits.replace(/^0+|0+$/g, '').length > mostDigits
+
+/** A typed number with Latin digits and a decimal point. Blank text stays blank and anything unreadable is undefined. */
+function decimalText(text: string) {
+  const plain = text.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replaceAll('،', ',')
+  // A lone decimal mark is a number still being typed.
+  if (/^[.,٫]?$/.test(plain)) return ''
+  // 1,000 can mean one or a thousand, so it is not guessed. 0,125 can only be a decimal. The Arabic thousands mark
+  // is refused too, because it is easily typed for the decimal mark.
+  if (/^[1-9]\d{0,2},\d{3}$/.test(plain)) return
+  const number = plain.replace(/[٫,]/, '.')
+  return /^(\d+\.?\d*|\.\d+)$/.test(number) ? number : undefined
+}
+
 /**
- * Reads a typed number, in Arabic or Latin digits. A blank box is undefined and anything unreadable is NaN.
+ * Reads a typed number, in Arabic or Latin digits. A blank box is undefined. Anything unreadable or too long is NaN.
  * A number too large or too small for the computer stays outside every range, so it never turns into zero.
  */
 export function parseNumber(text: string): number | undefined {
-  const plain = text.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replaceAll('،', ',')
-  // A lone decimal mark is a number still being typed.
-  if (/^[.,٫]?$/.test(plain)) return undefined
-  // 1,000 can mean one or a thousand, so it is not guessed. 0,125 can only be a decimal. The Arabic thousands mark
-  // is refused too, because it is easily typed for the decimal mark.
-  if (/^[1-9]\d{0,2},\d{3}$/.test(plain)) return NaN
-  const number = plain.replace(/[٫,]/, '.')
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(number)) return NaN
+  const number = decimalText(text)
+  if (number === '') return undefined
+  if (number === undefined || tooLong(number.replace('.', ''))) return NaN
   return Number(number) || (/[1-9]/.test(number) ? Number.MIN_VALUE : 0)
 }
 
@@ -23,10 +34,17 @@ export function parseNumber(text: string): number | undefined {
 export function parseSum(text: string): number | undefined {
   const parts = text.split('+').map(parseNumber), last = parts.pop()
   if (parts.includes(undefined)) return NaN
-  return last === undefined ? undefined : tidy(total([...parts.map(part => part ?? 0), last]))
+  if (last === undefined) return undefined
+  const numbers = [...parts.map(part => part ?? 0), last]
+  if (!numbers.every(Number.isFinite)) return total(numbers)
+  // Typed decimals add up exactly, so 0.1+0.2 is 0.3.
+  const [top, bottom] = exactTotal(numbers.map(exact))
+  return tooLong(String(top)) ? NaN : Number(`${top}e-${String(bottom).length - 1}`)
 }
+/** Whether a number, or a sum, is readable but longer than the calculator can keep. */
+export const tooManyDigits = (text: string) => text.split('+').every(part => decimalText(part)) && Number.isNaN(parseSum(text))
 
-/** Drops the trace that arithmetic leaves, so that 0.1+0.2 is 0.3. */
+/** Drops the trace that arithmetic leaves. */
 export const tidy = (number: number) => Number(number.toPrecision(15))
 /** All the digits of a number, without an exponent. */
 export const plain = (number: number) => number.toLocaleString('en', { maximumFractionDigits: 20, useGrouping: false })

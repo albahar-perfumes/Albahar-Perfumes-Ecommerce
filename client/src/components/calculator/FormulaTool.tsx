@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
-import { formatWeight, highestAmount, parseNumber, roundDown } from '../../lib/calculator'
+import { formatWeight, highestAmount, parseNumber, roundDown, tooManyDigits } from '../../lib/calculator'
 import { Button } from '../Button'
 import { ShopIcon } from '../shop/ShopIcon'
 import { aboutVolume, Both, Box, changeThenFocus, ColumnWeight, exactPercent, highestText, ltr, Money, NameBox, named, overText, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
@@ -156,7 +156,7 @@ export function FormulaTool({ active }: { active: boolean }) {
   const pours: Pour[] = result ? [
     ...draft.rows.flatMap((row, i) => {
       const { line, strength } = solved.rows[i]
-      return line ? [{ id: JSON.stringify([row.id, row.sample ?? row.name, strength, formatWeight(line.weight * bottles)]), name: nameOf(row, i), detail: exactPercent(strength ?? 100), weight: line.weight * bottles, small: tooSmall(line.weight * bottles) }] : []
+      return line ? [{ id: JSON.stringify([row.id, row.sample, row.name, strength, formatWeight(line.weight * bottles)]), name: nameOf(row, i), detail: exactPercent(strength ?? 100), weight: line.weight * bottles, small: tooSmall(line.weight * bottles) }] : []
     }),
     ...result.solvent ? [{ id: JSON.stringify([draft.solvent, formatWeight(result.solvent * bottles)]), name: solvent, detail: aboutVolume(result.solventMl * bottles), weight: result.solvent * bottles, small: solventSmall }] : [],
   ] : []
@@ -183,7 +183,7 @@ export function FormulaTool({ active }: { active: boolean }) {
   const noPrice = (i?: number) => <em>{(i === undefined ? solved.unreadableSolventPrice : solved.rows[i].unreadable.pack || solved.rows[i].unreadable.price) ? i18n.t('Check the price')
     : i !== undefined && packUnclear(i) ? i18n.t('Check the pack strength')
     : i !== undefined && solved.rows[i].priced.price ? i18n.t('Pack size missing') : i18n.t('Price missing')}</em>
-  const solventNote = solved.unreadableSolventPrice ? !Number.isNaN(parseNumber(draft.solventPrice)) ? rangeText(highestAmount, draft.solventPrice) : i18n.t('Type the price as a plain number such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })
+  const solventNote = solved.unreadableSolventPrice ? !Number.isNaN(parseNumber(draft.solventPrice)) || tooManyDigits(draft.solventPrice) ? rangeText(highestAmount, draft.solventPrice) : i18n.t('Type the price as a plain number such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })
     : solventSmall ? i18n.t('Too small for a {scale} g scale. Make a larger batch.', { scale: ltr('0.01') }) : undefined
   const wrongBox = ([['size', limits.size], ['bottles', limits.bottles], ['concentration', '100%'], ['otherDensity', limits.density], ['oilDensity', limits.density]] as const).find(([field]) => wrong.has(field))
 
@@ -252,9 +252,9 @@ export function FormulaTool({ active }: { active: boolean }) {
         const wrongPack = unreadable.pack ? row.pack : unreadable.price ? row.price : undefined
         const tooSmallText = i18n.t('Too small for a {scale} g scale.', { scale: ltr('0.01') })
         const note = rowProblem === 'missing' ? undefined
-          : rowProblem === 'amount' ? percent ? rangeText('100%', row.amount) : !Number.isNaN(typedAmount) ? rangeText(highestAmount, typedAmount) : i18n.t('Type the amount as a number such as {example} or {sum}, without a mark between thousands.', { example: ltr('2.5'), sum: ltr('1+0.5') })
+          : rowProblem === 'amount' ? percent || tooManyDigits(row.amount) ? rangeText('100%', row.amount) : !Number.isNaN(typedAmount) ? rangeText(highestAmount, typedAmount) : i18n.t('Type the amount as a number such as {example} or {sum}, without a mark between thousands.', { example: ltr('2.5'), sum: ltr('1+0.5') })
           : rowProblem ? rangeText('100%', row[rowProblem] ?? row.strength)
-            : wrongPack !== undefined ? `${!Number.isNaN(parseNumber(wrongPack)) ? rangeText(highestAmount, wrongPack) : i18n.t('Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })}${small ? ` ${tooSmallText}` : ''}`
+            : wrongPack !== undefined ? `${!Number.isNaN(parseNumber(wrongPack)) || tooManyDigits(wrongPack) ? rangeText(highestAmount, wrongPack) : i18n.t('Type the pack size and price as plain numbers such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('1.250') })}${small ? ` ${tooSmallText}` : ''}`
             : small && asksPack ? tooSmallText
             : small ? dilution
               ? i18n.t('Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}.', { scale: ltr('0.01'), strength: percentText(dilution.strength), weight: weightText(dilution.weight) })
@@ -296,11 +296,12 @@ export function FormulaTool({ active }: { active: boolean }) {
         <div className="calc-cells">
           <button id="calc-add" type="button" onClick={addRow}><ShopIcon name="plus" />{i18n.t('Add a material')}</button>
           <p className="calc-undo" role="status">{undoAt >= 0 && <>{steps[undoAt].text(draft)} <button type="button" onClick={() => changeThenFocus(() => {
-            const { restore, swaps } = steps[undoAt], earlier = steps.slice(0, undoAt)
+            const { restore, swaps } = steps[undoAt]
             setSaved(restore(draft))
             if (swaps) setPoured([])
-            // The formula it replaces waits behind the earlier steps, so each one can still be reached.
-            setSteps(swaps ? [{ text: () => i18n.t('Your earlier formula is back.'), restore: () => draft, swaps }, ...earlier] : earlier)
+            // Later steps are only hidden, so they stay. After a swap they wait with the formula it replaces, behind the
+            // earlier steps, so each one can still be reached.
+            setSteps(swaps ? [...steps.slice(undoAt + 1), { text: () => i18n.t('Your earlier formula is back.'), restore: () => draft, swaps }, ...steps.slice(0, undoAt)] : steps.toSpliced(undoAt, 1))
           }, 'calc-add')}>{i18n.t('Undo')}</button></>}</p>
         </div>
         <div className="calc-out" />
