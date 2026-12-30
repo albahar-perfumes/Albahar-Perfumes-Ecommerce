@@ -28,10 +28,12 @@ export interface DraftRow {
   pack: string
   packUnit: 'g' | 'ml'
   price: string
-  /** The strengths that the pack can have, from when it was typed. Without them, it has the strength in use. */
+  /** The strengths that the pack can have, from when it was typed. */
   packStrengths?: number[]
-  /** The strength was typed after the pack, so the pack can have that strength too. */
-  askPack?: true
+  /** A strength typed after the pack, which can be the pack's too. */
+  typedStrength?: number
+  /** The pack was typed while the strength in use was not a number yet, so it can have the next one. */
+  packOpen?: true
 }
 
 export const blankRow = (rows: DraftRow[] = []): DraftRow =>
@@ -43,9 +45,9 @@ export const exampleDraft: Draft = {
   size: '50', unit: 'ml', bottles: '1', amounts: 'parts', concentration: '20', oilOnly: false,
   solvent: 'ethanol', otherDensity: '', solventPrice: '8', oilDensity: '0.95', twoStrengths: false,
   rows: [
-    { ...blankRow(), id: 1, sample: 'patchouli', amount: '3', pack: '100', price: '10' },
-    { ...blankRow(), id: 2, sample: 'rose', amount: '2', strength: '10', pack: '25', price: '10' },
-    { ...blankRow(), id: 3, sample: 'sandalwood', amount: '5', strength: '50', pack: '10', price: '5' },
+    { ...blankRow(), id: 1, sample: 'patchouli', amount: '3', pack: '100', price: '10', packStrengths: [100] },
+    { ...blankRow(), id: 2, sample: 'rose', packStrengths: [10], amount: '2', strength: '10', pack: '25', price: '10' },
+    { ...blankRow(), id: 3, sample: 'sandalwood', packStrengths: [50], amount: '5', strength: '50', pack: '10', price: '5' },
   ],
 }
 
@@ -57,30 +59,43 @@ const usedStrength = ({ twoStrengths, amounts }: Draft, row: DraftRow) => twoStr
 
 const hasPack = (row: DraftRow) => !!(row.pack.trim() || row.price.trim())
 
+const noPack = { packStrengths: undefined, typedStrength: undefined, packOpen: undefined } satisfies Partial<DraftRow>
+/** The maker's answer about a pack. */
+export const settlePack = (strength: number) => ({ ...noPack, packStrengths: [strength] })
+
 /** Every strength that the priced pack can have. The page asks when there are several, and a cost needs exactly one. */
 function packChoices(draft: Draft, row: DraftRow) {
   if (!hasPack(row)) return []
-  const used = parsePercent(usedStrength(draft, row))
-  return [...new Set([...row.packStrengths ?? [], ...used && (row.askPack || !row.packStrengths) ? [used] : []])]
+  const used = row.packOpen && parsePercent(usedStrength(draft, row))
+  return [...new Set([...row.packStrengths ?? [], ...row.typedStrength ? [row.typedStrength] : [], ...used ? [used] : []])]
 }
 
-/** Call this before anything but typing changes the strength in use, so that a price stays with its own pack. */
-export function pinPack(draft: Draft, row: DraftRow): DraftRow {
-  const choices = packChoices(draft, row)
-  return { ...row, packStrengths: choices.length ? choices : undefined, askPack: undefined }
+/** Makes the strength in use a choice for good. Without a usable one, the choice stays open until there is. */
+function addChoice(draft: Draft, row: DraftRow): DraftRow {
+  const open = { ...row, packOpen: true as const }
+  return { ...row, ...noPack, packStrengths: packChoices(draft, open), packOpen: parsePercent(usedStrength(draft, row)) ? undefined : true }
 }
+
+/** Call this before a setting changes the strength in use, so that a pack typed at this strength keeps it. */
+export const pinPack = (draft: Draft, row: DraftRow) => row.packOpen ? addChoice(draft, row) : row
 export const pinPacks = (draft: Draft): Draft => ({ ...draft, rows: draft.rows.map(row => pinPack(draft, row)) })
 
-/** Types a strength. The maker may be about to price another pack, so the new strength becomes a choice. */
-export function typeStrength(draft: Draft, row: DraftRow, part: Pick<Partial<DraftRow>, 'strength' | 'batchStrength'>): DraftRow {
-  const next = { ...row, ...part }
-  if (!hasPack(row)) return { ...next, packStrengths: undefined, askPack: undefined }
-  return { ...next, askPack: usedStrength(draft, next) === usedStrength(draft, row) ? row.askPack : true }
+/**
+ * Types a strength. The maker may have just typed another pack, so the strength is a choice until it changes again.
+ * `starts` is true for the first key in the box. The strength before it was a whole one.
+ */
+export function typeStrength(draft: Draft, row: DraftRow, part: Pick<Partial<DraftRow>, 'strength' | 'batchStrength'>, starts: boolean): DraftRow {
+  const next = { ...starts ? pinPack(draft, row) : row, ...part }
+  if (!hasPack(row)) return next
+  const used = usedStrength(draft, next)
+  return used === usedStrength(draft, row) ? next : { ...next, typedStrength: parsePercent(used) || undefined }
 }
 
 /** Types a pack. It can be a correction or another pack, so the strength in use becomes a choice. Emptying both boxes forgets the old pack. */
-export const typePack = (draft: Draft, row: DraftRow, part: Pick<Partial<DraftRow>, 'pack' | 'packUnit' | 'price'>): DraftRow =>
-  pinPack(draft, { ...row, ...part, askPack: true })
+export function typePack(draft: Draft, row: DraftRow, part: Pick<Partial<DraftRow>, 'pack' | 'packUnit' | 'price'>): DraftRow {
+  const next = { ...row, ...part }
+  return hasPack(next) ? addChoice(draft, next) : { ...next, ...noPack }
+}
 
 /** Reads the draft and calculates it. Weights cover one bottle. */
 export function solve(draft: Draft) {
@@ -160,7 +175,7 @@ export function suggestDilution(draft: Draft, i: number, { rows, bottles, oilOnl
   const change: Partial<DraftRow> = {
     ...twoStrengths ? { batchStrength: String(strength) }
       : { amount: String(Number((input.amount * input.batchStrength / strength).toFixed(9))), strength: String(strength) },
-    packStrengths: pinPack(draft, draft.rows[i]).packStrengths, askPack: undefined,
+    ...rows[i].packs.length ? settlePack(rows[i].packs[0]) : noPack,
   }
   const { result } = solve({ ...draft, rows: draft.rows.map((row, at) => at === i ? { ...row, ...change } : row) })
   // The dilution must not leave a pour of solvent that is too small instead.
@@ -171,6 +186,8 @@ export function suggestDilution(draft: Draft, i: number, { rows, bottles, oilOnl
 const text = (value: unknown, fallback: string) => typeof value === 'string' ? value : fallback
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+
+const isStrength = (value: unknown): value is number => typeof value === 'number' && !!inRange(value, 100)
 
 /** Reads the formula saved on this device. Anything missing or damaged falls back to the example. */
 export function readDraft(value: unknown): Draft {
@@ -184,8 +201,10 @@ export function readDraft(value: unknown): Draft {
       name: text(row.name, ''), amount: text(row.amount, ''), strength: text(row.strength, '100'),
       batchStrength: typeof row.batchStrength === 'string' ? row.batchStrength : undefined,
       pack: text(row.pack, ''), packUnit: row.packUnit === 'ml' ? 'ml' : 'g', price: text(row.price, ''),
-      packStrengths: Array.isArray(row.packStrengths) ? row.packStrengths.filter((strength): strength is number => typeof strength === 'number' && strength > 0 && strength <= 100) : undefined,
-      askPack: row.askPack === true ? true : undefined,
+      packStrengths: Array.isArray(row.packStrengths) ? row.packStrengths.filter(isStrength) : undefined,
+      typedStrength: isStrength(row.typedStrength) ? row.typedStrength : undefined,
+      // A saved pack without a strength takes the one in use.
+      packOpen: row.packOpen === true || !Array.isArray(row.packStrengths) ? true : undefined,
     }] : []
   })
   const solvent = saved.solvent

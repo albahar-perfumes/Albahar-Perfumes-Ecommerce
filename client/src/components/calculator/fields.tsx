@@ -100,16 +100,19 @@ export function NameBox({ id, label, value, placeholder, onValue }: { id: string
   </div>
 }
 
+/** The message for a number above zero that is too small to calculate with. */
+export function smallText(typed: string | number) {
+  const value = typeof typed === 'string' ? parseNumber(typed) : typed
+  return value && value < lowestAmount ? i18n.t('Check the marked box. The smallest number it takes is {low}.', { low: ltr(plain(lowestAmount)) }) : undefined
+}
+
 /** The message for a box whose text is not a number, or whose number is out of range. */
 export function useRangeText() {
   const { i18n } = useLingui()
-  return (high: number | string, typed: string | number) => {
-    const value = typeof typed === 'string' ? parseNumber(typed) : typed
-    if (value && value < lowestAmount) return i18n.t('Check the marked box. The smallest number it takes is {low}.', { low: ltr(plain(lowestAmount)) })
-    return Number.isNaN(value)
+  return (high: number | string, typed: string | number) => smallText(typed)
+    ?? (Number.isNaN(typeof typed === 'string' ? parseNumber(typed) : typed)
       ? i18n.t('Check the marked box. Type a plain number such as {whole} or {decimal}, without a mark between thousands.', { whole: ltr(1000), decimal: ltr('2.5') })
-      : i18n.t('Check the marked box. It needs a number above {low} and no more than {high}.', { low: ltr(0), high: ltr(high) })
-  }
+      : i18n.t('Check the marked box. It needs a number above {low} and no more than {high}.', { low: ltr(0), high: ltr(high) }))
 }
 
 export const solventNames = () => ({ ethanol: i18n.t('Ethanol {strength}', { strength: ltr('96%') }), dpg: 'DPG', ipm: 'IPM', tec: 'TEC' })

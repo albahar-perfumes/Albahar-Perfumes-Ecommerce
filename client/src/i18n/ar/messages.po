@@ -8463,7 +8463,7 @@ msgstr "بدأت تركيبة جديدة."
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
 msgid "{name} is now a {strength} dilution."
-msgstr "أصبحت {name} مخففة بتركيز {strength}."
+msgstr "أصبحت المادة {name} مخففة بتركيز {strength}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8662,6 +8662,12 @@ msgstr "اكتب حجم العبوة وسعرها رقمين مثل {whole} أو
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/Weighing.tsx
+msgid "Too small for a {scale} g scale."
+msgstr "أصغر مما يقيسه ميزان {scale} غ."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
 msgstr "هذا الوزن أصغر مما يقيسه ميزان {scale} غ. إذا خُففت المادة إلى {strength} يصبح وزنها {weight}."
 
@@ -8802,6 +8808,11 @@ msgstr "التكلفة غير مكتملة. راجع تركيز العبوة: {n
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "The cost is incomplete. Check: {names}."
+msgstr "التكلفة غير مكتملة. راجع: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "The cost is incomplete. Check the price and pack size: {names}."
 msgstr "التكلفة غير مكتملة. راجع السعر وحجم العبوة: {names}."
 
@@ -8819,6 +8830,11 @@ msgstr "اذهب إلى تركيز العبوة"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Go to the price"
 msgstr "اذهب إلى السعر"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Weights and costs from ml are estimates. They depend on the density."
+msgstr "الأوزان والتكاليف المحسوبة من المليلتر تقديرية، وتعتمد على الكثافة."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8848,8 +8864,8 @@ msgstr "كثافة الزيت"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Oud oils are often between {low} and {high} g/ml. The weight of a filled bottle is an estimate."
-msgstr "كثافة دهن العود غالبًا بين {low} و{high} غ/مل. وزن الزجاجة الممتلئة تقديري."
+msgid "Oud oils are often between {low} and {high} g/ml."
+msgstr "كثافة دهن العود غالبًا بين {low} و{high} غ/مل."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8988,6 +9004,7 @@ msgstr "التركيز الجديد"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
+#: src/components/calculator/Weighing.tsx
 msgid "These weights are estimates. They depend on the densities of the oil and the solvent."
 msgstr "هذه الأوزان تقديرية، وتعتمد على كثافة الزيت والمذيب."
 
@@ -9143,6 +9160,11 @@ msgstr "النسبة"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
+msgid "Type parts above {low} for at least one material."
+msgstr "اكتب أجزاء أكبر من {low} لمادة واحدة على الأقل."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
 msgid "Check the marked box. Each share is a number from {low} to {high}."
 msgstr "راجع الخانة المحددة. اكتب كل حصة رقمًا من {low} إلى {high}."
 
@@ -9270,11 +9292,6 @@ msgstr "معطّر بالأعواد"
 #: src/components/calculator/OtherTools.tsx
 msgid "From the guidance for IFRA Amendment 51. Check the latest version before you rely on it."
 msgstr "من الدليل المرافق للتعديل 51 من IFRA. راجع أحدث نسخة قبل الاعتماد عليه."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/Weighing.tsx
-msgid "Too small for a {scale} g scale."
-msgstr "أصغر مما يقيسه ميزان {scale} غ."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/Weighing.tsx

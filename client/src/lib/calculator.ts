@@ -43,7 +43,7 @@ export const parsePercent = (text: string) => parsePositive(text, 100)
 const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0)
 
 /** Whether a strength passes a limit by more than floating-point arithmetic can explain. */
-export const above = (strength: number, limit: number) => strength > limit * (1 + 1e-9)
+export const above = (strength: number, limit: number) => strength > limit * (1 + 1e-12)
 
 /** The estimated weight of a filled bottle. It assumes the liquids keep their volume when mixed. */
 export function bottleWeight(ml: number, concentration: number, oilDensity: number, solventDensity: number) {
@@ -96,7 +96,7 @@ export function formula({ mode, rows, size, unit, concentration, oilDensity, sol
 
   const percentages = total(rows.map(row => row.amount))
   // Typed decimals such as 33.3 + 66.7 can add up to a hair over 100.
-  if (mode === 'percent' && percentages > 100 + 1e-9) return { problem: 'over', percentages } as const
+  if (mode === 'percent' && above(percentages, 100)) return { problem: 'over', percentages } as const
   if (mode === 'parts' && above(concentration, highest)) return { problem: 'weak', highest } as const
 
   const finished = mode === 'parts' ? concentration : mode === 'percent' ? pureTotal : highest

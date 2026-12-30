@@ -23,9 +23,16 @@ interface Props {
   pours: Pour[]
   total: number
   summary: string
+  /** The bottle was given in ml, so its weight depends on the densities. */
+  estimate: boolean
 }
 
-export function WeighingScreen({ pours, total, summary, poured, onPoured, onClose }: Props & { poured: readonly string[]; onPoured: (poured: string[]) => void; onClose: () => void }) {
+function Estimate() {
+  const { i18n } = useLingui()
+  return <p className="calc-hint">{i18n.t('These weights are estimates. They depend on the densities of the oil and the solvent.')}</p>
+}
+
+export function WeighingScreen({ pours, total, summary, estimate, poured, onPoured, onClose }: Props & { poured: readonly string[]; onPoured: (poured: string[]) => void; onClose: () => void }) {
   const { i18n } = useLingui()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -56,6 +63,7 @@ export function WeighingScreen({ pours, total, summary, poured, onPoured, onClos
       <button type="button" onClick={() => dialog.current?.close()}>{i18n.t('Close')}</button>
     </header>
     <p className="calc-hint">{i18n.t('Zero the scale before each material. Tap a material once it is poured.')}</p>
+    {estimate && <Estimate />}
     <ul>{pours.map(pour => {
       const done = poured.includes(pour.id)
       return <li key={pour.id}>
@@ -70,11 +78,12 @@ export function WeighingScreen({ pours, total, summary, poured, onPoured, onClos
 }
 
 /** Shown on paper only. */
-export function PrintSheet({ pours, total, summary }: Props) {
+export function PrintSheet({ pours, total, summary, estimate }: Props) {
   const { i18n } = useLingui()
   return <section className="calc-print">
     <h2>{i18n.t('Weighing sheet')}</h2>
     <p>{summary}</p>
+    {estimate && <Estimate />}
     <table>
       <thead><tr><td /><th scope="col">{i18n.t('Material')}</th><th scope="col">{i18n.t('Strength')}</th><th scope="col">{i18n.t('Weight')}</th></tr></thead>
       <tbody>{pours.map(pour => <tr key={pour.id}><td><span className="calc-square" /></td><td>{pour.name} {pour.small && <TooSmall />}</td><td>{pour.detail}</td><td><Weight grams={pour.weight} /></td></tr>)}

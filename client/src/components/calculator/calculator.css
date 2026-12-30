@@ -18,6 +18,8 @@
 .calc-box-in { display: flex; align-items: center; min-height: 48px; border: 1px solid var(--color-ink-muted); background: var(--color-bg); }
 .calc-box-in:focus-within, .calc-name input:focus, .calc-name select:focus { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 .calc-box-in :focus-visible { outline: 0; }
+/* The frame above goes around the number too, so the control beside it needs its own. */
+.calc-box-in > :is(.calc-unit-select, .calc-plus):focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .calc-box input { flex: 1; width: 0; min-width: 0; height: 46px; padding-inline: 12px; font-size: 1.0625rem; font-variant-numeric: lining-nums tabular-nums; background: none; }
 .calc-box input:dir(ltr):lang(ar) { text-align: right; }
 .calc-box input.calc-words { text-align: start; }
@@ -164,6 +166,7 @@
 .calc-answer tbody th, .calc-answer thead th:first-child { white-space: nowrap; }
 .calc .calc-answer :is(th, td) { padding: 7px 4px; border-color: var(--g1-hairline); }
 .calc-caution { margin-top: 18px; font-weight: 600; }
+.calc-estimate { margin-top: 14px; font-size: .9375rem; }
 .calc-side-sheet { border-top-color: var(--line); }
 .calc-side-sheet .calc-cells { grid-template-columns: minmax(0, 1fr) 200px 44px; }
 .calc-no-out .calc-line { grid-template-columns: minmax(0, 1fr); }

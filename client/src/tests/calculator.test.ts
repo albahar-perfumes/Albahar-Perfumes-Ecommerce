@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accordParts, accordSteps, alcoholForBatch, dilute, formatPercent, formatSmall, formatVolume, formatWeight, formula, parseNumber, parsePercent, parseSum, phototoxicLimit, roundDown, solvents, substanceLimit, weakenAlcohol, type Formula } from '../lib/calculator'
-import { blankRow, exampleDraft, isBlank, pinPack, pinPacks, readDraft, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from '../components/calculator/formulaDraft'
+import { blankRow, exampleDraft, isBlank, pinPacks, readDraft, settlePack, solve, suggestDilution, tooSmall, typePack, typeStrength, type Draft, type DraftRow } from '../components/calculator/formulaDraft'
 
 const row = (amount: number, strength = 100, more: Partial<Formula['rows'][number]> = {}) => ({ amount, strength, packUnit: 'g' as const, ...more })
 const base: Formula = { mode: 'parts', rows: [], size: 50, unit: 'ml', concentration: 20, oilDensity: 0.95, solventDensity: solvents.ethanol }
@@ -68,7 +68,7 @@ describe('formula', () => {
 describe('a dilution for a material that is too small to weigh', () => {
   const musk = { ...blankRow(), id: 1, name: 'Musk', amount: '99.95', pack: '100', price: '20' }
   const rose = { ...blankRow(), id: 2, name: 'Rose', amount: '0.05', pack: '1', price: '10' }
-  const batch: Draft = { ...exampleDraft, size: '10', unit: 'g', rows: [musk, rose] }
+  const batch = readDraft({ ...exampleDraft, size: '10', unit: 'g', rows: [musk, rose] })
   function dilute(draft: Draft) {
     const suggestion = suggestDilution(draft, 1, solve(draft))
     if (!suggestion) throw new Error('no dilution')
@@ -89,7 +89,7 @@ describe('a dilution for a material that is too small to weigh', () => {
   })
 
   it('still needs a solvent price when the dilution uses up the solvent', () => {
-    const draft: Draft = { ...batch, size: '100', amounts: 'percent', solventPrice: '', rows: [{ ...musk, amount: '99.9' }, { ...rose, amount: '0.001' }] }
+    const draft = readDraft({ ...batch, size: '100', amounts: 'percent', solventPrice: '', rows: [{ ...musk, amount: '99.9' }, { ...rose, amount: '0.001' }] })
     const after = solve(dilute(draft).draft)
     expect(after.result!.solvent).toBe(0)
     expect(after.result!.costComplete).toBe(false)
@@ -104,7 +104,7 @@ describe('a dilution for a material that is too small to weigh', () => {
       expect(line.cost).toBeCloseTo(0.1, 9)
     }
     // A 10% pack cannot price pure oil.
-    const trial = { ...batch, twoStrengths: true, rows: [musk, { ...rose, batchStrength: '10' }] }
+    const trial = readDraft({ ...batch, twoStrengths: true, rows: [musk, { ...rose, batchStrength: '10' }] })
     const weak = { ...pinPacks(trial), twoStrengths: false }
     expect(solve(weak).rows[1].line!.cost).toBeUndefined()
     expect(solve({ ...pinPacks(weak), twoStrengths: true }).rows[1].line!.cost).toBeGreaterThan(0)
@@ -124,13 +124,14 @@ describe('a dilution for a material that is too small to weigh', () => {
 
 describe('the strength of a priced pack', () => {
   const rose = { ...blankRow(), name: 'Rose', amount: '1', pack: '100', price: '10' }
-  const batch: Draft = { ...exampleDraft, size: '100', unit: 'g', concentration: '10', solventPrice: '0', rows: [rose] }
+  const batch = readDraft({ ...exampleDraft, size: '100', unit: 'g', concentration: '10', solventPrice: '0', rows: [rose] })
+  const two = readDraft({ ...batch, twoStrengths: true, rows: [{ ...rose, strength: '10', batchStrength: '100' }] })
   const change = (draft: Draft, row: (row: DraftRow) => DraftRow): Draft => ({ ...draft, rows: draft.rows.map(row) })
-  /** Types key by key, as the page does. */
   const strength = (text: string, box: 'strength' | 'batchStrength' = 'strength') => (draft: Draft) =>
-    ['', ...text].reduce((now, _, i) => change(now, row => typeStrength(now, row, { [box]: text.slice(0, i) })), change(draft, row => row.packStrengths ? row : pinPack(draft, row)))
+    ['', ...text].reduce((now, _, i) => change(now, row => typeStrength(now, row, { [box]: text.slice(0, i) }, i === 0)), draft)
   const pack = (part: Parameters<typeof typePack>[2]) => (draft: Draft) => change(draft, row => typePack(draft, row, part))
-  const settle = (draft: Draft) => change(draft, row => ({ ...row, packStrengths: [10], askPack: undefined }))
+  const settle = (draft: Draft) => change(draft, row => ({ ...row, ...settlePack(10) }))
+  const set = (part: Partial<Draft>) => (draft: Draft): Draft => ({ ...pinPacks(draft), ...part })
   const run = (draft: Draft, ...steps: ((draft: Draft) => Draft)[]) => steps.reduce((now, step) => step(now), draft)
   const cost = (draft: Draft) => {
     const { result } = solve(draft)
@@ -142,9 +143,10 @@ describe('the strength of a priced pack', () => {
   const weakened: Record<string, Draft> = {
     typing: run(batch, strength('10')),
     'typing the batch strength': run({ ...batch, twoStrengths: true }, strength('10', 'batchStrength')),
-    'the second strength': { ...pinPacks({ ...batch, twoStrengths: true, rows: [{ ...rose, strength: '10', batchStrength: '100' }] }), twoStrengths: false },
-    'the amounts setting': { ...pinPacks({ ...batch, twoStrengths: true, rows: [{ ...rose, amount: '100', strength: '10', batchStrength: '100' }] }), amounts: 'percent' },
-    'the dilution button': change(batch, row => ({ ...pinPack(batch, row), strength: '10' })),
+    'the second strength': run(two, set({ twoStrengths: false })),
+    'emptying the second strength': run(two, strength('', 'batchStrength'), set({ twoStrengths: false })),
+    'the amounts setting': run(change(two, row => ({ ...row, amount: '100' })), set({ amounts: 'percent' })),
+    'the dilution button': change(pinPacks(batch), row => ({ ...row, strength: '10' })),
   }
 
   for (const [name, draft] of Object.entries(weakened)) it(`asks about a pack edited after ${name}, and never guesses`, () => {
@@ -165,6 +167,21 @@ describe('the strength of a priced pack', () => {
     expect(cost(weakened['the dilution button'])).toBeCloseTo(1, 9)
   })
 
+  it('keeps a pack typed beside an empty strength open until there is one', () => {
+    const edited = run(two, strength('', 'batchStrength'), pack({ pack: '50' }), pack({ price: '6' }))
+    for (const next of [run(edited, set({ twoStrengths: false })), run(edited, strength('10', 'batchStrength'))]) {
+      expect(cost(next)).toBeUndefined()
+      expect(choices(next)).toEqual([100, 10])
+      expect(cost(run(next, settle))).toBeCloseTo(12, 9)
+    }
+    // The strength it got stays a choice when another one is typed later.
+    expect(choices(run(edited, strength('10', 'batchStrength'), strength('100', 'batchStrength')))).toEqual([100, 10])
+  })
+
+  it('forgets a strength that was typed and left without touching the pack', () => {
+    expect(cost(run(batch, strength('20'), set({ amounts: 'percent' }), set({ amounts: 'parts' }), strength('100')))).toBeCloseTo(1, 9)
+  })
+
   it('asks again when the strength changes after an answer', () => {
     const settled = run(batch, strength('10'), settle)
     expect(cost(settled)).toBeCloseTo(10, 9)
@@ -172,7 +189,7 @@ describe('the strength of a priced pack', () => {
   })
 
   it('takes no strength from a half-typed one, or from before the first price', () => {
-    expect(cost(run({ ...batch, rows: [{ ...rose, strength: '' }] }, strength('50')))).toBeCloseTo(2, 9)
+    expect(cost(run(batch, pack({ pack: '', price: '' }), strength(''), pack({ pack: '100', price: '10' }), strength('50')))).toBeCloseTo(2, 9)
     const unpriced = { ...batch, rows: [{ ...rose, pack: '', price: '' }] }
     expect(cost(run(unpriced, strength('10'), pack({ pack: '100' }), pack({ price: '10' })))).toBeCloseTo(10, 9)
   })

@@ -4,7 +4,7 @@ import {
   above, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
-import { Amount, Box, ColumnWeight, highestText, ltr, NameBox, named, overText, percentText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
+import { Amount, Box, ColumnWeight, highestText, ltr, NameBox, named, overText, percentText, smallText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
 
 /** The typed text of a tool's boxes, and a shorthand that connects one box to it. */
 function useBoxes<T extends Record<string, string>>(prefix: string, initial: T) {
@@ -182,7 +182,7 @@ export function AlcoholTool() {
       <Box {...box('wanted')} label={i18n.t('Alcohol strength you want')} invalid={wrongNumber(wanted) || tooWeak} suffix="%" />
     </>}
     problem={wrong ? rangeText(wrong[2], wrong[1])
-      : wrongOil ? i18n.t('Check the marked box. The oil share is a number from {low} to less than {high}.', { low: ltr('0%'), high: ltr('100%') })
+      : wrongOil ? smallText(values.oil) ?? i18n.t('Check the marked box. The oil share is a number from {low} to less than {high}.', { low: ltr('0%'), high: ltr('100%') })
       : tooWeak && i18n.t('The strength you want cannot be higher than the strength now.')}
     answer={<Answers items={weaker ? [
       [i18n.t('Water to add'), <><Volume ml={weaker.waterMl} /><small><Weight grams={weaker.water} /></small></>, true],
@@ -235,7 +235,7 @@ export function AccordTool() {
       <tbody>{[9, 8, 7, 6, 5, 4, 3, 2, 1].map(first => <tr key={first}><th scope="row"><bdi dir={i18n.locale === 'ar' ? 'rtl' : 'ltr'}>{first} : {10 - first}</bdi></th>
         <td><Weight grams={total * first / 10} /></td><td><Weight grams={total * (10 - first) / 10} /></td></tr>)}</tbody>
     </table> : <Answers items={undefined} /> : undefined}
-    problem={!wrong ? noParts.length > 0 && i18n.t('Type an amount, or 0 to leave it out: {names}.', { names: noParts.map(row => named(row.name)).join(i18n.locale === 'ar' ? '، ' : ', ') }) : (wrongNumber(total) ? rangeText(highestAmount, values.total) : mode === 'steps' ? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') }) : rangeText(highestAmount, parts.rows.find(row => wrongNumber(inRange(parseNumber(row.first))))?.first ?? ''))} />
+    problem={!wrong ? noParts.length === 0 ? mode === 'parts' && !numbers.some(Boolean) && i18n.t('Type parts above {low} for at least one material.', { low: ltr(0) }) : i18n.t('Type an amount, or 0 to leave it out: {names}.', { names: noParts.map(row => named(row.name)).join(i18n.locale === 'ar' ? '، ' : ', ') }) : (wrongNumber(total) ? rangeText(highestAmount, values.total) : mode === 'steps' ? smallText(steps.rows.find((_, i) => bad(numbers[i]))?.first ?? '') ?? i18n.t('Check the marked box. Each share is a number from {low} to {high}.', { low: ltr('0%'), high: ltr('100%') }) : rangeText(highestAmount, parts.rows.find(row => wrongNumber(inRange(parseNumber(row.first))))?.first ?? ''))} />
 }
 
 /** It opens blank. An example limit could be taken for an official one. */
@@ -262,7 +262,7 @@ export function IfraTool() {
   const highestTyped = inParts ? '1000000 ppm' : '100%'
   const wrong = firstWrong([[limit, mode === 'phototoxic' ? '' : values[mode], highestTyped], [planned, values.planned, '100%'],
     ...rows.flatMap((row, i): Typed[] => [[row.share, list.rows[i].first, '100%'], [row.second, list.rows[i].second, highestTyped]])])
-  const over = shares > 100 + 1e-9
+  const over = above(shares, 100)
   const ready = !wrong && !over && complete.length > 0 && complete.length === used.length
   // The amounts need no limit. Only the highest strength does.
   const substance = ready && mode !== 'phototoxic' ? substanceLimit(complete, limit ?? 0) : undefined

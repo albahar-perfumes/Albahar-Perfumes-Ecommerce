@@ -8662,6 +8662,12 @@ msgstr "Type the pack size and price as plain numbers such as {whole} or {decima
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/Weighing.tsx
+msgid "Too small for a {scale} g scale."
+msgstr "Too small for a {scale} g scale."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
 msgstr "Too small for a {scale} g scale. As a {strength} dilution it weighs {weight}."
 
@@ -8802,6 +8808,11 @@ msgstr "The cost is incomplete. Check the pack strength: {names}."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "The cost is incomplete. Check: {names}."
+msgstr "The cost is incomplete. Check: {names}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "The cost is incomplete. Check the price and pack size: {names}."
 msgstr "The cost is incomplete. Check the price and pack size: {names}."
 
@@ -8819,6 +8830,11 @@ msgstr "Go to the pack strength"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Go to the price"
 msgstr "Go to the price"
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Weights and costs from ml are estimates. They depend on the density."
+msgstr "Weights and costs from ml are estimates. They depend on the density."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8848,8 +8864,8 @@ msgstr "Oil density"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
-msgid "Oud oils are often between {low} and {high} g/ml. The weight of a filled bottle is an estimate."
-msgstr "Oud oils are often between {low} and {high} g/ml. The weight of a filled bottle is an estimate."
+msgid "Oud oils are often between {low} and {high} g/ml."
+msgstr "Oud oils are often between {low} and {high} g/ml."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -8988,6 +9004,7 @@ msgstr "New strength"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
+#: src/components/calculator/Weighing.tsx
 msgid "These weights are estimates. They depend on the densities of the oil and the solvent."
 msgstr "These weights are estimates. They depend on the densities of the oil and the solvent."
 
@@ -9143,6 +9160,11 @@ msgstr "Ratio"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
+msgid "Type parts above {low} for at least one material."
+msgstr "Type parts above {low} for at least one material."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/OtherTools.tsx
 msgid "Check the marked box. Each share is a number from {low} to {high}."
 msgstr "Check the marked box. Each share is a number from {low} to {high}."
 
@@ -9270,11 +9292,6 @@ msgstr "Reed diffuser"
 #: src/components/calculator/OtherTools.tsx
 msgid "From the guidance for IFRA Amendment 51. Check the latest version before you rely on it."
 msgstr "From the guidance for IFRA Amendment 51. Check the latest version before you rely on it."
-
-#. js-lingui-explicit-id
-#: src/components/calculator/Weighing.tsx
-msgid "Too small for a {scale} g scale."
-msgstr "Too small for a {scale} g scale."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/Weighing.tsx
