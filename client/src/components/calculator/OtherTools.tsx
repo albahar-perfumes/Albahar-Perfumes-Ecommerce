@@ -4,7 +4,7 @@ import {
   above, accordParts, accordSteps, alcoholForBatch, bottleWeight, dilute, formatSmall, highestAmount, inRange, parseNumber, parsePercent, parsePositive, phototoxicLimit, solvents, substanceLimit, weakenAlcohol,
 } from '../../lib/calculator'
 import { ShopIcon } from '../shop/ShopIcon'
-import { Amount, Box, ColumnWeight, highestText, ltr, NameBox, named, overText, percentText, smallText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
+import { Amount, Box, ColumnWeight, exactPercent, highestText, ltr, NameBox, named, overText, smallText, solventNames, UnitSelect, useRangeText, Volume, Weight, weightColumn } from './fields'
 
 /** The typed text of a tool's boxes, and a shorthand that connects one box to it. */
 function useBoxes<T extends Record<string, string>>(prefix: string, initial: T) {
@@ -287,7 +287,7 @@ export function IfraTool() {
       items={!ready ? undefined : [
         highest !== undefined && [i18n.t('Highest perfume strength'), <bdi>{highestText(highest)}</bdi>, true],
         !!substance && [i18n.t('Total in the oils'), content(substance.inFormula)],
-        !!substance && !!planned && [i18n.t('In the perfume at {strength}', { strength: percentText(planned) }), content(substance.inFormula * planned / 100)],
+        !!substance && !!planned && [i18n.t('In the perfume at {strength}', { strength: exactPercent(planned) }), content(substance.inFormula * planned / 100)],
       ]} />}
     note={i18n.t('This is arithmetic, not a safety approval.')}>
     <details className="calc-more">

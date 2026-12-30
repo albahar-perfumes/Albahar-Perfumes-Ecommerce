@@ -178,9 +178,12 @@
 .calc-tool .calc-alert:not(:empty) { margin-block: 16px 0; }
 
 /* Weighing screen */
-.calc-weigh { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0 max(18px, (100% - 1000px) / 2) 24px; background: var(--g1-ink); color: var(--g1-pale); font-family: var(--g1-body); overflow-wrap: anywhere; }
+.calc-weigh { --side: max(18px, (100vw - 1000px) / 2); width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; background: var(--g1-ink); color: var(--g1-pale); font-family: var(--g1-body); overflow-wrap: anywhere; }
+.calc-weigh[open] { display: flex; flex-direction: column; }
+/* The list scrolls below the header, so the header never covers a focused material. */
+.calc-pours { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--side) 24px; }
 .calc-weigh :focus-visible { outline: 2px solid var(--g1-gold); outline-offset: -2px; }
-.calc-weigh header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; background: var(--g1-ink); border-bottom: 1px solid var(--g1-gold); }
+.calc-weigh header { flex: none; margin-inline: var(--side); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; border-bottom: 1px solid var(--g1-gold); }
 .calc-weigh h2 { font: 600 1.625rem/1.4 var(--g1-display); }
 .calc-weigh h2:lang(ar) { font: 700 1.625rem/1.5 var(--g1-naskh); }
 .calc-weigh header button { flex: none; min-height: 48px; padding-inline: 18px; border: 1px solid var(--g1-gold); font-weight: 600; }
@@ -348,12 +351,32 @@
   .calc-setup .calc-box input, .calc-sheet .calc-price input { padding-inline: 4px; }
 }
 
-/* The formula tool prints its weighing sheet. The other tools print as they look. */
+/* A small phone, or one with enlarged text. */
+@media (max-width: 349px) {
+  .calc-setup { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .calc-box.calc-mode { grid-column: 1 / -1; }
+}
+@media (max-width: 339px) {
+  .calc-name :is(input, select) { padding-inline: 0; font-size: .9375rem; }
+  [data-view=prices] .calc-line:has(.calc-pack) .calc-cells { grid-template-columns: minmax(0, 1fr); }
+  [data-view=prices] .calc-drop { grid-column: 1; }
+  .calc-conc .calc-box { width: 70px; }
+  .calc-conc .calc-box input { padding-inline: 4px; }
+  .calc-presets { grid-template-columns: repeat(4, auto); gap: 3px; }
+  .calc-presets button { font-size: .75rem; }
+}
+
+/* The formula tool prints its weighing sheet. The other tools print their boxes and answers, in black on white. */
 @page calc-sheet { margin: 14mm; }
 @media print {
-  .storefront:has(.calc-panel:not([hidden]) > .calc-print) > :not(main), .calc:has(.calc-panel:not([hidden]) > .calc-print) > :not(.calc-panel), .calc-panel:has(> .calc-print) > :not(.calc-print) { display: none !important; }
+  .storefront:has(.calc) > :not(main), .calc:has(.calc-panel:not([hidden]) > .calc-print) > :not(.calc-panel), .calc-panel:has(> .calc-print) > :not(.calc-print) { display: none !important; }
   .calc:has(.calc-panel:not([hidden]) > .calc-print) { width: auto; padding: 0; min-height: 0; }
-  .storefront:has(.calc-panel:not([hidden]) > .calc-print), .storefront:has(.calc-panel:not([hidden]) > .calc-print) > main { background: #fff; }
+  /* Paper is white, also when the screen is dark. */
+  html:has(.calc) { color-scheme: light; }
+  :is(html, body, .storefront, main):has(.calc), .calc { background: #fff; }
+  .storefront .calc { --color-bg: #fff; --color-surface: #fff; --color-ink: #000; --color-ink-muted: #444; --color-border: #999; --color-primary: var(--g1-wine); --color-primary-text: var(--g1-wine); color: #000; }
+  .calc :is(.calc-answer, .calc-out), .calc :is(.calc-answer, .calc-out) * { background: none; color: #000; }
+  .calc .calc-modes :checked + span { background: none; border-color: #000; box-shadow: inset 0 0 0 2px #000; color: #000; }
   .calc-print { display: block; page: calc-sheet; color: #000; }
   .calc .calc-print h2 { font-size: 20pt; color: #000; }
   .calc-print p { margin-bottom: 14pt; font-size: 12pt; }

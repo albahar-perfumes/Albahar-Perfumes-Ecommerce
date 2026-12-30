@@ -23,13 +23,8 @@ interface Props {
   pours: Pour[]
   total: number
   summary: string
-  /** The bottle was given in ml, so its weight depends on the densities. */
-  estimate: boolean
-}
-
-function Estimate() {
-  const { i18n } = useLingui()
-  return <p className="calc-hint">{i18n.t('These weights are estimates. They depend on the densities of the oil and the solvent.')}</p>
+  /** A warning for a bottle given in ml, whose weight depends on the densities. */
+  estimate?: string | false
 }
 
 export function WeighingScreen({ pours, total, summary, estimate, poured, onPoured, onClose }: Props & { poured: readonly string[]; onPoured: (poured: string[]) => void; onClose: () => void }) {
@@ -62,18 +57,21 @@ export function WeighingScreen({ pours, total, summary, estimate, poured, onPour
       <div><h2 id="calc-weigh-title">{i18n.t('Weighing')}</h2><p>{summary}</p></div>
       <button type="button" onClick={() => dialog.current?.close()}>{i18n.t('Close')}</button>
     </header>
-    <p className="calc-hint">{i18n.t('Zero the scale before each material. Tap a material once it is poured.')}</p>
-    {estimate && <Estimate />}
-    <ul>{pours.map(pour => {
-      const done = poured.includes(pour.id)
-      return <li key={pour.id}>
-        <button type="button" aria-pressed={done} onClick={() => onPoured(done ? poured.filter(id => id !== pour.id) : [...poured, pour.id])}>
-          <span className="calc-who"><strong>{pour.name}</strong> <small>{pour.detail}</small> {pour.small && !done && <TooSmall />} {done && <span className="calc-tick"><ShopIcon name="check" />{i18n.t('Poured')}</span>}</span>
-          <span className="calc-big"><ColumnWeight grams={pour.weight} long={long} /></span>
-        </button>
-      </li>
-    })}</ul>
-    <footer><span>{i18n.t('Total')}</span><Weight grams={total} /></footer>
+    <div className="calc-pours">
+      <p className="calc-hint">{i18n.t('Zero the scale before each material. Tap a material once it is poured.')}</p>
+      {estimate && <p className="calc-hint">{estimate}</p>}
+      {/* Firefox leaves a focused row partly out of view. Scrolling on focus would move the row away from a mouse click. */}
+      <ul onKeyUp={event => { if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: 'nearest' }) }}>{pours.map(pour => {
+        const done = poured.includes(pour.id)
+        return <li key={pour.id}>
+          <button type="button" aria-pressed={done} onClick={() => onPoured(done ? poured.filter(id => id !== pour.id) : [...poured, pour.id])}>
+            <span className="calc-who"><strong>{pour.name}</strong> <small>{pour.detail}</small> {pour.small && !done && <TooSmall />} {done && <span className="calc-tick"><ShopIcon name="check" />{i18n.t('Poured')}</span>}</span>
+            <span className="calc-big"><ColumnWeight grams={pour.weight} long={long} /></span>
+          </button>
+        </li>
+      })}</ul>
+      <footer><span>{i18n.t('Total')}</span><Weight grams={total} /></footer>
+    </div>
   </dialog>
 }
 
@@ -83,7 +81,7 @@ export function PrintSheet({ pours, total, summary, estimate }: Props) {
   return <section className="calc-print">
     <h2>{i18n.t('Weighing sheet')}</h2>
     <p>{summary}</p>
-    {estimate && <Estimate />}
+    {estimate && <p>{estimate}</p>}
     <table>
       <thead><tr><td /><th scope="col">{i18n.t('Material')}</th><th scope="col">{i18n.t('Strength')}</th><th scope="col">{i18n.t('Weight')}</th></tr></thead>
       <tbody>{pours.map(pour => <tr key={pour.id}><td><span className="calc-square" /></td><td>{pour.name} {pour.small && <TooSmall />}</td><td>{pour.detail}</td><td><Weight grams={pour.weight} /></td></tr>)}

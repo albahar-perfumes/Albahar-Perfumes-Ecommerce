@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
-import { highestAmount, parseNumber, parseSum, roundDown } from '../../lib/calculator'
+import { formatWeight, highestAmount, parseNumber, parseSum, roundDown } from '../../lib/calculator'
 import { Button } from '../Button'
 import { ShopIcon } from '../shop/ShopIcon'
 import { aboutVolume, Both, Box, ColumnWeight, exactPercent, highestText, ltr, Money, NameBox, named, overText, Percent, percentText, solventNames, UnitSelect, useRangeText, Weight, weightColumn, weightText } from './fields'
@@ -144,13 +144,16 @@ export function FormulaTool({ active }: { active: boolean }) {
     }),
     ...result.solvent ? [{ id: 'solvent', name: solvent, detail: aboutVolume(result.solventMl * bottles), weight: result.solvent * bottles, small: solventSmall }] : [],
   ] : []
-  const formulaKey = JSON.stringify([draft.solvent, draft.rows.map(row => row.sample ?? row.name), solved.rows.map(row => row.strength), pours.map(pour => pour.weight.toFixed(3))])
+  const formulaKey = JSON.stringify([draft.solvent, draft.rows.map(row => row.sample ?? row.name), solved.rows.map(row => row.strength), pours.map(pour => formatWeight(pour.weight))])
   const summary = result && [
     `${ltr(solved.size)} ${i18n.t(draft.unit)}`,
     i18n.t('{strength} oil', { strength: percentText(result.concentration) }),
     forBottles,
   ].join(locale === 'ar' ? '، ' : ', ')
 
+  const estimate = draft.unit === 'ml' && result && (oilOnly || result.concentration === 100
+    ? i18n.t('These weights are estimates. They depend on the density of the oil.')
+    : i18n.t('These weights are estimates. They depend on the densities of the oil and the solvent.'))
   const spoken = result && i18n.t('Total weight {weight}.', { weight: weightText(batch) })
   const [announced, setAnnounced] = useState('')
   // Screen readers hear the total after a pause, not after every key.
@@ -194,9 +197,14 @@ export function FormulaTool({ active }: { active: boolean }) {
     </div>
 
     <div className="calc-alert" role="alert">
-      {wrongBox ? <p>{wrongBox[0] === 'bottles' ? i18n.t('Bottles must be a whole number from {low} to {high}.', { low: ltr(1), high: ltr(limits.bottles) }) : rangeText(wrongBox[1], draft[wrongBox[0]])}</p>
+      {wrongBox ? <><p>{wrongBox[0] === 'bottles' ? i18n.t('Bottles must be a whole number from {low} to {high}.', { low: ltr(1), high: ltr(limits.bottles) }) : rangeText(wrongBox[1], draft[wrongBox[0]])}</p>
+        {/* This box can be far below, in settings that are closed. */}
+        {wrongBox[0] === 'oilDensity' && <button type="button" onClick={() => {
+          flushSync(() => setMoreOpen(true))
+          focusOn('calc-oil-density', 'center')
+        }}>{i18n.t('Go to the oil density')}</button>}</>
         : problem?.problem === 'weak' ? <>
-          <p>{i18n.t('These materials cannot reach {wanted}. The highest strength for this formula is {highest}.', { wanted: percentText(parseNumber(draft.concentration) ?? 0), highest: highestText(problem.highest) })}</p>
+          <p>{i18n.t('These materials cannot reach {wanted}. The highest strength for this formula is {highest}.', { wanted: exactPercent(parseNumber(draft.concentration) ?? 0), highest: highestText(problem.highest) })}</p>
           {roundDown(problem.highest) > 0 && <button type="button" onClick={() => {
             change({ concentration: String(roundDown(problem.highest)) })
             focusNext.current = 'calc-concentration'
@@ -330,7 +338,7 @@ export function FormulaTool({ active }: { active: boolean }) {
       <Button type="button" variant="ghost" onClick={startAgain}>{i18n.t('New formula')}</Button>
     </div>
 
-    <details className="calc-more" open={moreOpen || wrong.has('oilDensity')} onToggle={event => setMoreOpen(event.currentTarget.open)}>
+    <details className="calc-more" open={moreOpen} onToggle={event => setMoreOpen(event.currentTarget.open)}>
       <summary>{i18n.t('More settings')}</summary>
       <div>
         <div className="calc-density">
@@ -377,8 +385,8 @@ export function FormulaTool({ active }: { active: boolean }) {
       </dl>
     </section>}
 
-    {result && summary && weighing && <WeighingScreen pours={pours} total={batch} summary={summary} estimate={draft.unit === 'ml'}
+    {result && summary && weighing && <WeighingScreen pours={pours} total={batch} summary={summary} estimate={estimate}
       poured={poured.formula === formulaKey ? poured.ids : []} onPoured={ids => setPoured({ formula: formulaKey, ids })} onClose={() => setWeighing(false)} />}
-    {result && summary && <PrintSheet pours={pours} total={batch} summary={summary} estimate={draft.unit === 'ml'} />}
+    {result && summary && <PrintSheet pours={pours} total={batch} summary={summary} estimate={estimate} />}
   </>
 }

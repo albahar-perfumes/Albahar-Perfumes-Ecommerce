@@ -146,7 +146,7 @@ describe('the strength of a priced pack', () => {
     'the second strength': run(two, set({ twoStrengths: false })),
     'emptying the second strength': run(two, strength('', 'batchStrength'), set({ twoStrengths: false })),
     'the amounts setting': run(change(two, row => ({ ...row, amount: '100' })), set({ amounts: 'percent' })),
-    'the dilution button': change(pinPacks(batch), row => ({ ...row, strength: '10' })),
+    'the dilution button': change(batch, row => ({ ...row, ...suggestDilution(batch, 0, solve(batch))!.change })),
   }
 
   for (const [name, draft] of Object.entries(weakened)) it(`asks about a pack edited after ${name}, and never guesses`, () => {
@@ -261,8 +261,8 @@ it('reads Arabic digits, decimal commas and trial sums, and refuses anything els
 })
 
 it('shows small weights in full and never rounds a limit up', () => {
-  expect([27.0166, 0.2921, 0.9996, 0.0001, 0].map(formatWeight)).toEqual(['27.02', '0.292', '1.00', '<0.001', '0.00'])
-  expect([8.33999, 0.01239, 100].map(roundDown)).toEqual([8.33, 0.0123, 100])
+  expect([27.0166, 0.2921, 0.9996, 0.0001, 1e-9, 0].map(formatWeight)).toEqual(['27.02', '0.292', '1.00', '<0.001', '<0.001', '0.00'])
+  expect([8.33999, 0.01239, 100, 0.29, 0.109999999995].map(roundDown)).toEqual([8.33, 0.0123, 100, 0.29, 0.1])
   expect([0.2, 6, 0.00001].map(formatSmall)).toEqual(['0.2', '6', '<0.0001'])
   expect([12.5, 0.002, 0.00001, 0].map(formatPercent)).toEqual(['12.50', '0.002', '<0.0001', '0.00'])
   expect([33.46, 0.012, 0].map(formatVolume)).toEqual(['33.5', '<0.1', '0.0'])

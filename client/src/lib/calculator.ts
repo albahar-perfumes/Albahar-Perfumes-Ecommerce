@@ -40,6 +40,9 @@ export function parsePositive(text: string, highest = highestAmount) {
 }
 export const parsePercent = (text: string) => parsePositive(text, 100)
 
+/** What is left of a weight. Subtraction can leave a trace that is not there. */
+const leftOver = (whole: number, part: number) => whole - part < whole * 1e-12 ? 0 : whole - part
+
 const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0)
 
 /** Whether a strength passes a limit by more than floating-point arithmetic can explain. */
@@ -121,8 +124,7 @@ export function formula({ mode, rows, size, unit, concentration, oilDensity, sol
     }
   })
   const mix = total(lines.map(line => line.weight))
-  // Subtraction can leave a trace of solvent that is not there.
-  const solvent = mode === 'oil' || batch - mix < batch * 1e-12 ? 0 : batch - mix
+  const solvent = mode === 'oil' ? 0 : leftOver(batch, mix)
   const solventMl = solvent / solventDensity
   // Dilutions use up solvent too, so making one never changes the cost.
   const solventBought = solvent + total(lines.map(line => line.diluent))
@@ -150,7 +152,7 @@ export function dilute(known: 'total' | 'material' | 'solvent', grams: number, c
   const material = known === 'total' ? grams * wanted / current
     : known === 'material' ? grams : grams * wanted / (current - wanted)
   const sum = material * current / wanted
-  return { material, solvent: Math.max(0, sum - material), total: sum }
+  return { material, solvent: leftOver(sum, material), total: sum }
 }
 
 // OIML R 22 at 20 °C: the density in kg/m³ of ethanol and water, from the ethanol's share of the weight.
@@ -173,7 +175,7 @@ const alcoholDensity = (strength: number) => densityByWeight(ethanolShare(streng
 export function weakenAlcohol(ml: number, current: number, wanted: number) {
   if (wanted > current) return
   const finalMl = ml * current / wanted
-  const water = Math.max(0, finalMl * alcoholDensity(wanted) - ml * alcoholDensity(current))
+  const water = leftOver(finalMl * alcoholDensity(wanted), ml * alcoholDensity(current))
   return { water, waterMl: water / alcoholDensity(0), finalMl }
 }
 
@@ -182,7 +184,7 @@ export function alcoholForBatch(grams: number, oil: number, current: number, wan
   if (wanted > current) return
   const liquid = grams * (1 - oil / 100)
   const alcohol = liquid * ethanolShare(wanted) / ethanolShare(current)
-  const water = Math.max(0, liquid - alcohol)
+  const water = leftOver(liquid, alcohol)
   return { alcohol, alcoholMl: alcohol / alcoholDensity(current), water, waterMl: water / alcoholDensity(0) }
 }
 
@@ -197,7 +199,7 @@ export function accordSteps(grams: number, shares: number[]) {
   let left = grams
   return shares.map((share, i) => {
     const weight = i === shares.length - 1 ? left : left * share / 100
-    left = Math.max(0, left - weight)
+    left = leftOver(left, weight)
     return weight
   })
 }
@@ -217,21 +219,19 @@ export function phototoxicLimit(rows: { share: number; limit: number }[]) {
   return used > 0 ? Math.min(100, 100 / used) : 100
 }
 
-/** Anything smaller is left over from floating-point arithmetic. */
-const nothing = 1e-9
 /** Three decimals below 1 g, for scales that read 0.001 g. */
-export const weightDigits = (grams: number) => grams > nothing && grams < 0.9995 ? 3 : 2
-export const formatWeight = (grams: number) => grams > nothing && grams < 0.0005 ? '<0.001' : grams.toFixed(weightDigits(grams))
+export const weightDigits = (grams: number) => grams > 0 && grams < 0.9995 ? 3 : 2
+export const formatWeight = (grams: number) => grams > 0 && grams < 0.0005 ? '<0.001' : grams.toFixed(weightDigits(grams))
 
 /** Up to four decimals without trailing zeros, because restricted amounts can be very small. */
 export const formatSmall = (value: number) => value > 0 && value < 0.00005 ? '<0.0001' : String(Number(value.toFixed(4)))
 
 /** Two decimals, or up to four for a trace, so that a material never shows as 0%. */
 export const formatPercent = (value: number) => value > 0 && value < 0.01 ? formatSmall(value) : value.toFixed(2)
-export const formatVolume = (ml: number) => ml > nothing && ml < 0.05 ? '<0.1' : ml.toFixed(1)
+export const formatVolume = (ml: number) => ml > 0 && ml < 0.05 ? '<0.1' : ml.toFixed(1)
 
-/** Rounds a highest concentration down, so the shown value never passes the limit. */
+/** Rounds a highest concentration down, so the shown value never passes the limit. The margin is smaller than the one in `above`. */
 export function roundDown(percent: number) {
   const scale = percent < 0.1 ? 10000 : 100
-  return Math.floor(percent * scale + 1e-9) / scale
+  return Math.floor(percent * scale * (1 + 1e-13)) / scale
 }

@@ -8472,6 +8472,17 @@ msgstr "الزيت {strength}"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
+msgid "These weights are estimates. They depend on the density of the oil."
+msgstr "هذه الأوزان تقديرية، وتعتمد على كثافة الزيت."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+#: src/components/calculator/OtherTools.tsx
+msgid "These weights are estimates. They depend on the densities of the oil and the solvent."
+msgstr "هذه الأوزان تقديرية، وتعتمد على كثافة الزيت والمذيب."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
 msgid "Total weight {weight}."
 msgstr "الوزن الكلي {weight}."
 
@@ -8570,6 +8581,11 @@ msgstr "زيت فقط"
 #: src/components/calculator/FormulaTool.tsx
 msgid "Bottles must be a whole number from {low} to {high}."
 msgstr "اكتب عدد الزجاجات رقمًا صحيحًا من {low} إلى {high}."
+
+#. js-lingui-explicit-id
+#: src/components/calculator/FormulaTool.tsx
+msgid "Go to the oil density"
+msgstr "اذهب إلى كثافة الزيت"
 
 #. js-lingui-explicit-id
 #: src/components/calculator/FormulaTool.tsx
@@ -9001,12 +9017,6 @@ msgstr "لا يمكن أن يكون التركيز المطلوب أعلى من 
 #: src/components/calculator/OtherTools.tsx
 msgid "New strength"
 msgstr "التركيز الجديد"
-
-#. js-lingui-explicit-id
-#: src/components/calculator/OtherTools.tsx
-#: src/components/calculator/Weighing.tsx
-msgid "These weights are estimates. They depend on the densities of the oil and the solvent."
-msgstr "هذه الأوزان تقديرية، وتعتمد على كثافة الزيت والمذيب."
 
 #. js-lingui-explicit-id
 #: src/components/calculator/OtherTools.tsx
