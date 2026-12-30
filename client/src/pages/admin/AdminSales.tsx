@@ -39,7 +39,7 @@ export default function AdminSales() {
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState(false)
   const [changed, setChanged] = useState(false)
-  const nameInput = useFailedSaveFocus(failure && !saving)
+  const nameInput = useFailedSaveFocus(failure, saving)
   const statuses = { running: i18n.t('Running'), upcoming: i18n.t('Upcoming'), ended: i18n.t('Ended'), paused: i18n.t('Paused') }
   const options = data?.products.filter((p,i,all) => (!category || p.category_id === Number(category)) &&
     (fixed || i === 0 || all[i-1].product_id !== p.product_id)) ?? []

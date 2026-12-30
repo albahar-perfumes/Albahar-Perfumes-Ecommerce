@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
-import { Link, useBlocker, useLocation, useParams } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { i18n } from '@lingui/core'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
+import { beforeRouter } from '../../lib/adminApp'
 import { getCategories, getProducts } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
 import {
@@ -126,6 +127,25 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   const save = useRef<HTMLButtonElement>(null)
   const dirty = sections !== (page.draft ?? page.published ?? defaults)
   const blocker = useBlocker(dirty || busy)
+  const navigate = useNavigate()
+  // A preview link pasted into the address bar changes only the part after #, so the browser does not ask, and the
+  // router cannot stop a move it did not start. Undo the move, then open the link through the router, which asks.
+  useEffect(() => {
+    if (!dirty && !busy) return
+    let link = ''
+    return beforeRouter(event => {
+      if (link) {
+        void navigate(link)
+        link = ''
+        return true
+      }
+      const { pathname, search, hash } = window.location
+      if (event.state || !new URLSearchParams(hash.slice(1)).has('preview')) return false
+      link = pathname + search + hash
+      window.history.back()
+      return true
+    })
+  }, [dirty, busy, navigate])
   const compare = dirty || !!page.draft
   const publishedBy = page.publishedBy
   const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProducts({ limit: '10000' }, signal)]))
@@ -184,7 +204,8 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   }
   useEffect(() => {
     if (confirmation || adding || blocker.state === 'blocked') dialog.current?.showModal()
-  }, [confirmation, adding, blocker.state])
+    // Not blocker.state: staff can cancel and leave again before a render, and it is "blocked" both times.
+  }, [confirmation, adding, blocker])
   function reset(next: HomeHero) {
     if (current.type === 'hero') ask('replace', () => { update({ ...current, content: next }); setSlot('desk') })
   }

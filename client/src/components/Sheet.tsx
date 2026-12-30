@@ -29,10 +29,6 @@ export function Sheet({ title, onClose, onBack = onClose, locked = false, childr
   return (
     <dialog ref={dialog} aria-labelledby="sheet-title"
       className="admin-sheet open:flex flex-col fixed top-auto bottom-0 inset-x-0 m-0 w-full max-w-none h-[calc(100dvh-2.75rem)] max-h-none overflow-x-hidden overflow-y-auto overscroll-contain bg-bg text-ink backdrop:bg-black/60 md:top-0 md:start-auto md:h-dvh md:w-[32.5rem] [overflow-wrap:anywhere]"
-      onKeyDown={event => {
-        // A question on top of the sheet handles Escape itself.
-        if (event.key === 'Escape' && (event.target as Element).closest('[role=dialog]')) event.preventDefault()
-      }}
       onFocus={({ target }) => {
         // WebKit can leave a control partly hidden when both the sheet and its content scroll.
         if (target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest', behavior: 'instant' })

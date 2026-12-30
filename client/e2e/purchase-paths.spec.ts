@@ -1491,6 +1491,78 @@ test.describe('product editor', () => {
     await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 })
   })
 
+  test('leaving a product asks while its documents dialog holds a new document', async ({ page }) => {
+    // The upload never ends.
+    await page.route('**/api/admin/documents', route => route.request().method() === 'GET' ? route.fulfill(answer({ documents: [], products: [] })) : undefined)
+    await page.getByRole('link', { name: 'Product documents' }).click()
+    await expect(page.getByRole('heading', { name: 'Product documents' })).toBeVisible()
+    await page.goBack()
+    await page.getByRole('button', { name: 'Add documents' }).click()
+    const adding = page.getByRole('dialog', { name: 'Add PDFs to Oud' }), question = page.getByRole('dialog', { name: 'Leave this page?' }), title = field(page, 'English title')
+    const leave = () => page.evaluate(() => history.forward())
+    await title.fill('Guide')
+    await leave()
+    await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(question).toHaveCount(0)
+    await expect(adding).toBeVisible()
+    await expect(title).toHaveValue('Guide')
+    // A click outside the question must not let Escape close the dialog behind it.
+    await leave()
+    await expect(question).toBeVisible()
+    await page.mouse.click(5, 5)
+    await page.keyboard.press('Escape')
+    await expect(question).toHaveCount(0)
+    await expect(title).toHaveValue('Guide')
+    // Back right after typing.
+    await title.fill('')
+    await title.evaluate((field: HTMLTextAreaElement) => {
+      field.focus()
+      document.execCommand('insertText', false, 'Guide')
+      history.forward()
+    })
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(title).toHaveValue('Guide')
+    await field(page, 'Arabic title').fill('دليل')
+    await page.getByLabel('Choose a PDF').setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+    await page.getByRole('button', { name: 'Upload', exact: true }).click()
+    await expect(adding.getByRole('progressbar')).toBeVisible()
+    await leave()
+    await question.getByRole('button', { name: 'Confirm' }).click()
+    await expect(page).toHaveURL(/\/admin\/documents$/)
+  })
+
+  test('the focus returns to Add documents after an upload ends behind the question about leaving', async ({ page }) => {
+    const uploaded = Promise.withResolvers<void>()
+    const guide = { id: 5, title_en: 'Guide', title_ar: 'دليل', size: 1000, published: false }
+    await page.route('**/api/admin/documents', async route => {
+      if (route.request().method() === 'GET') return route.fulfill(answer({ documents: [], products: [] }))
+      await uploaded.promise
+      await route.fulfill(answer({ id: 5, documents: [guide], products: [{ id: 1, documents: [5] }] }))
+    })
+    await page.getByRole('link', { name: 'Product documents' }).click()
+    await expect(page.getByRole('heading', { name: 'Product documents' })).toBeVisible()
+    await page.goBack()
+    // This edit keeps the question open after the upload.
+    await field(page, 'Name (EN)').fill('New Oud')
+    const add = page.getByRole('button', { name: 'Add documents' })
+    await add.click()
+    await field(page, 'English title').fill('Guide')
+    await field(page, 'Arabic title').fill('دليل')
+    await page.getByLabel('Choose a PDF').setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nstartxref\n9\n%%EOF') })
+    await page.getByRole('button', { name: 'Upload', exact: true }).click()
+    await expect(page.getByRole('progressbar')).toBeVisible()
+    await page.evaluate(() => history.forward())
+    const cancel = page.getByRole('dialog', { name: 'Leave this page?' }).getByRole('button', { name: 'Cancel' })
+    await expect(cancel).toBeFocused()
+    uploaded.resolve()
+    await expect(page.locator('dialog[open]')).toHaveCount(1)
+    await expect(cancel).toBeFocused()
+    await cancel.click()
+    await expect(add).toBeFocused()
+    await expect(field(page, 'Name (EN)')).toHaveValue('New Oud')
+  })
+
   for (const lang of ['en', 'ar']) test(`the focused control stays visible when a document save finishes late in ${lang}`, async ({ page }) => {
     const saving = Promise.withResolvers<void>()
     const documents = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title_en: `Care guide ${i + 1}`, title_ar: `دليل العناية ${i + 1}`, size: 1000, published: true }))
@@ -1660,6 +1732,7 @@ test('a late answer to an earlier manual order form does not end the attempt a n
   await submit()
   await expect.poll(() => attempts.length).toBe(1)
   await page.goBack() // The form covers the menu while it saves.
+  await page.getByRole('dialog', { name: 'Leave this page?' }).getByRole('button', { name: 'Confirm' }).click()
   await expect(create).toBeHidden() // The old screen stays until the next one has loaded.
   await orders.click()
   await submit()

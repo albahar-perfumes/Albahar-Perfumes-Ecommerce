@@ -12,6 +12,8 @@ import { HttpError } from '../../lib/api/core'
 import { createStaff, getStaff, updateStaff, type StaffChanges, type StaffMember } from '../../lib/api/staff'
 import { can, type Permission } from '../../lib/types'
 import { passwordProblem } from '../../../../server/lib/password'
+import { UnsavedChanges } from './UnsavedChanges'
+import { isEdited } from './useUnsavedChanges'
 
 export default function AdminStaff() {
   const { i18n } = useLingui()
@@ -39,6 +41,7 @@ export default function AdminStaff() {
   const [confirm, setConfirm] = useState<StaffMember | null>(null)
   const person = typeof editor === 'string' ? null : editor
   const [saving, setSaving] = useState(false)
+  const [edited, setEdited] = useState(false)
   const [failure, setFailure] = useState(0)
   const passwordFailures = {
     mismatch: i18n.t('Passwords do not match'),
@@ -74,6 +77,7 @@ export default function AdminStaff() {
       setPasswordFailure(null)
       setPasswordChanged(changed)
       setEditor(next)
+      setEdited(false)
     })
     const target = changed ? passwordResult.current : heading.current
     target?.focus({ preventScroll: true })
@@ -175,7 +179,7 @@ export default function AdminStaff() {
       </div>
       <p ref={passwordResult} role="status" tabIndex={-1} className={passwordChanged ? 'mb-4' : ''}>{passwordChanged && i18n.t('Password changed. You are now signed out on all other devices.')}</p>
       {!!failure && <p role="alert" className="text-destructive mb-4">{message}</p>}
-      {editor === 'password' ? <form ref={passwordForm} onSubmit={savePassword} className="max-w-sm">
+      {editor === 'password' ? <form ref={passwordForm} onSubmit={savePassword} onInput={e => setEdited(isEdited(e.currentTarget))} className="max-w-sm">
         {/* Password managers need the account name to update the right entry. */}
         <input type="email" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
         <fieldset disabled={saving} onInput={() => { if (passwordFailure !== 'unknown') setPasswordFailure(null) }} className="min-w-0 space-y-4 [&_input]:mt-1">
@@ -188,7 +192,7 @@ export default function AdminStaff() {
             <Button type="button" variant="ghost" onClick={() => show(null)}>{i18n.t('Cancel')}</Button>
           </div>
         </fieldset>
-      </form> : editor ? <form onSubmit={save}>
+      </form> : editor ? <form onSubmit={save} onInput={e => setEdited(isEdited(e.currentTarget))}>
         <fieldset disabled={saving} onInput={() => setPasswordFailure(null)} className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 [&_input]:mt-1">
             <label>{i18n.t('Name')}<Input name="name" dir="auto" defaultValue={person?.name} autoComplete="off" required maxLength={100} /></label>
@@ -230,6 +234,7 @@ export default function AdminStaff() {
           </li>)}
         </ul>
       </PageState>}
+      <UnsavedChanges when={edited} />
       {confirm && <ConfirmDialog message={confirm.disabled
         ? i18n.t('Allow {name} to sign in again?', { name: confirm.name })
         : i18n.t('Disable {name} and sign them out on all devices now?', { name: confirm.name })}

@@ -83,6 +83,16 @@ window.addEventListener('popstate', event => {
   location.reload()
 })
 
+type PopHandler = (event: PopStateEvent) => boolean
+let popHandler: PopHandler | undefined
+window.addEventListener('popstate', event => { if (popHandler?.(event)) event.stopImmediatePropagation() })
+
+/** Lets a screen see a move through the history before the router does, for the same reason. The router never sees a move for which `handle` returns true. */
+export function beforeRouter(handle: PopHandler) {
+  popHandler = handle
+  return () => { if (popHandler === handle) popHandler = undefined }
+}
+
 // The old page stays open if staff stop the reload or the server sends a download.
 const RELOAD_WAIT = 15_000
 

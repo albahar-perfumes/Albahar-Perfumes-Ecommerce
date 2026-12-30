@@ -61,6 +61,7 @@ test('a screen that fails to load never discards edits made on another screen', 
   await failed
   await expect(fee).toHaveValue('42')
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(page.getByRole('heading', { name: 'Could not load this page' })).toBeVisible()
   await expect(page.locator('html[data-opened]')).toBeAttached()
 })

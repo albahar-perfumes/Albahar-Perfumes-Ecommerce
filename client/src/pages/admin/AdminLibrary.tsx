@@ -9,15 +9,19 @@ import { ShopIcon } from '../../components/shop/ShopIcon'
 import { useLocale } from '../../contexts/LocaleContext'
 import { pdfLimit } from '../../lib/api/documents'
 import { bookPath, changeBook, coverMissing, deleteBook, getBooks, orderBooks, uploadBook, type AdminBook, type BookChange, type BookLanguage } from '../../lib/api/library'
+import { afterQuestion } from '../../lib/afterQuestion'
 import { fileSize } from '../../lib/fileSize'
 import { Notice, PdfPicker, PublishState, UploadStatus } from './documents/DocumentParts'
 import { usePdfList, type Explain, type UploadTarget } from './documents/useDocuments'
 import { BookFields, CoverPicker, LanguageChoice, type BookWords } from './library/LibraryParts'
 import { useCovers } from './library/useCovers'
+import { UnsavedChanges } from './UnsavedChanges'
 
 type Draft = Omit<BookChange, 'published'>
 type Books = ReturnType<typeof useBooks>
 type Covers = ReturnType<typeof useCovers>
+
+const isChanged = (b: AdminBook, draft: Draft) => (Object.keys(draft) as (keyof Draft)[]).some(key => draft[key] !== b[key])
 
 function useBooks() {
   const { i18n } = useLingui()
@@ -44,7 +48,7 @@ export default function AdminLibrary() {
   const moved = useRef<{ id: number; by: 1 | -1 }>(undefined)
   const [focus, setFocus] = useState<{ target: 'detail' | 'row' | 'heading' }>()
   useEffect(() => {
-    if (focus) ({ detail, row, heading })[focus.target].current?.focus()
+    if (focus) return afterQuestion(() => ({ detail, row, heading })[focus.target].current?.focus())
   }, [focus])
 
   // Both change the latest draft, because a cover can finish uploading while staff type.
@@ -88,6 +92,8 @@ export default function AdminLibrary() {
   const shown = open === 'new' ? undefined : list.find(b => b.id === open) ?? list[0]
   const title = (b: AdminBook) => b[`title_${locale}`]
   const detailOpen = !listing && (open === 'new' || list.some(b => b.id === open))
+  const unsaved = !!books.upload || Object.values(covers.uploads).some(upload => upload?.percent !== undefined)
+    || (Object.keys(newBook) as (keyof NewBook)[]).some(key => newBook[key] !== blank[key]) || list.some(b => isChanged(b, drafts[b.id] ?? {}))
 
   function move(id: number, by: 1 | -1) {
     if (busy) return
@@ -154,6 +160,7 @@ export default function AdminLibrary() {
       </div>}
     </PageState>
     <Notice documents={books} failures={failures} />
+    <UnsavedChanges when={unsaved} />
     {deleting && <ConfirmDialog onCancel={() => setDeleting(undefined)}
       message={i18n.t('Delete "{title}"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin.', { title: title(deleting) })}
       onConfirm={async () => {
@@ -215,7 +222,7 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, expla
   // A save clears the draft, so edits made while it runs would be lost.
   const locked = busy && !upload
   const next = { ...b, ...draft }
-  const dirty = (Object.keys(draft) as (keyof Draft)[]).some(key => draft[key] !== b[key])
+  const dirty = isChanged(b, draft)
   const link = `${window.location.origin}${bookPath(b.slug)}`
   async function copy() {
     try {
