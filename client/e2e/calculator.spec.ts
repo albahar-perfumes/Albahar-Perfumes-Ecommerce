@@ -224,6 +224,22 @@ test('a price stays with the strength it was typed for', async ({ page, baseURL 
 
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('a long name never covers the weight to pour', async ({ page, baseURL }) => {
+    await open(page, baseURL)
+    await panel(page).getByLabel('Bottles').fill('20')
+    await panel(page).getByLabel('Material name').first().fill('Methyldihydrojasmonate')
+    await page.getByRole('button', { name: 'Start weighing' }).click()
+    const pour = page.getByRole('dialog').getByRole('button', { name: /Methyldihydrojasmonate/ })
+    const gap = await pour.evaluate(button => {
+      const edges = (selector: string) => {
+        const range = document.createRange()
+        range.selectNodeContents(button.querySelector(selector)!)
+        return range.getBoundingClientRect()
+      }
+      return edges('.calc-big').left - edges('strong').right
+    })
+    expect(gap).toBeGreaterThanOrEqual(0)
+  })
   test('the plus button continues a sum', async ({ page, baseURL }) => {
     await open(page, baseURL)
     const amount = row(page, 'Rose oil').getByRole('textbox', { name: 'Amount' })
