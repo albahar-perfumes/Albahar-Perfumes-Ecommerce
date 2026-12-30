@@ -282,7 +282,7 @@ test('a failed address save is explained in Arabic and returns to the button', a
   await page.locator('#add-address').click()
   for (const [id, value] of [['recipient', 'Sara Ali'], ['street', '12 King Fahd Road'], ['city', 'Riyadh'], ['postal_code', '12211']]) await page.locator(`#checkout-${id}`).fill(value)
   const save = page.getByRole('button', { name: 'حفظ العنوان' })
-  await save.click()
+  await save.press('Enter') // Safari does not focus a button on a click.
   await expect(page.locator('#address-error')).toHaveText('فشل الحفظ')
   await expect(save).toBeFocused()
   await expect(page.locator('#checkout-recipient')).toHaveValue('Sara Ali')
