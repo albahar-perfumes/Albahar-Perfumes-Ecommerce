@@ -170,7 +170,7 @@ export function markOrderPaid(id: number, signal?: AbortSignal) {
 
 type OrderAction = { action: 'refusal' } | { action: 'clear-cash-block'; phone?: string | null }
   | { action: 'check-refund'; reference?: string }
-  | { action: 'returns'; branch: string; sealed: true } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
+  | { action: 'returns'; branch: string; sealed: true; requested?: string } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
   | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
   | { action: 'gateway'; amount: number; note: string }
   | { action: 'cash-payment'; payment_status: 'pending' | 'paid'; note: string }

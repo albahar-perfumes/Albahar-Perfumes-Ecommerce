@@ -89,6 +89,19 @@ test('the cart names a product that cannot go to the country and lets the shoppe
   await expect(page.getByText('We cannot ship this product to Saudi Arabia.')).toHaveCount(0)
 })
 
+test('the cart waits for the price abroad, and Retry recovers it', async ({ page }) => {
+  await shop(page, {}, { 'ship-to': 'SA' })
+  let down = true
+  await page.route('**/api/shipping/quote', route => down ? route.fulfill({ status: 400, json: { ok: false, error: 'Unavailable' } }) : route.fallback())
+  await page.goto('/cart')
+  await expect(page.getByText('Failed to load data')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeDisabled()
+  down = false
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('link', { name: 'Checkout' })).toBeVisible()
+  await expect(page.getByText('16.000')).toBeVisible()
+})
+
 test('checkout starts with the saved address in the chosen country and prices each address again', async ({ page }) => {
   await shop(page, { '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' })
   await page.goto('/checkout')

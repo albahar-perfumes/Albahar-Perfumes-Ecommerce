@@ -129,8 +129,10 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
     const full = remaining.every(i => Number(quantities[i.id]) === i.left)
     return body(i18n.t('Record return'), full ? i18n.t('Return all remaining items') : i18n.t('Record partial return'), data => {
       if (!items.length) return setMissing(i18n.t('Enter the quantity of each item the customer returned.'))
-      void save(changes.act(opened, { action: 'returns', branch: String(data.get('branch')), sealed: true, ...(full ? { kind: 'full' } : { kind: 'partial', items }) }))
+      void save(changes.act(opened, { action: 'returns', branch: String(data.get('branch')), sealed: true,
+        ...(abroad && { requested: String(data.get('requested')) }), ...(full ? { kind: 'full' } : { kind: 'partial', items }) }))
     }, <>
+      {abroad && <label>{i18n.t('Date the customer asked for the return')}<Input name="requested" type="date" className="mt-1 min-h-12" required /></label>}
       <Branches legend={i18n.t('Return branch')} />
       {remaining.map(item => <label key={item.id} className="flex items-center justify-between gap-3">
         <span className="min-w-0">{locale === 'ar' ? item.product_name_ar : item.product_name_en} {' '}

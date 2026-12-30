@@ -63,7 +63,7 @@ beforeEach(async () => {
   app.carrier.events.clear()
   app.carrier.shipment = undefined
   app.carrier.cancellation = () => Response.json({ data: { status: 'Pending' } })
-  app.db.exec(`DELETE FROM redemptions; DELETE FROM orders; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5 WHERE id=2;
+  app.db.exec(`DELETE FROM return_items; DELETE FROM redemptions; DELETE FROM orders; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5 WHERE id=2;
     UPDATE destinations SET revision=0, data=json_set(data, '$.enabled', json('false'));
     UPDATE pages SET published=draft WHERE slug='policy:international'`)
   assert.equal((await saveProduct(musk)).status, 200)
@@ -270,6 +270,25 @@ it('cancels at once when the carrier approves at once', async () => {
   app.carrier.cancellation = () => Response.json({ data: { status: 'Approved' } })
   assert.equal((await change(id, 'cancelled')).status, 200)
   assert.deepEqual([(await read(id)).status, stock()], ['cancelled', 5])
+})
+
+it('accepts a late parcel from abroad when the customer asked for the return in time', async () => {
+  const id = await paidOrder()
+  await ship(id)
+  for (const status of ['dispatched', 'delivered']) assert.equal((await change(id, status)).status, 200, status)
+  app.db.prepare("UPDATE order_history SET created_at=datetime('now','-40 days') WHERE order_id=? AND new_value='delivered'").run(id)
+  const day = (ago: number) => new Date(Date.now() + 3 * 3600000 - ago * 86400000).toISOString().slice(0, 10)
+  const giveBack = async (requested?: string) => {
+    const event = app.db.prepare('SELECT max(id) FROM order_history WHERE order_id=?').pluck().get(id)
+    const res = await app.fetch(`/api/admin/orders/${id}/returns`, { method: 'POST', headers: { ...owner, 'If-Match': `"${event}"` },
+      body: JSON.stringify({ kind: 'full', sealed: true, branch: 'fahad', requested }) })
+    return (await res.json() as Json).error
+  }
+  assert.equal(await giveBack(), 'REQUEST_DATE_REQUIRED')
+  assert.equal(await giveBack(day(41)), 'RETURN_WINDOW', 'before the delivery')
+  assert.equal(await giveBack(day(0)), 'RETURN_WINDOW', 'after the window')
+  assert.equal(await giveBack(day(39)), undefined)
+  assert.deepEqual([(await read(id)).status, stock()], ['returned', 5])
 })
 
 it('saves an address abroad in the account and hides it from staff drafts', async () => {

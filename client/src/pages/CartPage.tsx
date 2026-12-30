@@ -104,13 +104,13 @@ export function CartPage() {
         <CountrySelect id="ship-to" label={i18n.t('Deliver to')} value={shipTo?.country} destinations={destinations} onChange={country => setShipTo(country ?? null)} />
         {refused && shipTo && <p id="export-problem" role="alert">{quote.tooHeavy ? tooHeavyNote(shipTo.country)
           : i18n.t('Some products cannot be shipped to {country}. Remove them or choose another country.', { country: countryName(shipTo.country) })}</p>}
-        {quoteFailed && <p role="alert">{i18n.t('Failed to load data')}{' '}
+        {quoteFailed && <p id="quote-problem" role="alert">{i18n.t('Failed to load data')}{' '}
           <button type="button" className="min-h-11 underline" onClick={retryQuote}>{i18n.t('Retry')}</button></p>}
         {priced && <ExportNotice quote={quote} total={total + fee} />}
         <DeliveryEstimate abroad={shipTo?.estimate} />
         <CartPriceNotice {...prices} />
         <OrderAction total={priced ? Math.round((total + fee) * 1000) / 1000 : total}>
-          {refused ? <button type="button" className="g1-buy" disabled aria-describedby="export-problem">{i18n.t('Checkout')} <ShopIcon name="arrow" /></button>
+          {shipTo && !priced ? <button type="button" className="g1-buy" disabled aria-describedby={refused ? 'export-problem' : quoteFailed ? 'quote-problem' : undefined}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></button>
             : <Link className="g1-buy" to="/checkout" onClick={event => rememberShopLink(event, key, 'checkout')}
             ref={node => restoreShopFocus(node, key, 'checkout')}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></Link>}
         </OrderAction>

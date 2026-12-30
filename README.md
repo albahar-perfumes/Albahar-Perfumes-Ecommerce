@@ -575,7 +575,7 @@ Staff with "Edit store settings" open **International shipping** in the admin. E
 4. On a confirmed order, staff book Pack N Move, then print the shipping label and the commercial invoice.
 5. If Pack N Move does not confirm a booking, staff look for the order reference in its portal. They enter the shipment number, or release the hold if the portal has no shipment. The server never books again by itself.
 6. Pack N Move reviews every cancellation. The order and its stock stay as they are until staff record the decision.
-7. The admin accepts returns from abroad for 30 days after the normal return window, because the parcel needs time to travel. Staff check that the customer asked within the window.
+7. For a return from abroad, staff enter the date the customer asked for it. That date must be within the return window. The parcel itself can arrive later.
 
 ### International launch checklist
 
@@ -595,7 +595,7 @@ This list comes from section 9 of the requirements brief. It is not legal advice
 - [ ] **B8, personal data.** The published privacy policy names Pack N Move and covers the privacy laws of each country.
 - [ ] **B9, tax invoices.** The accountant confirmed whether the store must register for tax abroad.
 - [ ] **B10, insurance.** The store knows Pack N Move's liability limits and claim period, and decided whether valuable oud needs extra cover.
-- [ ] The published shipping policy no longer says that the store delivers only within Kuwait, and the terms link to the international policy. An upgrade never changes policy text that is already in the admin.
+- [ ] The published shipping policy no longer says that the store delivers only within Kuwait, and the returns policy and terms link to the international policy. Add those links after you publish it, because a page cannot be published while it links to an unpublished policy. An upgrade never changes policy text that is already in the admin.
 
 ## Campaign pages
 

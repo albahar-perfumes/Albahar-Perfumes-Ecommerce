@@ -8934,3 +8934,8 @@ msgstr "الإجمالي التقريبي"
 #: src/components/shop/ExportNotice.tsx
 msgid "We charge in Kuwaiti dinars, so your bank sets the final amount."
 msgstr "نحصّل المبلغ بالدينار الكويتي، لذلك يحدد مصرفك المبلغ النهائي."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Date the customer asked for the return"
+msgstr "تاريخ طلب العميل للإرجاع"
