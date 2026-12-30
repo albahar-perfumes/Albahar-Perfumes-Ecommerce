@@ -2157,8 +2157,10 @@ test('a late logout that could not be saved leaves the unfinished logout of anot
 for (const second of ['saved', 'refused']) test(`logging out twice in one tab ends both logins with the second logout ${second} by storage`, async ({ page, context }) => {
   test.slow() // Three page loads fetch the unbundled client.
   const token = await serveLongTokens(context)
-  await page.goto('/')
-  await expect(page.getByRole('banner')).toBeVisible()
+  // This screen shows another tab's login while its own logout is unfinished.
+  await page.goto('/admin/homepage?lang=en#preview=private-link')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('button', { name: 'Login', exact: true })).toBeVisible()
   await fillStorage(page, 0)
   const ended: (string | undefined)[] = []
   let answers = 0
@@ -2170,9 +2172,17 @@ for (const second of ['saved', 'refused']) test(`logging out twice in one tab en
     return route.fulfill({ json: { ok: true, data: null } })
   })
   const warning = page.getByRole('status').filter({ hasText: 'Keep this page open.' })
-  await sendLogin(page)
-  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
-  await expect(warning).toBeVisible()
+  async function logOut() {
+    await page.getByRole('button', { name: 'Logout' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+    await expect(main.getByRole('button', { name: 'Login', exact: true })).toBeVisible()
+    await expect(warning).toBeVisible()
+  }
+  await main.getByLabel('Email', { exact: true }).fill('8@example.test')
+  await main.getByLabel('Password', { exact: true }).fill('fixture')
+  await main.getByRole('button', { name: 'Login', exact: true }).click()
+  await logOut()
+  expect(await page.evaluate(() => localStorage.getItem('logout-unfinished'))).toBeNull()
   // Someone frees storage in another tab and logs in there. The first tab then shows that login.
   const other = await context.newPage()
   await other.goto('/')
@@ -2180,11 +2190,9 @@ for (const second of ['saved', 'refused']) test(`logging out twice in one tab en
   await sendLogin(other)
   await expect(other.getByRole('main').getByText('Huda home')).toBeVisible()
   if (second === 'refused') await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') } })
-  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('button', { name: 'Log Out' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await logOut()
   await expect(other).toHaveURL(/\/login/)
-  await expect(warning).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('logout-unfinished'))).toBe(second === 'saved' ? token(2) : null)
   // The connection drops again after the first answer.
   for (const sent of [[`Bearer ${token(1)}`], [`Bearer ${token(1)}`, `Bearer ${token(2)}`]]) {
     await expect(warning).toBeVisible()
@@ -2195,23 +2203,27 @@ for (const second of ['saved', 'refused']) test(`logging out twice in one tab en
   await expect(warning).toHaveCount(0)
 })
 
-test('confirming a logout after another tab logged out offline still ends that login', async ({ page, context }) => {
+test('confirming a second logout after the first one failed still ends that login', async ({ page, context }) => {
   await serveAccounts(context)
   const ended: (string | undefined)[] = []
   let connected = false
-  await context.route('**/api/auth/logout', route => {
-    if (!connected) return route.abort()
+  const { promise: lost, resolve: lose } = Promise.withResolvers<void>()
+  await context.route('**/api/auth/logout', async route => {
+    if (!connected) {
+      await lost
+      return route.abort()
+    }
     ended.push(route.request().headers().authorization)
     return route.fulfill({ json: { ok: true, data: null } })
   })
   const warning = page.getByRole('status').filter({ hasText: 'Keep this page open.' })
   await openProfile(page)
-  const other = await context.newPage()
-  await other.goto('/profile')
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  // The menu still offers the logout while the first one waits for the server.
   await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('button', { name: 'Log Out' }).click()
-  await other.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
-  await expect(warning).toBeAttached()
+  await page.locator('#store-drawer').getByRole('button', { name: 'Log Out' }).click()
+  lose()
+  await expect(warning).toHaveCount(1)
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   connected = true
