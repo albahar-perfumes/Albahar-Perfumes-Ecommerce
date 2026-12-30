@@ -4,10 +4,11 @@ import { withLock } from './locks'
 // Only the server can end a login and clear its HttpOnly cookie. Until it confirms the logout, this keeps the token of
 // the login to end, so a late retry never ends a newer one.
 const KEY = 'logout-unfinished'
-// Saved instead when full storage has no room for the token. The server then ends the login in the cookie.
+// Saved instead when full storage has no room for the token. Only the tab that logged out then knows which login to end.
 const NO_TOKEN = '1'
-// Use memory only when storage is blocked. Another tab may have finished logging out and signed someone else in.
-let fallback: string | null = null
+// Use memory only when storage is blocked or has no room for the token. When it could save NO_TOKEN, another tab may
+// have finished logging out and signed someone else in.
+let fallback: { login: string; marked: boolean } | null = null
 // Changes with every logout request, so a login can tell whether one came after it.
 export const LATEST_KEY = 'latest-logout'
 let latestFallback: string | null = null
@@ -65,17 +66,30 @@ function requestedAt(id: string | null) {
 }
 
 function unfinished() {
-  try { return fallback ?? localStorage.getItem(KEY) } catch { return fallback }
+  if (fallback) return fallback.login
+  try { return localStorage.getItem(KEY) } catch { return null }
 }
 
 export function logoutUnfinished() {
   return unfinished() !== null
 }
 
-/** The token of the login to end, and whether that logout is still the unfinished one. */
+/**
+ * The token of the login to end, if this tab knows it, and whether that logout is still the unfinished one. It is not
+ * once another tab has finished it, and then the cookie and the saved login can belong to someone else.
+ */
 export function unfinishedLogout() {
-  const saved = unfinished()
-  return saved === null ? null : { token: saved === NO_TOKEN ? null : saved, current: () => unfinished() === saved }
+  const login = unfinished()
+  if (login === null) return null
+  const current = () => unfinished() === login && (!fallback?.marked || localStorage.getItem(KEY) === NO_TOKEN)
+  return { token: login === NO_TOKEN ? null : login, current }
+}
+
+/** Forgets a login that this tab alone had to end. */
+export function forgetUnsavedLogout() {
+  if (!fallback) return
+  fallback = null
+  listeners.forEach(notify => notify())
 }
 
 export function latestLogout() {
@@ -101,12 +115,15 @@ export function setLogoutUnfinished(value: boolean, token: string | null = null)
     else try { save(login) } catch {
       // Storage can be full. The saved user is no longer needed, and other tabs wait for the token before they react.
       localStorage.removeItem('user')
-      try { save(login) } catch { save(NO_TOKEN) }
+      try { save(login) } catch {
+        save(NO_TOKEN)
+        fallback = { login, marked: true }
+      }
     }
   } catch {
     shared = false
     if (value) {
-      fallback = login
+      fallback = { login, marked: false }
       latestFallback = id
     }
   }

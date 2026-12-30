@@ -15,9 +15,14 @@ export function signupApi(data: { email: string; password: string; name_ar: stri
   }, signal)
 }
 
-/** Ends the login with this token on the server. Without one, the server ends the login in the cookie. */
-export function logoutApi(token: string | null, signal: AbortSignal) {
-  return fetchApi<null>('/auth/logout', { method: 'POST', credentials: 'include', headers: token ? { Authorization: `Bearer ${token}` } : undefined }, signal)
+/**
+ * Ends the login with this token on the server. Without one the server ends no login, because the cookie can hold
+ * another tab's. The answer clears the cookie, unless the cookie can belong to someone who logged in since.
+ */
+export function logoutApi(token: string | null, clearCookie: boolean, signal: AbortSignal) {
+  return fetchApi<null>('/auth/logout', {
+    method: 'POST', credentials: clearCookie ? 'include' : 'omit', headers: { Authorization: `Bearer ${token ?? 'unknown'}` },
+  }, signal)
 }
 
 export function changePasswordApi(current_password: string, password: string, signal: AbortSignal) {

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { latestLogout, logoutUnfinished, setLogoutUnfinished, unfinishedLogout } from '../lib/logoutState'
+import { forgetUnsavedLogout, latestLogout, logoutUnfinished, setLogoutUnfinished, unfinishedLogout } from '../lib/logoutState'
 
 it('saves the logout for other tabs even when storage is full', () => {
   localStorage.setItem('user', '{"id":1}')
@@ -15,7 +15,7 @@ it('saves the logout for other tabs even when storage is full', () => {
   expect(logoutUnfinished()).toBe(false)
 })
 
-it('keeps the token of the login to end until the logout finishes, or only the logout without room for it', () => {
+it('keeps the token of the login to end until the logout finishes, in memory without room to save it', () => {
   setLogoutUnfinished(true, 'first')
   const first = unfinishedLogout()!
   expect(localStorage.getItem('logout-unfinished')).toBe('first')
@@ -28,7 +28,16 @@ it('keeps the token of the login to end until the logout finishes, or only the l
   setLogoutUnfinished(true, 'second')
   vi.mocked(localStorage.setItem).mockImplementation(save)
   expect(localStorage.getItem('logout-unfinished')).toBe('1')
-  expect([unfinishedLogout()!.token, first.current()]).toEqual([null, false])
+  const second = unfinishedLogout()!
+  expect([second.token, second.current(), first.current()]).toEqual(['second', true, false])
+  // Another tab finishes the logout, but only this tab can end its login.
+  localStorage.removeItem('logout-unfinished')
+  expect([unfinishedLogout()!.token, second.current()]).toEqual(['second', false])
+  forgetUnsavedLogout()
+  expect(unfinishedLogout()).toBeNull()
+  // A tab that did not log out knows only that there was a logout.
+  localStorage.setItem('logout-unfinished', '1')
+  expect(unfinishedLogout()!.token).toBeNull()
   setLogoutUnfinished(false)
   expect(unfinishedLogout()).toBeNull()
 })

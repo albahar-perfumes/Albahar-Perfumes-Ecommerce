@@ -48,10 +48,14 @@ describe('auth', () => {
     assert.equal(await saveProfile(as(phone)), 401)
     assert.equal(await saveProfile({ headers: { Cookie: `token=${phone}` } }), 401)
     assert.equal(await order(phone), 401)
+    const guest = (headers: Record<string, string> = {}) => app.fetch('/api/checkout', { method: 'POST', headers, body: JSON.stringify({
+      items: [{ product_id: 2, quantity: 1 }], guest_email: 'guest@test.com', phone: '+96555512345', address: { street: '1', area: 'Salmiya' } }) })
+    assert.equal((await guest({ Cookie: `token=${phone}` })).status, 401)
     assert.equal(orders(), 0)
     assert.equal(await saveProfile(as(laptop)), 200)
     assert.equal(await order(laptop), 200)
-    assert.equal(orders(), 1)
+    assert.equal((await guest()).status, 200)
+    assert.equal(orders(), 2)
   })
 
   it('keeps a login from before logins had their own identity until it logs out', async () => {

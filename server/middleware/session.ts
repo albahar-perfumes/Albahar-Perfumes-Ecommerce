@@ -34,10 +34,10 @@ export function sessionMiddleware(req: Request, _res: Response, next: NextFuncti
     const payload = verifyToken(token)
     if (payload) {
       const db = getDb()
-      const user = db.prepare(`SELECT id, email, role, session_version FROM users WHERE id = ? AND disabled = 0
-        AND NOT EXISTS (SELECT 1 FROM ended_logins WHERE signature = ?)`).get(payload.id, tokenSignature(token)) as
+      req.loginEnded = !!db.prepare('SELECT 1 FROM ended_logins WHERE signature = ?').get(tokenSignature(token))
+      const user = !req.loginEnded && db.prepare('SELECT id, email, role, session_version FROM users WHERE id = ? AND disabled = 0').get(payload.id) as
         | (Pick<AuthUser, 'id' | 'email' | 'role'> & { session_version: number })
-        | undefined
+        | undefined | false
       if (user && user.session_version === (payload.v ?? 1)) {
         req.user = { ...user, permissions: permissionsFor(user) }
       } else if (!user) {

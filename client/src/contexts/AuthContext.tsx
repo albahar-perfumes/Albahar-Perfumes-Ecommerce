@@ -2,7 +2,7 @@ import { createContext, useContext, useCallback, useEffect, useState, type React
 import { i18n } from '@lingui/core'
 import { changePasswordApi, loginApi, signupApi, logoutApi } from '../lib/api'
 import { activeToken, getTokenFromStorage, keepUnsavedLogin, loginCurrent, tokenMatches } from '../lib/api/core'
-import { announceLogin, changeSession, hearSessions, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, unfinishedLogout, useLogoutUnfinished } from '../lib/logoutState'
+import { announceLogin, changeSession, forgetUnsavedLogout, hearSessions, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, unfinishedLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
 // A preview sign-in is shared with other tabs, but it does not claim guest favourites.
@@ -94,9 +94,9 @@ function forgetSession() {
 async function sendLogout(signal: AbortSignal) {
   const logout = unfinishedLogout()
   if (!logout) return
-  await logoutApi(logout.token, signal)
+  await logoutApi(logout.token, logout.current(), signal)
   // Another tab can finish this logout first and log in again before this answer arrives.
-  if (!logout.current()) return
+  if (!logout.current()) return forgetUnsavedLogout()
   // A login that was already on its way may have saved a session since the logout was requested.
   forgetSession()
   window.dispatchEvent(new Event('session-expired'))

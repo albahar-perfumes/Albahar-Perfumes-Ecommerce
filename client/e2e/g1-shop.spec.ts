@@ -2037,6 +2037,47 @@ test('an offline logout ends the login it was meant for after a reload', async (
   expect(ended).toEqual(['Bearer shopper-7'])
 })
 
+test('an offline logout without room to save its login never ends the login of another tab', async ({ page, context }) => {
+  await serveAccounts(context)
+  await page.goto('/')
+  await expect(page.getByRole('banner')).toBeVisible()
+  // Fill the storage up to the browser's limit, then leave room for the logout markers but not for a token.
+  await page.evaluate(() => {
+    let fill = ''
+    for (let size = 2 ** 22; size >= 1; size /= 2) try {
+      localStorage.setItem('fill', fill + 'x'.repeat(size))
+      fill += 'x'.repeat(size)
+    } catch { /* Try a smaller piece. */ }
+    localStorage.setItem('fill', fill.slice(200))
+  })
+  const token = (login: number) => `shopper-8-${login}-${'x'.repeat(300)}`
+  let logins = 0, connected = false
+  await context.route('**/api/auth/login', route => route.fulfill({ json: { ok: true, data: { user: shopper(8, 'Huda'), token: token(++logins) } } }))
+  const ended: (string | undefined)[] = []
+  await context.route('**/api/auth/logout', route => {
+    if (!connected) return route.abort()
+    ended.push(route.request().headers().authorization)
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  const other = await context.newPage()
+  for (const tab of [page, other]) {
+    await sendLogin(tab)
+    await expect(tab.getByRole('main').getByText('Huda home')).toBeVisible()
+  }
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Keep this page open.' })).toBeVisible()
+  await expect(other).toHaveURL(/\/login/)
+  connected = true
+  // The other tab does not know which login to end. It can still finish first.
+  await other.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => other.evaluate(() => localStorage.getItem('logout-unfinished'))).toBeNull()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => ended).toContain(`Bearer ${token(1)}`)
+  expect(ended).not.toContain(undefined)
+  expect(ended).not.toContain(`Bearer ${token(2)}`)
+  await expect(page.getByRole('status').filter({ hasText: 'Keep this page open.' })).toHaveCount(0)
+})
+
 test('a cash order with a login that has ended is refused and leaves nothing to recover', async ({ page, context }) => {
   await serveAccounts(context)
   await context.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, cashOrderLimit: 100, deliveryEstimate: { ar: 'اليوم', en: 'Today' } } } }))
@@ -2082,10 +2123,8 @@ test('without a browser lock, a late logout answer does not end the login after 
   await expect.poll(() => sent).toEqual(['logout'])
   await openInPlace(page, '/login?redirect=/profile')
   await fillLogin(page)
-  await page.waitForTimeout(500)
+  await expect(main.locator('[type=submit]')).toHaveAttribute('aria-disabled', 'true')
   release()
-  await expect(main.getByText('Huda home')).toBeVisible()
-  await page.waitForTimeout(500)
   await expect(main.getByText('Huda home')).toBeVisible()
   expect(sent).toEqual(['logout', 'login'])
 })
@@ -2093,17 +2132,12 @@ test('without a browser lock, a late logout answer does not end the login after 
 for (const siteData of ['allowed', 'blocked']) test(`the last login submitted is the one that stays, with site data ${siteData}`, async ({ page, context }) => {
   if (siteData === 'blocked') await context.addInitScript(blockSiteData)
   await serveAccounts(context)
-  const { promise: answer, resolve: release } = Promise.withResolvers<void>()
-  const { promise: answered, resolve: settle } = Promise.withResolvers<void>()
   const sent: string[] = []
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/auth/login', route => {
     const { email } = route.request().postDataJSON()
     sent.push(email)
+    // The first login never gets an answer.
     if (email !== '7@example.test') return route.fallback()
-    await answer
-    // The browser may already have dropped this request.
-    await route.fulfill({ json: { ok: true, data: { user: shopper(7, 'Noura'), token: 'shopper-7' } } }).catch(() => {})
-    settle()
   })
   await page.goto('/login?redirect=/profile&lang=en')
   await fillLogin(page, '7@example.test')
@@ -2111,13 +2145,11 @@ for (const siteData of ['allowed', 'blocked']) test(`the last login submitted is
   await openInPlace(page, '/products')
   await expect(page.getByRole('button', { name: 'Save Rosewood', exact: true })).toBeVisible()
   await openInPlace(page, '/login?redirect=/profile')
+  const dropped = page.waitForEvent('requestfailed', request => request.url().endsWith('/api/auth/login'))
   await fillLogin(page)
-  const main = page.getByRole('main')
-  await expect(main.getByText('Huda home')).toBeVisible()
-  release()
-  await answered
-  await page.waitForTimeout(500)
-  await expect(main.getByText('Huda home')).toBeVisible()
+  // The browser no longer waits for the first login, so a late answer cannot replace the second.
+  expect((await dropped).postDataJSON().email).toBe('7@example.test')
+  await expect(page.getByRole('main').getByText('Huda home')).toBeVisible()
   expect(sent).toEqual(['7@example.test', '8@example.test'])
 })
 
