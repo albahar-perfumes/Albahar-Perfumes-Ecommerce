@@ -204,7 +204,8 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   }
   useEffect(() => {
     if (confirmation || adding || blocker.state === 'blocked') dialog.current?.showModal()
-  }, [confirmation, adding, blocker.state])
+    // Not blocker.state: staff can cancel and leave again before a render, and it is "blocked" both times.
+  }, [confirmation, adding, blocker])
   function reset(next: HomeHero) {
     if (current.type === 'hero') ask('replace', () => { update({ ...current, content: next }); setSlot('desk') })
   }
