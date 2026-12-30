@@ -58,6 +58,8 @@ export function AdminNotice() {
       const grown = element.offsetHeight - lastHeight.current
       lastHeight.current = element.offsetHeight
       style.setProperty('--admin-notice-height', `${element.offsetHeight}px`)
+      // A message of the same height covers nothing new.
+      if (!grown) return
       // The browser scrolls only when focus moves, so also clear the field already in use.
       const field = document.activeElement
       if (!field?.matches(':focus-visible') || field.contains(element) || element.contains(field) || field.closest('dialog, [role=dialog]')) return
