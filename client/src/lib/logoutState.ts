@@ -9,6 +9,8 @@ const NO_TOKEN = '1'
 // Use memory only when storage is blocked or has no room for the token. Another tab may have finished logging out and
 // signed someone else in. `marked` tells whether storage kept NO_TOKEN.
 let fallback: { login: string; marked: boolean } | null = null
+// Logins that only this tab still has to end, from before the shopper logged out of a newer one here.
+const earlier = new Set<string>()
 // Changes with every logout request, so a login can tell whether one came after it.
 export const LATEST_KEY = 'latest-logout'
 let latestFallback: string | null = null
@@ -66,6 +68,7 @@ function requestedAt(id: string | null) {
 }
 
 function unfinished() {
+  for (const login of earlier) return login
   if (fallback) return fallback.login
   try { return localStorage.getItem(KEY) } catch { return null }
 }
@@ -82,20 +85,20 @@ export function unfinishedLogout() {
   const login = unfinished()
   if (login === null) return null
   const current = () => {
-    if (unfinished() !== login) return false
+    if (earlier.size || unfinished() !== login) return false
     if (!fallback) return true
     // The logout removed the saved token, so a saved one belongs to a newer login. Any marker other than the one this tab
     // saved, if it could, belongs to a newer logout.
     try { return !localStorage.getItem('token') && localStorage.getItem(KEY) === (fallback.marked ? NO_TOKEN : null) } catch { return true }
   }
-  return { token: login === NO_TOKEN ? null : login, current }
-}
-
-/** Forgets a login that this tab alone had to end. */
-export function forgetUnsavedLogout() {
-  if (!fallback) return
-  fallback = null
-  listeners.forEach(notify => notify())
+  /** Forgets this login if this tab alone had to end it. Returns whether this tab has logged out of a newer one since. */
+  const forget = () => {
+    const replaced = earlier.delete(login)
+    if (fallback?.login === login) fallback = null
+    listeners.forEach(notify => notify())
+    return replaced
+  }
+  return { token: login === NO_TOKEN ? null : login, current, forget }
 }
 
 export function latestLogout() {
@@ -107,8 +110,9 @@ export function latestLogout() {
 
 /** Takes the token of the login to end. Returns false if the browser refused every way to tell other tabs. */
 export function setLogoutUnfinished(value: boolean, token: string | null = null) {
-  fallback = null
   const login = token ?? NO_TOKEN
+  if (value && fallback && fallback.login !== login && fallback.login !== NO_TOKEN) earlier.add(fallback.login)
+  fallback = null
   let shared = true
   const id = `${Date.now()} ${Math.random()}`
   function save(login: string) {

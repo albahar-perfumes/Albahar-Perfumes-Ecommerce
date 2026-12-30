@@ -2,7 +2,7 @@ import { createContext, useContext, useCallback, useEffect, useState, type React
 import { i18n } from '@lingui/core'
 import { changePasswordApi, loginApi, signupApi, logoutApi } from '../lib/api'
 import { activeToken, getTokenFromStorage, keepUnsavedLogin, loginCurrent, tokenMatches } from '../lib/api/core'
-import { announceLogin, changeSession, forgetUnsavedLogout, hearSessions, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, unfinishedLogout, useLogoutUnfinished } from '../lib/logoutState'
+import { announceLogin, changeSession, hearSessions, LATEST_KEY, latestLogout, logoutUnfinished, setLogoutUnfinished, subscribeLogout, unfinishedLogout, useLogoutUnfinished } from '../lib/logoutState'
 import type { User } from '../lib/types'
 
 // A preview sign-in is shared with other tabs, but it does not claim guest favourites.
@@ -91,12 +91,12 @@ function forgetSession() {
   } catch { /* Storage is optional. */ }
 }
 
-async function sendLogout(signal: AbortSignal) {
+async function sendLogout(signal: AbortSignal): Promise<void> {
   const logout = unfinishedLogout()
   if (!logout) return
   await logoutApi(logout.token, logout.current(), signal)
   // Another tab can finish this logout first and log in again before this answer arrives.
-  if (!logout.current()) return forgetUnsavedLogout()
+  if (!logout.current()) return logout.forget() ? sendLogout(signal) : undefined
   // A login that was already on its way may have saved a session since the logout was requested.
   forgetSession()
   window.dispatchEvent(new Event('session-expired'))
@@ -204,7 +204,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRequestedLogout(true)
     setLogoutFailed(false)
     // Another tab can have replaced this page's login. This logout ends the one in use now.
-    setOtherTabsOpen(!setLogoutUnfinished(true, activeToken() ?? token))
+    const ending = activeToken() ?? token
+    // A confirmation can stay open while the login it was for is logged out. That logout still knows which login to end.
+    if (ending || !logoutUnfinished()) setOtherTabsOpen(!setLogoutUnfinished(true, ending))
     // Clear storage now. The page can close or reload before the server responds.
     forgetSession()
     await finishLogout().catch(() => {

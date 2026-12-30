@@ -2154,6 +2154,72 @@ test('a late logout that could not be saved leaves the unfinished logout of anot
   for (const tab of [page, other]) await expect(warning(tab)).toHaveCount(0)
 })
 
+for (const second of ['saved', 'refused']) test(`logging out twice in one tab ends both logins with the second logout ${second} by storage`, async ({ page, context }) => {
+  test.slow() // Three page loads fetch the unbundled client.
+  const token = await serveLongTokens(context)
+  await page.goto('/')
+  await expect(page.getByRole('banner')).toBeVisible()
+  await fillStorage(page, 0)
+  const ended: (string | undefined)[] = []
+  let answers = 0
+  await context.route('**/api/auth/logout', route => route.abort())
+  await page.route('**/api/auth/logout', route => {
+    if (!answers) return route.abort()
+    answers--
+    ended.push(route.request().headers().authorization)
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  const warning = page.getByRole('status').filter({ hasText: 'Keep this page open.' })
+  await sendLogin(page)
+  await page.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(warning).toBeVisible()
+  // Someone frees storage in another tab and logs in there. The first tab then shows that login.
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.evaluate(() => localStorage.removeItem('fill'))
+  await sendLogin(other)
+  await expect(other.getByRole('main').getByText('Huda home')).toBeVisible()
+  if (second === 'refused') await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') } })
+  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Log Out' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(other).toHaveURL(/\/login/)
+  await expect(warning).toBeVisible()
+  // The connection drops again after the first answer.
+  for (const sent of [[`Bearer ${token(1)}`], [`Bearer ${token(1)}`, `Bearer ${token(2)}`]]) {
+    await expect(warning).toBeVisible()
+    answers = 1
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect.poll(() => ended).toEqual(sent)
+  }
+  await expect(warning).toHaveCount(0)
+})
+
+test('confirming a logout after another tab logged out offline still ends that login', async ({ page, context }) => {
+  await serveAccounts(context)
+  const ended: (string | undefined)[] = []
+  let connected = false
+  await context.route('**/api/auth/logout', route => {
+    if (!connected) return route.abort()
+    ended.push(route.request().headers().authorization)
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  const warning = page.getByRole('status').filter({ hasText: 'Keep this page open.' })
+  await openProfile(page)
+  const other = await context.newPage()
+  await other.goto('/profile')
+  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Log Out' }).click()
+  await other.getByRole('main').getByRole('button', { name: 'Log Out' }).click()
+  await expect(warning).toBeAttached()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  connected = true
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(warning).toHaveCount(0)
+  expect(ended).toContain('Bearer shopper-7')
+})
+
 test('a cash order with a login that has ended is refused and leaves nothing to recover', async ({ page, context }) => {
   await serveAccounts(context)
   await context.route('**/api/settings', route => route.fulfill({ json: { ok: true, data: { deliveryFee: 3, cashOrderLimit: 100, deliveryEstimate: { ar: 'اليوم', en: 'Today' } } } }))
