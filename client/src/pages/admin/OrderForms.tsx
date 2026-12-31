@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react'
+import { cancelUnknown } from '../../../../server/lib/destinations'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
+import { countryAbroad, countryName } from '../../lib/abroad'
 import { BRANCH_KEYS } from '../../lib/config'
 import { branchLabel, refundMethods } from '../../lib/orderLabels'
 import { returnable, type OrderForm } from '../../lib/orderSteps'
@@ -54,6 +56,7 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
   const [opened, setOpened] = useState(order)
   const { id, history = [], payment_method: payment } = order
   const amount = formatKWD(order.total)
+  const abroad = countryAbroad(order)
 
   async function save(write: Promise<boolean>) {
     setMissing('')
@@ -75,9 +78,12 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
   }
 
   if (form === 'pack') return body(i18n.t('Book a courier'), busy ? i18n.t('Booking courier...') : i18n.t('Book courier'),
-    data => void save(changes.book(opened, String(data.get('branch')),
-      // Armada refused this attempt, and staff can see why. Booking again is the next attempt.
-      () => setOpened({ ...opened, delivery_retry_attempt: (opened.delivery_retry_attempt ?? 0) + 1 }))), <>
+    data => void save(changes.book(opened, abroad ? null : String(data.get('branch')),
+      // The courier refused this attempt, and staff can see why. Booking again is the next attempt.
+      () => setOpened({ ...opened, delivery_retry_attempt: (opened.delivery_retry_attempt ?? 0) + 1 }))), abroad ? <>
+      <p>{i18n.t('Pack N Move ships this order to {country}.', { country: countryName(abroad) })}</p>
+      <p>{i18n.t('After you book, print the shipping label and the commercial invoice and attach them to the parcel.')}</p>
+    </> : <>
       <Branches legend={i18n.t('Which branch should the courier collect from?')} />
       <p>{payment === 'cash_on_delivery' ? i18n.t('The driver collects {amount} in cash.', { amount }) : i18n.t('The order is paid. The driver collects nothing.')}</p>
     </>)
@@ -87,7 +93,9 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
     const booked = order.delivery_id && !['canceled', 'failed'].includes(String(order.delivery_status))
     return body(i18n.t('Cancel order {id}?', { id }), i18n.t('Cancel order'), () => void save(changes.cancel(opened)), <ul className="space-y-2">
       <li>{collected ? i18n.t('The courier collected the items. They will not go back into stock.') : i18n.t('The items go back into stock.')}</li>
-      {booked && <li>{i18n.t('The Armada booking is cancelled.')}</li>}
+      {order.delivery_status === cancelUnknown && <li>{i18n.t('Pack N Move did not answer the last cancellation. This asks again.')}</li>}
+      {booked && <li>{abroad ? i18n.t('Pack N Move reviews every cancellation. Until it approves, the order stays open and its items stay out of stock.')
+        : i18n.t('The Armada booking is cancelled.')}</li>}
       {order.payment_status === 'paid' && <li>{i18n.t('The customer has paid. Record the refund after you cancel.')}</li>}
       <li className="font-semibold text-destructive">{i18n.t('You cannot undo this.')}</li>
     </ul>, true)
@@ -123,8 +131,10 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
     const full = remaining.every(i => Number(quantities[i.id]) === i.left)
     return body(i18n.t('Record return'), full ? i18n.t('Return all remaining items') : i18n.t('Record partial return'), data => {
       if (!items.length) return setMissing(i18n.t('Enter the quantity of each item the customer returned.'))
-      void save(changes.act(opened, { action: 'returns', branch: String(data.get('branch')), sealed: true, ...(full ? { kind: 'full' } : { kind: 'partial', items }) }))
+      void save(changes.act(opened, { action: 'returns', branch: String(data.get('branch')), sealed: true,
+        ...(abroad && { requested: String(data.get('requested')) }), ...(full ? { kind: 'full' } : { kind: 'partial', items }) }))
     }, <>
+      {abroad && <label>{i18n.t('Date the customer asked for the return')}<Input name="requested" type="date" className="mt-1 min-h-12" required /></label>}
       <Branches legend={i18n.t('Return branch')} />
       {remaining.map(item => <label key={item.id} className="flex items-center justify-between gap-3">
         <span className="min-w-0">{locale === 'ar' ? item.product_name_ar : item.product_name_en} {' '}

@@ -1,4 +1,5 @@
 import { fetchApi, fetchPage, request } from './core'
+import { courierTag } from '../../../../server/lib/destinations'
 import type { OrderStatus } from '../config'
 import type { ApiResponse, OrderQueue, RefundMethod, ReturnedItem } from '../types'
 import type { Address, Product, AdminOrder, Order, Coupon, AdminCustomer, CustomerOrder, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
@@ -62,6 +63,7 @@ export type OrderFilters = {
   payment_method: Order['payment_method'] | 'all'
   payment_status: Order['payment_status'] | 'all'
   settlement_status: NonNullable<AdminOrder['settlement_status']> | 'all'
+  destination: 'kuwait' | 'international' | 'all'
 }
 
 /** A search from the work queue looks through every order, including the ones no longer in the queue. */
@@ -99,8 +101,7 @@ const seen = ({ history }: AdminOrder) => ({ 'If-Match': `"${history?.[0]?.id ??
 /** The newest event that concerns the courier. */
 export const courierEvent = ({ history }: AdminOrder) => history?.find(h => h.field !== 'invoice' && h.field !== 'settlement')?.id ?? 0
 
-/** Identifies the courier attempt staff saw. A refused booking adds no event, so the attempt number counts too. */
-export const seenCourier = (order: AdminOrder) => ({ 'If-Match': `"${order.delivery_retry_attempt ?? 0}-${courierEvent(order)}"` })
+export const seenCourier = (order: AdminOrder) => ({ 'If-Match': courierTag(order, courierEvent(order)) })
 
 export function updateOrderStatus(order: AdminOrder, status: string, signal?: AbortSignal) {
   return fetchApi<Order>(`/admin/orders/${order.id}/status`, { method: 'PATCH', headers: seenCourier(order), body: JSON.stringify({ status }) }, signal)
@@ -169,7 +170,7 @@ export function markOrderPaid(id: number, signal?: AbortSignal) {
 
 type OrderAction = { action: 'refusal' } | { action: 'clear-cash-block'; phone?: string | null }
   | { action: 'check-refund'; reference?: string }
-  | { action: 'returns'; branch: string; sealed: true } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
+  | { action: 'returns'; branch: string; sealed: true; requested?: string } & ({ kind: 'full' } | { kind: 'partial'; items: ReturnedItem[] })
   | { action: 'refunds'; amount: number; method: RefundMethod; note: string }
   | { action: 'gateway'; amount: number; note: string }
   | { action: 'cash-payment'; payment_status: 'pending' | 'paid'; note: string }

@@ -21,7 +21,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [AlBahar Per
 | Search           | Elasticsearch 8 (product search + suggestions, graceful fallback) + SQLite FTS5 |
 | Email            | Resend (password resets and invoice links)                     |
 | Payments         | uPayments (KNET, Visa, Mastercard, Apple Pay, Google Pay)      |
-| Delivery         | Armada Delivery API v2                                         |
+| Delivery         | Armada Delivery API v2 in Kuwait, Pack N Move Shipments API abroad |
 | Notifications    | WhatsApp via Kapso (WhatsApp Cloud API), retries               |
 | Analytics        | GA4 with web-vitals, Google Ads, Clarity, Meta and TikTok Pixel, loaded after cookie consent |
 | Geocoding        | OpenStreetMap Nominatim (address autocomplete, proxied + cached) |
@@ -41,6 +41,7 @@ A full-stack, bilingual (Arabic/English) e-commerce store built for [AlBahar Per
 - Shopping cart with coupon/discount code support
 - Customers can pay online through uPayments or choose cash on delivery for eligible Kuwait orders.
 - Order management with real-time delivery dispatch via Armada (3 Kuwait branches) and live per-order fee estimates
+- International orders to Saudi Arabia, the UAE, Qatar, Bahrain and Oman with Pack N Move. Every country is closed until staff open it.
 - Customer accounts — order history, saved addresses
 - Product reviews and ratings
 - Admin for phones and desktop with today's sales, orders, stock per size, customers, offers and shop content
@@ -208,6 +209,9 @@ Docker excludes `.env` from the image. Set runtime variables under `services.app
 | `ARMADA_BRANCH_FAHAD`       | Armada branch ID for Fahad Al Ahmad location                                                |
 | `ARMADA_BRANCH_QURAIN`      | Armada branch ID for Qurain location                                                        |
 | `ARMADA_BRANCH_BNEID`       | Armada branch ID for Bneid Al Qar location                                                  |
+| `PNM_API_URL`               | Pack N Move API address. The demo is `https://dev.pnm-ics.com/api`. International shipping stays off without it. |
+| `PNM_API_KEY`               | Pack N Move API key. The server sends it in `Authorization` without `Bearer`. International shipping stays off without it. |
+| `PNM_SHIPPER_ID`            | Address book ID of the store in Pack N Move. Leave it empty only if the account uses the "Use PNM KW Address" setting. |
 | `SENTRY_DSN`                | Sentry DSN for server error tracking                                                        |
 | `VITE_SENTRY_DSN`           | Sentry DSN for client error tracking (dev only; Docker builds use `SENTRY_DSN`)             |
 | `SENTRY_AUTH_TOKEN`         | Optional — Sentry auth token for uploading sourcemaps at build time                         |
@@ -354,6 +358,15 @@ npm run dev   # fresh DB will be created and seeded automatically
 5. After deployment, paste `https://albaharperfumes.com/api/delivery/webhook` into the webhook URL field and enable all 5 events (Accepted, En_route, Completed, Failed, Canceled)
 6. Set `ARMADA_WEBHOOK_SECRET` only if the sender supplies the matching header. After acknowledgment, the server reads the delivery or wallet directly from Armada. A conflicting status, failed lookup or unverified order association leaves the order unchanged. Check the provider dashboard for unresolved bookings before retrying.
 7. Billing is **prepaid**: Armada rejects new deliveries when the wallet is below the minimum fee (1.500 KWD), so keep it topped up. Set a low-balance threshold in the dashboard to get a `wallet.balance_low` webhook (sent to WhatsApp).
+
+### Pack N Move (international)
+
+1. Ask Pack N Move for a production API key. The API documentation is at [dev.pnm-ics.com](https://dev.pnm-ics.com/api/documentation).
+2. Create the store's own address with `POST /address_books` and copy its ID.
+3. Set `PNM_API_URL`, `PNM_API_KEY` and `PNM_SHIPPER_ID`, then restart the server.
+4. Complete the [international launch checklist](#international-launch-checklist) before you open a country.
+
+Pack N Move sends no webhooks. The server asks for the status of up to 40 parcels every 30 minutes. An event that arrives late never moves a parcel back a step.
 
 ### WhatsApp notifications (Kapso)
 
@@ -513,6 +526,17 @@ Invoice downloads return a private PDF attachment. An invalid or expired guest l
 | GET    | `/api/payment/order-items` | Signed | Order items for post-payment review popup |
 | POST   | `/api/payment/webhook`   | None     | uPayments webhook                  |
 | POST   | `/api/payment/refund`    | Staff    | Request a uPayments refund with up to two decimal places |
+| GET    | `/api/shipping/destinations` | None | Open countries with their delivery estimate and duties terms |
+| POST   | `/api/shipping/quote`    | None     | Delivery fee, duties and blocked products for a cart sent abroad |
+| POST   | `/api/admin/orders/:id/shipment` | Staff | Pack an international order and book Pack N Move |
+| POST   | `/api/admin/orders/:id/shipment/refresh` | Staff | Read the latest tracking from Pack N Move |
+| POST   | `/api/admin/orders/:id/shipment/link` | Staff | Attach the shipment number of a booking that Pack N Move did not confirm |
+| POST   | `/api/admin/orders/:id/shipment/cancellation` | Staff | Record the decision of Pack N Move on a cancellation |
+| POST   | `/api/admin/orders/:id/customs` | Staff | Record the customs status |
+| GET    | `/api/admin/orders/:id/commercial-invoice` | View orders | Download the customs invoice |
+| GET    | `/api/admin/destinations` | Edit store settings | Read every country, open or closed |
+| PUT    | `/api/admin/destinations/:country` | Edit store settings | Save the rates and terms of one country |
+| GET, PUT | `/api/admin/products/:id/shipping` | Edit products and stock | Customs details and parcel sizes of a product |
 | POST   | `/api/delivery/estimate` | None     | Armada fee estimate for an address |
 | GET    | `/api/settings`          | None     | Public store settings              |
 | PATCH  | `/api/admin/settings`    | Admin    | Save store settings                |
@@ -540,6 +564,38 @@ The five main pages are at the bottom of the screen: Today, Orders, Stock, Custo
 - **Stock** changes the price and quantity of each size. If an order changes the stock during an edit, the save stops and shows the new quantity. Open a product to change its text, photos, sizes and documents.
 - **Customers** finds a customer by name, email or part of a phone number. It needs the "View orders" permission. Staff need "Edit wholesale prices" to change the "Wholesale customer" setting. It applies only to manual orders.
 - **Offers** holds sales and discount codes.
+
+## International shipping
+
+Staff with "Edit store settings" open **International shipping** in the admin. Each country has its own rates, delivery estimate, exchange rate, free delivery amount and duties terms. A country can open only when it has rates, both estimates and an exchange rate, and the international policy is published. The shop shows no country choice while every country is closed.
+
+1. Open each product and complete its shipping details: customs code, origin, contents, agarwood, allowed countries and the packed weight and size of each unit. Shoppers abroad cannot order a product until this is complete.
+2. The fee uses the actual weight or the size weight (cm³ / 5000) of the whole parcel, whichever is higher. It never uses the Kuwait delivery fee or free delivery amount.
+3. Customers abroad pay online in KWD. The total in their own currency is approximate. The server asks uPayments for its card page, because KNET takes only Kuwaiti cards.
+4. On a confirmed order, staff book Pack N Move, then print the shipping label and the commercial invoice. If Pack N Move sends no label, staff print it in its portal. The order shows any error from the courier that Pack N Move uses.
+5. If Pack N Move does not confirm a booking, staff look for the order reference in its portal. They enter the shipment number, or release the hold if the portal has no shipment. The server never books again by itself.
+6. Pack N Move reviews every cancellation. The order and its stock stay as they are until staff record the decision. If a cancellation gets no answer, the parcel cannot leave the store until staff record the decision or cancel again. A "Cancelled" event in the tracking never frees a parcel by itself. In the store, the parcel waits until staff check the portal and record what they see. After dispatch, staff check the portal and record the failed delivery.
+7. For a return from abroad, staff enter the date the customer asked for it. That date must be within the return window. The parcel itself can arrive later.
+
+### International launch checklist
+
+This list comes from section 9 of the requirements brief. It is not legal advice. Confirm each point for each country with Pack N Move, a customs broker and a lawyer.
+
+- [ ] The store has a production API key, a shipper address and agreed rates. The demo account has no rate card, so the app uses the rates that staff enter.
+- [ ] Pack N Move confirmed how to declare one parcel with products of different origins. The app declares the origin with the highest value and lists every origin on the commercial invoice.
+- [ ] Pack N Move confirmed who pays duties in each country (DAP or DDP) and how it bills the store for DDP.
+- [ ] uPayments confirmed that the merchant account accepts foreign cards and the `cc` card page. One real order proved it.
+- [ ] **B1, agarwood.** The CITES authority in Kuwait and in each country confirmed which oud products need a permit. Bakhoor is sold as chips, which the retail exemption does not cover.
+- [ ] **B2, alcohol.** Pack N Move accepted alcohol-based perfume in writing, with its packaging, labels, quantity limits and safety data sheets.
+- [ ] **B3, export.** The store has the steps for the export declaration and the certificate of origin.
+- [ ] **B4, import duties.** The duties terms at checkout match what the courier collects.
+- [ ] **B5, cosmetics rules.** The broker checked registration, labelling and importer rules, for example SFDA in Saudi Arabia.
+- [ ] **B6, restricted countries.** Pack N Move serves every open country, and each country allows the products sent there.
+- [ ] **B7, consumer rights.** The lawyer approved the international returns text for each country.
+- [ ] **B8, personal data.** The published privacy policy names Pack N Move and covers the privacy laws of each country.
+- [ ] **B9, tax invoices.** The accountant confirmed whether the store must register for tax abroad.
+- [ ] **B10, insurance.** The store knows Pack N Move's liability limits and claim period, and decided whether valuable oud needs extra cover.
+- [ ] The published shipping policy no longer says that the store delivers only within Kuwait, and the returns policy and terms link to the international policy. Add those links after you publish it, because a page cannot be published while it links to an unpublished policy. An upgrade never changes policy text that is already in the admin.
 
 ## Campaign pages
 
@@ -669,6 +725,7 @@ Keep provider tests separate from local staging. Use a disposable database and a
 
 * For uPayments, set `UPAYMENTS_ENVIRONMENT=sandbox`, `UPAYMENTS_API_KEY` and `UPAYMENTS_SECRET` in the test process. Leave delivery credentials unset. Use the [sandbox cards](https://developers.upayments.com/reference/test-cards) and the Mastercard test emulator. Verify the order, merchant reference, KWD amount and currency on the signed status response. The card session ID can differ from the checkout session ID. Replay the callback and check that the order confirms once. Submit one refund through the admin route. Query `check-refund` with the original transaction's `refund_order_id`. A pending refund is not proof of settlement.
 * For Armada, use a separate Test mode account, branch and callback URL. Verify `test_mode: true` and compare the simulated delivery code and status with the signed lookup. Confirm the order advances once per change. The offline checks in `server/src/tests/delivery-webhook.test.ts` cover conflicting reports, unavailable reads, repeated IDs and low balances.
+* For Pack N Move, use the demo address and key with a disposable database and invented recipients. Book one order, read its tracking, open the label and request a cancellation. The offline checks are in `server/src/tests/international.test.ts`.
 * Use a test Resend key and inbox for password reset. Use a separate Kapso sender and test recipient for order and delivery notifications. Verify receipt and check that a repeated callback sends no duplicate.
 * For recovery, create a SQLite `.backup` of a synthetic database. Use `rclone copyto` with a dedicated test bucket and unique object name. Download to a new file, compare checksums, run `PRAGMA integrity_check` and compare order and stock counts. The scheduled backup script targets production.
 * On a physical iPhone, open the HTTPS test site in Safari. Check both languages, saved theme, keyboard and address entry, product navigation, payment return and Back. Then follow **Install app** in the admin. Check the home screen icon, login, logout and the offline page. Record the iOS version and result separately from WebKit CI.

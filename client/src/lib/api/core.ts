@@ -154,6 +154,14 @@ export async function fetchPdf(path: string) {
   return body
 }
 
+export function saveFile(blob: Blob, name: string) {
+  const link = document.createElement('a')
+  link.download = name
+  link.href = URL.createObjectURL(blob)
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+}
+
 /** Sends a form and reports upload progress, which fetch cannot do. */
 export function uploadForm<T>(path: string, method: 'POST' | 'PUT', form: FormData, onProgress: (percent: number) => void, signal: AbortSignal) {
   const headers = authHeaders()

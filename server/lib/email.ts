@@ -31,6 +31,23 @@ export async function sendInvoiceEmail(to: string, invoice: { subject: string; u
   } catch { return false }
 }
 
+/** Tells a customer abroad that the courier has the parcel. */
+export async function sendShipmentEmail(to: string, { id, url, locale }: { id: number; url: string; locale: 'ar' | 'en' }) {
+  const resend = getResend()
+  if (!resend) return false
+  const ar = locale === 'ar'
+  const subject = ar ? `شحنّا طلبك ALB-${id}` : `We shipped your order ALB-${id}`
+  const action = ar ? 'تتبّع الشحنة' : 'Track your parcel'
+  try {
+    const { data, error } = await resend.emails.send({
+      from: 'AlBahar Perfumes <no-reply@albaharperfumes.com>', to, subject, text: `${subject}
+${action}: ${url}`,
+      html: `<div lang="${locale}" dir="${ar ? 'rtl' : 'ltr'}"><p>${subject}</p><p><a href="${url.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}">${action}</a></p></div>`,
+    })
+    return !error && !!data?.id
+  } catch { return false }
+}
+
 export async function sendPasswordResetEmail(to: string, token: string, nameEn: string): Promise<boolean> {
   const resend = getResend()
   if (!resend) return false

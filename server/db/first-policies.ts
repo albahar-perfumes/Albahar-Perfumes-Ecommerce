@@ -6,7 +6,7 @@ import { policyKey, policySlugs, type PolicySlug } from '../lib/policies.js'
 const text: Record<PolicySlug, Bilingual> = {
   shipping: {
     ar: `
-<p>نوصّل طلبك داخل الكويت فقط.</p>
+<p>توضّح هذه الصفحة شروط التوصيل داخل الكويت.</p>
 <h2>موعد التوصيل المتوقع</h2>
 <p><strong>{deliveryEstimate}</strong></p>
 <p>يظهر لك موعد التوصيل المتوقع عند إتمام الشراء وقبل الدفع. وإذا توقعنا تأخيرًا، فسنتواصل معك.</p>
@@ -24,7 +24,7 @@ const text: Record<PolicySlug, Bilingual> = {
 <p>إذا مضى أكثر من ١٤ يومًا على موعد التوصيل المتفق عليه ولم يصلك طلبك، فيمكنك إلغاؤه واسترداد المبلغ كاملًا، ما لم تتفق معنا على موعد لاحق للتوصيل.</p>
 `,
     en: `
-<p>We deliver only within Kuwait.</p>
+<p>This page covers delivery within Kuwait.</p>
 <h2>Delivery estimate</h2>
 <p><strong>{deliveryEstimate}</strong></p>
 <p>You'll see the delivery estimate at checkout before you pay. If we expect a delay, we'll contact you.</p>
@@ -40,6 +40,40 @@ const text: Record<PolicySlug, Bilingual> = {
 <p>Check your phone number and address before you place your order. If the courier can't reach you or the address is incorrect, we'll contact you to arrange another delivery or cancel the order.</p>
 <h2>Late delivery</h2>
 <p>If more than 14 days have passed since the agreed delivery date and you're still waiting for your order, you can cancel it for a full refund. This applies unless you've agreed to a later date with us.</p>
+`,
+  },
+  international: {
+    ar: `
+<p>نشحن الطلبات الدولية من الكويت مع شركة Pack N Move إلى الدول التي تظهر في صفحة إتمام الشراء.</p>
+<h2>الرسوم وموعد التوصيل</h2>
+<p>تعتمد رسوم الشحن على الدولة ووزن الطرد. تظهر لك الرسوم وموعد التوصيل المتوقع قبل الدفع.</p>
+<p>ندرج الأسعار ونحصّلها بالدينار الكويتي. قد يختلف المبلغ التقريبي بعملتك عن المبلغ الذي يخصمه البنك.</p>
+<h2>الرسوم الجمركية والضرائب</h2>
+<p>توضّح صفحة إتمام الشراء ما إذا كان السعر يشمل رسوم الاستيراد والضرائب. إذا لم تكن مشمولة، تدفعها أنت لشركة الشحن أو الجمارك قبل استلام الطرد.</p>
+<h2>المنتجات التي لا يمكننا شحنها</h2>
+<p>تقيّد بعض الدول وشركات الشحن العطور الكحولية وخشب العود. نخبرك في السلة وعند إتمام الشراء إذا كان منتج في طلبك لا يُشحن إلى دولتك.</p>
+<h2>الإرجاع من خارج الكويت</h2>
+<p>أخبرنا خلال {returnDays} يومًا من استلام طلبك إذا أردت إرجاع منتج مختوم بحالته الأصلية. انتظر تعليماتنا قبل إرساله.</p>
+<p>تدفع أنت تكلفة شحن الإرجاع. لا نردّ رسوم الشحن الأصلية أو رسوم الاستيراد والضرائب، إلا إذا وصلك منتج تالف أو معيب أو مختلف عمّا طلبت.</p>
+<p>لا يمكن إرجاع هذه المنتجات عبر الحدود: [قائمة المنتجات، تُؤكد مع شركة الشحن].</p>
+<h2>الطرود المفقودة أو التالفة</h2>
+<p>أرسل إلينا رقم طلبك وصورًا للطرد خلال [عدد الأيام التي تقبل فيها شركة الشحن المطالبات] من استلامه.</p>
+`,
+    en: `
+<p>We ship international orders from Kuwait with Pack N Move to the countries listed at checkout.</p>
+<h2>Shipping fee and delivery estimate</h2>
+<p>The shipping fee depends on the country and the weight of your parcel. You'll see the fee and the delivery estimate before you pay.</p>
+<p>We list and charge prices in Kuwaiti dinars. The approximate total in your currency can differ from the amount your bank charges.</p>
+<h2>Import duties and taxes</h2>
+<p>Checkout states whether the price includes import duties and taxes. If it doesn't, you pay them to the courier or customs before you receive the parcel.</p>
+<h2>Products we can't ship</h2>
+<p>Some countries and couriers restrict alcohol-based perfumes and agarwood. Your cart and checkout tell you if a product can't go to your country.</p>
+<h2>Returns from outside Kuwait</h2>
+<p>Tell us within {returnDays} days of delivery if you want to return a sealed product in its original condition. Wait for our instructions before you send it.</p>
+<p>You pay for return shipping. We don't refund the original shipping fee, import duties or taxes unless a product arrives damaged or faulty, or you receive the wrong product.</p>
+<p>These products can't be returned across borders: [list of products, to be confirmed with the courier].</p>
+<h2>Lost or damaged parcels</h2>
+<p>Send us your order number and photos of the parcel within [number of days the courier accepts claims] of delivery.</p>
 `,
   },
   returns: {
@@ -86,6 +120,7 @@ const text: Record<PolicySlug, Bilingual> = {
 <ul>
 <li>تتولى <strong>UPayments</strong> تحصيل المدفوعات الإلكترونية. نرسل إليها رقم العميل واسمك وبريدك الإلكتروني ورقم هاتفك وعنوانك المحفوظ والمنتجات التي تطلبها ومجموع الطلب.</li>
 <li>تتولى <strong>Armada</strong> توصيل طلبك. نرسل إليها اسمك ورقم هاتفك وعنوانك أو موقعك على الخريطة وقيمة الطلب. ونبيّن لها ما إذا كنت قد دفعت أو ستدفع نقدًا عند الاستلام.</li>
+<li>تتولى <strong>Pack N Move</strong> شحن الطلبات إلى خارج الكويت. نرسل إليها اسم المستلم ورقم هاتفه وبريدك الإلكتروني وعنوان التوصيل والمنتجات التي تطلبها وقيمتها. وتستخدم الجمارك هذه البيانات أيضًا.</li>
 <li>تصل إلى موظفينا عبر <strong>Kapso وواتساب</strong> تنبيهات الطلبات الجديدة ورسائل نموذج التواصل. يتضمن التنبيه اسمك وبريدك الإلكتروني وعنوان التوصيل والمنتجات التي تطلبها ومجموع الطلب. وتشمل رسالة التواصل كل ما تدخله في النموذج.</li>
 <li>تستخدم <strong>Resend</strong> بريدك الإلكتروني لإرسال رسائل إعادة تعيين كلمة المرور وروابط الفواتير. وتتلقى اسمك أيضًا عند إرسال رسالة إعادة تعيين كلمة المرور.</li>
 <li>عند البحث عن عنوان، يرسل خادمنا نص البحث إلى <strong>OpenStreetMap Nominatim</strong> من دون عنوان IP الخاص بك.</li>
@@ -137,6 +172,7 @@ const text: Record<PolicySlug, Bilingual> = {
 <ul>
 <li><strong>UPayments</strong> handles online payments. It receives your customer ID, name, email address, phone number, saved address, the products you order and the order total.</li>
 <li><strong>Armada</strong> delivers your order. It receives your name, phone number, address or map location, the order amount and whether you've paid or will pay in cash on delivery.</li>
+<li><strong>Pack N Move</strong> ships orders outside Kuwait. It receives the recipient's name and phone number, your email address, the delivery address, the products you order and their value. Customs also use these details.</li>
 <li><strong>Kapso and WhatsApp</strong> send new order alerts and contact form messages to our staff. Alerts include your name, email address, delivery address, the products you order and the order total. Contact form messages include everything you enter in the form.</li>
 <li><strong>Resend</strong> uses your email address to send password reset emails and invoice links. It also receives your name for password reset emails.</li>
 <li><strong>OpenStreetMap Nominatim</strong> receives the text you enter when you search for an address. Our server sends the search without your IP address.</li>

@@ -7,6 +7,7 @@ import { adminMenu } from '../menu.js'
 import { adminPolicies } from '../policies.js'
 import { adminDocuments } from '../documents.js'
 import { adminLibrary } from '../library.js'
+import { adminShipping } from '../shipping.js'
 import refunds from '../payments/refund.js'
 import blog from './blog.js'
 import categories from './categories.js'
@@ -24,7 +25,7 @@ import users from './users.js'
 
 export function mountAdminRoutes(app: Express) {
   app.use(['/api/admin/homepage', '/api/admin/pages'], homepageBodyError)
-  const admin = [upload, stats, products, orders, sales, coupons, partners, categories, users, staff, reviews, instagram, blog, adminSettings, adminHomepage, adminMenu, adminDocuments, adminLibrary, adminPolicies]
+  const admin = [upload, stats, products, orders, sales, coupons, partners, categories, users, staff, reviews, instagram, blog, adminSettings, adminHomepage, adminMenu, adminDocuments, adminLibrary, adminPolicies, adminShipping]
   app.use('/api/admin', ...admin.map(checkedAdminRouter))
   app.use('/api', checkedAdminRouter(adminDeliveryRoutes), checkedAdminRouter(refunds))
 }

@@ -8,11 +8,15 @@ import { sendInvoice } from '../../lib/invoice.js'
 import { staffInvoiceLink } from '../../lib/invoiceLinks.js'
 import { sendInvoiceEmail } from '../../lib/email.js'
 import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
+import { logAdminAction } from '../../lib/audit.js'
 import { cancelOrder } from '../../lib/cancelOrder.js'
 import { changeOrder, correctCashPayment, historyFor, isFulfilment, isValidTransition, matchesCourierRevision, OWED_SQL, receiveSettlements, record } from '../../lib/orderState.js'
 import { enrichOrdersWithItems, orderItemsFor } from '../../lib/orders.js'
 import { blockedPhones, deliveryPhone, orderPhone, phoneDigits, updateRefusals, validPhone } from '../../lib/refusals.js'
 import { receiveReturn, returnRequest } from '../../lib/returns.js'
+import { commercialInvoice } from '../../lib/commercialInvoice.js'
+import { isCancelling, type ExportRecord } from '../../lib/destinations.js'
+import { bookShipment, linkShipment, notifyShipped, refreshShipment, settleCancellation } from '../../lib/shipments.js'
 import { recordRefund, refundableBalance, refundRequest } from '../../lib/refunds.js'
 
 const router = Router()
@@ -30,9 +34,11 @@ const partnerName = '(SELECT p.name FROM redemptions r JOIN partners p ON p.id=r
 function adminOrders(orders: Array<Record<string, unknown> & { id: number }>) {
   const history = historyFor(orders.map(o => o.id))
   const blocked = blockedPhones(orders.map(o => deliveryPhone(o.user_phone)))
-  return enrichOrdersWithItems(orders, getDb()).map(o => {
+  return enrichOrdersWithItems(orders, getDb()).map(({ export_data, delivery_event, ...o }) => {
     const phone = deliveryPhone(o.user_phone)
-    return parseOrderShipping({ ...o, history: history.get(Number(o.id)) ?? [], cash_blocked: blocked.has(phone),
+    const duties = export_data ? (JSON.parse(String(export_data)) as ExportRecord).duties : null
+    return parseOrderShipping({ ...o, duties, delivery_event: delivery_event ? JSON.parse(String(delivery_event)) : null,
+      history: history.get(Number(o.id)) ?? [], cash_blocked: blocked.has(phone),
       contact_phone: validPhone(phone) ? phone : null })
   })
 }
@@ -88,6 +94,8 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
     }
     sql += ')'
   }
+  if (req.query.destination === 'international') sql += " AND o.country<>'KW'"
+  if (req.query.destination === 'kuwait') sql += " AND o.country='KW'"
   if (req.query.view === 'settlement') sql += ` AND ${OWED_SQL}`
   const active = req.query.view === 'queue'
   if (active) sql = `SELECT * FROM (${sql}) o WHERE queue IS NOT NULL`
@@ -226,20 +234,84 @@ router.patch('/orders/:id/status', changeStatus, async (req, res) => {
     res.status(409).json({ ok: false, error: 'Resolve the courier booking before changing this order' })
     return
   }
-  const manualProgress = !existing.delivery_id && (status === 'dispatched' || status === 'delivered')
+  // Pack N Move does not document its tracking events, so staff can record a step that the shop did not recognize.
+  const booked = existing.country !== 'KW' && !!existing.delivery_id && !isCancelling(existing.delivery_status)
+  const manualProgress = (booked && existing.status === 'dispatched' && status === 'delivery_failed') || ((booked || !existing.delivery_id) && (status === 'dispatched' || status === 'delivered'))
   if ((!manualProgress && status !== 'confirmed' && status !== 'cancelled') || !isValidTransition(String(existing.status), status)) {
     res.status(400).json({ ok: false, error: `Cannot transition from '${existing.status}' to '${status}'` })
     return
   }
   if (status === 'cancelled') {
     const failure = await cancelOrder(existing, req.user!.id)
-    if (failure) return void res.status(failure.status).json({ ok: false, error: failure.error })
+    if (failure) {
+      const { status, error, ...data } = failure
+      return void res.status(status).json({ ok: false, error, data })
+    }
   } else {
-    changeOrder(Number(req.params.id), { status }, { staffId: req.user!.id })
+    db.transaction(() => {
+      changeOrder(Number(req.params.id), { status }, { staffId: req.user!.id })
+      // A failed parcel must not block the next booking.
+      if (status === 'delivery_failed') db.prepare("UPDATE orders SET delivery_status='failed' WHERE id=?").run(existing.id)
+    })()
+    if (booked && status === 'dispatched') notifyShipped(Number(existing.id))
   }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   res.json({ ok: true, data: parseOrderShipping(order) })
 })
+
+const ship = requirePermission('pack_and_book_courier')
+router.post('/orders/:id/shipment', ship, async (req, res) => {
+  const id = Number(req.params.id)
+  const order = getDb().prepare('SELECT * FROM orders WHERE id=?').get(id) as Record<string, unknown> | undefined
+  if (!order) return void res.status(404).json({ ok: false, error: 'Order not found' })
+  const revision = req.get('If-Match')
+  if (revision !== undefined && !matchesCourierRevision(order, revision)) return void res.status(412).json({ ok: false, error: 'STALE_ORDER' })
+  const shipment = await bookShipment(id, req.user!.id)
+  if (shipment === 'busy') return void res.status(409).json({ ok: false, error: 'SHIPMENT_BUSY' })
+  if (shipment === 'unknown') return void res.status(409).json({ ok: false, error: 'SHIPMENT_UNKNOWN' })
+  if ('error' in shipment) return void res.status(502).json({ ok: false, error: shipment.error, data: { reason: shipment.reason } })
+  res.json({ ok: true, data: shipment })
+})
+
+router.post('/orders/:id/shipment/link', ship, async (req, res) => {
+  const parsed = z.object({ number: z.string().trim(), reference: z.string() }).strict().safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Shipment number and booking reference required' })
+  if (!await linkShipment(Number(req.params.id), parsed.data.reference, parsed.data.number, req.user!.id)) {
+    return void res.status(409).json({ ok: false, error: 'Pack N Move did not confirm this number' })
+  }
+  res.json({ ok: true, data: null })
+})
+
+router.post('/orders/:id/shipment/refresh', ship, async (req, res) => {
+  const result = await refreshShipment(Number(req.params.id))
+  if (result === false) return void res.status(409).json({ ok: false, error: 'No active shipment' })
+  if (result === null) return void res.status(502).json({ ok: false, error: 'Pack N Move did not answer' })
+  res.json({ ok: true, data: result })
+})
+
+const decision = z.object({ number: z.string(), request: z.number().int(), approved: z.boolean(), note: z.string().trim().min(1).max(500) }).strict()
+router.post('/orders/:id/shipment/cancellation', ship, (req, res) => {
+  const parsed = decision.safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid decision' })
+  const { number, request, approved, note } = parsed.data
+  if (!settleCancellation(Number(req.params.id), number, request, approved, note, req.user!.id)) {
+    return void res.status(409).json({ ok: false, error: 'STALE_ORDER' })
+  }
+  res.json({ ok: true, data: null })
+})
+
+const customs = z.object({ status: z.enum(['waiting', 'held', 'cleared']), reference: z.string() }).strict()
+router.post('/orders/:id/customs', ship, (req, res) => {
+  const parsed = customs.safeParse(req.body)
+  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid customs status' })
+  const saved = getDb().prepare("UPDATE orders SET customs_status=? WHERE id=? AND country<>'KW' AND status IN ('packed','dispatched') AND booking_reference=?")
+    .run(parsed.data.status, Number(req.params.id), parsed.data.reference)
+  if (!saved.changes) return void res.status(409).json({ ok: false, error: 'No active shipment' })
+  logAdminAction(req.user!.id, 'set_customs_status', 'order', Number(req.params.id), parsed.data)
+  res.json({ ok: true, data: null })
+})
+
+router.get('/orders/:id/commercial-invoice', requirePermission('view_orders'), (req, res) => commercialInvoice(res, Number(req.params.id)))
 
 const createManualOrders = requirePermission('create_manual_orders')
 router.get('/orders/draft/options', createManualOrders, (_req, res) => {
@@ -255,7 +327,7 @@ router.get('/orders/draft/options', createManualOrders, (_req, res) => {
 
 router.get('/orders/draft/addresses/:userId', createManualOrders, (req, res) => {
   const addresses = getDb().prepare(`SELECT a.id, a.label, a.street, a.city, a.area, a.block, a.building, a.floor, a.apartment, a.is_default
-    FROM addresses a JOIN users u ON u.id=a.user_id WHERE u.id=? AND u.role='customer'
+    FROM addresses a JOIN users u ON u.id=a.user_id WHERE a.country='KW' AND u.id=? AND u.role='customer'
     ORDER BY a.is_default DESC, a.id DESC`).all(Number(req.params.userId))
   res.set('Cache-Control', 'private, no-store')
   res.json({ ok: true, data: addresses })
@@ -287,7 +359,7 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
   if (!attempt.success) return void res.status(400).json({ ok: false, error: 'Invalid attempt' })
   // Customers can edit a saved address in place, so its ID alone does not identify the destination.
   const address = db.prepare(`SELECT id, street, city, area, block, building, floor, apartment, latitude, longitude
-    FROM addresses WHERE user_id=? AND ${address_id === undefined ? 'is_default=1' : 'id=?'} LIMIT 1`)
+    FROM addresses WHERE user_id=? AND country='KW' AND ${address_id === undefined ? 'is_default=1' : 'id=?'} LIMIT 1`)
     .get(...(address_id === undefined ? [user_id] : [user_id, address_id])) as { id: number } | undefined
   const requestKey = createHash('sha256').update(JSON.stringify([
     req.user!.id, user_id, price_type, payment_method, address, notes, req.body.expected_subtotal, req.body.expected_prices,

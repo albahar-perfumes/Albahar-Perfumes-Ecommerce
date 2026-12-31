@@ -62,6 +62,7 @@ const AdminPolicy = lazy(() => import('../pages/admin/AdminPolicy'))
 const AdminMenu = lazy(() => import('../pages/admin/AdminMenu'))
 const AdminDocuments = lazy(() => import('../pages/admin/AdminDocuments'))
 const AdminLibrary = lazy(() => import('../pages/admin/AdminLibrary'))
+const AdminDestinations = lazy(() => import('../pages/admin/AdminDestinations'))
 const AdminSettings = lazy(() => import('../pages/admin/AdminSettings'))
 
 // A tracker loaded in the shop can observe later navigations in the same document.
@@ -151,6 +152,7 @@ export const router = createBrowserRouter(
           <Route path="documents" element={<Suspense fallback={null}><AdminDocuments /></Suspense>} />
           <Route path="library" element={<Suspense fallback={null}><AdminLibrary /></Suspense>} />
           <Route path="settings" element={<AdminSettings />} />
+          <Route path="destinations" element={<Suspense fallback={null}><AdminDestinations /></Suspense>} />
           {/* Without this, an unknown admin address opens as a shop page and starts shopper tracking. */}
           <Route id="admin-missing" path="*" element={<Suspense fallback={null}><AdminNotFound /></Suspense>} />
         </Route>

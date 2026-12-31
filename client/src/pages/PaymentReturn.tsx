@@ -42,6 +42,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const invoice = orderId && <InvoiceButtons id={Number(orderId)} sig={user ? undefined : sig} />
   const tracking = `/orders/${orderId}/tracking`
   const [direct, setDirect] = useState<string>()
+  const [paidAddress, setPaidAddress] = useState<number | null>()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
       : 'error'
@@ -62,6 +63,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
         if (result.status !== 'pending') {
           const item = result.buy_now
           if (item) setDirect(buyNowUrl(item.product_id, item.quantity, item.variant_id ?? undefined))
+          setPaidAddress(result.address_id)
           setStatus(result.status)
           return
         }
@@ -170,7 +172,9 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   } else if (status === 'cancelled') {
     title = i18n.t('Payment Cancelled')
     intro = i18n.t('Payment was not completed. You can try again.')
-    actions = <ButtonLink to={direct ?? '/checkout'}>{i18n.t('Back to Checkout')}</ButtonLink>
+    // A deleted address leaves this empty, so checkout asks for one instead of choosing another.
+    const address = user && paidAddress !== undefined ? `${direct ? '&' : '?'}address=${paidAddress ?? ''}` : ''
+    actions = <ButtonLink to={(direct ?? '/checkout') + address}>{i18n.t('Back to Checkout')}</ButtonLink>
     links = trackOrder()
   } else {
     title = i18n.t('Payment not confirmed')

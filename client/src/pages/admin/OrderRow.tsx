@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useLingui } from '@lingui/react'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 import { focusInView } from '../../lib/focusInView'
-import { courierLabel, orderTime, paymentLabel, statusLabel, statusTone, stepLabel } from '../../lib/orderLabels'
+import { countryAbroad, countryName } from '../../lib/abroad'
+import { courierLabel, customsLabel, orderTime, paymentLabel, statusLabel, statusTone, stepLabel } from '../../lib/orderLabels'
 import { mainStep, orderSteps, type OrderStep } from '../../lib/orderSteps'
 import { formatKWD } from '../../lib/pricing'
 import type { AdminOrder, Permission } from '../../lib/types'
@@ -44,6 +45,7 @@ export function OrderRow({ order, locale, digits, can, busy, result, open, act }
   const step = mainStep(order, orderSteps(order), can)
   const label = step && stepLabel(step, order, true)
   const phone = order.contact_phone ?? order.user_phone
+  const abroad = countryAbroad(order)
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -67,6 +69,7 @@ export function OrderRow({ order, locale, digits, can, busy, result, open, act }
           <span className="rtl:-scale-x-100"><ShopIcon name="truck" /></span><span className="sr-only">{i18n.t('Delivery')}: </span>{courierLabel(order)}
         </span>}
       </p>
+      {abroad && <p className="text-sm">{[countryName(abroad), i18n.t('Pack N Move'), order.duties, order.customs_status && customsLabel(order.customs_status)].filter(Boolean).join(' · ')}</p>}
       <ResultText result={result} />
     </li>
   )

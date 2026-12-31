@@ -29,5 +29,5 @@ export function discountFor(db: Database.Database, code: unknown, quote: ReturnT
   if (!eligible.length) return { error: 'COUPON_SALE_ITEMS' } as const
   const amount = coupon.type === 'percentage' ? Math.round(fils * coupon.value / 100) : Math.round(coupon.value * 1000)
   if (amount <= 0 || !fils) return { error: 'COUPON_INVALID' } as const
-  return { couponId: coupon.id, phone, discount: Math.min(fils, amount) / 1000, skipped: eligible.length !== quote.lines.length }
+  return { couponId: coupon.id, phone, discount: Math.min(fils, amount) / 1000, skipped: eligible.length !== quote.lines.length, eligible }
 }

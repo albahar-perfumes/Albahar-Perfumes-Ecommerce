@@ -90,7 +90,7 @@ it('shares only fulfilment times with the customer and signed guest, even after 
   const { data } = await admin.json() as { data: { history: { field: string; created_at: string }[] } }
   const time = data.history.find(e => e.field === 'fulfilment')!.created_at
   for (const response of [await app.fetch(path, { headers: auth(customer) }), await app.fetch(signed)]) {
-    assert.deepEqual(await response.json(), { ok: true, data: { id, status: 'confirmed', delivery_tracking_url: null,
+    assert.deepEqual(await response.json(), { ok: true, data: { id, status: 'confirmed', country: 'KW', duties: null, estimate: null, delivery_tracking_url: null,
       steps: [{ status: 'placed', time }, { status: 'confirmed', time }] } })
   }
   for (const url of ['/api/orders', `/api/orders/${id}`, `/api/payment/status?order_id=${id}&sig=${sig}`]) {

@@ -1,10 +1,12 @@
 import { i18n } from '@lingui/core'
+import { cancelUnknown, isCancelling } from '../../../server/lib/destinations'
+import { countryAbroad } from './abroad'
 import type { AdminOrder, Permission } from './types'
 
 /** Steps that ask staff for details or a confirmation before anything changes. */
 export type OrderForm = 'pack' | 'cancel' | 'cash' | 'return' | 'refund' | 'checkRefund' | 'settle' | 'markPaid'
 /** Everything staff can do next with an order. "booking" is the unconfirmed courier booking shown on the order. */
-export type OrderStep = OrderForm | 'booking' | 'retry' | 'advance' | 'check'
+export type OrderStep = OrderForm | 'booking' | 'retry' | 'advance' | 'check' | 'fail'
 export type OrderSteps = Partial<Record<OrderStep, Permission>>
 
 /** Items the customer still has, with the quantity left to return. */
@@ -25,6 +27,11 @@ export function orderSteps(order: AdminOrder): OrderSteps {
   const steps: OrderSteps = {}
   if (courier === 'reserving') steps.booking = 'pack_and_book_courier'
   else if (!closed && ['confirmed', 'packed', 'dispatched'].includes(status)) steps.check = 'pack_and_book_courier'
+  // Pack N Move does not document its tracking events, so staff can record the steps that the shop does not recognize.
+  if (steps.check && countryAbroad(order) && !isCancelling(delivery)) {
+    if (status !== 'confirmed') steps.advance = 'pack_and_book_courier'
+    if (status === 'dispatched') steps.fail = 'pack_and_book_courier'
+  }
   if (closed) {
     if (status === 'confirmed' && (payment === 'paid' || (cash && payment === 'pending')) && !pending) steps.pack = 'pack_and_book_courier'
     if (status === 'delivery_failed') steps.retry = 'pack_and_book_courier'
@@ -36,7 +43,7 @@ export function orderSteps(order: AdminOrder): OrderSteps {
   if (payment === 'paid' && !pending && (order.refundable_fils ?? 0) > 0) steps.refund = 'record_payments_and_refunds'
   if (status === 'delivered' && returnable(order).length) steps.return = 'record_payments_and_refunds'
   if (order.settlement_status === 'pending') steps.settle = 'mark_settlements_received'
-  if (['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying') steps.cancel = 'cancel_orders'
+  if (['placed', 'confirmed', 'packed', 'delivery_failed'].includes(status) && courier !== 'reserving' && delivery !== 'retrying' && (!isCancelling(delivery) || delivery === cancelUnknown)) steps.cancel = 'cancel_orders'
   return steps
 }
 

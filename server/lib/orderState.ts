@@ -1,4 +1,5 @@
 import { getDb } from '../db/index.js'
+import { courierTag } from './destinations.js'
 
 const moves = {
   placed: ['confirmed', 'cancelled'],
@@ -13,7 +14,7 @@ const moves = {
 
 type Fulfilment = keyof typeof moves
 type Payment = 'pending' | 'paid' | 'refunded'
-type Actor = 'armada' | 'gateway' | 'customer' | 'system' | { staffId: number }
+type Actor = 'armada' | 'pack_n_move' | 'gateway' | 'customer' | 'system' | { staffId: number }
 type State = { status: Fulfilment; payment_status: Payment }
 
 export function isValidTransition(current: string, next: string): boolean {
@@ -104,11 +105,10 @@ export function matchesRevision(id: number, tag: string | undefined) {
   return tag === `"${revision}"`
 }
 
-// Identifies the courier attempt staff saw. A refused or released booking adds no event, so the attempt number
-// counts too. Invoices and settlements do not concern the courier.
+// Invoices and settlements do not concern the courier.
 export function matchesCourierRevision(order: Record<string, unknown>, tag: string | undefined) {
-  const event = getDb().prepare("SELECT coalesce(max(id),0) FROM order_history WHERE order_id=? AND field NOT IN ('invoice','settlement')").pluck().get(order.id)
-  return tag === `"${order.delivery_retry_attempt}-${event}"`
+  const event = getDb().prepare("SELECT coalesce(max(id),0) FROM order_history WHERE order_id=? AND field NOT IN ('invoice','settlement')").pluck().get(order.id) as number
+  return tag === courierTag(order, event)
 }
 
 export function historyFor(ids: number[]) {
@@ -129,10 +129,10 @@ export function historyFor(ids: number[]) {
 
 // A cancelled booking releases the order for packing again. This is not a
 // staff-selectable fulfilment move or a failed delivery to the customer.
-export function releaseBooking(id: number) {
+export function releaseBooking(id: number, actor: 'armada' | 'pack_n_move' = 'armada') {
   const db = getDb()
   const previous = db.prepare("SELECT status FROM orders WHERE id=? AND delivery_status='canceled'").pluck().get(id)
   if (previous !== 'packed' && previous !== 'confirmed' && previous !== 'dispatched') return
   db.prepare("UPDATE orders SET status='confirmed' WHERE id=?").run(id)
-  record(id, 'fulfilment', previous, 'confirmed', 'armada', 'courier_cancelled')
+  record(id, 'fulfilment', previous, 'confirmed', actor, 'courier_cancelled')
 }

@@ -71,7 +71,7 @@ function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; headi
   const can = (permission: Permission) => hasPermission(user, permission)
   const canView = can('view_orders')
   const canSettle = canView && can('mark_settlements_received')
-  const [filters, setFilters] = useState<OrderFilters>({ ...linked, status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all' })
+  const [filters, setFilters] = useState<OrderFilters>({ ...linked, status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all', destination: 'all' })
   const [search, setSearch] = useState(linked.q)
   const [notice, setNotice] = useState('')
   const [settling, setSettling] = useState(false)
@@ -143,6 +143,7 @@ function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; headi
   function act(order: AdminOrder, step: OrderStep) {
     if (step === 'check') void changes.checkCourier(order)
     else if (step === 'retry' || step === 'advance') void changes.advance(order)
+    else if (step === 'fail') void changes.fail(order)
     else openOrder(order, step === 'booking' ? undefined : step)
   }
 
@@ -198,7 +199,7 @@ function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; headi
     </section>
   }
 
-  const select = (label: string, field: 'status' | 'payment_method' | 'payment_status' | 'settlement_status', options: [string, string][]) => (
+  const select = (label: string, field: 'status' | 'payment_method' | 'payment_status' | 'settlement_status' | 'destination', options: [string, string][]) => (
     <label className="min-w-0">{label}
       <select value={filters[field]} onChange={e => show({ [field]: e.target.value })} className="block w-full min-h-12 mt-1 p-2 border border-ink-muted bg-surface-raised">
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
@@ -229,6 +230,7 @@ function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; headi
           {select(i18n.t('Payment method'), 'payment_method', [['all', statusLabel('all')], ['cash_on_delivery', i18n.t('Cash on delivery')], ['online', i18n.t('Online')]])}
           {select(i18n.t('Payment status'), 'payment_status', named(['pending', 'paid', 'refunded']))}
           {select(i18n.t('Settlement'), 'settlement_status', ['all', 'pending', 'received'].map(value => [value, settlementLabel(value)]))}
+          {select(i18n.t('Destination'), 'destination', [['all', statusLabel('all')], ['kuwait', i18n.t('Kuwait')], ['international', i18n.t('International')]])}
         </div>}
         {(filters.view === 'settlement' || linked.q) && <div className="flex flex-wrap items-center gap-x-4 font-semibold">
           <h2>{filters.view === 'settlement' ? i18n.t('Pending settlements') : i18n.t('Orders matching "{query}"', { query: linked.q })}</h2>

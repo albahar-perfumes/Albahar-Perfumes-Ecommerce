@@ -5,7 +5,7 @@ import { getDelivery, getWallet, estimateFee, isDeliveryCode } from '../lib/arma
 import { getSettings } from '../lib/settings.js'
 import type { BranchKey } from '../lib/armada.js'
 import { sendWhatsAppNotification } from '../lib/whatsapp.js'
-import { getAreaNames, getAreaData, isKuwaitAddress } from '../lib/kuwaitAddressData.js'
+import { getAreaNames, getAreaData, isKuwaitAddress, namesAnotherCountry } from '../lib/kuwaitAddressData.js'
 import { matchesCourierRevision } from '../lib/orderState.js'
 import { bookDelivery, deliveryAddress, currentStep, reconcileDelivery, DELIVERY_STEPS, TERMINAL } from '../lib/booking.js'
 
@@ -20,7 +20,7 @@ adminDeliveryRoutes.post('/delivery/check', requirePermission('pack_and_book_cou
     return void res.status(400).json({ ok: false, error: 'Invalid order or courier code' })
   }
   const db = getDb()
-  const order = db.prepare("SELECT * FROM orders WHERE id=? AND delivery_id='reserving' AND status='confirmed'").get(order_id) as Record<string, unknown> | undefined
+  const order = db.prepare("SELECT * FROM orders WHERE id=? AND country='KW' AND delivery_id='reserving' AND status='confirmed'").get(order_id) as Record<string, unknown> | undefined
   const live = order && await getDelivery(code)
   if (!order || !live || live.code !== code || typeof live.status !== 'string' || !live.status ||
       live.reference !== (order.booking_reference ?? `ALB-${order_id}`) || !reconcileDelivery(order, code, live.status, trackingUrl(live))) {
@@ -33,7 +33,7 @@ adminDeliveryRoutes.post('/delivery/check', requirePermission('pack_and_book_cou
 adminDeliveryRoutes.post('/delivery/refresh', requirePermission('pack_and_book_courier'), async (req, res) => {
   const { order_id } = req.body ?? {}
   if (!Number.isSafeInteger(order_id)) return void res.status(400).json({ ok: false, error: 'order_id required' })
-  const read = () => getDb().prepare('SELECT status, delivery_id, delivery_status, booking_reference FROM orders WHERE id=?').get(order_id) as
+  const read = () => getDb().prepare("SELECT status, delivery_id, delivery_status, booking_reference FROM orders WHERE id=? AND country='KW'").get(order_id) as
     { status: string; delivery_id: string | null; delivery_status: string | null; booking_reference: string | null } | undefined
   const before = read()
   if (!before || !isDeliveryCode(before.delivery_id) || !['confirmed', 'packed', 'dispatched'].includes(before.status) ||
@@ -112,6 +112,8 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
     res.status(404).json({ ok: false, error: 'Order not found' })
     return
   }
+
+  if (order.country !== 'KW') return void res.status(409).json({ ok: false, error: 'Ship this order with Pack N Move' })
 
   // The branch was chosen for the attempt staff saw. A later attempt needs its own choice.
   const revision = req.get('If-Match')
@@ -205,7 +207,8 @@ router.post('/delivery/estimate', async (req, res) => {
     return
   }
 
-  const fee = await estimateFee({
+  // Armada only delivers in Kuwait, so it never receives an address abroad.
+  const fee = namesAnotherCountry(address) ? null : await estimateFee({
     branchKey: branch_key,
     address: {
       area: address.area as string,
@@ -293,9 +296,9 @@ router.post('/delivery/webhook', async (req, res) => {
 // A webhook has to find its order. Staff already chose one, so an answer about any other order changes nothing.
 async function verifyDelivery(code: string, reported: unknown, hintedId: unknown, selectedId?: number) {
   const db = getDb()
-  let order = db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(code) as Record<string, unknown> | undefined
+  let order = db.prepare("SELECT * FROM orders WHERE delivery_id = ? AND country='KW'").get(code) as Record<string, unknown> | undefined
   const legacyOrder = !order && typeof hintedId === 'string' && /^[a-f0-9]{24}$/i.test(hintedId)
-    ? db.prepare('SELECT * FROM orders WHERE delivery_id = ?').get(hintedId) as Record<string, unknown> | undefined
+    ? db.prepare("SELECT * FROM orders WHERE delivery_id = ? AND country='KW'").get(hintedId) as Record<string, unknown> | undefined
     : undefined
   const source = await getDelivery(code)
   if (!source || source.code !== code || typeof source.status !== 'string' || !source.status) {
@@ -308,7 +311,7 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
   // The create response may have recorded the code while the GET was in flight.
   if (!order) {
     const legacy = typeof source.id === 'string' && /^[a-f0-9]{24}$/i.test(source.id) ? source.id : null
-    order = db.prepare('SELECT * FROM orders WHERE delivery_id IN (?, ?)').get(code, legacy) as Record<string, unknown> | undefined
+    order = db.prepare("SELECT * FROM orders WHERE delivery_id IN (?, ?) AND country='KW'").get(code, legacy) as Record<string, unknown> | undefined
     if (!order && legacyOrder) {
       // Some keys only return a code. Require the stored ID to resolve to that
       // same code independently, never associate the two from the callback.
@@ -322,7 +325,7 @@ async function verifyDelivery(code: string, reported: unknown, hintedId: unknown
     }
     const reference = typeof source.reference === 'string' && source.reference.match(/^ALB-(\d+)(?:-\d+)?$/)
     if (!order && reference) {
-      order = db.prepare("SELECT * FROM orders WHERE id = ? AND delivery_id = 'reserving' AND status = 'confirmed'")
+      order = db.prepare("SELECT * FROM orders WHERE id = ? AND country='KW' AND delivery_id = 'reserving' AND status = 'confirmed'")
         .get(Number(reference[1])) as Record<string, unknown> | undefined
     }
   }

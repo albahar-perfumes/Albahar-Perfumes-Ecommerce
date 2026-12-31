@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
 import { Sheet } from '../../components/Sheet'
 import { ShopIcon } from '../../components/shop/ShopIcon'
+import { countryAbroad } from '../../lib/abroad'
 import { focusInView } from '../../lib/focusInView'
 import { formatAddress } from '../../lib/formatAddress'
 import { getFirstImage } from '../../lib/images'
@@ -17,6 +18,7 @@ import { InvoiceActions } from './InvoiceActions'
 import { OrderForms } from './OrderForms'
 import { OrderHistory } from './OrderHistory'
 import { ResultText } from './OrderRow'
+import { Shipment } from './Shipment'
 import type { OrderChanges, OrderResult } from './useOrderChanges'
 
 interface OrderSheetProps {
@@ -104,7 +106,8 @@ export function OrderSheet({ order, locale, can, form, closeForm, act, changes, 
         </>}
 
         {/* A code or note is about one booking. Never carry it over to the next one. */}
-        {courier && <Courier key={order.booking_reference} order={order} changes={changes} busy={busy} allowed={can('pack_and_book_courier')} />}
+        {countryAbroad(order) ? <Shipment key={order.booking_reference} order={order} changes={changes} busy={busy} allowed={can('pack_and_book_courier')} />
+          : courier && <Courier key={order.booking_reference} order={order} changes={changes} busy={busy} allowed={can('pack_and_book_courier')} />}
 
         <section className="border-t border-border pt-4">
           <div className="flex items-center gap-1">

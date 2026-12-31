@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { itemPrice, formatKWD, cartKey, cartLines, cartSnapshot, cartTotal } from '../lib/pricing'
-import { buyNowSelection, cashAttempt, loadSelection, type Selection } from '../lib/buyNow'
+import { buyNowSelection, cashAttempt, loadSelection, positiveInt, type Selection } from '../lib/buyNow'
 import { productUrl } from '../lib/shopNavigation'
 import { validateCoupon, initiatePayment, getMyAddresses, createAddress, estimateDeliveryFee, HttpError } from '../lib/api'
 import { metaPixel } from '../lib/metaPixel'
@@ -24,6 +24,11 @@ import { CouponInput } from '../components/CouponInput'
 import { AddressSelector, type AddressForm } from '../components/AddressSelector'
 import type { Address, CartItem } from '../lib/types'
 import { asLogin } from '../lib/api/core'
+import { quoteShipping, shippingLines } from '../lib/api/shipping'
+import { closedNote, countryAbroad, countryName, missingAbroad, tooHeavyNote } from '../lib/abroad'
+import { useDestinations, useShippingCountry } from '../hooks/useShipping'
+import { ExportNotice } from '../components/shop/ExportNotice'
+import { countries, type ExportQuote } from '../../../server/lib/destinations'
 import { i18n } from '@lingui/core'
 import '../components/shop/purchase.css'
 
@@ -38,9 +43,17 @@ interface Submission {
   phone: string
   total: number
   cash: boolean
+  /** Set for a saved address. */
+  addressId?: number | null
   request: ReturnType<typeof initiatePayment>
 }
 const pendingCash = new Map<string, Submission>()
+/** Keeps the address of a payment for Back and Reload. Nothing on the page changes, so the router need not know. */
+function keepAddress(id: number) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('address', String(id))
+  window.history.replaceState(window.history.state, '', url)
+}
 const stockRefusal = /insufficient stock|stock conflict|one of its sizes|does not belong/i
 
 export function CheckoutPage() {
@@ -95,7 +108,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const product = selection ? productUrl(items[0]?.product.slug || String(selection.id), selection.variantId)
     + `${selection.variantId ? '&' : '?'}quantity=${selection.quantity}` : undefined
   const edit = <Link to={product ?? '/cart'}>{product ? i18n.t('Edit selection') : i18n.t('Edit cart')}</Link>
-  const [cash, setCash] = useState(false)
+  const [cashChosen, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
   const [applied, setApplied] = useState<{ code: string; discount: number; skipped: boolean; items: typeof items } | null>(null)
@@ -104,9 +117,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [couponError, setCouponError] = useState('')
   const [payError, setPayError] = useState('')
   const [addresses, setAddresses] = useState<Address[]>([])
-  const [selectedAddress, setSelectedAddress] = useState<number | null>(null)
+  const [chosenAddress, setSelectedAddress] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
   const [loadingAddr, setLoadingAddr] = useState(!!user)
+  const [addressCheck, setAddressCheck] = useState(0)
   const [showAddrForm, setShowAddrForm] = useState(false)
   const [addrForm, setAddrForm] = useState(emptyAddress)
   const [addrError, setAddrError] = useState('')
@@ -116,13 +130,30 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [guestName, setGuestName] = useState('')
   const [guestEmailError, setGuestEmailError] = useState(false)
   const [phone, setPhone] = useState(user?.phone || '')
-  const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid'>('')
+  const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid' | 'country'>('')
+  const destinations = useDestinations()
+  const { shipTo, setCountry } = useShippingCountry()
+  // After a payment, the link holds its address. A shopper who tries again must not pay for another recipient.
+  const [params] = useSearchParams()
+  const [paidAddress] = useState(() => params.get('address'))
+  useEffect(() => { if (paidAddress !== null && chosenAddress && chosenAddress > 0) keepAddress(chosenAddress) }, [paidAddress, chosenAddress])
+  // Until the shopper chooses, use the address of that payment, or the first one in the country that the cart shows.
+  // Never pick another country for them, or another address when that one is gone.
+  const suggested = paidAddress !== null ? addresses.find(a => a.id === positiveInt(paidAddress)) : addresses.find(a => countryAbroad(a) === shipTo)
+  const selectedAddress = chosenAddress === null ? suggested?.id ?? null
+    : chosenAddress === -1 || addresses.some(a => a.id === chosenAddress) ? chosenAddress : null
   const destination = selectedAddress === -1 ? guestAddress : selectedAddress
-  const [quote, setQuote] = useState<({ address: typeof destination } & Awaited<ReturnType<typeof estimateDeliveryFee>>) | null>(null)
+  const abroad = countryAbroad(selectedAddress === -1 ? guestAddress : addresses.find(a => a.id === selectedAddress))
+  const cash = cashChosen && !abroad
+  // Only a parcel abroad is priced by its contents.
+  const parcel = abroad ? shippingLines(items) : ''
+  const [latestQuote, setQuote] = useState<({ address: typeof destination; parcel: string; exported?: ExportQuote; closed?: boolean }
+    & Pick<Awaited<ReturnType<typeof estimateDeliveryFee>>, 'fee' | 'is_fallback' | 'kuwait_address'>) | null>(null)
+  const quote = latestQuote?.address === destination && latestQuote.parcel === parcel ? latestQuote : null
   const [quoteError, setQuoteError] = useState<typeof destination>(null)
   const [retry, setRetry] = useState(0)
   const feeFailed = !!destination && quoteError === destination
-  const feeLoading = !!destination && quote?.address !== destination && !feeFailed
+  const feeLoading = !!destination && !quote && !feeFailed
 
   useEffect(() => {
     if (!recover) return
@@ -173,6 +204,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
         try {
           if (!selection) sessionStorage.setItem(`checkout:${result.order_id}`, submission.snapshot)
         } catch { /* A payment can proceed even if the cart cannot be saved. */ }
+        if (submission.addressId) keepAddress(submission.addressId)
         window.location.href = result.url
       } else {
         setPayError('GATEWAY')
@@ -200,13 +232,22 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setPhoneError('invalid')
         return
       }
+      if (raw === 'INTERNATIONAL_PHONE') {
+        setPhone(submission.phone)
+        setPhoneError('country')
+        return
+      }
       if (raw === 'CASH_BLOCKED') {
         setBlockedPhone(submission.phone)
         setCash(false)
         setPhone(submission.phone)
       }
+      if (raw === 'ADDRESS_CHANGED') {
+        setLoadingAddr(true)
+        setAddressCheck(n => n + 1)
+      }
       const stale = raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
-      if (stale || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
+      if (stale || raw === 'ADDRESS_CHANGED' || raw === 'DESTINATION_CLOSED' || raw.startsWith('EXPORT_') || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
         setRetry(n => n + 1)
         if (raw !== 'CASH_LIMIT') reloadSettings()
@@ -222,7 +263,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }, [submission, navigate, user?.id, reloadSettings, retryPrices, selection])
 
   useEffect(() => {
-    if (phoneError === 'invalid') { phoneInput.current?.focus(); return }
+    if (phoneError === 'invalid' || phoneError === 'country') { phoneInput.current?.focus(); return }
     if (!payError || payError === 'NO_ADDRESS' || payError === 'LOAD') return
     const frame = requestAnimationFrame(() => {
       alert.current?.focus({ preventScroll: true })
@@ -237,53 +278,69 @@ function Checkout({ selection }: { selection: Selection | null }) {
     getMyAddresses(ac.signal, { Authorization: `Bearer ${token}` }).then(a => {
       if (ac.signal.aborted) return
       setAddresses(a)
-      setSelectedAddress(selected => a.some(address => address.id === selected) ? selected : a[0]?.id ?? null)
     }).catch(() => {
       if (!ac.signal.aborted) setPayError('LOAD')
     }).finally(() => { if (!ac.signal.aborted) setLoadingAddr(false) })
     return () => ac.abort()
-  }, [user?.id, token, checkSession])
+  }, [user?.id, token, checkSession, addressCheck])
 
   useEffect(() => {
-    if (!destination) return
+    if (!destination || parcel === '[]') return
     const ac = new AbortController()
     const timer = setTimeout(async () => {
       // A saved address belongs to this page's shopper. The page starts again for a new login.
       if (!checkSession()) return
       try {
-        const result = await estimateDeliveryFee(destination, undefined, ac.signal, asLogin(pageToken))
+        const exported = abroad && await quoteShipping(abroad, JSON.parse(parcel), ac.signal)
+        const result = exported ? { fee: exported.fee ?? 0, is_fallback: false, kuwait_address: false, exported }
+          : await estimateDeliveryFee(destination, undefined, ac.signal, asLogin(pageToken))
         if (!ac.signal.aborted) {
-          setQuote({ address: destination, ...result })
+          setQuote({ address: destination, parcel, ...result })
           setQuoteError(null)
         }
-      } catch {
-        if (!ac.signal.aborted) setQuoteError(destination)
+      } catch (error) {
+        if (ac.signal.aborted) return
+        if (error instanceof HttpError && error.message === 'DESTINATION_CLOSED') {
+          setQuote({ address: destination, parcel, fee: 0, is_fallback: false, kuwait_address: false, closed: true })
+        } else setQuoteError(destination)
       }
     }, 500)
     return () => { clearTimeout(timer); ac.abort() }
-  }, [destination, retry, pageToken, checkSession])
+  }, [destination, abroad, parcel, retry, pageToken, checkSession])
 
   const couponApplied = applied?.items === items ? applied.code : ''
   const discount = couponApplied && applied ? applied.discount : 0
-  const threshold = settings?.freeDeliveryThreshold
+  const threshold = abroad ? quote?.exported?.freeOver : settings?.freeDeliveryThreshold
   const free = threshold != null && Math.round((subtotal - discount) * 1000) >= Math.round(threshold * 1000)
-  const feeIsFallback = !free && quote?.address === destination && quote.is_fallback
-  const effectiveFee = free || quote?.address !== destination ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
+  const feeIsFallback = !free && !!quote?.is_fallback
+  const effectiveFee = free || !quote ? 0 : feeIsFallback ? settings?.deliveryFee ?? quote.fee : quote.fee
   const grandTotal = Math.round((Math.max(0, subtotal - discount) + effectiveFee) * 1000) / 1000
+  // Why this order cannot go to the chosen country.
+  const blockedNames = quote?.exported?.blocked.map(line => {
+    const product = items.find(item => item.product.id === line.product_id)?.product
+    return locale === 'ar' ? product?.name_ar : product?.name_en
+  }) ?? []
+  const missingFor = showAddrForm ? addrForm.country : shipTo
+  const exportProblem = !destination && missingFor && destinations && !destinations.some(d => d.country === missingFor) ? closedNote(missingFor)
+    : !abroad || !quote ? ''
+    : quote.closed ? closedNote(abroad)
+    : blockedNames.length ? i18n.t('We cannot ship these products to {country}: {products}. Remove them or choose another address.', { country: countryName(abroad), products: [...new Set(blockedNames)].join(locale === 'ar' ? '، ' : ', ') })
+    : quote.exported?.tooHeavy ? tooHeavyNote(abroad)
+    : Math.round((subtotal - discount) * 1000) < 100 ? i18n.t('We cannot ship an order of this value abroad.') : ''
   const limit = cashLimitRejected ? undefined : settings?.cashOrderLimit
   const cashLimitError = i18n.t('Your total exceeds the cash limit. Please pay online.')
   const cashAddressError = i18n.t('Cash on delivery is only available for verified Kuwait addresses.')
   const blocked = !!blockedPhone && phone.trim() === blockedPhone
-  const cashReason = cashLimitRejected ? cashLimitError
+  const cashReason = abroad ? i18n.t('Cash on delivery is only available in Kuwait.') : cashLimitRejected ? cashLimitError
     : !limit || !grandTotal ? i18n.t('Cash on delivery is unavailable. Please pay online.')
     : blocked ? i18n.t('Cash on delivery is unavailable for this number. Please pay online.')
     : grandTotal > limit ? cashLimitError
-    : !destination || quote?.address !== destination ? i18n.t('Select a Kuwait delivery address to pay in cash.')
+    : !destination || !quote ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
-  // An empty estimate has loaded too. Shoppers can still buy without one.
-  const hasEstimate = settings?.deliveryEstimate?.[locale] !== undefined
+  // An empty estimate has loaded too. Shoppers can still buy without one. Abroad, the quote brings its own estimate.
+  const hasEstimate = !!abroad || settings?.deliveryEstimate?.[locale] !== undefined
   const cashRefusal = payError === 'CASH_LIMIT' || payError === 'CASH_BLOCKED'
-  const disabled = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
+  const disabled = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || !!exportProblem || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
 
@@ -326,11 +383,13 @@ function Checkout({ selection }: { selection: Selection | null }) {
     if (/one of its sizes/i.test(msg)) return i18n.t('A product in your cart is now sold by size — please re-add it from its product page')
     switch (msg) {
       case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
+      case 'ADDRESS_CHANGED': return i18n.t('This address has changed. Check it before you pay.')
       case 'CASH_ADDRESS': return cashAddressError
       case 'CASH_STORAGE': return i18n.t('No order was placed. Free up browser storage for cash on delivery or pay online.')
       case 'CASH_PENDING': return i18n.t('Your cash order is processing in another tab.')
       case 'CASH_ATTEMPT_CONFLICT': return i18n.t('Could not confirm your order')
       case 'CASH_ATTEMPT_EXPIRED': return i18n.t('The 24-hour recovery window has ended. Contact us if you need help with this order.')
+      case 'DESTINATION_CLOSED': case 'EXPORT_BLOCKED': case 'EXPORT_TOO_HEAVY': case 'EXPORT_VALUE': return i18n.t('We cannot ship this order to the selected address. Review it and try again.')
       case 'GATEWAY': return i18n.t('Payment gateway unreachable')
       case 'LOAD': return i18n.t('Failed to load data')
       case 'NETWORK': return i18n.t('Network error. Please try again.')
@@ -361,7 +420,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   async function saveAddress() {
-    const missing = (['area', 'block', 'street'] as const).find(field => !addrForm[field].trim())
+    const missing = addrForm.country ? missingAbroad(addrForm.country, addrForm)
+      : (['area', 'block', 'street'] as const).find(field => !addrForm[field].trim())
     if (missing) {
       setAddrError('REQUIRED')
       document.getElementById(`checkout-${missing}`)?.focus()
@@ -379,11 +439,13 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setGuestAddress(addrForm)
         setSelectedAddress(-1)
       }
+      // The cart and a payment retry start from this country.
+      setCountry(addrForm.country)
       setShowAddrForm(false)
       setAddrForm(emptyAddress)
       setPayError('')
     } catch (e) {
-      setAddrError(e instanceof Error ? e.message : 'FAILED')
+      setAddrError(e instanceof Error && e.message === 'INVALID_ADDRESS' ? e.message : 'FAILED')
     } finally {
       setSavingAddr(false)
     }
@@ -414,6 +476,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
     setPayError('')
     setPhoneError('')
+    // Paying confirms the suggested address. If it is gone afterwards, the shopper must choose again.
+    setSelectedAddress(selectedAddress)
     const send = (cash_attempt?: string) => initiatePayment({
       locale,
       cash_attempt,
@@ -422,15 +486,17 @@ function Checkout({ selection }: { selection: Selection | null }) {
       items: cartLines(items),
       coupon_code: couponApplied || undefined,
       expected_total: grandTotal,
+      expected_duties: quote?.exported?.duties,
       expected_prices: items.map(item => ({ price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null })),
       address_id: user ? (selectedAddress || undefined) : undefined,
+      expected_address: addresses.find(a => a.id === selectedAddress),
       address: guestAddress ?? undefined,
       notes: notes || undefined,
       phone: trimmedPhone,
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
     }, login)
     const request = attempt ? attempt.submit(cash, checkSession, send) : send()
-    const pending = { userId: user?.id, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
+    const pending = { userId: user?.id, addressId: user ? selectedAddress : undefined, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
     // Finish cart bookkeeping even when the shopper leaves the route.
     if (cash) pendingCash.set(snapshot, pending)
     request.then(result => {
@@ -515,7 +581,11 @@ function Checkout({ selection }: { selection: Selection | null }) {
     )
   }
 
-  const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !guestEmailError && !phoneError
+  // An open address form shows the estimate of its own country. Before there is an address, use the country from the cart.
+  const estimateFor = showAddrForm ? addrForm.country : destination ? abroad : shipTo
+  const estimate = estimateFor && !(estimateFor === abroad && quote?.closed)
+    ? ((estimateFor === abroad && quote?.exported) || destinations?.find(d => d.country === estimateFor))?.estimate : null
+  const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !exportProblem && !guestEmailError && !phoneError
   return (
     <div ref={checkoutRef} className="g1-shop order-page">
       <Seo title={i18n.t('Checkout')} />
@@ -549,7 +619,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       </>}
       <div className="order-layout" data-account={!!user || undefined} inert={!!submission || loadingSelection} aria-hidden={!!submission || loadingSelection}>
         <div className="order-form">
-          <DeliveryEstimate />
+          <DeliveryEstimate abroad={estimateFor && (estimate ?? null)} />
           <div className="order-heading">
             <h2>{i18n.t('Contact Information')}</h2>
             {!user && <span className="text-sm text-ink-muted">{i18n.t('Guest checkout')}</span>}
@@ -579,27 +649,35 @@ function Checkout({ selection }: { selection: Selection | null }) {
                     setApplied(null)
                     setCouponError('PHONE_CHANGED')
                   }
-                }} placeholder={i18n.t('+965 ** *** ****')} />
-              {phoneError && <span role="alert" id="phone-error">{phoneError === 'invalid' ? i18n.t('Enter a valid delivery phone number.') : i18n.t('Phone number is required for delivery')}</span>}
+                }} placeholder={abroad ? countries[abroad].dial : i18n.t('+965 ** *** ****')} />
+              {phoneError && <span role="alert" id="phone-error">{phoneError === 'country' ? i18n.t('Enter a phone number with its country code, such as {code}.', { code: abroad ? countries[abroad].dial : '+965' })
+                : phoneError === 'invalid' ? i18n.t('Enter a valid delivery phone number.') : i18n.t('Phone number is required for delivery')}</span>}
             </div>
           </div>
           <AddressSelector
+            destinations={destinations ?? []}
             addresses={addresses}
             loadingAddr={loadingAddr}
             showAddrForm={showAddrForm}
             addrForm={addrForm}
-            addrError={addrError === 'REQUIRED' ? i18n.t('Area, street and block are required') : addrError === 'FAILED' ? i18n.t('Save failed') : addrError}
+            addrError={addrError === 'REQUIRED' || addrError === 'INVALID_ADDRESS' ? addrForm.country ? i18n.t('Fill in the required address fields.') : i18n.t('Area, street and block are required') : addrError && i18n.t('Save failed')}
             savingAddr={savingAddr}
             selectedAddress={selectedAddress}
             guestAddress={guestAddress}
-            onToggleForm={() => { setShowAddrForm(!showAddrForm); setAddrError('') }}
+            onToggleForm={() => {
+              setShowAddrForm(!showAddrForm); setAddrError('')
+              if (addrForm === emptyAddress && shipTo) setAddrForm({ ...emptyAddress, country: shipTo, city: '' })
+            }}
             onAddrFormChange={form => {
               setAddrForm(form)
-              if (addrError !== 'REQUIRED' || (form.area.trim() && form.block.trim() && form.street.trim())) setAddrError('')
+              if (addrError !== 'REQUIRED' || (form.country ? !missingAbroad(form.country, form) : form.area.trim() && form.block.trim() && form.street.trim())) setAddrError('')
             }}
             onSaveAddress={saveAddress}
             onSelectAddress={id => {
-              if (id !== selectedAddress) { setQuote(null); setQuoteError(null); setSelectedAddress(id) }
+              if (id !== selectedAddress) {
+                setQuote(null); setQuoteError(null); setPayError(''); setSelectedAddress(id)
+                setCountry(countryAbroad(id === -1 ? guestAddress : addresses.find(a => a.id === id)))
+              }
             }}
           />
           {feeFailed && <p role="alert">{i18n.t('Failed to load data')}{' '}
@@ -607,6 +685,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
               {i18n.t('Retry')}
             </button>
           </p>}
+          {exportProblem && <p role="alert">{exportProblem}</p>}
           <details className="order-details">
             <summary>{i18n.t('Notes')}<ShopIcon name="down" /></summary>
             <Textarea value={notes} onChange={e => setNotes(e.target.value)} aria-label={i18n.t('Notes')}
@@ -664,7 +743,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
           />
           {couponApplied && applied?.skipped && <p className="text-sm text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
           <OrderSummary subtotal={subtotal} discount={discount} effectiveFee={effectiveFee} feeIsFallback={feeIsFallback}
-            feeLoading={feeLoading} addressSelected={selectedAddress !== null && !feeFailed} />
+            feeLoading={feeLoading} addressSelected={selectedAddress !== null && !feeFailed && !exportProblem} />
+          {quote?.exported && !exportProblem && <ExportNotice quote={quote.exported} total={grandTotal} />}
           <OrderAction total={grandTotal}>
             <button type="button" className="g1-buy" disabled={disabled} onClick={handlePay} aria-label={`${submitLabel} ${formatKWD(grandTotal)}`}>
               {submitLabel}<ShopIcon name="arrow" />

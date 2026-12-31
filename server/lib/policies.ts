@@ -1,13 +1,14 @@
 import type { Bilingual } from './homepage.js'
 import { finished, visible } from './settingTexts.js'
 
-export const policySlugs = ['shipping', 'returns', 'privacy', 'terms'] as const
+export const policySlugs = ['shipping', 'international', 'returns', 'privacy', 'terms'] as const
 export type PolicySlug = typeof policySlugs[number]
 /** The policy's name in the pages table. No campaign link can hold a colon, so /p/returns can still be a campaign. */
 export const policyKey = (slug: PolicySlug) => `policy:${slug}`
 
 export const policyTitles: Record<PolicySlug, Bilingual> = {
   shipping: { ar: 'الشحن والتوصيل', en: 'Shipping' },
+  international: { ar: 'الشحن الدولي والإرجاع', en: 'International shipping and returns' },
   returns: { ar: 'الإرجاع', en: 'Returns' },
   privacy: { ar: 'سياسة الخصوصية', en: 'Privacy policy' },
   terms: { ar: 'الشروط والأحكام', en: 'Terms and conditions' },

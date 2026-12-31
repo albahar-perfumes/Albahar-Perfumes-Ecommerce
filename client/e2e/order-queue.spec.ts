@@ -375,7 +375,7 @@ test('Today opens every order whose cash Armada holds, including one that waits 
     { ...base, ...cash, id: 21, status: 'delivered', settlement_status: 'received' }]
   await openOrders(page, orders)
   await page.route('**/api/admin/stats', route => route.fulfill({ json: { ok: true, data: {
-    online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, settlements: { orders: 3, total: 36 }, lowSizes: 0 } } }))
+    online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, international: { orders: 0, total: 0 }, settlements: { orders: 3, total: 36 }, lowSizes: 0 } } }))
   await page.getByRole('link', { name: 'Today', exact: true }).click()
   const main = page.getByRole('main'), rows = main.getByRole('button', { name: /^#/ }), title = main.getByRole('heading', { name: 'Pending settlements', exact: true })
   const listed = async () => {

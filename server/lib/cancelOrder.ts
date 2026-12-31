@@ -2,6 +2,7 @@ import { getDb } from '../db/index.js'
 import { cancelDelivery, getDelivery, isDeliveryCode } from './armada.js'
 import { restoreStock } from './inventory.js'
 import { changeOrder } from './orderState.js'
+import { requestCancellation } from './shipments.js'
 
 const conflict = { status: 409, error: 'Delivery changed during cancellation' }
 
@@ -10,7 +11,10 @@ export async function cancelOrder(order: Record<string, unknown>, staffId: numbe
   const id = Number(order.id)
   const active = order.delivery_id && !['canceled', 'failed'].includes(String(order.delivery_status))
   let code = order.delivery_id
-  if (active) {
+  if (active && order.country !== 'KW') {
+    const waiting = await requestCancellation(order, staffId)
+    if (waiting) return waiting
+  } else if (active) {
     if (!isDeliveryCode(code) || ['completed', 'en_route'].includes(String(order.delivery_status))) return conflict
     // Legacy bookings store an internal id. Verify the matching public code first.
     if (/^[a-f0-9]{24}$/i.test(code)) {

@@ -5,6 +5,8 @@ import { blockedPhones, deliveryPhone } from './refusals.js'
 import { isKuwaitAddress } from './kuwaitAddressData.js'
 import { quoteItems, type Line as OrderItemInput } from './pricing.js'
 import { discountFor } from './discounts.js'
+import { quoteExport, type ForeignAddress } from './international.js'
+import type { Duties, ExportRecord } from './destinations.js'
 
 // Item validation is part of order intake's interface: every caller (customer
 // orders, guest checkout, admin drafts) crosses this one validator. Prices are
@@ -31,9 +33,11 @@ interface CreateOrderParams {
   couponCode?: string
   guestLocale?: 'en' | 'ar'
   orderSource?: { source: string | null; medium: string | null; campaign: string | null }
-  checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery' }
+  checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery'; expectedDuties?: Duties }
   notes?: string
   addressId?: number
+  /** An address abroad typed at checkout. It stays on the order and never joins the account's saved addresses. */
+  address?: ForeignAddress
   shippingFee?: number
   wholesale?: boolean
   expectedSubtotal?: number
@@ -59,17 +63,38 @@ export function parseOrderShipping<T extends Record<string, unknown>>(order: T):
   return order
 }
 
+/** Splits a discount over the lines it applies to, by their value. The shares add up to the discount exactly. */
+function paidFils(lines: { price: number; quantity: number }[], eligible: object[], discount: number) {
+  const value = (line: { price: number; quantity: number }) => Math.round(line.price * 1000) * line.quantity
+  const base = lines.reduce((sum, line) => eligible.includes(line) ? sum + value(line) : sum, 0)
+  const off = Math.round(discount * 1000)
+  let seen = 0
+  return lines.map(line => {
+    if (!off || !eligible.includes(line)) return value(line)
+    const before = Math.round(off * seen / base)
+    seen += value(line)
+    return value(line) - (Math.round(off * seen / base) - before)
+  })
+}
+
 export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const db = getDb()
   const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, staffId } = params
 
   let shippingAddress: string | null = null
+  let country = 'KW'
   const method = params.checkout?.method ?? 'online'
   const cash = method === 'cash_on_delivery'
-  if (addressId) {
-    const addr = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(addressId, userId) as Record<string, unknown> | undefined
+  if (params.address || addressId) {
+    const addr: Record<string, unknown> | undefined = params.address ?? db.prepare<unknown[], Record<string, unknown>>('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(addressId, userId)
     if (cash && (!addr || !isKuwaitAddress(addr))) throw new Error('CASH_ADDRESS')
-    if (addr) {
+    if (addr && addr.country !== 'KW') {
+      // Only the shop's checkout shows the duties, the restrictions and the fee for another country.
+      if (!params.checkout || staffId) throw new Error('INTERNATIONAL_CHECKOUT_ONLY')
+      country = String(addr.country)
+      shippingAddress = JSON.stringify({ label: addr.label, country, recipient: addr.recipient, street: addr.street, city: addr.city,
+        region: addr.region, postal_code: addr.postal_code, phone: params.checkout.phone })
+    } else if (addr) {
       shippingAddress = JSON.stringify({ label: addr.label, street: addr.street, city: addr.city, area: addr.area, block: addr.block, building: addr.building, floor: addr.floor, apartment: addr.apartment, latitude: addr.latitude, longitude: addr.longitude, phone: params.checkout?.phone })
     }
   }
@@ -77,8 +102,8 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
   const insertOrder = db.prepare(
     `INSERT INTO orders (user_id, total, discount, coupon_id, shipping_fee, address_id, shipping_address, notes,
-      discount_code, guest_locale, utm_source, utm_medium, utm_campaign)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?, ?, ?, ?)`
+      discount_code, guest_locale, utm_source, utm_medium, utm_campaign, country, export_data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?, ?, ?, ?, ?, ?)`
   )
   const insertItem = db.prepare(
     `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price, size_ar, size_en)
@@ -117,8 +142,23 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     const discount = redemption?.discount ?? 0
     const couponId = redemption?.couponId ?? null
 
-    const threshold = params.checkout ? getSettings().freeDeliveryThreshold : null
-    const fee = threshold !== null && Math.round((total - discount) * 1000) >= Math.round(threshold * 1000) ? 0 : shippingFee ?? 0
+    let exported: ExportRecord | null = null
+    let abroad: { fee: number; freeOver: number | null } | null = null
+    if (country !== 'KW') {
+      const parcel = quoteExport(db, country, items)
+      if (!parcel) throw new Error('DESTINATION_CLOSED')
+      const { blocked, fee, freeOver, duties, estimate } = parcel.quote
+      if (blocked.length) throw new Error('EXPORT_BLOCKED')
+      if (fee === null) throw new Error('EXPORT_TOO_HEAVY')
+      // The carrier refuses to declare less than this at customs.
+      if (Math.round((total - discount) * 1000) < 100) throw new Error('EXPORT_VALUE')
+      if (params.checkout?.expectedDuties !== duties) throw new Error('CHECKOUT_TOTAL_CHANGED')
+      abroad = { fee, freeOver }
+      const paid = paidFils(quote.lines, redemption?.eligible ?? [], discount)
+      exported = { duties, estimate, lines: parcel.lines.map((line, i) => ({ ...line, unitPrice: quote.lines[i].price, paidFils: paid[i] })) }
+    }
+    const threshold = abroad ? abroad.freeOver : params.checkout ? getSettings().freeDeliveryThreshold : null
+    const fee = threshold !== null && Math.round((total - discount) * 1000) >= Math.round(threshold * 1000) ? 0 : abroad?.fee ?? shippingFee ?? 0
     const grandTotal = Math.round((total - discount + fee) * 1000) / 1000
     if (params.checkout?.expectedTotal !== undefined && params.checkout.expectedTotal !== grandTotal) {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
@@ -127,7 +167,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null,
       couponId, params.guestLocale ?? null, params.orderSource?.source ?? null, params.orderSource?.medium ?? null,
-      params.orderSource?.campaign ?? null)
+      params.orderSource?.campaign ?? null, country, exported && JSON.stringify(exported))
     const orderId = result.lastInsertRowid as number
     if (couponId && redemption) {
       db.prepare('UPDATE coupons SET used_count=used_count+1 WHERE id=?').run(couponId)

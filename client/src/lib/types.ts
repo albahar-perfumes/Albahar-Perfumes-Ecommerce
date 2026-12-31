@@ -1,3 +1,4 @@
+import type { Duties } from '../../../server/lib/destinations'
 import type { Permission } from '../../../server/lib/permissions'
 import type { ProductDocument } from '../../../server/lib/productDocuments'
 
@@ -154,6 +155,11 @@ export interface Address {
   latitude: number | null
   longitude: number | null
   is_default: number
+  /** KW in Kuwait. Only addresses abroad use the next three fields. */
+  country?: string
+  recipient?: string | null
+  region?: string | null
+  postal_code?: string | null
 }
 
 export interface Review {
@@ -189,6 +195,8 @@ type OrderSum = { orders: number; total: number }
 export interface AdminStats {
   online: OrderSum
   cash: OrderSum
+  /** The part of these sales that ships outside Kuwait. */
+  international: OrderSum
   settlements: OrderSum
   lowSizes: number
 }
@@ -199,7 +207,19 @@ export type ReturnedItem = { item_id: number; quantity: number }
 /** The next job staff have for an order. Finished orders have none. */
 export type OrderQueue = 'pack' | 'failed' | 'refund' | 'courier' | 'settlement' | 'placed'
 
+export type CustomsStatus = 'waiting' | 'held' | 'cleared'
 export interface AdminOrder extends Order {
+  /** KW, or the country that Pack N Move ships this order to. Only orders abroad use the next five fields. */
+  country?: string
+  duties?: Duties | null
+  customs_status?: CustomsStatus | null
+  /** Counts the cancellation requests, so a decision applies only to the request staff saw. */
+  cancel_request?: number
+  delivery_label_url?: string | null
+  /** Why the courier that Pack N Move uses refused the parcel, in its own words. */
+  delivery_error?: string | null
+  /** The latest tracking event in the carrier's own words. */
+  delivery_event?: { title: string; notes: string; location: string; at: string } | null
   queue: OrderQueue | null
   utm_source: string | null
   utm_medium: string | null
@@ -212,7 +232,7 @@ export interface AdminOrder extends Order {
   refundable_fils: number | null
   history: Array<{
     id: number
-    actor: 'staff' | 'armada' | 'gateway' | 'customer' | 'system'
+    actor: 'staff' | 'armada' | 'pack_n_move' | 'gateway' | 'customer' | 'system'
     field: 'fulfilment' | 'payment' | 'settlement' | 'invoice'
     old_value: string | null
     new_value: string

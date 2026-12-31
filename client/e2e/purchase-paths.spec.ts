@@ -1118,6 +1118,7 @@ test.describe('product editor', () => {
     product = { id: 1, name_en: 'Oud', name_ar: 'عود', sku: 'OUD', stock: 3, price: 4, images: null, details: {}, details_version: 7, sizes: [] }
     await page.route('**/api/admin/products?*', route => route.fulfill(answer([product])))
     await page.route('**/api/admin/documents', route => route.fulfill(answer({ documents: [], products: [] })))
+    await page.route('**/api/admin/products/*/shipping', route => route.fulfill(answer(null)))
     await page.goto('/admin/products/1')
     await expect(field(page, 'Name (EN)')).toHaveValue('Oud')
   })
@@ -1299,7 +1300,7 @@ test.describe('product editor', () => {
     const writes: unknown[] = []
     const small = { product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }
     const adding = Promise.withResolvers<void>()
-    await page.route(/\/api\/admin\/(variants\/|products\/1)/, async route => {
+    await page.route(/\/api\/admin\/(variants\/\d+|products\/1(\/variants)?)$/, async route => {
       const request = route.request(), body = request.postDataJSON()
       writes.push([request.method(), new URL(request.url()).pathname, body])
       if (request.method() === 'POST') await adding.promise

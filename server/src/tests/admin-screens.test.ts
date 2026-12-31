@@ -28,7 +28,8 @@ const move = (id: number, when: string) => app.db.prepare(`UPDATE order_history 
 it('counts sales on the Kuwait day an order was first confirmed', async () => {
   type Sum = { orders: number; total: number }
   const stats = async () => (await get<{ online: Sum; cash: Sum; settlements: Sum }>('stats')).data
-  assert.deepEqual(await stats(), { online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, settlements: { orders: 0, total: 0 }, lowSizes: 2 })
+  assert.deepEqual(await stats(), { online: { orders: 0, total: 0 }, cash: { orders: 0, total: 0 }, international: { orders: 0, total: 0 },
+    settlements: { orders: 0, total: 0 }, lowSizes: 2 })
 
   move(order(10, 'cash_on_delivery'), kuwaitMidnight)
   move(order(100, 'cash_on_delivery'), `datetime(${kuwaitMidnight}, '-1 second')`)

@@ -4,6 +4,8 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PERMISSIONS } from '../lib/permissions.js'
 import { seedSettings } from '../lib/settings.js'
+import { countryCodes, type Destination } from '../lib/destinations.js'
+import { policyKey } from '../lib/policies.js'
 import { priceView } from '../lib/pricing.js'
 import { wishlistSchema } from './wishlist.js'
 import { firstPolicies } from './first-policies.js'
@@ -751,6 +753,36 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
     run(db) {
       // The signatures of login tokens that were logged out, kept until each token expires by itself.
       db.exec('CREATE TABLE ended_logins (signature TEXT PRIMARY KEY, expires_at INTEGER NOT NULL) WITHOUT ROWID')
+    },
+  },
+  {
+    name: '2026-12-30-international-shipping',
+    run(db) {
+      db.exec(`CREATE TABLE destinations (country TEXT PRIMARY KEY, data TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE product_shipping (
+          product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+          data TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
+        );
+        ALTER TABLE addresses ADD COLUMN country TEXT NOT NULL DEFAULT 'KW';
+        ALTER TABLE addresses ADD COLUMN recipient TEXT;
+        ALTER TABLE addresses ADD COLUMN region TEXT;
+        ALTER TABLE addresses ADD COLUMN postal_code TEXT;
+        ALTER TABLE orders ADD COLUMN country TEXT NOT NULL DEFAULT 'KW';
+        ALTER TABLE orders ADD COLUMN export_data TEXT;
+        ALTER TABLE orders ADD COLUMN customs_status TEXT CHECK (customs_status IN ('waiting','held','cleared'));
+        ALTER TABLE orders ADD COLUMN cancel_request INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE orders ADD COLUMN delivery_label_url TEXT;
+        ALTER TABLE orders ADD COLUMN delivery_error TEXT;
+        ALTER TABLE orders ADD COLUMN delivery_event TEXT;
+        ALTER TABLE orders ADD COLUMN delivery_checked_at TEXT`)
+      // Every country starts closed. Staff open one after they fill in its rates, estimate and policy.
+      const closed: Destination = { enabled: false, estimate: { ar: '', en: '' }, duties: 'DAP', freeOver: null, rates: [],
+        allowAlcohol: false, allowAgarwood: false, exchangeRate: null }
+      const destination = db.prepare('INSERT INTO destinations (country, data) VALUES (?, ?)')
+      for (const country of countryCodes) destination.run(country, JSON.stringify(closed))
+      // A new database already has this page from the first policies.
+      const policy = db.prepare("INSERT OR IGNORE INTO pages (slug, kind, draft, published) VALUES (?, 'policy', ?, ?)")
+      for (const { key, draft, published } of firstPolicies) if (key === policyKey('international')) policy.run(key, draft, published)
     },
   },
 ]

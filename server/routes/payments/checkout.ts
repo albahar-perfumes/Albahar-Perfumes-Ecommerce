@@ -9,10 +9,12 @@ import { changeOrder } from '../../lib/orderState.js'
 import { estimateFee } from '../../lib/armada.js'
 import { getSettings } from '../../lib/settings.js'
 import { deliveryPhone, validPhone } from '../../lib/refusals.js'
-import { isKuwaitAddress } from '../../lib/kuwaitAddressData.js'
+import { isKuwaitAddress, namesAnotherCountry } from '../../lib/kuwaitAddressData.js'
 import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
+import { foreignAddress, internationalPhone } from '../../lib/international.js'
 
 const router = Router()
+const addressFields = ['recipient', 'street', 'city', 'region', 'postal_code', 'area', 'block', 'building', 'floor', 'apartment', 'latitude', 'longitude']
 const attemptId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 // Keep the unique attempt after the recovery window, so a stale replay cannot buy again.
 const expired = "unixepoch(o.created_at) <= unixepoch('now', '-1 day')"
@@ -75,7 +77,7 @@ router.post('/checkout', async (req, res) => {
     return
   }
 
-  const address = req.body.address as { street: string; city: string; area: string; block?: string; building?: string; label?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number } | undefined
+  const address = req.body.address as { country?: string; street: string; city: string; area: string; block?: string; building?: string; label?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number } | undefined
 
   if (address_id != null ? isGuest || !Number.isSafeInteger(address_id) || address_id < 1 : !address?.street) {
     res.status(400).json({ ok: false, error: 'Delivery address is required' })
@@ -90,20 +92,24 @@ router.post('/checkout', async (req, res) => {
   if (isGuest && !guest_email) {
     return void res.status(400).json({ ok: false, error: 'Email is required for guest checkout' })
   }
-  if (!address_id && !address?.area) {
+  // An address without a country is in Kuwait.
+  const foreign = !address_id && address && namesAnotherCountry(address) ? foreignAddress.safeParse(address) : null
+  if (foreign && !foreign.success) return void res.status(400).json({ ok: false, error: 'INVALID_ADDRESS' })
+  if (!address_id && !foreign && !address?.area) {
     return void res.status(400).json({ ok: false, error: 'Street and area are required' })
   }
   const fullAddr = address_id
     ? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(address_id,req.user!.id) as typeof address
     : address && { ...address, city: address.city || 'Kuwait' }
   if (!fullAddr) return void res.status(400).json({ ok: false, error: 'Invalid delivery address' })
+  const abroad = namesAnotherCountry(fullAddr)
   // Never return a guest's signed confirmation for a different request, even
   // if a caller reuses the same attempt ID. Don't store a second copy of the address.
   const requestKey = attempt && createHmac('sha256', process.env.TOKEN_SECRET || '').update(JSON.stringify([
     req.user?.id, guest_email, guest_name, req.body.phone, address_id, fullAddr, sanitizedItems,
     req.body.expected_prices, req.body.expected_total, coupon_code, notes,
   ])).digest('hex')
-  const actualDeliveryFee = await estimateFee({ address: {
+  const actualDeliveryFee = abroad ? null : await estimateFee({ address: {
     area: fullAddr.area, block: fullAddr.block, street: fullAddr.street, building: fullAddr.building,
     latitude: fullAddr.latitude, longitude: fullAddr.longitude,
   } })
@@ -120,6 +126,12 @@ router.post('/checkout', async (req, res) => {
         return { orderId: prior.order_id, replay: true } as const
       }
     }
+    // The shopper can edit a saved address in another tab. Never send the parcel to one that this page did not show.
+    const shown = req.body.expected_address as Record<string, unknown> | undefined
+    if (address_id && shown) {
+      const saved = db.prepare('SELECT * FROM addresses WHERE id=?').get(address_id) as Record<string, unknown> | undefined
+      if (!saved || addressFields.some(field => (saved[field] ?? '') !== (shown[field] ?? ''))) throw new Error('ADDRESS_CHANGED')
+    }
     if (isGuest) {
       db.prepare(`INSERT INTO users(email,name_en,name_ar,password_hash,role,locale)
         VALUES (?,?,?,'','customer','en') ON CONFLICT(email) DO NOTHING`)
@@ -127,21 +139,22 @@ router.post('/checkout', async (req, res) => {
     }
     const user = db.prepare(`SELECT id, name_ar, name_en, email, phone, locale FROM users WHERE ${isGuest ? 'email' : 'id'}=?`)
       .get(isGuest ? guest_email : req.user!.id) as { id: number; name_ar: string; name_en: string; email: string; phone: string | null; locale: string }
-    const customerPhone = deliveryPhone(req.body.phone || user.phone)
+    const customerPhone = (abroad ? internationalPhone : deliveryPhone)(req.body.phone || (isGuest && abroad ? null : user.phone))
+    if (customerPhone === null) throw new Error('INTERNATIONAL_PHONE')
     if (cash && !validPhone(customerPhone)) throw new Error('CASH_PHONE')
     let addressId = address_id
-    if (!addressId) {
+    if (!addressId && !foreign) {
       const coords = typeof fullAddr.latitude === 'number' && typeof fullAddr.longitude === 'number'
       addressId = Number(db.prepare(`INSERT INTO addresses (user_id,label,street,city,area,block,building,floor,apartment,latitude,longitude,is_default)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,0)`).run(user.id, fullAddr.label || null, fullAddr.street, fullAddr.city, fullAddr.area,
         fullAddr.block || null, fullAddr.building || null, fullAddr.floor || null, fullAddr.apartment || null,
         coords ? fullAddr.latitude : null, coords ? fullAddr.longitude : null).lastInsertRowid)
     }
-    const { orderId } = createOrder({ userId: user.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId,
+    const { orderId } = createOrder({ userId: user.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId, address: foreign?.data,
       orderSource: { source: tag(req.body.utm_source), medium: tag(req.body.utm_medium), campaign: tag(req.body.utm_campaign) },
       guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && user.locale === 'ar') ? 'ar' : 'en') : undefined,
       expectedPrices: req.body.expected_prices, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee,
-      checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method } })
+      checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method, expectedDuties: req.body.expected_duties } })
     // A payment can return in a different tab. Mark the order inside the same
     // transaction so a retry can recover the exact selection without a saved cart.
     if (req.body.buy_now) db.prepare('UPDATE orders SET buy_now=1 WHERE id=?').run(orderId)
@@ -181,7 +194,9 @@ router.post('/checkout', async (req, res) => {
     const variant = useAr ? i.variant_name_ar : i.variant_name_en
     return variant ? `${name} (${variant})` : name
   }
-  const addressStr = fullAddr
+  const addressStr = abroad
+    ? `${fullAddr.street}, ${fullAddr.city}, ${fullAddr.country}`
+    : fullAddr
     ? `Area: ${fullAddr.area || ''}, Block: ${fullAddr.block || ''}, Street: ${fullAddr.street || ''}, Building: ${fullAddr.building || ''}${fullAddr.city ? `, City: ${fullAddr.city}` : ''}${fullAddr.label ? ` (${fullAddr.label})` : ''}`
     : ''
 
@@ -201,14 +216,17 @@ router.post('/checkout', async (req, res) => {
     },
     language: useAr ? 'ar' : 'en',
     reference: { id: paymentReference },
-    customer: { uniqueId: String(user.id), name: user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
+    customer: { uniqueId: String(user.id), name: isGuest ? guest_name || 'Guest' : user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     cancelUrl: `${SERVER_URL}/api/payment/cancel?order_id=${orderId}&sig=${signOrderId(orderId)}`,
     notificationUrl: `${SERVER_URL}/api/payment/webhook`,
   }
 
+  // KNET only takes Kuwaiti cards, so ask for the card page. A Kuwaiti card that pays anyway is still a valid payment.
+  if (abroad) upayBody.paymentGateway = { src: 'cc' }
+
   if (addressStr) {
-    upayBody.customerExtraData = JSON.stringify(db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(result.addressId, user.id))
+    upayBody.customerExtraData = JSON.stringify(foreign?.data ?? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(result.addressId, user.id))
   }
 
   const upayResult = await upayCharge(upayBody)

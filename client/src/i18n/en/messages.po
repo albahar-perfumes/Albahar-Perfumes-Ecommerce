@@ -9338,3 +9338,712 @@ msgstr "Weighing sheet"
 #: src/components/calculator/OtherTools.tsx
 msgid "Incense"
 msgstr "Incense"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "We cannot ship this product to {country}."
+msgstr "We cannot ship this product to {country}."
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Deliver to"
+msgstr "Deliver to"
+
+#. js-lingui-explicit-id
+#: src/pages/CartPage.tsx
+msgid "Some products cannot be shipped to {country}. Remove them or choose another country."
+msgstr "Some products cannot be shipped to {country}. Remove them or choose another country."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We do not deliver to {country} at the moment."
+msgstr "We do not deliver to {country} at the moment."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We cannot ship these products to {country}: {products}. Remove them or choose another address."
+msgstr "We cannot ship these products to {country}: {products}. Remove them or choose another address."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We cannot ship an order of this value abroad."
+msgstr "We cannot ship an order of this value abroad."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Cash on delivery is only available in Kuwait."
+msgstr "Cash on delivery is only available in Kuwait."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "We cannot ship this order to the selected address. Review it and try again."
+msgstr "We cannot ship this order to the selected address. Review it and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Enter a phone number with its country code, such as {code}."
+msgstr "Enter a phone number with its country code, such as {code}."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Fill in the required address fields."
+msgstr "Fill in the required address fields."
+
+#. js-lingui-explicit-id
+#: src/components/shop/ExportNotice.tsx
+#: src/pages/OrderTracking.tsx
+msgid "International shipping and returns"
+msgstr "International shipping and returns"
+
+#. js-lingui-explicit-id
+#: src/components/AddressSelector.tsx
+#: src/pages/ProfilePage.tsx
+msgid "Country"
+msgstr "Country"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminOrders.tsx
+msgid "Kuwait"
+msgstr "Kuwait"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDashboard.tsx
+#: src/pages/admin/AdminOrders.tsx
+msgid "International"
+msgstr "International"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+#: src/pages/admin/AdminLayout.tsx
+#: src/pages/admin/AdminProduct.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "International shipping"
+msgstr "International shipping"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Pack N Move is not connected, so shoppers cannot choose any of these countries. Ask the developer to add its address and key to the server."
+msgstr "Pack N Move is not connected, so shoppers cannot choose any of these countries. Ask the developer to add its address and key to the server."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Countries"
+msgstr "Countries"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Closed"
+msgstr "Closed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Open another country? You will lose your unsaved changes."
+msgstr "Open another country? You will lose your unsaved changes."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Publish the international shipping policy before you open a country."
+msgstr "Publish the international shipping policy before you open a country."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Open the policy"
+msgstr "Open the policy"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Add at least one shipping rate before you open this country."
+msgstr "Add at least one shipping rate before you open this country."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Enter the delivery estimate in both languages before you open this country."
+msgstr "Enter the delivery estimate in both languages before you open this country."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Enter the exchange rate before you open this country."
+msgstr "Enter the exchange rate before you open this country."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Ship orders to {country}"
+msgstr "Ship orders to {country}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Shipping rates"
+msgstr "Shipping rates"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Each rate covers parcels up to its weight. A shopper cannot order a parcel that is heavier than the last rate. A large, light parcel counts by its size."
+msgstr "Each rate covers parcels up to its weight. A shopper cannot order a parcel that is heavier than the last rate. A large, light parcel counts by its size."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Up to (kg)"
+msgstr "Up to (kg)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Fee (KD)"
+msgstr "Fee (KD)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Remove rate {number}"
+msgstr "Remove rate {number}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Add rate"
+msgstr "Add rate"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "What shoppers see"
+msgstr "What shoppers see"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Delivery estimate (AR)"
+msgstr "Delivery estimate (AR)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Delivery estimate (EN)"
+msgstr "Delivery estimate (EN)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "1 KWD in {currency}"
+msgstr "1 KWD in {currency}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "Import duties"
+msgstr "Import duties"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "DAP: the customer pays before delivery"
+msgstr "DAP: the customer pays before delivery"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "DDP: the store pays"
+msgstr "DDP: the store pays"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Choose DDP only if Pack N Move bills the store for duties. The exchange rate only sets the approximate total. The store always charges in KWD."
+msgstr "Choose DDP only if Pack N Move bills the store for duties. The exchange rate only sets the approximate total. The store always charges in KWD."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Restricted contents"
+msgstr "Restricted contents"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Turn these on only with written approval from Pack N Move and from the authorities of this country."
+msgstr "Turn these on only with written approval from Pack N Move and from the authorities of this country."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Allow products with alcohol"
+msgstr "Allow products with alcohol"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Allow products with agarwood (oud)"
+msgstr "Allow products with agarwood (oud)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Saved."
+msgstr "Saved."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminOrders.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "Destination"
+msgstr "Destination"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Pack N Move ships this order to {country}."
+msgstr "Pack N Move ships this order to {country}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "After you book, print the shipping label and the commercial invoice and attach them to the parcel."
+msgstr "After you book, print the shipping label and the commercial invoice and attach them to the parcel."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Pack N Move reviews every cancellation. Until it approves, the order stays open and its items stay out of stock."
+msgstr "Pack N Move reviews every cancellation. Until it approves, the order stays open and its items stay out of stock."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+#: src/pages/admin/OrderRow.tsx
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move"
+msgstr "Pack N Move"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
+msgid "Pack N Move cancelled the shipment."
+msgstr "Pack N Move cancelled the shipment."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Carrier"
+msgstr "Carrier"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Customs status"
+msgstr "Customs status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Latest tracking"
+msgstr "Latest tracking"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Shipping label"
+msgstr "Shipping label"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Commercial invoice"
+msgstr "Commercial invoice"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Could not open the commercial invoice. Try again."
+msgstr "Could not open the commercial invoice. Try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Change the customs status"
+msgstr "Change the customs status"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move did not confirm this booking. Find the reference {reference} in the Pack N Move portal."
+msgstr "Pack N Move did not confirm this booking. Find the reference {reference} in the Pack N Move portal."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Shipment number from the portal"
+msgstr "Shipment number from the portal"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Use this shipment"
+msgstr "Use this shipment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "The portal has no shipment with this reference"
+msgstr "The portal has no shipment with this reference"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "How did you check?"
+msgstr "How did you check?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Are you sure that Pack N Move has no shipment for {reference}? Releasing the hold allows a second booking."
+msgstr "Are you sure that Pack N Move has no shipment for {reference}? Releasing the hold allows a second booking."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move is reviewing the cancellation. Record its decision here."
+msgstr "Pack N Move is reviewing the cancellation. Record its decision here."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Where did you see the decision?"
+msgstr "Where did you see the decision?"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Approved, shipment cancelled"
+msgstr "Approved, shipment cancelled"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Rejected, shipment continues"
+msgstr "Rejected, shipment continues"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Weight (g)"
+msgstr "Weight (g)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Length (cm)"
+msgstr "Length (cm)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Width (cm)"
+msgstr "Width (cm)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Height (cm)"
+msgstr "Height (cm)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Shoppers outside Kuwait can order this product only when all of these details are complete."
+msgstr "Shoppers outside Kuwait can order this product only when all of these details are complete."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Customs (HS) code"
+msgstr "Customs (HS) code"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "6 to 12 digits"
+msgstr "6 to 12 digits"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Contents"
+msgstr "Contents"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Not checked"
+msgstr "Not checked"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Contains alcohol"
+msgstr "Contains alcohol"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Oil, no alcohol"
+msgstr "Oil, no alcohol"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Solid"
+msgstr "Solid"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Agarwood (oud)"
+msgstr "Agarwood (oud)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Contains agarwood"
+msgstr "Contains agarwood"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "No agarwood"
+msgstr "No agarwood"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Countries that allow this product"
+msgstr "Countries that allow this product"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "One packed unit of {size}"
+msgstr "One packed unit of {size}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "One packed unit"
+msgstr "One packed unit"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Save shipping details"
+msgstr "Save shipping details"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move booked for order {id}. The shipment number is {number}."
+msgstr "Pack N Move booked for order {id}. The shipment number is {number}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not confirm the booking. Check its portal before you book again."
+msgstr "Pack N Move did not confirm the booking. Check its portal before you book again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move is reviewing the cancellation. The order stays open until you record its decision."
+msgstr "Pack N Move is reviewing the cancellation. The order stays open until you record its decision."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not confirm this number, or another order already uses it."
+msgstr "Pack N Move did not confirm this number, or another order already uses it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "The shipment is cancelled. You can now cancel order {id} or book it again."
+msgstr "The shipment is cancelled. You can now cancel order {id} or book it again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "The shipment for order {id} continues."
+msgstr "The shipment for order {id} continues."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: {status}."
+msgstr "Order {id}: {status}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Could not release this booking. Refresh the order and try again."
+msgstr "Could not release this booking. Refresh the order and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: Pack N Move now shows \"{status}\"."
+msgstr "Order {id}: Pack N Move now shows \"{status}\"."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Order {id}: Pack N Move shows \"{title}\". Nothing changed on this order."
+msgstr "Order {id}: Pack N Move shows \"{title}\". Nothing changed on this order."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Could not confirm the delivery status with Pack N Move. Nothing changed on this order. Try again."
+msgstr "Could not confirm the delivery status with Pack N Move. Nothing changed on this order. Try again."
+
+#. js-lingui-explicit-id
+#: src/lib/abroad.ts
+msgid "The price includes import duties and taxes."
+msgstr "The price includes import duties and taxes."
+
+#. js-lingui-explicit-id
+#: src/lib/abroad.ts
+msgid "Import duties and taxes are not included. You pay them before you receive your parcel in {country}."
+msgstr "Import duties and taxes are not included. You pay them before you receive your parcel in {country}."
+
+#. js-lingui-explicit-id
+#: src/lib/abroad.ts
+msgid "This order is too heavy to ship to {country}. Reduce the quantities or place separate orders."
+msgstr "This order is too heavy to ship to {country}. Reduce the quantities or place separate orders."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Waiting for Pack N Move to accept"
+msgstr "Waiting for Pack N Move to accept"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Waiting for pickup"
+msgstr "Waiting for pickup"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Picked up"
+msgstr "Picked up"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "At the Pack N Move warehouse"
+msgstr "At the Pack N Move warehouse"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "In transit"
+msgstr "In transit"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Out for delivery"
+msgstr "Out for delivery"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cancellation requested"
+msgstr "Cancellation requested"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "DDP, the store pays"
+msgstr "DDP, the store pays"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "DAP, the customer pays"
+msgstr "DAP, the customer pays"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Waiting for customs"
+msgstr "Waiting for customs"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Held at customs"
+msgstr "Held at customs"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cleared customs"
+msgstr "Cleared customs"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Not recorded"
+msgstr "Not recorded"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Check with Pack N Move"
+msgstr "Check with Pack N Move"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Full name of the recipient"
+msgstr "Full name of the recipient"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Street address"
+msgstr "Street address"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Include the building, floor and apartment numbers."
+msgstr "Include the building, floor and apartment numbers."
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "State or province (optional)"
+msgstr "State or province (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Postal code"
+msgstr "Postal code"
+
+#. js-lingui-explicit-id
+#: src/components/CountryAddress.tsx
+msgid "Postal code (optional)"
+msgstr "Postal code (optional)"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ExportNotice.tsx
+msgid "Approximate total"
+msgstr "Approximate total"
+
+#. js-lingui-explicit-id
+#: src/components/shop/ExportNotice.tsx
+msgid "We charge in Kuwaiti dinars, so your bank sets the final amount."
+msgstr "We charge in Kuwaiti dinars, so your bank sets the final amount."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Date the customer asked for the return"
+msgstr "Date the customer asked for the return"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminDestinations.tsx
+msgid "Open for orders"
+msgstr "Open for orders"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Pack N Move did not answer the last cancellation. This asks again."
+msgstr "Pack N Move did not answer the last cancellation. This asks again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "The courier that Pack N Move uses refused this shipment. Correct it in the Pack N Move portal before you send the parcel."
+msgstr "The courier that Pack N Move uses refused this shipment. Correct it in the Pack N Move portal before you send the parcel."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move sent no label. Open shipment {number} in its portal and print the label there."
+msgstr "Pack N Move sent no label. Open shipment {number} in its portal and print the label there."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Pack N Move did not answer the cancellation. Look for the request in its portal. If it is there, record the decision here. If not, cancel the order again."
+msgstr "Pack N Move did not answer the cancellation. Look for the request in its portal. If it is there, record the decision here. If not, cancel the order again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "Country of origin"
+msgstr "Country of origin"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "This order cannot be shipped now. Check its latest details."
+msgstr "This order cannot be shipped now. Check its latest details."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not save the address, so nothing was booked. Try again."
+msgstr "Pack N Move did not save the address, so nothing was booked. Try again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move is not set up on the server."
+msgstr "Pack N Move is not set up on the server."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move rejected the cancellation. The shipment continues."
+msgstr "Pack N Move rejected the cancellation. The shipment continues."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move refused this request: {reason}"
+msgstr "Pack N Move refused this request: {reason}"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move refused this request."
+msgstr "Pack N Move refused this request."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Pack N Move did not answer the cancellation. The order stays on hold."
+msgstr "Pack N Move did not answer the cancellation. The order stays on hold."
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Cancellation not confirmed"
+msgstr "Cancellation not confirmed"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/Shipment.tsx
+msgid "Tracking shows that this shipment is cancelled. Check it in the Pack N Move portal and record what you see before you book again."
+msgstr "Tracking shows that this shipment is cancelled. Check it in the Pack N Move portal and record what you see before you book again."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "This address has changed. Check it before you pay."
+msgstr "This address has changed. Check it before you pay."

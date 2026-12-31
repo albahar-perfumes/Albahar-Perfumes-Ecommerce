@@ -1,5 +1,6 @@
 import { fetchApi } from './core'
-import type { CartItem, Order } from '../types'
+import type { Duties } from '../../../../server/lib/destinations'
+import type { Address, CartItem, Order } from '../types'
 import { cartLines } from '../pricing'
 import { browserOrderSource } from '../orderSource'
 
@@ -42,10 +43,13 @@ export function initiatePayment(data: {
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>
   coupon_code?: string
   expected_total?: number
+  expected_duties?: Duties
   expected_prices: { price: number; list_price: number | null }[]
   notes?: string
   address_id?: number
-  address?: { label?: string; street: string; city: string; area: string; block?: string; building?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number }
+  /** The saved address as the shopper saw it. The server refuses the order if it has changed since. */
+  expected_address?: Address
+  address?: { label?: string; street: string; city: string; area: string; block?: string; building?: string; floor?: string; apartment?: string; latitude?: number; longitude?: number; country?: string; recipient?: string; region?: string; postal_code?: string }
   guest_email?: string
   guest_name?: string
   phone?: string
@@ -59,6 +63,7 @@ export function getPaymentStatus(orderId: string, sig: string) {
   return fetchApi<{
     status: 'success' | 'pending' | 'cancelled' | 'review' | 'cash_on_delivery' | 'cash_paid' | 'refunded' | 'refund_pending'
     buy_now?: { product_id: number; variant_id: number | null; quantity: number }
+    address_id?: number | null
   }>(`/payment/status?${params}`)
 }
 
