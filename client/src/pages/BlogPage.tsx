@@ -35,7 +35,7 @@ export function BlogPage() {
 
   return (
     <div className="shop-page">
-      <Seo title={i18n.t('Blog')} description={i18n.t('Latest articles and news from Al Bahar Perfumes')} />
+      <Seo title={i18n.t('Blog')} description={i18n.t('Latest articles and news from AlBahar Perfumes')} />
       <PageHead title={i18n.t('Our Blog')} />
       <div className="shop-list">
         {error ? <FormError>{error}</FormError> : !posts ? <>

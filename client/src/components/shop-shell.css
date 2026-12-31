@@ -6,16 +6,28 @@
 }
 .shop-masthead:lang(ar), .store-footer:lang(ar) { line-height: 1.7; }
 .shop-masthead {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 20;
   flex: none;
   padding-inline: var(--g1-pad);
+  transition: translate 200ms ease;
 }
+/* The header leaves on the way down and returns on the way up. Keyboard focus also brings it back. */
+.shop-masthead[data-place=away]:not(:has(> .shop-masthead-row :focus-visible)) {
+  translate: 0 -100%;
+  /* The homepage header keeps its background until it has left. */
+  transition: translate 200ms ease, background-color 0s 200ms;
+}
+/* Content that sticks to the top stays below the header. */
+.storefront:has(> .shop-masthead:not([data-place=away])) { --masthead: var(--g1-header-height); }
+html:has(.storefront > .shop-masthead) { scroll-padding-top: calc(var(--g1-header-height) + 16px); }
 /* A staff announcement above the header can wrap to any height. */
 .shop-masthead-home {
   margin-bottom: calc(-1 * var(--g1-header-height));
   background: transparent;
 }
+.shop-masthead-home:is([data-place=back], [data-place=away]:has(> .shop-masthead-row :focus-visible)) { background: var(--g1-ink); }
 .shop-masthead-row {
   height: var(--g1-header-height);
   display: grid;
@@ -43,7 +55,7 @@
   gap: clamp(12px, 2vw, 38px);
   font-size: 15px;
 }
-.shop-tools button { gap: 12px; }
+.shop-tools button, .shop-calculator { gap: 12px; }
 .shop-tools-end { justify-content: end; gap: clamp(4px, 1vw, 23px); }
 .shop-language { font-size: 15px; font-weight: 550; }
 .shop-tools .shop-language { margin-inline-end: 1vw; }
@@ -73,12 +85,15 @@
 .store-icon { flex: none; }
 .store-icon-arrow:dir(rtl) { transform: scaleX(-1); }
 
+/* The label would push the shop name off centre. */
+@media (max-width: 1100px) { .shop-calculator span { display: none; } }
 @media (max-width: 860px) {
   .shop-tools:not(.shop-tools-end) span, .shop-tools .shop-favourites { display: none; }
   .shop-tools { gap: 4px; }
   .shop-tools:not(.shop-tools-end) button:first-child { margin-inline-start: -10px; }
 }
 @media (max-width: 660px) {
+  .shop-masthead-row .shop-calculator { display: none; }
   .shop-wordmark { font-size: 21px; gap: 6px; }
   .shop-wordmark img { width: 29px; height: 40px; }
   .shop-wordmark:lang(en) { font-size: 16px; white-space: normal; max-width: 118px; }

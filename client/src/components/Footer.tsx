@@ -75,7 +75,7 @@ export function Footer({ departments, waiting, groups: published, home, footerRe
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !e.relatedTarget?.closest('.cookie-strip')) setFocusedKey(undefined) }}>
       <div key={key} className="shop-footer-grid">
         <StoreLink to="/" className="shop-stamp">
-          <img src="/g1/rider.webp" width="320" height="400" loading="lazy" alt={i18n.t('Al Bahar Perfumes')} />
+          <img src="/g1/rider.webp" width="320" height="400" loading="lazy" alt={i18n.t('AlBahar Perfumes')} />
         </StoreLink>
         <div className="shop-footer-departments">
           {groups ? shop && <>
@@ -111,6 +111,7 @@ export function Footer({ departments, waiting, groups: published, home, footerRe
       <nav className="shop-support" aria-label={groups ? i18n.t('Cookie settings') : i18n.t('Support')}>
         {!groups && <>
           <StoreLink to="/services">{i18n.t('Services')}</StoreLink>
+          <StoreLink to="/calculator" aria-current={current('/calculator') ? 'page' : undefined}>{i18n.t('Perfume calculator')}</StoreLink>
           <StoreLink to="/blog">{i18n.t('Blog')}</StoreLink>
           <StoreLink to="/nda-request">{i18n.t('NDA Request')}</StoreLink>
           <StoreLink to="/complaints">{i18n.t('Complaints')}</StoreLink>
@@ -120,7 +121,7 @@ export function Footer({ departments, waiting, groups: published, home, footerRe
         <CookieConsent />
       </nav>
       <div className="shop-footline">
-        <span>© {new Date().getFullYear()} {i18n.t('Al Bahar Perfumes')}</span>
+        <span>© {new Date().getFullYear()} {i18n.t('AlBahar Perfumes')}</span>
         <span>{i18n.t('Kuwait · KWD')}</span>
         <LocaleToggle compact />
         <a href="#store-top" aria-label={i18n.t('Back to top')} onClick={event => {

@@ -662,3 +662,40 @@ for (const language of ['en', 'ar']) {
     await expect(store.drawer).toBeHidden()
   })
 }
+
+test('the header leaves on the way down and returns on the way up', async ({ page }) => {
+  const store = new Storefront(page)
+  await page.goto('/terms')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(store.header.getByRole('link', { name: 'Calculator', exact: true })).toHaveAttribute('href', '/calculator')
+  await page.mouse.move(400, 400)
+  await page.mouse.wheel(0, 700)
+  await expect(store.menu).not.toBeInViewport()
+  // Keyboard focus never lands on a header that is out of sight.
+  await page.keyboard.press('Control+/')
+  await expect(store.query).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(store.search).toBeFocused()
+  await expect(store.search).toBeInViewport({ ratio: 1 })
+  await store.search.evaluate(button => button.blur())
+  await expect(store.menu).not.toBeInViewport()
+  await page.mouse.wheel(0, -120)
+  await expect(store.menu).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200)
+  await page.mouse.wheel(0, 300)
+  await expect(store.menu).not.toBeInViewport()
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('the menu offers the calculator when a menu published by staff leaves it out', async ({ page }) => {
+    const store = new Storefront(page)
+    const group = { en: 'Explore', ar: 'اكتشف', items: [{ en: 'Our journal', ar: 'مجلتنا', url: '/blog' }] }
+    await page.route('**/api/menu', route => route.fulfill({ json: { ok: true, data: { header: [group], mega: [], footer: [group] } } }))
+    await page.goto('/services')
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Our journal' })).toBeVisible()
+    await store.menu.click()
+    await store.drawer.getByRole('link', { name: 'Perfume calculator' }).click()
+    await expect(page).toHaveURL(/\/calculator$/)
+  })
+})

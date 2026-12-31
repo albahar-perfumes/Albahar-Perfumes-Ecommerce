@@ -5,7 +5,7 @@ const offlinePage = `<!doctype html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Al Bahar Admin</title>
+<title>AlBahar Admin</title>
 <style>
   :root { color-scheme: light; --bg: #fff; --ink: #1c1a18; --muted: #605a53; --button: #7a4e2d; }
   .dark { color-scheme: dark; --bg: #1a1816; --ink: #ede8e0; --muted: #b8b0a8; --button: #8b5e3c; }
@@ -31,7 +31,7 @@ const offlinePage = `<!doctype html>
       document.documentElement.lang = 'en'
       document.documentElement.dir = 'ltr'
       document.querySelector('h1').textContent = 'No internet connection'
-      document.querySelector('p').textContent = 'Al Bahar Admin will reopen automatically when you reconnect.'
+      document.querySelector('p').textContent = 'AlBahar Admin will reopen automatically when you reconnect.'
       document.querySelector('button').textContent = 'Try again'
     }
   } catch { /* Storage is optional. Keep the Arabic page. */ }

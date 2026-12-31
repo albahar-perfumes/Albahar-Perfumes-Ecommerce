@@ -24,7 +24,7 @@ export default function AdminMenu() {
     <title>{i18n.t('Menu editor')}</title>
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <header className="he-bar">
-      <div className="me-brand"><img src="/g1/crest.png" alt="" />{i18n.t('Al Bahar Perfumes')}</div>
+      <div className="me-brand"><img src="/g1/crest.png" alt="" />{i18n.t('AlBahar Perfumes')}</div>
       <a href="/admin" className="he-back" aria-label={i18n.t('Back to admin')}><Icon name="back" /><span>{i18n.t('Back to admin')}</span></a>
       <LocaleToggle />
     </header>

@@ -296,7 +296,7 @@ test('staff fill in the missing details of a policy, then preview, save and publ
   await expect(publish).toHaveAttribute('aria-disabled', 'true')
   await next.click()
   await expect(english).toBeFocused()
-  await page.keyboard.type('Al Bahar')
+  await page.keyboard.type('AlBahar')
   await expect(publish).toHaveAttribute('aria-disabled', 'true')
   await next.click()
   await expect(arabic).toBeFocused()
@@ -305,7 +305,7 @@ test('staff fill in the missing details of a policy, then preview, save and publ
 
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Who we are' })).toBeVisible()
-  await expect(page.getByRole('paragraph').filter({ hasText: 'Al Bahar runs this site. Call +965 2200 1100.' })).toBeVisible()
+  await expect(page.getByRole('paragraph').filter({ hasText: 'AlBahar runs this site. Call +965 2200 1100.' })).toBeVisible()
   expect(sent).toEqual([])
   await page.getByRole('button', { name: 'Back to editor' }).click()
   await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeFocused()
@@ -317,7 +317,7 @@ test('staff fill in the missing details of a policy, then preview, save and publ
   expect(sent.map(({ action, revision }) => [action, revision])).toEqual([['draft', 0], ['publish', 1]])
   expect(sent[1].content?.ar).toBe('<h2>من نحن</h2><p>تدير هذا الموقع البحر.</p>')
   // Browsers differ on whether typing over bold text stays bold.
-  expect(sent[1].content?.en.replace(/<\/?strong>/g, '')).toBe('<h2>Who we are</h2><p>Al Bahar runs this site. Call {phone}.</p>')
+  expect(sent[1].content?.en.replace(/<\/?strong>/g, '')).toBe('<h2>Who we are</h2><p>AlBahar runs this site. Call {phone}.</p>')
 })
 
 async function openPolicyText(page: Page, baseURL: string | undefined, en: string) {

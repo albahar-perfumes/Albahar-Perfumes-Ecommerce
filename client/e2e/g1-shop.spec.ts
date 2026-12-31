@@ -340,7 +340,7 @@ test('the product page uses approved totals and keeps a pending review private a
   await page.route(/\/api\/products\/amber/, route => route.fulfill({ status: 503, json: { ok: false } }))
   await page.evaluate(() => { history.pushState(null, '', '/products/amber'); dispatchEvent(new PopStateEvent('popstate')) })
   await expect(canonical).toHaveAttribute('href', /\/products\/amber$/)
-  await expect(page).toHaveTitle('Al Bahar Perfumes')
+  await expect(page).toHaveTitle('AlBahar Perfumes')
   for (const tag of ['head title', 'meta[name=description]', 'link[rel=canonical]']) await expect(page.locator(tag)).toHaveCount(1)
 })
 

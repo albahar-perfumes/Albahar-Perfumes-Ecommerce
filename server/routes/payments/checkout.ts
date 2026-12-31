@@ -195,7 +195,7 @@ router.post('/checkout', async (req, res) => {
     order: {
       id: String(orderId),
       reference: `ORDER-${orderId}`,
-      description: `Al Bahar Perfumes order #${orderId}${addressStr ? ` — ${addressStr}` : ''}`,
+      description: `AlBahar Perfumes order #${orderId}${addressStr ? ` — ${addressStr}` : ''}`,
       currency: 'KWD',
       amount: Number(order.total),
     },

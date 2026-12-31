@@ -23,6 +23,7 @@ import { NdaPage } from '../pages/NdaPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { LibraryPage } from '../pages/LibraryPage'
 import { BookPage } from '../pages/BookPage'
+import { CalculatorPage } from '../pages/CalculatorPage'
 import { LocaleProvider } from '../contexts/LocaleContext'
 import { ThemeProvider } from '../contexts/ThemeContext'
 import { AuthProvider } from '../contexts/AuthContext'
@@ -122,6 +123,7 @@ export const router = createBrowserRouter(
         <Route path="/blog/:slug" element={<BlogPostPage />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/library/:slug" element={<BookPage />} />
+        <Route path="/calculator" element={<CalculatorPage />} />
         <Route path="/complaints" element={<ComplaintsPage />} />
         <Route path="/nda-request" element={<NdaPage />} />
         <Route id="admin" path="/admin" element={<Suspense fallback={null}><AdminLayout /></Suspense>}>

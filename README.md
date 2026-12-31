@@ -1,6 +1,6 @@
-# Al Bahar Perfumes — E-Commerce Platform
+# AlBahar Perfumes — E-Commerce Platform
 
-A full-stack, bilingual (Arabic/English) e-commerce store built for [Al Bahar Perfumes](https://albaharperfumes.com), a Kuwait-based luxury oud and perfume retailer. A custom-built platform with full ownership, no subscription fees, and deep integration with Kuwait-local payment and delivery services.
+A full-stack, bilingual (Arabic/English) e-commerce store built for [AlBahar Perfumes](https://albaharperfumes.com), a Kuwait-based luxury oud and perfume retailer. A custom-built platform with full ownership, no subscription fees, and deep integration with Kuwait-local payment and delivery services.
 
 ---
 
@@ -701,6 +701,6 @@ Keep provider tests separate from local staging. Use a disposable database and a
 
 ## License
 
-Private — all rights reserved. Built under contract for Al Bahar Perfumes, Kuwait.  
+Private — all rights reserved. Built under contract for AlBahar Perfumes, Kuwait.  
 Developer: MHD Tarek Tawila  
 Contract date: May 25, 2026

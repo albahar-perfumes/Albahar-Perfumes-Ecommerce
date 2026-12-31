@@ -23,7 +23,7 @@ main:has(.g1-product-failed) ~ .store-float { display: none; }
 @media (width >= 48rem) {
   /* The page reaches a little under the empty top of the footer, so that Retry stays on screen at the end with enlarged text. */
   .g1-detail.g1-product-failed { grid-template-rows: auto 1fr 1.5rem; min-height: calc(100svh - var(--g1-header-height) + 1.5rem); margin-bottom: -1.5rem; padding-inline: var(--detail-pad); }
-  .g1-product-failed .g1-purchase-actions { position: sticky; top: 0; z-index: 1; padding: 24px max(0px, (100% - 530px) / 2); background: var(--g1-paper); border-bottom: 1px solid var(--shop-line); }
+  .g1-product-failed .g1-purchase-actions { position: sticky; top: var(--masthead, 0px); z-index: 1; padding: 24px max(0px, (100% - 530px) / 2); background: var(--g1-paper); border-bottom: 1px solid var(--shop-line); }
   .g1-product-failed .home-departments > * { scroll-margin-top: 7rem; }
 }
 .g1-spread { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr); align-items: center; gap: 7%; margin-bottom: clamp(44px, 4vw, 76px); }
@@ -111,7 +111,7 @@ main:has(.g1-product-failed) ~ .store-float { display: none; }
 .g1-document-links .g1-text-link { gap: 8px; border: 0; color: var(--g1-wine); font-weight: 600; }
 .g1-payments p { font-size: .875rem; margin-bottom: 12px; }
 .g1-payments picture { display: block; max-width: min(350px, 100%); }
-.g1-reviews { scroll-margin-top: 7rem; }
+.g1-reviews { scroll-margin-top: 1.5rem; }
 .g1-reviews .bg-surface { background: var(--shop-sand); border-radius: 0; }
 .g1-reviews [aria-label]:is(button):not(:disabled) { min-height: 44px; width: 44px; }
 .g1-cart { width: min(94%, 780px); padding-bottom: max(72px, var(--purchase-height, 0px)); }

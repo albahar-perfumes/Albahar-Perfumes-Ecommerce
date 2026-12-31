@@ -20,7 +20,7 @@
 .pp-trail a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
 .pp-updated { margin-bottom: 12px; font-size: 14px; color: var(--color-ink-muted); }
 .pp-beside { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: clamp(32px, 7vw, 120px); align-items: start; }
-.pp-beside aside { position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow: auto; padding-inline: 4px; margin-inline: -4px; font-size: 16px; }
+.pp-beside aside { position: sticky; top: calc(var(--masthead, 0px) + 20px); max-height: calc(100dvh - var(--masthead, 0px) - 40px); overflow: auto; padding-inline: 4px; margin-inline: -4px; font-size: 16px; }
 .pp-beside :is(aside, .pp-narrow) h2 { font-size: 16px; font-weight: 700; }
 .pp-beside aside h2 { margin-block: 22px 4px; padding-top: 20px; border-top: 1px solid var(--color-border); }
 .pp-links { display: grid; }
@@ -29,7 +29,6 @@
 .pp-beside ol a { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; color: var(--color-ink-muted); }
 .pp-links a:hover, .pp-beside ol a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .pp-beside ol a:hover { color: var(--color-ink); }
-.pp-beside h2[id] { scroll-margin-top: 20px; }
 .pp-help { max-width: 68ch; margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--color-border); }
 .pp-help a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; color: var(--color-primary-text); text-decoration: underline; text-underline-offset: 4px; }
 .pp-beside details, .pp-narrow { display: none; }

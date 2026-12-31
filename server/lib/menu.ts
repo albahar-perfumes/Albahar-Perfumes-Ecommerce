@@ -13,6 +13,7 @@ const header = [
   { ar: 'الرئيسية', en: 'Home', url: '/' },
   { ar: 'الخدمات', en: 'Services', url: '/services' },
   { ar: 'تواصل معنا', en: 'Contact Us', url: '/contact' },
+  { ar: 'حاسبة العطور', en: 'Perfume calculator', url: '/calculator' },
 ]
 const support = [
   { ar: 'المدونة', en: 'Blog', url: '/blog' },
@@ -36,7 +37,7 @@ export function matchMenuPage(url: string) {
 }
 
 export function defaultMenu(departments: MenuLink[]): MenuTree {
-  const [all, compare, favourites, , services, contact] = header
+  const [all, compare, favourites, , services, contact, calculator] = header
   const oils = departments.filter(item => item.url.endsWith('-oils'))
   const others = departments.filter(item => !oils.includes(item))
   return {
@@ -47,7 +48,7 @@ export function defaultMenu(departments: MenuLink[]): MenuTree {
     ].filter(group => group.items.length),
     footer: [
       { ar: 'المتجر', en: 'Shop', items: [...departments, all, favourites, compare] },
-      { ar: 'الدعم', en: 'Support', items: [contact, services, ...support] },
+      { ar: 'الدعم', en: 'Support', items: [contact, services, calculator, ...support] },
     ],
   }
 }

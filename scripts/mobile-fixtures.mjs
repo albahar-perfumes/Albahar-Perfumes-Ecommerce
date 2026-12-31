@@ -16,16 +16,16 @@ const categories = [
 
 // The homepage needs oils from three departments, the Discovery Set and its full bottles. Names keep the length of the real ones.
 const products = [
-  ['MUSK-SAFFRON', 4, 12, '12ml', 'bo-rai-oud.webp', 'Saffron Musk Oil Kuwait | Long-Lasting Arabic Perfume - Albahar Perfumes', 'زيت مسك الزعفران في الكويت | عطر عربي ثابت طويل الأمد – البحر للعطور'],
-  ['OUD-PRACHIN', 2, 25, '3ml', 'burmi-oud.webp', 'Prachin Thai Oud Oil in Kuwait - Long-lasting Luxury Oud Oil | Al Bahar Perfumes', 'زيت براشين تاي عود في الكويت – زيت عود فاخر طويل الثبات | البحر للعطور'],
-  ['MUSK-POMEGRANATE', 4, 10, '12ml', 'fruity-musk.webp', 'Pomegranate Musk Oil Kuwait - Clean Fragrance by Albahar Perfumes', 'زيت مسك الرمان في الكويت – عطر نقي من البحر للعطور'],
-  ['PERF-SIGNATURE', 1, 105, '50ml', 'signature-perfume-1.jpg', 'Signature Perfume Kuwait | Long Lasting Unisex Fragrance | Albahar Perfumes', 'عطر سيجنتشر من البحر للعطور – عطر فاخر للجنسين يدوم طويلاً | الكويت'],
-  ['ROSE-ISTANBUL', 5, 30, '3ml', 'istanbul-rose.webp', 'Istanbul Rose Oil Kuwait - Fresh Floral by Albahar Perfumes', 'عطر ورد إسطنبول في الكويت – عطر زهري فاخر يدوم طويلاً | البحر للعطور'],
-  ['OUD-CHANTHABURI', 2, 20, '3ml', 'chanthaburi-oud.webp', 'Chanthaburi Oud Oil Kuwait - Premium Natural Agarwood Oil | Albahar Perfumes', 'زيت عود شانتابوري في الكويت – زيت عود طبيعي فاخر | البحر للعطور'],
-  ['PERF-DISCOVERY', 1, 25, 'set', 'discovery-set-1.jpg', 'Buy Albahar Perfumes Discovery Set Kuwait - Luxury Mini Perfume Set', 'مجموعة ديسكفري من البحر للعطور – مجموعة عطور فاخرة مصغرة | الكويت'],
-  ['PERF-MYSTERY', 1, 78, '50ml', 'mystery-perfume-1.jpg', 'Buy Mystery Perfume Kuwait - Albahar Perfumes', 'عطر مايستري في الكويت – عطر فاخر للرجال والنساء | البحر للعطور'],
+  ['MUSK-SAFFRON', 4, 12, '12ml', 'bo-rai-oud.webp', 'Saffron Musk Oil Kuwait | Long-Lasting Arabic Perfume - AlBahar Perfumes', 'زيت مسك الزعفران في الكويت | عطر عربي ثابت طويل الأمد – البحر للعطور'],
+  ['OUD-PRACHIN', 2, 25, '3ml', 'burmi-oud.webp', 'Prachin Thai Oud Oil in Kuwait - Long-lasting Luxury Oud Oil | AlBahar Perfumes', 'زيت براشين تاي عود في الكويت – زيت عود فاخر طويل الثبات | البحر للعطور'],
+  ['MUSK-POMEGRANATE', 4, 10, '12ml', 'fruity-musk.webp', 'Pomegranate Musk Oil Kuwait - Clean Fragrance by AlBahar Perfumes', 'زيت مسك الرمان في الكويت – عطر نقي من البحر للعطور'],
+  ['PERF-SIGNATURE', 1, 105, '50ml', 'signature-perfume-1.jpg', 'Signature Perfume Kuwait | Long Lasting Unisex Fragrance | AlBahar Perfumes', 'عطر سيجنتشر من البحر للعطور – عطر فاخر للجنسين يدوم طويلاً | الكويت'],
+  ['ROSE-ISTANBUL', 5, 30, '3ml', 'istanbul-rose.webp', 'Istanbul Rose Oil Kuwait - Fresh Floral by AlBahar Perfumes', 'عطر ورد إسطنبول في الكويت – عطر زهري فاخر يدوم طويلاً | البحر للعطور'],
+  ['OUD-CHANTHABURI', 2, 20, '3ml', 'chanthaburi-oud.webp', 'Chanthaburi Oud Oil Kuwait - Premium Natural Agarwood Oil | AlBahar Perfumes', 'زيت عود شانتابوري في الكويت – زيت عود طبيعي فاخر | البحر للعطور'],
+  ['PERF-DISCOVERY', 1, 25, 'set', 'discovery-set-1.jpg', 'Buy AlBahar Perfumes Discovery Set Kuwait - Luxury Mini Perfume Set', 'مجموعة ديسكفري من البحر للعطور – مجموعة عطور فاخرة مصغرة | الكويت'],
+  ['PERF-MYSTERY', 1, 78, '50ml', 'mystery-perfume-1.jpg', 'Buy Mystery Perfume Kuwait - AlBahar Perfumes', 'عطر مايستري في الكويت – عطر فاخر للرجال والنساء | البحر للعطور'],
   ['PERF-JOY', 1, 35, '50ml', 'joy-perfume-1.jpg', 'Buy Joy Perfume Kuwait by AlBahar Perfumes - Best Long Lasting Luxury Unisex Oud Fragrance', 'عطر جوي من البحر للعطور – عطر فاخر للجنسين يدوم طويلاً | الكويت'],
-  ['PERF-HERITAGE', 1, 41, '50ml', 'heritage-perfume-1.jpg', 'Buy Heritage Perfume Kuwait by Albahar Perfumes - Best Luxury Long Lasting Oud Fragrance', 'عطر هيريتج من البحر للعطور – أفضل عطر عود فاخر يدوم طويلاً | الكويت'],
+  ['PERF-HERITAGE', 1, 41, '50ml', 'heritage-perfume-1.jpg', 'Buy Heritage Perfume Kuwait by AlBahar Perfumes - Best Luxury Long Lasting Oud Fragrance', 'عطر هيريتج من البحر للعطور – أفضل عطر عود فاخر يدوم طويلاً | الكويت'],
 ].map(([sku, category_id, price, volume, image, name_en, name_ar], i) => ({
   id: i + 1, slug: `sample-${i + 1}`, sku, category_id, name_en, name_ar, price, volume, in_stock: true, has_variants: false,
   description_en: 'A blend of amber, rose and oud oil, made for daily wear and for gifts to family and friends.',
