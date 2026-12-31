@@ -98,20 +98,31 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   if (req.query.destination === 'kuwait') sql += " AND o.country='KW'"
   if (req.query.view === 'settlement') sql += ` AND ${OWED_SQL}`
   const active = req.query.view === 'queue'
-  if (active) sql = `SELECT * FROM (${sql}) o WHERE queue IS NOT NULL`
-  const countRow = db.prepare(`SELECT COUNT(*) as total FROM (${sql})`).get(...params) as { total: number }
-  const counts = active ? Object.fromEntries(db.prepare(`SELECT queue, COUNT(*) FROM (${sql}) GROUP BY queue`).raw().all(...params) as [string, number][]) : undefined
-  // One transfer can also cover orders that wait in the refund group.
-  const settlements = active ? db.prepare(`SELECT COUNT(*) FROM orders o WHERE ${OWED_SQL}`).pluck().get() : undefined
   // A full order number comes before other matches.
-  sql += ` ORDER BY ${active ? `instr('${queues}', queue)` : 'o.id = ? DESC'}, o.created_at DESC, o.id DESC LIMIT ? OFFSET ?`
-  if (!active) params.push(Number(digits))
+  const sort = `${active ? `instr('${queues}', queue)` : 'o.id = ? DESC'}, o.created_at DESC, o.id DESC`
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
-  params.push(limit, (page - 1) * limit)
+  const skip = (page - 1) * limit
+  let total: number, counts: Record<string, number> | undefined, settlements: unknown
+  if (active) {
+    // Find the next job of every order once, then read only this page in full.
+    const waiting = db.prepare(`SELECT id, queue FROM (${sql}) o WHERE queue IS NOT NULL ORDER BY ${sort}`).all(...params) as { id: number; queue: string }[]
+    total = waiting.length
+    counts = {}
+    for (const o of waiting) counts[o.queue] = (counts[o.queue] ?? 0) + 1
+    // One transfer can also cover orders that wait in the refund group.
+    settlements = db.prepare(`SELECT COUNT(*) FROM orders o WHERE ${OWED_SQL}`).pluck().get()
+    const ids = waiting.slice(skip, skip + limit).map(o => o.id)
+    sql += ` AND o.id IN (${ids.map(() => '?')}) ORDER BY ${sort}`
+    params.push(...ids)
+  } else {
+    total = db.prepare(`SELECT COUNT(*) FROM (${sql})`).pluck().get(...params) as number
+    sql += ` ORDER BY ${sort} LIMIT ? OFFSET ?`
+    params.push(Number(digits), limit, skip)
+  }
   const orders = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { id: number }>
   const data = adminOrders(orders)
-  res.json({ ok: true, data, total: countRow.total, page, limit, queues: counts, settlements })
+  res.json({ ok: true, data, total, page, limit, queues: counts, settlements })
 })
 
 router.get('/orders/:id/invoice', requirePermission('view_orders'), (req, res) => sendInvoice(res, Number(req.params.id)))

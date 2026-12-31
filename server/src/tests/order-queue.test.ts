@@ -58,6 +58,9 @@ it('gives staff every order that still needs work, grouped by the next job, acro
   const second = await list({ view: 'queue', limit: '3', page: '2' })
   assert.deepEqual(second.data.map(o => names[o.id]), ['refundPending', 'latePayment', 'courier'])
   assert.deepEqual(second.queues, queues)
+  const matching = await list({ view: 'queue', q: 'customer@test.com', status: 'delivered', limit: '2', page: '2' })
+  assert.deepEqual([matching.data.map(o => names[o.id]), matching.total, matching.queues], [['settlement'], 3, { refund: 2, settlement: 1 }])
+  assert.deepEqual((await list({ view: 'queue', page: '9' })).data, [])
   assert.equal((await list({})).total, 14)
   // A second return after a refund puts the order back.
   const returnAgain = app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'fulfilment','partial_return','staff')")
