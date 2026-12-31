@@ -2,12 +2,13 @@ import { it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
+import { resizedPhoto } from '../../lib/photos.js'
 import { createFullTestApp } from './helpers.js'
 
 async function freePort() {
@@ -63,6 +64,29 @@ it('serves staff uploads from their own folder and catalogue photos from data/im
   } finally {
     server.kill()
     await closed
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  }
+})
+
+it('resizes a photo once for each size and shows a replaced photo at once', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'photos-')), path = join(root, 'photo.png')
+  const save = (background: string) => sharp({ create: { width: 900, height: 600, channels: 3, background } }).png().toFile(path)
+  const resized = async (width: number) => {
+    const photo = await resizedPhoto(path, statSync(path), width)
+    assert.ok(Buffer.isBuffer(photo))
+    return photo
+  }
+  try {
+    await save('#f00')
+    const [first, second] = await Promise.all([resized(400), resized(400)])
+    assert.equal(first, second, 'Two requests at once share the work')
+    assert.equal(await resized(400), first, 'A later request gets the kept photo')
+    assert.equal((await sharp(await resized(200)).metadata()).width, 200)
+
+    await save('#00f')
+    const [r, , b] = await sharp(await resized(400)).raw().toBuffer()
+    assert.ok(b > 200 && r < 50, 'The new photo is blue')
+  } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 })
   }
 })

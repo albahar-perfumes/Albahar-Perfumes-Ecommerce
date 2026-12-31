@@ -12,6 +12,7 @@ import rateLimit from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
+import { resizedPhoto } from '../lib/photos.js'
 import { correlationMiddleware } from '../lib/logger.js'
 import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
@@ -211,7 +212,6 @@ try {
 }
 // Staff uploads can have their own folder. The catalogue photos stay in data/imgs.
 const imageDirs = [...new Set([dataImgsDir, UPLOAD_DIR])]
-import sharp from 'sharp'
 app.get('/imgs/:name.webp', async (req, res) => {
   const base = String(req.params.name)
   // Older catalogue records use the English suffix for the same bakhoor photos.
@@ -220,24 +220,18 @@ app.get('/imgs/:name.webp', async (req, res) => {
   if (origPath) {
     const width = Number(req.query.w)
     const w = Number.isSafeInteger(width) && width > 0 && width <= 4096 ? width : 0
-    const etag = `W/"wp-${encodeURIComponent(base)}-${w}-${statSync(origPath).mtimeMs}"`
+    const file = statSync(origPath)
+    const etag = `W/"wp-${encodeURIComponent(base)}-${w}-${file.mtimeMs}"`
     if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
-    try {
-      const image = sharp(origPath)
-      // Some imported photos have a .webp name but JPEG or PNG contents.
-      const metadata = await image.metadata()
+    const photo = await resizedPhoto(origPath, file, w).catch(() => null)
+    if (!photo) { res.status(500).end(); return }
+    if (photo !== 'unreadable') {
       res.setHeader('Cache-Control', 'public, max-age=86400')
       res.setHeader('ETag', etag)
-      if (metadata.format === 'webp' && (!w || (metadata.width ?? 0) <= w)) {
-        res.sendFile(origPath)
-        return
-      }
-      if (w) image.resize({ width: w, withoutEnlargement: true })
-      res.setHeader('Content-Type', 'image/webp')
-      image.on('error', () => { if (!res.headersSent) res.status(500).end(); else res.destroy() })
-      image.webp({ quality: 80 }).pipe(res)
+      if (photo === 'original') res.sendFile(origPath)
+      else res.type('image/webp').send(photo)
       return
-    } catch { /* Fall through to the missing-image response. */ }
+    }
   }
   res.status(404).end()
 })
