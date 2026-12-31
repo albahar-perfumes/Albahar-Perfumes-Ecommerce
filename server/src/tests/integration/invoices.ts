@@ -203,7 +203,7 @@ describe('order invoices', () => {
     assert.equal(update.status, 200)
     const text = await extract(await app.fetch('/api/orders/42/invoice?lang=en', as(customer)))
     for (const label of ['ALB-42', 'Test Oud', 'Small', '6.250', '12.500', 'Delivery', '3.000', '15.500',
-      'Amount due', 'Cash on delivery', '21 days', 'original payment method', 'Al Bahar Perfumes', 'Al-Mubarakiya']) assert.ok(text.includes(label), text)
+      'Amount due', 'Cash on delivery', '21 days', 'original payment method', 'AlBahar Perfumes', 'Al-Mubarakiya']) assert.ok(text.includes(label), text)
     const order = await app.fetch('/api/orders/42', as(customer))
     assert.equal((await order.json() as { data: { payment_status: string } }).data.payment_status, 'pending')
   })

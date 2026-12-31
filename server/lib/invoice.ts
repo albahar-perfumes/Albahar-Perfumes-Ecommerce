@@ -29,7 +29,7 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
   const { order, refunds, net, settings, items } = data
   const ar = res.req.query.lang === 'ar'
   const { pdf, row, rule } = invoiceLayout(id, ar)
-  row(ar ? 'البحر للعطور' : 'Al Bahar Perfumes', ar ? 'فاتورة' : 'Invoice', 19)
+  row(ar ? 'البحر للعطور' : 'AlBahar Perfumes', ar ? 'فاتورة' : 'Invoice', 19)
   row(ar ? 'مدينة الكويت، القبلة، المباركية، قطعة 7، شارع عبدالله السالم، مجمع الحفيز 96، محل 2'
     : 'Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Al-Hafeez Building 96, Shop 2', `ALB-${id}`)
   row([settings.phone, settings.email].filter(Boolean).join('   '), order.date)

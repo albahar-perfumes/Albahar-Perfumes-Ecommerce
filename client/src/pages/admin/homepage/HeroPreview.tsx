@@ -136,7 +136,7 @@ function PreviewFrame({ visible, campaign, language, phone, compare, live, toggl
   return <>
     <Device phone={phone} language={language} title={campaign ? i18n.t('Page preview') : i18n.t('Homepage preview')}>
       <div className="he-mark" data-overlay={!campaign && visible[0]?.type === 'hero'}><img src="/g1/crest.png" width="40" height="56" alt="" />
-        {i18n.t('Al Bahar Perfumes')}</div>
+        {i18n.t('AlBahar Perfumes')}</div>
       <PreviewContent sections={visible} campaign={campaign} filmControls={index => controls[index]} />
     </Device>
     <div className="he-note">

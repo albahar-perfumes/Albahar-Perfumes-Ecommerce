@@ -1414,8 +1414,8 @@ msgstr "Blog"
 
 #. js-lingui-explicit-id
 #: src/pages/BlogPage.tsx
-msgid "Latest articles and news from Al Bahar Perfumes"
-msgstr "Latest articles and news from Al Bahar Perfumes"
+msgid "Latest articles and news from AlBahar Perfumes"
+msgstr "Latest articles and news from AlBahar Perfumes"
 
 #. js-lingui-explicit-id
 #: src/pages/BlogPage.tsx
@@ -3524,8 +3524,8 @@ msgstr "Turn on \"Open as Web App\" if you see it. Then tap \"Add\"."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "On the Home Screen, tap Al Bahar and log in."
-msgstr "On the Home Screen, tap Al Bahar and log in."
+msgid "On the Home Screen, tap AlBahar and log in."
+msgstr "On the Home Screen, tap AlBahar and log in."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
@@ -3544,8 +3544,8 @@ msgstr "Tap the three dots, then choose \"Add to Home screen\" or \"Install app\
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Finish installing the app. On your home screen, tap Al Bahar."
-msgstr "Finish installing the app. On your home screen, tap Al Bahar."
+msgid "Finish installing the app. On your home screen, tap AlBahar."
+msgstr "Finish installing the app. On your home screen, tap AlBahar."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
@@ -5081,8 +5081,8 @@ msgstr "FAQ"
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
 #: src/components/Header.tsx
-msgid "Al Bahar Perfumes"
-msgstr "Al Bahar Perfumes"
+msgid "AlBahar Perfumes"
+msgstr "AlBahar Perfumes"
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
@@ -8372,7 +8372,13 @@ msgid "IFRA limits"
 msgstr "IFRA limits"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Calculator"
+msgstr "Calculator"
+
+#. js-lingui-explicit-id
 #: src/components/Footer.tsx
+#: src/components/Header.tsx
 #: src/pages/CalculatorPage.tsx
 msgid "Perfume calculator"
 msgstr "Perfume calculator"

@@ -237,7 +237,7 @@ function ProductDetail({ slug }: { slug: string }) {
       <Seo title={metaTitle || name} description={(metaDescription || description)?.slice(0, 160)} image={productImageUrl}
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Product', name, description: description?.slice(0, 300), image: productImageUrl,
           aggregateRating: average > 0 ? { '@type': 'AggregateRating', ratingValue: average, reviewCount } : undefined,
-          brand: { '@type': 'Brand', name: 'Al Bahar Perfumes' }, offers: { '@type': 'Offer', price: price.toFixed(3), priceCurrency: 'KWD',
+          brand: { '@type': 'Brand', name: 'AlBahar Perfumes' }, offers: { '@type': 'Offer', price: price.toFixed(3), priceCurrency: 'KWD',
             availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${siteUrl}${offerUrl}` } }} />
       <Breadcrumbs categories={categories} category={category} current={{ name, to: productUrl(product.slug || slug) }}
         onBack={location.state?.shopBack ? () => navigate(-1) : undefined} />

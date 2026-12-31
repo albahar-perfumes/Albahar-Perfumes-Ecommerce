@@ -1414,7 +1414,7 @@ msgstr "المدونة"
 
 #. js-lingui-explicit-id
 #: src/pages/BlogPage.tsx
-msgid "Latest articles and news from Al Bahar Perfumes"
+msgid "Latest articles and news from AlBahar Perfumes"
 msgstr "أحدث المقالات والأخبار من البحر للعطور"
 
 #. js-lingui-explicit-id
@@ -3524,8 +3524,8 @@ msgstr "إذا ظهر خيار «فتح كتطبيق ويب»، ففعّله. ث
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "On the Home Screen, tap Al Bahar and log in."
-msgstr "من الشاشة الرئيسية، افتح تطبيق Al Bahar ثم سجّل الدخول."
+msgid "On the Home Screen, tap AlBahar and log in."
+msgstr "من الشاشة الرئيسية، افتح تطبيق AlBahar ثم سجّل الدخول."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
@@ -3544,8 +3544,8 @@ msgstr "اضغط على النقاط الثلاث، ثم اختر «إضافة �
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
-msgid "Finish installing the app. On your home screen, tap Al Bahar."
-msgstr "أكمل التثبيت، ثم افتح Al Bahar من الشاشة الرئيسية."
+msgid "Finish installing the app. On your home screen, tap AlBahar."
+msgstr "أكمل التثبيت، ثم افتح AlBahar من الشاشة الرئيسية."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/InstallApp.tsx
@@ -5081,7 +5081,7 @@ msgstr "الأسئلة الشائعة"
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
 #: src/components/Header.tsx
-msgid "Al Bahar Perfumes"
+msgid "AlBahar Perfumes"
 msgstr "البحر للعطور"
 
 #. js-lingui-explicit-id
@@ -8372,7 +8372,13 @@ msgid "IFRA limits"
 msgstr "حدود IFRA"
 
 #. js-lingui-explicit-id
+#: src/components/Header.tsx
+msgid "Calculator"
+msgstr "الحاسبة"
+
+#. js-lingui-explicit-id
 #: src/components/Footer.tsx
+#: src/components/Header.tsx
 #: src/pages/CalculatorPage.tsx
 msgid "Perfume calculator"
 msgstr "حاسبة العطور"

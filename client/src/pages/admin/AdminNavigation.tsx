@@ -33,7 +33,7 @@ export function AdminSidebar({ nav, onLogout }: { nav: AdminNav; onLogout: () =>
   const { i18n } = useLingui()
   const current = useCurrent()
   return <aside className="admin-side">
-    <strong>{i18n.t('Al Bahar Perfumes')}</strong>
+    <strong>{i18n.t('AlBahar Perfumes')}</strong>
     <nav aria-label={i18n.t('Admin pages')}>
       {nav.areas.map(({ path, label, icon }) => <Link key={path} to={path} aria-current={current(path)}><AdminIcon name={icon} size={21} />{label}</Link>)}
       {nav.groups.map(group => <section key={group.label}>

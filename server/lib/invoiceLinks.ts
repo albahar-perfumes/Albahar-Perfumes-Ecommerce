@@ -30,7 +30,7 @@ export function staffInvoiceLink(id: number) {
   const order = invoiceOrder(id)
   if (!order) return
   const expires = order.deadline > now() ? order.deadline : now() + lifetime
-  const subject = order.locale === 'ar' ? `فاتورة البحر للعطور ALB-${id}` : `Al Bahar Perfumes invoice ALB-${id}`
+  const subject = order.locale === 'ar' ? `فاتورة البحر للعطور ALB-${id}` : `AlBahar Perfumes invoice ALB-${id}`
   return { url: signedUrl(id, order.locale, expires), subject, email: order.email, locale: order.locale,
     phone: deliveryPhone(order.phone).slice(1) }
 }

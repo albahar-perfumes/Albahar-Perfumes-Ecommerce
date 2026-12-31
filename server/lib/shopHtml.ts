@@ -38,7 +38,7 @@ export const arabic = {
   'Blog': 'المدونة',
   'Our Blog': 'مدونتنا',
   'Back to Blog': 'العودة للمدونة',
-  'Latest articles and news from Al Bahar Perfumes': 'أحدث المقالات والأخبار من البحر للعطور',
+  'Latest articles and news from AlBahar Perfumes': 'أحدث المقالات والأخبار من البحر للعطور',
   'Perfume library': 'مكتبة العطور',
   'Books on oud, bakhoor and perfume oils. Read the PDF in a new tab or download it for free without an account.':
     'كتب مجانية عن العود والبخور والزيوت العطرية. يمكنك فتح أي كتاب بصيغة PDF في علامة تبويب جديدة أو تنزيله من دون حساب.',

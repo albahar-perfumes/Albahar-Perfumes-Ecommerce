@@ -210,7 +210,7 @@ function posters({ desk, mobile }: HomeHero) {
 
 // Search results show this text until staff write their own.
 const homeSearch: PageSearch = {
-  title: { ar: 'البحر للعطور — أفخر أنواع العود والبخور والعطور في الكويت', en: 'Al Bahar Perfumes — Premium Oud, Bakhoor & Perfume Oils in Kuwait' },
+  title: { ar: 'البحر للعطور — أفخر أنواع العود والبخور والعطور في الكويت', en: 'AlBahar Perfumes — Premium Oud, Bakhoor & Perfume Oils in Kuwait' },
   description: {
     ar: 'اكتشف أفخر أنواع العود والبخور والمسك والعطور الفاخرة في الكويت. تسوق العطور العربية الأصيلة مع توصيل سريع وخصومات حصرية.',
     en: 'Discover premium oud oils, bakhoor, musk, and luxury perfumes in Kuwait. Shop authentic Arabian fragrances with fast delivery and exclusive discounts.',

@@ -49,7 +49,7 @@ export function SeoFallback() {
   if (!needed) return null
   if (servedAsMissing(pathname)) return <Tags title={i18n.t('Not Found')} description={i18n.t('Page not found — {brand}', { brand: ALBAHAR_BRAND })} />
   if (servedTagsMatch(pathname, i18n.locale)) return null
-  return <Tags title={i18n.t('Al Bahar Perfumes')} exact description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} />
+  return <Tags title={i18n.t('AlBahar Perfumes')} exact description={i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')} />
 }
 
 function Tags({ title, exact, description, path, image, jsonLd }: SeoProps) {

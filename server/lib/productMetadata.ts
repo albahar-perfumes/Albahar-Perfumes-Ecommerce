@@ -44,7 +44,7 @@ export function productPage(shell: string, { slug, lang, site, path, variants: r
   const metadata = {
     '@context': 'https://schema.org', '@type': 'Product', name, sku: product.sku, description: description?.slice(0, 300), image: image ? site + image : undefined,
     aggregateRating: product.review_count ? { '@type': 'AggregateRating', ratingValue: product.rating_average, reviewCount: product.review_count } : undefined,
-    brand: { '@type': 'Brand', name: 'Al Bahar Perfumes' },
+    brand: { '@type': 'Brand', name: 'AlBahar Perfumes' },
     offers: offer.price === null ? undefined : { '@type': 'Offer', price: offer.price.toFixed(3), priceCurrency: 'KWD',
       availability: `https://schema.org/${soldOut ? 'OutOfStock' : 'InStock'}`, url: site + productPath(product.slug, selected?.id) },
   }
