@@ -24,7 +24,7 @@ export function commercialInvoice(res: Response, id: number) {
   if (order.delivery_id && order.delivery_id !== 'reserving') row('Pack N Move shipment', order.delivery_id)
   rule()
   row('Seller', '', 13)
-  row('Al Bahar Perfumes')
+  row('AlBahar Perfumes')
   row('Kuwait City, Al-Qibla, Al-Mubarakiya, Block 7, Abdulla Al Salem Street, Al-Hafeez Building 96, Shop 2, Kuwait')
   row([phone, email].filter(Boolean).join('   '))
   row('Buyer', '', 13)

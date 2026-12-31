@@ -14,6 +14,7 @@ import { SearchSuggestionsDropdown } from './SearchSuggestions'
 import { StoreIcon } from './StoreIcon'
 import { StoreLink } from './StoreLink'
 import { ThemeToggle } from './ThemeToggle'
+import { useMastheadScroll } from './useMastheadScroll'
 import type { ShopDepartments } from './useShopDepartments'
 import { useCurrentMenuLink } from './useShopMenu'
 import type { MenuLink, MenuTree } from '../../../server/lib/menu'
@@ -42,6 +43,8 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
   const [menu, setMenu] = useState<MenuTree>()
   const [popular, setPopular] = useState<StoreSettings['popularSearches']>([])
   const [query, setQuery] = useState('')
+  const header = useRef<HTMLElement>(null)
+  const place = useMastheadScroll(header)
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -107,6 +110,9 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
     return menuLink(item.url, item[locale], current(item.url), department?.photo, `${index}:${item.url}`)
   }
 
+  // Phones have no room for the calculator in the header, so their menu always offers it.
+  const calculatorListed = menu && [...menu.header, ...menu.mega].some(group => group.items.some(item => item.url === '/calculator'))
+
   // The real header stays mounted for focus return. The modal owns its desktop controls.
   const masthead = (inside: boolean) => (
       <div className="shop-masthead-row">
@@ -119,9 +125,12 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
             onClick={e => !inside ? open('search', e) : panel === 'search' ? dismiss() : switchPanel('search')}>
             <StoreIcon name="search" /><span>{i18n.t('Search')}</span>
           </button>
+          <StoreLink className="shop-calculator" tabIndex={0} to="/calculator" aria-label={i18n.t('Calculator')} aria-current={pathname === '/calculator' ? 'page' : undefined}>
+            <StoreIcon name="calculator" /><span>{i18n.t('Calculator')}</span>
+          </StoreLink>
         </div>
         <StoreLink to="/" tabIndex={0} className="shop-wordmark" aria-current={home ? 'page' : undefined}>
-          <img src="/g1/crest.png" width="176" height="220" alt="" /><span>{i18n.t('Al Bahar Perfumes')}</span>
+          <img src="/g1/crest.png" width="176" height="220" alt="" /><span>{i18n.t('AlBahar Perfumes')}</span>
         </StoreLink>
         <div className="shop-tools shop-tools-end">
           <LocaleToggle />
@@ -133,7 +142,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
       </div>
   )
   return <>
-    <header className={`shop-masthead${home ? ' shop-masthead-home' : ''}`}>
+    <header ref={header} data-place={place} className={`shop-masthead${home ? ' shop-masthead-home' : ''}`}>
       {masthead(false)}
       <dialog ref={dialog} id="store-drawer" className="shop-drawer" aria-labelledby="store-drawer-title" onCancel={e => { e.preventDefault(); dismiss() }}
         onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
@@ -160,6 +169,7 @@ export function Header({ home, departments, menu: latestMenu, onOpen }: HeaderPr
                   {menuLink('/services', i18n.t('Services'), pathname === '/services')}
                   {menuLink('/contact', i18n.t('Contact Us'), pathname === '/contact')}
                 </>}
+                {!calculatorListed && menuLink('/calculator', i18n.t('Perfume calculator'), pathname === '/calculator')}
               </div>
               <div className="shop-preferences">
                 {admin && menuLink('/admin', i18n.t('Admin'), pathname.startsWith('/admin'))}

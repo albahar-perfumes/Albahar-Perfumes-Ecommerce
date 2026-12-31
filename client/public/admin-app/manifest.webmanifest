@@ -1,7 +1,7 @@
 {
   "id": "/admin",
-  "name": "Al Bahar Admin",
-  "short_name": "Al Bahar",
+  "name": "AlBahar Admin",
+  "short_name": "AlBahar",
   "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",

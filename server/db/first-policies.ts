@@ -156,7 +156,7 @@ const text: Record<PolicySlug, Bilingual> = {
     en: `
 <p>Last updated: [date]</p>
 <h2>What we collect</h2>
-<p>At Al Bahar Perfumes, we collect the following information:</p>
+<p>At AlBahar Perfumes, we collect the following information:</p>
 <ul>
 <li><strong>Orders.</strong> Your name, email address, phone number, delivery address, order notes and the products you order. If you mark a location on the map, we collect that too.</li>
 <li><strong>Accounts.</strong> Your name, email address, phone number, saved addresses and saved products. We store your password in a form we can't read.</li>
@@ -256,7 +256,7 @@ const text: Record<PolicySlug, Bilingual> = {
 <p>These terms apply when you use our website or place an order on it.</p>
 <p>Last updated: [date]</p>
 <h2>Who we are</h2>
-<p>[registered company name] operates this website under the trade name Al Bahar Perfumes.</p>
+<p>[registered company name] operates this website under the trade name AlBahar Perfumes.</p>
 <ul>
 <li>Commercial registration number: [number]</li>
 <li>Address: Shop 2, Ground Floor, Al-Hafeez Building, Commercial Building 96, Abdulla Al Salem Street, Block 7, Al-Mubarakiya, Al-Qibla, Kuwait City</li>
@@ -289,7 +289,7 @@ const text: Record<PolicySlug, Bilingual> = {
 <h2>Reviews</h2>
 <p>Our staff review and approve comments and ratings before publication. We don't publish reviews that are abusive, false or unrelated to the product.</p>
 <h2>Website content</h2>
-<p>Al Bahar Perfumes owns the text, photos, videos and logos on this website or uses them with permission. You need our written permission to copy them for commercial use.</p>
+<p>AlBahar Perfumes owns the text, photos, videos and logos on this website or uses them with permission. You need our written permission to copy them for commercial use.</p>
 <h2>Complaints</h2>
 <p>Send us your complaint on WhatsApp with your order number. You can write to us directly or use the <a href="/complaints">Complaints</a> form. The form opens WhatsApp with your message ready. Select <strong>Send</strong> in WhatsApp to submit your complaint.</p>
 <p>We'll reply within [number] working days.</p>

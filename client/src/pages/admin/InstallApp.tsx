@@ -22,12 +22,12 @@ export function InstallApp() {
       i18n.t('If you do not see "Share", tap the page menu next to the address. Then tap "Share".'),
       i18n.t('Scroll down, then tap "Add to Home Screen".'),
       i18n.t('Turn on "Open as Web App" if you see it. Then tap "Add".'),
-      i18n.t('On the Home Screen, tap Al Bahar and log in.'),
+      i18n.t('On the Home Screen, tap AlBahar and log in.'),
     ] },
     { show: !apple, title: i18n.t('Android'), steps: [
       i18n.t('Open this page in Chrome.'),
       i18n.t('Tap the three dots, then choose "Add to Home screen" or "Install app".'),
-      i18n.t('Finish installing the app. On your home screen, tap Al Bahar.'),
+      i18n.t('Finish installing the app. On your home screen, tap AlBahar.'),
     ] },
   ].filter(guide => guide.show)
 

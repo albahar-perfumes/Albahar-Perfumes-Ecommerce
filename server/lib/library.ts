@@ -30,7 +30,7 @@ export function bookData(book: LibraryBook, lang: BookLanguage, site: string) {
     '@context': 'https://schema.org', '@type': 'Book', name: book[`title_${lang}`], description: book[`description_${lang}`],
     ...book.cover && { image: `${site}/imgs/${book.cover}` }, url: site + bookPath(book.slug),
     inLanguage: book.language, bookFormat: 'https://schema.org/EBook', isAccessibleForFree: true,
-    publisher: { '@type': 'Organization', name: 'Al Bahar Perfumes' },
+    publisher: { '@type': 'Organization', name: 'AlBahar Perfumes' },
     encoding: { '@type': 'MediaObject', encodingFormat: 'application/pdf', contentUrl: site + bookFile(book.slug, lang) },
   }
 }

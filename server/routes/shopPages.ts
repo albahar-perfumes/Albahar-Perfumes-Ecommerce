@@ -22,6 +22,7 @@ const appPages = /^\/(?:cart|checkout|login|signup|profile|orders\/[^/]+\/tracki
 
 const fixedPages = {
   '/services': ['Services', 'Professional perfume compliance and certification services in Kuwait'],
+  '/calculator': ['Perfume calculator', 'Free calculator for perfume makers: formula weights and cost, dilution, alcohol and water, accords and IFRA limits.'],
   '/contact': ['Contact Us', 'Get in touch with {brand} in Kuwait'],
   // The app fills these two with the store's earlier texts until staff publish them.
   '/terms': ['Terms & Conditions', null],
@@ -66,7 +67,7 @@ function blog(shell: string, page: Page) {
   const { lang } = page
   const posts = getDb().prepare('SELECT * FROM blog_posts WHERE published = 1 ORDER BY created_at DESC LIMIT 20').all() as Post[]
   return fillShell(shell, {
-    ...page, title: `${translate(lang, 'Blog')} — ${brand}`, description: translate(lang, 'Latest articles and news from Al Bahar Perfumes'),
+    ...page, title: `${translate(lang, 'Blog')} — ${brand}`, description: translate(lang, 'Latest articles and news from AlBahar Perfumes'),
     root: copy(`<h1>${translate(lang, 'Our Blog')}</h1>${posts.map(post =>
       `<h2>${link(`/blog/${post.slug}`, post[`title_${lang}`])}</h2>${paragraphs(post[`excerpt_${lang}`])}`).join('')}`),
   })
@@ -79,7 +80,7 @@ function blogPost(shell: string, page: Page, slug: string) {
   const title = post[`title_${lang}`], excerpt = post[`excerpt_${lang}`]
   const article = {
     '@context': 'https://schema.org', '@type': 'Article', headline: title, description: excerpt?.slice(0, 300),
-    datePublished: post.created_at, dateModified: post.updated_at || post.created_at, publisher: { '@type': 'Organization', name: 'Al Bahar Perfumes' },
+    datePublished: post.created_at, dateModified: post.updated_at || post.created_at, publisher: { '@type': 'Organization', name: 'AlBahar Perfumes' },
   }
   return fillShell(shell, {
     ...page, image: post.image_url, title: `${post[`meta_title_${lang}`] || title} — ${brand}`,
