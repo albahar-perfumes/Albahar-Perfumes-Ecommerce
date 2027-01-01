@@ -785,6 +785,12 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       for (const { key, draft, published } of firstPolicies) if (key === policyKey('international')) policy.run(key, draft, published)
     },
   },
+  {
+    name: '2026-12-31-variants-by-product',
+    run(db) {
+      db.exec('CREATE INDEX variants_by_product ON product_variants(product_id)')
+    },
+  },
 ]
 
 export function initializeDb(): void {
