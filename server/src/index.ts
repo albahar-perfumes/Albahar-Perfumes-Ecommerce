@@ -335,6 +335,12 @@ if (isProduction) {
   app.use('/admin-app', express.static(join(clientDist, 'admin-app'), { redirect: false }), (_req, res) => res.sendStatus(404))
   app.get('/admin-sw.js', express.static(clientDist), (_req, res) => res.sendStatus(404))
 
+  // The names contain a hash of the contents, so browsers can keep these files. They must not keep an error in place of one.
+  app.use('/assets', express.static(join(clientDist, 'assets'), { immutable: true, maxAge: '1y', redirect: false }), (err: Error, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (!res.headersSent) res.set('Cache-Control', 'no-store')
+    next(err)
+  })
+
   app.use(express.static(clientDist, { index: false, redirect: false }))
   app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
