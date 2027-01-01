@@ -57,7 +57,7 @@ html:has(.storefront > .shop-masthead) { scroll-padding-top: calc(var(--g1-heade
 }
 .shop-tools button, .shop-calculator { gap: 12px; }
 .shop-tools-end { justify-content: end; gap: clamp(4px, 1vw, 23px); }
-.shop-language { font-size: 15px; font-weight: 550; }
+.shop-language { font-family: 'DM Sans', 'Noto Sans Arabic Language', sans-serif; font-size: 15px; font-weight: 550; }
 .shop-tools .shop-language { margin-inline-end: 1vw; }
 .shop-bag { position: relative; margin-inline-end: -10px; }
 .shop-bag-count {

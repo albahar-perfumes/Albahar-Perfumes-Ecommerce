@@ -31,9 +31,18 @@
 }
 @font-face {
   font-family: 'Noto Sans Arabic';
-  font-weight: 100 900;
+  font-weight: 400 900;
   font-display: swap;
-  src: url('/g1/fonts/noto-sans-arabic-arabic-wght-normal.woff2') format('woff2');
+  src: url('/g1/fonts/noto-sans-arabic-400-900.woff2') format('woff2');
+  /* Every character in the file, so a page does not download it for a missing one, such as a star. */
+  unicode-range: U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FBC2, U+FBD3-FD8F, U+FD92-FDC7, U+FDCF, U+FDF0-FDFF, U+FE70-FE74, U+FE76-FEFC, U+FEFF, U+10EFD-10EFF;
+}
+/* Only the letters of the language button, so most English pages skip the full Arabic font. See scripts/subset-fonts.sh. */
+@font-face {
+  font-family: 'Noto Sans Arabic Language';
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/g1/fonts/noto-sans-arabic-language.woff2') format('woff2');
 }
 
 :root {
