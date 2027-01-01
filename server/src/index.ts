@@ -374,14 +374,21 @@ process.on('SIGTERM', gracefulShutdown)
 
 process.on('SIGINT', gracefulShutdown)
 
-process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled Promise rejection:', reason)
-  closeDb()
-  process.exit(1)
-})
+let crashing = false
 
-process.on('uncaughtException', (err) => {
-  console.error('Uncaught exception:', err)
-  closeDb()
-  process.exit(1)
-})
+/** Stops after an error nothing caught. Sentry's own listeners have already taken the error and get up to 2 s to send it. */
+function crash(message: string, error: unknown) {
+  console.error(message, error)
+  if (crashing) return
+  crashing = true
+  const exit = () => {
+    try { closeDb() } finally { process.exit(1) }
+  }
+  setTimeout(exit, 2000)
+  server.close()
+  void Sentry.flush(2000).finally(exit)
+}
+
+process.on('unhandledRejection', (reason) => crash('Unhandled Promise rejection:', reason))
+
+process.on('uncaughtException', (err) => crash('Uncaught exception:', err))
