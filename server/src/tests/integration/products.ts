@@ -94,6 +94,14 @@ describe('products', () => {
     assert.ok(inStock.some((p: any) => p.id === 5))
   })
 
+  it('counts every matching product once, beyond the page and with a price filter', async () => {
+    const total = async (query: string) => (await (await app.fetch(`/api/products?limit=1${query}`)).json() as { total: number }).total
+    assert.strictEqual(await total(''), 5)
+    assert.strictEqual(await total('&category=1&in_stock=1'), 2)
+    assert.strictEqual(await total('&category=1&min_price=1000'), 2)
+    assert.strictEqual(await total('&max_price=900'), 2)
+  })
+
   it('excludes sold-out products from the sitemap', async () => {
     const xml = await (await app.fetch('/sitemap.xml')).text()
     assert.ok(xml.includes('/products/test-variant-product-two</loc>'))

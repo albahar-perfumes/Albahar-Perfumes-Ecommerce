@@ -9,13 +9,14 @@ import { readReviews } from '../lib/reviews.js'
 const router = Router()
 export function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
   // For a single size the catalogue price belongs to that size, not the parent volume.
+  // Review totals are read per product, because the review_totals view groups every review on each read.
   return `SELECT products.*, ${stock} > 0 AS has_stock,
-    totals.rating_average, COALESCE(totals.review_count, 0) AS review_count,
+    (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.product_id = products.id AND r.approved = 1) AS rating_average,
+    (SELECT COUNT(*) FROM reviews r WHERE r.product_id = products.id AND r.approved = 1) AS review_count,
     EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = products.id) AS has_variants,
     (SELECT json_object('id', v.id, 'name_en', v.name_en, 'name_ar', v.name_ar)
       FROM product_variants v WHERE v.product_id = products.id
-      GROUP BY v.product_id HAVING count(*) = 1) AS single_variant FROM ${source}
-    LEFT JOIN review_totals totals ON totals.product_id = products.id`
+      GROUP BY v.product_id HAVING count(*) = 1) AS single_variant FROM ${source}`
 }
 
 /** A product as anyone may read it. */
@@ -50,7 +51,9 @@ router.get('/', async (req, res) => {
   const search = searchCatalog(String(q || ''))
   let sql = `${publicProducts(search.source, search.stock)} WHERE 1=1`
   const params: unknown[] = [...search.params]
-  let countSql = `SELECT COUNT(*) as total FROM ${search.source} WHERE 1=1`
+  // The catalogue has one row per product, so only a size search or a price filter needs its live prices to count.
+  const countSource = search.source === catalog && !min_price && !max_price ? 'products' : search.source
+  let countSql = `SELECT COUNT(*) as total FROM ${countSource} WHERE 1=1`
   const countParams: unknown[] = [...search.params]
 
   if (sku !== undefined) {
