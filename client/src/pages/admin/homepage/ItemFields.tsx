@@ -6,6 +6,7 @@ import { formatKWD } from '../../../lib/pricing'
 import { shopImages } from '../../../lib/shopImages'
 import { can } from '../../../lib/types'
 import { rowLimit, sectionBooks, type HomeBook, type HomeLibrary, type HomeReviews, type HomeRow, type HomepageItems } from '../../../lib/api/homepage'
+import { ShopPhoto } from '../../../components/shop/ShopPhoto'
 import { Icon } from '../menu/MenuParts'
 import { Choice } from './CampaignMedia'
 import { focusField, InvalidField, keepFocus, useCatalogue } from './sections'
@@ -117,7 +118,7 @@ export function RowFields({ value, change, items, retry }: {
           return {
             name: product?.[`name_${locale}`] ?? (data ? i18n.t('Deleted product at position {position}', { position }) : error ? `${i18n.t('Product')} ${id}` : i18n.t('Loading...')),
             missing: !product,
-            thumb: image ? <img src={image} alt="" loading="lazy" /> : <Icon name={data && !product ? 'issue' : 'header'} />,
+            thumb: image ? <ShopPhoto src={image} size={160} /> : <Icon name={data && !product ? 'issue' : 'header'} />,
             detail: product ? product.in_stock ? <bdi dir="ltr">{formatKWD(product.price)}</bdi> : <b>{i18n.t('Sold Out')}</b> : data && <b>{i18n.t('Hidden from shoppers')}</b>,
           }
         }} />

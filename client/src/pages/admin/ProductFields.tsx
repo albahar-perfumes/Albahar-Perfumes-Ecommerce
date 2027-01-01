@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react'
 import { Button } from '../../components/Button'
 import { Textarea } from '../../components/Input'
 import { ShopIcon } from '../../components/shop/ShopIcon'
+import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import { shopPhoto } from '../../lib/shopImages'
 import type { ProductDetails, ProductText } from '../../lib/types'
 
@@ -73,7 +74,7 @@ export function PhotoFields({ files, onFiles, details = {}, onChange }: FieldsPr
   }
   return files.map((file, i) => <div key={`${file}:${i}`} className="grid sm:grid-cols-[9rem_1fr] gap-3 items-center mb-4">
     <div>
-      <img src={shopPhoto(file) ?? `/imgs/${file}`} alt="" className="size-24 object-contain" width="96" height="96" />
+      <div className="size-24 [&_:is(picture,img)]:size-full [&_img]:object-contain"><ShopPhoto src={shopPhoto(file) ?? `/imgs/${file}`} size={160} /></div>
       <div className="flex">
         <Button type="button" className="size-11 grid place-items-center" variant="ghost" aria-label={`${i18n.t('Remove')} ${file}`}
           onClick={() => onFiles(files.filter((_, index) => index !== i))}><ShopIcon name="remove" /></Button>

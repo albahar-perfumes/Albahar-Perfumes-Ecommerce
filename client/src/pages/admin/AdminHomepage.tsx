@@ -9,6 +9,7 @@ import { HttpError } from '../../lib/api/core'
 import { beforeRouter } from '../../lib/adminApp'
 import { getCategories, getProducts } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
+import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import {
   createPagePreview, fillSections, getHomepageItems, getPageEditor, originalSections, pageTooLarge, sectionBooks, sectionLimit, updatePage, uploadHomepageMedia,
   type HomeHero, type HomeRow, type PageEditor, type HomeSection,
@@ -363,11 +364,11 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
             const cover = s.type === 'library' && books && sectionBooks(s.content, books)[0]?.cover
             const image = s.type === 'hero' ? (s.content.mobile ?? s.content.desk).poster?.url ?? '/g1/portrait.webp'
               : hasImages(s) ? (s.content.mobile ?? s.content.desk)?.url
-                : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : cover ? `/imgs/${cover}?w=160` : null
+                : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : cover ? `/imgs/${cover}` : null
             const hint = s.hidden ? i18n.t('Hidden') : empty(s) && i18n.t('Hidden while empty')
             const name = s.type === 'hero' ? s.content[locale].title : s.content.title[locale]
             return <button className="he-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
-              <small>{number(i + 1)}</small><span className="he-thumb">{image ? <img src={image} alt="" /> : <Icon name={s.type === 'faq' ? 'tree' : s.type === 'reviews' ? 'star' : 'header'} />}</span>
+              <small>{number(i + 1)}</small><span className="he-thumb">{image ? <ShopPhoto src={image} size={160} /> : <Icon name={s.type === 'faq' ? 'tree' : s.type === 'reviews' ? 'star' : 'header'} />}</span>
               <span><strong>{name || i18n.t('Untitled')}</strong><small>{types[s.type]}{hint && <> · {hint}</>}</small></span>
               <Icon name={missingField(s) ? 'issue' : 'next'} />
             </button>

@@ -10,6 +10,7 @@ import { useAdminPage } from '../../hooks/useAdminFetch'
 import { shopImages } from '../../lib/shopImages'
 import { PageState } from '../../components/PageState'
 import { AdminPagination } from '../../components/AdminPagination'
+import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import { AdminHeading } from './AdminHeading'
 import { AdminIcon } from './AdminIcon'
 import { AdminSearch } from './AdminSearch'
@@ -94,8 +95,7 @@ function StockList({ q, low, drafts, setDraft }: {
         return <li key={id} className={expanded ? 'admin-open' : undefined}>
           <h2><button type="button" className="flex items-center gap-2.5 w-full min-h-[4.375rem] py-2 text-start cursor-pointer disabled:opacity-60" disabled={busy} aria-expanded={expanded}
             onClick={() => toggle(id, at)}>
-            {photo ? <img src={photo} alt="" width="46" height="52" loading="lazy" className="w-[46px] h-[52px] shrink-0 object-cover bg-surface" />
-              : <span className="w-[46px] h-[52px] shrink-0 bg-surface" />}
+            <span className="w-[46px] h-[52px] shrink-0 bg-surface [&_:is(picture,img)]:size-full [&_img]:object-cover">{photo && <ShopPhoto src={photo} size={160} />}</span>
             <span className="flex-1 min-w-0">
               <span className="block font-semibold">{name}</span>
               <span className="flex flex-wrap gap-x-3 text-sm">
