@@ -2548,6 +2548,11 @@ msgstr "Newest"
 
 #. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
+msgid "Best match"
+msgstr "Best match"
+
+#. js-lingui-explicit-id
+#: src/pages/ProductsPage.tsx
 msgid "Price: Low to High"
 msgstr "Price: Low to High"
 

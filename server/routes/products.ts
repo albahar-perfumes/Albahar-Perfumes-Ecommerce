@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
-import { productSearchFilter, searchCatalog } from '../lib/search.js'
+import { productSearchFilter, RANKED_ORDER, searchCatalog } from '../lib/search.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { catalog, quoteItems } from '../lib/pricing.js'
 import { validateOrderItems } from '../lib/createOrder.js'
@@ -52,6 +52,7 @@ router.get('/', async (req, res) => {
   const params: unknown[] = [...search.params]
   let countSql = `SELECT COUNT(*) as total FROM ${search.source} WHERE 1=1`
   const countParams: unknown[] = [...search.params]
+  let ranked: string | undefined
 
   if (sku !== undefined) {
     if (typeof sku !== 'string' || !sku.trim()) {
@@ -84,6 +85,7 @@ router.get('/', async (req, res) => {
     countSql += ` AND (${filter.sql})`
     params.push(...filter.params)
     countParams.push(...filter.params)
+    if (!sort) ranked = filter.ranked
   }
 
   if (category_slug) {
@@ -138,7 +140,8 @@ router.get('/', async (req, res) => {
     countSql += filter
   }
 
-  sql += productOrder(sort)
+  sql += ranked ? RANKED_ORDER : productOrder(sort)
+  if (ranked) params.push(ranked)
 
   const pageSize = limit ? Math.min(Math.max(Number(limit), 1), 100) : 20
   const pageOffset = offset ? Math.max(Number(offset), 0) : 0

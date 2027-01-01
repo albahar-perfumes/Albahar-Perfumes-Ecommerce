@@ -9,6 +9,7 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
   let up = false, index: { mappings: { properties: { name_ar: { analyzer?: string } } } } | undefined
   let calls: string[] = []
   const names = new Map<string, string>()
+  let hits = ['2'], removed: string[] = []
   const elastic = createServer(async (req, res) => {
     const chunks: Buffer[] = []
     for await (const chunk of req) chunks.push(chunk as Buffer)
@@ -20,11 +21,12 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
     if (req.method === 'PUT' && path === '/products') { index = JSON.parse(body); return answer(200) }
     if (path === '/_bulk') {
       const lines = body.trim().split('\n').map(line => JSON.parse(line))
-      for (let i = 0; i < lines.length; i += 2) names.set(lines[i].index._id, lines[i + 1].name_en)
+      removed = lines.flatMap(line => line.delete?._id ?? [])
+      lines.forEach((line, i) => { if (line.index) names.set(line.index._id, lines[i + 1].name_en) })
       return answer(200, { errors: false, items: [] })
     }
     if (!index) return answer(404)
-    if (path.endsWith('/_search')) return answer(200, { hits: { hits: [{ _source: { id: 2 } }] } })
+    if (path.endsWith('/_search')) return answer(200, { hits: { hits: hits.map(_id => ({ _id })) } })
     answer(200)
   }).listen(0, '127.0.0.1')
   await once(elastic, 'listening')
@@ -85,4 +87,54 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
   assert.deepEqual(ids, [1])
   assert.ok(!calls.some(call => call.includes('/_doc')), 'the edit must not create the index')
   await returnsToElasticsearch()
+
+  // A product deleted while it is down leaves the index afterwards.
+  const { lastInsertRowid } = app.db.prepare("INSERT INTO products (sku, slug, name_ar, name_en, description_ar, description_en, price) VALUES ('GONE', 'gone', 'محذوف', 'Gone', '', '', 1)").run()
+  up = false
+  calls = []
+  const gone = await app.fetch(`/api/admin/products/${lastInsertRowid}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+  assert.equal(gone.status, 200)
+  await until(() => calls.some(call => call.startsWith('DELETE')))
+  ids = await search()
+  for (let i = 0; ids[0] !== 1 && i < 50; i++) ids = await search()
+  assert.deepEqual(ids, [1])
+  up = true
+  hits = ['2', String(lastInsertRowid)]
+  await returnsToElasticsearch()
+  assert.deepEqual(removed, [String(lastInsertRowid)])
+})
+
+it('puts the best match first on every page unless a sort is chosen, and allows typos only when nothing matches', async t => {
+  let hits = ['1', '2'], searches = 0
+  const elastic = createServer((req, res) => {
+    res.setHeader('x-elastic-product', 'Elasticsearch').setHeader('content-type', 'application/json')
+    req.resume().on('end', () => {
+      if (req.url!.includes('/_search')) searches++
+      res.end(req.method === 'HEAD' ? '' : JSON.stringify({ errors: false, items: [], hits: { hits: hits.map(_id => ({ _id })) } }))
+    })
+  }).listen(0, '127.0.0.1')
+  await once(elastic, 'listening')
+  const { getEsClient, syncIndex } = await import('../../lib/elasticsearch.js')
+  const pool = getEsClient()!.connectionPool
+  await pool.empty()
+  pool.addConnection(`http://127.0.0.1:${(elastic.address() as AddressInfo).port}`)
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close(); elastic.close(); elastic.closeAllConnections() })
+  app.db.exec(`UPDATE products SET price=CASE id WHEN 1 THEN 9 ELSE 3 END;
+    UPDATE product_variants SET price=CASE product_id WHEN 1 THEN 9 ELSE 3 END`)
+  await syncIndex()
+  const list = async (path: string) => (await (await app.fetch(path)).json() as { data: { id: number }[] }).data.map(p => p.id)
+
+  assert.deepEqual(await list('/api/products?q=rosewood'), [1, 2])
+  assert.deepEqual(await list('/api/products?q=rosewood&limit=1&offset=1'), [2])
+  assert.deepEqual(await list('/api/search/suggest?q=rosewood'), [1, 2])
+  assert.deepEqual(await list('/api/products?q=rosewood&sort=price_asc'), [2, 1])
+  assert.deepEqual(await list('/api/products?q=rosewood&sort=price_desc'), [1, 2])
+
+  searches = 0
+  await list('/api/products?q=rosewood')
+  assert.equal(searches, 1)
+  hits = []
+  assert.deepEqual(await list('/api/products?q=rosewod'), [])
+  assert.equal(searches, 3)
 })

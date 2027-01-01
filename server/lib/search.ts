@@ -33,12 +33,15 @@ export function searchCatalog(query: string) {
   return { source, stock: 'products.matched_stock', term, params: [...labels, ...labels, ...labels] }
 }
 
-export async function productSearchFilter(query: string) {
+export const RANKED_ORDER = " ORDER BY instr(?, ',' || products.id || ',')"
+
+/** `ranked` lists the matching products with the best first. SQL answers have no such order. */
+export async function productSearchFilter(query: string): Promise<{ sql: string; params: unknown[]; ranked?: string }> {
   const term = sanitizeSearchQuery(query)
   if (!term) return { sql: '0', params: [] }
   const ids = await searchProducts(term)
   if (ids !== null) {
-    return { sql: ids.length ? `products.id IN (${ids.map(() => '?').join(',')})` : '0', params: ids }
+    return { sql: ids.length ? `products.id IN (${ids.map(() => '?').join(',')})` : '0', params: ids, ranked: `,${ids.join()},` }
   }
   // Match terms in either language, even if a note and a name are in different fields.
   // Keep the SKU comparison literal, including hyphens and underscores.
