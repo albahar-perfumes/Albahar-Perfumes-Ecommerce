@@ -8,7 +8,7 @@ import compression from 'compression'
 import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
-import rateLimit from 'express-rate-limit'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
@@ -177,11 +177,13 @@ const authLimiter = rateLimit({
 })
 app.use('/api/auth/', authLimiter)
 
+// Staff in one branch share an internet address, so each account gets its own limit.
 const adminLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => req.user ? String(req.user.id) : ipKeyGenerator(req.ip ?? ''),
 })
 app.use('/api/admin/', adminLimiter)
 // Shared branch phones must not keep staff or customer data on disk after logout.
