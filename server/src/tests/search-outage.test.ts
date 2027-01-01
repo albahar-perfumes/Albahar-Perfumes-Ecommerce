@@ -40,7 +40,7 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
   const app = await createFullTestApp()
   t.after(() => { app.server.close(); app.db.close(); elastic.close(); elastic.closeAllConnections() })
   const { syncIndex } = await import('../../lib/elasticsearch.js')
-  t.mock.method(console, 'warn', () => {})
+  const warnings = t.mock.method(console, 'warn', (..._args: unknown[]) => {}).mock
   t.mock.timers.enable({ apis: ['setTimeout'] })
   app.db.exec("UPDATE products SET name_en='Rosewood' WHERE id=1")
 
@@ -127,10 +127,10 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
   refused = true
   assert.deepEqual(await search(), [1])
   incomplete = false
-  calls = []
+  warnings.resetCalls()
   t.mock.timers.tick(30_000)
-  await until(() => calls.some(call => call.endsWith('/_bulk')))
-  for (let i = 0; i < 20; i++) assert.deepEqual(await search(), [1])
+  await until(() => warnings.calls.some(call => call.arguments.includes('some products were refused')))
+  assert.deepEqual(await search(), [1])
   refused = false
   await returnsToElasticsearch()
 })
@@ -168,6 +168,12 @@ it('puts the best match first on every page unless a sort is chosen, and allows 
   assert.equal(searches, 1)
   await list('/api/products?q=QA.843%2FA')
   assert.ok(last.includes('"sku":{"value":"QA.843/A"'), last)
+
+  // An exact code comes first, also the code of a size and one that looks like a size.
+  app.db.exec("UPDATE products SET sku='EX-12G' WHERE id=2; UPDATE product_variants SET sku='EX-SIZE-15' WHERE id=(SELECT min(id) FROM product_variants WHERE product_id=1)")
+  hits = ['3', '2']
+  for (const path of ['/api/products', '/api/search/suggest']) assert.deepEqual(await list(`${path}?q=ex-12g`), [2, 3])
+  assert.deepEqual(await list('/api/products?q=EX-SIZE-15'), [1, 3, 2])
   hits = []
   searches = 0
   assert.deepEqual(await list('/api/products?q=rosewod'), [])

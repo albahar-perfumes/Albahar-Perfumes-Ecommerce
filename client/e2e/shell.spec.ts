@@ -718,6 +718,28 @@ test('the language changes only when its texts have arrived', async ({ page }) =
   await expect(toggle).toHaveAccessibleName('English, التبديل إلى الإنجليزية')
 })
 
+test('a language that cannot be downloaded offers no refresh while an order waits for its answer', async ({ page }) => {
+  await page.route('**/i18n/ar/messages*', route => route.abort())
+  let answer = () => {}
+  const waiting = new Promise<void>(resolve => { answer = resolve })
+  await page.route('**/api/checkout', async route => { await waiting; await route.fulfill({ json: { ok: true, data: { order_id: 7, sig: 'fixture' } } }) })
+  await page.goto('/cart')
+  let questions = 0
+  page.on('dialog', async dialog => { questions++; await dialog.dismiss() })
+  const toggle = page.getByRole('banner').locator('.shop-language'), sent = page.waitForRequest('**/api/checkout')
+  const order = page.evaluate(async path => { await (await import(path)).initiatePayment({}) }, '/src/lib/api/checkout.ts')
+  await sent
+  const failed = page.waitForEvent('requestfailed', request => request.url().includes('/i18n/ar/'))
+  await toggle.click()
+  await failed
+  await page.waitForTimeout(200)
+  expect(questions).toBe(0)
+  answer()
+  await order
+  await toggle.click()
+  await expect.poll(() => questions).toBe(1)
+})
+
 test('a language that cannot be downloaded leaves the page as it is and offers a refresh', async ({ page }) => {
   let blocked = true
   await page.route('**/i18n/ar/messages*', route => blocked ? route.abort() : route.fallback())

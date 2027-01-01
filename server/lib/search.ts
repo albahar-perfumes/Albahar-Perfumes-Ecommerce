@@ -1,3 +1,4 @@
+import { getDb } from '../db/index.js'
 import { searchProducts } from './elasticsearch.js'
 import { catalog } from './pricing.js'
 import { EFFECTIVE_STOCK_SQL } from './stock.js'
@@ -10,12 +11,20 @@ function normalize(q: string) {
   return q.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/\u0640|[\u064b-\u065f]|\u0670/g, '')
 }
 
+/** Products with exactly this code, or with a size that has it. */
+function productsBySku(query: string) {
+  const sku = query.trim()
+  return getDb().prepare<unknown[], number>(`SELECT id FROM products WHERE sku = ? COLLATE NOCASE
+    UNION SELECT product_id FROM product_variants WHERE sku = ? COLLATE NOCASE`).pluck().all(sku, sku)
+}
+
 // The search index identifies products. Sizes, stock and active offers always
 // come from the catalogue, including when a size is the entire query.
 export function searchCatalog(query: string) {
   const input = normalize(query)
   const size = /(?<![\p{L}\d.])(\d+(?:[.٫]\d+)?)\s*(ml|مل|gm?|غرام|غ|جم)(?![\p{L}\d])/iu.exec(input)
-  if (!size) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: input, params: [] }
+  // A code such as EX-12G only looks like a size.
+  if (!size || productsBySku(query).length) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: input, params: [] }
   const term = input.replace(size[0], ' ').trim()
   const amount = size[1].replace('٫', '.')
   const units = /^(ml|مل)$/i.test(size[2]) ? ['ml', 'مل'] : ['g', 'gm', 'غ', 'غرام', 'جم']
@@ -39,8 +48,9 @@ export const RANKED_ORDER = " ORDER BY instr(?, ',' || products.id || ',')"
 export async function productSearchFilter(query: string): Promise<{ sql: string; params: unknown[]; ranked?: string }> {
   const term = sanitizeSearchQuery(query)
   if (!term) return { sql: '0', params: [] }
-  const ids = await searchProducts(term, query)
-  if (ids !== null) {
+  const exact = productsBySku(query), found = await searchProducts(term, query)
+  if (found !== null) {
+    const ids = [...new Set([...exact, ...found])]
     return { sql: ids.length ? `products.id IN (${ids.map(() => '?').join(',')})` : '0', params: ids, ranked: `,${ids.join()},` }
   }
   // Match terms in either language, even if a note and a name are in different fields.
@@ -50,7 +60,8 @@ export async function productSearchFilter(query: string): Promise<{ sql: string;
   const contains = `instr(lower(products.name_ar || ' ' || products.name_en || ' ' || coalesce(products.tags, '') || ' ' ||
       coalesce(products.description_ar, '') || ' ' || coalesce(products.description_en, '')), lower(?)) > 0`
   return {
-    sql: `(${words.map(() => contains).join(' AND ')}) OR instr(lower(products.sku), lower(?)) > 0`,
-    params: [...words, query.trim()],
+    sql: `(${words.map(() => contains).join(' AND ')}) OR instr(lower(products.sku), lower(?)) > 0
+      OR products.id IN (${exact.map(() => '?').join(',')})`,
+    params: [...words, query.trim(), ...exact],
   }
 }

@@ -18,8 +18,8 @@ export function getEsClient(): Client | null {
 
 const INDEX = 'products'
 
-// The most a shopper waits for both steps of a search. Indexing keeps the client's longer timeout and its retries.
-const SEARCH_MS = 800
+// The most both steps of a search may take, so that SQL can start within 800 ms. Indexing keeps the client's longer timeout and its retries.
+const SEARCH_MS = 750
 
 // SQL answers every search while this is false. One syncIndex() is then running or due.
 let ready = false

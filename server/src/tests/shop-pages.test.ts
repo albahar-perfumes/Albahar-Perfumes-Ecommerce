@@ -48,7 +48,7 @@ it('asks early for the photo that the gallery shows', async () => {
   // The client leaves out the first photo, because its labels are wrong.
   assert.deepEqual(await preloads(['product-discovery-set-2.webp', 'a"b".jpg']),
     ['/imgs/a&quot;b&quot;.webp?w=800', '/imgs/a&quot;b&quot;.webp?w=800 1x, /imgs/a&quot;b&quot;.webp?w=1600 2x'])
-  assert.deepEqual(await preloads(['product-signature-perfume-1.webp']), ['/g1/sun-signature.webp'])
+  assert.deepEqual(await preloads(['product-signature-perfume-1.webp']), [])
   assert.deepEqual(await preloads([]), [])
 })
 

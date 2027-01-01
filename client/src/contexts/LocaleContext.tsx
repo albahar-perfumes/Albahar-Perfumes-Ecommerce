@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useCallback, useRef, useState, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
 import { loadCatalogue } from '../lib/catalogues'
+import { hasPendingSubmission } from '../lib/api/checkout'
 
 type Locale = 'ar' | 'en'
 
@@ -34,6 +35,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     } catch {
       if (wanted.current !== newLocale) return
       wanted.current = i18n.locale as Locale
+      // A refresh now would hide the answer to an order, and the shopper could send it twice.
+      if (hasPendingSubmission()) return
       // The connection dropped, or a deploy replaced the file. A new page opens in the chosen language.
       if (!confirm(i18n.t('Could not change the language. Refresh the page?'))) return
       saveLocale(newLocale)

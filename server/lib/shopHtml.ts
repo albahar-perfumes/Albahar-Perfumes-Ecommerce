@@ -131,8 +131,8 @@ export function departments(lang: Lang, home = false) {
 }
 
 /** The same path as the app's Breadcrumbs. */
-export function breadcrumbs(lang: Lang, site: string, category?: Category, current?: { name: string; to: string }) {
-  const categories = readCategories(), chain: Category[] = []
+export function breadcrumbs(lang: Lang, site: string, category?: Category, current?: { name: string; to: string }, categories = readCategories()) {
+  const chain: Category[] = []
   let node = category
   while (node && !chain.some(({ id }) => id === node!.id)) {
     chain.unshift(node)

@@ -75,20 +75,15 @@ describe('estimateFee matches the real (verified) Armada API, not the published 
     } finally { mock.timers.reset() }
   })
 
-  it('keeps a fee when another request for the same address fails later', async () => {
+  it('asks once for equal requests, even while the first is unanswered', async () => {
     // The estimate and the checkout leave out an empty field in different ways.
-    let empty: string | undefined = ''
-    const estimate = () => estimateFee({ branchKey: 'qurain', address: { area: 'Bayan', block: empty, building: empty } })
-    let fail!: (reason: Error) => void
-    globalThis.fetch = () => new Promise((_resolve, reject) => { fail = reject })
-    const slow = estimate()
-    stubArmada(200, { delivery_fee: 2 })
+    const estimate = (empty?: string) => estimateFee({ branchKey: 'qurain', address: { area: 'Bayan', block: empty, building: empty } })
+    let asked = 0, answer!: (response: Response) => void
+    globalThis.fetch = () => { asked++; return new Promise(resolve => { answer = resolve }) }
+    const both = Promise.all([estimate(''), estimate()])
+    answer(Response.json({ delivery_fee: 2 }))
+    assert.deepStrictEqual(await both, [2.25, 2.25])
     assert.strictEqual(await estimate(), 2.25)
-    fail(new Error('timeout'))
-    assert.strictEqual(await slow, null)
-    const requests = stubArmada(503, { message: 'down' })
-    empty = undefined
-    assert.strictEqual(await estimate(), 2.25)
-    assert.strictEqual(requests.length, 0)
+    assert.strictEqual(asked, 1)
   })
 })

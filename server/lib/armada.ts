@@ -170,6 +170,9 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
 // the shopper saw, instead of waiting for Armada again.
 const estimateCache = new Map<string, { fee: number | null; expiresAt: number }>()
 
+/** Estimates that Armada has not answered yet. Equal requests share one answer, so they never show different fees. */
+const pendingEstimates = new Map<string, Promise<number | null>>()
+
 function getCachedEstimate(key: string): number | null | undefined {
   const entry = estimateCache.get(key)
   if (!entry || Date.now() > entry.expiresAt) return undefined
@@ -177,8 +180,6 @@ function getCachedEstimate(key: string): number | null | undefined {
 }
 
 function setCachedEstimate(key: string, fee: number | null): void {
-  // A late failure must not replace the fee that another request found.
-  if (fee === null && getCachedEstimate(key) !== undefined) return
   estimateCache.set(key, { fee, expiresAt: Date.now() + (fee === null ? 30 : 5 * 60) * 1000 })
   if (estimateCache.size > 1000) {
     const first = estimateCache.keys().next()
@@ -277,6 +278,18 @@ export async function estimateFee(params: {
   const cached = getCachedEstimate(cacheKey)
   if (cached !== undefined) return cached
 
+  let pending = pendingEstimates.get(cacheKey)
+  if (!pending) {
+    pending = requestEstimate(bodyStr, hasRealCoords).then(fee => {
+      setCachedEstimate(cacheKey, fee)
+      return fee
+    }).finally(() => pendingEstimates.delete(cacheKey))
+    pendingEstimates.set(cacheKey, pending)
+  }
+  return pending
+}
+
+async function requestEstimate(bodyStr: string, hasRealCoords: boolean): Promise<number | null> {
   const path = '/v2/deliveries/estimate'
   const headers = armadaHeaders('POST', path, bodyStr)
 
@@ -290,7 +303,6 @@ export async function estimateFee(params: {
     if (!res.ok) {
       const errText = await res.text()
       console.error('Armada estimate failed:', res.status, errText)
-      setCachedEstimate(cacheKey, null)
       return null
     }
     const json = (await res.json()) as { delivery_fee?: number; deliveryFee?: number }
@@ -299,11 +311,9 @@ export async function estimateFee(params: {
       const bufferFils = Number(process.env.ARMADA_ESTIMATE_BUFFER_FILS || 250)
       fee = Math.round((fee + bufferFils / 1000) * 1000) / 1000
     }
-    setCachedEstimate(cacheKey, fee)
     return fee
   } catch (err) {
     console.error('Armada estimate error:', err)
-    setCachedEstimate(cacheKey, null)
     return null
   }
 }

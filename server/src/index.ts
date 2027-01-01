@@ -80,8 +80,8 @@ if (isProduction) {
 }
 
 if (REQUIRED_VARS.length > 0) {
-  console.error(`FATAL: Missing required environment variables:\n  - ${REQUIRED_VARS.join('\n  - ')}`)
-  process.exit(1)
+  // Nothing catches this, so Sentry reports it before the process exits with status 1.
+  throw new Error(`FATAL: Missing required environment variables:\n  - ${REQUIRED_VARS.join('\n  - ')}`)
 }
 
 if (!process.env.TOKEN_SECRET) {
@@ -153,8 +153,8 @@ const limiter = rateLimit({
   max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  // These have their own limits below, except health. The path here starts after /api.
-  skip: (req) => req.path.startsWith('/auth/') || req.path.startsWith('/admin/') || req.path.startsWith('/health'),
+  // Each staff account has its own limit below. The path here starts after /api.
+  skip: (req) => req.path.startsWith('/admin/'),
 })
 app.use('/api/', limiter)
 

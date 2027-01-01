@@ -1193,7 +1193,7 @@ test('an unavailable size remains unavailable through a direct link and changing
   await second.press('Enter')
   await expect(second).toBeFocused()
   await expect(second).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('img', { name: 'Rosewood' })).toHaveAttribute('src', '/imgs/back.webp')
+  await expect(page.getByRole('img', { name: 'Rosewood' })).toHaveAttribute('src', '/imgs/back.webp?w=800')
   await expect(page.getByRole('button', { name: /Out of Stock.*30 ml/ })).toBeDisabled()
   await page.getByRole('button', { name: /15 ml.*5\.500/ }).click()
   await expect(page.getByRole('button', { name: /Add to Cart.*15 ml/ })).toBeEnabled()

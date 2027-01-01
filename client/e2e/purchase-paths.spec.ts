@@ -1362,7 +1362,7 @@ test.describe('product editor', () => {
     await expect(submit).toHaveAttribute('aria-disabled', 'true')
     await name.press('Enter')
     uploading.resolve()
-    await expect(page.locator('img[src="/imgs/photo.webp"]')).toBeAttached()
+    await expect(page.locator('img[src^="/imgs/photo.webp"]')).toBeAttached()
     await submit.click()
     await name.press('Enter')
     await field(page, 'SKU').fill('OUD-2')
