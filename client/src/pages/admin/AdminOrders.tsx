@@ -61,6 +61,27 @@ export function AdminOrders() {
   )
 }
 
+/** Keeps the text while staff type, so a key press does not draw every order again. */
+function OrderSearch({ q, onSearch }: { q: string; onSearch: (q: string) => void }) {
+  const { i18n } = useLingui()
+  const [search, setSearch] = useState(q)
+  const typed = search.trim()
+  // Runs after every render, so a search that still waits uses the filters and view that staff chose in the meantime.
+  useEffect(() => {
+    if (typed === q) return
+    const timer = setTimeout(() => onSearch(typed), 300)
+    return () => clearTimeout(timer)
+  })
+  return (
+    <form role="search" className="relative" onSubmit={e => { e.preventDefault(); onSearch(typed) }}>
+      <span className="absolute start-3 inset-y-0 grid place-items-center text-ink-muted pointer-events-none"><ShopIcon name="search" /></span>
+      <input type="search" autoComplete="off" enterKeyHint="search" value={search} onChange={e => setSearch(e.target.value)}
+        aria-label={i18n.t('Order number or phone')} placeholder={i18n.t('Order number or phone')}
+        className="w-full min-h-12 ps-11 pe-3 py-2 text-base border border-ink-muted bg-surface-raised placeholder:text-ink-muted placeholder:opacity-100" />
+    </form>
+  )
+}
+
 type OrdersHandle = { refresh: () => void; saved: (message: string) => void }
 
 function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; heading: RefObject<HTMLHeadingElement | null>; linked: Linked; again: boolean }) {
@@ -72,7 +93,6 @@ function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; headi
   const canView = can('view_orders')
   const canSettle = canView && can('mark_settlements_received')
   const [filters, setFilters] = useState<OrderFilters>({ ...linked, status: 'all', payment_method: 'all', payment_status: 'all', settlement_status: 'all', destination: 'all' })
-  const [search, setSearch] = useState(linked.q)
   const [notice, setNotice] = useState('')
   const [settling, setSettling] = useState(false)
   const [open, setOpen] = useState<{ order: AdminOrder; form?: OrderForm }>()
@@ -119,12 +139,6 @@ function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; headi
     // Reloading must not bring back a linked list that staff have left. The new search stays out of the browser history.
     if (chosen.view !== linked.view || (linked.q && chosen.q !== linked.q)) void navigate('.', { replace: true, preventScrollReset: true })
   }
-  const typed = search.trim()
-  useEffect(() => {
-    if (typed === filters.q) return
-    const timer = setTimeout(() => show({ q: typed }), 300)
-    return () => clearTimeout(timer)
-  })
 
   function openOrder(order: AdminOrder, form?: OrderForm) {
     openId.current = order.id
@@ -212,12 +226,7 @@ function Orders({ ref, heading, linked, again }: { ref: Ref<OrdersHandle>; headi
     <>
       {canView && <>
         <div className="grid gap-3 mb-2 xl:grid-cols-[minmax(0,26rem)_auto] xl:justify-start xl:items-center">
-          <form role="search" className="relative" onSubmit={e => { e.preventDefault(); show({ q: typed }) }}>
-            <span className="absolute start-3 inset-y-0 grid place-items-center text-ink-muted pointer-events-none"><ShopIcon name="search" /></span>
-            <input type="search" autoComplete="off" enterKeyHint="search" value={search} onChange={e => setSearch(e.target.value)}
-              aria-label={i18n.t('Order number or phone')} placeholder={i18n.t('Order number or phone')}
-              className="w-full min-h-12 ps-11 pe-3 py-2 text-base border border-ink-muted bg-surface-raised placeholder:text-ink-muted placeholder:opacity-100" />
-          </form>
+          <OrderSearch q={filters.q} onSearch={q => show({ q })} />
           <div role="group" aria-label={i18n.t('Orders to show')} className="flex">
             {(['queue', 'all'] as const).map(view => <button key={view} type="button" aria-pressed={filters.view === view} onClick={() => show({ view })}
               className="flex-1 xl:flex-none min-h-11 px-4 py-1.5 text-sm font-semibold border border-ink-muted cursor-pointer aria-pressed:bg-primary-dim/30 aria-pressed:text-primary-text [&+button]:border-s-0">
