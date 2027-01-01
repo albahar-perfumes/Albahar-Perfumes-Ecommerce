@@ -238,7 +238,7 @@ test('staff choose row products by keyboard, and reviews at the end of the list 
     if (url.origin !== baseURL) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
     let data: unknown = []
-    if (url.pathname === '/api/products' && url.searchParams.get('limit') === '10000') data = products
+    if (url.pathname === '/api/products/all/choices') data = products
     if (url.pathname === '/api/admin/homepage') data = { revision: 1, draft: null, published: [hero, row, reviews, faq] }
     if (url.pathname === '/api/admin/homepage/items') {
       if (reviewed === 'failed') return route.fulfill({ status: 503, json: { ok: false } })
@@ -364,7 +364,7 @@ test.describe('homepage editor with a shared draft', () => {
       let data: unknown = []
       if (url.pathname === '/api/categories') data = [{ id: 1, slug: 'gifts', name_en: 'Gifts', name_ar: 'هدايا' }]
       if (url.pathname === '/api/admin/homepage') data = { revision: 1, draft: sections, published: sections, updated: editor, publishedBy: editor, canRestore: true }
-      if (url.pathname === '/api/admin/homepage/items' || url.pathname === '/api/products') {
+      if (url.pathname === '/api/admin/homepage/items' || url.pathname === '/api/products/all/choices') {
         await answer
         if (failing) return route.fulfill({ status: 400, json: { ok: false } })
         if (url.pathname === '/api/admin/homepage/items') data = { rows: (route.request().postDataJSON() as { rows: unknown[] }).rows.map(() => ({ products: [], total: 3 })), reviews: [], reviewCount: 2 }

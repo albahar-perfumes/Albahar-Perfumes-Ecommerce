@@ -7,10 +7,10 @@ import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import { beforeRouter } from '../../lib/adminApp'
-import { getCategories, getProducts } from '../../lib/api/products'
+import { getCategories } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
 import {
-  createPagePreview, fillSections, getHomepageItems, getPageEditor, originalSections, pageTooLarge, sectionBooks, sectionLimit, updatePage, uploadHomepageMedia,
+  createPagePreview, fillSections, getHomepageItems, getPageEditor, getProductChoices, originalSections, pageTooLarge, sectionBooks, sectionLimit, updatePage, uploadHomepageMedia,
   type HomeHero, type HomeRow, type PageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
@@ -148,7 +148,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   }, [dirty, busy, navigate])
   const compare = dirty || !!page.draft
   const publishedBy = page.publishedBy
-  const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProducts({ limit: '10000' }, signal)]))
+  const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProductChoices(signal)]))
   // Chosen products come from the catalogue above. Asking the server on every move in
   // the list would count toward the admin request limit and could block a save.
   const automatic = sections.filter(s => s.type === 'product-row' && s.content.source !== 'chosen')

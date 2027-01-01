@@ -50,6 +50,13 @@ describe('Public product selection', () => {
     }
   })
 
+  it('gives page editors every product in the order, and at the prices and stock, of the public list', async () => {
+    const read = async (path: string) => (await (await app.fetch(`/api/products${path}`)).json() as { data: Record<string, unknown>[] }).data
+    const choices = await read('/all/choices')
+    assert.deepEqual(choices.map(p => [p.id, p.in_stock]), [[3, false], [2, true], [1, true]])
+    assert.deepEqual(choices, (await read('?limit=100')).map(({ id, name_ar, name_en, images, price, in_stock }) => ({ id, name_ar, name_en, images, price, in_stock })))
+  })
+
   it('paginates saved products within the requested IDs and rejects malformed batches', async () => {
     const result = await app.fetch('/api/products?ids=2,1,999&sort=price_asc&limit=1&offset=1')
     const { data, total } = await result.json() as { data: { id: number }[]; total: number }

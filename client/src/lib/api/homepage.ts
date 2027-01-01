@@ -1,9 +1,9 @@
-import type { CampaignPage, HeroCrop, HomeItems, HomeSection, HomeView, PageEditor, PageSearch, PageSummary, RowSource } from '../../../../server/lib/homepage'
+import type { CampaignPage, HeroCrop, HomeItems, HomeSection, HomeView, PageEditor, PageSearch, PageSummary, ProductChoice, RowSource } from '../../../../server/lib/homepage'
 import { originalSections } from '../../../../server/lib/homepage'
 import { fetchApi, request } from './core'
 import type { ApiResponse, Product } from '../types'
 
-export type { HeroCrop, HomeHero, HomepageEditor, PageEditor, PageSearch, PageSummary, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, HomeLibrary, HomeBook, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
+export type { HeroCrop, HomeHero, HomepageEditor, PageEditor, PageSearch, PageSummary, ProductChoice, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, HomeLibrary, HomeBook, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
 export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, sectionBooks, pageImage } from '../../../../server/lib/homepage'
 
 // A Sale row names the size its price belongs to.
@@ -62,6 +62,11 @@ export function readPagePreview(token: string, signal: AbortSignal, slug?: strin
 
 export function getHomepageItems(rows: RowSource[], signal: AbortSignal) {
   return fetchApi<HomepageItems>('/admin/homepage/items', { method: 'POST', body: JSON.stringify({ rows }) }, signal)
+}
+
+// A public address, so opening the editor leaves the admin request limit for saves.
+export function getProductChoices(signal: AbortSignal) {
+  return fetchApi<ProductChoice[]>('/products/all/choices', undefined, signal)
 }
 
 export function uploadHomepageMedia(file: File) {
