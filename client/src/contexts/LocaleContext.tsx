@@ -1,8 +1,6 @@
 import { createContext, useContext, useEffect, useCallback, useRef, useState, type ReactNode } from 'react'
-import { matchRoutes } from 'react-router-dom'
 import { i18n } from '@lingui/core'
 import { loadCatalogue } from '../lib/catalogues'
-import { hasPendingSubmission } from '../lib/api/checkout'
 
 type Locale = 'ar' | 'en'
 
@@ -34,14 +32,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     try {
       await loadCatalogue(newLocale)
     } catch {
-      if (wanted.current !== newLocale) return
-      wanted.current = i18n.locale as Locale
-      // A refresh could hide the answer to an order or stop the way to the payment page, and the shopper could order twice.
-      if (matchRoutes([{ path: '/checkout' }], location.pathname) || hasPendingSubmission()) return
-      // The connection dropped, or a deploy replaced the file. A new page opens in the chosen language.
-      if (!confirm(i18n.t('Could not change the language. Refresh the page?'))) return
-      saveLocale(newLocale)
-      return location.reload()
+      // Keep the current language. Never reload here, it could stop the way to the payment page and lead to a second order.
+      if (wanted.current === newLocale) wanted.current = i18n.locale as Locale
+      return
     }
     // The shopper changed their mind while the texts loaded.
     if (wanted.current !== newLocale) return

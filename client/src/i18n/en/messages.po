@@ -4658,8 +4658,3 @@ msgstr "Cancellation not confirmed"
 #: src/pages/CheckoutPage.tsx
 msgid "This address has changed. Check it before you pay."
 msgstr "This address has changed. Check it before you pay."
-
-#. js-lingui-explicit-id
-#: src/contexts/LocaleContext.tsx
-msgid "Could not change the language. Refresh the page?"
-msgstr "Could not change the language. Refresh the page?"

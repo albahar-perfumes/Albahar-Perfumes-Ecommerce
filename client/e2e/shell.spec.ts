@@ -718,51 +718,24 @@ test('the language changes only when its texts have arrived', async ({ page }) =
   await expect(toggle).toHaveAccessibleName('English, التبديل إلى الإنجليزية')
 })
 
-test('a language that cannot be downloaded offers no refresh while an order waits for its answer', async ({ page }) => {
-  await page.route('**/i18n/ar/messages*', route => route.abort())
-  let answer = () => {}
-  const waiting = new Promise<void>(resolve => { answer = resolve })
-  await page.route('**/api/checkout', async route => { await waiting; await route.fulfill({ json: { ok: true, data: { order_id: 7, sig: 'fixture' } } }) })
-  await page.goto('/cart')
-  let questions = 0
-  page.on('dialog', async dialog => { questions++; await dialog.dismiss() })
-  const toggle = page.getByRole('banner').locator('.shop-language'), sent = page.waitForRequest('**/api/checkout')
-  const order = page.evaluate(async path => { await (await import(path)).initiatePayment({}) }, '/src/lib/api/checkout.ts')
-  await sent
-  const failed = page.waitForEvent('requestfailed', request => request.url().includes('/i18n/ar/'))
-  await toggle.click()
-  await failed
-  await page.waitForTimeout(200)
-  expect(questions).toBe(0)
-  answer()
-  await order
-  await toggle.click()
-  await expect.poll(() => questions).toBe(1)
-
-  // The checkout page can be on its way to the payment page after the answer. Its address also works with a capital.
-  await page.goto('/Checkout')
-  const failedAgain = page.waitForEvent('requestfailed', request => request.url().includes('/i18n/ar/'))
-  await toggle.click()
-  await failedAgain
-  await page.waitForTimeout(200)
-  expect(questions).toBe(1)
-})
-
-test('a language that cannot be downloaded leaves the page as it is and offers a refresh', async ({ page }) => {
+test('a language that cannot be downloaded leaves the page as it is until the shopper refreshes it', async ({ page }) => {
   let blocked = true
   await page.route('**/i18n/ar/messages*', route => blocked ? route.abort() : route.fallback())
   await page.goto('/cart')
   const html = page.locator('html'), toggle = page.getByRole('banner').locator('.shop-language')
-  const answers = [false, true], questions: string[] = []
-  page.on('dialog', async dialog => {
-    questions.push(dialog.message())
-    if (answers.shift()) { blocked = false; await dialog.accept() } else await dialog.dismiss()
-  })
+  let interruptions = 0
+  page.on('dialog', async dialog => { interruptions++; await dialog.accept() })
+  page.on('framenavigated', () => interruptions++)
+  const failed = page.waitForEvent('requestfailed', request => request.url().includes('/i18n/ar/'))
   await toggle.click()
-  await expect.poll(() => questions).toEqual(['Could not change the language. Refresh the page?'])
+  await failed
+  await page.waitForTimeout(200)
   await expect(html).toHaveAttribute('lang', 'en')
   await expect.poll(() => page.evaluate(() => localStorage.getItem('locale'))).toBe('"en"')
+  expect(interruptions).toBe(0)
+  // Browsers do not ask again for a module that failed, so the button needs a new page.
+  blocked = false
+  await page.reload()
   await toggle.click()
   await expect(html).toHaveAttribute('lang', 'ar')
-  expect(questions).toHaveLength(2)
 })

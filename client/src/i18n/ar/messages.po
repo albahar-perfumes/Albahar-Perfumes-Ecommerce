@@ -4658,8 +4658,3 @@ msgstr "لم يتأكد الإلغاء"
 #: src/pages/CheckoutPage.tsx
 msgid "This address has changed. Check it before you pay."
 msgstr "تغيّر هذا العنوان. راجعه قبل الدفع."
-
-#. js-lingui-explicit-id
-#: src/contexts/LocaleContext.tsx
-msgid "Could not change the language. Refresh the page?"
-msgstr "تعذّر تغيير اللغة. هل تريد تحديث الصفحة؟"
