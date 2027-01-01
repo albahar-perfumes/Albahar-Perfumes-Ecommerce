@@ -13,7 +13,7 @@ import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
 import { correlationMiddleware } from '../lib/logger.js'
-import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
+import { syncIndex } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
@@ -200,7 +200,7 @@ try {
   process.exit(1)
 }
 
-void initEsIndex().then(() => bulkIndexAll())
+void syncIndex()
 
 const dataImgsDir = join(__dirname, '..', '..', 'data', 'imgs')
 try {
