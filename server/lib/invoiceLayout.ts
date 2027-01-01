@@ -3,9 +3,26 @@ import bidiFactory from 'bidi-js'
 import PDFDocument from 'pdfkit'
 
 const resolve = createRequire(import.meta.url).resolve
-const latin = resolve('@fontsource/inter/files/inter-latin-400-normal.woff')
-const arabic = resolve('@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-all-400-normal.woff')
+const latin = openFont('@fontsource/inter/files/inter-latin-400-normal.woff')
+const arabic = openFont('@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-all-400-normal.woff')
 const bidi = bidiFactory()
+
+/** Opens a font once for all invoices. It remembers the glyphs of the last 200 texts, because invoices share most of them. */
+function openFont(file: string) {
+  const { font } = new PDFDocument({ font: resolve(file) })._font
+  const shape = font.layout.bind(font)
+  const recent = new Map<string, PDFKit.GlyphRun>()
+  // Every text here has the same features, so the text alone identifies its glyphs.
+  font.layout = (text, features) => {
+    const run = recent.get(text) ?? shape(text, features)
+    recent.delete(text)
+    recent.set(text, run)
+    if (recent.size > 200) recent.delete(recent.keys().next().value!)
+    // PDFKit scales the positions in place, so each call gets its own.
+    return Object.assign(Object.create(run), { positions: run.positions.map(position => ({ ...position })) })
+  }
+  return font
+}
 
 // Reorder runs, not glyphs. Fontkit needs the original letters together to
 // shape connected Arabic. Explicit features keep each run in one layout pass.
