@@ -5,6 +5,7 @@ import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { catalog, quoteItems } from '../lib/pricing.js'
 import { validateOrderItems } from '../lib/createOrder.js'
 import { readReviews } from '../lib/reviews.js'
+import type { ProductChoice } from '../lib/homepage.js'
 
 const router = Router()
 export function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
@@ -169,6 +170,14 @@ router.get('/featured', (_req, res) => {
     ORDER BY CASE sku WHEN 'MUSK-POMEGRANATE' THEN 0 WHEN 'PERF-SIGNATURE' THEN 1 WHEN 'OUD-PRACHIN' THEN 2 WHEN 'MUSK-PEACH' THEN 3 ELSE 4 END, id
     LIMIT 4`).all()
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
+})
+
+/** Every product, newest first, with only what the page editors show. The address has two parts, because a product's slug could be any single one. */
+router.get('/all/choices', (_req, res) => {
+  const products = getDb().prepare<[], Omit<ProductChoice, 'in_stock'> & { in_stock: number }>(`SELECT id, name_ar, name_en, images,
+    current_price AS price, ${EFFECTIVE_STOCK_SQL} > 0 AS in_stock FROM ${catalog} ORDER BY id DESC`).all()
+  const data: ProductChoice[] = products.map(product => ({ ...product, in_stock: product.in_stock === 1 }))
+  res.json({ ok: true, data })
 })
 
 router.post('/cart', (req, res) => {

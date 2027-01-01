@@ -1,13 +1,13 @@
 import { createContext, useContext } from 'react'
 import type { useAdminFetch } from '../../../hooks/useAdminFetch'
-import type { Category, Product } from '../../../lib/types'
-import { houseHero, type Bilingual, type HomeSection } from '../../../lib/api/homepage'
+import type { Category } from '../../../lib/types'
+import { houseHero, type Bilingual, type HomeSection, type ProductChoice } from '../../../lib/api/homepage'
 import type { Slot } from './CampaignMedia'
 
 export const InvalidField = createContext<string | undefined>(undefined)
 
 // The editor loads the catalogue once and shares it with every section's fields.
-export const Catalogue = createContext<ReturnType<typeof useAdminFetch<[Category[], Product[]]>> | null>(null)
+export const Catalogue = createContext<ReturnType<typeof useAdminFetch<[Category[], ProductChoice[]]>> | null>(null)
 export function useCatalogue() { return useContext(Catalogue)! }
 
 /** A ref for Retry, which disappears while its request runs. The nearest group holds the keyboard focus until Retry returns. */
