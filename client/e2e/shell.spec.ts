@@ -739,8 +739,8 @@ test('a language that cannot be downloaded offers no refresh while an order wait
   await toggle.click()
   await expect.poll(() => questions).toBe(1)
 
-  // The checkout page can be on its way to the payment page after the answer.
-  await page.goto('/checkout')
+  // The checkout page can be on its way to the payment page after the answer. Its address also works with a capital.
+  await page.goto('/Checkout')
   const failedAgain = page.waitForEvent('requestfailed', request => request.url().includes('/i18n/ar/'))
   await toggle.click()
   await failedAgain

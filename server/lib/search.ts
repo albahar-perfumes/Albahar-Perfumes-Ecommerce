@@ -11,15 +11,17 @@ function normalize(q: string) {
   return q.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/\u0640|[\u064b-\u065f]|\u0670/g, '')
 }
 
-function hasSku(table: 'products' | 'product_variants', sku: string) {
-  return getDb().prepare(`SELECT 1 FROM ${table} WHERE sku = ? COLLATE NOCASE`).get(sku) !== undefined
+/** The saved code that matches, the exact spelling first. Two codes can differ only in capitals. */
+function savedSku(table: 'products' | 'product_variants', sku: string) {
+  return getDb().prepare<unknown[], string>(`SELECT sku FROM ${table} WHERE sku = ? COLLATE NOCASE ORDER BY sku = ? DESC`).pluck().get(sku, sku)
 }
 
-/** Products with exactly this code, or with a size that has it. */
+/** Products with exactly this code, or else with a size that has it. */
 function productsBySku(query: string) {
   const sku = query.trim()
   return getDb().prepare<unknown[], number>(`SELECT id FROM products WHERE sku = ? COLLATE NOCASE
-    UNION SELECT product_id FROM product_variants WHERE sku = ? COLLATE NOCASE`).pluck().all(sku, sku)
+    UNION SELECT product_id FROM product_variants WHERE sku = ? COLLATE NOCASE
+      AND NOT EXISTS (SELECT 1 FROM products WHERE sku = ? COLLATE NOCASE)`).pluck().all(sku, sku, sku)
 }
 
 /** Products with one size each: the best one that `pick` finds among `s`. */
@@ -39,10 +41,9 @@ export function searchCatalog(query: string) {
   const input = normalize(query)
   // A code such as EX-12G only looks like a size, and staff can use either local digit set in it.
   for (const sku of new Set([query.trim(), input.trim()])) {
-    if (hasSku('products', sku)) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: sku, params: [] }
-    if (hasSku('product_variants', sku)) {
-      return { source: sizeSource('s.sku = ? COLLATE NOCASE', 'v.id IS NOT NULL'), stock: 'products.matched_stock', term: '', params: [sku] }
-    }
+    if (savedSku('products', sku)) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: sku, params: [] }
+    const size = savedSku('product_variants', sku)
+    if (size) return { source: sizeSource('s.sku = ?', 'v.id IS NOT NULL'), stock: 'products.matched_stock', term: '', params: [size] }
   }
   const size = /(?<![\p{L}\d.])(\d+(?:[.٫]\d+)?)\s*(ml|مل|gm?|غرام|غ|جم)(?![\p{L}\d])/iu.exec(input)
   if (!size) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: input, params: [] }

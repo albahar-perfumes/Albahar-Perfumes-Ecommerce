@@ -36,7 +36,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       if (wanted.current !== newLocale) return
       wanted.current = i18n.locale as Locale
       // A refresh could hide the answer to an order or stop the way to the payment page, and the shopper could order twice.
-      if (location.pathname === '/checkout' || hasPendingSubmission()) return
+      if (/^\/checkout\/*$/i.test(location.pathname) || hasPendingSubmission()) return
       // The connection dropped, or a deploy replaced the file. A new page opens in the chosen language.
       if (!confirm(i18n.t('Could not change the language. Refresh the page?'))) return
       saveLocale(newLocale)

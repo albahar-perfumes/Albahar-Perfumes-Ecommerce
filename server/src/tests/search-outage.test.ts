@@ -185,6 +185,11 @@ it('puts the best match first on every page unless a sort is chosen, and allows 
     assert.deepEqual(await sizes(`${path}?q=${encodeURIComponent('EX-SIZE-٣٠')}`), [[1, 77, false, '30 ml']])
   }
   assert.deepEqual(await list('/api/products?q=EX-SIZE-30&in_stock=1'), [])
+  app.db.exec("INSERT INTO product_variants (product_id, sku, name_ar, name_en, price, stock) VALUES (1, 'ex-size-30', '5 مل', '5 ml', 6, 2), (1, 'EX-12G', '3 مل', '3 ml', 6, 2)")
+  assert.deepEqual(await sizes('/api/products?q=EX-SIZE-30'), [[1, 77, false, '30 ml']])
+  // The code of a product wins over the same code of a size.
+  hits = []
+  assert.deepEqual(await list('/api/products?q=EX-12G'), [2])
   hits = []
   searches = 0
   assert.deepEqual(await list('/api/products?q=rosewod'), [])
