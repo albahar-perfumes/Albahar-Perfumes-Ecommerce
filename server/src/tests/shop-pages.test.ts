@@ -172,9 +172,9 @@ const built = `<!doctype html>
   </body>
 </html>`
 
-it('loads the stylesheets of a product page before the scripts, in their own order', () => {
+it('loads the stylesheets of a product page between the inline and the module scripts, in their own order', () => {
   const html = productPage(built, { slug: 'test-oud', lang: 'en', site, path: '/products/test-oud' })
-  assert.deepEqual(html?.match(/\/(?:a\.js|\d\.css)/g), ['/1.css', '/2.css', '/a.js'])
+  assert.deepEqual(html?.match(/<script>|\/(?:a\.js|\d\.css)/g), ['<script>', '/1.css', '/2.css', '/a.js'])
 })
 
 const [hero, faq] = originalSections()

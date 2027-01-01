@@ -50,13 +50,14 @@ export function productPage(shell: string, { slug, lang, site, path, variants: r
   }
   const sizes = variants.map(v => `<li>${text(v[`name_${lang}`])} ${priceText(v)}${v.stock > 0 ? '' : ` ${translate(lang, 'Sold out')}`}</li>`)
   // The build puts the stylesheets after the scripts, where a slow connection delays the loading state.
+  // They stay after the inline scripts, which wait for stylesheets before them and ask for the app's texts.
   const stylesheet = /<link rel="stylesheet"[^>]*>\s*/g
-  return fillShell(shell.replace(stylesheet, ''), {
+  const styles = shell.match(stylesheet)?.join('') ?? ''
+  return fillShell(shell.replace(stylesheet, '').replace('<script type="module"', script => styles + script), {
     lang, site, path, image: image && site + image,
     title: `${product[`meta_title_${lang}`] || name} — ${brand}`,
     description: (product[`meta_description_${lang}`] || description)?.slice(0, 160),
     head: [
-      ...shell.match(stylesheet)?.map(tag => tag.trim()) ?? [],
       ...image ? [[800, '(width < 768px)'], [1600, '(min-width: 768px)']].map(([width, media]) =>
         `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${media}" href="${attribute(image)}?w=${width}" />`) : [],
       `<script data-served type="application/ld+json">${scriptJson(metadata)}</script>`,
