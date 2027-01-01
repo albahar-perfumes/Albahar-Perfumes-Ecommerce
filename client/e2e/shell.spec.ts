@@ -733,7 +733,7 @@ test('a language that cannot be downloaded leaves the page as it is until the sh
   await expect(html).toHaveAttribute('lang', 'en')
   await expect.poll(() => page.evaluate(() => localStorage.getItem('locale'))).toBe('"en"')
   expect(interruptions).toBe(0)
-  // Browsers do not ask again for a module that failed, so the button needs a new page.
+  // Browsers may keep a module that failed until the page is refreshed.
   blocked = false
   await page.reload()
   await toggle.click()
