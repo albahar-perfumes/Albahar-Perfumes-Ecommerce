@@ -43,9 +43,9 @@ main:has(.g1-product-failed) ~ .store-float { display: none; }
 .g1-thumbnails [aria-pressed=true] { outline: 2px solid var(--g1-wine, #521912); outline-offset: 2px; }
 .g1-thumbnails button:focus-visible { outline-offset: 5px; box-shadow: 0 0 0 2px var(--g1-gold, #eab674); }
 .g1-purchase { font-variant-numeric: tabular-nums; }
-.g1-purchase h1 { color: var(--g1-wine); font-size: clamp(3.25rem, 5.2vw, 5.25rem); line-height: 1.08; }
-.g1-purchase h1:lang(en) { letter-spacing: -.035em; font-weight: 650; }
-.g1-purchase h1:lang(ar) { line-height: 1.4; }
+.g1-purchase .g1-shop-title { color: var(--g1-wine); font-size: clamp(3.25rem, 5.2vw, 5.25rem); line-height: 1.08; }
+.g1-purchase .g1-shop-title:lang(en) { letter-spacing: -.035em; font-weight: 650; }
+.g1-purchase .g1-shop-title:lang(ar) { line-height: 1.4; }
 .g1-specs:not(:empty) { color: var(--shop-muted); margin-top: 10px; font: 550 .9375rem/1.7 var(--g1-body); }
 .g1-intro { margin-top: 18px; max-width: 49ch; font-size: clamp(1rem, 1.16vw, 1.1875rem); line-height: 1.7; text-wrap: pretty; }
 .g1-intro:lang(ar) { line-height: 1.95; }
@@ -161,8 +161,8 @@ main:has(.g1-product-failed) ~ .store-float { display: none; }
   .g1-purchase > * { grid-column: 1/-1; }
   .g1-purchase .g1-identity { grid-column: 1; grid-row: 1; }
   .g1-purchase .g1-rating { grid-column: 2; grid-row: 1; justify-self: end; font-size: .8125rem; gap: 4px; }
-  .g1-purchase h1 { font-size: 2.75rem; }
-  .g1-purchase h1:lang(ar) { font-size: min(3rem, 22vw); }
+  .g1-purchase .g1-shop-title { font-size: 2.75rem; }
+  .g1-purchase .g1-shop-title:lang(ar) { font-size: min(3rem, 22vw); }
   .g1-specs:not(:empty) { margin-top: 6px; font-size: .875rem; }
   .g1-intro { font-size: .9375rem; margin-block: 12px 10px; }
   .g1-offer { margin-block: 4px 14px; padding-top: 14px; gap: 5px 8px; font-size: .8125rem; }
