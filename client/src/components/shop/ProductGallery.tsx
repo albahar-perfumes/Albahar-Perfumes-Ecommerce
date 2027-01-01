@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react'
 import type { Product } from '../../lib/types'
 import { ShopPhoto } from './ShopPhoto'
 import { SaveProduct } from './SaveProduct'
-import { galleryPhotos } from '../../lib/shopImages'
+import { galleryPhotos, mainPhoto } from '../../lib/shopImages'
 import { useLocale } from '../../contexts/LocaleContext'
 import { ShopIcon } from './ShopIcon'
 
@@ -18,7 +18,7 @@ export function ProductGallery({ product, name }: { product: Product; name: stri
   const description = photo && alt(photo.file)
   return <div className="g1-gallery">
     <div className="g1-gallery-main">
-      <ShopPhoto src={photo?.src} alt={description || name} size={800} priority />
+      <ShopPhoto src={photo?.src} alt={description || name} {...mainPhoto} priority />
       {photo && <button type="button" className="g1-zoom" aria-label={`${i18n.t('Enlarge photo')}: ${description || name}`}
         onClick={() => dialog.current?.showModal()}><ShopIcon name="expand" /></button>}
       <SaveProduct id={product.id} name={name} />

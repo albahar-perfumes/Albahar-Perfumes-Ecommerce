@@ -22,7 +22,7 @@ export function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
 
 /** A product as anyone may read it. */
 export type PublicProduct = Record<'slug' | 'name_ar' | 'name_en' | 'sku', string> & Record<
-  'description_ar' | 'description_en' | 'images' | 'volume' | 'meta_title_ar' | 'meta_title_en' | 'meta_description_ar' | 'meta_description_en', string | null> & {
+  'description_ar' | 'description_en' | 'images' | 'volume' | 'concentration' | 'origin' | 'meta_title_ar' | 'meta_title_en' | 'meta_description_ar' | 'meta_description_en', string | null> & {
   id: number; category_id: number | null; price: number | null; list_price: number | null; in_stock: boolean; has_variants: boolean
   rating_average: number | null; review_count: number
   single_variant?: { id: number; name_ar: string; name_en: string }
