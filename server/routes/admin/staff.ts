@@ -1,8 +1,8 @@
-import bcrypt from 'bcryptjs'
 import { Router } from 'express'
 import { z } from 'zod'
 import { getDb } from '../../db/index.js'
 import { auditStaff } from '../../lib/audit.js'
+import { hashPassword } from '../../lib/passwordHash.js'
 import { PERMISSIONS, type Permission } from '../../lib/permissions.js'
 import { permissionsFor, requirePermission, type AuthUser } from '../../middleware/auth.js'
 import { signupFormSchema } from '../../src/lib/schemas.js'
@@ -24,7 +24,7 @@ function holdsAll(actor: AuthUser, permissions: readonly Permission[]) {
 }
 
 async function hashForActiveManager(actor: AuthUser, password: string) {
-  const hash = await bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS) || 10)
+  const hash = await hashPassword(password)
   // Disable and permission changes revoke the manager's session, even during hashing.
   const active = getDb().prepare('SELECT 1 FROM users WHERE id = ? AND session_version = ? AND disabled = 0').get(actor.id, actor.session_version)
   return active ? hash : null
