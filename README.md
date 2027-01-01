@@ -658,8 +658,10 @@ The app supports Arabic and English with full RTL layout for Arabic.
 
 Translation files are in `client/src/i18n/`:
 
-- `ar/messages.po` — Arabic translations
-- `en/messages.po` — English translations
+- `ar/messages.po` and `en/messages.po` hold every text outside `client/src/pages/admin`. Shoppers download only their own language.
+- `admin/ar/messages.po` and `admin/en/messages.po` hold the texts of `client/src/pages/admin`. Only the staff app downloads them.
+
+`npm run i18n:extract` decides where a text belongs. A text that both use is in both.
 
 To add new translatable strings:
 

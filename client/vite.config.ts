@@ -26,6 +26,34 @@ function moveOrderSearch(req: IncomingMessage, _res: unknown, next: () => void) 
   next()
 }
 
+// The app asks for its texts only once it runs. This script asks for them together with the app.
+const textPreloads: Plugin = {
+  name: 'text-preloads',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      const file = (catalogue: string) => {
+        const chunk = Object.values(bundle!).find(file => file.type === 'chunk' && file.facadeModuleId?.endsWith(`/src/i18n/${catalogue}/messages.ts`))
+        if (!chunk) throw new Error(`The build has no file for the texts in ${catalogue}`)
+        return '/' + chunk.fileName
+      }
+      const files = { ar: [file('ar')], en: [file('en')], admin: ['ar', 'en', 'admin/ar', 'admin/en'].map(file) }
+      // It comes before the stylesheets, because a script after them waits until they arrive.
+      return html.replace('<script type="module"', app => String.raw`<script>
+      (${JSON.stringify(files)})[/^\/admin(\/|$)/i.test(location.pathname) ? 'admin' : document.documentElement.lang].forEach(function(file) {
+        var link = document.createElement('link')
+        link.rel = 'modulepreload'
+        link.crossOrigin = ''
+        link.href = file
+        document.head.appendChild(link)
+      })
+    </script>
+    ${app}`)
+    },
+  },
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -42,6 +70,7 @@ export default defineConfig({
       },
     },
     legacyOrderSearch,
+    textPreloads,
     process.env.SENTRY_AUTH_TOKEN ? sentryVitePlugin({
       org: process.env.SENTRY_ORG || 'albaharperfumes',
       project: process.env.SENTRY_PROJECT || 'javascript',
@@ -49,6 +78,20 @@ export default defineConfig({
       telemetry: false,
     }) : null,
   ].filter(Boolean),
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Every page loads all of this at the start, so two files save a request for each part that the staff screens share.
+          // The libraries rarely change, so a deploy leaves them in the shopper's cache.
+          groups: [
+            { name: 'libraries', tags: ['$initial'], test: /node_modules/, priority: 1 },
+            { name: 'app', tags: ['$initial'] },
+          ],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),

@@ -12,7 +12,7 @@ class Storefront {
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('locale', 'en')
+    if (!localStorage.getItem('locale')) localStorage.setItem('locale', 'en')
     localStorage.setItem('cookie-consent:v1', 'rejected')
   })
   await page.context().route('**/*', route => {
@@ -698,4 +698,45 @@ test.describe('on a phone', () => {
     await store.drawer.getByRole('link', { name: 'Perfume calculator' }).click()
     await expect(page).toHaveURL(/\/calculator$/)
   })
+})
+
+test('the language changes only when its texts have arrived, and the last choice wins', async ({ page }) => {
+  let release = () => {}
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/i18n/ar/messages*', async route => { await waiting; await route.fallback() })
+  await page.goto('/cart')
+  const html = page.locator('html'), toggle = page.getByRole('banner').locator('.shop-language')
+  const asked = page.waitForRequest('**/i18n/ar/messages*')
+  await toggle.click()
+  await asked
+  await expect(html).toHaveAttribute('lang', 'en')
+  await expect(html).toHaveAttribute('dir', 'ltr')
+  release()
+  await expect(html).toHaveAttribute('lang', 'ar')
+  await expect(html).toHaveAttribute('dir', 'rtl')
+  await expect(page.getByRole('heading', { name: 'سلة التسوق فارغة' })).toBeVisible()
+  await expect(toggle).toHaveAccessibleName('English, التبديل إلى الإنجليزية')
+  await toggle.click()
+  await toggle.click()
+  await toggle.click()
+  await expect(html).toHaveAttribute('lang', 'en')
+})
+
+test('a language that cannot be downloaded leaves the page as it is and offers a refresh', async ({ page }) => {
+  let blocked = true
+  await page.route('**/i18n/ar/messages*', route => blocked ? route.abort() : route.fallback())
+  await page.goto('/cart')
+  const html = page.locator('html'), toggle = page.getByRole('banner').locator('.shop-language')
+  const answers = [false, true], questions: string[] = []
+  page.on('dialog', async dialog => {
+    questions.push(dialog.message())
+    if (answers.shift()) { blocked = false; await dialog.accept() } else await dialog.dismiss()
+  })
+  await toggle.click()
+  await expect.poll(() => questions).toEqual(['Could not change the language. Refresh the page?'])
+  await expect(html).toHaveAttribute('lang', 'en')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('locale'))).toBe('"en"')
+  await toggle.click()
+  await expect(html).toHaveAttribute('lang', 'ar')
+  expect(questions).toHaveLength(2)
 })

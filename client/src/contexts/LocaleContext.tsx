@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useCallback, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useCallback, useRef, useState, type ReactNode } from 'react'
 import { i18n } from '@lingui/core'
+import { loadCatalogue } from '../lib/catalogues'
 
 type Locale = 'ar' | 'en'
 
@@ -9,6 +10,10 @@ interface LocaleContextValue {
 }
 
 const LocaleContext = createContext<LocaleContextValue | null>(null)
+
+function saveLocale(locale: Locale) {
+  try { localStorage.setItem('locale', JSON.stringify(locale)) } catch { /* Storage is optional. */ }
+}
 
 function applyLocale(newLocale: Locale) {
   if (typeof document === 'undefined') return
@@ -21,14 +26,26 @@ function applyLocale(newLocale: Locale) {
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => i18n.locale === 'en' ? 'en' : 'ar')
 
-  const wrappedSetLocale = useCallback((newLocale: Locale) => {
+  const wanted = useRef(locale)
+  const wrappedSetLocale = useCallback(async (newLocale: Locale) => {
+    wanted.current = newLocale
+    try {
+      await loadCatalogue(newLocale)
+    } catch {
+      if (wanted.current !== newLocale) return
+      wanted.current = i18n.locale as Locale
+      // The connection dropped, or a deploy replaced the file. A new page opens in the chosen language.
+      if (!confirm(i18n.t('Could not change the language. Refresh the page?'))) return
+      saveLocale(newLocale)
+      return location.reload()
+    }
+    // The shopper changed their mind while the texts loaded.
+    if (wanted.current !== newLocale) return
     applyLocale(newLocale)
     setLocaleState(newLocale)
   }, [setLocaleState])
 
-  useEffect(() => {
-    try { localStorage.setItem('locale', JSON.stringify(locale)) } catch { /* Storage is optional. */ }
-  }, [locale])
+  useEffect(() => saveLocale(locale), [locale])
 
   return (
     <LocaleContext.Provider value={{ locale, setLocale: wrappedSetLocale }}>
