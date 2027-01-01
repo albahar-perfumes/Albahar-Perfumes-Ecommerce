@@ -142,6 +142,15 @@ it('serves the published action and current public offer before the client loads
   app.db.prepare('UPDATE product_variants SET stock = 5 WHERE id=1').run()
 })
 
+it('gives the app the featured products that the API returns', async () => {
+  app.db.prepare('UPDATE products SET featured = 1, wholesale_price = 77.125').run()
+  const json = homepageWithPoster('<div id="root"></div>').match(/<script id="published-home" type="application\/json">([^<>&]*)<\/script>/)![1]
+  const { featured } = JSON.parse(json) as HomeOpening<{ id: number }>
+  assert.ok(featured?.length)
+  assert.deepEqual(featured, await data(app.fetch('/api/products/featured')))
+  assert.doesNotMatch(json, /wholesale|77\.125|"stock"/)
+})
+
 it('writes the size and price of the hero product as the app does', async () => {
   app.db.prepare("UPDATE products SET volume = '1000ml' WHERE id = 2").run()
   const { revision } = await editor()

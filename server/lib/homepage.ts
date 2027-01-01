@@ -73,7 +73,11 @@ export type HomeView<P> = WrittenSection | ({ hidden: boolean } & (
   | { type: 'reviews'; content: { title: Bilingual; place: number; reviews: HomeReview[] } }
   | { type: 'library'; content: { title: Bilingual; place: number; books: HomeBook[] } }
 ))
-export type HomeOpening<P> = { sections: HomeView<P>[]; target?: HeroTarget | null; search?: PageSearch }
+export type HomeOpening<P> = {
+  sections: HomeView<P>[]; target?: HeroTarget | null; search?: PageSearch
+  /** The homepage collection, only in the first response. */
+  featured?: P[]
+}
 
 /** What search engines show for a Page. */
 export type PageSearch = { title: Bilingual; description: Bilingual }

@@ -35,7 +35,7 @@ async function loadOils(wanted: number[], signal: AbortSignal) {
   }))
 }
 
-function Catalogue({ preview }: { preview?: boolean }) {
+function Catalogue({ served, preview }: { served?: Product[]; preview?: boolean }) {
   const { i18n } = useLingui()
   const { hash, search, key } = useLocation()
   const [saved, setSaved] = useLocalStorage<number[]>('home-oils', [])
@@ -45,7 +45,7 @@ function Catalogue({ preview }: { preview?: boolean }) {
     ids.push(Number(new URLSearchParams(search).get('compare')))
     return [...new Set(ids.filter(id => Number.isSafeInteger(id) && id > 0))]
   })
-  const [featured, setFeatured] = useState<Product[]>()
+  const [featured, setFeatured] = useState(served)
   const { discovery: gift, giftUrl, failed: giftFailed, retry: retryGift } = useContext(GiftContext)
   const [perfumes, setPerfumes] = useState<Product[]>()
   const [oils, setOils] = useState<Product[][]>()
@@ -57,7 +57,8 @@ function Catalogue({ preview }: { preview?: boolean }) {
     const ac = new AbortController()
     const { signal } = ac
     const fail = (block: keyof typeof failures) => () => { if (!signal.aborted) setFailures(previous => ({ ...previous, [block]: true })) }
-    getFeaturedProducts(signal).then(data => {
+    // The browser never stores the homepage, so the products in it are as new as an answer. Retry asks for everything.
+    if (!served || revision) getFeaturedProducts(signal).then(data => {
       // A server from before the limit of four sends every featured product.
       if (!signal.aborted) setFeatured(data.slice(0, 4))
     }).catch(fail('featured'))
@@ -68,7 +69,7 @@ function Catalogue({ preview }: { preview?: boolean }) {
       if (!signal.aborted) setOils(groups)
     }).catch(fail('oils'))
     return () => ac.abort()
-  }, [revision, wanted])
+  }, [revision, wanted, served])
 
   // The router looks up fragment targets before their catalogue rows exist.
   const ready = !!featured && !!oils && (hash !== '#discovery' || !!gift)
@@ -99,8 +100,8 @@ function Catalogue({ preview }: { preview?: boolean }) {
   </>
 }
 
-export function HomeContent({ sections, target, preview, filmControls }: {
-  sections: HomeViewSection[]; target?: HomeOpening<HomeProduct>['target']; preview?: boolean
+export function HomeContent({ sections, target, featured, preview, filmControls }: {
+  sections: HomeViewSection[]; target?: HomeOpening<HomeProduct>['target']; featured?: Product[]; preview?: boolean
   filmControls?: (index: number) => Pick<React.ComponentProps<typeof HomeSectionView>, 'playbackRef' | 'onPlaybackChange'>
 }) {
   const { locale } = useLocale()
@@ -111,7 +112,7 @@ export function HomeContent({ sections, target, preview, filmControls }: {
     locale={locale} preview={preview} initialTarget={index === 0 ? target : undefined} {...filmControls?.(index)} />
   return <div className="home-page" data-opening={sections[0]?.type ?? 'catalogue'}>
     {sections.slice(0, split).map(render)}
-    <Catalogue preview={preview} />
+    <Catalogue served={featured} preview={preview} />
     <div className="home-more" inert={preview}>
       <ServicesSection />
       <WhyChooseUs />
@@ -148,7 +149,7 @@ export function HomePage() {
     <Seo title={search?.title[locale] ?? i18n.t('Home')} exact={!!search}
       description={search ? search.description[locale].trim() : i18n.t('Premium oud, bakhoor, and perfume oils in Kuwait')}
       image={`${import.meta.env.VITE_SITE_URL || 'https://albaharperfumes.com'}${hero?.desk.poster?.url ?? '/g1/horizon.webp'}`} />
-    {home ? <HomeContent sections={home.sections} target={home.target} /> :
+    {home ? <HomeContent sections={home.sections} target={home.target} featured={home.featured} /> :
       <div className="min-h-[100dvh]"><div className="home-hero" aria-busy="true" /></div>}
   </>
 }
