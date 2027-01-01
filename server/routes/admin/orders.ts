@@ -64,9 +64,8 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
     return void res.status(400).json({ ok: false, error: 'Invalid search' })
   }
 
-  let sql = `SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, ${partnerName}, ${queue}
-    FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
+  const active = req.query.view === 'queue'
+  let sql = `SELECT o.id${active ? `, ${queue}` : ''} FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1`
   const params: unknown[] = []
   for (const field of ['status', 'payment_method', 'payment_status', 'settlement_status']) {
     const value = req.query[field]
@@ -97,32 +96,30 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   if (req.query.destination === 'international') sql += " AND o.country<>'KW'"
   if (req.query.destination === 'kuwait') sql += " AND o.country='KW'"
   if (req.query.view === 'settlement') sql += ` AND ${OWED_SQL}`
-  const active = req.query.view === 'queue'
-  // A full order number comes before other matches.
-  const sort = `${active ? `instr('${queues}', queue)` : 'o.id = ? DESC'}, o.created_at DESC, o.id DESC`
-  const page = Math.max(1, parseInt(req.query.page as string) || 1)
-  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
-  const skip = (page - 1) * limit
-  let total: number, counts: Record<string, number> | undefined, settlements: unknown
+  // Find every match once, then read only this page in full.
+  const newest = 'o.created_at DESC, o.id DESC'
+  let ids: number[], counts: Record<string, number> | undefined, settlements: unknown
   if (active) {
-    // Find the next job of every order once, then read only this page in full.
-    const waiting = db.prepare(`SELECT id, queue FROM (${sql}) o WHERE queue IS NOT NULL ORDER BY ${sort}`).all(...params) as { id: number; queue: string }[]
-    total = waiting.length
+    const waiting = db.prepare(`${sql} AND queue IS NOT NULL ORDER BY instr('${queues}', queue), ${newest}`).all(...params) as { id: number; queue: string }[]
+    ids = waiting.map(o => o.id)
     counts = {}
     for (const o of waiting) counts[o.queue] = (counts[o.queue] ?? 0) + 1
     // One transfer can also cover orders that wait in the refund group.
     settlements = db.prepare(`SELECT COUNT(*) FROM orders o WHERE ${OWED_SQL}`).pluck().get()
-    const ids = waiting.slice(skip, skip + limit).map(o => o.id)
-    sql += ` AND o.id IN (${ids.map(() => '?')}) ORDER BY ${sort}`
-    params.push(...ids)
   } else {
-    total = db.prepare(`SELECT COUNT(*) FROM (${sql})`).pluck().get(...params) as number
-    sql += ` ORDER BY ${sort} LIMIT ? OFFSET ?`
-    params.push(Number(digits), limit, skip)
+    // A full order number comes before other matches. Without a number, that sort only costs time.
+    if (digits) params.push(Number(digits))
+    ids = db.prepare(`${sql} ORDER BY ${digits ? 'o.id = ? DESC, ' : ''}${newest}`).pluck().all(...params) as number[]
   }
-  const orders = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { id: number }>
+  const page = Math.max(1, parseInt(req.query.page as string) || 1)
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
+  const skip = (page - 1) * limit
+  const orders = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
+    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, ${partnerName}, ${queue}
+    FROM json_each(?) page JOIN orders o ON o.id = page.value JOIN users u ON u.id = o.user_id ORDER BY page.key`)
+    .all(JSON.stringify(ids.slice(skip, skip + limit))) as Array<Record<string, unknown> & { id: number }>
   const data = adminOrders(orders)
-  res.json({ ok: true, data, total, page, limit, queues: counts, settlements })
+  res.json({ ok: true, data, total: ids.length, page, limit, queues: counts, settlements })
 })
 
 router.get('/orders/:id/invoice', requirePermission('view_orders'), (req, res) => sendInvoice(res, Number(req.params.id)))

@@ -75,6 +75,8 @@ it('finds customers by name, email or part of a profile or order phone number', 
   assert.deepEqual(await find('GUEST142@'), [guest])
   assert.deepEqual(await find('3000 0142'), [noura])
   assert.deepEqual(await find('٠١٤٢'), [guest, noura])
+  const second = await get<{ id: number }[]>('customers?limit=1&page=2', staff, 200, { 'X-Customer-Search': '0142' })
+  assert.deepEqual([second.data.map(({ id }) => id), second.total], [[noura], 2])
   assert.deepEqual(await find('0096550001111'), [guest])
   assert.deepEqual(await find('000111'), [guest])
   assert.deepEqual(await find('%'), [])

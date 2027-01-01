@@ -90,6 +90,8 @@ it('finds an order by its number or by the phone number on the order', async () 
 it('puts a full order number first and combines search with filters', async () => {
   app.db.prepare("UPDATE orders SET created_at='2020-01-01 00:00:00' WHERE id=701").run()
   assert.deepEqual(await found('701'), [ids.placed, ids.pack])
+  const second = await list({ q: '701', limit: '1', page: '2' })
+  assert.deepEqual([second.data.map(o => o.id), second.total], [[ids.pack], 2])
   assert.deepEqual(await found('70', { status: 'delivered', payment_method: 'cash_on_delivery' }), [ids.settled, ids.settlement])
   assert.equal((await found('customer@test.com')).length, 14)
   assert.deepEqual(await found('customer701@test.com'), [])
