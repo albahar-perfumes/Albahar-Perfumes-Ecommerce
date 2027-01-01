@@ -78,7 +78,10 @@ if (sig || token) {
     restoreShoppingActions()
   }
   const root = document.getElementById('root')!
-  createRoot(root).render(
+  createRoot(root, {
+    // An error screen stops the error before Sentry sees it, so every screen's error is reported here.
+    onCaughtError: Sentry.reactErrorHandler(error => console.error(error)),
+  }).render(
     <StrictMode>
       <Sentry.ErrorBoundary fallback={() => (
         <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 px-4 text-center">
