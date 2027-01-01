@@ -2,7 +2,7 @@ import { Router, type Request } from 'express'
 import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
-import { productSearchFilter } from '../../lib/search.js'
+import { productSearchFilter, RANKED_ORDER } from '../../lib/search.js'
 import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
 import { auditDocuments, auditPrices, auditPricing, logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL, LOW_SIZES_SQL } from '../../lib/stock.js'
@@ -76,7 +76,7 @@ router.get('/products', readProducts, async (req, res) => {
     ${EFFECTIVE_STOCK_SQL} AS effective_stock,
     EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = products.id) AS has_variants
     FROM products LEFT JOIN categories c ON c.id = products.category_id`
-  const filter = q ? await productSearchFilter(String(q)) : { sql: '1', params: [] }
+  const filter = q ? await productSearchFilter(String(q)) : { sql: '1', params: [], ranked: undefined }
   const params: unknown[] = [...filter.params]
   let where = `(${filter.sql})`
   if (req.query.low === '1') where += ` AND ${LOW_SIZES_SQL}`
@@ -85,10 +85,10 @@ router.get('/products', readProducts, async (req, res) => {
     params.push(Number(req.query.id))
   }
   sql += ` WHERE ${where}`
-  sql += ' ORDER BY products.id DESC LIMIT ? OFFSET ?'
+  sql += `${filter.ranked ? RANKED_ORDER : ' ORDER BY products.id DESC'} LIMIT ? OFFSET ?`
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
-  const products = db.prepare<unknown[], ProductRow>(sql).all(...params, limit, (page - 1) * limit)
+  const products = db.prepare<unknown[], ProductRow>(sql).all(...params, ...(filter.ranked ? [filter.ranked] : []), limit, (page - 1) * limit)
   const sizes = db.prepare<unknown[], { id: number }>('SELECT * FROM product_variants WHERE product_id = ? ORDER BY price ASC')
   const countRow = db.prepare(`SELECT COUNT(*) as total FROM products WHERE ${where}`).get(...params) as { total: number }
   res.json({ ok: true, data: products.map(row => ({ ...adminProduct(req, row), sizes: sizes.all(row.id).map(size => visible(req, size)) })), total: countRow.total, page, limit })
