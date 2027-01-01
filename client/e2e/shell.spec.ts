@@ -738,6 +738,14 @@ test('a language that cannot be downloaded offers no refresh while an order wait
   await order
   await toggle.click()
   await expect.poll(() => questions).toBe(1)
+
+  // The checkout page can be on its way to the payment page after the answer.
+  await page.goto('/checkout')
+  const failedAgain = page.waitForEvent('requestfailed', request => request.url().includes('/i18n/ar/'))
+  await toggle.click()
+  await failedAgain
+  await page.waitForTimeout(200)
+  expect(questions).toBe(1)
 })
 
 test('a language that cannot be downloaded leaves the page as it is and offers a refresh', async ({ page }) => {

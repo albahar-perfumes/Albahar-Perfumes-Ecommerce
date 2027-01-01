@@ -169,11 +169,22 @@ it('puts the best match first on every page unless a sort is chosen, and allows 
   await list('/api/products?q=QA.843%2FA')
   assert.ok(last.includes('"sku":{"value":"QA.843/A"'), last)
 
-  // An exact code comes first, also the code of a size and one that looks like a size.
-  app.db.exec("UPDATE products SET sku='EX-12G' WHERE id=2; UPDATE product_variants SET sku='EX-SIZE-15' WHERE id=(SELECT min(id) FROM product_variants WHERE product_id=1)")
+  // An exact code comes first, also one that looks like a size.
+  app.db.exec("UPDATE products SET sku='EX-12G' WHERE id=2")
   hits = ['3', '2']
   for (const path of ['/api/products', '/api/search/suggest']) assert.deepEqual(await list(`${path}?q=ex-12g`), [2, 3])
-  assert.deepEqual(await list('/api/products?q=EX-SIZE-15'), [1, 3, 2])
+
+  // The code of a size gives that size with its own price and stock, even when another size is available.
+  app.db.exec(`UPDATE product_variants SET stock=5 WHERE product_id=1;
+    INSERT INTO product_variants (product_id, sku, name_ar, name_en, price, stock) VALUES (1, 'EX-SIZE-30', '30 مل', '30 ml', 77, 0), (1, 'EX-SIZE-١٥', '15 مل', '15 ml', 55, 3)`)
+  const sizes = async (path: string) => (await (await app.fetch(path)).json() as { data: { id: number; price: number; in_stock: boolean; variant_name_en: string }[] }).data
+    .map(({ id, price, in_stock, variant_name_en }) => [id, price, in_stock, variant_name_en])
+  for (const path of ['/api/products', '/api/search/suggest']) {
+    assert.deepEqual(await sizes(`${path}?q=ex-size-30`), [[1, 77, false, '30 ml']])
+    assert.deepEqual(await sizes(`${path}?q=${encodeURIComponent('EX-SIZE-١٥')}`), [[1, 55, true, '15 ml']])
+    assert.deepEqual(await sizes(`${path}?q=${encodeURIComponent('EX-SIZE-٣٠')}`), [[1, 77, false, '30 ml']])
+  }
+  assert.deepEqual(await list('/api/products?q=EX-SIZE-30&in_stock=1'), [])
   hits = []
   searches = 0
   assert.deepEqual(await list('/api/products?q=rosewod'), [])
