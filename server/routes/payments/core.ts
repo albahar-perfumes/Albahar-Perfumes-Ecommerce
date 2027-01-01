@@ -59,6 +59,12 @@ function upayFetch(method: 'GET' | 'POST', path: string, body: string | undefine
   })
 }
 
+// fetch gives up on a connection that never opens after 10 s, before our own limit, with a different error.
+function timedOut(e: unknown) {
+  return e instanceof Error && (e.name === 'TimeoutError' || (e.cause instanceof Error && e.cause.name === 'ConnectTimeoutError'))
+}
+
+/** Tries again after a quick error. After a timeout the shopper has waited long enough, and nobody received a link to pay. */
 export async function upayCharge(body: Record<string, unknown>): Promise<{ url: string; session_id: string } | null> {
   const maxRetries = 3
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -79,7 +85,7 @@ export async function upayCharge(body: Record<string, unknown>): Promise<{ url: 
       return { url: json.data.link, session_id: sessionId }
     } catch (e) {
       console.error(`uPayments charge exception (attempt ${attempt}/${maxRetries}):`, e)
-      if (attempt < maxRetries) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
+      if (attempt < maxRetries && !timedOut(e)) { await new Promise((r) => setTimeout(r, 1000 * attempt)); continue }
       return null
     }
   }

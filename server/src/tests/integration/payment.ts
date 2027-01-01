@@ -1,4 +1,4 @@
-import { describe, it, before, after } from 'node:test'
+import { describe, it, before, after, mock } from 'node:test'
 import assert from 'node:assert'
 import { createHmac } from 'node:crypto'
 import { createFullTestApp, getLastUpayChargeBody, paymentFake, type TestApp } from '../helpers.js'
@@ -256,6 +256,52 @@ describe('payment', () => {
       assert.strictEqual(res.status, 400)
       assert.strictEqual(getLastUpayChargeBody(), previousCharge)
     }
+  })
+
+  it('tries a charge again after a quick error but not after a timeout', async () => {
+    const original = globalThis.fetch
+    const before = variantStock()
+    const connect = Object.assign(new Error('Connect Timeout Error'), { name: 'ConnectTimeoutError' })
+    let calls = 0
+    let fail: () => Response = () => Response.json({}, { status: 503 })
+    globalThis.fetch = async (url, init) => String(url).endsWith('/charge') && ++calls === 1 ? fail() : original(url, init)
+    try {
+      const { res, json } = await customerCheckout()
+      assert.deepEqual([res.status, calls], [200, 2])
+      await app.fetch(`/api/orders/${json.data.order_id}/cancel`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } })
+      for (const error of [new DOMException('Timed out', 'TimeoutError'), new TypeError('fetch failed', { cause: connect })]) {
+        calls = 0
+        fail = () => { throw error }
+        assert.deepEqual([(await customerCheckout()).res.status, calls], [502, 1])
+        const id = app.db.prepare('SELECT max(id) FROM orders').pluck().get() as number
+        assert.deepEqual(orderRow(id), { status: 'cancelled', upi_status: 'gateway_error' })
+        assert.equal(variantStock(), before)
+      }
+    } finally { globalThis.fetch = original }
+  })
+
+  it('sends the shopper on after one silent attempt and still confirms the payment', async () => {
+    const { json } = await customerCheckout()
+    const id = json.data.order_id
+    const original = globalThis.fetch
+    let started!: () => void, answer!: () => void
+    const asked = new Promise<void>(resolve => { started = resolve })
+    const held = new Promise<void>(resolve => { answer = resolve })
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/get-payment-status')) { started(); await held }
+      return original(url, init)
+    }
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+      const back = paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=late`)
+      await asked
+      mock.timers.tick(10_000)
+      assert.match((await back).headers.get('location') ?? '', /status=pending/)
+      mock.timers.reset()
+      answer()
+      for (let i = 0; i < 50 && orderRow(id).upi_status !== 'paid'; i++) await new Promise(r => setTimeout(r, 10))
+      assert.deepEqual(orderRow(id), { status: 'confirmed', upi_status: 'paid' })
+    } finally { answer(); mock.timers.reset(); globalThis.fetch = original }
   })
 
   it('prevents admin confirmation before payment and releases stock once on terminal ERROR', async () => {

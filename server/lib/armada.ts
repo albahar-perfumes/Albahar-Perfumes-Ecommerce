@@ -166,16 +166,20 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
   }
 }
 
-const estimateCache = new Map<string, { fee: number; expiresAt: number }>()
+// A null fee is a failed estimate. The order right after it uses the fallback fee that
+// the shopper saw, instead of waiting for Armada again.
+const estimateCache = new Map<string, { fee: number | null; expiresAt: number }>()
 
-function getCachedEstimate(key: string): number | null {
+function getCachedEstimate(key: string): number | null | undefined {
   const entry = estimateCache.get(key)
-  if (!entry || Date.now() > entry.expiresAt) return null
+  if (!entry || Date.now() > entry.expiresAt) return undefined
   return entry.fee
 }
 
-function setCachedEstimate(key: string, fee: number): void {
-  estimateCache.set(key, { fee, expiresAt: Date.now() + 5 * 60 * 1000 })
+function setCachedEstimate(key: string, fee: number | null): void {
+  // A late failure must not replace the fee that another request found.
+  if (fee === null && getCachedEstimate(key) !== undefined) return
+  estimateCache.set(key, { fee, expiresAt: Date.now() + (fee === null ? 30 : 5 * 60) * 1000 })
   if (estimateCache.size > 1000) {
     const first = estimateCache.keys().next()
     if (!first.done) estimateCache.delete(first.value)
@@ -203,7 +207,7 @@ export async function estimateFee(params: {
 
   const cacheKey = `${branchKey}:${JSON.stringify(params.address)}`
   const cached = getCachedEstimate(cacheKey)
-  if (cached !== null) return cached
+  if (cached !== undefined) return cached
 
   const CENTER_KUWAIT = { lat: 29.369, lng: 47.985 }
 
@@ -285,6 +289,7 @@ export async function estimateFee(params: {
     if (!res.ok) {
       const errText = await res.text()
       console.error('Armada estimate failed:', res.status, errText)
+      setCachedEstimate(cacheKey, null)
       return null
     }
     const json = (await res.json()) as { delivery_fee?: number; deliveryFee?: number }
@@ -293,10 +298,11 @@ export async function estimateFee(params: {
       const bufferFils = Number(process.env.ARMADA_ESTIMATE_BUFFER_FILS || 250)
       fee = Math.round((fee + bufferFils / 1000) * 1000) / 1000
     }
-    if (fee !== null) setCachedEstimate(cacheKey, fee)
+    setCachedEstimate(cacheKey, fee)
     return fee
   } catch (err) {
     console.error('Armada estimate error:', err)
+    setCachedEstimate(cacheKey, null)
     return null
   }
 }

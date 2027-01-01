@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test'
+import { describe, it, beforeEach, mock } from 'node:test'
 import assert from 'node:assert'
 
 process.env.ARMADA_API_KEY = 'test-armada-key'
@@ -56,5 +56,34 @@ describe('estimateFee matches the real (verified) Armada API, not the published 
 
     stubArmada(200, { fee: 999, currency: 'KWD' })
     assert.strictEqual(await estimateFee({ branchKey: 'qurain', address: { area: 'Hawally' } }), null)
+  })
+
+  it('remembers a failure for 30 seconds, for that address only', async () => {
+    mock.timers.enable({ apis: ['Date'] })
+    try {
+      const estimate = (street: string) => estimateFee({ branchKey: 'qurain', address: { area: 'Salwa', street } })
+      stubArmada(503, { message: 'down' })
+      assert.strictEqual(await estimate('1'), null)
+
+      const requests = stubArmada(200, { delivery_fee: 2 })
+      mock.timers.tick(30_000)
+      assert.strictEqual(await estimate('1'), null)
+      assert.strictEqual(requests.length, 0)
+      assert.strictEqual(await estimate('2'), 2.25)
+      mock.timers.tick(1)
+      assert.strictEqual(await estimate('1'), 2.25)
+    } finally { mock.timers.reset() }
+  })
+
+  it('keeps a fee when another request for the same address fails later', async () => {
+    const estimate = () => estimateFee({ branchKey: 'qurain', address: { area: 'Bayan' } })
+    let fail!: (reason: Error) => void
+    globalThis.fetch = () => new Promise((_resolve, reject) => { fail = reject })
+    const slow = estimate()
+    stubArmada(200, { delivery_fee: 2 })
+    assert.strictEqual(await estimate(), 2.25)
+    fail(new Error('timeout'))
+    assert.strictEqual(await slow, null)
+    assert.strictEqual(await estimate(), 2.25)
   })
 })
