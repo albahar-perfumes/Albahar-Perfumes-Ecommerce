@@ -159,9 +159,12 @@ router.get('/', async (req, res) => {
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct), total })
 })
 
+/** The four products of the homepage collection. Prefers the photographed selection when staff have featured these products. */
 router.get('/featured', (_req, res) => {
   const db = getDb()
-  const products = db.prepare(`${publicProducts()} WHERE featured = 1`).all()
+  const products = db.prepare(`${publicProducts()} WHERE featured = 1
+    ORDER BY CASE sku WHEN 'MUSK-POMEGRANATE' THEN 0 WHEN 'PERF-SIGNATURE' THEN 1 WHEN 'OUD-PRACHIN' THEN 2 WHEN 'MUSK-PEACH' THEN 3 ELSE 4 END, id
+    LIMIT 4`).all()
   res.json({ ok: true, data: (products as Record<string, unknown>[]).map(sanitizeProduct) })
 })
 
