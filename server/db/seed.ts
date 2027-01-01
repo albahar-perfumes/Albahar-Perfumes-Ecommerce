@@ -1,5 +1,5 @@
 import { getDb } from './index.js'
-import bcrypt from 'bcryptjs'
+import bcrypt from 'bcrypt'
 
 const CATEGORIES = [
   { name_ar: 'دهن العود', name_en: 'Oud Oils', slug: 'oud-oils' },

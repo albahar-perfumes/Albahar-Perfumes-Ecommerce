@@ -154,7 +154,8 @@ export function ProductsPage() {
         <label>{i18n.t('Min')}<input type="number" min="0" step="0.001" value={minPrice} onChange={e => updateFilter('min_price', e.target.value)} /></label>
         <label>{i18n.t('Max')}<input type="number" min="0" step="0.001" value={maxPrice} onChange={e => updateFilter('max_price', e.target.value)} /></label>
         <label>{i18n.t('Sort')}<select value={sort} onChange={e => updateFilter('sort', e.target.value)}>
-          <option value="">{i18n.t('Newest')}</option>
+          {q && !saved && <option value="">{i18n.t('Best match')}</option>}
+          <option value={q && !saved ? 'newest' : ''}>{i18n.t('Newest')}</option>
           <option value="price_asc">{i18n.t('Price: Low to High')}</option>
           <option value="price_desc">{i18n.t('Price: High to Low')}</option>
         </select></label>

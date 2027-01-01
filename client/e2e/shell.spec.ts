@@ -12,7 +12,7 @@ class Storefront {
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('locale', 'en')
+    if (!localStorage.getItem('locale')) localStorage.setItem('locale', 'en')
     localStorage.setItem('cookie-consent:v1', 'rejected')
   })
   await page.context().route('**/*', route => {
@@ -698,4 +698,44 @@ test.describe('on a phone', () => {
     await store.drawer.getByRole('link', { name: 'Perfume calculator' }).click()
     await expect(page).toHaveURL(/\/calculator$/)
   })
+})
+
+test('the language changes only when its texts have arrived', async ({ page }) => {
+  let release = () => {}
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/i18n/ar/messages*', async route => { await waiting; await route.fallback() })
+  await page.goto('/cart')
+  const html = page.locator('html'), toggle = page.getByRole('banner').locator('.shop-language')
+  const asked = page.waitForRequest('**/i18n/ar/messages*')
+  await toggle.click()
+  await asked
+  await expect(html).toHaveAttribute('lang', 'en')
+  await expect(html).toHaveAttribute('dir', 'ltr')
+  release()
+  await expect(html).toHaveAttribute('lang', 'ar')
+  await expect(html).toHaveAttribute('dir', 'rtl')
+  await expect(page.getByRole('heading', { name: 'سلة التسوق فارغة' })).toBeVisible()
+  await expect(toggle).toHaveAccessibleName('English, التبديل إلى الإنجليزية')
+})
+
+test('a language that cannot be downloaded leaves the page as it is until the shopper refreshes it', async ({ page }) => {
+  let blocked = true
+  await page.route('**/i18n/ar/messages*', route => blocked ? route.abort() : route.fallback())
+  await page.goto('/cart')
+  const html = page.locator('html'), toggle = page.getByRole('banner').locator('.shop-language')
+  let interruptions = 0
+  page.on('dialog', async dialog => { interruptions++; await dialog.accept() })
+  page.on('framenavigated', () => interruptions++)
+  const failed = page.waitForEvent('requestfailed', request => request.url().includes('/i18n/ar/'))
+  await toggle.click()
+  await failed
+  await page.waitForTimeout(200)
+  await expect(html).toHaveAttribute('lang', 'en')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('locale'))).toBe('"en"')
+  expect(interruptions).toBe(0)
+  // Browsers may keep a module that failed until the page is refreshed.
+  blocked = false
+  await page.reload()
+  await toggle.click()
+  await expect(html).toHaveAttribute('lang', 'ar')
 })

@@ -1,4 +1,5 @@
 import { shopSettings } from './settings.js'
+import { galleryPhotos, mainPhoto, photoSources } from './shopImages.js'
 import { readProductPage, readVariants } from '../routes/products.js'
 import {
   attribute, brand, breadcrumbs, copy, fillShell, paragraphs, priceText, productList, productPath, readCategories, scriptJson, text, translate, type Lang,
@@ -15,6 +16,14 @@ const loadingState = `<div class="storefront served-loading" style="height:100sv
       <div class="g1-spread"><div class="g1-gallery"><div class="g1-gallery-main"></div></div></div>
     </div></div>
   </div>`
+
+/** Asks early for the file that the client's ProductGallery shows first. Safari downloads the edited photos in /g1 twice when asked early, so they wait for the app. */
+function photoPreload(images: string | null) {
+  const src = galleryPhotos(images)[0]?.src
+  if (!src) return []
+  return photoSources(src, mainPhoto.size, mainPhoto.phoneSize).map(({ media = '(min-width: 48rem)', srcSet }) =>
+    `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${media}" imagesrcset="${attribute(srcSet)}" />`)
+}
 
 export function firstImage(images: string | null) {
   try {
@@ -50,18 +59,18 @@ export function productPage(shell: string, { slug, lang, site, path, variants: r
   }
   const sizes = variants.map(v => `<li>${text(v[`name_${lang}`])} ${priceText(v)}${v.stock > 0 ? '' : ` ${translate(lang, 'Sold out')}`}</li>`)
   // The build puts the stylesheets after the scripts, where a slow connection delays the loading state.
+  // They stay after the inline scripts, which wait for stylesheets before them and ask for the app's texts.
   const stylesheet = /<link rel="stylesheet"[^>]*>\s*/g
-  return fillShell(shell.replace(stylesheet, ''), {
+  const styles = shell.match(stylesheet)?.join('') ?? ''
+  return fillShell(shell.replace(stylesheet, '').replace('<script type="module"', script => styles + script), {
     lang, site, path, image: image && site + image,
     title: `${product[`meta_title_${lang}`] || name} — ${brand}`,
     description: (product[`meta_description_${lang}`] || description)?.slice(0, 160),
     head: [
-      ...shell.match(stylesheet)?.map(tag => tag.trim()) ?? [],
-      ...image ? [[800, '(width < 768px)'], [1600, '(min-width: 768px)']].map(([width, media]) =>
-        `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${media}" href="${attribute(image)}?w=${width}" />`) : [],
+      ...photoPreload(product.images),
       `<script data-served type="application/ld+json">${scriptJson(metadata)}</script>`,
     ].join('\n    '),
-    root: loadingState + copy(`${breadcrumbs(lang, site, categories.find(c => c.id === product.category_id), { name, to: productPath(product.slug) })}
+    root: loadingState + copy(`${breadcrumbs(lang, site, categories.find(c => c.id === product.category_id), { name, to: productPath(product.slug) }, categories)}
       <h1>${text(name)}</h1><p>${priceText(offer)}${soldOut ? ` ${translate(lang, 'Sold out')}` : ''}</p>
       ${sizes.length ? `<h2>${translate(lang, 'Choose size')}</h2><ul>${sizes.join('')}</ul>` : ''}${paragraphs(description)}
       ${related.length ? `<h2>${translate(lang, 'You May Also Like')}</h2>${productList(related, lang, 'h3')}` : ''}`)

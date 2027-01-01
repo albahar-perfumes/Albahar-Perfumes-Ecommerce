@@ -8,12 +8,13 @@ import compression from 'compression'
 import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
-import rateLimit from 'express-rate-limit'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
+import { photoVersion, resizedPhoto } from '../lib/photos.js'
 import { correlationMiddleware } from '../lib/logger.js'
-import { initEsIndex, bulkIndexAll } from '../lib/elasticsearch.js'
+import { syncIndex } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
 import { seoRedirects } from '../middleware/seo.js'
 import { mountAdminRoutes } from '../routes/admin/index.js'
@@ -79,8 +80,8 @@ if (isProduction) {
 }
 
 if (REQUIRED_VARS.length > 0) {
-  console.error(`FATAL: Missing required environment variables:\n  - ${REQUIRED_VARS.join('\n  - ')}`)
-  process.exit(1)
+  // Nothing catches this, so Sentry reports it before the process exits with status 1.
+  throw new Error(`FATAL: Missing required environment variables:\n  - ${REQUIRED_VARS.join('\n  - ')}`)
 }
 
 if (!process.env.TOKEN_SECRET) {
@@ -152,7 +153,8 @@ const limiter = rateLimit({
   max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path.startsWith('/api/auth/') || req.path.startsWith('/api/admin/') || req.path.startsWith('/api/health'),
+  // Each staff account has its own limit below. The path here starts after /api.
+  skip: (req) => req.path.startsWith('/admin/'),
 })
 app.use('/api/', limiter)
 
@@ -177,11 +179,13 @@ const authLimiter = rateLimit({
 })
 app.use('/api/auth/', authLimiter)
 
+// Staff in one branch share an internet address, so each account gets its own limit.
 const adminLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => req.user ? String(req.user.id) : ipKeyGenerator(req.ip ?? ''),
 })
 app.use('/api/admin/', adminLimiter)
 // Shared branch phones must not keep staff or customer data on disk after logout.
@@ -190,28 +194,26 @@ app.use(['/api/admin', '/api/auth'], (_req, res, next) => {
   next()
 })
 
+// Nothing catches the errors thrown here and below, so Sentry reports them before the process exits with status 1.
 try {
   initializeDb()
   seedDatabase()
   startAbandonedOrderCleanup()
   startShipmentTracking()
 } catch (e) {
-  console.error('FATAL: Database initialization failed:', e)
-  process.exit(1)
+  throw new Error('FATAL: Database initialization failed', { cause: e })
 }
 
-void initEsIndex().then(() => bulkIndexAll())
+void syncIndex()
 
 const dataImgsDir = join(__dirname, '..', '..', 'data', 'imgs')
 try {
   mkdirSync(dataImgsDir, { recursive: true })
 } catch (e) {
-  console.error('FATAL: Cannot create data/imgs directory:', e)
-  process.exit(1)
+  throw new Error('FATAL: Cannot create data/imgs directory', { cause: e })
 }
 // Staff uploads can have their own folder. The catalogue photos stay in data/imgs.
 const imageDirs = [...new Set([dataImgsDir, UPLOAD_DIR])]
-import sharp from 'sharp'
 app.get('/imgs/:name.webp', async (req, res) => {
   const base = String(req.params.name)
   // Older catalogue records use the English suffix for the same bakhoor photos.
@@ -220,24 +222,18 @@ app.get('/imgs/:name.webp', async (req, res) => {
   if (origPath) {
     const width = Number(req.query.w)
     const w = Number.isSafeInteger(width) && width > 0 && width <= 4096 ? width : 0
-    const etag = `W/"wp-${encodeURIComponent(base)}-${w}-${statSync(origPath).mtimeMs}"`
+    const file = statSync(origPath)
+    const etag = `W/"wp-${encodeURIComponent(base)}-${w}-${photoVersion(file)}"`
     if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
-    try {
-      const image = sharp(origPath)
-      // Some imported photos have a .webp name but JPEG or PNG contents.
-      const metadata = await image.metadata()
+    const photo = await resizedPhoto(origPath, file, w).catch(() => null)
+    if (!photo) { res.status(500).end(); return }
+    if (photo !== 'unreadable') {
       res.setHeader('Cache-Control', 'public, max-age=86400')
       res.setHeader('ETag', etag)
-      if (metadata.format === 'webp' && (!w || (metadata.width ?? 0) <= w)) {
-        res.sendFile(origPath)
-        return
-      }
-      if (w) image.resize({ width: w, withoutEnlargement: true })
-      res.setHeader('Content-Type', 'image/webp')
-      image.on('error', () => { if (!res.headersSent) res.status(500).end(); else res.destroy() })
-      image.webp({ quality: 80 }).pipe(res)
+      if (photo === 'original') res.sendFile(origPath)
+      else res.type('image/webp').send(photo)
       return
-    } catch { /* Fall through to the missing-image response. */ }
+    }
   }
   res.status(404).end()
 })
@@ -285,8 +281,7 @@ const publicDir = join(__dirname, '..', 'public')
 try {
   mkdirSync(publicDir, { recursive: true })
 } catch (e) {
-  console.error('FATAL: Cannot create server/public directory:', e)
-  process.exit(1)
+  throw new Error('FATAL: Cannot create server/public directory', { cause: e })
 }
 app.use(express.static(publicDir))
 
@@ -335,6 +330,12 @@ if (isProduction) {
   app.use('/admin-app', express.static(join(clientDist, 'admin-app'), { redirect: false }), (_req, res) => res.sendStatus(404))
   app.get('/admin-sw.js', express.static(clientDist), (_req, res) => res.sendStatus(404))
 
+  // The names contain a hash of the contents, so browsers can keep these files. They must not keep an error in place of one.
+  app.use('/assets', express.static(join(clientDist, 'assets'), { immutable: true, maxAge: '1y', redirect: false }), (err: Error, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (!res.headersSent) res.set('Cache-Control', 'no-store')
+    next(err)
+  })
+
   app.use(express.static(clientDist, { index: false, redirect: false }))
   app.all('/api/{*path}', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found' })
@@ -372,14 +373,21 @@ process.on('SIGTERM', gracefulShutdown)
 
 process.on('SIGINT', gracefulShutdown)
 
-process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled Promise rejection:', reason)
-  closeDb()
-  process.exit(1)
-})
+let crashing = false
 
-process.on('uncaughtException', (err) => {
-  console.error('Uncaught exception:', err)
-  closeDb()
-  process.exit(1)
-})
+/** Stops after an error nothing caught. Sentry's own listeners have already taken the error and get up to 2 s to send it. */
+function crash(message: string, error: unknown) {
+  console.error(message, error)
+  if (crashing) return
+  crashing = true
+  const exit = () => {
+    try { closeDb() } finally { process.exit(1) }
+  }
+  setTimeout(exit, 2000)
+  server.close()
+  void Sentry.flush(2000).finally(exit)
+}
+
+process.on('unhandledRejection', (reason) => crash('Unhandled Promise rejection:', reason))
+
+process.on('uncaughtException', (err) => crash('Uncaught exception:', err))

@@ -166,16 +166,21 @@ export async function createDelivery(params: CreateDeliveryParams): Promise<Arma
   }
 }
 
-const estimateCache = new Map<string, { fee: number; expiresAt: number }>()
+// A null fee is a failed estimate. The order right after it uses the fallback fee that
+// the shopper saw, instead of waiting for Armada again.
+const estimateCache = new Map<string, { fee: number | null; expiresAt: number }>()
 
-function getCachedEstimate(key: string): number | null {
+/** Estimates that Armada has not answered yet. Equal requests share one answer, so they never show different fees. */
+const pendingEstimates = new Map<string, Promise<number | null>>()
+
+function getCachedEstimate(key: string): number | null | undefined {
   const entry = estimateCache.get(key)
-  if (!entry || Date.now() > entry.expiresAt) return null
+  if (!entry || Date.now() > entry.expiresAt) return undefined
   return entry.fee
 }
 
-function setCachedEstimate(key: string, fee: number): void {
-  estimateCache.set(key, { fee, expiresAt: Date.now() + 5 * 60 * 1000 })
+function setCachedEstimate(key: string, fee: number | null): void {
+  estimateCache.set(key, { fee, expiresAt: Date.now() + (fee === null ? 30 : 5 * 60) * 1000 })
   if (estimateCache.size > 1000) {
     const first = estimateCache.keys().next()
     if (!first.done) estimateCache.delete(first.value)
@@ -200,10 +205,6 @@ export async function estimateFee(params: {
   const branchKey = rawBranchKey as BranchKey
   const branchId = BRANCHES[branchKey]
   if (!branchId) return null
-
-  const cacheKey = `${branchKey}:${JSON.stringify(params.address)}`
-  const cached = getCachedEstimate(cacheKey)
-  if (cached !== null) return cached
 
   const CENTER_KUWAIT = { lat: 29.369, lng: 47.985 }
 
@@ -272,6 +273,23 @@ export async function estimateFee(params: {
   }
 
   const bodyStr = JSON.stringify(bodyObj)
+  // Equal requests share an answer. Only a fee for approximate coordinates gets the safety buffer.
+  const cacheKey = `${hasRealCoords}:${bodyStr}`
+  const cached = getCachedEstimate(cacheKey)
+  if (cached !== undefined) return cached
+
+  let pending = pendingEstimates.get(cacheKey)
+  if (!pending) {
+    pending = requestEstimate(bodyStr, hasRealCoords).then(fee => {
+      setCachedEstimate(cacheKey, fee)
+      return fee
+    }).finally(() => pendingEstimates.delete(cacheKey))
+    pendingEstimates.set(cacheKey, pending)
+  }
+  return pending
+}
+
+async function requestEstimate(bodyStr: string, hasRealCoords: boolean): Promise<number | null> {
   const path = '/v2/deliveries/estimate'
   const headers = armadaHeaders('POST', path, bodyStr)
 
@@ -293,7 +311,6 @@ export async function estimateFee(params: {
       const bufferFils = Number(process.env.ARMADA_ESTIMATE_BUFFER_FILS || 250)
       fee = Math.round((fee + bufferFils / 1000) * 1000) / 1000
     }
-    if (fee !== null) setCachedEstimate(cacheKey, fee)
     return fee
   } catch (err) {
     console.error('Armada estimate error:', err)

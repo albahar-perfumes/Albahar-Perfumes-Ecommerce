@@ -7,10 +7,11 @@ import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
 import { beforeRouter } from '../../lib/adminApp'
-import { getCategories, getProducts } from '../../lib/api/products'
+import { getCategories } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
+import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import {
-  createPagePreview, fillSections, getHomepageItems, getPageEditor, originalSections, pageTooLarge, sectionBooks, sectionLimit, updatePage, uploadHomepageMedia,
+  createPagePreview, fillSections, getHomepageItems, getPageEditor, getProductChoices, originalSections, pageTooLarge, sectionBooks, sectionLimit, updatePage, uploadHomepageMedia,
   type HomeHero, type HomeRow, type PageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
@@ -148,7 +149,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   }, [dirty, busy, navigate])
   const compare = dirty || !!page.draft
   const publishedBy = page.publishedBy
-  const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProducts({ limit: '10000' }, signal)]))
+  const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProductChoices(signal)]))
   // Chosen products come from the catalogue above. Asking the server on every move in
   // the list would count toward the admin request limit and could block a save.
   const automatic = sections.filter(s => s.type === 'product-row' && s.content.source !== 'chosen')
@@ -363,11 +364,11 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
             const cover = s.type === 'library' && books && sectionBooks(s.content, books)[0]?.cover
             const image = s.type === 'hero' ? (s.content.mobile ?? s.content.desk).poster?.url ?? '/g1/portrait.webp'
               : hasImages(s) ? (s.content.mobile ?? s.content.desk)?.url
-                : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : cover ? `/imgs/${cover}?w=160` : null
+                : s.type === 'product-row' ? shopImages(rowProducts(s.content)?.[0]?.images ?? null)[0] : cover ? `/imgs/${cover}` : null
             const hint = s.hidden ? i18n.t('Hidden') : empty(s) && i18n.t('Hidden while empty')
             const name = s.type === 'hero' ? s.content[locale].title : s.content.title[locale]
             return <button className="he-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
-              <small>{number(i + 1)}</small><span className="he-thumb">{image ? <img src={image} alt="" /> : <Icon name={s.type === 'faq' ? 'tree' : s.type === 'reviews' ? 'star' : 'header'} />}</span>
+              <small>{number(i + 1)}</small><span className="he-thumb">{image ? <ShopPhoto src={image} size={160} /> : <Icon name={s.type === 'faq' ? 'tree' : s.type === 'reviews' ? 'star' : 'header'} />}</span>
               <span><strong>{name || i18n.t('Untitled')}</strong><small>{types[s.type]}{hint && <> · {hint}</>}</small></span>
               <Icon name={missingField(s) ? 'issue' : 'next'} />
             </button>

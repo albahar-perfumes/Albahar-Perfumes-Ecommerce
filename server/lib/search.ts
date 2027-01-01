@@ -1,3 +1,4 @@
+import { getDb } from '../db/index.js'
 import { searchProducts } from './elasticsearch.js'
 import { catalog } from './pricing.js'
 import { EFFECTIVE_STOCK_SQL } from './stock.js'
@@ -10,10 +11,35 @@ function normalize(q: string) {
   return q.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/\u0640|[\u064b-\u065f]|\u0670/g, '')
 }
 
+/** The product or size with this code. The exact spelling wins over other capitals, then a product wins over a size. */
+function findSku(sku: string) {
+  return getDb().prepare<unknown[], { sku: string; size: number; product_id: number }>(`SELECT * FROM (
+      SELECT sku, 0 AS size, id AS product_id FROM products WHERE sku = ? COLLATE NOCASE
+      UNION ALL SELECT sku, 1, product_id FROM product_variants WHERE sku = ? COLLATE NOCASE)
+    ORDER BY sku = ? DESC, size LIMIT 1`).get(sku, sku, sku)
+}
+
+/** Products with one size each: the best one that `pick` finds among `s`. */
+function sizeSource(pick: string, where: string) {
+  return `(SELECT p.*, v.id AS variant_id, v.name_ar AS variant_name_ar, v.name_en AS variant_name_en,
+      coalesce(v.stock, p.stock) AS matched_stock, q.price AS current_price, q.list_price
+    FROM products p LEFT JOIN product_variants v ON v.id=(
+      SELECT s.id FROM product_variants s WHERE s.product_id=p.id AND (${pick})
+      ORDER BY s.stock>0 DESC, s.price, s.id LIMIT 1)
+    JOIN prices q ON q.product_id=p.id AND q.variant_id IS v.id
+    WHERE ${where}) AS products`
+}
+
 // The search index identifies products. Sizes, stock and active offers always
 // come from the catalogue, including when a size is the entire query.
 export function searchCatalog(query: string) {
   const input = normalize(query)
+  // A code such as EX-12G only looks like a size, and staff can use either local digit set in it.
+  for (const sku of new Set([query.trim(), input.trim()])) {
+    const found = findSku(sku)
+    if (found && !found.size) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: sku, params: [] }
+    if (found) return { source: sizeSource('s.sku = ?', 'v.id IS NOT NULL'), stock: 'products.matched_stock', term: '', params: [found.sku] }
+  }
   const size = /(?<![\p{L}\d.])(\d+(?:[.٫]\d+)?)\s*(ml|مل|gm?|غرام|غ|جم)(?![\p{L}\d])/iu.exec(input)
   if (!size) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: input, params: [] }
   const term = input.replace(size[0], ' ').trim()
@@ -23,22 +49,20 @@ export function searchCatalog(query: string) {
   const digits = [amount, ...['٠', '۰'].map(zero => amount.replace(/\d/g, d => String.fromCharCode(zero.charCodeAt(0) + Number(d))))]
   const labels = digits.flatMap(n => units.map(unit => n + unit))
   const matches = (field: string) => `lower(replace(replace(${field}, ' ', ''), '٫', '.')) IN (${labels.map(() => '?').join(',')})`
-  const source = `(SELECT p.*, v.id AS variant_id, v.name_ar AS variant_name_ar, v.name_en AS variant_name_en,
-      coalesce(v.stock, p.stock) AS matched_stock, q.price AS current_price, q.list_price
-    FROM products p LEFT JOIN product_variants v ON v.id=(
-      SELECT s.id FROM product_variants s WHERE s.product_id=p.id AND (${matches('s.name_en')} OR ${matches('s.name_ar')})
-      ORDER BY s.stock>0 DESC, s.price, s.id LIMIT 1)
-    JOIN prices q ON q.product_id=p.id AND q.variant_id IS v.id
-    WHERE v.id IS NOT NULL OR ${matches('p.volume')}) AS products`
+  const source = sizeSource(`${matches('s.name_en')} OR ${matches('s.name_ar')}`, `v.id IS NOT NULL OR ${matches('p.volume')}`)
   return { source, stock: 'products.matched_stock', term, params: [...labels, ...labels, ...labels] }
 }
 
-export async function productSearchFilter(query: string) {
+export const RANKED_ORDER = " ORDER BY instr(?, ',' || products.id || ',')"
+
+/** `ranked` lists the matching products with the best first. SQL answers have no such order. */
+export async function productSearchFilter(query: string): Promise<{ sql: string; params: unknown[]; ranked?: string }> {
   const term = sanitizeSearchQuery(query)
   if (!term) return { sql: '0', params: [] }
-  const ids = await searchProducts(term)
-  if (ids !== null) {
-    return { sql: ids.length ? `products.id IN (${ids.map(() => '?').join(',')})` : '0', params: ids }
+  const sku = findSku(query.trim()), exact = sku ? [sku.product_id] : [], found = await searchProducts(term, query)
+  if (found !== null) {
+    const ids = [...new Set([...exact, ...found])]
+    return { sql: ids.length ? `products.id IN (${ids.map(() => '?').join(',')})` : '0', params: ids, ranked: `,${ids.join()},` }
   }
   // Match terms in either language, even if a note and a name are in different fields.
   // Keep the SKU comparison literal, including hyphens and underscores.
@@ -47,7 +71,8 @@ export async function productSearchFilter(query: string) {
   const contains = `instr(lower(products.name_ar || ' ' || products.name_en || ' ' || coalesce(products.tags, '') || ' ' ||
       coalesce(products.description_ar, '') || ' ' || coalesce(products.description_en, '')), lower(?)) > 0`
   return {
-    sql: `(${words.map(() => contains).join(' AND ')}) OR instr(lower(products.sku), lower(?)) > 0`,
-    params: [...words, query.trim()],
+    sql: `(${words.map(() => contains).join(' AND ')}) OR instr(lower(products.sku), lower(?)) > 0
+      OR products.id IN (${exact.map(() => '?').join(',')})`,
+    params: [...words, query.trim(), ...exact],
   }
 }

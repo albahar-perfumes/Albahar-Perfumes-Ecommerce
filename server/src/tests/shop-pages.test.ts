@@ -40,6 +40,18 @@ it('puts the name, price of the selected size and breadcrumbs of a product in th
   assert.match((await open('/products/test-oud?lang=en')).body, /<h1>Renamed &amp; &lt;b&gt;<\/h1>/)
 })
 
+it('asks early for the photo that the gallery shows', async () => {
+  const preloads = async (images: string[]) => {
+    app.db.prepare('UPDATE products SET images = ? WHERE id = 1').run(JSON.stringify(images))
+    return [...(await open('/products/test-oud')).html.matchAll(/<link rel="preload" as="image"[^>]*(?:href|imagesrcset)="([^"]*)"/g)].map(match => match[1])
+  }
+  // The client leaves out the first photo, because its labels are wrong.
+  assert.deepEqual(await preloads(['product-discovery-set-2.webp', 'a"b".jpg']),
+    ['/imgs/a&quot;b&quot;.webp?w=800', '/imgs/a&quot;b&quot;.webp?w=800 1x, /imgs/a&quot;b&quot;.webp?w=1600 2x'])
+  assert.deepEqual(await preloads(['product-signature-perfume-1.webp']), [])
+  assert.deepEqual(await preloads([]), [])
+})
+
 it('lists a category under its own name and address', async () => {
   const { html, body } = await open('/products?category_slug=musk&lang=en')
   assert.match(body, /<h1>Musk<\/h1>[^]*<h2><a href="\/products\/test-musk">Test Musk<\/a><\/h2>\s*<p dir="auto">Test description<\/p><p><bdi dir="ltr">1500\.000 KWD/)
@@ -172,9 +184,9 @@ const built = `<!doctype html>
   </body>
 </html>`
 
-it('loads the stylesheets of a product page before the scripts, in their own order', () => {
+it('loads the stylesheets of a product page between the inline and the module scripts, in their own order', () => {
   const html = productPage(built, { slug: 'test-oud', lang: 'en', site, path: '/products/test-oud' })
-  assert.deepEqual(html?.match(/\/(?:a\.js|\d\.css)/g), ['/1.css', '/2.css', '/a.js'])
+  assert.deepEqual(html?.match(/<script>|\/(?:a\.js|\d\.css)/g), ['<script>', '/1.css', '/2.css', '/a.js'])
 })
 
 const [hero, faq] = originalSections()

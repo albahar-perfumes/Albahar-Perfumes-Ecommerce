@@ -1,6 +1,6 @@
 import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
-import bcrypt from 'bcryptjs'
+import bcrypt from 'bcrypt'
 import { initializeDb } from '../../db/index.js'
 import { seedDatabase } from '../../db/seed.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
@@ -180,6 +180,31 @@ it('uses one length rule for every new password and still accepts older password
     app.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(password, 4), user.userId)
     assert.equal((await request('', 'auth/login', 'POST', { email, password })).status, 200)
   }
+})
+
+it('answers only five wrong passwords when many arrive together', async () => {
+  const { userId } = await app.loginAs('staff')
+  const email = app.db.prepare('SELECT email FROM users WHERE id = ?').pluck().get(userId)
+  const responses = await Promise.all(Array.from({ length: 12 }, (_, i) => request('', 'auth/login', 'POST', { email, password: `wrong-${i}` })))
+  assert.deepEqual(responses.map(r => r.status).sort(), [...Array(5).fill(401), ...Array(7).fill(429)])
+})
+
+it('accepts passwords that were saved with bcryptjs', async () => {
+  const user = await app.loginAs('staff')
+  const { email } = app.db.prepare('SELECT email FROM users WHERE id = ?').get(user.userId) as { email: string }
+  const signIn = async (password: string) => (await request('', 'auth/login', 'POST', { email, password })).status
+  for (const hash of ['$2a$04$BgYRDJXqPPqjnRyOaIVONeh2EpmMzbhwxXQlgon/.21dqmY1QiArO', '$2b$04$xBPi/abWHUHVrTLqUEtr/O23s2fAr33H/iogxS4xBuaT1Oq/b0pqq']) {
+    app.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.userId)
+    assert.equal(await signIn('كلمة السر 😀'), 200)
+    assert.equal(await signIn('كلمة السر 😁'), 401)
+  }
+})
+
+it('lets a reset link change the password once when two requests arrive together', async () => {
+  const { userId } = await app.loginAs('staff')
+  app.db.prepare("INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, 'one-use', datetime('now', '+1 hour'))").run(userId)
+  const responses = await Promise.all(['first-password', 'second-password'].map(password => request('', 'auth/reset-password', 'POST', { token: 'one-use', password })))
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 400])
 })
 
 it('records who changed access and which grants changed without recording the password', async () => {

@@ -598,6 +598,30 @@ test('two open shop tabs merge the guest list once when a shopper signs in', asy
   expect(merges).toEqual([{ product_ids: [1] }])
 })
 
+test('a search keeps the best match first until the shopper picks Newest, also after Load More', async ({ page }) => {
+  const sorts: (string | null)[] = []
+  const found = Array.from({ length: 14 }, (_, i) => ({ ...musk, id: i + 1, slug: `musk-${i}`, name_en: `Musk ${i}` }))
+  await page.route('**/api/products?*', route => {
+    const sort = new URL(route.request().url()).searchParams.get('sort')
+    sorts.push(sort)
+    return route.fulfill({ json: { ok: true, total: 14, data: sort ? found.toReversed() : found } })
+  })
+  await page.goto('/products?q=musk')
+  const names = page.getByRole('article').getByRole('heading')
+  await expect(names.first()).toHaveText('Musk 0')
+  await page.getByRole('button', { name: 'Load More' }).click()
+  await expect(names).toHaveText(found.map(p => p.name_en))
+  expect(new Set(sorts)).toEqual(new Set([null]))
+  await page.getByRole('button', { name: 'Filters' }).click()
+  const sort = page.getByLabel('Sort')
+  await expect(sort.getByRole('option', { selected: true })).toHaveText('Best match')
+  await sort.selectOption('Newest')
+  await expect(names.first()).toHaveText('Musk 13')
+  expect(sorts.at(-1)).toBe('newest')
+  await page.goto('/products')
+  await expect(page.locator('#shop-filters option').first()).toHaveText('Newest')
+})
+
 test('a size match opens at its sale price and Back restores the search result after changing sizes', async ({ page }) => {
   await page.route('**/api/products?*', route => route.fulfill({ json: { ok: true, total: 1,
     data: [{ ...rosewood, price: 11, list_price: 12, variant_id: 12, variant_name_en: '30 ml', variant_name_ar: '٣٠ مل' }] } }))
@@ -1169,7 +1193,7 @@ test('an unavailable size remains unavailable through a direct link and changing
   await second.press('Enter')
   await expect(second).toBeFocused()
   await expect(second).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('img', { name: 'Rosewood' })).toHaveAttribute('src', '/imgs/back.webp')
+  await expect(page.getByRole('img', { name: 'Rosewood' })).toHaveAttribute('src', '/imgs/back.webp?w=800')
   await expect(page.getByRole('button', { name: /Out of Stock.*30 ml/ })).toBeDisabled()
   await page.getByRole('button', { name: /15 ml.*5\.500/ }).click()
   await expect(page.getByRole('button', { name: /Add to Cart.*15 ml/ })).toBeEnabled()

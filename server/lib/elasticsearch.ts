@@ -1,4 +1,5 @@
-import { Client } from '@elastic/elasticsearch'
+import { Client, type estypes } from '@elastic/elasticsearch'
+import { getDb } from '../db/index.js'
 
 const ES_URL = process.env.ELASTICSEARCH_URL || ''
 
@@ -17,184 +18,151 @@ export function getEsClient(): Client | null {
 
 const INDEX = 'products'
 
-export async function initEsIndex(): Promise<void> {
+// The most both steps of a search may take, so that SQL can start within 800 ms. Indexing keeps the client's longer timeout and its retries.
+const SEARCH_MS = 750
+
+// SQL answers every search while this is false. One syncIndex() is then running or due.
+let ready = false
+
+// Changes to the index wait for each other, so an older copy of a product never replaces a newer one.
+let changes = Promise.resolve()
+
+/** Builds the index from the catalogue, then lets searches use it. Tries again every 30 s until it works. */
+export function syncIndex(): Promise<void> {
   const c = getEsClient()
-  if (!c) return
-  try {
-    const exists = await c.indices.exists({ index: INDEX })
-    if (!exists) {
-      await c.indices.create({
-        index: INDEX,
-        settings: {
-          analysis: {
-            analyzer: {
-              arabic_analyzer: {
-                type: 'arabic',
-              },
+  if (!c) return Promise.resolve()
+  changes = changes.then(async () => {
+    await createIndex(c)
+    await bulkIndexAll(c)
+    ready = true
+  }).catch(err => {
+    console.warn('Elasticsearch: index sync failed, SQL answers searches:', (err as Error).message)
+    syncLater()
+  })
+  return changes
+}
+
+function syncLater() {
+  ready = false
+  setTimeout(() => void syncIndex(), 30_000).unref()
+}
+
+async function createIndex(c: Client): Promise<void> {
+  const exists = await c.indices.exists({ index: INDEX })
+  if (!exists) {
+    await c.indices.create({
+      index: INDEX,
+      settings: {
+        analysis: {
+          analyzer: {
+            arabic_analyzer: {
+              type: 'arabic',
             },
           },
         },
-        mappings: {
-          properties: {
-            id: { type: 'integer' },
-            name_ar: { type: 'text', analyzer: 'arabic_analyzer', fields: { raw: { type: 'keyword' } } },
-            name_en: { type: 'text', fields: { raw: { type: 'keyword' } } },
-            description_ar: { type: 'text', analyzer: 'arabic_analyzer' },
-            description_en: { type: 'text' },
-            tags: { type: 'text' },
-            category_id: { type: 'integer' },
-            price: { type: 'float' },
-            featured: { type: 'boolean' },
-            sku: { type: 'keyword' },
-            slug: { type: 'keyword' },
-          },
+      },
+      mappings: {
+        properties: {
+          id: { type: 'integer' },
+          name_ar: { type: 'text', analyzer: 'arabic_analyzer', fields: { raw: { type: 'keyword' } } },
+          name_en: { type: 'text', fields: { raw: { type: 'keyword' } } },
+          description_ar: { type: 'text', analyzer: 'arabic_analyzer' },
+          description_en: { type: 'text' },
+          tags: { type: 'text' },
+          category_id: { type: 'integer' },
+          price: { type: 'float' },
+          featured: { type: 'boolean' },
+          sku: { type: 'keyword' },
+          slug: { type: 'keyword' },
         },
-      })
-      console.info('Elasticsearch: products index created')
-    }
-  } catch (err) {
-    console.warn('Elasticsearch: index init failed (search will be disabled):', (err as Error).message)
+      },
+    })
+    console.info('Elasticsearch: products index created')
   }
 }
 
-export function indexProduct(product: Record<string, unknown>): void {
-  const c = getEsClient()
-  if (!c) return
-  const id = String(product.id)
-  const body: Record<string, unknown> = {
-    id: product.id,
-    name_ar: product.name_ar,
-    name_en: product.name_en,
-    description_ar: product.description_ar,
-    description_en: product.description_en,
-    tags: product.tags,
-    category_id: product.category_id,
-    price: product.price,
-    featured: product.featured ? true : false,
-    sku: product.sku,
-    slug: product.slug,
-    images: product.images,
-  }
-  void c.index({ index: INDEX, id, body }).catch((err) => console.warn('Elasticsearch: index doc failed:', (err as Error).message))
-}
+type IndexedProduct = { id: number; featured: number } & Record<string, string | number | null>
+const indexedFields = 'id, name_ar, name_en, description_ar, description_en, tags, category_id, price, featured, sku, slug, images'
+const indexed = (product: IndexedProduct) => ({ ...product, featured: product.featured === 1 })
 
-export function unindexProduct(productId: number): void {
+/** Copies the saved product to the index, or removes one that staff deleted. */
+export function indexProduct(id: number): void {
   const c = getEsClient()
   if (!c) return
-  void c.delete({ index: INDEX, id: String(productId) }).catch((err) => {
-    if ((err as { statusCode?: number }).statusCode !== 404) {
-      console.warn('Elasticsearch: delete doc failed:', (err as Error).message)
-    }
+  changes = changes.then(async () => {
+    // The next sync reads the whole catalogue.
+    if (!ready) return
+    // Indexing into a missing index would create it without the Arabic analyzer.
+    if (!await c.indices.exists({ index: INDEX })) throw new Error('the index is missing')
+    const product = getDb().prepare<[number], IndexedProduct>(`SELECT ${indexedFields} FROM products WHERE id = ?`).get(id)
+    if (product) await c.index({ index: INDEX, id: String(id), document: indexed(product) })
+    else await c.delete({ index: INDEX, id: String(id) }, { ignore: [404] })
+  }).catch(err => {
+    console.warn('Elasticsearch: product update failed:', (err as Error).message)
+    if (ready) syncLater()
   })
 }
 
-export async function bulkIndexAll(): Promise<void> {
-  const c = getEsClient()
-  if (!c) return
-  try {
-    const { getDb } = await import('../db/index.js')
-    const db = getDb()
-    const products = db.prepare('SELECT * FROM products').all() as Record<string, unknown>[]
-    if (products.length === 0) return
-
-    const body = products.flatMap((p) => [
-      { index: { _index: INDEX, _id: String(p.id) } },
-      {
-        id: p.id,
-        name_ar: p.name_ar,
-        name_en: p.name_en,
-        description_ar: p.description_ar,
-        description_en: p.description_en,
-        tags: p.tags,
-        category_id: p.category_id,
-        price: p.price,
-        featured: p.featured ? true : false,
-        sku: p.sku,
-        slug: p.slug,
-        images: p.images,
-      },
-    ])
-
-    const response = await c.bulk({ refresh: true, body })
-    if (response.errors) {
-      console.warn('Elasticsearch: bulk index had errors:', response.errors)
-    } else {
-      console.info(`Elasticsearch: bulk-indexed ${products.length} products`)
-    }
-  } catch (err) {
-    console.warn('Elasticsearch: bulk index failed:', (err as Error).message)
-  }
+/** Runs a search. A missing part of the answer counts as a failure. */
+async function complete(search: Promise<estypes.SearchResponse>) {
+  const result = await search
+  if (result.timed_out || result._shards.failed) throw new Error('the answer is incomplete')
+  return result.hits.hits
 }
 
-let indexReady = false
-
-async function ensureIndex(): Promise<boolean> {
-  if (indexReady) return true
-  const c = getEsClient()
-  if (!c) return false
-  try {
-    const exists = await c.indices.exists({ index: INDEX })
-    if (exists) { indexReady = true; return true }
-    await initEsIndex()
-    await bulkIndexAll()
-    indexReady = true
-    return true
-  } catch {
-    return false
-  }
+async function bulkIndexAll(c: Client): Promise<void> {
+  const old = await complete(c.search({ index: INDEX, _source: false, size: 10_000 }))
+  const products = getDb().prepare<[], IndexedProduct>(`SELECT ${indexedFields} FROM products`).all()
+  const ids = new Set(products.map(p => String(p.id)))
+  const operations = [
+    ...old.filter(h => !ids.has(h._id!)).map(h => ({ delete: { _index: INDEX, _id: h._id } })),
+    ...products.flatMap(p => [{ index: { _index: INDEX, _id: String(p.id) } }, indexed(p)]),
+  ]
+  if (!operations.length) return
+  const { errors } = await c.bulk({ refresh: true, operations })
+  if (errors) throw new Error('some products were refused')
+  console.info(`Elasticsearch: bulk-indexed ${products.length} products`)
 }
 
-export async function searchProducts(q: string): Promise<number[] | null> {
+/** Every word must match, whole or from its first letters. A loose match also accepts typos, and phrases may miss words. */
+function wordsMatch(term: string, loose: boolean): estypes.QueryDslQueryContainer {
+  // The Arabic analyzer keeps "ال" on a word that a shopper has only started to type.
+  const words = term.split(' ').map(word => word.replace(/^ال/, '')).filter(word => word.length > 1)
+  const fields = ['name_ar', 'name_en', 'description_ar', 'description_en', 'tags^2']
+  return { bool: {
+    minimum_should_match: loose ? '1<60%' : '100%',
+    should: (words.length ? words : [term]).map(query => ({ bool: { should: [
+      // With one fixed letter "mask" finds "musk". With two, Arabic searches such as "ورود" lose their products.
+      { multi_match: { query, fields, ...(loose && { fuzziness: 'AUTO', prefix_length: /^[a-z]/i.test(query) ? 2 : 1 }) } },
+      // "oils" also finds "oil".
+      { multi_match: { query: query.replace(/(?<=[a-z]{3})s$/i, ''), fields, type: 'bool_prefix' } },
+    ] } })),
+  } }
+}
+
+/** IDs of the matching products, best first. Null means that SQL must answer.
+ * `typed` still has the dots and slashes that a SKU can contain. */
+export async function searchProducts(q: string, typed: string): Promise<number[] | null> {
   const c = getEsClient()
-  if (!c) return null
+  if (!c || !ready) return null
+  // The search fields accept 120 characters. A longer request must not use up the time limit.
+  const term = q.slice(0, 120).trim()
+  const options = { signal: AbortSignal.timeout(SEARCH_MS), maxRetries: 0 }
+  const find = async (query: estypes.QueryDslQueryContainer) => {
+    // Equal scores need a fixed order, or a product can repeat on the next page.
+    const hits = await complete(c.search({ index: INDEX, _source: false, size: 1000, sort: ['_score', { id: 'desc' }], query }, options))
+    return hits.map(h => Number(h._id))
+  }
   try {
-    await ensureIndex()
-    const result = await c.search<{ id: number }>({
-      index: INDEX,
-      _source: ['id'],
-      size: 1000,
-      query: {
-        multi_match: {
-          query: q,
-          fields: ['name_ar', 'name_en', 'description_ar', 'description_en', 'tags^2'],
-          type: 'best_fields',
-        },
-      },
-    })
-    return result.hits.hits.map((h) => h._source!.id)
+    const code = typed.trim().slice(0, 120)
+    // "FO HED 129" also finds FO-HED-129.
+    const skus = [...new Set([code, code.replace(/\s+/g, '-')])].map(value => ({ prefix: { sku: { value, case_insensitive: true, boost: 20 } } }))
+    const ids = await find({ bool: { should: [wordsMatch(term, false), ...skus] } })
+    return ids.length ? ids : await find(wordsMatch(term, true))
   } catch (err) {
     console.warn('Elasticsearch: search failed:', (err as Error).message)
-    return null
-  }
-}
-
-export async function suggestProducts(q: string): Promise<Array<{ name_ar: string; name_en: string; slug: string; price: number; image: string | null }> | null> {
-  const c = getEsClient()
-  if (!c) return null
-  try {
-    await ensureIndex()
-    const result = await c.search<{ name_ar: string; name_en: string; slug: string; price: number; images: string }>({
-      index: INDEX,
-      _source: ['name_ar', 'name_en', 'slug', 'price', 'images'],
-      size: 8,
-      query: {
-        multi_match: {
-          query: q,
-          fields: ['name_ar', 'name_en'],
-          type: 'phrase_prefix',
-        },
-      },
-    })
-    return result.hits.hits.map((h) => {
-      const s = h._source!
-      let image: string | null = null
-      if (s.images) {
-        try { const arr = JSON.parse(s.images) as string[]; if (arr.length > 0) image = arr[0] } catch {}
-      }
-      return { name_ar: s.name_ar, name_en: s.name_en, slug: s.slug, price: s.price, image }
-    })
-  } catch (err) {
-    console.warn('Elasticsearch: suggest failed:', (err as Error).message)
+    // With status 400 it works but refused this one search, such as one with too many words.
+    if (ready && (err as { statusCode?: number }).statusCode !== 400) syncLater()
     return null
   }
 }

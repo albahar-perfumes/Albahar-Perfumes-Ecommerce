@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test'
+import { describe, it, beforeEach, mock } from 'node:test'
 import assert from 'node:assert'
 
 process.env.ARMADA_API_KEY = 'test-armada-key'
@@ -56,5 +56,34 @@ describe('estimateFee matches the real (verified) Armada API, not the published 
 
     stubArmada(200, { fee: 999, currency: 'KWD' })
     assert.strictEqual(await estimateFee({ branchKey: 'qurain', address: { area: 'Hawally' } }), null)
+  })
+
+  it('remembers a failure for 30 seconds, for that address only', async () => {
+    mock.timers.enable({ apis: ['Date'] })
+    try {
+      const estimate = (street: string) => estimateFee({ branchKey: 'qurain', address: { area: 'Salwa', street } })
+      stubArmada(503, { message: 'down' })
+      assert.strictEqual(await estimate('1'), null)
+
+      const requests = stubArmada(200, { delivery_fee: 2 })
+      mock.timers.tick(30_000)
+      assert.strictEqual(await estimate('1'), null)
+      assert.strictEqual(requests.length, 0)
+      assert.strictEqual(await estimate('2'), 2.25)
+      mock.timers.tick(1)
+      assert.strictEqual(await estimate('1'), 2.25)
+    } finally { mock.timers.reset() }
+  })
+
+  it('asks once for equal requests, even while the first is unanswered', async () => {
+    // The estimate and the checkout leave out an empty field in different ways.
+    const estimate = (empty?: string) => estimateFee({ branchKey: 'qurain', address: { area: 'Bayan', block: empty, building: empty } })
+    let asked = 0, answer!: (response: Response) => void
+    globalThis.fetch = () => { asked++; return new Promise(resolve => { answer = resolve }) }
+    const both = Promise.all([estimate(''), estimate()])
+    answer(Response.json({ delivery_fee: 2 }))
+    assert.deepStrictEqual(await both, [2.25, 2.25])
+    assert.strictEqual(await estimate(), 2.25)
+    assert.strictEqual(asked, 1)
   })
 })

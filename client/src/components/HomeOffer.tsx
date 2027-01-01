@@ -1,14 +1,13 @@
 import { useMemo, type ReactNode } from 'react'
 import { I18nProvider, useLingui } from '@lingui/react'
 import { setupI18n } from '@lingui/core'
-import { messages as ar } from '../i18n/ar/messages'
-import { messages as en } from '../i18n/en/messages'
+import { catalogues } from '../lib/catalogues'
 import { formatKWD } from '../lib/pricing'
 import type { HeroTarget } from '../../../server/lib/homepage'
 
-// The editor can preview Arabic without changing the staff member's language.
+// The editor can preview Arabic without changing the staff member's language. The staff app loads both.
 export function HomeLabels({ locale, children }: { locale?: 'ar' | 'en'; children: ReactNode }) {
-  const labels = useMemo(() => locale ? setupI18n({ locale, messages: { ar, en } }) : null, [locale])
+  const labels = useMemo(() => locale ? setupI18n({ locale, messages: { [locale]: catalogues[locale] ?? {} } }) : null, [locale])
   return labels ? <I18nProvider i18n={labels}>{children}</I18nProvider> : children
 }
 

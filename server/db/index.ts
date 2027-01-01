@@ -785,6 +785,20 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
       for (const { key, draft, published } of firstPolicies) if (key === policyKey('international')) policy.run(key, draft, published)
     },
   },
+  {
+    name: '2026-12-31-variants-by-product',
+    run(db) {
+      db.exec('CREATE INDEX variants_by_product ON product_variants(product_id)')
+    },
+  },
+  {
+    name: '2026-12-31-order-history-indexes',
+    run(db) {
+      // The work queue looks for returned items on every delivered order, and the dashboard adds up the orders confirmed today.
+      db.exec(`CREATE INDEX partial_returns ON order_history(order_id) WHERE new_value='partial_return';
+        CREATE INDEX confirmed_orders ON order_history(created_at) WHERE new_value='confirmed'`)
+    },
+  },
 ]
 
 export function initializeDb(): void {

@@ -58,6 +58,9 @@ it('gives staff every order that still needs work, grouped by the next job, acro
   const second = await list({ view: 'queue', limit: '3', page: '2' })
   assert.deepEqual(second.data.map(o => names[o.id]), ['refundPending', 'latePayment', 'courier'])
   assert.deepEqual(second.queues, queues)
+  const matching = await list({ view: 'queue', q: 'customer@test.com', status: 'delivered', limit: '2', page: '2' })
+  assert.deepEqual([matching.data.map(o => names[o.id]), matching.total, matching.queues], [['settlement'], 3, { refund: 2, settlement: 1 }])
+  assert.deepEqual((await list({ view: 'queue', page: '9' })).data, [])
   assert.equal((await list({})).total, 14)
   // A second return after a refund puts the order back.
   const returnAgain = app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'fulfilment','partial_return','staff')")
@@ -87,6 +90,8 @@ it('finds an order by its number or by the phone number on the order', async () 
 it('puts a full order number first and combines search with filters', async () => {
   app.db.prepare("UPDATE orders SET created_at='2020-01-01 00:00:00' WHERE id=701").run()
   assert.deepEqual(await found('701'), [ids.placed, ids.pack])
+  const second = await list({ q: '701', limit: '1', page: '2' })
+  assert.deepEqual([second.data.map(o => o.id), second.total], [[ids.pack], 2])
   assert.deepEqual(await found('70', { status: 'delivered', payment_method: 'cash_on_delivery' }), [ids.settled, ids.settlement])
   assert.equal((await found('customer@test.com')).length, 14)
   assert.deepEqual(await found('customer701@test.com'), [])

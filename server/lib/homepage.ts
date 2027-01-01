@@ -61,6 +61,8 @@ export type HomeReview = {
   product: { name_ar: string; name_en: string; slug: string; images: string | null }
 }
 export type HomeBook = Pick<LibraryBook, 'slug' | 'title_ar' | 'title_en' | 'language' | 'cover'> & { id: number }
+/** A product as staff choose it in a page editor. */
+export type ProductChoice = { id: number; name_ar: string; name_en: string; images: string | null; price: number; in_stock: boolean }
 /** `books` holds every published Library book, newest first. */
 export type HomeItems<P> = { rows: RowItems<P>[]; reviews: HomeReview[]; reviewCount: number; books: HomeBook[] }
 
@@ -71,7 +73,11 @@ export type HomeView<P> = WrittenSection | ({ hidden: boolean } & (
   | { type: 'reviews'; content: { title: Bilingual; place: number; reviews: HomeReview[] } }
   | { type: 'library'; content: { title: Bilingual; place: number; books: HomeBook[] } }
 ))
-export type HomeOpening<P> = { sections: HomeView<P>[]; target?: HeroTarget | null; search?: PageSearch }
+export type HomeOpening<P> = {
+  sections: HomeView<P>[]; target?: HeroTarget | null; search?: PageSearch
+  /** The homepage collection, only in the first response. */
+  featured?: P[]
+}
 
 /** What search engines show for a Page. */
 export type PageSearch = { title: Bilingual; description: Bilingual }

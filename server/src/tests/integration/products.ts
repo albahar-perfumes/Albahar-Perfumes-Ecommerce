@@ -76,6 +76,15 @@ describe('products', () => {
     }
   })
 
+  it('sends four featured products, the photographed ones first and then the oldest', async () => {
+    const featured = async () => (await getJson('/api/products/featured')).map((p: { id: number }) => p.id)
+    assert.deepStrictEqual(await featured(), [1])
+    app.db.exec("UPDATE products SET featured = 1; UPDATE products SET sku = 'MUSK-PEACH' WHERE id = 4; UPDATE products SET sku = 'PERF-SIGNATURE' WHERE id = 5")
+    assert.deepStrictEqual(await featured(), [5, 4, 1, 2])
+    app.db.exec('UPDATE products SET featured = 0')
+    assert.deepStrictEqual(await featured(), [])
+  })
+
   it('derives availability from variant stock, not the product stock column', async () => {
     assert.strictEqual((await getJson('/api/products/4')).in_stock, false, 'sold-out variants should gate availability')
     assert.strictEqual((await getJson('/api/products/5')).in_stock, true, 'variant stock should satisfy availability')
@@ -83,6 +92,14 @@ describe('products', () => {
     const inStock = await getJson('/api/products?in_stock=1')
     assert.ok(!inStock.some((p: any) => p.id === 4))
     assert.ok(inStock.some((p: any) => p.id === 5))
+  })
+
+  it('counts every matching product once, beyond the page and with a price filter', async () => {
+    const total = async (query: string) => (await (await app.fetch(`/api/products?limit=1${query}`)).json() as { total: number }).total
+    assert.strictEqual(await total(''), 5)
+    assert.strictEqual(await total('&category=1&in_stock=1'), 2)
+    assert.strictEqual(await total('&category=1&min_price=1000'), 2)
+    assert.strictEqual(await total('&max_price=900'), 2)
   })
 
   it('excludes sold-out products from the sitemap', async () => {

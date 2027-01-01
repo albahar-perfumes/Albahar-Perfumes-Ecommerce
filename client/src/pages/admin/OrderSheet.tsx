@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Input } from '../../components/Input'
 import { Sheet } from '../../components/Sheet'
 import { ShopIcon } from '../../components/shop/ShopIcon'
+import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import { countryAbroad } from '../../lib/abroad'
 import { focusInView } from '../../lib/focusInView'
 import { formatAddress } from '../../lib/formatAddress'
@@ -128,7 +129,7 @@ export function OrderSheet({ order, locale, can, form, closeForm, act, changes, 
           <ul>{order.items?.map(item => {
             const image = getFirstImage(item.product_images ?? null)
             return <li key={item.id} className="flex items-center gap-3 py-2">
-              {image ? <img src={image} alt="" loading="lazy" className="size-13 flex-none object-cover bg-surface" /> : <span className="size-13 flex-none bg-surface" />}
+              <span className="size-13 flex-none bg-surface [&_:is(picture,img)]:size-full [&_img]:object-cover">{image && <ShopPhoto src={image} size={160} />}</span>
               <span className="flex-1 min-w-0"><span className="block font-semibold">{locale === 'ar' ? item.product_name_ar : item.product_name_en}</span>
                 <span className="text-sm text-ink-muted">{locale === 'ar' ? item.variant_name_ar : item.variant_name_en} × <bdi>{item.quantity}</bdi></span></span>
               <bdi className="text-sm">{formatKWD(lineFils(item.unit_price, item.quantity) / 1000)}</bdi>

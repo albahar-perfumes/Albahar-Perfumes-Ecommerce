@@ -35,7 +35,7 @@ router.get('/customers', requirePermission('view_orders'), (req, res) => {
   } catch {
     return void res.status(400).json({ ok: false, error: 'Invalid search' })
   }
-  let sql = customer
+  let sql = "SELECT u.id FROM users u WHERE u.role = 'customer'"
   const params: string[] = []
   if (q) {
     sql += " AND (instr(lower(coalesce(u.name_ar, '') || ' ' || coalesce(u.name_en, '') || ' ' || u.email), lower(?)) > 0"
@@ -52,9 +52,11 @@ router.get('/customers', requirePermission('view_orders'), (req, res) => {
     }
     sql += ')'
   }
-  const total = db.prepare(`SELECT COUNT(*) FROM (${sql})`).pluck().get(...params)
-  const customers = db.prepare(`${sql} ORDER BY u.id DESC LIMIT ? OFFSET ?`).all(...params, limit, (page - 1) * limit) as { phone: string | null }[]
-  res.json({ ok: true, data: customers.map(withPhone), total, page, limit })
+  // Find every match once, then read only this page in full.
+  const ids = db.prepare(`${sql} ORDER BY u.id DESC`).pluck().all(...params)
+  const customers = db.prepare(`${customer} AND u.id IN (SELECT value FROM json_each(?)) ORDER BY u.id DESC`)
+    .all(JSON.stringify(ids.slice((page - 1) * limit, page * limit))) as { phone: string | null }[]
+  res.json({ ok: true, data: customers.map(withPhone), total: ids.length, page, limit })
 })
 
 router.get('/customers/:id', requirePermission('view_orders'), (req, res) => {

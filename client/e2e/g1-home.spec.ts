@@ -1082,6 +1082,29 @@ test('homepage search text is current after a shopper leaves and returns', async
   }
 })
 
+test('the served featured products need no request on the first visit, and a return asks for the current ones', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  const snapshot = JSON.stringify({ sections: originalSections(), featured: [{ ...products[0], price: 8 }] })
+  await page.route(url => url.pathname === '/', async route => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace('<div id="root"></div>', () => `<div id="root"><script id="published-home" type="application/json">${snapshot}</script></div>`)
+    return route.fulfill({ response, body })
+  })
+  const asked: string[] = []
+  page.on('request', request => { if (request.url().endsWith('/api/products/featured')) asked.push(request.url()) })
+  await page.goto('/?lang=en')
+  const cards = page.locator('.home-shelf article')
+  await expect(cards).toHaveCount(1)
+  await expect(cards.first()).toContainText('8.000')
+  await page.waitForLoadState('networkidle')
+  expect(asked).toEqual([])
+  await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Cart', exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(cards).toHaveCount(4)
+  await expect(cards.first()).toContainText('17.321')
+})
+
 test('homepage search text follows the language, and a blank description leaves nothing behind', async ({ page, baseURL }) => {
   await storefront(page, baseURL)
   await serveHomeSearch(page)

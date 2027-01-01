@@ -11,6 +11,7 @@ import { catalog } from '../lib/pricing.js'
 import { getSettings } from '../lib/settings.js'
 import { copy, departments, fillShell, link, notFound, paragraphs, productList, productPath, scriptJson, text, translate, type Lang } from '../lib/shopHtml.js'
 import { requirePermission } from '../middleware/auth.js'
+import { featuredProducts } from './products.js'
 import { signPagePreview, validPagePreview } from '../lib/token.js'
 import { mediaUrls, receiveMedia, serveMedia, validMedia } from '../lib/homepageMedia.js'
 
@@ -234,7 +235,7 @@ export function homepageWithPoster(shell: string, lang: Lang = 'ar', site = 'htt
   const sections = storefront(page)!
   const current = sections[0]?.type === 'hero' ? sections[0].content : null
   const target = current ? shoppingTarget(current.destination) : undefined
-  const script = embed('published-home', { sections, target, search })
+  const script = embed('published-home', { sections, target, search, featured: featuredProducts() })
   // The painted opening below already holds the title and link of the first section.
   const words = copy((current ? heroCopy(current, target ?? null, lang) : '') + sections.slice(current ? 1 : 0).map(section => sectionCopy(section, lang)).join('') + departments(lang, true))
   const html = {

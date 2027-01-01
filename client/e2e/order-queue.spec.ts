@@ -75,6 +75,38 @@ test('a search covers finished orders and shows the number that matched', async 
   await expect(rows).toHaveCount(7)
 })
 
+test('a search that still waits uses the view and filter staff chose meanwhile, and ends when they leave', async ({ page }) => {
+  await page.clock.install()
+  await openOrders(page, queue())
+  const main = page.getByRole('main'), search = main.getByRole('searchbox'), rows = main.getByRole('button', { name: /^#/ })
+  await expect(rows).toHaveCount(7)
+  const searches: string[] = []
+  page.on('request', request => {
+    const q = request.headers()['x-order-search']
+    if (q) searches.push(`${q} ${new URL(request.url()).search}`)
+  })
+  await page.clock.pauseAt(Date.now() + 60_000)
+  await search.fill('1')
+  await page.clock.runFor(200)
+  await main.getByRole('button', { name: 'All orders' }).click()
+  await main.getByLabel('Fulfilment').selectOption('delivered')
+  await expect(rows).toHaveCount(3)
+  await page.clock.runFor(299)
+  expect(searches).toEqual([])
+  await page.clock.runFor(1)
+  await expect(page.getByText('3 orders found')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'All orders' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(main.getByLabel('Fulfilment')).toHaveValue('delivered')
+  await search.fill('18')
+  await search.press('Enter')
+  await expect(rows).toHaveText([/^#18/])
+  await search.fill('15')
+  await page.getByRole('link', { name: 'Customers', exact: true }).click()
+  await expect(main.getByRole('searchbox', { name: 'Name, phone or email' })).toBeVisible()
+  await page.clock.runFor(1000)
+  expect(searches).toEqual(['1 ?page=1&status=delivered', '18 ?page=1&status=delivered'])
+})
+
 test('staff without a permission see who can grant it instead of the action', async ({ page }) => {
   await openOrders(page, queue(), ['view_orders', 'pack_and_book_courier'])
   await expect(page.getByRole('button', { name: 'Book courier, order 11' })).toBeVisible()
