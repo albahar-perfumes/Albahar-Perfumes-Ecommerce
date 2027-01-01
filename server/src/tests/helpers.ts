@@ -165,7 +165,7 @@ export function seedBasicTestData(db: Database.Database) {
 }
 
 export async function seedTestUsers(db: Database.Database) {
-  const bcrypt = await import('bcryptjs')
+  const bcrypt = await import('bcrypt')
   const hash = await bcrypt.hash('password123', 4)
 
   db.prepare('INSERT INTO users (id, email, password_hash, name_ar, name_en, role) VALUES (?, ?, ?, ?, ?, ?)').run(

@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
@@ -9,13 +8,13 @@ import { endLogin } from '../middleware/session.js'
 import type { AccountRole } from '../lib/permissions.js'
 import { signToken } from '../lib/token.js'
 import { sendPasswordResetEmail } from '../lib/email.js'
+import { comparePassword, hashPassword } from '../lib/passwordHash.js'
 import { signupFormSchema, loginFormSchema, newPassword } from '../src/lib/schemas.js'
 
 const router = Router()
 
 const LOCKOUT_THRESHOLD = 5
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000
-const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS) || 10
 
 type SafeUser = {
   id: number
@@ -56,7 +55,10 @@ async function checkPassword({ id, password_hash, locked_until }: Credentials, p
     if (locked_until > new Date().toISOString()) return 'locked'
     db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(id)
   }
-  if (await bcrypt.compare(password, password_hash)) return 'correct'
+  const correct = await comparePassword(password, password_hash)
+  // Other attempts can lock the account while this one is checked.
+  if (db.prepare('SELECT 1 FROM users WHERE id = ? AND locked_until > ?').get(id, new Date().toISOString())) return 'locked'
+  if (correct) return 'correct'
   db.prepare(`UPDATE users SET failed_attempts = failed_attempts + 1,
     locked_until = CASE WHEN failed_attempts + 1 >= ? THEN ? END WHERE id = ?`)
     .run(LOCKOUT_THRESHOLD, new Date(Date.now() + LOCKOUT_DURATION_MS).toISOString(), id)
@@ -80,7 +82,7 @@ router.post('/signup', async (req, res) => {
     return
   }
 
-  const password_hash = await bcrypt.hash(password, BCRYPT_ROUNDS)
+  const password_hash = await hashPassword(password)
   const result = db
     .prepare(
       'INSERT INTO users (email, password_hash, name_ar, name_en, phone, locale) VALUES (?, ?, ?, ?, ?, ?)'
@@ -199,8 +201,8 @@ router.put('/password', requireAuth, async (req, res) => {
   if (result === 'locked') return res.status(429).json({ ok: false, error: 'Account locked. Try again later.' })
   // The app treats 401 as the end of the session.
   if (result === 'wrong') return res.status(400).json({ ok: false, error: 'Current password is wrong' })
-  if (await bcrypt.compare(parsed.data.password, user.password_hash)) return res.status(422).json({ ok: false, error: 'Choose a different password' })
-  const hash = await bcrypt.hash(parsed.data.password, BCRYPT_ROUNDS)
+  if (await comparePassword(parsed.data.password, user.password_hash)) return res.status(422).json({ ok: false, error: 'Choose a different password' })
+  const hash = await hashPassword(parsed.data.password)
   const changed = db.transaction(() => {
     // Another change can end this session while the password is hashed.
     const { changes } = db.prepare(`UPDATE users SET password_hash = ?, session_version = session_version + 1, failed_attempts = 0, locked_until = NULL
@@ -235,7 +237,7 @@ router.post('/forgot-password', (req, res) => {
   res.json({ ok: true, data: { message: 'If that email exists, a reset link has been sent.' } })
 })
 
-router.post('/reset-password', (req, res) => {
+router.post('/reset-password', async (req, res) => {
   const { token, password } = req.body as { token?: string; password?: string }
   if (!token || !password) {
     res.status(400).json({ ok: false, error: 'Token and password are required' })
@@ -254,12 +256,19 @@ router.post('/reset-password', (req, res) => {
     res.status(400).json({ ok: false, error: 'Invalid or expired token' })
     return
   }
-  const hash = bcrypt.hashSync(parsed.data, 10)
-  db.transaction(() => {
+  const hash = await hashPassword(parsed.data)
+  const changed = db.transaction(() => {
+    // The link can be used, or removed by a staff edit, while the password is hashed.
+    const { changes } = db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ? AND used = 0').run(record.id)
+    if (!changes) return false
     db.prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?').run(hash, record.user_id)
-    db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ?').run(record.id)
     if (record.role === 'staff') auditStaff(record.user_id, record.user_id, 'staff_reset_password')
+    return true
   })()
+  if (!changed) {
+    res.status(400).json({ ok: false, error: 'Invalid or expired token' })
+    return
+  }
   res.json({ ok: true, data: { message: 'Password reset successful. You can now log in.' } })
 })
 
