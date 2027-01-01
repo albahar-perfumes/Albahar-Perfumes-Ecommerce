@@ -21,13 +21,6 @@ import { WhyChooseUs } from '../components/WhyChooseUs'
 import { InstagramFeed } from '../components/InstagramFeed'
 import './home.css'
 
-function selectFeatured(featured: Product[]) {
-  // Prefer the photographed selection when staff have featured these products.
-  const order = ['MUSK-POMEGRANATE', 'PERF-SIGNATURE', 'OUD-PRACHIN', 'MUSK-PEACH']
-  const rank = (product: Product) => order.includes(product.sku) ? order.indexOf(product.sku) : order.length
-  return featured.slice().sort((a, b) => rank(a) - rank(b)).slice(0, 4)
-}
-
 const oilDepartments = ['oud-oils', 'musk-oils', 'flower-oils']
 
 async function loadOils(wanted: number[], signal: AbortSignal) {
@@ -65,7 +58,8 @@ function Catalogue({ preview }: { preview?: boolean }) {
     const { signal } = ac
     const fail = (block: keyof typeof failures) => () => { if (!signal.aborted) setFailures(previous => ({ ...previous, [block]: true })) }
     getFeaturedProducts(signal).then(data => {
-      if (!signal.aborted) setFeatured(selectFeatured(data))
+      // A server from before the limit of four sends every featured product.
+      if (!signal.aborted) setFeatured(data.slice(0, 4))
     }).catch(fail('featured'))
     getProducts({ category_slug: 'perfumes', limit: '100' }, signal).then(data => {
       if (!signal.aborted) setPerfumes(data)
