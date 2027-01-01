@@ -280,7 +280,8 @@ describe('payment', () => {
     } finally { globalThis.fetch = original }
   })
 
-  it('sends the shopper on after one silent attempt and still confirms the payment', async () => {
+  // The return page asks about the whole session, which can still report an earlier declined attempt.
+  it('sends the shopper on only after the payment check ends, even when it is slow', async () => {
     const { json } = await customerCheckout()
     const id = json.data.order_id
     const original = globalThis.fetch
@@ -293,13 +294,12 @@ describe('payment', () => {
     }
     mock.timers.enable({ apis: ['setTimeout'] })
     try {
-      const back = paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=late`)
+      const back = paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=slow`)
       await asked
-      mock.timers.tick(10_000)
-      assert.match((await back).headers.get('location') ?? '', /status=pending/)
-      mock.timers.reset()
+      mock.timers.tick(30_000)
+      await new Promise(resolve => { setImmediate(resolve) })
       answer()
-      for (let i = 0; i < 50 && orderRow(id).upi_status !== 'paid'; i++) await new Promise(r => setTimeout(r, 10))
+      assert.match((await back).headers.get('location') ?? '', /status=success/)
       assert.deepEqual(orderRow(id), { status: 'confirmed', upi_status: 'paid' })
     } finally { answer(); mock.timers.reset(); globalThis.fetch = original }
   })

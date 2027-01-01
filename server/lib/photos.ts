@@ -31,12 +31,15 @@ function keep(key: string, photo: Buffer) {
   }
 }
 
+/** Changes with every replacement of a file. The change time moves even when a copy keeps the size and the modification time. */
+export const photoVersion = ({ mtimeMs, ctimeMs, size }: Stats) => `${mtimeMs}-${ctimeMs}-${size}`
+
 /**
  * Gives a photo as WebP at a width, or at its own size for width 0. 'original' means the file can be sent as it is.
  * Requests for the same size share the work, and a replaced file gets a new key.
  */
-export async function resizedPhoto(path: string, { mtimeMs, size }: Stats, width: number) {
-  const key = `${path}|${mtimeMs}|${size}|${width}`
+export async function resizedPhoto(path: string, file: Stats, width: number) {
+  const key = `${path}|${photoVersion(file)}|${width}`
   const photo = kept.get(key)
   if (photo) {
     kept.delete(key)

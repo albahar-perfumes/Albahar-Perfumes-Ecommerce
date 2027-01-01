@@ -12,7 +12,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { initializeDb, closeDb } from '../db/index.js'
 import { seedDatabase } from '../db/seed.js'
 import { startAbandonedOrderCleanup } from '../lib/abandonedOrders.js'
-import { resizedPhoto } from '../lib/photos.js'
+import { photoVersion, resizedPhoto } from '../lib/photos.js'
 import { correlationMiddleware } from '../lib/logger.js'
 import { syncIndex } from '../lib/elasticsearch.js'
 import { sessionMiddleware } from '../middleware/session.js'
@@ -153,7 +153,8 @@ const limiter = rateLimit({
   max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path.startsWith('/api/auth/') || req.path.startsWith('/api/admin/') || req.path.startsWith('/api/health'),
+  // These have their own limits below, except health. The path here starts after /api.
+  skip: (req) => req.path.startsWith('/auth/') || req.path.startsWith('/admin/') || req.path.startsWith('/health'),
 })
 app.use('/api/', limiter)
 
@@ -193,14 +194,14 @@ app.use(['/api/admin', '/api/auth'], (_req, res, next) => {
   next()
 })
 
+// Nothing catches the errors thrown here and below, so Sentry reports them before the process exits with status 1.
 try {
   initializeDb()
   seedDatabase()
   startAbandonedOrderCleanup()
   startShipmentTracking()
 } catch (e) {
-  console.error('FATAL: Database initialization failed:', e)
-  process.exit(1)
+  throw new Error('FATAL: Database initialization failed', { cause: e })
 }
 
 void syncIndex()
@@ -209,8 +210,7 @@ const dataImgsDir = join(__dirname, '..', '..', 'data', 'imgs')
 try {
   mkdirSync(dataImgsDir, { recursive: true })
 } catch (e) {
-  console.error('FATAL: Cannot create data/imgs directory:', e)
-  process.exit(1)
+  throw new Error('FATAL: Cannot create data/imgs directory', { cause: e })
 }
 // Staff uploads can have their own folder. The catalogue photos stay in data/imgs.
 const imageDirs = [...new Set([dataImgsDir, UPLOAD_DIR])]
@@ -223,7 +223,7 @@ app.get('/imgs/:name.webp', async (req, res) => {
     const width = Number(req.query.w)
     const w = Number.isSafeInteger(width) && width > 0 && width <= 4096 ? width : 0
     const file = statSync(origPath)
-    const etag = `W/"wp-${encodeURIComponent(base)}-${w}-${file.mtimeMs}"`
+    const etag = `W/"wp-${encodeURIComponent(base)}-${w}-${photoVersion(file)}"`
     if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
     const photo = await resizedPhoto(origPath, file, w).catch(() => null)
     if (!photo) { res.status(500).end(); return }
@@ -281,8 +281,7 @@ const publicDir = join(__dirname, '..', 'public')
 try {
   mkdirSync(publicDir, { recursive: true })
 } catch (e) {
-  console.error('FATAL: Cannot create server/public directory:', e)
-  process.exit(1)
+  throw new Error('FATAL: Cannot create server/public directory', { cause: e })
 }
 app.use(express.static(publicDir))
 

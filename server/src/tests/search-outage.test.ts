@@ -9,7 +9,8 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
   let up = false, index: { mappings: { properties: { name_ar: { analyzer?: string } } } } | undefined
   let calls: string[] = []
   const names = new Map<string, string>()
-  let hits = ['2'], removed: string[] = []
+  let hits = ['2'], removed: string[] = [], refused = false, incomplete = false
+  let slow = false, release = () => {}
   const elastic = createServer(async (req, res) => {
     const chunks: Buffer[] = []
     for await (const chunk of req) chunks.push(chunk as Buffer)
@@ -17,16 +18,21 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
     calls.push(`${req.method} ${path}`)
     res.setHeader('x-elastic-product', 'Elasticsearch').setHeader('content-type', 'application/json')
     const answer = (status: number, data: object = {}) => { res.statusCode = status; res.end(req.method === 'HEAD' ? '' : JSON.stringify(data)) }
+    if (req.method === 'HEAD' && slow) await new Promise<void>(resolve => { release = resolve })
     if (!up) return answer(503)
     if (req.method === 'PUT' && path === '/products') { index = JSON.parse(body); return answer(200) }
     if (path === '/_bulk') {
       const lines = body.trim().split('\n').map(line => JSON.parse(line))
       removed = lines.flatMap(line => line.delete?._id ?? [])
       lines.forEach((line, i) => { if (line.index) names.set(line.index._id, lines[i + 1].name_en) })
-      return answer(200, { errors: false, items: [] })
+      return answer(200, { errors: refused, items: [] })
     }
     if (!index) return answer(404)
-    if (path.endsWith('/_search')) return answer(200, { hits: { hits: hits.map(_id => ({ _id })) } })
+    if (path.startsWith('/products/_doc/') && req.method === 'PUT') {
+      const { name_en } = JSON.parse(body) as { name_en: string }
+      names.set(path.split('/').at(-1)!, name_en)
+    }
+    if (path.endsWith('/_search')) return answer(200, { timed_out: incomplete, _shards: { failed: 0 }, hits: { hits: hits.map(_id => ({ _id })) } })
     answer(200)
   }).listen(0, '127.0.0.1')
   await once(elastic, 'listening')
@@ -94,7 +100,7 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
   calls = []
   const gone = await app.fetch(`/api/admin/products/${lastInsertRowid}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
   assert.equal(gone.status, 200)
-  await until(() => calls.some(call => call.startsWith('DELETE')))
+  await until(() => calls.includes('HEAD /products'))
   ids = await search()
   for (let i = 0; ids[0] !== 1 && i < 50; i++) ids = await search()
   assert.deepEqual(ids, [1])
@@ -102,15 +108,41 @@ it('answers from SQL while Elasticsearch is down, then rebuilds the index and re
   hits = ['2', String(lastInsertRowid)]
   await returnsToElasticsearch()
   assert.deepEqual(removed, [String(lastInsertRowid)])
+
+  // Two quick edits while it is slow. The index keeps the last one.
+  hits = ['2']
+  calls = []
+  slow = true
+  const rename = (name_en: string) => app.fetch('/api/admin/products/1', { method: 'PUT', body: JSON.stringify({ name_en }), headers: { Authorization: `Bearer ${token}` } })
+  await rename('Rosewood first')
+  await until(() => calls.includes('HEAD /products'))
+  await rename('Rosewood last')
+  slow = false
+  release()
+  await until(() => calls.filter(call => call === 'PUT /products/_doc/1').length === 2)
+  assert.equal(names.get('1'), 'Rosewood last')
+
+  // An incomplete answer or index is not used.
+  incomplete = true
+  refused = true
+  assert.deepEqual(await search(), [1])
+  incomplete = false
+  calls = []
+  t.mock.timers.tick(30_000)
+  await until(() => calls.some(call => call.endsWith('/_bulk')))
+  for (let i = 0; i < 20; i++) assert.deepEqual(await search(), [1])
+  refused = false
+  await returnsToElasticsearch()
 })
 
 it('puts the best match first on every page unless a sort is chosen, and allows typos only when nothing matches', async t => {
-  let hits = ['1', '2'], searches = 0
+  let hits = ['1', '2'], searches = 0, last = ''
   const elastic = createServer((req, res) => {
     res.setHeader('x-elastic-product', 'Elasticsearch').setHeader('content-type', 'application/json')
-    req.resume().on('end', () => {
-      if (req.url!.includes('/_search')) searches++
-      res.end(req.method === 'HEAD' ? '' : JSON.stringify({ errors: false, items: [], hits: { hits: hits.map(_id => ({ _id })) } }))
+    let body = ''
+    req.on('data', chunk => { body += chunk }).on('end', () => {
+      if (req.url!.includes('/_search')) { searches++; last = body }
+      res.end(req.method === 'HEAD' ? '' : JSON.stringify({ errors: false, items: [], _shards: { failed: 0 }, hits: { hits: hits.map(_id => ({ _id })) } }))
     })
   }).listen(0, '127.0.0.1')
   await once(elastic, 'listening')
@@ -134,7 +166,10 @@ it('puts the best match first on every page unless a sort is chosen, and allows 
   searches = 0
   await list('/api/products?q=rosewood')
   assert.equal(searches, 1)
+  await list('/api/products?q=QA.843%2FA')
+  assert.ok(last.includes('"sku":{"value":"QA.843/A"'), last)
   hits = []
+  searches = 0
   assert.deepEqual(await list('/api/products?q=rosewod'), [])
-  assert.equal(searches, 3)
+  assert.equal(searches, 2)
 })

@@ -9,9 +9,3 @@
   .served-copy a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
   .served-loading { display: none; }
 }
-/* The top of a product page, before the app. React shows it again in the same place, so keep room for the scrollbar of the full page. */
-html:has(.served-loading) { scrollbar-gutter: stable; }
-html:lang(ar) .served-loading [lang=en], html:lang(en) .served-loading [lang=ar] { display: none; }
-/* Browsers download fonts before scripts, so asking for them here would delay the buy button by a second on a slow phone.
-   These are the fonts that the app also shows until its own arrive. */
-.served-loading { --g1-body: sans-serif; --g1-display: Georgia, serif; --g1-arabic: serif; }

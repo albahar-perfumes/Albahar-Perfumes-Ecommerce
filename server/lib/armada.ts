@@ -205,10 +205,6 @@ export async function estimateFee(params: {
   const branchId = BRANCHES[branchKey]
   if (!branchId) return null
 
-  const cacheKey = `${branchKey}:${JSON.stringify(params.address)}`
-  const cached = getCachedEstimate(cacheKey)
-  if (cached !== undefined) return cached
-
   const CENTER_KUWAIT = { lat: 29.369, lng: 47.985 }
 
   const AREA_COORDS: Record<string, { lat: number; lng: number }> = {
@@ -276,6 +272,11 @@ export async function estimateFee(params: {
   }
 
   const bodyStr = JSON.stringify(bodyObj)
+  // Equal requests share an answer. Only a fee for approximate coordinates gets the safety buffer.
+  const cacheKey = `${hasRealCoords}:${bodyStr}`
+  const cached = getCachedEstimate(cacheKey)
+  if (cached !== undefined) return cached
+
   const path = '/v2/deliveries/estimate'
   const headers = armadaHeaders('POST', path, bodyStr)
 

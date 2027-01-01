@@ -390,7 +390,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       case 'CASH_ATTEMPT_CONFLICT': return i18n.t('Could not confirm your order')
       case 'CASH_ATTEMPT_EXPIRED': return i18n.t('The 24-hour recovery window has ended. Contact us if you need help with this order.')
       case 'DESTINATION_CLOSED': case 'EXPORT_BLOCKED': case 'EXPORT_TOO_HEAVY': case 'EXPORT_VALUE': return i18n.t('We cannot ship this order to the selected address. Review it and try again.')
-      case 'GATEWAY': return i18n.t('Payment gateway unreachable')
+      case 'GATEWAY': case 'Payment gateway unreachable': return i18n.t('Payment gateway unreachable')
       case 'LOAD': return i18n.t('Failed to load data')
       case 'NETWORK': return i18n.t('Network error. Please try again.')
       case 'FAILED': return i18n.t('Payment failed')

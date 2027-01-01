@@ -76,7 +76,9 @@ describe('estimateFee matches the real (verified) Armada API, not the published 
   })
 
   it('keeps a fee when another request for the same address fails later', async () => {
-    const estimate = () => estimateFee({ branchKey: 'qurain', address: { area: 'Bayan' } })
+    // The estimate and the checkout leave out an empty field in different ways.
+    let empty: string | undefined = ''
+    const estimate = () => estimateFee({ branchKey: 'qurain', address: { area: 'Bayan', block: empty, building: empty } })
     let fail!: (reason: Error) => void
     globalThis.fetch = () => new Promise((_resolve, reject) => { fail = reject })
     const slow = estimate()
@@ -84,6 +86,9 @@ describe('estimateFee matches the real (verified) Armada API, not the published 
     assert.strictEqual(await estimate(), 2.25)
     fail(new Error('timeout'))
     assert.strictEqual(await slow, null)
+    const requests = stubArmada(503, { message: 'down' })
+    empty = undefined
     assert.strictEqual(await estimate(), 2.25)
+    assert.strictEqual(requests.length, 0)
   })
 })

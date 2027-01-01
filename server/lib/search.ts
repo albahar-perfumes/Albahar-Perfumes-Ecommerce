@@ -39,7 +39,7 @@ export const RANKED_ORDER = " ORDER BY instr(?, ',' || products.id || ',')"
 export async function productSearchFilter(query: string): Promise<{ sql: string; params: unknown[]; ranked?: string }> {
   const term = sanitizeSearchQuery(query)
   if (!term) return { sql: '0', params: [] }
-  const ids = await searchProducts(term)
+  const ids = await searchProducts(term, query)
   if (ids !== null) {
     return { sql: ids.length ? `products.id IN (${ids.map(() => '?').join(',')})` : '0', params: ids, ranked: `,${ids.join()},` }
   }

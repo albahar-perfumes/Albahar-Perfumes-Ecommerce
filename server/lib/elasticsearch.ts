@@ -1,4 +1,5 @@
 import { Client, type estypes } from '@elastic/elasticsearch'
+import { getDb } from '../db/index.js'
 
 const ES_URL = process.env.ELASTICSEARCH_URL || ''
 
@@ -23,30 +24,27 @@ const SEARCH_MS = 800
 // SQL answers every search while this is false. One syncIndex() is then running or due.
 let ready = false
 
+// Changes to the index wait for each other, so an older copy of a product never replaces a newer one.
+let changes = Promise.resolve()
+
 /** Builds the index from the catalogue, then lets searches use it. Tries again every 30 s until it works. */
-export async function syncIndex(): Promise<void> {
+export function syncIndex(): Promise<void> {
   const c = getEsClient()
-  if (!c) return
-  try {
+  if (!c) return Promise.resolve()
+  changes = changes.then(async () => {
     await createIndex(c)
     await bulkIndexAll(c)
     ready = true
-  } catch (err) {
+  }).catch(err => {
     console.warn('Elasticsearch: index sync failed, SQL answers searches:', (err as Error).message)
     syncLater()
-  }
+  })
+  return changes
 }
 
 function syncLater() {
   ready = false
   setTimeout(() => void syncIndex(), 30_000).unref()
-}
-
-function failed(action: string, err: unknown) {
-  console.warn(`Elasticsearch: ${action} failed:`, (err as Error).message)
-  // Elasticsearch works but refused this one request, such as a search with too many words.
-  if ((err as { statusCode?: number }).statusCode === 400) return
-  if (ready) syncLater()
 }
 
 async function createIndex(c: Client): Promise<void> {
@@ -83,72 +81,47 @@ async function createIndex(c: Client): Promise<void> {
   }
 }
 
-export function indexProduct(product: Record<string, unknown>): void {
-  const c = getEsClient()
-  if (!c) return
-  const id = String(product.id)
-  const body: Record<string, unknown> = {
-    id: product.id,
-    name_ar: product.name_ar,
-    name_en: product.name_en,
-    description_ar: product.description_ar,
-    description_en: product.description_en,
-    tags: product.tags,
-    category_id: product.category_id,
-    price: product.price,
-    featured: product.featured ? true : false,
-    sku: product.sku,
-    slug: product.slug,
-    images: product.images,
-  }
-  // Indexing into a missing index would create it without the Arabic analyzer.
-  void c.indices.exists({ index: INDEX }).then((exists) => {
-    if (!exists) throw new Error('the index is missing')
-    return c.index({ index: INDEX, id, body })
-  }).catch((err) => failed('index doc', err))
-}
+type IndexedProduct = { id: number; featured: number } & Record<string, string | number | null>
+const indexedFields = 'id, name_ar, name_en, description_ar, description_en, tags, category_id, price, featured, sku, slug, images'
+const indexed = (product: IndexedProduct) => ({ ...product, featured: product.featured === 1 })
 
-export function unindexProduct(productId: number): void {
+/** Copies the saved product to the index, or removes one that staff deleted. */
+export function indexProduct(id: number): void {
   const c = getEsClient()
   if (!c) return
-  void c.delete({ index: INDEX, id: String(productId) }).catch((err) => {
-    if ((err as { statusCode?: number }).statusCode !== 404) failed('delete doc', err)
+  changes = changes.then(async () => {
+    // The next sync reads the whole catalogue.
+    if (!ready) return
+    // Indexing into a missing index would create it without the Arabic analyzer.
+    if (!await c.indices.exists({ index: INDEX })) throw new Error('the index is missing')
+    const product = getDb().prepare<[number], IndexedProduct>(`SELECT ${indexedFields} FROM products WHERE id = ?`).get(id)
+    if (product) await c.index({ index: INDEX, id: String(id), document: indexed(product) })
+    else await c.delete({ index: INDEX, id: String(id) }, { ignore: [404] })
+  }).catch(err => {
+    console.warn('Elasticsearch: product update failed:', (err as Error).message)
+    if (ready) syncLater()
   })
 }
 
-async function bulkIndexAll(c: Client): Promise<void> {
-  const { getDb } = await import('../db/index.js')
-  // Read the index before the catalogue, so a product added meanwhile is not taken for a deleted one.
-  const indexed = await c.search({ index: INDEX, _source: false, size: 10_000 })
-  const db = getDb()
-  const products = db.prepare('SELECT * FROM products').all() as Record<string, unknown>[]
-  const ids = new Set(products.map(p => String(p.id)))
-  const deleted = indexed.hits.hits.filter(h => !ids.has(h._id!)).map(h => ({ delete: { _index: INDEX, _id: h._id } }))
-  const body = [...deleted, ...products.flatMap((p) => [
-    { index: { _index: INDEX, _id: String(p.id) } },
-    {
-      id: p.id,
-      name_ar: p.name_ar,
-      name_en: p.name_en,
-      description_ar: p.description_ar,
-      description_en: p.description_en,
-      tags: p.tags,
-      category_id: p.category_id,
-      price: p.price,
-      featured: p.featured ? true : false,
-      sku: p.sku,
-      slug: p.slug,
-      images: p.images,
-    },
-  ])]
-  if (!body.length) return
+/** Runs a search. A missing part of the answer counts as a failure. */
+async function complete(search: Promise<estypes.SearchResponse>) {
+  const result = await search
+  if (result.timed_out || result._shards.failed) throw new Error('the answer is incomplete')
+  return result.hits.hits
+}
 
-  const response = await c.bulk({ refresh: true, body })
-  if (response.errors) {
-    console.warn('Elasticsearch: bulk index had errors:', response.errors)
-  } else {
-    console.info(`Elasticsearch: bulk-indexed ${products.length} products`)
-  }
+async function bulkIndexAll(c: Client): Promise<void> {
+  const old = await complete(c.search({ index: INDEX, _source: false, size: 10_000 }))
+  const products = getDb().prepare<[], IndexedProduct>(`SELECT ${indexedFields} FROM products`).all()
+  const ids = new Set(products.map(p => String(p.id)))
+  const operations = [
+    ...old.filter(h => !ids.has(h._id!)).map(h => ({ delete: { _index: INDEX, _id: h._id } })),
+    ...products.flatMap(p => [{ index: { _index: INDEX, _id: String(p.id) } }, indexed(p)]),
+  ]
+  if (!operations.length) return
+  const { errors } = await c.bulk({ refresh: true, operations })
+  if (errors) throw new Error('some products were refused')
+  console.info(`Elasticsearch: bulk-indexed ${products.length} products`)
 }
 
 /** Every word must match, whole or from its first letters. A loose match also accepts typos, and phrases may miss words. */
@@ -167,8 +140,9 @@ function wordsMatch(term: string, loose: boolean): estypes.QueryDslQueryContaine
   } }
 }
 
-/** IDs of the matching products, best first. Null means that SQL must answer. */
-export async function searchProducts(q: string): Promise<number[] | null> {
+/** IDs of the matching products, best first. Null means that SQL must answer.
+ * `typed` still has the dots and slashes that a SKU can contain. */
+export async function searchProducts(q: string, typed: string): Promise<number[] | null> {
   const c = getEsClient()
   if (!c || !ready) return null
   // The search fields accept 120 characters. A longer request must not use up the time limit.
@@ -176,15 +150,19 @@ export async function searchProducts(q: string): Promise<number[] | null> {
   const options = { signal: AbortSignal.timeout(SEARCH_MS), maxRetries: 0 }
   const find = async (query: estypes.QueryDslQueryContainer) => {
     // Equal scores need a fixed order, or a product can repeat on the next page.
-    const result = await c.search({ index: INDEX, _source: false, size: 1000, sort: ['_score', { id: 'desc' }], query }, options)
-    return result.hits.hits.map(h => Number(h._id))
+    const hits = await complete(c.search({ index: INDEX, _source: false, size: 1000, sort: ['_score', { id: 'desc' }], query }, options))
+    return hits.map(h => Number(h._id))
   }
   try {
-    const sku = { prefix: { sku: { value: term.replaceAll(' ', '-'), case_insensitive: true, boost: 20 } } }
-    const ids = await find({ bool: { should: [wordsMatch(term, false), sku] } })
+    const code = typed.trim().slice(0, 120)
+    // "FO HED 129" also finds FO-HED-129.
+    const skus = [...new Set([code, code.replace(/\s+/g, '-')])].map(value => ({ prefix: { sku: { value, case_insensitive: true, boost: 20 } } }))
+    const ids = await find({ bool: { should: [wordsMatch(term, false), ...skus] } })
     return ids.length ? ids : await find(wordsMatch(term, true))
   } catch (err) {
-    failed('search', err)
+    console.warn('Elasticsearch: search failed:', (err as Error).message)
+    // With status 400 it works but refused this one search, such as one with too many words.
+    if (ready && (err as { statusCode?: number }).statusCode !== 400) syncLater()
     return null
   }
 }

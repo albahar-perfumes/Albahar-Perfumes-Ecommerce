@@ -17,14 +17,6 @@ export const arabic = {
   'Choose size': 'اختر الحجم',
   'Sold out': 'نفذ',
   'Sold Out': 'نفد من المخزون',
-  'Quantity': 'الكمية',
-  'Subtotal': 'المجموع الفرعي',
-  'Compare this oil': 'قارن هذا الدهن',
-  'Share': 'مشاركة',
-  'Save {percent}%': 'خصم {percent}٪',
-  'No ratings yet': 'لا توجد تقييمات بعد',
-  '{count, plural, one {# review} other {# reviews}}':
-    '{count, plural, one {تقييم واحد} two {تقييمان} few {# تقييمات} many {# تقييمًا} other {# تقييم}}',
   'ml': 'مل',
   'g': 'غ',
   'KWD': 'د.ك',
@@ -78,12 +70,6 @@ export const brand = 'AlBahar Perfumes'
 
 export function translate(lang: Lang, key: keyof typeof arabic, values: Record<string, string | number> = {}) {
   return (lang === 'ar' ? arabic[key] : key).replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]))
-}
-
-/** The app's link to the reviews, such as "2 reviews". */
-export function reviewCount(lang: Lang, count: number) {
-  const forms = new Map([...translate(lang, '{count, plural, one {# review} other {# reviews}}').matchAll(/(\w+) \{([^}]+)\}/g)].map(([, form, words]) => [form, words]))
-  return (forms.get(new Intl.PluralRules(lang).select(count)) ?? forms.get('other')!).replace('#', count.toLocaleString(lang))
 }
 
 export function text(value: string) {
@@ -144,10 +130,8 @@ export function departments(lang: Lang, home = false) {
   return `<nav aria-label="${translate(lang, 'Departments')}"><ul>${links.map(item => `<li>${item}</li>`).join('')}</ul></nav>`
 }
 
-type Crumb = { name: string; to: string }
-
 /** The same path as the app's Breadcrumbs. */
-export function trail(lang: Lang, category?: Category, current?: Crumb): Crumb[] {
+export function breadcrumbs(lang: Lang, site: string, category?: Category, current?: { name: string; to: string }) {
   const categories = readCategories(), chain: Category[] = []
   let node = category
   while (node && !chain.some(({ id }) => id === node!.id)) {
@@ -155,14 +139,10 @@ export function trail(lang: Lang, category?: Category, current?: Crumb): Crumb[]
     const parent: number | null = node.parent_id
     node = categories.find(({ id }) => id === parent)
   }
-  return [
+  const path = [
     { name: translate(lang, 'Home'), to: '/' }, { name: translate(lang, 'All products'), to: '/products' },
     ...chain.map(item => ({ name: item[`name_${lang}`], to: categoryPath(item.slug) })), ...current ? [current] : [],
   ]
-}
-
-export function breadcrumbs(lang: Lang, site: string, category?: Category, current?: Crumb) {
-  const path = trail(lang, category, current)
   const data = {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: path.map(({ name, to }, i) => ({ '@type': 'ListItem', position: i + 1, name, item: new URL(to, site).href })),

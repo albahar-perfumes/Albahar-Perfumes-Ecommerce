@@ -40,29 +40,16 @@ it('puts the name, price of the selected size and breadcrumbs of a product in th
   assert.match((await open('/products/test-oud?lang=en')).body, /<h1>Renamed &amp; &lt;b&gt;<\/h1>/)
 })
 
-it('shows the photo, name and price of the selected size before the app loads', async () => {
-  const photo = (images: string[]) => app.db.prepare('UPDATE products SET images = ? WHERE id = 1').run(JSON.stringify(images))
-  const early = async (path: string) => {
-    const { body } = await open(path)
-    return body.slice(0, body.indexOf('<div class="served-copy">'))
+it('asks early for the photo that the gallery shows', async () => {
+  const preloads = async (images: string[]) => {
+    app.db.prepare('UPDATE products SET images = ? WHERE id = 1').run(JSON.stringify(images))
+    return [...(await open('/products/test-oud')).html.matchAll(/<link rel="preload" as="image"[^>]*(?:href|imagesrcset)="([^"]*)"/g)].map(match => match[1])
   }
-  const prices = (html: string) => [...html.matchAll(/class="g1-offer">.*?([\d.]+ KWD)/g)].map(match => match[1])
-  app.db.prepare("UPDATE products SET name_en = 'Oud & <b>' WHERE id = 1").run()
-  photo(['product-discovery-set-2.webp', 'a "b".jpg'])
-  const second = await early('/products/test-oud?lang=en&variant=2')
-  // The browser can have another saved language than the address, so both are there.
-  for (const name of ['عود اختبار', 'Oud &amp; &lt;b&gt;']) assert.ok(second.includes(`<p class="g1-shop-title">${name}</p>`), name)
-  assert.deepEqual(prices(second), ['3000.000 KWD', '3000.000 KWD'])
   // The client leaves out the first photo, because its labels are wrong.
-  assert.match(second, /srcset="\/imgs\/a &quot;b&quot;\.webp\?w=800[^>]*><img src="\/imgs\/a &quot;b&quot;\.jpg"/)
-  assert.ok(!second.includes('discovery') && !second.includes('<h1') && !second.includes('g1-buy'))
-
-  photo(['product-signature-perfume-1.webp'])
-  const first = await early('/products/test-oud')
-  assert.ok(first.includes('<picture><img src="/g1/sun-signature.webp"'))
-  assert.deepEqual(prices(first), ['2000.000 KWD', '2000.000 KWD'])
-  photo([])
-  assert.ok(!(await early('/products/test-oud')).includes('<img'))
+  assert.deepEqual(await preloads(['product-discovery-set-2.webp', 'a"b".jpg']),
+    ['/imgs/a&quot;b&quot;.webp?w=800', '/imgs/a&quot;b&quot;.webp?w=800 1x, /imgs/a&quot;b&quot;.webp?w=1600 2x'])
+  assert.deepEqual(await preloads(['product-signature-perfume-1.webp']), ['/g1/sun-signature.webp'])
+  assert.deepEqual(await preloads([]), [])
 })
 
 it('lists a category under its own name and address', async () => {

@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import * as Sentry from '@sentry/node'
 import { getDb } from '../../db/index.js'
 import { ALLOWED_ORIGIN, validateOrderSig, signOrderId } from './core.js'
 import { reconcilePayment } from '../../lib/paymentOrchestrator.js'
@@ -35,13 +34,7 @@ router.get(['/payment/return', '/payment/cancel'], async (req, res) => {
   }
 
   const trackId = String(req.query.track_id || '')
-  const check = reconcilePayment(orderId, trackId, 'redirect')
-  check.catch(err => {
-    Sentry.captureException(err)
-    console.error('Payment confirmation failed', { orderId, message: err instanceof Error ? err.message : String(err) })
-  })
-  // When uPayments is silent, the shopper waits for one attempt. The others go on, and the next page asks for the result.
-  await Promise.race([check, new Promise(resolve => setTimeout(resolve, 10_000).unref())])
+  await reconcilePayment(orderId, trackId, 'redirect')
   const statusLabel = paymentStatus(paymentOrder(orderId))
   if (!statusLabel) {
     res.redirect(`${ALLOWED_ORIGIN}/payment/return?status=error&message=Order+not+found`)

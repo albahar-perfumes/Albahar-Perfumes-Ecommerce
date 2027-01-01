@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
 import { productSearchFilter, RANKED_ORDER } from '../../lib/search.js'
-import { indexProduct, unindexProduct } from '../../lib/elasticsearch.js'
+import { indexProduct } from '../../lib/elasticsearch.js'
 import { auditDocuments, auditPrices, auditPricing, logAdminAction } from '../../lib/audit.js'
 import { EFFECTIVE_STOCK_SQL, LOW_SIZES_SQL } from '../../lib/stock.js'
 
@@ -22,7 +22,7 @@ const productDetails = z.object({
   alt: z.record(z.string(), localized),
 }).strict().partial()
 
-type ProductRow = { images: string | null; details: string; details_version: number; [key: string]: unknown }
+type ProductRow = { id: number; images: string | null; details: string; details_version: number; [key: string]: unknown }
 
 /** Staff who cannot edit wholesale prices do not see them either. */
 function visible<T extends object>(req: Request, row: T) {
@@ -127,7 +127,7 @@ router.post('/products', editProducts, checkPrices, (req, res) => {
       auditPrices(req.user!.id, 'product', Number(result.lastInsertRowid), null, product)
       return product
     })()
-    indexProduct(product)
+    indexProduct(product.id)
     res.status(201).json({ ok: true, data: adminProduct(req, product) })
   } catch (err: unknown) {
     console.error('Failed to create product:', err)
@@ -200,7 +200,7 @@ router.put('/products/:id', editFields, checkPrices, (req, res) => {
     return product
   })()
   if (!product) return void res.status(409).json({ ok: false, error: 'Product details changed' })
-  indexProduct(product)
+  indexProduct(product.id)
   res.json({ ok: true, data: adminProduct(req, product) })
 })
 
@@ -226,7 +226,7 @@ router.delete('/products/:id', editProducts, (req, res) => {
   }
   try {
     deleteWithTargets(req.user!.id, id, false)
-    unindexProduct(id)
+    indexProduct(id)
     res.json({ ok: true, data: null })
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
@@ -262,7 +262,7 @@ function validateVariantInput(body: Record<string, unknown>, { partial = false }
 
 router.post('/products/:id/variants', editProducts, checkPrices, (req, res) => {
   const db = getDb()
-  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown> | undefined
+  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id)) as { id: number } | undefined
   if (!product) {
     res.status(404).json({ ok: false, error: 'Product not found' })
     return
@@ -288,7 +288,7 @@ router.post('/products/:id/variants', editProducts, checkPrices, (req, res) => {
       return variant
     })()
     logAdminAction((req.user!).id, 'variant_create', 'product_variant', variant.id)
-    indexProduct(product)
+    indexProduct(product.id)
     res.status(201).json({ ok: true, data: visible(req, variant) })
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && e.code === 'SQLITE_CONSTRAINT_UNIQUE') {
@@ -331,8 +331,7 @@ router.put('/variants/:id', editFields, checkPrices, (req, res) => {
     return variant
   })()
   logAdminAction((req.user!).id, 'variant_update', 'product_variant', existing.id as number)
-  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(existing.product_id)
-  indexProduct(product as Record<string, unknown>)
+  indexProduct(existing.product_id as number)
   res.json({ ok: true, data: visible(req, variant) })
 })
 
@@ -354,8 +353,7 @@ router.delete('/variants/:id', editProducts, (req, res) => {
   }
   logAdminAction((req.user!).id, 'variant_delete', 'product_variant', existing.id as number)
   db.prepare("UPDATE products SET updated_at = datetime('now') WHERE id = ?").run(existing.product_id)
-  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(existing.product_id)
-  indexProduct(product as Record<string, unknown>)
+  indexProduct(existing.product_id as number)
   res.json({ ok: true, data: null })
 })
 
