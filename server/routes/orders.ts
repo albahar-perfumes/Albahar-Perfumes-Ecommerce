@@ -25,10 +25,18 @@ router.get('/', requireAuth, (req, res) => {
   const db = getDb()
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20))
+  // Keep the first order on page one at the top even when a newer order arrives.
+  const through = req.query.through === undefined ? null : Number(req.query.through)
+  if (through !== null && (!Number.isSafeInteger(through) || through < 1)) {
+    return void res.status(400).json({ ok: false, error: 'Invalid order' })
+  }
+  const history = `FROM orders o WHERE o.user_id = @user AND (@through IS NULL OR
+    (coalesce(o.created_at, ''), o.id) <= (SELECT coalesce(created_at, ''), id FROM orders WHERE id = @through AND user_id = @user))`
+  const params = { user: req.user!.id, through }
   const orders = db.prepare(
-    `SELECT ${customerFields} FROM orders o WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
-  ).all(req.user!.id, limit, (page - 1) * limit) as Array<Record<string, unknown> & { id: number }>
-  const countRow = db.prepare('SELECT COUNT(*) as total FROM orders WHERE user_id = ?').get(req.user!.id) as { total: number }
+    `SELECT ${customerFields} ${history} ORDER BY o.created_at DESC, o.id DESC LIMIT @limit OFFSET @offset`
+  ).all({ ...params, limit, offset: (page - 1) * limit }) as Array<Record<string, unknown> & { id: number }>
+  const countRow = db.prepare(`SELECT COUNT(*) as total ${history}`).get(params) as { total: number }
 
   res.json({ ok: true, data: enrichOrdersWithItems(orders, db).map((o) => parseOrderShipping(o as Record<string, unknown>)), total: countRow.total, page, limit })
 })

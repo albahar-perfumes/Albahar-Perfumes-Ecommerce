@@ -15,7 +15,7 @@ export type LibraryBook = Record<'slug' | 'title_ar' | 'title_en' | 'description
 }
 
 /** The staff list is in library order. */
-export type AdminBook = LibraryBook & { id: number; published: boolean }
+export type AdminBook = LibraryBook & { id: number; published: boolean; file_version: string }
 
 export type BookChange = Partial<Omit<LibraryBook, 'slug' | 'size'> & { published: boolean }>
 

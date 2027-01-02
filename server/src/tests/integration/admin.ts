@@ -14,6 +14,7 @@ describe('admin', () => {
     app = await createFullTestApp()
     adminToken = (await app.loginAs('owner')).token
     customerId = (await app.loginAs('customer')).userId
+    app.db.prepare("UPDATE users SET phone='50000002' WHERE id=?").run(customerId)
   })
   after(() => { app.server.close() })
 

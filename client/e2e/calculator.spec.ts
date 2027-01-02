@@ -50,6 +50,40 @@ test('a maker edits the example and finds it again after a reload', async ({ pag
   await expect(row(page, 'Musk').locator('.calc-weight')).toHaveText('1.73 g')
 })
 
+test('formula edits across tabs survive reload and retire old undo steps', async ({ page, baseURL }) => {
+  test.slow()
+  await open(page, baseURL)
+  const other = await page.context().newPage()
+  await other.goto('/calculator')
+  const size = panel(other).getByLabel('Bottle size')
+  await expect(size).toHaveValue('50')
+
+  await panel(page).getByLabel('Material name').first().fill('Oud A')
+  await expect(row(other, 'Oud A')).toBeVisible()
+  await size.fill('77')
+  await expect(panel(page).getByLabel('Bottle size')).toHaveValue('77')
+  await page.reload()
+  await expect(row(page, 'Oud A')).toBeVisible()
+  await expect(panel(page).getByLabel('Bottle size')).toHaveValue('77')
+
+  // Save and click in one task so the tab cannot receive a storage event first.
+  await page.getByRole('button', { name: /^Remove .*Rose/ }).evaluate((button: HTMLButtonElement) => {
+    const key = 'perfume-calculator:v1'
+    const saved = JSON.parse(localStorage.getItem(key)!)
+    localStorage.setItem(key, JSON.stringify({ ...saved, size: '80' }))
+    button.click()
+  })
+  await expect(row(other, 'Rose oil')).toHaveCount(0)
+  await expect(size).toHaveValue('80')
+
+  await page.getByRole('button', { name: 'New formula' }).click()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await expect(panel(other).getByLabel('Material name')).toHaveCount(1)
+  await panel(other).getByLabel('Material name').fill('Amber')
+  await expect(row(page, 'Amber')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+})
+
 test('a poured mark belongs to one material, and Back closes the weighing screen', async ({ page, baseURL }) => {
   test.slow() // Firefox can take long to load the unbundled client.
   await open(page, baseURL)

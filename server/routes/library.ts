@@ -1,4 +1,5 @@
-import { Router, type Response } from 'express'
+import { createHash } from 'node:crypto'
+import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
 import { auditLibrary } from '../lib/audit.js'
@@ -32,10 +33,20 @@ export function publishedBook(slug: string) {
 function findBook(id: unknown) {
   return getDb().prepare('SELECT * FROM library_books WHERE id = ?').get(Number(id)) as BookRow | undefined
 }
-function allBooks() {
-  const rows = getDb().prepare(`SELECT id, published, ${publicColumns} FROM library_books ORDER BY position, id`)
-    .all() as (Omit<AdminBook, 'published'> & { published: number })[]
-  return rows.map(book => ({ ...book, published: book.published === 1 }))
+// Each upload has its own key, even when two PDFs have the same size. Keep the storage name out of the list.
+function fileVersion(key: string) {
+  return createHash('sha256').update(key).digest('base64url')
+}
+function fileChanged(req: Request, row: BookRow) {
+  const seen = req.get('If-Match')
+  const uploaded = req.method === 'PUT' ? req.body.file_version : undefined
+  const version = fileVersion(row.file_key)
+  return (seen !== undefined && seen !== `"${version}"`) || (uploaded !== undefined && uploaded !== version)
+}
+function allBooks(): AdminBook[] {
+  const rows = getDb().prepare(`SELECT id, published, file_key, ${publicColumns} FROM library_books ORDER BY position, id`)
+    .all() as Omit<BookRow, 'updated_at'>[]
+  return rows.map(({ file_key, ...book }) => ({ ...book, file_version: fileVersion(file_key), published: book.published === 1 }))
 }
 function bookIds() {
   return getDb().prepare('SELECT id FROM library_books ORDER BY position, id').pluck().all() as number[]
@@ -92,6 +103,8 @@ adminLibrary.put('/library/:id/file', manageDocuments, receivePdf(storedKeys, (r
   if (denied) return denied
   const row = findBook(req.params.id)
   if (!row) return { status: 404, error: 'Book not found' }
+  if (row.published && req.body.published_was !== 'true') return { status: 409, error: 'PDF published' }
+  if (fileChanged(req, row)) return { status: 409, error: 'Book PDF changed' }
   getDb().prepare("UPDATE library_books SET file_key = ?, size = ?, updated_at = datetime('now') WHERE id = ?").run(pdf.key, pdf.size, row.id)
   auditLibrary(req.user!.id, row.id, 'replace_file', { from_size: row.size, to_size: pdf.size })
   return { data: { books: allBooks(), id: row.id }, replaced: row.file_key }
@@ -122,6 +135,7 @@ adminLibrary.patch('/library/:id', manageDocuments, (req, res) => {
   const found = durably(() => {
     const row = findBook(req.params.id)
     if (!row) return 404
+    if (published && fileChanged(req, row)) return 409
     if (details.cover && details.cover !== row.cover && !coverExists(details.cover)) return 422
     const next = { ...row, ...details, published: published === undefined ? row.published : Number(published) }
     getDb().prepare(`UPDATE library_books SET title_ar = @title_ar, title_en = @title_en, description_ar = @description_ar,
@@ -134,6 +148,7 @@ adminLibrary.patch('/library/:id', manageDocuments, (req, res) => {
     if (next.published !== row.published) auditLibrary(req.user!.id, row.id, next.published ? 'publish' : 'unpublish')
     return 200
   })
+  if (found === 409) return void res.status(409).json({ ok: false, error: 'Book PDF changed' })
   if (found !== 200) return void res.status(found).json({ ok: false, error: found === 404 ? 'Book not found' : coverMissing })
   reply(res)
 })
@@ -142,11 +157,13 @@ adminLibrary.delete('/library/:id', manageDocuments, async (req, res) => {
   const removed = durably(() => {
     const row = findBook(req.params.id)
     if (!row) return
+    if (fileChanged(req, row)) return 409
     getDb().prepare('DELETE FROM library_books WHERE id = ?').run(row.id)
     auditLibrary(req.user!.id, row.id, 'delete', { slug: row.slug, title_ar: row.title_ar, title_en: row.title_en })
     return row
   })
   if (!removed) return void res.status(404).json({ ok: false, error: 'Book not found' })
+  if (removed === 409) return void res.status(409).json({ ok: false, error: 'Book PDF changed' })
   await removePdf(removed.file_key)
   reply(res)
 })

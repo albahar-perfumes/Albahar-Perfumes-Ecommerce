@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { useSettings } from '../contexts/SettingsContext'
 import { HomeFilm, type PlaybackState } from './HomeFilm'
-import { houseHero, type HomeHero, type HeroDestination, type HeroTarget } from '../../../server/lib/homepage'
+import { destinationPath, houseHero, type HomeHero, type HeroDestination, type HeroTarget } from '../../../server/lib/homepage'
 import { getCategories, getProduct, getProducts } from '../lib/api/products'
 import { HomeArrow, HomeLabels, HomeOffer } from './HomeOffer'
 import './home-hero.css'
@@ -26,8 +26,9 @@ async function resolveTarget(type: HeroDestination['type'], id: number, signal: 
   const product = type === 'house'
     ? (await getProducts({ sku: 'MUSK-SAFFRON', limit: '1' }, signal)).find(p => p.sku === 'MUSK-SAFFRON')
     : await getProduct(id, signal)
-  if (!product?.slug || (type === 'product' && product.id !== id)) return null
-  return { path: `/products/${encodeURIComponent(product.slug)}`, product }
+  if (!product || (type === 'product' && product.id !== id)) return null
+  const path = destinationPath(product.slug)
+  return path ? { path, product } : null
 }
 
 export function HeroAction({ destination, locale, cta, original, initialTarget, text, banner }: Pick<HeroProps, 'locale' | 'initialTarget'> & {

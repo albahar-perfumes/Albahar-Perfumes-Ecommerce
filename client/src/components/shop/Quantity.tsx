@@ -5,17 +5,17 @@ interface QuantityProps {
   label: string
   value: number
   max?: number
-  onChange: (value: number) => void
+  onStep: (step: -1 | 1) => void
 }
 
-export function Quantity({ label, value, max, onChange }: QuantityProps) {
+export function Quantity({ label, value, max, onStep }: QuantityProps) {
   const { i18n } = useLingui()
   return <div className="g1-quantity" role="group" aria-label={i18n.t('Quantity {line}', { line: label })}>
-    <button type="button" disabled={value <= 1} onClick={() => onChange(value - 1)} aria-label={`${i18n.t('Decrease quantity')}: ${label}`}>
+    <button type="button" disabled={value <= 1} onClick={() => onStep(-1)} aria-label={`${i18n.t('Decrease quantity')}: ${label}`}>
       <ShopIcon name="minus" />
     </button>
     <output>{value.toLocaleString(i18n.locale)}</output>
-    <button type="button" disabled={!value || max != null && value >= max} onClick={() => onChange(value + 1)} aria-label={`${i18n.t('Increase quantity')}: ${label}`}>
+    <button type="button" disabled={!value || max != null && value >= max} onClick={() => onStep(1)} aria-label={`${i18n.t('Increase quantity')}: ${label}`}>
       <ShopIcon name="plus" />
     </button>
   </div>

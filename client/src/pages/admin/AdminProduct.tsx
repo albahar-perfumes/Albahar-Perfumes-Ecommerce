@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
+import { packSize } from '../../../../server/lib/packSize'
 import { getAdminProduct, createAdminProduct, updateAdminProduct, deleteAdminProduct, getCategories, uploadImages, createAdminVariant, deleteAdminVariant } from '../../lib/api'
 import { HttpError } from '../../lib/api/core'
 import { parseImages } from '../../lib/parseImages'
@@ -16,10 +17,10 @@ import { ProductFields, PhotoFields } from './ProductFields'
 import { ProductDocumentsEditor } from './documents/ProductDocumentsEditor'
 import { AdminHeading } from './AdminHeading'
 import { ShippingEditor } from './ShippingEditor'
-import { SizeEditor, SizeProblem } from './SizeEditor'
+import { SizeEditor, SizePriceHint, SizeProblem, WholesaleHint } from './SizeEditor'
 import { UnsavedChanges } from './UnsavedChanges'
 import { focusOnMount, keepPlace, showMessage, watchFocus } from './focusOnMount'
-import { changesOf, isUnsaved, keepLost, type Size, type SizeDraft } from './sizeDraft'
+import { changeCount, changedTarget, changesOf, isUnsaved, keepLost, priceTarget, sameProduct, stockTarget, withNewStock, type Size, type SizeDraft } from './sizeDraft'
 
 const grid = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3'
 const blank = { price: 0, stock: 0, images: null, details: {} } as Product
@@ -39,7 +40,7 @@ function ProductScreen({ id }: { id?: number }) {
   if (waiting && !writes.pending.has(id!)) setWaiting(false)
   const { data, loading, error } = useAdminFetch(async signal => {
     if (waiting) return null
-    const [product, categories] = await Promise.all([id === undefined ? blank : getAdminProduct(id, signal), getCategories(signal)])
+    const [product, categories] = await Promise.all([id === undefined ? blank : getAdminProduct(id, signal), getCategories(signal, 'no-cache')])
     return { product, categories }
   }, [id, waiting])
   const title = !id ? i18n.t('Add Product') : data ? locale === 'ar' ? data.product.name_ar : data.product.name_en : i18n.t('Product')
@@ -59,6 +60,10 @@ type Message = { part: Part; text: string; failed?: boolean; moved?: boolean }
 type Text = 'sku' | 'name_ar' | 'name_en' | 'description_ar' | 'description_en' | 'tags' | 'concentration' | 'volume' |
   'meta_title_ar' | 'meta_title_en' | 'meta_description_ar' | 'meta_description_en'
 
+function identity({ sku, name_ar, name_en, volume }: Product) {
+  return { sku, name_ar, name_en, volume: volume ?? null }
+}
+
 function ProductEditor({ loaded, categories }: { loaded: Product; categories: Category[] }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
@@ -69,11 +74,12 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
   const writes = useProductWrites()
   const [product, setProduct] = useState(loaded)
   const [draft, setDraft] = useState<Partial<Product>>({})
-  // `lost` is a typed quantity that a save could not use because the stock had changed.
-  const [amounts, setAmounts] = useState<SizeDraft['values'][number] & { lost?: string }>({})
+  const [amounts, setAmounts] = useState<SizeDraft['values'][number] & Pick<SizeDraft, 'problem'>>({})
   const [sizeEdits, setSizeEdits] = useState<Omit<SizeDraft, 'product'>>({ values: {} })
   const [newSize, setNewSize] = useState(false)
-  const [shippingDirty, setShippingDirty] = useState(false)
+  const [sizeConflict, setSizeConflict] = useState<{ moved: boolean }>()
+  const [newStock, setNewStock] = useState<{ value?: string; previous?: string }>({})
+  const [shipping, setShipping] = useState({ dirty: false, expired: false, key: 0 })
   const [addingSize, setAddingSize] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [addingDocuments, setAddingDocuments] = useState(false)
@@ -82,6 +88,7 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
   const [deleting, setDeleting] = useState<Size | 'product'>()
   const [message, setMessage] = useState<Message>()
   const [conflict, setConflict] = useState<{ moved: boolean }>()
+  const [targetChanged, setTargetChanged] = useState<{ moved: boolean }>()
   const files = useRef<HTMLInputElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   const life = useRef<AbortController>(undefined)
@@ -97,8 +104,10 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
   const photos = parseImages(shown.images)
   const whole: Size = { id: 0, price: product.price, wholesale_price: product.wholesale_price, stock: product.stock }
   const amountChanges = changesOf(whole, { product, values: { 0: amounts } })
-  const changes = { ...Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== product[key as keyof Product])), ...amountChanges } as Partial<Product>
+  const changes = { ...Object.fromEntries(Object.entries(draft).filter(([key, value]) =>
+    value !== (key === 'volume' ? product.volume ?? '' : product[key as keyof Product]))), ...amountChanges } as Partial<Product>
   const dirty = Object.keys(changes).length > 0
+  const blocked = !!targetChanged && Object.keys(amountChanges).length > 0
   const sizeDraft = { ...sizeEdits, product }
   const set = (change: Partial<Product>) => { setMessage(undefined); setDraft(current => ({ ...current, ...change })) }
   const amount = (value?: number | null) => value == null ? '' : value.toFixed(3)
@@ -135,75 +144,167 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
     }
   }
 
+  function reviewNewSizeStock(part: 'product' | 'sizes') {
+    setNewStock(current => current.value === '' || (part === 'product' && current.value === undefined)
+      ? current : { value: '', previous: current.value ?? '0' })
+  }
+
+  async function refreshStock(part: 'product' | 'sizes', moved?: () => boolean) {
+    const fresh = await getAdminProduct(id).catch(() => undefined)
+    if (fresh) {
+      if (moved && !fresh.has_variants && (!sameProduct(product, fresh) || product.volume !== fresh.volume)) {
+        setTargetChanged({ moved: moved() })
+        return ''
+      }
+      const refreshed = part === 'sizes' && sized && isUnsaved(sizeDraft) ? withNewStock(sizeDraft, fresh) : undefined
+      if (refreshed) setSizeEdits({ values: refreshed.values, problem: refreshed.problem })
+      if (refreshed?.problem?.targetChanged !== undefined) return ''
+      setProduct(current => ({ ...current, stock: fresh.stock, sizes: fresh.sizes, has_variants: fresh.has_variants }))
+      setAmounts(({ stock, ...current }) => {
+        if (stock === undefined) return current
+        const previous = keepLost(current.problem, entry => entry.field === 'stock')
+        return { ...current, problem: { stale: true, lost: [...previous?.lost ?? [], { size: whole, field: 'stock', value: stock }] } }
+      })
+      reviewNewSizeStock(part)
+      if (part === 'product' || refreshed) return '' // SizeProblem already shows the conflict.
+    }
+    return i18n.t('The stock changed while you were editing. Check the new quantities, then make your change again.')
+  }
+
   function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!id) return void create()
-    if (!dirty || saving || uploading) return
+    if (!dirty || blocked || saving || uploading) return
     // Enter saves from any field, but the result appears beside the button.
     e.nativeEvent.submitter?.focus()
-    const body: Parameters<typeof updateAdminProduct>[1] = { ...changes }
+    const body: Parameters<typeof updateAdminProduct>[1] = { ...changes, price_target: priceTarget(product, whole, changes) }
+    if ('sku' in body || 'name_ar' in body || 'name_en' in body || 'volume' in body) body.identity_was = identity(product)
     const checksDetails = 'details' in body || 'images' in body
     if (checksDetails) body.details_version = product.details_version
-    if ('stock' in body) body.stock_was = product.stock
+    if ('stock' in body) {
+      body.stock_was = product.stock
+      body.stock_target = stockTarget(product)
+    }
     setSending(true)
     void write('product', async () => {
       const answer = await updateAdminProduct(id, body)
+      // A separate product rename must not move a pending size edit to the new name.
+      if (sized && !sameProduct(product, { ...product, ...changes }) && changeCount(sizeDraft)) {
+        setSizeEdits({ ...sizeEdits, problem: changedTarget(sizeDraft).problem })
+      }
+      const replaced = answer.sku !== product.sku && answer.name_ar !== product.name_ar && answer.name_en !== product.name_en
+      if (replaced || ('volume' in body && packSize(product.volume) !== packSize(answer.volume))) {
+        // Refresh a clean form, but keep an open shipping draft available to copy.
+        setShipping(current => current.dirty ? { ...current, expired: true } : { ...current, key: current.key + 1 })
+      }
       // Staff can keep typing while this is saving. Those later changes are still unsaved.
-      // The answer can also hold stock or details that someone else changed. Unless this save checked them,
-      // keep the ones on screen, so that the next save still finds the conflict.
-      setProduct(current => ({ ...current, ...body, ...answer,
+      // Keep unchecked values on screen so the next save or deletion still detects concurrent changes.
+      setProduct(current => ({ ...current, ...changes, ...answer, ...identity({ ...current, ...changes }),
+        ...!('concentration' in body) && { concentration: current.concentration },
         ...!('stock' in body) && { stock: current.stock },
+        ...!('price' in body) && { price: current.price },
+        ...!('wholesale_price' in body) && { wholesale_price: current.wholesale_price },
         ...!checksDetails && { details: current.details, images: current.images, details_version: current.details_version } }))
       setDraft(current => Object.fromEntries(Object.entries(current).filter(([key, value]) => value !== draft[key as keyof Product])))
-      setAmounts(current => Object.fromEntries(Object.entries(current).filter(([key, value]) => key === 'lost' ? !('stock' in body) : value !== amounts[key as keyof typeof amounts])))
+      setAmounts(current => ({ ...Object.fromEntries(Object.entries(current).filter(([key, value]) => value !== amounts[key as keyof typeof amounts])),
+        problem: keepLost(current.problem, entry => entry.field in changes) }))
       return i18n.t('Product saved.')
     }, async (e, moved) => {
       const code = e instanceof HttpError && e.message
-      if (code === 'Product details changed') { setConflict({ moved: moved() }); return '' }
-      // Someone can also add the first size, which then holds the stock instead.
-      if (!('stock' in body && e instanceof HttpError && e.status === 409)) return 'sku' in body ? sameSku : retry
-      const fresh = await getAdminProduct(id).catch(() => undefined)
-      if (fresh) {
-        setProduct(current => ({ ...current, stock: fresh.stock, sizes: fresh.sizes, has_variants: fresh.has_variants }))
-        setAmounts(({ stock, ...current }) => ({ ...current, lost: stock ?? current.lost }))
+      if (code === 'Product details changed' || code === 'PRODUCT_IDENTITY_CHANGED') { setConflict({ moved: moved() }); return '' }
+      if (code === 'PRICE_CHANGED') {
+        const fresh = await getAdminProduct(id).catch(() => undefined)
+        if (!fresh) return retry
+        if (sameProduct(product, fresh) && (product.volume ?? null) === (fresh.volume ?? null)) {
+          const prices = { price: fresh.price, wholesale_price: fresh.wholesale_price }
+          setProduct(current => ({ ...current, ...prices }))
+          setAmounts(current => {
+            const original = { ...product, sizes: undefined }
+            const { values, problem } = withNewStock({ product: original, values: { 0: current }, problem: current.problem }, { ...original, ...prices })
+            return { ...values[0], problem }
+          })
+          return ''
+        }
+      }
+      if (code === 'STOCK_TARGET_CHANGED' || code === 'PRICE_TARGET_CHANGED' || code === 'PRICE_CHANGED') {
+        setTargetChanged({ moved: moved() })
         return ''
       }
-      return i18n.t('The stock changed while you were editing. Check the new quantities, then make your change again.')
+      if (code === 'PRODUCT_STOCK_IN_USE') return i18n.t('You cannot change the volume while an order for this product can still be cancelled or returned. Keep the original volume to save other changes.')
+      if (code === 'PRODUCT_REPLACEMENT_IN_USE') return i18n.t('You cannot replace this product while an order can still be cancelled or returned. Add the new product separately.')
+      if (code === 'PRODUCT_HAS_REVIEWS') return i18n.t('You cannot replace this product because it has reviews. Add the new product separately.')
+      if (code === 'PRODUCT_REPLACEMENT_HAS_DOCUMENTS') return i18n.t('You cannot replace this product while it has linked documents. Add a new product or review the documents and unlink them first.')
+      if (code === 'PRODUCT_REPLACEMENT_ON_SALE') return i18n.t('A running or upcoming sale includes this product. Add the new product separately or ask sales staff to pause the sale first.')
+      // Someone can also add the first size, which then holds the stock instead.
+      if (!('stock' in body && e instanceof HttpError && e.status === 409)) return 'sku' in body ? sameSku : retry
+      return refreshStock('product', moved)
     }).finally(() => setSending(false))
   }
 
   function addSize(form: HTMLFormElement) {
-    if (saving || uploading) return
+    if (saving || uploading || sizeConflict) return
     const data = new FormData(form)
     const number = (name: string) => data.get(name) ? Number(data.get(name)) : undefined
     setAddingSize(true)
     void write('sizes', async () => {
       const size = await createAdminVariant(id, { name_ar: String(data.get('name_ar')), name_en: String(data.get('name_en')), sku: String(data.get('sku')),
-        price: number('price'), wholesale_price: number('wholesale_price'), stock: number('stock') })
+        price: number('price'), wholesale_price: number('wholesale_price'), stock: number('stock'),
+        stock_target: identity(loaded),
+        ...sized ? { expected_sized: true } : { stock_was: product.stock } })
       form.reset()
+      setNewStock({})
       setProduct(current => ({ ...current, sizes: [...current.sizes ?? [], size], has_variants: true }))
       setAmounts(current => ({ ...current, stock: undefined }))
       return i18n.t('Size added.')
-    }, e => e instanceof HttpError && e.status === 409 ? i18n.t('Another size already uses this SKU.') : retry).finally(() => setAddingSize(false))
+    }, (e, moved) => {
+      if (e instanceof HttpError && e.message === 'SIZE_LABEL_MISMATCH') return i18n.t('Enter the same size in Arabic and English.')
+      if (!(e instanceof HttpError) || e.status !== 409) return retry
+      if (e.message === 'STOCK_CHANGED') return refreshStock('sizes')
+      if (e.message === 'PRODUCT_STOCK_IN_USE') return i18n.t('You cannot add the first size while an order for this product can still be cancelled or returned.')
+      if (e.message === 'STOCK_TARGET_CHANGED') { setSizeConflict({ moved: moved() }); return '' }
+      return i18n.t('Another size already uses this SKU.')
+    }).finally(() => setAddingSize(false))
   }
   const inUse = (e: unknown, message: string) => e instanceof HttpError && e.status === 409 ? message : i18n.t('Could not delete. Check your connection and try again.')
   function removeSize(size: Size) {
     void write('sizes', async () => {
-      await deleteAdminVariant(size.id)
-      setSizeEdits(current => ({ values: { ...current.values, [size.id]: {} }, problem: keepLost(current.problem, lost => lost.size.id === size.id) }))
-      setProduct(current => {
-        const sizes = current.sizes?.filter(old => old.id !== size.id)
-        return { ...current, sizes, has_variants: !!sizes?.length }
-      })
+      const { product_stock } = await deleteAdminVariant(size.id, size.stock)
+      const sizes = product.sizes?.filter(old => old.id !== size.id)
+      const edits = { values: { ...sizeEdits.values, [size.id]: {} }, problem: keepLost(sizeEdits.problem, lost => lost.size.id === size.id) }
+      // Another editor may have added or removed a size since this form opened.
+      if (product_stock !== null) {
+        const next = { ...product, stock: product_stock, sizes: [], has_variants: false }
+        setProduct(next)
+        setSizeEdits(sizes?.length ? withNewStock({ ...edits, product }, next) : edits)
+      } else {
+        setSizeEdits(edits)
+        if (sizes?.length) setProduct({ ...product, sizes })
+        else await refreshStock('product')
+      }
       return i18n.t('Size deleted.')
-    }, e => inUse(e, i18n.t('Orders include this size, so you cannot delete it. Set its stock to 0 instead.')))
+    }, async e => {
+      if (e instanceof HttpError && e.message === 'STOCK_CHANGED') {
+        const fresh = await getAdminProduct(id).catch(() => undefined)
+        if (!fresh) return i18n.t('Could not delete. Check your connection and try again.')
+        const { values, problem } = withNewStock(sizeDraft, fresh)
+        setSizeEdits({ values, problem })
+        setProduct(current => ({ ...current, stock: fresh.stock, sizes: fresh.sizes, has_variants: fresh.has_variants }))
+        return ''
+      }
+      if (e instanceof HttpError && e.message === 'SIZE_STOCK_MISMATCH') {
+        return i18n.t('This size still has stock. Before deleting it, make sure the product and size have the same volume, retail price and wholesale price. Ask the owner to check any prices you cannot edit.')
+      }
+      return inUse(e, i18n.t('Orders include this size, so you cannot delete it. Set its stock to 0 instead.'))
+    })
   }
   function remove() {
     void write('delete', async () => {
-      await deleteAdminProduct(id)
+      await deleteAdminProduct(product)
       if (!life.current!.signal.aborted) navigate('/admin/products', { state: { saved: true, deleted: locale === 'ar' ? product.name_ar : product.name_en } })
       return ''
-    }, e => inUse(e, i18n.t('Orders include this product, so you cannot delete it. Set all its stock to 0 instead.')))
+    }, e => e instanceof HttpError && e.message === 'PRODUCT_CHANGED'
+      ? i18n.t('The product or its stock changed. Copy any unsaved edits, then reload and review the product before deleting it.')
+      : inUse(e, i18n.t('Orders include this product, so you cannot delete it. Set all its stock to 0 instead.')))
   }
 
   async function upload(chosen: FileList | null) {
@@ -211,8 +312,14 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
     const { signal } = life.current!
     setUploading(true); setMessage(undefined)
     try {
-      const names = await uploadImages(Array.from(chosen), signal)
-      if (!signal.aborted) setDraft(current => ({ ...current, images: JSON.stringify([...parseImages(current.images ?? product.images), ...names]) }))
+      const selected = Array.from(chosen)
+      const names = await uploadImages(selected, signal)
+      if (signal.aborted) return
+      setDraft(current => ({ ...current, images: JSON.stringify([...parseImages(current.images ?? product.images), ...names]) }))
+      if (names.length < selected.length) {
+        const text = i18n.t('Only {uploaded} of {total} photos uploaded. Try uploading the missing photos again.', { uploaded: names.length, total: selected.length })
+        setMessage({ part: 'product', text, failed: true })
+      }
     } catch {
       if (!signal.aborted) setMessage({ part: 'product', text: i18n.t('Upload failed'), failed: true })
     } finally {
@@ -282,15 +389,18 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
       </fieldset>}
       {!catalogue && wholesale && amountField('wholesale_price', i18n.t('Wholesale Price'))}
       {conflict && <p role="alert" tabIndex={-1} ref={conflict.moved ? keepPlace : focusOnMount} className="text-destructive outline-none">{i18n.t('This product changed. Copy your changes, then reload the page.')}</p>}
-      {lostValues(amounts.lost === undefined ? undefined : { stale: true, lost: [{ size: whole, field: 'stock', value: amounts.lost }] },
-        () => setAmounts(current => ({ ...current, lost: undefined })))}
+      {targetChanged && <p role="alert" tabIndex={-1} ref={targetChanged.moved ? keepPlace : focusOnMount} className="text-destructive outline-none">{i18n.t('The product or size changed. Copy your changes, then reload the page and check the product and size.')}</p>}
+      {lostValues(amounts.problem, () => setAmounts(current => ({ ...current, problem: undefined })))}
       {shownIn('product')}
-      <button ref={saveButton} className="admin-button admin-go" aria-disabled={saving || uploading || (!!id && !dirty)}>{saving ? i18n.t('Saving...') : id ? i18n.t('Save') : i18n.t('Add Product')}</button>
+      <button ref={saveButton} className="admin-button admin-go" aria-disabled={saving || uploading || blocked || (!!id && !dirty)}>{saving ? i18n.t('Saving...') : id ? i18n.t('Save') : i18n.t('Add Product')}</button>
     </form>
 
     {!!id && (sized || catalogue || sizeEdits.problem) && <Section title={i18n.t('Sizes')}>
       {sized ? <SizeEditor draft={sizeDraft} onRemove={catalogue ? setDeleting : undefined}
-        onChange={({ product: { sizes, stock }, ...edits }) => { setMessage(undefined); setSizeEdits(edits); setProduct(current => ({ ...current, sizes, stock, has_variants: !!sizes?.length })) }}
+        onChange={({ product: { sizes, stock }, ...edits }) => {
+          if (!sizes?.length) reviewNewSizeStock('sizes')
+          setMessage(undefined); setSizeEdits(edits); setProduct(current => ({ ...current, sizes, stock, has_variants: !!sizes?.length }))
+        }}
         onSettled={(saved, moved) => { if (saved) setMessage({ part: 'sizes', text: i18n.t('Sizes saved.'), moved }) }} />
         : <>
           {lostValues(sizeEdits.problem, () => setSizeEdits({ values: {} }))}
@@ -303,17 +413,23 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
             <label>{i18n.t('Name (AR)')}<Input name="name_ar" lang="ar" dir="rtl" required /></label>
             <label>{i18n.t('Name (EN)')}<Input name="name_en" lang="en" dir="ltr" required /></label>
             <label>{i18n.t('SKU')}<Input name="sku" dir="auto" required /></label>
-            <label>{i18n.t('Price')}<Input name="price" dir="ltr" type="number" inputMode="decimal" min="0" step="0.001" placeholder={amount(product.price)} /></label>
-            {wholesale && <label>{i18n.t('Wholesale Price')}<Input name="wholesale_price" dir="ltr" type="number" inputMode="decimal" min="0" step="0.001" placeholder={amount(product.wholesale_price)} /></label>}
-            <label>{i18n.t('Stock')}<Input name="stock" dir="ltr" type="number" inputMode="numeric" min="0" step="1" defaultValue="0" required /></label>
+            <label>{i18n.t('Price')}<Input name="price" dir="ltr" type="number" inputMode="decimal" min="0" step="0.001" aria-describedby="new-size-price" /></label>
+            {wholesale && <label>{i18n.t('Wholesale Price')}<Input name="wholesale_price" dir="ltr" type="number" inputMode="decimal" min="0" step="0.001" aria-describedby="new-size-wholesale" /></label>}
+            <label>{i18n.t('Stock')}<Input name="stock" dir="ltr" type="number" inputMode="numeric" min="0" step="1" required
+              value={newStock.value ?? '0'} onChange={e => setNewStock({ value: e.target.value })} />
+              {newStock.previous !== undefined && <span>{i18n.t('You entered:')} <bdi>{newStock.previous}</bdi></span>}</label>
           </fieldset>
-          <p className="text-sm text-ink-muted">{i18n.t('Leave a size price empty to use the product price.')}</p>
-          <button className="admin-button" aria-disabled={saving || uploading}>{i18n.t('Add size')}</button>
+          <SizePriceHint id="new-size-price" />
+          {wholesale && <WholesaleHint id="new-size-wholesale" sized />}
+          {sizeConflict && <p role="alert" tabIndex={-1} ref={sizeConflict.moved ? keepPlace : focusOnMount} className="text-destructive outline-none">{i18n.t('This product changed. Copy your changes, then reload the page.')}</p>}
+          <button className="admin-button" aria-disabled={saving || uploading || !!sizeConflict}>{i18n.t('Add size')}</button>
         </form></details>}
     </Section>}
-    {!!id && catalogue && <Section title={i18n.t('International shipping')}><ShippingEditor product={product} onDirty={setShippingDirty} /></Section>}
+    {!!id && catalogue && <Section title={i18n.t('International shipping')}>
+      <ShippingEditor key={shipping.key} product={product} expired={shipping.expired} onDirty={dirty => setShipping(current => ({ ...current, dirty }))} />
+    </Section>}
     {!!id && can(user, 'manage_documents_and_library') && <div className="admin-section">
-      <ProductDocumentsEditor product={id} name={locale === 'ar' ? product.name_ar : product.name_en} onUnsaved={setAddingDocuments} /></div>}
+      <ProductDocumentsEditor product={product} onUnsaved={setAddingDocuments} /></div>}
     {!!id && catalogue && <div className="admin-section">{shownIn('delete')}<button type="button" className="admin-button text-destructive" aria-disabled={saving || uploading}
       onClick={() => { if (!saving && !uploading) setDeleting('product') }}>{i18n.t('Delete product')}</button></div>}
     {deleting && <ConfirmDialog message={deleting === 'product' ? i18n.t('Delete this product?') : i18n.t('Delete the size {name}?', { name: locale === 'ar' ? deleting.name_ar : deleting.name_en })}
@@ -323,7 +439,7 @@ function ProductEditor({ loaded, categories }: { loaded: Product; categories: Ca
         else removeSize(deleting)
       }} />}
     {/* A value typed back during a save matches `product`, but the save is about to replace it. */}
-    <UnsavedChanges when={dirty || sending || newSize || shippingDirty || uploading || addingDocuments || amounts.lost !== undefined || isUnsaved(sizeDraft)} />
+    <UnsavedChanges when={dirty || sending || newSize || shipping.dirty || uploading || addingDocuments || !!amounts.problem || isUnsaved(sizeDraft)} />
   </>
 }
 

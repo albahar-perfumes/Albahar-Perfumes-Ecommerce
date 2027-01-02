@@ -94,17 +94,40 @@ it('puts the sections of a published page in the body, and the next publication 
   assert.ok(second.includes('<h1>Gifts</h1>') && second.includes('Second row') && !second.includes('First row'))
 
   app.db.prepare("UPDATE products SET sku = 'PERF-DISCOVERY', slug = 'هدية' WHERE id = 3").run()
+  app.db.prepare("INSERT INTO categories (name_ar, name_en, slug) VALUES ('دهن الورد', 'Flower Oils', 'flower-oils')").run()
   const home = await (await app.fetch('/api/admin/homepage', { headers: { Authorization: `Bearer ${token}` } })).json() as { data: PageEditor }
   await post('/homepage/publish', { revision: home.data.revision, sections: [row('Home row'), faq] })
   assert.match((await open('/?lang=en')).body, /Home row[^]*<h2>FAQ<\/h2>[^]*<a href="\/products\?category_slug=flower-oils">Rose oils<[^]*<a href="\/products\/%D9%87%D8%AF%D9%8A%D8%A9">Gifts</)
+  app.db.prepare("UPDATE categories SET slug = 'rose-collection' WHERE slug = 'flower-oils'").run()
+  assert.doesNotMatch((await open('/?lang=en')).body, /category_slug=flower-oils/)
 })
 
-it('shows a blog post only while it is published', async () => {
-  app.db.prepare("INSERT INTO blog_posts (title_ar, title_en, slug, body_ar, body_en, published) VALUES ('مقال', 'Oud guide', 'oud-guide', 'نص', 'Burn it <slowly>', 1)").run()
+it('keeps a corrected blog post hidden when an older editor saves', async () => {
+  const a = await app.loginAs('staff', ['manage_pages_and_content'])
+  const b = await app.loginAs('staff', ['manage_pages_and_content'])
+  const posts = '/api/admin/blog'
+  const read = async () => (await (await app.fetch(posts, { headers: { Authorization: `Bearer ${a.token}` } })).json() as {
+    data: { id: number; updated_at: string; body_en: string; published: number; title_ar: string }[]
+  }).data[0]
+  // Force the clock to stay behind the saved version, even on a slow test run.
+  app.db.prepare(`INSERT INTO blog_posts (title_ar, title_en, slug, body_ar, body_en, published, updated_at)
+    VALUES ('مقال', 'Oud guide', 'oud-guide', 'نص', 'Burn it <slowly>', 1, datetime('now', '+1 minute'))`).run()
+  const opened = await read()
+  const save = (token: string, body: object) => app.fetch(`${posts}/${opened.id}`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+  })
   assert.match((await open('/blog/oud-guide?lang=en')).body, /<h1>Oud guide<\/h1><p dir="auto">Burn it &lt;slowly&gt;<\/p>/)
   assert.match((await open('/blog?lang=en')).body, /<a href="\/blog\/oud-guide">Oud guide<\/a>/)
-  app.db.prepare('UPDATE blog_posts SET published = 0').run()
+  assert.equal((await save(b.token, { ...opened, body_en: 'Corrected', published: 0 })).status, 200)
+  assert.equal((await save(a.token, { ...opened, title_ar: 'دليل العود' })).status, 409)
+  assert.equal((await save(a.token, { published: 1 })).status, 400)
   assert.equal((await open('/blog/oud-guide')).status, 404)
+  const fresh = await read()
+  assert.ok(fresh.updated_at > opened.updated_at)
+  assert.equal(fresh.body_en, 'Corrected')
+  assert.equal(fresh.published, 0)
+  assert.equal((await save(a.token, { updated_at: fresh.updated_at, title_ar: 'دليل العود' })).status, 200)
+  assert.equal((await read()).title_ar, 'دليل العود')
 })
 
 it('shows a policy only after staff publish it, with the current store settings', async () => {

@@ -139,7 +139,6 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
     return
   }
 
-  const customerName = (order.name_en as string) || 'Unknown'
   const customerPhone = address?.phone || String(order.phone)
   const total = Number(order.total)
   if (!address) {
@@ -147,10 +146,11 @@ adminDeliveryRoutes.post('/delivery/dispatch', requirePermission('pack_and_book_
     return
   }
 
+  const recipient = 'recipient' in address && typeof address.recipient === 'string' && address.recipient
   const delivery = await bookDelivery({
     orderId: order_id,
     branchKey: providedBranchKey as BranchKey,
-    customerName,
+    customerName: recipient || (order.name_en as string) || 'Unknown',
     customerPhone,
     amount: total,
     address,

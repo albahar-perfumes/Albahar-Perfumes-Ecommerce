@@ -18,11 +18,15 @@ router.get('/sales', manage, (_req, res) => {
   const now = new Date().toISOString()
   const sales = db.prepare(`SELECT *, CASE WHEN ends_at<=? THEN 'ended' WHEN active=0 THEN 'paused'
     WHEN starts_at>? THEN 'upcoming' ELSE 'running' END AS status FROM sales ORDER BY starts_at DESC,id DESC`).all(now, now) as { id: number }[]
-  const conflicts = db.prepare(`SELECT DISTINCT other.name FROM sales s JOIN sale_targets a ON a.sale_id=s.id
-    JOIN sale_targets b ON a.product_id=b.product_id AND (a.variant_id IS NULL OR b.variant_id IS NULL OR a.variant_id=b.variant_id)
+  const currentTargets = `SELECT t.* FROM sale_targets t JOIN sales s ON s.id=t.sale_id
+    WHERE s.type='percentage' OR EXISTS (SELECT 1 FROM prices p WHERE p.product_id=t.product_id AND p.variant_id IS t.variant_id)`
+  const conflicts = db.prepare(`WITH targets AS (${currentTargets})
+    SELECT DISTINCT other.name FROM sales s JOIN targets a ON a.sale_id=s.id
+    JOIN targets b ON a.product_id=b.product_id
     JOIN sales other ON other.id=b.sale_id WHERE s.id=? AND s.active AND other.active AND other.id<>s.id
+      AND (s.type='percentage' OR other.type='percentage' OR a.variant_id IS b.variant_id)
       AND (s.ends_at IS NULL OR other.starts_at<s.ends_at) AND (other.ends_at IS NULL OR s.starts_at<other.ends_at)`)
-  const targets = db.prepare('SELECT * FROM sale_targets').all()
+  const targets = db.prepare(currentTargets).all()
   const products = db.prepare(`SELECT p.id AS product_id,p.name_en,p.name_ar,p.category_id,v.id AS variant_id,
     v.name_en AS size_en,v.name_ar AS size_ar FROM products p LEFT JOIN product_variants v ON p.id=v.product_id
     ORDER BY p.name_en,p.id,v.price`).all()

@@ -12,6 +12,9 @@ import { i18n } from '@lingui/core'
 // The form, and the focus inside it, is gone once the message is sent.
 const takeFocus = (node: HTMLElement | null) => node?.focus()
 
+// Match the contact schema's email check, including a domain suffix.
+const contactEmail = /^(?:[a-z0-9_'+-]+\.)*[a-z0-9_'+-]*[a-z0-9_+-]@(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$/i
+
 export function ContactPage() {
   useLingui()
   const { settings, failed, reload } = useSettings()
@@ -19,7 +22,8 @@ export function ContactPage() {
   // The height of the sent form. On phones the confirmation keeps it, so the location below stays where it is.
   const [sent, setSent] = useState(0)
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<() => string>()
+  const fail = (message: () => string) => setError(() => message)
 
   // Loading the shop details removes Retry, which can have the focus. A tap in Safari leaves it on the page around it.
   const place = useRef<HTMLHeadingElement>(null)
@@ -36,24 +40,39 @@ export function ContactPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const { offsetHeight } = e.currentTarget
-    setError('')
+    if (sending) return
+    const { offsetHeight, elements } = e.currentTarget
+    const data = {
+      name: form.name.trim(), email: form.email.trim(), subject: form.subject.trim(), message: form.message.trim(),
+      phone: form.phone.replace(/\s/g, '').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)),
+    }
+    function invalid(name: keyof typeof form, message: () => string) {
+      fail(message)
+      const input = elements.namedItem(name)
+      if (input instanceof HTMLElement) input.focus()
+    }
+    const required = () => i18n.t('Please fill in all fields.')
+    if (!data.name) return invalid('name', required)
+    if (!/^\+?\d{7,15}$/.test(data.phone)) return invalid('phone', () => i18n.t('Enter a phone number with 7 to 15 digits.'))
+    if (!contactEmail.test(data.email)) return invalid('email', () => i18n.t('Please enter a valid email address'))
+    if (!data.subject) return invalid('subject', required)
+    if (!data.message) return invalid('message', required)
+
+    setError(undefined)
     setSending(true)
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(data),
       })
-      if (!res.ok) {
-        if (res.status === 503) throw new Error(i18n.t('Failed to send message'))
-        const d = await res.json()
-        throw new Error(d.error || i18n.t('Failed to send message'))
-      }
+      if (res.status === 422) return fail(() => i18n.t('Check your details and try again.'))
+      if (res.status === 429) return fail(() => i18n.t('Too many messages. Please wait before trying again.'))
+      if (!res.ok || (await res.json())?.ok !== true) throw new Error()
       setSent(offsetHeight)
       setForm({ name: '', email: '', subject: '', phone: '', message: '' })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : i18n.t('Failed to send message'))
+    } catch {
+      fail(() => i18n.t('Could not send your message. Please try again.'))
     } finally {
       setSending(false)
     }
@@ -76,13 +95,13 @@ export function ContactPage() {
               <p role="status" tabIndex={-1} ref={takeFocus}><ShopIcon name="check" />{i18n.t('Message sent! We\'ll get back to you soon')}</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="shop-form">
-              <Field {...field('name')} label={i18n.t('Name')} half maxLength={200} autoComplete="name" />
-              <Field {...field('phone')} label={i18n.t('Phone')} type="tel" half dir="ltr" pattern="[0-9]*" inputMode="numeric" autoComplete="tel" />
+            <form noValidate onSubmit={handleSubmit} className="shop-form">
+              <Field {...field('name')} label={i18n.t('Name')} half maxLength={100} autoComplete="name" />
+              <Field {...field('phone')} label={i18n.t('Phone')} type="tel" half dir="ltr" autoComplete="tel" />
               <Field {...field('email')} label={i18n.t('Email')} type="email" dir="ltr" maxLength={200} autoComplete="email" />
               <Field {...field('subject')} label={i18n.t('Subject')} maxLength={200} />
               <Field {...field('message')} label={i18n.t('Message')} rows={4} maxLength={500} />
-              <FormError>{error}</FormError>
+              <FormError>{error?.()}</FormError>
               <div className="shop-form-actions">
                 <SubmitButton busy={sending}>{sending ? i18n.t('Sending...') : i18n.t('Send Message')}</SubmitButton>
               </div>

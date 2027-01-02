@@ -15,11 +15,11 @@ const order = [...photos.keys()]
 const rank = (slug: string) => photos.has(slug) ? order.indexOf(slug) : order.length
 
 export const GiftContext = createContext<{
-  giftUrl?: string
+  departments: ShopDepartments
   /** Undefined while it loads, and null if the shop has no set or it could not be loaded. */
   discovery?: Product | null
   failed: boolean; retry: () => void
-}>({ failed: false, retry: () => {} })
+}>({ departments: [], failed: false, retry: () => {} })
 
 export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   const { locale } = useLocale()
@@ -88,14 +88,13 @@ export function useShopDepartments(enabled: boolean, showShelf: boolean) {
   if (hasGifts === false && discovery) {
     departments.push({ to: productUrl(discovery.slug), label: i18n.t('Gifts'), photo: 'gifts', slug: 'gifts' })
   }
-  const giftUrl = departments.find(item => item.slug === 'gifts')?.to
   const retry = () => {
     setFailed(false)
     setCategories(previous => previous ?? undefined)
     setDiscovery(previous => previous ?? undefined)
     setRevision(n => n + 1)
   }
-  return { categories, departments, footer, requestGift: () => setRequested(true), gift: { giftUrl, discovery, failed, retry } }
+  return { categories, departments, footer, requestGift: () => setRequested(true), gift: { departments, discovery, failed, retry } }
 }
 
 export type ShopDepartments = ReturnType<typeof useShopDepartments>['departments']

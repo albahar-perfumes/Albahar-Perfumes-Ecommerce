@@ -41,6 +41,7 @@ export function SignupPage() {
       ga4.signUp()
       navigate(redirect)
     } catch (err) {
+      if (err instanceof Error && err.message === 'Invalid phone number') return fail(() => i18n.t('Invalid phone number'))
       fail(() => err instanceof Error ? i18n.t(err.message) : i18n.t('Signup failed'))
     } finally {
       setLoading(false)
@@ -51,8 +52,8 @@ export function SignupPage() {
     <SplitPage title={i18n.t('Sign Up')} intro={i18n.t('Save your addresses and track your orders.')}>
       <Seo title={i18n.t('Sign Up')} description={i18n.t('Create an account at {brand}', { brand: ALBAHAR_BRAND })} />
       <form onSubmit={handleSubmit} className="shop-form">
-        <Field {...field('name_ar')} label={i18n.t('Name (Arabic)')} half required minLength={2} maxLength={200} />
-        <Field {...field('name_en')} label={i18n.t('Name (English)')} half required minLength={2} maxLength={200} />
+        <Field {...field('name_ar')} label={i18n.t('Name (Arabic)')} half required minLength={2} maxLength={100} />
+        <Field {...field('name_en')} label={i18n.t('Name (English)')} half required minLength={2} maxLength={100} />
         <Field {...field('email')} label={i18n.t('Email')} type="email" required dir="ltr" autoComplete="email" maxLength={200} />
         <Field {...field('phone')} label={i18n.t('Phone')} type="tel" note={i18n.t('Optional')} dir="ltr" autoComplete="tel" />
         <Field {...field('password')} label={i18n.t('Password')} type="password" note={i18n.t('At least 8 characters')} half required dir="ltr" autoComplete="new-password" />

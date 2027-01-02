@@ -15,23 +15,38 @@ export default function AdminPartners() {
   const { data, loading, error, reload } = useAdminFetch(signal => fetchApi<Partner[]>('/admin/partners', undefined, signal))
   const { editor, add, open, close } = useInlineEditor<Partner>(loading)
   const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<'conflict' | 'failed' | null>(null)
   const [edited, setEdited] = useState(false)
-  const nameInput = useFailedSaveFocus(failed, saving)
+  const nameInput = useFailedSaveFocus(!!failure, saving)
   const current = editor === 'new' ? null : editor
   async function save(form: FormData) {
-    setSaving(true); setFailed(false)
+    setFailure(null)
+    const values: Partial<Partner> = {
+      name: String(form.get('name')).trim(), phone: String(form.get('phone')).trim(),
+      notes: String(form.get('notes')).trim(), active: Number(form.has('active')),
+    }
+    if (current) {
+      for (const key of Object.keys(values) as (keyof Partner)[]) {
+        if (values[key] === current[key]) delete values[key]
+      }
+      if (!Object.keys(values).length) { close(); reload(); return }
+    }
+    setSaving(true)
     try {
       await fetchApi(current ? `/admin/partners/${current.id}` : '/admin/partners', {
-        method: current ? 'PATCH' : 'POST', body: JSON.stringify({ name: form.get('name'), phone: form.get('phone'), notes: form.get('notes'), active: form.has('active') }),
+        method: current ? 'PATCH' : 'POST', body: JSON.stringify(current ? { ...values, expected: current } : values),
       })
       close(); reload()
-    } catch { setFailed(true) } finally { setSaving(false) }
+    } catch (e) {
+      if (e instanceof Error && e.message === 'PARTNER_CHANGED') {
+        setFailure('conflict'); reload()
+      } else setFailure('failed')
+    } finally { setSaving(false) }
   }
   return <div className="max-w-4xl">
     <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
       <h1 className="text-2xl font-semibold">{i18n.t('Partners')}</h1>
-      <Button ref={add} disabled={saving} onClick={() => { if (editor) close(); else open('new'); setFailed(false); setEdited(false) }}>{editor ? i18n.t('Cancel') : i18n.t('Add partner')}</Button>
+      <Button ref={add} disabled={saving} onClick={() => { if (editor) close(); else open('new'); setFailure(null); setEdited(false) }}>{editor ? i18n.t('Cancel') : i18n.t('Add partner')}</Button>
     </div>
     {editor && <form onInput={e => setEdited(isEdited(e.currentTarget))} onSubmit={e => { e.preventDefault(); void save(new FormData(e.currentTarget)) }}>
       <UnsavedChanges when={edited} />
@@ -42,7 +57,9 @@ export default function AdminPartners() {
         <label className="flex gap-3 items-center min-h-11"><input type="checkbox" className="size-5 accent-primary-button" name="active" defaultChecked={current ? !!current.active : true} />{i18n.t('Active')}</label>
         <Button className="justify-self-end">{i18n.t('Save partner')}</Button>
       </fieldset>
-      {failed && <p role="alert" className="text-destructive">{i18n.t('Could not save. Check the details and try again.')}</p>}
+      {failure && <p role="alert" className="text-destructive">{failure === 'conflict'
+        ? <>{i18n.t('Another editor saved changes. Reload to open the latest version.')} {i18n.t('Unsaved changes will be lost.')}</>
+        : i18n.t('Could not save. Check the details and try again.')}</p>}
     </form>}
     <PricingState loading={loading} error={error} empty={!data?.length}>
       {data?.map(p => <div key={p.id} className="flex flex-wrap gap-4 items-center py-3 border-b border-border">

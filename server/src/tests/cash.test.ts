@@ -25,7 +25,7 @@ async function read(id: number) {
   const response = await app.fetch(`/api/admin/orders/${id}`, { headers: owner })
   return (await response.json() as { data: { status: string; payment_status: string; payment_method: string; total: number; shipping_fee: number;
     settlement_status: string | null; settlement_received_on: string | null;
-    history: { field: string; new_value: string; actor: string; staff_id: number; old_value: string; note: string; created_at: string }[] } }).data
+    history: { id: number; field: string; new_value: string; actor: string; staff_id: number; old_value: string; note: string; created_at: string }[] } }).data
 }
 
 it('checks the destination and final total before confirming a guest cash order without charging online', async () => {
@@ -61,7 +61,7 @@ it('checks the destination and final total before confirming a guest cash order 
   assert.ok(app.armada.alerts[0].includes(`#${data.order_id}`))
   assert.match(app.armada.alerts[0], /الدفع عند الاستلام/)
   const status = await app.fetch(`/api/payment/status?order_id=${data.order_id}&sig=${data.sig}`)
-  assert.deepEqual(await status.json(), { ok: true, data: { status: 'cash_on_delivery' } })
+  assert.deepEqual(await status.json(), { ok: true, data: { status: 'cash_on_delivery', order_status: 'confirmed' } })
   const items = () => app.fetch(`/api/payment/order-items?order_id=${data.order_id}&sig=${data.sig}`)
   assert.partialDeepStrictEqual(await (await items()).json(), { ok: true, data: { order_id: data.order_id, total: 15.345, items: [{ product_id: 2, quantity: 1, unit_price: 12.345 }] } })
   assert.equal(getLastUpayChargeBody(), charge)
@@ -118,8 +118,14 @@ it('uses the saved destination and charges the same fee, then records cash once 
     assert.deepEqual([order.status, order.payment_status], index === 0 ? ['dispatched', 'pending'] : ['delivered', 'paid'])
   }
   assert.deepEqual((await read(id)).history.filter(e => e.new_value === 'paid').map(e => e.actor), ['armada'])
-  assert.deepEqual(await (await app.fetch(confirmation)).json(), { ok: true, data: { status: 'cash_paid' } })
+  assert.deepEqual(await (await app.fetch(confirmation)).json(), { ok: true, data: { status: 'cash_paid', order_status: 'delivered' } })
   assert.equal((await app.fetch(confirmation.replace('status', 'order-items'))).status, 200)
+  const correction = await app.fetch(`/api/admin/orders/${id}/cash-payment`, {
+    method: 'POST', headers: { ...owner, 'If-Match': `"${(await read(id)).history[0].id}"` },
+    body: JSON.stringify({ payment_status: 'pending', note: 'Driver did not collect' }),
+  })
+  assert.equal(correction.status, 200)
+  assert.deepEqual(await (await app.fetch(confirmation)).json(), { ok: true, data: { status: 'cash_on_delivery', order_status: 'delivered' } })
   const sig = createHmac('sha256', 'test-secret-for-integration-tests-32chars').update(String(online)).digest('hex')
   const unpaid = await app.fetch(`/api/payment/order-items?order_id=${online}&sig=${sig}`)
   assert.equal(unpaid.status, 404, 'an unpaid online order is not a purchase')
@@ -170,6 +176,44 @@ it('confirms a direct cash attempt once across concurrent retries and rejects re
   app.db.exec("UPDATE orders SET created_at=datetime('now','-1 day') WHERE buy_now=1")
   assert.equal((await recover()).status, 410)
   assert.equal((await checkout(fields)).status, 409, 'expiry must not reopen a previous order or accept a duplicate')
+})
+
+it('checks the published Kuwait estimate in the checkout language only for new orders', async () => {
+  app.db.exec(`UPDATE products SET stock=3 WHERE id=2;
+    UPDATE store_settings SET value='{"en":"Within [number] days","ar":"غداً"}' WHERE key='deliveryEstimate'`)
+  async function publish(deliveryEstimate: { ar?: string; en?: string }) {
+    const result = await app.fetch('/api/admin/settings', { method: 'PATCH', headers: owner, body: JSON.stringify({ deliveryEstimate }) })
+    assert.equal(result.status, 200)
+  }
+  await publish({ ar: 'خلال يومين' })
+  const attempt = { cash_attempt: crypto.randomUUID(), locale: 'en', expected_estimate: '' }
+  const confirmed = await checkout(attempt)
+  assert.equal(confirmed.status, 200)
+  await publish({ en: 'Within 14 days' })
+  assert.deepEqual(await (await checkout(attempt)).json(), await confirmed.json())
+  for (const fields of [{ payment_method: 'online', locale: 'en', expected_estimate: '' }, { locale: 'ar', expected_estimate: 'غداً' }]) {
+    const rejected = await checkout(fields)
+    assert.equal(rejected.status, 400)
+    assert.deepEqual(await rejected.json(), { ok: false, error: 'CHECKOUT_ESTIMATE_CHANGED' })
+  }
+  assert.equal((await checkout({ locale: 'ar', expected_estimate: 'خلال يومين' })).status, 200)
+})
+
+it('retries a cart cash order without reserving stock, using a coupon or notifying staff twice', async () => {
+  app.db.exec(`UPDATE products SET stock=6, price=5 WHERE id=2;
+    INSERT INTO coupons (code, type, value, min_order, active) VALUES ('CART', 'fixed', 1, 0, 1)`)
+  const fields = { cash_attempt: crypto.randomUUID(), items: [{ product_id: 2, quantity: 2 }], coupon_code: 'CART' }
+  const alerts = app.armada.alerts.length
+  const first = await checkout(fields)
+  assert.equal(first.status, 200)
+  const retry = await checkout(fields)
+  assert.deepEqual(await retry.json(), await first.json())
+  assert.equal(app.armada.alerts.length, alerts + 1)
+  assert.equal(app.db.prepare('SELECT stock FROM products WHERE id=2').pluck().get(), 4)
+  assert.equal(app.db.prepare("SELECT used_count FROM coupons WHERE code='CART'").pluck().get(), 1)
+  assert.equal((await checkout({ ...fields, buy_now: true })).status, 409)
+  assert.equal((await checkout({ ...fields, cash_attempt: '' })).status, 400)
+  assert.equal((await checkout({ ...fields, cash_attempt: crypto.randomUUID() })).status, 200)
 })
 
 it('only the purchasing account can recover a signed-in cash order', async () => {

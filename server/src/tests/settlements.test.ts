@@ -21,8 +21,12 @@ async function checkout(payment_method = 'cash_on_delivery') {
   assert.equal(response.status, 200)
   return (await response.json() as { data: { order_id: number; sig: string } }).data
 }
+function paymentTag(ids: number[]) {
+  const latest = app.db.prepare("SELECT MAX(id) FROM order_history WHERE order_id = ? AND field = 'payment'").pluck()
+  return `"${ids.map(id => `${id}:${latest.get(id) ?? 0}`).join(',')}"`
+}
 const receive = (order_ids: number[], received_on: string, user = staff) => app.fetch('/api/admin/orders/settlements', {
-  method: 'POST', headers: auth(user), body: JSON.stringify({ order_ids, received_on }),
+  method: 'POST', headers: { ...auth(user), 'If-Match': paymentTag(order_ids) }, body: JSON.stringify({ order_ids, received_on }),
 })
 
 it('counts only matching orders when filtering payment method and settlement together', async () => {
@@ -49,6 +53,8 @@ it('records one transfer on each cash order or rejects the whole selection', asy
   const date = today
   const cashier = await app.loginAs('staff', ['view_orders', 'record_payments_and_refunds'])
   assert.equal((await receive(ids, date, cashier)).status, 403)
+  const unversioned = await app.fetch('/api/admin/orders/settlements', { method: 'POST', headers: auth(staff), body: JSON.stringify({ order_ids: ids, received_on: date }) })
+  assert.equal(unversioned.status, 412)
   assert.equal((await receive(ids, '2025-02-29')).status, 400)
   assert.equal((await receive(ids, '2999-01-01')).status, 400)
   assert.equal((await receive(ids, '2000-01-01')).status, 409)

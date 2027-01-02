@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { useSettings } from '../contexts/SettingsContext'
@@ -39,8 +39,9 @@ const emptyAddress: AddressForm = { label: '', street: '', city: 'Kuwait', area:
 interface Submission {
   userId?: number
   snapshot: string
-  attempt?: ReturnType<typeof cashAttempt>
+  attempt: ReturnType<typeof cashAttempt>
   phone: string
+  couponCode: string
   total: number
   cash: boolean
   /** Set for a saved address. */
@@ -48,13 +49,31 @@ interface Submission {
   request: ReturnType<typeof initiatePayment>
 }
 const pendingCash = new Map<string, Submission>()
+
+// The gateway can return in another tab. Keep only the eight latest orders in either store.
+function saveCheckout(storage: Storage, key: string, snapshot: string) {
+  storage.setItem(key, snapshot)
+  const saved = Object.keys(storage).filter(k => /^checkout:\d+:(guest|\d+)$/.test(k))
+  saved.sort((a, b) => Number(b.split(':')[1]) - Number(a.split(':')[1]))
+  for (const old of saved.slice(8)) storage.removeItem(old)
+}
+
 /** Keeps the address of a payment for Back and Reload. Nothing on the page changes, so the router need not know. */
 function keepAddress(id: number) {
   const url = new URL(window.location.href)
   url.searchParams.set('address', String(id))
   window.history.replaceState(window.history.state, '', url)
 }
-const stockRefusal = /insufficient stock|stock conflict|one of its sizes|does not belong/i
+const stockRefusal = /insufficient stock|stock conflict|one of its sizes|does not belong|CART_UNAVAILABLE/i
+
+// A stock refresh can replace cart lines without changing the discount or sale eligibility.
+function sameCouponCart(before: CartItem[], after: CartItem[]) {
+  return cartSnapshot(before) === cartSnapshot(after) && before.every((item, i) => {
+    const next = after[i]
+    return itemPrice(item) === itemPrice(next)
+      && ((item.variant ?? item.product).list_price ?? null) === ((next.variant ?? next.product).list_price ?? null)
+  })
+}
 
 export function CheckoutPage() {
   useLingui()
@@ -67,24 +86,25 @@ export function CheckoutPage() {
       <Link to="/products" className="g1-text-link">{i18n.t('Browse products')}</Link>
     </div>
   }
-  return <Checkout key={`${user?.id ?? 'guest'}:${selection?.url ?? 'cart'}`} selection={selection} />
+  const attemptKey = `cash:${user?.id ?? 'guest'}:${selection?.url ?? 'cart'}`
+  return <Checkout key={attemptKey} attemptKey={attemptKey} selection={selection} />
 }
 
-function Checkout({ selection }: { selection: Selection | null }) {
+function Checkout({ selection, attemptKey }: { selection: Selection | null; attemptKey: string }) {
   useLingui()
   const { locale } = useLocale()
-  const { settings, failed: settingsFailed, cashLimitRejected, refreshCashLimit, reload: reloadSettings } = useSettings()
+  const { settings, pending: settingsPending, failed: settingsFailed, cashLimitRejected, estimateRejected, refreshCheckout, reload: reloadSettings } = useSettings()
   const { user, token, checkSession } = useAuth()
   // Another tab can log in or out before this page hears about it. Requests keep to this page's login.
   const pageToken = user && token
   const login = asLogin(pageToken)
   const cart = useCart()
-  const snapshot = selection ? `cash:${user?.id ?? 'guest'}:${selection.url}` : cartSnapshot(cart.items)
-  const [attempt] = useState(() => selection ? cashAttempt(snapshot) : undefined)
-  const [submission, setSubmission] = useState(() => pendingCash.get(snapshot))
-  const [recover, setRecover] = useState(() => !!attempt?.current() && !submission)
+  // Keep an unresolved order visible after an edit. Only its submitted revision can be cleared.
+  const [submission, setSubmission] = useState(() => pendingCash.get(attemptKey))
+  const [attempt] = useState(() => submission?.attempt ?? cashAttempt(attemptKey))
+  const [recover, setRecover] = useState(() => !submission && !!attempt.current())
   const [checking, setChecking] = useState(false)
-  useEffect(() => attempt?.watch(() => setRecover(true)), [attempt])
+  useEffect(() => attempt.watch(() => setRecover(true)), [attempt])
   const [directItems, setDirectItems] = useState<CartItem[]>([])
   const refreshSelection = useCallback(async (signal?: AbortSignal) => {
     if (!selection || recover) return false
@@ -111,6 +131,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [cashChosen, setCash] = useState(false)
   const [blockedPhone, setBlockedPhone] = useState('')
   const [coupon, setCoupon] = useState('')
+  const [reviewBreakdown, setReviewBreakdown] = useState<'amount' | 'sale' | null>(null)
   const [applied, setApplied] = useState<{ code: string; discount: number; skipped: boolean; items: typeof items } | null>(null)
   const couponRequest = useRef(0)
   const [checkingCoupon, setCheckingCoupon] = useState(false)
@@ -132,12 +153,18 @@ function Checkout({ selection }: { selection: Selection | null }) {
   const [phone, setPhone] = useState(user?.phone || '')
   const [phoneError, setPhoneError] = useState<'' | 'missing' | 'invalid' | 'country'>('')
   const destinations = useDestinations()
-  const { shipTo, setCountry } = useShippingCountry()
+  const { shipTo: cartCountry, setCountry: setCartCountry } = useShippingCountry()
+  // Another tab can change the cart country after this checkout has shown a recipient.
+  const [shipTo, setShipTo] = useState(cartCountry)
+  function setCountry(country: typeof shipTo) {
+    setShipTo(country)
+    setCartCountry(country)
+  }
   // After a payment, the link holds its address. A shopper who tries again must not pay for another recipient.
   const [params] = useSearchParams()
   const [paidAddress] = useState(() => params.get('address'))
   useEffect(() => { if (paidAddress !== null && chosenAddress && chosenAddress > 0) keepAddress(chosenAddress) }, [paidAddress, chosenAddress])
-  // Until the shopper chooses, use the address of that payment, or the first one in the country that the cart shows.
+  // Until the shopper chooses, use the payment address or the first address in the starting country.
   // Never pick another country for them, or another address when that one is gone.
   const suggested = paidAddress !== null ? addresses.find(a => a.id === positiveInt(paidAddress)) : addresses.find(a => countryAbroad(a) === shipTo)
   const selectedAddress = chosenAddress === null ? suggested?.id ?? null
@@ -187,6 +214,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
     return () => cancelAnimationFrame(frame)
   }, [submission])
 
+  // Check the latest cart on refusal. Clearing a paid cart must not subscribe to the result again during navigation.
+  const rejectUnavailable = useEffectEvent((snapshot: string, error: unknown) => {
+    if (snapshot === cartSnapshot(items)) prices.rejectPrices(error)
+  })
   // Both the submitting form and a shopper returning to it observe the same result.
   const { retryPrices } = prices
   useEffect(() => {
@@ -196,14 +227,17 @@ function Checkout({ selection }: { selection: Selection | null }) {
     const stillHere = () => active && checkoutRef.current && window.location.pathname + window.location.search === path
     submission.request.then(result => {
       if (!stillHere()) return
-      if (submission.userId !== user?.id) return setSubmission(undefined)
+      if (submission.userId !== user?.id || !checkSession()) return setSubmission(undefined)
       if (result.payment_method === 'cash_on_delivery') {
-        submission.attempt?.acknowledge()
+        attempt.acknowledge()
         navigate(`/payment/return?status=cash_on_delivery&order_id=${result.order_id}`, { replace: true, state: { sig: result.sig } })
       } else if (result.url) {
-        try {
-          if (!selection) sessionStorage.setItem(`checkout:${result.order_id}`, submission.snapshot)
-        } catch { /* A payment can proceed even if the cart cannot be saved. */ }
+        if (!selection) {
+          const key = `checkout:${result.order_id}:${submission.userId ?? 'guest'}`
+          try { saveCheckout(localStorage, key, submission.snapshot) } catch {
+            try { saveCheckout(sessionStorage, key, submission.snapshot) } catch { /* Payment can still proceed. */ }
+          }
+        }
         if (submission.addressId) keepAddress(submission.addressId)
         window.location.href = result.url
       } else {
@@ -222,12 +256,16 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setPayError(raw)
         return
       }
-      if (submission.attempt?.current() || raw === 'CASH_PENDING') {
+      if (attempt.current() || raw === 'CASH_PENDING') {
         setRecover(true)
         setPayError(raw === 'CASH_PENDING' ? raw : 'NETWORK')
         return
       }
-      if (raw === 'CASH_PHONE') {
+      if (!selection && raw === 'CART_UNAVAILABLE') {
+        rejectUnavailable(submission.snapshot, error)
+        return
+      }
+      if (raw === 'INVALID_PHONE' || raw === 'CASH_PHONE') {
         setPhone(submission.phone)
         setPhoneError('invalid')
         return
@@ -246,31 +284,42 @@ function Checkout({ selection }: { selection: Selection | null }) {
         setLoadingAddr(true)
         setAddressCheck(n => n + 1)
       }
-      const stale = raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
-      if (stale || raw === 'ADDRESS_CHANGED' || raw === 'DESTINATION_CLOSED' || raw.startsWith('EXPORT_') || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
+      const estimateChanged = raw === 'CHECKOUT_ESTIMATE_CHANGED'
+      const breakdownChanged = raw === 'CHECKOUT_BREAKDOWN_CHANGED' || raw === 'CHECKOUT_COUPON_SALE_CHANGED'
+      if (breakdownChanged) {
+        setCoupon(submission.couponCode)
+        setReviewBreakdown(raw === 'CHECKOUT_COUPON_SALE_CHANGED' ? 'sale' : 'amount')
+      }
+      const stale = breakdownChanged || raw.startsWith('COUPON_') || raw === 'MIN_ORDER_NOT_MET' || raw === 'CHECKOUT_TOTAL_CHANGED'
+        || raw === 'CHECKOUT_SIZE_CHANGED' || raw === 'CHECKOUT_PRODUCT_CHANGED'
+      if (stale || estimateChanged || raw === 'ADDRESS_CHANGED' || raw === 'DESTINATION_CLOSED' || raw.startsWith('EXPORT_') || raw === 'CASH_ADDRESS' || raw === 'CASH_LIMIT') {
         setQuote(null)
         setRetry(n => n + 1)
-        if (raw !== 'CASH_LIMIT') reloadSettings()
+        if (raw !== 'CASH_LIMIT' && !estimateChanged) reloadSettings()
       }
-      if (stale || (selection && stockRefusal.test(raw))) {
+      if (!selection && raw.startsWith('Insufficient stock')) {
+        retryPrices()
+      } else if (stale || (selection && stockRefusal.test(raw))) {
         if (selection && stockRefusal.test(raw)) setDirectItems([])
         setApplied(null)
-        retryPrices()
+        // The server already matched every price and size. Reloading Buy Now would discard a newly reapplied code.
+        if (!breakdownChanged) retryPrices()
       }
-      setPayError(raw)
+      if (!breakdownChanged) setPayError(raw)
     })
     return () => { active = false }
-  }, [submission, navigate, user?.id, reloadSettings, retryPrices, selection])
+  }, [submission, navigate, user?.id, reloadSettings, retryPrices, selection, attempt, checkSession])
 
+  const cartFailed = !selection && prices.failed
   useEffect(() => {
     if (phoneError === 'invalid' || phoneError === 'country') { phoneInput.current?.focus(); return }
-    if (!payError || payError === 'NO_ADDRESS' || payError === 'LOAD') return
+    if ((!payError && !reviewBreakdown && !cartFailed) || payError === 'NO_ADDRESS' || payError === 'LOAD') return
     const frame = requestAnimationFrame(() => {
       alert.current?.focus({ preventScroll: true })
       alert.current?.scrollIntoView({ block: 'center' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [payError, phoneError])
+  }, [payError, phoneError, reviewBreakdown, cartFailed])
 
   useEffect(() => {
     if (!user?.id || !checkSession()) return
@@ -308,7 +357,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
     return () => { clearTimeout(timer); ac.abort() }
   }, [destination, abroad, parcel, retry, pageToken, checkSession])
 
-  const couponApplied = applied?.items === items ? applied.code : ''
+  const couponApplied = applied && (applied.items === items || (!selection && sameCouponCart(applied.items, items))) ? applied.code : ''
   const discount = couponApplied && applied ? applied.discount : 0
   const threshold = abroad ? quote?.exported?.freeOver : settings?.freeDeliveryThreshold
   const free = threshold != null && Math.round((subtotal - discount) * 1000) >= Math.round(threshold * 1000)
@@ -338,9 +387,13 @@ function Checkout({ selection }: { selection: Selection | null }) {
     : !destination || !quote ? i18n.t('Select a Kuwait delivery address to pay in cash.')
     : !quote.kuwait_address ? cashAddressError : ''
   // An empty estimate has loaded too. Shoppers can still buy without one. Abroad, the quote brings its own estimate.
-  const hasEstimate = !!abroad || settings?.deliveryEstimate?.[locale] !== undefined
+  const hasEstimate = !!abroad || (!estimateRejected && settings?.deliveryEstimate?.[locale] !== undefined)
+  const totalPending = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || checkingCoupon
+  const zeroTotal = !totalPending && !abroad && !!quote && grandTotal === 0
   const cashRefusal = payError === 'CASH_LIMIT' || payError === 'CASH_BLOCKED'
-  const disabled = !hasEstimate || prices.pending || loadingAddr || feeLoading || feeFailed || !!exportProblem || checkingCoupon || savingAddr || showAddrForm || (cash && !!cashReason)
+  const needsCode = !!reviewBreakdown && !!coupon.trim() && !couponApplied
+  const needsSettings = !!reviewBreakdown && !abroad && (settingsPending || settingsFailed)
+  const disabled = needsCode || needsSettings || totalPending || !!prices.shortage || !!exportProblem || zeroTotal || savingAddr || showAddrForm || (cash && !!cashReason)
   const submitLabel = cash ? i18n.t('Place order') : i18n.t('Pay')
   const pixelFired = useRef(false)
 
@@ -384,9 +437,14 @@ function Checkout({ selection }: { selection: Selection | null }) {
     switch (msg) {
       case 'NO_ADDRESS': return i18n.t('Please select a delivery address')
       case 'ADDRESS_CHANGED': return i18n.t('This address has changed. Check it before you pay.')
+      case 'CART_CHANGED': return i18n.t('Your cart changed. Review products, sizes and prices before paying.')
+      case 'CHECKOUT_SIZE_CHANGED': return i18n.t('A size changed. Review your order before paying.')
+      case 'CHECKOUT_ESTIMATE_CHANGED': return i18n.t('The delivery estimate changed. Review it before paying.')
+      case 'CHECKOUT_PRODUCT_CHANGED': return i18n.t('A product changed. Review your order before trying again.')
       case 'CASH_ADDRESS': return cashAddressError
       case 'CASH_STORAGE': return i18n.t('No order was placed. Free up browser storage for cash on delivery or pay online.')
       case 'CASH_PENDING': return i18n.t('Your cash order is processing in another tab.')
+      case 'PAYMENT_BUSY': return i18n.t('Payment was not completed. You can try again.')
       case 'CASH_ATTEMPT_CONFLICT': return i18n.t('Could not confirm your order')
       case 'CASH_ATTEMPT_EXPIRED': return i18n.t('The 24-hour recovery window has ended. Contact us if you need help with this order.')
       case 'DESTINATION_CLOSED': case 'EXPORT_BLOCKED': case 'EXPORT_TOO_HEAVY': case 'EXPORT_VALUE': return i18n.t('We cannot ship this order to the selected address. Review it and try again.')
@@ -452,7 +510,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
   }
 
   function handlePay() {
-    if (pendingCash.has(snapshot) || !checkSession()) return
+    if (pendingCash.has(attemptKey) || !checkSession()) return
     if (!user) {
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
         setGuestEmailError(true)
@@ -468,13 +526,17 @@ function Checkout({ selection }: { selection: Selection | null }) {
     }
 
     const trimmedPhone = phone.trim()
-    if (!trimmedPhone) {
-      setPhoneError('missing')
+    // Match deliveryPhone and validPhone without importing the server's database code.
+    const digits = trimmedPhone.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).replace(/\D/g, '').replace(/^00/, '')
+    const domesticPhone = digits.length === 8 ? `965${digits}` : digits
+    if (!trimmedPhone || (!abroad && !/^[1-9]\d{7,14}$/.test(domesticPhone))) {
+      setPhoneError(trimmedPhone ? 'invalid' : 'missing')
       phoneInput.current?.focus()
       return
     }
 
     setPayError('')
+    setReviewBreakdown(null)
     setPhoneError('')
     // Paying confirms the suggested address. If it is gone afterwards, the shopper must choose again.
     setSelectedAddress(selectedAddress)
@@ -485,9 +547,18 @@ function Checkout({ selection }: { selection: Selection | null }) {
       payment_method: cash ? 'cash_on_delivery' : 'online',
       items: cartLines(items),
       coupon_code: couponApplied || undefined,
+      expected_coupon_skipped: couponApplied ? applied?.skipped : undefined,
       expected_total: grandTotal,
+      expected_discount: discount,
+      expected_shipping_fee: effectiveFee,
       expected_duties: quote?.exported?.duties,
-      expected_prices: items.map(item => ({ price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null })),
+      expected_estimate: abroad ? quote?.exported?.estimate[locale] : settings?.deliveryEstimate[locale],
+      expected_prices: items.map(item => ({
+        price: itemPrice(item), list_price: (item.variant ?? item.product).list_price ?? null,
+        product_name_en: item.product.name_en, product_name_ar: item.product.name_ar, product_sku: item.product.sku,
+        size_en: item.variant?.name_en ?? item.product.volume ?? '',
+        size_ar: item.variant?.name_ar ?? item.product.volume ?? '',
+      })),
       address_id: user ? (selectedAddress || undefined) : undefined,
       expected_address: addresses.find(a => a.id === selectedAddress),
       address: guestAddress ?? undefined,
@@ -495,37 +566,41 @@ function Checkout({ selection }: { selection: Selection | null }) {
       phone: trimmedPhone,
       ...(!user ? { guest_email: guestEmail.trim(), guest_name: guestName.trim() } : {}),
     }, login)
-    const request = attempt ? attempt.submit(cash, checkSession, send) : send()
-    const pending = { userId: user?.id, addressId: user ? selectedAddress : undefined, phone: trimmedPhone, total: grandTotal, cash, snapshot, request, attempt }
+    const snapshot = cartSnapshot(items)
+    const request = attempt.submit(cash, checkSession, send, selection ? undefined : { snapshot, checkCart: cart.checkoutGuard() })
+    const pending = { userId: user?.id, addressId: user ? selectedAddress : undefined, phone: trimmedPhone, couponCode: couponApplied, total: grandTotal, cash, snapshot, request, attempt }
     // Finish cart bookkeeping even when the shopper leaves the route.
-    if (cash) pendingCash.set(snapshot, pending)
+    if (cash) pendingCash.set(attemptKey, pending)
     request.then(result => {
       // Once settled, an absent shopper recovers the receipt via the server.
-      if (cash) pendingCash.delete(snapshot)
-      if (!selection && result.payment_method === 'cash_on_delivery') cart.clearCart(items)
+      if (cash) pendingCash.delete(attemptKey)
+      if (!selection && result.payment_method === 'cash_on_delivery' && checkSession()) cart.clearCart(items)
     }, error => {
-      if (cash) pendingCash.delete(snapshot)
-      if (error instanceof Error && error.message === 'CASH_LIMIT') refreshCashLimit()
+      if (cash) pendingCash.delete(attemptKey)
+      if (error instanceof Error && error.message === 'CASH_LIMIT') refreshCheckout('cashLimit')
+      if (!abroad && error instanceof Error && error.message === 'CHECKOUT_ESTIMATE_CHANGED') refreshCheckout('estimate')
     })
     setSubmission(pending)
   }
 
   function startOver() {
-    attempt?.acknowledge()
     setPayError('')
+    if (!attempt.acknowledge()) return
+    if (!selection) cart.syncCart()
     setRecover(false)
     heading.current?.focus()
   }
 
   async function checkCash() {
-    if (!attempt || checking || !checkSession()) return
+    if (checking || !checkSession()) return
     const path = window.location.href
     setChecking(true)
     try {
       const receipt = await attempt.recover(guestEmail.trim(), phone.trim(), checkSession, login)
-      if (!checkoutRef.current || path !== window.location.href) return
+      if (!checkoutRef.current || path !== window.location.href || !checkSession()) return
       if (receipt) {
-        attempt.acknowledge()
+        if (!attempt.acknowledge()) return setPayError('')
+        if (!selection) attempt.clearSubmittedCart(items, cart.clearCart, cart.syncCart)
         navigate(`/payment/return?status=cash_on_delivery&order_id=${receipt.order_id}`, { replace: true, state: { sig: receipt.sig } })
       } else startOver()
     } catch (error) {
@@ -544,12 +619,12 @@ function Checkout({ selection }: { selection: Selection | null }) {
     }
   }, [emptySelection, loadingSelection])
   if (!submission && !loadingSelection && (recover || items.length === 0)) {
-    if (selection) return <div ref={checkoutRef} className="g1-shop order-page" data-recovery={recover || undefined} aria-busy={prices.pending && !prices.failed}>
+    if (selection || recover) return <div ref={checkoutRef} className="g1-shop order-page" data-recovery={recover || undefined} aria-busy={prices.pending && !prices.failed}>
       <Seo title={i18n.t('Checkout')} />
       <OrderNavigation product={product} />
       <div className="order-head">
         <h1 ref={heading} tabIndex={-1} className="g1-shop-title">{i18n.t('Checkout')}</h1>
-        <CheckoutProgress current={recover ? 'payment' : 'delivery'} direct />
+        <CheckoutProgress current={recover ? 'payment' : 'delivery'} direct={!!selection} />
       </div>
       {recover ? <section className="order-summary grid gap-4 max-w-lg">
         <h2 tabIndex={-1} ref={recoveryHeading}>{i18n.t('Cash on delivery')}</h2>
@@ -573,7 +648,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
       <div className="g1-shop order-page">
         <Seo title={i18n.t('Checkout')} />
         <OrderNavigation />
-        <h1 className="g1-shop-title mb-4">{i18n.t('No items to checkout')}</h1>
+        <h1 className="g1-shop-title mb-4" ref={alert} tabIndex={-1}>{i18n.t('No items to checkout')}</h1>
         <Link to="/products" className="g1-text-link">
           {i18n.t('Browse products')}
         </Link>
@@ -583,8 +658,8 @@ function Checkout({ selection }: { selection: Selection | null }) {
 
   // An open address form shows the estimate of its own country. Before there is an address, use the country from the cart.
   const estimateFor = showAddrForm ? addrForm.country : destination ? abroad : shipTo
-  const estimate = estimateFor && !(estimateFor === abroad && quote?.closed)
-    ? ((estimateFor === abroad && quote?.exported) || destinations?.find(d => d.country === estimateFor))?.estimate : null
+  const useQuote = estimateFor === abroad && (quote?.exported || quote?.closed || payError === 'CHECKOUT_ESTIMATE_CHANGED')
+  const estimate = useQuote ? quote?.exported?.estimate : destinations?.find(d => d.country === estimateFor)?.estimate
   const deliveryReady = hasEstimate && !!destination && !showAddrForm && !feeLoading && !feeFailed && !exportProblem && !guestEmailError && !phoneError
   return (
     <div ref={checkoutRef} className="g1-shop order-page">
@@ -619,7 +694,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
       </>}
       <div className="order-layout" data-account={!!user || undefined} inert={!!submission || loadingSelection} aria-hidden={!!submission || loadingSelection}>
         <div className="order-form">
-          <DeliveryEstimate abroad={estimateFor && (estimate ?? null)} />
+          {estimateFor || !estimateRejected ? <DeliveryEstimate abroad={estimateFor && (estimate ?? null)} />
+            : settingsFailed && <p role="alert">{i18n.t('Failed to load data')}{' '}
+              <button type="button" className="min-h-11 underline" onClick={reloadSettings}>{i18n.t('Retry')}</button>
+            </p>}
           <div className="order-heading">
             <h2>{i18n.t('Contact Information')}</h2>
             {!user && <span className="text-sm text-ink-muted">{i18n.t('Guest checkout')}</span>}
@@ -694,7 +772,7 @@ function Checkout({ selection }: { selection: Selection | null }) {
           <fieldset className="order-payment">
             <legend>{i18n.t('Payment method')}</legend>
             <label>
-              <input type="radio" name="payment" checked={!cash} onChange={() => { setCash(false); setPayError('') }} />
+              <input type="radio" name="payment" checked={!cash} disabled={zeroTotal} onChange={() => { setCash(false); setPayError('') }} />
               {i18n.t('Pay online')} <ShopIcon name="card" />
             </label>
             <label>
@@ -706,10 +784,10 @@ function Checkout({ selection }: { selection: Selection | null }) {
                 {limit != null && <>{i18n.t('Cash limit')}: <bdi dir="ltr">{formatKWD(limit)}</bdi></>}
                 {cashLimitRejected && settingsFailed && <button className="min-h-[44px] underline" type="button" onClick={reloadSettings}>{i18n.t('Retry')}</button>}
               </p>
-              {hasEstimate && cashReason && <p ref={cashRefusal ? alert : undefined} role={cashRefusal ? 'alert' : undefined} tabIndex={-1}>{cashReason}</p>}
+              {hasEstimate && !zeroTotal && cashReason && <p ref={cashRefusal ? alert : undefined} role={cashRefusal ? 'alert' : undefined} tabIndex={-1}>{cashReason}</p>}
             </div>
           </fieldset>
-          {payError && !cashRefusal &&
+          {payError && !cashRefusal && !(zeroTotal && payError === 'CASH_STORAGE') &&
             <p role="alert" tabIndex={-1} ref={alert} className="text-sm">{paymentError(payError)}</p>}
         </div>
         <aside className="order-summary" aria-labelledby="summary-title">
@@ -733,15 +811,26 @@ function Checkout({ selection }: { selection: Selection | null }) {
               })}
             </ul>
           </div>
-          <CartPriceNotice {...prices} />
+          <CartPriceNotice {...prices} ref={cartFailed && !payError && !reviewBreakdown ? alert : undefined} />
+          {(needsCode || reviewBreakdown === 'amount') && <p role="alert" tabIndex={-1} ref={payError ? undefined : alert} className="text-sm">
+            {reviewBreakdown === 'sale' ? i18n.t('The sale items this code covers have changed. Apply the code again or clear it, then review your order.')
+              : needsCode ? i18n.t('The discount or delivery fee changed. Apply the code again or clear it, then review your order.')
+              : i18n.t('The discount or delivery fee changed. Review your order before trying again.')}
+          </p>}
+          {needsSettings && settingsFailed && <p>{i18n.t('Failed to load data')}{' '}
+            <button type="button" className="min-h-11 underline" onClick={reloadSettings}>{i18n.t('Retry')}</button>
+          </p>}
           <CouponInput
             coupon={coupon}
             onCouponChange={v => { couponRequest.current++; setCheckingCoupon(false); setCoupon(v); setCouponError(''); setApplied(null) }}
-            onApply={applyCoupon}
+            onApply={prices.pending ? undefined : applyCoupon}
             couponError={couponError ? codeError(couponError) : ''}
             couponApplied={couponApplied}
           />
           {couponApplied && applied?.skipped && <p className="text-sm text-primary-text">{i18n.t('This discount code does not apply to sale items.')}</p>}
+          {zeroTotal && <p role="alert" className="text-sm">{discount > 0
+            ? i18n.t('Your total must be greater than zero. Change or remove the discount code to continue.')
+            : i18n.t('Your total must be greater than zero. Choose a different product to continue.')}</p>}
           <OrderSummary subtotal={subtotal} discount={discount} effectiveFee={effectiveFee} feeIsFallback={feeIsFallback}
             feeLoading={feeLoading} addressSelected={selectedAddress !== null && !feeFailed && !exportProblem} />
           {quote?.exported && !exportProblem && <ExportNotice quote={quote.exported} total={grandTotal} />}

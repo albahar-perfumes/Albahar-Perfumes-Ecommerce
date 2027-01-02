@@ -56,6 +56,18 @@ test('reordered FAQs keep their own controls, visible keyboard focus and hidden 
   expect(await page.locator('.shop-masthead').evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual((await page.getByRole('heading', {name:'FAQ'}).first().boundingBox())!.y)
 })
 
+test('the homepage drops missing category links after a rename and a deletion', async ({ page, baseURL }) => {
+  await storefront(page, baseURL)
+  const current = categories.filter(c => c.slug !== 'incense').map(c => c.slug === 'musk-oils' ? { ...c, slug: 'musk-collection' } : c)
+  await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: current } }))
+  await page.goto('/?lang=en')
+  const links = page.locator('main .home-departments a')
+  await expect(links.last()).toHaveAttribute('href', '/products/gift-test')
+  expect(await links.evaluateAll(items => items.map(item => item.getAttribute('href')))).toEqual([
+    '/products?category_slug=perfumes', '/products?category_slug=oud-oils', '/products?category_slug=flower-oils', '/products/gift-test',
+  ])
+})
+
 test('Gifts never opens a different department while the current set loads', async ({ page, baseURL }) => {
   await storefront(page, baseURL)
   let release!: () => void
@@ -187,6 +199,15 @@ test('the published offer uses its own caption, destination and catalogue price'
   await expect(hero.getByRole('heading', { level: 1 })).toHaveText('A winter gift')
   await expect(hero.getByRole('link', { name: 'See the box' })).toHaveAttribute('href', '/products/gift-test')
   await expect(hero).toContainText('19.456')
+})
+
+test('a published hero falls back to the catalogue when its product slug becomes a product ID', async ({ page, baseURL }) => {
+  await storefront(page, baseURL, { ...houseHero, destination: { type: 'product', id: 4 } })
+  await page.route('**/api/products/4', route => route.fulfill({ json: { ok: true, data: { ...products[3], slug: '1' } } }))
+  await page.goto('/?lang=en')
+  const hero = page.getByRole('region', { name: 'Saffron Musk' })
+  await expect(hero.getByRole('link')).toHaveAttribute('href', '/products')
+  await expect(hero).not.toContainText('19.456')
 })
 
 test('desktop pauses behind a modal, resumes and respects a manual pause across rotation', async ({ page, baseURL }) => {

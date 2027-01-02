@@ -104,9 +104,11 @@ export default function AdminStaff() {
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name')).trim()
     const email = String(form.get('email')).trim()
-    const phone = String(form.get('phone')).replace(/[\s-]/g, '')
+    const normalizePhone = (value: string) => value.replace(/[\s-]/g, '')
+    const phone = normalizePhone(String(form.get('phone')))
+    const phoneChanged = !person || phone !== normalizePhone(person.phone ?? '')
     const selected = available.filter(p => form.has(p))
-    if (!name || ((!person || phone) && !/^\+?\d{7,15}$/.test(phone))) {
+    if (!name || (phoneChanged && !/^\+?\d{7,15}$/.test(phone))) {
       setFailure(422)
       reveal()
       return
@@ -122,7 +124,7 @@ export default function AdminStaff() {
     if (password) changes.password = password
     if (name !== person.name) changes.name = name
     if (email !== person.email) changes.email = email
-    if (phone !== (person.phone ?? '')) changes.phone = phone
+    if (phoneChanged) changes.phone = phone
     if (!readOnlyAccess && permissions.some(p => selected.includes(p) !== person.permissions.includes(p))) changes.permissions = selected
     if (!Object.keys(changes).length) return show(null)
     await submit(() => updateStaff(person.id, changes))

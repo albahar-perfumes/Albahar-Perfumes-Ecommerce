@@ -13,6 +13,8 @@ import { canTrack, getConsent, savedGrant, subscribeConsent } from '../lib/conse
 import { events, purchaseReported, resumeTracking } from '../lib/events'
 import { cartSnapshot } from '../lib/pricing'
 import { buyNowUrl } from '../lib/buyNow'
+import type { OrderStatus } from '../lib/config'
+import { customerStatusLabel } from '../lib/orderLabels'
 
 export function PaymentReturn() {
   const [params] = useSearchParams()
@@ -22,7 +24,7 @@ export function PaymentReturn() {
 
 function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }) {
   const { i18n } = useLingui()
-  const { user } = useAuth()
+  const { user, checkSession } = useAuth()
   const [countdown, setCountdown] = useState(8)
   const [popupDismissed, setPopupDismissed] = useState(() => window.history.state?.reviewDismissed === true)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -43,6 +45,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   const tracking = `/orders/${orderId}/tracking`
   const [direct, setDirect] = useState<string>()
   const [paidAddress, setPaidAddress] = useState<number | null>()
+  const [orderStatus, setOrderStatus] = useState<OrderStatus>()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>>['status'] | 'error' | 'unconfirmed'>(
     ['success', 'pending', 'cancelled', 'review', 'cash_on_delivery', 'cash_paid', 'refunded', 'refund_pending'].includes(initialStatus) && orderId && sig ? 'pending'
       : 'error'
@@ -64,6 +67,7 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
           const item = result.buy_now
           if (item) setDirect(buyNowUrl(item.product_id, item.quantity, item.variant_id ?? undefined))
           setPaidAddress(result.address_id)
+          setOrderStatus(result.order_status)
           setStatus(result.status)
           return
         }
@@ -80,16 +84,17 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   }, [status, orderId, sig])
 
   useEffect(() => {
-    if (status !== 'success' || !orderId || direct) return
-    // Only clear the cart this tab submitted, even when tracking is off.
-    const key = `checkout:${orderId}`
+    if (status !== 'success' || !orderId || direct || !checkSession()) return
+    const key = `checkout:${orderId}:${user?.id ?? 'guest'}`
     try {
-      const submitted = sessionStorage.getItem(key)
+      const storage = localStorage.getItem(key) === null ? sessionStorage : localStorage
+      const submitted = storage.getItem(key)
       if (!submitted) return
-      sessionStorage.removeItem(key)
-      if (submitted === cartSnapshot(items)) clearCart(items)
+      storage.removeItem(key)
+      // Another tab may have edited the cart while payment was being verified.
+      if (submitted === cartSnapshot(items) && submitted === cartSnapshot(JSON.parse(localStorage.getItem('cart') ?? '[]'))) clearCart(items)
     } catch { /* Preserve the cart if we cannot verify which one was submitted. */ }
-  }, [status, orderId, items, clearCart, direct])
+  }, [status, orderId, items, clearCart, direct, user?.id, checkSession])
 
   const confirmed = ['success', 'cash_on_delivery', 'cash_paid'].includes(status)
   // An active page can report while a review is submitting. Only reloading
@@ -126,16 +131,23 @@ function PaymentResult({ params, sig }: { params: URLSearchParams; sig: string }
   }, [status, popupDismissed, countdown, navigate, tracking, user, sig, submitting])
 
   const cash = status === 'cash_on_delivery' || status === 'cash_paid'
-    || (initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status))
+  const cashLookup = initialStatus === 'cash_on_delivery' && orderId && sig && ['pending', 'unconfirmed', 'cancelled'].includes(status)
   const shop = <ButtonLink to="/products" variant="secondary">{i18n.t('Continue Shopping')}</ButtonLink>
   const contact = (variant?: 'secondary') => <ButtonLink to="/contact" variant={variant}>{i18n.t('Contact Us')}</ButtonLink>
   let title: string, intro: ReactNode, actions: ReactNode, links: ReactNode
 
-  if (cash) {
-    title = status === 'cash_paid' ? i18n.t('Delivered') : status === 'cash_on_delivery' ? i18n.t('Order confirmed') : status === 'cancelled' ? i18n.t('Order cancelled')
-      : status === 'pending' ? i18n.t('Checking your order…') : i18n.t('Could not confirm your order')
-    if (status === 'cash_on_delivery') intro = i18n.t('Pay the driver in cash when your order arrives.')
-    if (status === 'cash_paid') intro = <>{i18n.t('Payment')}: {i18n.t('Paid')}</>
+  if (cash || cashLookup) {
+    if (cash) {
+      const paid = status === 'cash_paid'
+      const fulfilment = orderStatus ?? (paid ? 'delivered' : 'confirmed')
+      title = fulfilment === 'confirmed' ? i18n.t('Order confirmed') : customerStatusLabel(fulfilment)
+      if (!paid && fulfilment === 'returned') intro = i18n.t('No payment due')
+      else if (!paid && ['confirmed', 'packed', 'dispatched'].includes(fulfilment)) {
+        intro = i18n.t('Pay the driver in cash when your order arrives.')
+      } else intro = <>{i18n.t('Payment')}: {paid ? i18n.t('Paid') : i18n.t('Pending')}</>
+    } else {
+      title = status === 'cancelled' ? i18n.t('Order cancelled') : status === 'pending' ? i18n.t('Checking your order…') : i18n.t('Could not confirm your order')
+    }
     actions = <>
       {status === 'unconfirmed' ? <Button type="button" onClick={() => setStatus('pending')}>{i18n.t('Retry')}</Button> : status !== 'pending' && trackOrder('primary')}
       {shop}

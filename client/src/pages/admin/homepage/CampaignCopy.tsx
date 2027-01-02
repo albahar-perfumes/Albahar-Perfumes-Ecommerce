@@ -1,7 +1,8 @@
 import { useContext } from 'react'
 import { useLingui } from '@lingui/react'
 import { useLocale } from '../../../contexts/LocaleContext'
-import { houseScent, questionLimit, type Bilingual, type HeroDestination, type WrittenSection } from '../../../lib/api/homepage'
+import { destinationPath } from '../../../../../server/lib/homepage'
+import { houseScent, matchesChoice, questionLimit, type Bilingual, type HeroDestination, type WrittenSection } from '../../../lib/api/homepage'
 import type { Language } from './CampaignMedia'
 import { InvalidField, keepFocus, useCatalogue } from './sections'
 
@@ -12,17 +13,23 @@ function Destination({ value: d, change }: { value: HeroDestination; change: (va
   const selected = 'id' in d ? `${d.type}:${d.id}` : d.type
   function target(value: string) {
     const [type, id] = value.split(':')
-    const destination: HeroDestination = type === 'product' || type === 'category'
-      ? { type, id: Number(id) } : type === 'house' ? { type } : { type: 'all' }
-    change(destination)
+    if (type === 'product') {
+      const product = products.find(item => item.id === Number(id))!
+      const { sku, name_ar, name_en } = product
+      change({ type, id: product.id, choice: { sku, name_ar, name_en } })
+    } else change(type === 'category' ? { type, id: Number(id) } : type === 'house' ? { type } : { type: 'all' })
   }
-  const [categories, products] = data ?? [[], []]
-  const missing = 'id' in d && !(d.type === 'category' ? categories : products).some(item => item.id === d.id)
+  const [categories, catalogue] = data ?? [[], []]
+  const products = catalogue.filter(product => destinationPath(product.slug))
+  const house = catalogue.find(product => product.sku === 'MUSK-SAFFRON')
+  const showHouse = !house || products.includes(house)
+  const missing = d.type === 'product' ? !products.some(item => item.id === d.id && matchesChoice(d.choice, item))
+    : d.type === 'category' ? !categories.some(item => item.id === d.id) : d.type === 'house' && !showHouse
   return <div role="group" aria-label={i18n.t('Button destination')} tabIndex={-1}>
     <label className="he-copy">{i18n.t('Button destination')}
-      <select name="destination" value={selected} disabled={!data} onChange={e => target(e.target.value)}>
-        {missing && <option disabled value={selected}>{data ? i18n.t('Choose a new destination') : i18n.t('Loading...')}</option>}
-        <option value="house">{i18n.t('Saffron Musk')}</option>
+      <select name="destination" value={missing ? '' : selected} disabled={!data} onChange={e => target(e.target.value)}>
+        {missing && <option disabled value="">{data ? i18n.t('Choose a new destination') : i18n.t('Loading...')}</option>}
+        {showHouse && <option value="house">{i18n.t('Saffron Musk')}</option>}
         <option value="all">{i18n.t('All products')}</option>
         <optgroup label={i18n.t('Categories')}>
           {categories.map(item => <option key={item.id} value={`category:${item.id}`}>{item[`name_${locale}`]}</option>)}

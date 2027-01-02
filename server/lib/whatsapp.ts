@@ -6,6 +6,7 @@ const KAPSO_API = 'https://api.kapso.ai/meta/whatsapp/v24.0'
 const REQUIRED_ENV = ['KAPSO_API_KEY', 'KAPSO_PHONE_NUMBER_ID', 'WHATSAPP_NOTIFY_NUMBER'] as const
 // Meta's code for a free-form message sent outside the 24-hour window.
 const WINDOW_CLOSED = 131047
+const TEXT_MAX = 4000
 // A template body is capped at 1024 characters once its variables are filled
 // in: this is the budget for all variables together.
 const TEMPLATE_PARAM_MAX = 900
@@ -22,9 +23,10 @@ type OrderTemplateParams = [string, string, string, string, string, string]
 interface Alert {
   text: string
   templateParams?: OrderTemplateParams
+  requireFullText?: boolean
 }
 
-export type OrderNotification = Required<Alert>
+export type OrderNotification = Alert & { templateParams: OrderTemplateParams }
 
 // Kapso answers with Meta's `{ error: { code } }` shape for Meta rejections
 // and `{ error: string, code: string }` for its own (billing, rate limits).
@@ -63,17 +65,22 @@ async function postMessage(to: string, payload: Record<string, unknown>): Promis
 
 // Template variables reject newlines, tabs and long runs of spaces, so the
 // multi-line notification is collapsed onto one line.
-const toTemplateParam = (message: string, max = TEMPLATE_PARAM_MAX) =>
-  message.split(/\n+/).map((line) => line.trim()).filter(Boolean).join(' | ').replace(/\s+/g, ' ').substring(0, max)
+const flattenTemplateText = (message: string) =>
+  message.split(/\n+/).map((line) => line.trim()).filter(Boolean).join(' | ').replace(/\s+/g, ' ')
+
+const toTemplateParam = (message: string, max: number) => flattenTemplateText(message).substring(0, max)
 
 // Picks the approved template for a closed window: new-order alerts use the
 // six-variable KAPSO_ORDER_TEMPLATE_NAME when it is set; everything else (and
 // order alerts without it) use the one-variable KAPSO_TEMPLATE_NAME.
-function fallbackTemplate({ text, templateParams }: Alert): { name: string; params: string[] } | undefined {
+function fallbackTemplate({ text, templateParams, requireFullText }: Alert): { name: string; params: string[] } | undefined {
   const orderTemplate = process.env.KAPSO_ORDER_TEMPLATE_NAME
   if (templateParams && orderTemplate) return { name: orderTemplate, params: templateParams }
   const template = process.env.KAPSO_TEMPLATE_NAME
-  return template ? { name: template, params: [toTemplateParam(text)] } : undefined
+  if (!template) return
+  const param = flattenTemplateText(text)
+  if (requireFullText && param.length > TEMPLATE_PARAM_MAX) return
+  return { name: template, params: [param.substring(0, TEMPLATE_PARAM_MAX)] }
 }
 
 // Sends free-form text, which WhatsApp only delivers while the recipient's
@@ -81,12 +88,12 @@ function fallbackTemplate({ text, templateParams }: Alert): { name: string; para
 // Outside it, falls back to an approved template (see fallbackTemplate).
 async function sendKapsoOnce(to: string, alert: Alert): Promise<{ delivered: boolean; retryable: boolean }> {
   try {
-    let res = await postMessage(to, { type: 'text', text: { body: alert.text.substring(0, 4000) } })
+    let res = await postMessage(to, { type: 'text', text: { body: alert.text.substring(0, TEXT_MAX) } })
     if (isWindowClosed(res)) {
       const template = fallbackTemplate(alert)
       if (!template) {
         console.error(
-          `WhatsApp notification to ${maskNumber(to)} NOT sent — the 24-hour window is closed. Send any message from that number to the business number to reopen it, or set KAPSO_TEMPLATE_NAME to an approved template.`,
+          `WhatsApp notification to ${maskNumber(to)} NOT sent. The 24-hour window is closed and no configured template fits. Send a message from that number to reopen the window.`,
         )
         return { delivered: false, retryable: false }
       }
@@ -151,9 +158,10 @@ async function deliverToAll(alert: Alert): Promise<boolean> {
   return accepted
 }
 
-// Takes plain text, or a new-order alert from buildOrderNotification.
-export function sendWhatsAppNotification(notification: string | OrderNotification): Promise<boolean> {
+// Contact requests must reach an owner in full before the form can be cleared.
+export function sendWhatsAppNotification(notification: string | Alert): Promise<boolean> {
   const alert = typeof notification === 'string' ? { text: notification } : notification
+  if (alert.requireFullText && alert.text.length > TEXT_MAX) return Promise.resolve(false)
   const run = sendChain.then(() => deliverToAll(alert))
   sendChain = run.catch(() => { /* keep the chain alive for future sends */ })
   return run

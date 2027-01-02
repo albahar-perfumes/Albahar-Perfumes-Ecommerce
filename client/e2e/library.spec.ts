@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { originalSections, type HomeLibrary, type HomeSection } from '../../server/lib/homepage'
 import type { AdminBook } from '../src/lib/api/library'
 
-const oud: AdminBook = { id: 1, slug: 'oud', title_ar: 'العود من الشجرة إلى المجمر', title_en: 'Oud from tree to incense burner',
+const oud: AdminBook = { id: 1, file_version: 'oud-pdf', slug: 'oud', title_ar: 'العود من الشجرة إلى المجمر', title_en: 'Oud from tree to incense burner',
   description_ar: 'كيف يتكوّن العود في الشجرة؟', description_en: 'Learn how oud forms in a tree.', language: 'ar', cover: 'book-oud.webp', size: 8808038, published: true }
 const gift: AdminBook = { ...oud, id: 2, slug: 'perfume-as-a-gift', title_ar: 'العطر هدية', title_en: 'Perfume as a gift', description_en: 'Gift ideas for Eid.', cover: null, size: 5138022 }
 const musk: AdminBook = { ...oud, id: 3, slug: 'musk', title_ar: 'دليل المسك', title_en: 'A short guide to musk', description_en: 'Compare white and black musk.', language: 'en', cover: 'book-musk.webp', size: 2831155 }

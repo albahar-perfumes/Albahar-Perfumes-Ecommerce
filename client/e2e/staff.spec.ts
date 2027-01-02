@@ -18,7 +18,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     if (url.origin !== baseURL) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
     if (url.pathname.endsWith('/shipping')) return route.fulfill({ json: { ok: true, data: null } })
-    const data = url.pathname === '/api/admin/products' ? [{ id: 1, name_en: 'Oud', price: 10, wholesale_price: 8, stock: 7 }] : []
+    const data = url.pathname === '/api/admin/products' ? [{ id: 1, sku: 'OUD', name_en: 'Oud', name_ar: 'عود', price: 10, wholesale_price: 8, stock: 7 }] : []
     return route.fulfill({ json: { ok: true, data, total: data.length } })
   })
 })
@@ -83,12 +83,18 @@ test('a wholesale editor changes only the wholesale price', async ({ page }) => 
   await new StaffSession(page).signIn(['edit_wholesale_prices'])
   await page.goto('/admin/products')
   await page.getByRole('button', { name: /^Oud/ }).click()
-  await page.getByLabel('Wholesale').fill('5')
+  const wholesale = page.getByLabel('Wholesale', { exact: true })
+  await expect(wholesale).toHaveValue('8.000')
+  await wholesale.clear()
+  await expect(wholesale).not.toHaveAttribute('placeholder', /\d/)
+  await expect(wholesale).toHaveAccessibleDescription(/current retail price.*sale/)
+  await wholesale.fill('5')
   await expect(page.getByRole('spinbutton')).toHaveCount(1)
   await expect(page.getByRole('link', { name: /Add Product|Edit name/ })).toHaveCount(0)
   const saved = page.waitForRequest('**/api/admin/products/1')
   await page.getByRole('button', { name: 'Save change' }).click()
-  expect((await saved).postDataJSON()).toEqual({ wholesale_price: 5 })
+  expect((await saved).postDataJSON()).toEqual({ wholesale_price: 5,
+    price_target: { sku: 'OUD', name_en: 'Oud', name_ar: 'عود', volume: null, wholesale_price: 8 } })
   await page.goto('/admin/products/1')
   await expect(page.getByLabel('Wholesale Price')).toBeVisible()
   await expect(page.getByRole('spinbutton')).toHaveCount(1)
@@ -138,6 +144,19 @@ test('a manager can assign only their permissions and cannot see customers', asy
   await expect(page.getByRole('link', { name: 'Customers' })).toHaveCount(0)
   await page.goto('/admin/customers')
   await expect(page.getByRole('alert')).toContainText('Ask the owner')
+})
+
+test('an owner can change permissions with an unchanged phone that has fewer than seven digits', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ role: 'owner', id: 2 })))
+  const member = { ...oneStaff, phone: '123456', permissions: ['view_orders'] }
+  await page.route('**/api/admin/staff', route => route.fulfill({ json: { ok: true, data: [member] } }))
+  await page.goto('/admin/staff?lang=en')
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Phone', { exact: true })).toHaveValue(member.phone)
+  await page.getByRole('checkbox', { name: 'Cancel orders' }).check()
+  const saved = page.waitForRequest(req => req.method() === 'PATCH' && req.url().endsWith(`/admin/staff/${member.id}`))
+  await page.getByRole('button', { name: 'Save' }).click()
+  expect((await saved).postDataJSON()).toEqual({ permissions: ['view_orders', 'cancel_orders'] })
 })
 
 test('an owner edits access in Arabic and confirms disabling a staff login', async ({ page }) => {
@@ -361,6 +380,35 @@ test('Today adds up the sales and opens the orders whose cash Armada still holds
   await page.getByRole('link', { name: /Pending settlements/ }).click()
   expect(new URL((await listed).url()).searchParams.get('view')).toBe('settlement')
   await expect(page.getByRole('link', { name: 'Clear this filter' })).toBeVisible()
+})
+
+test('the customer list returns to the same page and starts a new search on page one', async ({ page }) => {
+  await new StaffSession(page).signIn(['view_orders'])
+  const customer = (id: number) => ({ id, name_en: `Customer ${id}`, email: `c${id}@example.test`, order_count: 0 })
+  await page.route('**/api/admin/customers?*', route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page'))
+    const id = route.request().headers()['x-customer-search'] === 'example' ? number + 10 : number
+    return route.fulfill({ json: { ok: true, data: [customer(id)], total: 3, limit: 1 } })
+  })
+  await page.route('**/api/admin/customers/*', route => route.fulfill({ json: { ok: true, data: {
+    ...customer(Number(route.request().url().split('/').pop())), orders: [],
+  } } }))
+  await page.goto('/admin/customers')
+  const search = page.getByRole('searchbox')
+  async function checkReturn(id: number, goBack: () => Promise<unknown>) {
+    await page.getByRole('button', { name: 'Next' }).click()
+    const row = page.getByRole('link', { name: `Customer ${id}` })
+    await row.click()
+    await expect(page.getByRole('switch', { name: 'Wholesale customer' })).toBeVisible()
+    await goBack()
+    await expect(row).toBeVisible()
+    await expect(page.getByText('Page 2 of 3')).toBeVisible()
+  }
+  await checkReturn(2, () => page.goBack())
+  await search.fill('example')
+  await expect(page.getByRole('link', { name: 'Customer 11' })).toBeVisible()
+  await checkReturn(12, () => page.getByLabel('Back', { exact: true }).click())
+  await expect(search).toHaveValue('example')
 })
 
 test('staff find a customer by phone, open an order and return to the same search', async ({ page }) => {
@@ -642,6 +690,24 @@ test('a late answer cannot take the focus from the question about leaving', asyn
   await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible()
 })
 
+for (const path of ['products/new', 'homepage', 'sales']) {
+  test(`/admin/${path} revalidates category choices`, async ({ page }) => {
+    await new StaffSession(page).signIn(['edit_products_and_stock', 'manage_pages_and_content', 'manage_sales_and_discount_codes'])
+    await page.route('**/api/admin/sales', route => route.fulfill({ json: { ok: true, data: { sales: [], products: [], targets: [] } } }))
+    // Playwright routing disables the HTTP cache. Only a revalidated read gets the newly added category.
+    await page.addInitScript(categories => {
+      const send = window.fetch
+      window.fetch = (input, init) => String(input).endsWith('/api/categories')
+        ? Promise.resolve(Response.json({ ok: true, data: init?.cache === 'no-cache' ? categories : [] }))
+        : send(input, init)
+    }, oneCategory)
+    await page.goto(`/admin/${path}`)
+    if (path === 'sales') await page.getByRole('button', { name: 'Add sale' }).click()
+    const field = page.getByRole('combobox', { name: path === 'homepage' ? 'Button destination' : 'Category' })
+    await expect(field.getByRole('option', { name: 'Oud', exact: true })).toBeAttached()
+  })
+}
+
 test('a refused new category keeps the focus away from a category that is open for editing', async ({ page }) => {
   await new StaffSession(page).signIn(['edit_products_and_stock'])
   await page.route('**/api/admin/categories', route => route.fulfill({ json: { ok: true, data: oneCategory } }))
@@ -661,6 +727,83 @@ test('a refused new category keeps the focus away from a category that is open f
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Slug already exists')
   await expect(name).toBeFocused()
+})
+
+test('a stale blog draft stays open until staff confirm reloading the corrected post', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_pages_and_content'])
+  let post = { ...onePost, published: 1, updated_at: '2026-01-01 12:00:00' }
+  const opened = post.updated_at
+  const sent: object[] = []
+  await page.route('**/api/admin/blog', route => route.fulfill({ json: { ok: true, data: [post] } }))
+  await page.route('**/api/admin/blog/1', route => {
+    const data = route.request().postDataJSON()
+    sent.push(data)
+    if (data.updated_at !== post.updated_at) return route.fulfill({ status: 409, json: { ok: false, error: 'Post changed' } })
+    post = { ...post, ...data }
+    return route.fulfill({ json: { ok: true, data: post } })
+  })
+  await page.goto('/admin/blog')
+  const edit = page.locator('main').getByRole('button', { name: 'Edit', exact: true })
+  await edit.click()
+  const corrected = `${opened}.001`
+  post = { ...post, published: 0, body_en: 'Corrected', updated_at: corrected }
+  const title = page.getByPlaceholder('Title (AR) *'), save = page.getByRole('button', { name: 'Update Post' })
+  await title.fill('دليل العود')
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('Another editor saved changes')
+  const reload = page.getByRole('button', { name: 'Reload' })
+  await reload.click()
+  await page.keyboard.press('Escape')
+  await expect(title).toHaveValue('دليل العود')
+  await reload.press('Enter')
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByPlaceholder('Body (EN) *')).toHaveValue('Corrected')
+  await expect(page.getByRole('checkbox', { name: 'Published' })).not.toBeChecked()
+  await title.fill('دليل العود')
+  await save.click()
+  await expect(title).toBeHidden()
+  await edit.click()
+  await expect(title).toHaveValue('دليل العود')
+  expect(sent).toEqual([
+    expect.objectContaining({ updated_at: opened, title_ar: 'دليل العود', published: 1 }),
+    expect.objectContaining({ updated_at: corrected, title_ar: 'دليل العود', body_en: 'Corrected', published: 0 }),
+  ])
+})
+
+test('a stale delete needs a new confirmation after reloading and keeps the open draft', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_pages_and_content'])
+  const opened = '2026-01-01 12:00:00'
+  let posts = [{ ...onePost, updated_at: opened }]
+  const published = `${opened}.001`
+  const sent: string[] = []
+  await page.route('**/api/admin/blog', route => route.fulfill({ json: { ok: true, data: posts } }))
+  await page.route('**/api/admin/blog/1', route => {
+    const version = route.request().postDataJSON()?.updated_at
+    sent.push(version)
+    if (version !== published) return route.fulfill({ status: 409, json: { ok: false, error: 'Post changed' } })
+    posts = []
+    return route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.goto('/admin/blog')
+  await page.getByRole('button', { name: 'New Post' }).click()
+  const draft = page.getByPlaceholder('Title (EN) *')
+  await draft.fill('My draft')
+  const remove = page.getByRole('button', { name: 'Delete', exact: true })
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm' })
+  await remove.click()
+  posts = [{ ...onePost, published: 1, updated_at: published }]
+  await confirm.press('Enter')
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('Another editor saved changes')
+  await alert.getByRole('button', { name: 'Reload' }).click()
+  await expect(page.locator('p').getByText('Published', { exact: true })).toBeVisible()
+  await expect(draft).toHaveValue('My draft')
+  await remove.click()
+  await expect(confirm).toBeVisible()
+  expect(sent).toEqual([opened])
+  await confirm.click()
+  await expect(page.getByText('No posts yet')).toBeVisible()
+  expect(sent).toEqual([opened, published])
 })
 
 test('staff can delete a post again after the server refuses', async ({ page }) => {
@@ -794,6 +937,50 @@ test('changing the section of the store settings asks before it clears entries',
   await expect(page.getByLabel('WhatsApp with country code')).toBeVisible()
 })
 
+test('a failed replacement stays with its document when staff switch documents during upload', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_documents_and_library'])
+  const fail = Promise.withResolvers<void>()
+  await page.route('**/api/admin/documents', route => route.fulfill({ json: { ok: true, data: twoDocuments } }))
+  await page.route('**/api/admin/documents/1/file', async route => {
+    await fail.promise
+    await route.fulfill({ status: 500, json: { ok: false, error: 'Failed' } })
+  })
+  await page.goto('/admin/documents')
+  const replace = page.getByLabel('Replace file')
+  const alert = page.getByRole('alert')
+  await replace.setInputFiles(pdf)
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await page.getByRole('button', { name: /^Certificate/ }).click()
+  const refreshed = page.waitForResponse('**/api/admin/documents')
+  fail.resolve()
+  await refreshed
+  const add = page.getByRole('button', { name: 'Upload a document' })
+  await expect(add).toBeEnabled()
+  await expect(alert).toHaveCount(0)
+  const guide = page.getByRole('button', { name: /^Guide/ })
+  await guide.click()
+  await expect(alert).toContainText('Could not confirm the upload')
+  await expect(alert).toContainText(pdf.name)
+
+  await add.click()
+  await expect(alert).toHaveCount(0)
+  await page.getByLabel('Arabic title').fill('ورد')
+  await page.getByLabel('English title').fill('Rose')
+  await page.getByLabel('Choose a PDF').setInputFiles({ ...pdf, name: 'other.pdf', buffer: Buffer.from('invalid') })
+  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  await expect(alert).toContainText('other.pdf')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await add.click()
+  await expect(alert).toHaveCount(0)
+  await guide.click()
+  await expect(alert).toContainText(pdf.name)
+
+  await page.route('**/api/admin/documents/1/file', route => route.fulfill({ json: { ok: true, data: { ...twoDocuments, id: 1 } } }))
+  await replace.setInputFiles(pdf)
+  await expect(page.getByText('File replaced. The link has not changed.')).toBeVisible()
+  await expect(alert).toHaveCount(0)
+})
+
 for (const [kind, path] of [['document', 'documents'], ['book cover', 'library']]) test(`leaving asks while a ${kind} uploads`, async ({ page }) => {
   await new StaffSession(page).signIn(['manage_documents_and_library', 'manage_reviews'])
   // The upload never ends.
@@ -831,23 +1018,55 @@ test('a failed wholesale change shows the saved setting and can be retried', asy
   expect(writes).toEqual([{ is_wholesale: true }, { is_wholesale: true }])
 })
 
+test('staff save only changed partner fields and keep their draft when another editor changes the notes', async ({ page }) => {
+  await new StaffSession(page).signIn(['manage_sales_and_discount_codes'])
+  const updated = { ...onePartner, phone: '+96550000002', active: 0, notes: 'Summer' }
+  const writes: unknown[] = []
+  await page.route('**/api/admin/partners', route => route.fulfill({ json: { ok: true, data: [writes.length ? updated : onePartner] } }))
+  await page.route('**/api/admin/partners/1', route => {
+    writes.push(route.request().postDataJSON())
+    return writes.length === 1 ? route.fulfill({ status: 409, json: { ok: false, error: 'PARTNER_CHANGED' } })
+      : route.fulfill({ json: { ok: true, data: null } })
+  })
+  await page.goto('/admin/partners')
+  const edit = page.getByRole('button', { name: 'Edit' }), notes = page.locator('[name=notes]')
+  const save = page.getByRole('button', { name: 'Save partner' })
+  await edit.click()
+  await notes.fill('Spring')
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('Another editor saved changes.')
+  await expect(notes).toHaveValue('Spring')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await edit.click()
+  await expect(notes).toHaveValue('Summer')
+  await notes.fill('')
+  await save.click()
+  await expect(edit).toBeEnabled()
+  expect(writes).toEqual([{ notes: 'Spring', expected: onePartner }, { notes: '', expected: updated }])
+})
+
 test('staff add a discount code after a duplicate, edit it and deactivate it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await new StaffSession(page).signIn(['manage_sales_and_discount_codes'])
-  const coupon = { id: 8, code: 'OUD5', type: 'fixed', value: 5, min_order: 0, usage_limit: null, used_count: 0, active: 1 }
+  const coupon = { id: 8, code: 'OUD5', type: 'fixed', value: 5, min_order: 0, usage_limit: null, used_count: 0, active: 1,
+    starts_at: null, expires_at: '2090-01-01T00:00:43.000Z', per_customer_limit: null, partner_id: null, applies_to_sale_items: 0 }
   const listed: unknown[] = [], writes: unknown[] = []
   await page.route('**/api/admin/partners', route => route.fulfill({ json: { ok: true, data: [] } }))
   await page.route(/\/api\/admin\/coupons/, async route => {
     const request = route.request()
     if (request.method() === 'GET') return route.fulfill({ json: { ok: true, data: listed, total: listed.length } })
-    const { code, value, active } = request.postDataJSON()
-    writes.push([request.method(), new URL(request.url()).pathname, { code, value, active }])
+    const body = request.postDataJSON()
+    writes.push([request.method(), new URL(request.url()).pathname, request.method() === 'POST' ? { code: body.code, value: body.value } : body])
     if (writes.length === 1) {
       // WebKit takes focus from a disabled button a moment later. A faster answer leaves it on Save, where staff keep their place.
       await page.waitForFunction(() => !document.activeElement?.matches('button'))
       return route.fulfill({ status: 409, json: { ok: false, error: 'DUPLICATE_CODE' } })
     }
-    listed.splice(0, 1, { ...coupon, ...writes.length > 2 && { value: 6 } })
+    if (writes.length === 3) {
+      listed.splice(0, 1, { ...coupon, value: 7 })
+      return route.fulfill({ status: 409, json: { ok: false, error: 'COUPON_CHANGED' } })
+    }
+    listed.splice(0, 1, { ...coupon, ...writes.length > 3 && { value: 6 } })
     return route.fulfill({ json: { ok: true, data: null } })
   })
   await page.goto('/admin/coupons')
@@ -865,13 +1084,22 @@ test('staff add a discount code after a duplicate, edit it and deactivate it', a
   await expect(code).toHaveValue('OUD5')
   await page.getByLabel('Value').fill('6')
   await save.click()
+  await expect(page.getByRole('alert')).toContainText('Another editor saved changes.')
+  await expect(page.getByLabel('Value')).toHaveValue('6')
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await page.getByRole('button', { name: /^Edit/ }).click()
+  await expect(page.getByLabel('Value')).toHaveValue('7')
+  await page.getByLabel('Value').fill('6')
+  await save.click()
   await expect(page.getByText('6.000 KWD off')).toBeVisible()
   await page.getByRole('button', { name: 'Deactivate OUD5' }).click()
   await expect.poll(() => writes).toEqual([
     ['POST', '/api/admin/coupons', { code: 'OUD', value: 5 }],
     ['POST', '/api/admin/coupons', { code: 'OUD5', value: 5 }],
-    ['PATCH', '/api/admin/coupons/8', { code: 'OUD5', value: 6 }],
-    ['PATCH', '/api/admin/coupons/8', { active: 0 }],
+    ['PATCH', '/api/admin/coupons/8', { value: 6, expected: coupon }],
+    ['PATCH', '/api/admin/coupons/8', { value: 6, expected: { ...coupon, value: 7 } }],
+    ['PATCH', '/api/admin/coupons/8', { active: 0, expected: { ...coupon, value: 6 } }],
   ])
 })
 

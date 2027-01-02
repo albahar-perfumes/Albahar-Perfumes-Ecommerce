@@ -2,7 +2,7 @@ import { Router, type ErrorRequestHandler, type Request, type Response } from 'e
 import { z } from 'zod'
 import { getDb } from '../db/index.js'
 import {
-  fillSections, houseHero, originalSections, pageImage, pageTooLarge, questionLimit, rowLimit, sectionLimit,
+  destinationPath, fillSections, houseHero, matchesChoice, originalSections, pageImage, pageTooLarge, questionLimit, rowLimit, sectionLimit,
   type HeroDestination, type HeroTarget, type HomeHero, type HomeSection, type PageEditor, type PageSearch, type PageSummary,
 } from '../lib/homepage.js'
 import { bookItems, reviewCount, reviewItems, rowItems } from '../lib/homepageItems.js'
@@ -29,7 +29,11 @@ function translated(limit: number) {
 const crop = z.object({ poster: photo.nullable(), video: video.nullable(), x: percent, y: percent }).strict()
 const destination = z.union([
   z.object({ type: z.literal('house') }).strict(), z.object({ type: z.literal('all') }).strict(),
-  z.object({ type: z.enum(['product', 'category']), id: z.number().int().positive() }).strict(),
+  z.object({ type: z.literal('category'), id: z.number().int().positive() }).strict(),
+  z.object({ type: z.literal('product'), id: z.number().int().positive(),
+    // Earlier pages only stored the ID. They can still be opened and saved as drafts.
+    choice: z.object({ sku: z.string(), name_ar: z.string(), name_en: z.string() }).strict().optional(),
+  }).strict(),
 ])
 const hero = z.object({
   kind: z.enum(['still', 'video']), ar: caption, en: caption, destination,
@@ -161,9 +165,10 @@ function shoppingTarget(destination: HeroDestination): HeroTarget | null {
       CASE WHEN NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id=products.id) THEN volume END AS volume
     FROM ${catalog} WHERE ${house ? 'sku' : 'id'}=?`).get(house ? 'MUSK-SAFFRON' : destination.id) as
       { slug: string; price: number; list_price: number | null; volume: string | null } | undefined
-  if (!row?.slug) return null
+  if (!row) return null
   const { slug, ...product } = row
-  return { path: `/products/${encodeURIComponent(slug)}`, product }
+  const path = destinationPath(slug)
+  return path ? { path, product } : null
 }
 
 function embed(id: string, data: object) { return `<script id="${id}" type="application/json">${scriptJson(data)}</script>` }
@@ -306,9 +311,16 @@ export function campaignPages(shell: () => string, site: string) {
   })
 }
 
-function validDestination(d: HeroDestination) {
-  if (d.type === 'product') return !!getDb().prepare('SELECT 1 FROM products WHERE id=?').get(d.id)
+function validDestination(d: HeroDestination, publishing: boolean) {
   if (d.type === 'category') return !!getDb().prepare('SELECT 1 FROM categories WHERE id=?').get(d.id)
+  if (d.type === 'all') return true
+  const house = d.type === 'house'
+  const product = getDb().prepare(`SELECT slug, sku, name_ar, name_en FROM products WHERE ${house ? 'sku' : 'id'}=?`)
+    .get(house ? 'MUSK-SAFFRON' : d.id) as { slug: string; sku: string; name_ar: string; name_en: string } | undefined
+  // The original hero can still be used before Saffron Musk is in the catalogue.
+  if (!product) return house
+  if (!destinationPath(product.slug)) return false
+  if (publishing && !house && !matchesChoice(d.choice, product)) return 'reselect'
   return true
 }
 function stamp(id: number | null, at: string | null) {
@@ -427,7 +439,7 @@ adminHomepage.post('/homepage/items', manage, (req, res) => {
 })
 
 /** Runs one change to a page, unless someone else changed that page first. */
-function change(req: Request, res: Response, revision: number, run: (page: Page, staff: number) => 'invalid' | 'changed' | void) {
+function change(req: Request, res: Response, revision: number, run: (page: Page, staff: number) => 'invalid' | 'changed' | { productSection: number } | void) {
   const data = getDb().transaction(() => {
     const page = requested(req)
     if (!page) return 'missing'
@@ -437,6 +449,7 @@ function change(req: Request, res: Response, revision: number, run: (page: Page,
   if (data === 'missing') return void res.status(404).json(missing)
   if (data === 'changed') return void res.status(409).json({ ok: false, error: 'Page has changed' })
   if (data === 'invalid') return void res.status(422).json({ ok: false, error: 'Invalid section' })
+  if ('productSection' in data) return void res.status(409).json({ ok: false, error: 'Choose the product again before publishing.', data })
   res.set('Cache-Control', 'private, no-store').json({ ok: true, data })
 }
 
@@ -455,8 +468,14 @@ for (const action of ['draft', 'publish', 'discard', 'restore']) {
       }
       const next = parsed.data.sections ?? readSections(page.previous)
       if (!next) return 'changed'
-      if (!visible(next).length || !next.every(s => validMedia(s) && complete(s) &&
-        (action === 'restore' || !('destination' in s.content) || validDestination(s.content.destination)))) return 'invalid'
+      if (!visible(next).length) return 'invalid'
+      for (const [index, section] of next.entries()) {
+        if (!validMedia(section) || !complete(section)) return 'invalid'
+        if (action === 'restore' || !('destination' in section.content)) continue
+        const valid = validDestination(section.content.destination, action === 'publish')
+        if (valid === 'reselect') return { productSection: index }
+        if (!valid) return 'invalid'
+      }
       // Only the homepage can show video.
       if (page.kind === 'campaign' && next.some(s => s.type === 'hero' && s.content.kind === 'video')) return 'invalid'
       const content = JSON.stringify(next)

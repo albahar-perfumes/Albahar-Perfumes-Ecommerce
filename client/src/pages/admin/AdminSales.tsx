@@ -27,7 +27,7 @@ export default function AdminSales() {
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { data, loading, error, reload } = useAdminFetch(async signal => {
-    const [data, categories] = await Promise.all([fetchApi<Sales>('/admin/sales', undefined, signal), getCategories(signal)])
+    const [data, categories] = await Promise.all([fetchApi<Sales>('/admin/sales', undefined, signal), getCategories(signal, 'no-cache')])
     return { ...data, categories }
   })
   const { editor, add, open, close } = useInlineEditor<Sale>(loading)

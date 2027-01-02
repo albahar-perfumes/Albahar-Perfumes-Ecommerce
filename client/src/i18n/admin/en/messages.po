@@ -14,6 +14,21 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Choose a size for product {line}. The previous size is unavailable."
+msgstr "Choose a size for product {line}. The previous size is unavailable."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Select product {line} again. The previous size is unavailable."
+msgstr "Select product {line} again. The previous size is unavailable."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Choose a size"
+msgstr "Choose a size"
+
+#. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "Search results"
 msgstr "Search results"
@@ -721,6 +736,11 @@ msgstr "Another editor saved changes. Reload to open the latest version."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "We couldn't confirm the selected product. Choose the button destination again before publishing."
+msgstr "We couldn't confirm the selected product. Choose the button destination again before publishing."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Check the captions, media and destination before saving."
 msgstr "Check the captions, media and destination before saving."
 
@@ -1182,6 +1202,11 @@ msgstr "Could not publish this page. Select Edit sections and check each section
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
+msgid "We couldn't confirm the selected product. Open Edit sections and choose the button destination again."
+msgstr "We couldn't confirm the selected product. Open Edit sections and choose the button destination again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
 msgid "The page list has changed. Review it before trying again."
 msgstr "The page list has changed. Review it before trying again."
 
@@ -1442,6 +1467,11 @@ msgstr "The page you're looking for doesn't exist."
 #: src/pages/admin/OrderSheet.tsx
 msgid "Payment"
 msgstr "Payment"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderRow.tsx
+msgid "Payment needs review"
+msgstr "Payment needs review"
 
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
@@ -1784,6 +1814,16 @@ msgstr "Add Category"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
+msgid "This category changed. Review its details before deleting it."
+msgstr "This category changed. Review its details before deleting it."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Move child categories before deleting their parent."
+msgstr "Move child categories before deleting their parent."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Name (EN) *"
 msgstr "Name (EN) *"
@@ -1853,8 +1893,8 @@ msgstr "—"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
-msgid "Delete this category? Products in it will lose their category."
-msgstr "Delete this category? Products in it will lose their category."
+msgid "Delete {name}? Products in it will lose their category."
+msgstr "Delete {name}? Products in it will lose their category."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -2266,8 +2306,23 @@ msgstr "Fill all products and quantities"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "Prices changed. Review the updated amounts before saving."
-msgstr "Prices changed. Review the updated amounts before saving."
+msgid "A product name or SKU changed. Review the products before saving."
+msgstr "A product name or SKU changed. Review the products before saving."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "The price type for this customer changed. Review sizes and prices before saving."
+msgstr "The price type for this customer changed. Review sizes and prices before saving."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "A size changed. Review sizes and prices before saving."
+msgstr "A size changed. Review sizes and prices before saving."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Prices changed. Review sizes and prices before saving."
+msgstr "Prices changed. Review sizes and prices before saving."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
@@ -2429,6 +2484,11 @@ msgid "Upload failed"
 msgstr "Upload failed"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "Only {uploaded} of {total} photos uploaded. Try uploading the missing photos again."
+msgstr "Only {uploaded} of {total} photos uploaded. Try uploading the missing photos again."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
 msgid "Add Product"
 msgstr "Add Product"
@@ -2490,6 +2550,7 @@ msgstr "Featured"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "SKU"
 msgstr "SKU"
 
@@ -2678,6 +2739,21 @@ msgstr "Enable video in the shop"
 #: src/pages/admin/homepage/CampaignMedia.tsx
 msgid "When video is off, shoppers see the poster. Staff can still play the preview."
 msgstr "When video is off, shoppers see the poster. Staff can still play the preview."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Another editor changed these values. Review them before saving again."
+msgstr "Another editor changed these values. Review them before saving again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Keep my edits"
+msgstr "Keep my edits"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Use saved values"
+msgstr "Use saved values"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
@@ -3305,6 +3381,11 @@ msgstr "Invoice prepared for WhatsApp"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
+msgid "Not added to stock. Check the size and adjust stock manually."
+msgstr "Not added to stock. Check the size and adjust stock manually."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
 msgid "Payment timed out"
 msgstr "Payment timed out"
 
@@ -3656,6 +3737,11 @@ msgid "Unpublish"
 msgstr "Unpublish"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "The PDF for \"{title}\" changed. Open the new file to review it before publishing, replacing or deleting it."
+msgstr "The PDF for \"{title}\" changed. Open the new file to review it before publishing, replacing or deleting it."
+
+#. js-lingui-explicit-id
 #: src/components/shop/ProductDocuments.tsx
 #: src/pages/admin/AdminDocuments.tsx
 msgid "Open"
@@ -3791,6 +3877,11 @@ msgstr "The file was not uploaded"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
+msgid "Someone published this PDF. Review the current file before choosing a replacement. Customers will see the replacement immediately."
+msgstr "Someone published this PDF. Review the current file before choosing a replacement. Customers will see the replacement immediately."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
 #: src/pages/admin/documents/useDocuments.ts
 msgid "Enter a title in Arabic and English."
 msgstr "Enter a title in Arabic and English."
@@ -3897,6 +3988,17 @@ msgid "Upload PDF"
 msgstr "Upload PDF"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "A selected product changed. Check the list and choose the product again."
+msgstr "A selected product changed. Check the list and choose the product again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+#: src/pages/admin/documents/useDocuments.ts
+msgid "This product changed. Reload the product page and check the product before adding documents."
+msgstr "This product changed. Reload the product page and check the product before adding documents."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
 msgid "The list changed. Check the updated list and try again."
 msgstr "The list changed. Check the updated list and try again."
@@ -3988,28 +4090,6 @@ msgstr "Uses: {count} of {limit}"
 #: src/pages/admin/AdminCoupons.tsx
 msgid "Uses: {count}"
 msgstr "Uses: {count}"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Paid in cash"
-msgstr "Paid in cash"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Paid online"
-msgstr "Paid online"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Awaiting cash payment"
-msgstr "Awaiting cash payment"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Awaiting online payment"
-msgstr "Awaiting online payment"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCustomer.tsx
@@ -4168,14 +4248,54 @@ msgstr "Product saved."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
+msgid "You cannot change the volume while an order for this product can still be cancelled or returned. Keep the original volume to save other changes."
+msgstr "You cannot change the volume while an order for this product can still be cancelled or returned. Keep the original volume to save other changes."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
 #: src/pages/admin/SizeEditor.tsx
 msgid "The stock changed while you were editing. Check the new quantities, then make your change again."
 msgstr "The stock changed while you were editing. Check the new quantities, then make your change again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
+msgid "You cannot replace this product while an order can still be cancelled or returned. Add the new product separately."
+msgstr "You cannot replace this product while an order can still be cancelled or returned. Add the new product separately."
+
+#: src/pages/admin/AdminProduct.tsx
+#: src/pages/admin/SizeEditor.tsx
+msgid "The product or size changed. Copy your changes, then reload the page and check the product and size."
+msgstr "The product or size changed. Copy your changes, then reload the page and check the product and size."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "You cannot replace this product because it has reviews. Add the new product separately."
+msgstr "You cannot replace this product because it has reviews. Add the new product separately."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "You cannot replace this product while it has linked documents. Add a new product or review the documents and unlink them first."
+msgstr "You cannot replace this product while it has linked documents. Add a new product or review the documents and unlink them first."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "A running or upcoming sale includes this product. Add the new product separately or ask sales staff to pause the sale first."
+msgstr "A running or upcoming sale includes this product. Add the new product separately or ask sales staff to pause the sale first."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
 msgid "Size added."
 msgstr "Size added."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "Enter the same size in Arabic and English."
+msgstr "Enter the same size in Arabic and English."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "You cannot add the first size while an order for this product can still be cancelled or returned."
+msgstr "You cannot add the first size while an order for this product can still be cancelled or returned."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
@@ -4205,8 +4325,18 @@ msgstr "Size deleted."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
+msgid "This size still has stock. Before deleting it, make sure the product and size have the same volume, retail price and wholesale price. Ask the owner to check any prices you cannot edit."
+msgstr "This size still has stock. Before deleting it, make sure the product and size have the same volume, retail price and wholesale price. Ask the owner to check any prices you cannot edit."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
 msgid "Orders include this size, so you cannot delete it. Set its stock to 0 instead."
 msgstr "Orders include this size, so you cannot delete it. Set its stock to 0 instead."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "The product or its stock changed. Copy any unsaved edits, then reload and review the product before deleting it."
+msgstr "The product or its stock changed. Copy any unsaved edits, then reload and review the product before deleting it."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
@@ -4244,9 +4374,9 @@ msgid "Add a size"
 msgstr "Add a size"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminProduct.tsx
-msgid "Leave a size price empty to use the product price."
-msgstr "Leave a size price empty to use the product price."
+#: src/pages/admin/SizeEditor.tsx
+msgid "Leave a size price blank to use the product's current price. Sales that include this size still apply."
+msgstr "Leave a size price blank to use the product's current price. Sales that include this size still apply."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
@@ -4302,6 +4432,16 @@ msgstr "Edit name, photos and description"
 #: src/pages/admin/AdminStock.tsx
 msgid "Change the default wholesale price"
 msgstr "Change the default wholesale price"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SizeEditor.tsx
+msgid "Leave Wholesale blank to use the product's wholesale price. If none is set, the size's current retail price applies, including any sale."
+msgstr "Leave Wholesale blank to use the product's wholesale price. If none is set, the size's current retail price applies, including any sale."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SizeEditor.tsx
+msgid "Leave Wholesale blank to use the current retail price, including any sale."
+msgstr "Leave Wholesale blank to use the current retail price, including any sale."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/SizeEditor.tsx
@@ -4467,13 +4607,13 @@ msgstr "Cash on delivery is unavailable for this order total. Choose online paym
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "The customer's account has no valid phone number. Choose online payment."
-msgstr "The customer's account has no valid phone number. Choose online payment."
+msgid "Phone number is required for delivery"
+msgstr "Phone number is required for delivery"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "This address is no longer saved. Check the delivery address and try again."
-msgstr "This address is no longer saved. Check the delivery address and try again."
+msgid "The delivery address changed or was removed. Check the address and try again."
+msgstr "The delivery address changed or was removed. Check the address and try again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
@@ -4487,8 +4627,8 @@ msgstr "Could not load the saved addresses."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "This customer has no saved addresses. Only online payment is available."
-msgstr "This customer has no saved addresses. Only online payment is available."
+msgid "This customer has no saved addresses in Kuwait. Ask them to save one. Clear the customer field, then select the customer again."
+msgstr "This customer has no saved addresses in Kuwait. Ask them to save one. Clear the customer field, then select the customer again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -4601,6 +4741,11 @@ msgstr "Cancel order"
 #: src/pages/admin/OrderForms.tsx
 msgid "The courier collected the items. They will not go back into stock."
 msgstr "The courier collected the items. They will not go back into stock."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Cancellation will not restock these items automatically. Check them at the branch before adjusting stock manually."
+msgstr "Cancellation will not restock these items automatically. Check them at the branch before adjusting stock manually."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderForms.tsx
@@ -4717,6 +4862,11 @@ msgstr "Order {id} is now \"{status}\"."
 #: src/pages/admin/useOrderChanges.ts
 msgid "Order {id} is cancelled."
 msgstr "Order {id} is cancelled."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Return recorded. Check the order history for items that need a manual stock adjustment."
+msgstr "Return recorded. Check the order history for items that need a manual stock adjustment."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/useOrderChanges.ts
@@ -4946,6 +5096,16 @@ msgstr "Library books"
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Enter the title and description in both Arabic and English. Choose the language of the PDF."
 msgstr "Enter the title and description in both Arabic and English. Choose the language of the PDF."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "The PDF changed. Open the new PDF to review it before trying again."
+msgstr "The PDF changed. Open the new PDF to review it before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Could not open the PDF. Try again."
+msgstr "Could not open the PDF. Try again."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -5394,6 +5554,11 @@ msgstr "Width (cm)"
 #: src/pages/admin/ShippingEditor.tsx
 msgid "Height (cm)"
 msgstr "Height (cm)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "International shipping is off. Review the shipping details for this product before selecting countries."
+msgstr "International shipping is off. Review the shipping details for this product before selecting countries."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ShippingEditor.tsx

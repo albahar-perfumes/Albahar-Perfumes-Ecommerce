@@ -65,6 +65,26 @@ msgid "The total changed. Review the price and delivery fee before paying."
 msgstr "تغيّر المجموع. راجع السعر ورسوم التوصيل قبل الدفع."
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The delivery estimate changed. Review it before paying."
+msgstr "تغيّر موعد التوصيل المتوقع. راجعه قبل الدفع."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The sale items this code covers have changed. Apply the code again or clear it, then review your order."
+msgstr "تغيّرت المنتجات المخفضة التي يشملها هذا الكود. طبّق الكود مرة أخرى أو امسحه، ثم راجع طلبك."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The discount or delivery fee changed. Apply the code again or clear it, then review your order."
+msgstr "تغيّرت قيمة الخصم أو رسوم التوصيل. طبّق الكود مرة أخرى أو امسحه، ثم راجع طلبك."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The discount or delivery fee changed. Review your order before trying again."
+msgstr "تغيّرت قيمة الخصم أو رسوم التوصيل. راجع طلبك قبل المحاولة مرة أخرى."
+
+#. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
 msgid "You can add up to {qty} more to your cart."
 msgstr "يمكنك إضافة {qty} كحد أقصى إلى سلتك."
@@ -289,6 +309,16 @@ msgstr "إجمالي طلبك يتجاوز حد الدفع النقدي. يرج�
 #: src/pages/CheckoutPage.tsx
 msgid "Cash on delivery is only available for verified Kuwait addresses."
 msgstr "الدفع عند الاستلام متاح فقط للعناوين التي تأكدنا من أنها داخل الكويت."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Your total must be greater than zero. Change or remove the discount code to continue."
+msgstr "يجب أن يكون إجمالي الطلب أكبر من صفر. غيّر كود الخصم أو احذفه للمتابعة."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Your total must be greater than zero. Choose a different product to continue."
+msgstr "يجب أن يكون إجمالي الطلب أكبر من صفر. اختر منتجًا آخر للمتابعة."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -567,8 +597,28 @@ msgstr "الشكاوى"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
-msgid "Failed to send message"
-msgstr "فشل إرسال الرسالة"
+msgid "Please fill in all fields."
+msgstr "يرجى تعبئة جميع الحقول."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Enter a phone number with 7 to 15 digits."
+msgstr "أدخل رقم هاتف يتكوّن من ٧ إلى ١٥ رقمًا."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Check your details and try again."
+msgstr "راجع البيانات وحاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Too many messages. Please wait before trying again."
+msgstr "أرسلت رسائل كثيرة. يرجى الانتظار قبل المحاولة مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Could not send your message. Please try again."
+msgstr "تعذّر إرسال رسالتك. يرجى المحاولة مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
@@ -705,6 +755,7 @@ msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
 msgstr "عود وبخور وزيوت عطرية فاخرة في الكويت"
 
 #. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
 #: src/pages/LoginPage.tsx
 msgid "Please enter a valid email address"
 msgstr "يرجى إدخال عنوان بريد إلكتروني صالح"
@@ -1344,6 +1395,16 @@ msgstr "إضافة عنوان"
 #: src/pages/ProfilePage.tsx
 msgid "Edit Address"
 msgstr "تعديل العنوان"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address changed. Copy your edits, then cancel and review the saved address."
+msgstr "تغيّر هذا العنوان. انسخ تعديلاتك، ثم اضغط على إلغاء وراجع العنوان المحفوظ."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address was deleted. Copy your edits before you cancel."
+msgstr "حُذف هذا العنوان. انسخ تعديلاتك قبل الضغط على إلغاء."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -2062,13 +2123,33 @@ msgstr "معلق"
 
 #. js-lingui-explicit-id
 #: src/hooks/useCartPrices.ts
+msgid "{item}: {count} available. Reduce the quantity in your cart to continue."
+msgstr "{item}: الكمية المتاحة {count}. قلّل الكمية في سلتك للمتابعة."
+
+#. js-lingui-explicit-id
+#: src/hooks/useCartPrices.ts
+msgid "{item} is unavailable. Remove it from your cart to continue."
+msgstr "{item} غير متاح. أزله من السلة للمتابعة."
+
+#. js-lingui-explicit-id
+#: src/hooks/useCartPrices.ts
 msgid "Could not check prices. Review your cart and try again."
 msgstr "تعذر التحقق من الأسعار. راجع السلة وحاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/hooks/useCartPrices.ts
-msgid "Prices changed. Review the updated amounts before paying."
-msgstr "تغيرت الأسعار. راجع المبالغ الجديدة قبل الدفع."
+msgid "Your cart changed. Review products, sizes and prices before paying."
+msgstr "تغيّرت سلتك. راجع المنتجات والأحجام والأسعار قبل الدفع."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "A product changed. Review your order before trying again."
+msgstr "تغيّر أحد المنتجات. راجع طلبك قبل المحاولة مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "A size changed. Review your order before paying."
+msgstr "تغيّر حجم أحد المنتجات. راجع طلبك قبل الدفع."
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2586,6 +2667,17 @@ msgid "Skip"
 msgstr "تخطي"
 
 #. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "This product has changed. Your review was not saved."
+msgstr "تغيّر هذا المنتج. لم نحفظ تقييمك."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Continue"
+msgstr "متابعة"
+
+#. js-lingui-explicit-id
 #: src/components/NominatimAreaInput.tsx
 msgid "Address results: {count}"
 msgstr "نتائج البحث عن العنوان: {count}"
@@ -2946,13 +3038,11 @@ msgstr "لم يكتمل تحديث الصفحة."
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
 msgid "Paid in cash"
 msgstr "مدفوع نقدًا"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
 msgid "Paid online"
 msgstr "مدفوع إلكترونيًا"
 
@@ -3019,6 +3109,21 @@ msgstr "إلغاء الطلب"
 #: src/pages/admin/OrderForms.tsx
 msgid "Check refund"
 msgstr "تحقّق من رد المبلغ"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "No payment due"
+msgstr "لا يوجد مبلغ مستحق"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Awaiting cash payment"
+msgstr "بانتظار الدفع نقدًا"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Awaiting online payment"
+msgstr "بانتظار الدفع الإلكتروني"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -3192,6 +3297,11 @@ msgid "Email already registered"
 msgstr "يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول أو استخدم بريداً إلكترونياً آخر."
 
 #. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Invalid phone number"
+msgstr "رقم الهاتف غير صحيح"
+
+#. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
 msgid "Enter your email to request a reset link."
 msgstr "أدخل بريدك الإلكتروني لطلب رابط إعادة التعيين."
@@ -3348,8 +3458,33 @@ msgstr "تعذّر إلغاء الطلب. حاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
-msgid "Only placed orders can be cancelled"
-msgstr "لم يعد بإمكانك إلغاء هذا الطلب. حدّث الصفحة للاطّلاع على حالته الحالية."
+msgid "Could not set this address as default. Try again."
+msgstr "تعذّر تعيين هذا العنوان كافتراضي. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address changed. Review it before setting it as default."
+msgstr "تغيّر هذا العنوان. راجعه قبل تعيينه كافتراضي."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Could not delete this address. Try again."
+msgstr "تعذّر حذف هذا العنوان. حاول مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address changed. Review it before deleting it."
+msgstr "تغيّر هذا العنوان. راجعه قبل حذفه."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "You can't delete an address linked to an order."
+msgstr "لا يمكنك حذف عنوان مرتبط بطلب."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Could not check the order status. Retry to check again."
+msgstr "تعذّر التحقق من حالة الطلب. اضغط على إعادة المحاولة للتحقق مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx

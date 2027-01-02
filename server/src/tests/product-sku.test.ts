@@ -15,13 +15,18 @@ describe('Public product selection', () => {
     app.db.close()
   })
 
-  it('tells quick add when a size is required across lists, featured products and details', async () => {
-    type Item = { id: number; has_variants: boolean }
+  it('gives quick add the available quantity only when no size is required', async () => {
+    type Item = { id: number; has_variants: boolean; available_quantity?: number }
     for (const path of ['/', '/featured']) {
       const response = await app.fetch(`/api/products${path}`)
       const { data } = await response.json() as { data: Item[] }
-      assert.equal(data.find(item => item.id === 1)?.has_variants, true)
-      assert.equal(data.find(item => item.id === 2)?.has_variants, false)
+      const oud = data.find(item => item.id === 1)
+      const musk = data.find(item => item.id === 2)
+      assert.equal(oud?.has_variants, true)
+      assert.equal(oud?.available_quantity, undefined)
+      assert.equal(musk?.has_variants, false)
+      assert.equal(musk?.available_quantity, 5)
+      if (path === '/') assert.equal(data.find(item => item.id === 3)?.available_quantity, 0)
     }
     for (const slug of ['test-oud', 'test-musk']) {
       const response = await app.fetch(`/api/products/${slug}`)
@@ -54,7 +59,7 @@ describe('Public product selection', () => {
     const read = async (path: string) => (await (await app.fetch(`/api/products${path}`)).json() as { data: Record<string, unknown>[] }).data
     const choices = await read('/all/choices')
     assert.deepEqual(choices.map(p => [p.id, p.in_stock]), [[3, false], [2, true], [1, true]])
-    assert.deepEqual(choices, (await read('?limit=100')).map(({ id, name_ar, name_en, images, price, in_stock }) => ({ id, name_ar, name_en, images, price, in_stock })))
+    assert.deepEqual(choices, (await read('?limit=100')).map(({ id, sku, slug, name_ar, name_en, images, price, in_stock }) => ({ id, sku, slug, name_ar, name_en, images, price, in_stock })))
   })
 
   it('paginates saved products within the requested IDs and rejects malformed batches', async () => {

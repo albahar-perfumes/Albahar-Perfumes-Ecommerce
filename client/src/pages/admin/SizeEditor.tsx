@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type SubmitEvent } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type SubmitEvent } from 'react'
 import { useLingui } from '@lingui/react'
 import { getAdminProduct, updateAdminProduct, updateAdminVariant } from '../../lib/api'
 import { getTokenFromStorage, HttpError } from '../../lib/api/core'
@@ -10,7 +10,7 @@ import { Input } from '../../components/Input'
 import { AdminIcon } from './AdminIcon'
 import { focusIfLost, watchFocus } from './focusOnMount'
 import { Money } from './Money'
-import { changeCount, changesOf, keepLost, savedSize, sizesOf, typeInto, withNewStock, type Size, type SizeDraft } from './sizeDraft'
+import { changeCount, changedTarget, changesOf, keepLost, priceTarget, savedSize, sizesOf, stockTarget, typeInto, withNewStock, type Size, type SizeDraft } from './sizeDraft'
 
 /** Why the last save failed, with any typed values that no longer have a field. */
 export function SizeProblem({ problem }: Pick<SizeDraft, 'problem'>) {
@@ -19,12 +19,26 @@ export function SizeProblem({ problem }: Pick<SizeDraft, 'problem'>) {
   if (!problem) return null
   const labels = { price: i18n.t('Price'), wholesale_price: i18n.t('Wholesale'), stock: i18n.t('Stock') }
   return <div role="alert" tabIndex={-1} ref={focusIfLost} className="py-2 text-destructive outline-none">
-    <p>{problem.stale ? i18n.t('The stock changed while you were editing. Check the new quantities, then make your change again.')
-      : i18n.t('Could not save. Check the details and try again.')}</p>
+    {problem.targetChanged !== undefined ? <p>{i18n.t('The product or size changed. Copy your changes, then reload the page and check the product and size.')}</p>
+      : !problem.stale ? <p>{i18n.t('Could not save. Check the details and try again.')}</p>
+      : <>{(!problem.lost.length || problem.lost.some(entry => entry.field === 'stock')) && <p>{i18n.t('The stock changed while you were editing. Check the new quantities, then make your change again.')}</p>}
+        {problem.lost.some(entry => entry.field !== 'stock') && <p>{i18n.t('Prices changed. Review sizes and prices before saving.')}</p>}</>}
     {problem.lost.length > 0 && <><p className="mt-1">{i18n.t('You entered:')}</p>
       <ul>{problem.lost.map(({ size, field, value }) => <li key={`${size.id}${field}`}>
-        {size.id > 0 && <><bdi>{locale === 'ar' ? size.name_ar : size.name_en}</bdi>, </>}{labels[field]}: <bdi>{value}</bdi></li>)}</ul></>}
+        {size.id > 0 && <><bdi>{locale === 'ar' ? size.name_ar : size.name_en}</bdi>, </>}{labels[field]}: <bdi>{value || i18n.t('Default')}</bdi></li>)}</ul></>}
   </div>
+}
+
+export function SizePriceHint({ id }: { id: string }) {
+  const { i18n } = useLingui()
+  return <p id={id} className="text-sm text-ink-muted">{i18n.t("Leave a size price blank to use the product's current price. Sales that include this size still apply.")}</p>
+}
+
+export function WholesaleHint({ id, sized }: { id: string; sized: boolean }) {
+  const { i18n } = useLingui()
+  return <p id={id} className="text-sm text-ink-muted">{sized
+    ? i18n.t("Leave Wholesale blank to use the product's wholesale price. If none is set, the size's current retail price applies, including any sale.")
+    : i18n.t('Leave Wholesale blank to use the current retail price, including any sale.')}</p>
 }
 
 /** Edits the price and stock of every size. The caller keeps the draft, so it can outlive this form. */
@@ -39,6 +53,8 @@ export function SizeEditor({ draft, onChange, onSettled, onRemove, children }: {
   const wholesale = can(user, 'edit_wholesale_prices'), catalogue = can(user, 'edit_products_and_stock')
   const writes = useProductWrites()
   const { product, values, problem } = draft
+  const priceHint = useId(), wholesaleHint = useId()
+  const sized = !!product.sizes?.length
   const saving = writes.pending.has(product.id)
   const closed = useRef(false)
   useEffect(() => {
@@ -46,7 +62,9 @@ export function SizeEditor({ draft, onChange, onSettled, onRemove, children }: {
     return () => { closed.current = true }
   }, [])
   const count = changeCount(draft)
-  const idle = !count || saving
+  const blocked = problem?.targetChanged
+  const idle = !count || saving || blocked === 'all' || (blocked !== undefined && sizesOf(product).some(size =>
+    size.id === blocked && Object.keys(changesOf(size, draft)).length))
 
   async function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -56,6 +74,7 @@ export function SizeEditor({ draft, onChange, onSettled, onRemove, children }: {
     writes.start(product.id, 'variant')
     const moved = watchFocus(), token = getTokenFromStorage()
     let current: SizeDraft = { product, values, problem: keepLost(problem) }
+    let savingId = 0
     onChange(current)
     try {
       for (const size of sizesOf(product)) {
@@ -63,7 +82,9 @@ export function SizeEditor({ draft, onChange, onSettled, onRemove, children }: {
         if (!Object.keys(changes).length) continue
         // Another tab can change the login between two sizes. The rest must not be saved under the new name.
         if (getTokenFromStorage() !== token) throw new Error('Session changed')
-        const body = changes.stock === undefined ? changes : { ...changes, stock_was: size.stock }
+        savingId = size.id
+        const body = { ...changes, price_target: priceTarget(product, size, changes),
+          ...changes.stock !== undefined && { stock_was: size.stock, stock_target: stockTarget(product, size) } }
         if (size.id) await updateAdminVariant(size.id, body)
         else await updateAdminProduct(product.id, { ...body, price: changes.price ?? undefined })
         current = savedSize(current, size, changes)
@@ -71,10 +92,14 @@ export function SizeEditor({ draft, onChange, onSettled, onRemove, children }: {
       onChange(current)
       onSettled(true, moved())
     } catch (e) {
-      // Someone can also add the first size, or delete this one, while it is being edited.
-      const stale = e instanceof HttpError && (e.status === 409 || e.status === 404)
-      const fresh = stale && await getAdminProduct(product.id).catch(() => undefined)
-      onChange(fresh ? withNewStock(current, fresh) : { ...current, problem: { stale: false, lost: current.problem?.lost ?? [] } })
+      if (e instanceof HttpError && (e.message === 'STOCK_TARGET_CHANGED' || e.message === 'PRICE_TARGET_CHANGED')) {
+        onChange(changedTarget(current, savingId))
+      } else {
+        // Someone can also add the first size, or delete this one, while it is being edited.
+        const stale = e instanceof HttpError && (e.status === 409 || e.status === 404)
+        const fresh = stale && await getAdminProduct(product.id).catch(() => undefined)
+        onChange(fresh ? withNewStock(current, fresh) : { ...current, problem: { ...current.problem, stale: false, lost: current.problem?.lost ?? [] } })
+      }
       onSettled(false, moved())
     } finally {
       writes.finish(product.id, closed.current)
@@ -83,6 +108,8 @@ export function SizeEditor({ draft, onChange, onSettled, onRemove, children }: {
 
   const amount = (value?: number | null) => value == null ? '' : value.toFixed(3)
   return <form className="pb-2" onSubmit={e => void save(e)}>
+    {catalogue && sized && <SizePriceHint id={priceHint} />}
+    {wholesale && <WholesaleHint id={wholesaleHint} sized={sized} />}
     {sizesOf(product).map(size => {
       const typed = values[size.id] ?? {}, stock = typed.stock ?? String(size.stock)
       const name = locale === 'ar' ? size.name_ar : size.name_en
@@ -95,10 +122,10 @@ export function SizeEditor({ draft, onChange, onSettled, onRemove, children }: {
           : size.stock === 0 && <span className="font-semibold text-destructive">{i18n.t('Out of Stock')}</span>}</p>
         <div className="admin-size clear-both">
           {catalogue ? <label>{i18n.t('Price')}<Input dir="ltr" type="number" inputMode="decimal" min="0" step="0.001" readOnly={saving} required={!size.id}
-            placeholder={amount(product.price)} value={typed.price ?? amount(size.price)} onChange={e => set('price', e.target.value)} /></label>
+            aria-describedby={sized ? priceHint : undefined} value={typed.price ?? amount(size.price)} onChange={e => set('price', e.target.value)} /></label>
             : <p>{i18n.t('Price')}<Money amount={size.price ?? product.price} /></p>}
           {wholesale && <label>{i18n.t('Wholesale')}<Input dir="ltr" type="number" inputMode="decimal" min="0" step="0.001" readOnly={saving}
-            placeholder={amount(product.wholesale_price ?? size.price ?? product.price)} value={typed.wholesale_price ?? amount(size.wholesale_price)}
+            aria-describedby={wholesaleHint} value={typed.wholesale_price ?? amount(size.wholesale_price)}
             onChange={e => set('wholesale_price', e.target.value)} /></label>}
           {catalogue ? <div><span aria-hidden="true">{i18n.t('Stock')}</span>
             <div className="admin-step" data-changed={changed || undefined}>

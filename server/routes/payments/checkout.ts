@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { createHmac, randomUUID } from 'node:crypto'
 import { getDb } from '../../db/index.js'
 import { createOrder, validateOrderItems } from '../../lib/createOrder.js'
+import { UnavailableLine } from '../../lib/pricing.js'
 import { orderItemsFor } from '../../lib/orders.js'
 import { UPAY_API_KEY, SERVER_URL, signOrderId, upayCharge } from './core.js'
 import { restoreStock } from '../../lib/inventory.js'
@@ -48,7 +49,7 @@ function tag(value: unknown) {
 }
 
 router.post('/checkout', async (req, res) => {
-  const { items, coupon_code, notes, address_id, guest_email, guest_name } = req.body
+  const { items, coupon_code, notes, address_id, guest_email, guest_name, expected_discount, expected_shipping_fee, expected_coupon_skipped } = req.body
   const isGuest = !req.user
   // A login that has ended must not order as a guest. The app treats 401 as the end of the session.
   if (req.loginEnded || (isGuest && req.headers.authorization?.startsWith('Bearer '))) return void res.status(401).json({ ok: false, error: 'Unauthorized' })
@@ -67,8 +68,9 @@ router.post('/checkout', async (req, res) => {
   if (req.body.buy_now !== undefined && (req.body.buy_now !== true || sanitizedItems.length !== 1)) {
     return void res.status(400).json({ ok: false, error: 'Buy Now requires one item' })
   }
-  const attempt = cash && req.body.buy_now ? req.body.cash_attempt : null
-  if (cash && req.body.buy_now && (typeof attempt !== 'string' || !attemptId.test(attempt))) {
+  // Older cart clients omit the ID. Buy Now has always required one for cash.
+  const attempt = cash ? req.body.cash_attempt : undefined
+  if (cash && (req.body.buy_now || attempt !== undefined) && (typeof attempt !== 'string' || !attemptId.test(attempt))) {
     return void res.status(400).json({ ok: false, error: 'Invalid cash attempt' })
   }
 
@@ -101,13 +103,19 @@ router.post('/checkout', async (req, res) => {
   const fullAddr = address_id
     ? db.prepare('SELECT * FROM addresses WHERE id=? AND user_id=?').get(address_id,req.user!.id) as typeof address
     : address && { ...address, city: address.city || 'Kuwait' }
-  if (!fullAddr) return void res.status(400).json({ ok: false, error: 'Invalid delivery address' })
+  if (!fullAddr) {
+    const error = req.body.expected_address?.id === address_id ? 'ADDRESS_CHANGED' : 'Invalid delivery address'
+    return void res.status(400).json({ ok: false, error })
+  }
   const abroad = namesAnotherCountry(fullAddr)
   // Never return a guest's signed confirmation for a different request, even
   // if a caller reuses the same attempt ID. Don't store a second copy of the address.
   const requestKey = attempt && createHmac('sha256', process.env.TOKEN_SECRET || '').update(JSON.stringify([
     req.user?.id, guest_email, guest_name, req.body.phone, address_id, fullAddr, sanitizedItems,
     req.body.expected_prices, req.body.expected_total, coupon_code, notes,
+    // Keep the original key for retries from clients that sent only a total.
+    ...(expected_discount === undefined && expected_shipping_fee === undefined ? [] : [expected_discount, expected_shipping_fee]),
+    ...(expected_coupon_skipped === undefined ? [] : [expected_coupon_skipped]),
   ])).digest('hex')
   const actualDeliveryFee = abroad ? null : await estimateFee({ address: {
     area: fullAddr.area, block: fullAddr.block, street: fullAddr.street, building: fullAddr.building,
@@ -118,11 +126,13 @@ router.post('/checkout', async (req, res) => {
   // The fee lookup stays outside the write transaction.
   const submit = db.transaction(() => {
     if (attempt) {
-      const prior = db.prepare(`SELECT a.order_id, a.request_key, ${expired} AS expired FROM direct_cash_attempts a
+      const prior = db.prepare(`SELECT a.order_id, a.request_key, o.buy_now, ${expired} AS expired FROM direct_cash_attempts a
         LEFT JOIN orders o ON o.id=a.order_id WHERE a.attempt=?`).get(attempt) as
-        { order_id: number | null; request_key: string | null; expired: number } | undefined
+        { order_id: number | null; request_key: string | null; buy_now: number | null; expired: number } | undefined
       if (prior) {
-        if (!prior.order_id || prior.expired || prior.request_key !== requestKey) throw new Error('CASH_ATTEMPT_CONFLICT')
+        if (!prior.order_id || prior.expired || prior.request_key !== requestKey || !!prior.buy_now !== !!req.body.buy_now) {
+          throw new Error('CASH_ATTEMPT_CONFLICT')
+        }
         return { orderId: prior.order_id, replay: true } as const
       }
     }
@@ -139,9 +149,16 @@ router.post('/checkout', async (req, res) => {
     }
     const user = db.prepare(`SELECT id, name_ar, name_en, email, phone, locale FROM users WHERE ${isGuest ? 'email' : 'id'}=?`)
       .get(isGuest ? guest_email : req.user!.id) as { id: number; name_ar: string; name_en: string; email: string; phone: string | null; locale: string }
-    const customerPhone = (abroad ? internationalPhone : deliveryPhone)(req.body.phone || (isGuest && abroad ? null : user.phone))
+    const phone: unknown = req.body.phone
+    const customerPhone = abroad
+      ? internationalPhone(phone || (isGuest ? null : user.phone))
+      : deliveryPhone(phone === undefined && !isGuest ? user.phone : phone)
     if (customerPhone === null) throw new Error('INTERNATIONAL_PHONE')
-    if (cash && !validPhone(customerPhone)) throw new Error('CASH_PHONE')
+    // Older online callers can omit the field. With a phone on file, an empty
+    // order phone would let dispatch and discounts use that account's number.
+    if ((cash || phone !== undefined || user.phone) && !validPhone(customerPhone)) {
+      throw new Error(cash ? 'CASH_PHONE' : 'INVALID_PHONE')
+    }
     let addressId = address_id
     if (!addressId && !foreign) {
       const coords = typeof fullAddr.latitude === 'number' && typeof fullAddr.longitude === 'number'
@@ -150,21 +167,31 @@ router.post('/checkout', async (req, res) => {
         fullAddr.block || null, fullAddr.building || null, fullAddr.floor || null, fullAddr.apartment || null,
         coords ? fullAddr.latitude : null, coords ? fullAddr.longitude : null).lastInsertRowid)
     }
+    const guestName = typeof guest_name === 'string' ? guest_name.trim() : ''
+    const locale: unknown = req.body.locale
+    const language = locale === 'ar' || locale === 'en' ? locale : user.locale === 'ar' ? 'ar' : 'en'
     const { orderId } = createOrder({ userId: user.id, items: sanitizedItems, couponCode: coupon_code, notes, addressId, address: foreign?.data,
+      guestName: isGuest ? guestName || 'Guest' : undefined,
       orderSource: { source: tag(req.body.utm_source), medium: tag(req.body.utm_medium), campaign: tag(req.body.utm_campaign) },
-      guestLocale: isGuest ? (req.body.locale === 'ar' || (req.body.locale !== 'en' && user.locale === 'ar') ? 'ar' : 'en') : undefined,
+      guestLocale: isGuest ? language : undefined,
       expectedPrices: req.body.expected_prices, shippingFee: actualDeliveryFee ?? getSettings().deliveryFee,
-      checkout: { expectedTotal: req.body.expected_total, phone: customerPhone, method, expectedDuties: req.body.expected_duties } })
+      checkout: { expectedTotal: req.body.expected_total, expectedDiscount: expected_discount, expectedShippingFee: expected_shipping_fee,
+        expectedCouponSkipped: expected_coupon_skipped,
+        phone: customerPhone, method, expectedDuties: req.body.expected_duties,
+        expectedEstimate: req.body.expected_estimate === undefined ? undefined : { locale: language, text: req.body.expected_estimate } } })
     // A payment can return in a different tab. Mark the order inside the same
     // transaction so a retry can recover the exact selection without a saved cart.
     if (req.body.buy_now) db.prepare('UPDATE orders SET buy_now=1 WHERE id=?').run(orderId)
     if (attempt) db.prepare('INSERT INTO direct_cash_attempts (attempt, request_key, order_id) VALUES (?, ?, ?)').run(attempt, requestKey, orderId)
-    return { orderId, user, customerPhone, addressId, replay: false } as const
+    return { orderId, user, customerPhone, addressId, language, replay: false } as const
   })
   let result: ReturnType<typeof submit>
   try {
     result = submit.immediate()
   } catch (e) {
+    if (e instanceof UnavailableLine) {
+      return void res.status(400).json({ ok: false, error: 'CART_UNAVAILABLE', data: { line_index: e.index } })
+    }
     const msg = e instanceof Error ? e.message : 'Order creation failed'
     return void res.status(msg === 'CASH_ATTEMPT_CONFLICT' ? 409 : 400).json({ ok: false, error: msg })
   }
@@ -175,7 +202,7 @@ router.post('/checkout', async (req, res) => {
     return void res.json({ ok: true, data: { order_id: orderId, payment_method: method, sig: signOrderId(orderId) } })
   }
 
-  const { user, customerPhone } = result
+  const { user, customerPhone, language } = result
   const paymentReference = randomUUID().replaceAll('-', '')
   db.prepare("UPDATE orders SET upi_status = 'pending', upi_reference = ? WHERE id = ?").run(paymentReference, orderId)
 
@@ -186,7 +213,7 @@ router.post('/checkout', async (req, res) => {
     product_name_en: string; product_name_ar: string; variant_name_en: string | null; variant_name_ar: string | null; quantity: number; unit_price: number
   }>(db, [orderId])
 
-  const useAr = user.locale === 'ar'
+  const useAr = language === 'ar'
   // Gateway line items are self-describing: the variant size rides along with
   // the product name.
   const lineName = (i: typeof orderItems[number]) => {
@@ -214,7 +241,7 @@ router.post('/checkout', async (req, res) => {
       currency: 'KWD',
       amount: Number(order.total),
     },
-    language: useAr ? 'ar' : 'en',
+    language,
     reference: { id: paymentReference },
     customer: { uniqueId: String(user.id), name: isGuest ? guest_name || 'Guest' : user.name_en || user.name_ar, email: user.email, mobile: customerPhone },
     returnUrl: `${SERVER_URL}/api/payment/return?order_id=${orderId}&sig=${signOrderId(orderId)}`,
@@ -231,7 +258,9 @@ router.post('/checkout', async (req, res) => {
 
   const upayResult = await upayCharge(upayBody)
   if (upayResult) {
-    db.prepare('UPDATE orders SET upi_session_id = ? WHERE id = ?').run(upayResult.session_id, orderId)
+    const updated = db.prepare(`UPDATE orders SET upi_session_id = ?
+      WHERE id = ? AND status = 'placed' AND upi_status = 'pending'`).run(upayResult.session_id, orderId)
+    if (!updated.changes) return void res.status(409).json({ ok: false, error: 'FAILED' })
     res.json({ ok: true, data: { url: upayResult.url, order_id: orderId } })
   } else {
     try {

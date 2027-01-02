@@ -69,6 +69,7 @@ export type ExportQuote = {
 
 /** What the order keeps, so later catalogue or rate changes never alter its customs documents. */
 export type ExportRecord = {
+  guestName?: string
   duties: Duties
   estimate: Bilingual
   lines: (Parcel & {

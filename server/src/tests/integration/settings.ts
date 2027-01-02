@@ -31,6 +31,31 @@ describe('store settings', () => {
     assert.deepEqual(Object.keys(settings).sort(), ['announcement', 'cashOrderLimit', 'deliveryEstimate', 'deliveryFee', 'email', 'facebook', 'freeDeliveryThreshold', 'homepageVideoEnabled', 'instagram', 'phone', 'popularSearches', 'returnDays', 'returns', 'shipping', 'snapchat', 'tiktok', 'whatsapp'])
   })
 
+  it('rejects the whole section if a delivery value changed, but accepts independent edits and retries', async () => {
+    const { token } = await app.loginAs('staff', ['edit_store_settings'])
+    const save = (changes: object) => app.fetch('/api/admin/settings', {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(changes),
+    })
+    const published = { cashOrderLimit: 5, deliveryFee: 3, freeDeliveryThreshold: 20, returnDays: 21 }
+    assert.equal((await save(published)).status, 200)
+    for (const [key, from, to] of [['cashOrderLimit', 100, 50], ['deliveryFee', 1, 2], ['freeDeliveryThreshold', null, 25], ['returnDays', 14, 30]] as const) {
+      const result = await save({ [key]: to, deliveryFrom: { [key]: from }, shipping: { en: 'Not published' } })
+      assert.equal(result.status, 409, key)
+    }
+    const edit = { cashOrderLimit: 50, freeDeliveryThreshold: null, deliveryFrom: { cashOrderLimit: 5, freeDeliveryThreshold: 20 } }
+    assert.equal((await save({ ...edit, deliveryFrom: { cashOrderLimit: 5 } })).status, 400)
+    const { data } = await (await app.fetch('/api/settings')).json() as { data: Record<string, unknown> }
+    for (const [key, value] of Object.entries(published)) assert.equal(data[key], value)
+    assert.deepEqual(data.shipping, { ar: '', en: '' })
+    assert.equal((await save(edit)).status, 200)
+    const retry = await save(edit)
+    assert.equal(retry.status, 200)
+    const saved = (await retry.json() as { data: Record<string, unknown> }).data
+    assert.equal(saved.cashOrderLimit, 50)
+    assert.strictEqual(saved.freeDeliveryThreshold, null)
+    assert.equal(saved.returnDays, 21)
+  })
+
   it('publishes an ordered list of bilingual searches and lets settings editors clear it', async () => {
     const read = async () => (await (await app.fetch('/api/settings')).json() as { data: { popularSearches: object[] } }).data.popularSearches
     const edit = async (token: string, to: unknown, from?: object[]) => app.fetch('/api/admin/settings', {

@@ -154,9 +154,9 @@ export function useOrderChanges() {
       text: i18n.t('Payment status for order {id} is now Paid.', { id: order.id }), agrees: now => now.payment_status === 'paid',
     }), updateFailed),
 
-    settle: (order: AdminOrder, date: string) => write(order, () => receiveSettlements([order.id], date),
+    settle: (order: AdminOrder, date: string) => write(order, () => receiveSettlements([order], date),
       () => ({ text: i18n.t('Settlement recorded.'), agrees: now => now.settlement_status === 'received' }),
-      () => i18n.t('Could not confirm the settlement. Check the orders before trying again.')),
+      error => code(error) === 'STALE_ORDER' ? stepError('STALE_ORDER') : i18n.t('Could not confirm the settlement. Check the orders before trying again.')),
 
     checkBooking: (order: AdminOrder, reference: string) => write(order, () => countryAbroad(order) ? linkShipment(order, reference) : checkDelivery(order.id, reference), () => undefined,
       () => countryAbroad(order) ? i18n.t('Pack N Move did not confirm this number, or another order already uses it.') : i18n.t('Could not confirm this booking with Armada.')),
@@ -173,13 +173,15 @@ export function useOrderChanges() {
     releaseBooking: (order: AdminOrder, reference: string, note: string) => write(order, () => confirmBookingAbsent(order.id, reference, note),
       () => undefined, () => countryAbroad(order) ? i18n.t('Could not release this booking. Refresh the order and try again.') : i18n.t('Could not confirm this booking with Armada.')),
 
-    act: (order: AdminOrder, request: Parameters<typeof submitOrderAction>[1]) => write(order, () => submitOrderAction(order, request), () => {
+    act: (order: AdminOrder, request: Parameters<typeof submitOrderAction>[1]) => write(order, () => submitOrderAction(order, request), result => {
       if (request.action === 'cash-payment') {
         return { agrees: now => now.payment_status === request.payment_status,
           text: request.payment_status === 'paid' ? i18n.t('Payment status for order {id} is now Paid.', { id: order.id })
             : i18n.t('Payment status for order {id} is now Pending.', { id: order.id }) }
       }
-      if (request.action === 'returns') return { text: i18n.t('Return recorded.'), agrees: () => true }
+      if (request.action === 'returns') return { agrees: () => true, text: result && typeof result === 'object' && 'stock_held' in result && result.stock_held
+        ? i18n.t('Return recorded. Check the order history for items that need a manual stock adjustment.')
+        : i18n.t('Return recorded.') }
       if (request.action === 'refunds') return { text: i18n.t('Refund recorded.'), agrees: () => true }
     // A lost response can still leave a pending refund that needs a status check.
     }, error => request.action === 'gateway' ? i18n.t('Refund unconfirmed. Check uPayments before trying again.') : stepError(code(error)),

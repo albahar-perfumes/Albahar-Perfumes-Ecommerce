@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { bookPath } from '../lib/library.js'
 import { publicPolicies } from '../lib/policies.js'
+import { categoryPath, productPath, text } from '../lib/shopHtml.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
 import { livePolicies } from './policies.js'
 
@@ -9,15 +10,15 @@ const router = Router()
 
 router.get('/sitemap.xml', (_req, res) => {
   const db = getDb()
-  const products = db.prepare(`SELECT slug, updated_at FROM products WHERE ${EFFECTIVE_STOCK_SQL} > 0`).all() as { slug: string; updated_at: string }[]
+  type DatedPage = { slug: string; lastmod: string | null }
+  const products = db.prepare(`SELECT slug, date(updated_at) AS lastmod FROM products WHERE ${EFFECTIVE_STOCK_SQL} > 0`).all() as DatedPage[]
   const categories = db.prepare("SELECT slug FROM categories").all() as { slug: string }[]
-  const blogPosts = db.prepare("SELECT slug, updated_at FROM blog_posts WHERE published = 1").all() as { slug: string; updated_at: string }[]
-
-  const books = db.prepare('SELECT slug, updated_at FROM library_books WHERE published = 1 ORDER BY position, id').all() as { slug: string; updated_at: string }[]
+  const blogPosts = db.prepare('SELECT slug, date(updated_at) AS lastmod FROM blog_posts WHERE published = 1').all() as DatedPage[]
+  const books = db.prepare('SELECT slug, date(updated_at) AS lastmod FROM library_books WHERE published = 1 ORDER BY position, id').all() as DatedPage[]
 
   const baseUrl = 'https://albaharperfumes.com'
 
-  type UrlEntry = { url: string; priority: string; changefreq: string; lastmod?: string }
+  type UrlEntry = { url: string; priority: string; changefreq: string; lastmod?: string | null }
 
   const staticPages: UrlEntry[] = [
     { url: '/', priority: '1.0', changefreq: 'daily' },
@@ -31,30 +32,30 @@ router.get('/sitemap.xml', (_req, res) => {
   ]
 
   const blogUrls: UrlEntry[] = blogPosts.map(p => ({
-    url: `/blog/${p.slug}`,
+    url: `/blog/${encodeURIComponent(p.slug)}`,
     priority: '0.7',
     changefreq: 'weekly',
-    lastmod: p.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+    lastmod: p.lastmod,
   }))
 
   const bookUrls: UrlEntry[] = books.map(book => ({
     url: bookPath(book.slug),
     priority: '0.7',
     changefreq: 'monthly',
-    lastmod: book.updated_at.split(' ')[0],
+    lastmod: book.lastmod,
   }))
 
   const categoryUrls: UrlEntry[] = categories.map(c => ({
-    url: `/products?category_slug=${c.slug}`,
+    url: categoryPath(c.slug),
     priority: '0.7',
     changefreq: 'weekly',
   }))
 
   const productUrls = products.map(p => ({
-    url: `/products/${p.slug}`,
+    url: productPath(p.slug),
     priority: '0.8',
     changefreq: 'weekly',
-    lastmod: p.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+    lastmod: p.lastmod,
   }))
 
   const allUrls: UrlEntry[] = [...staticPages, ...categoryUrls, ...productUrls, ...blogUrls, ...bookUrls]
@@ -62,10 +63,10 @@ router.get('/sitemap.xml', (_req, res) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${allUrls.map(u => `  <url>
-    <loc>${baseUrl}${u.url}</loc>
+    <loc>${text(baseUrl + u.url)}</loc>
+    ${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}
     <changefreq>${u.changefreq}</changefreq>
     <priority>${u.priority}</priority>
-    ${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}
   </url>`).join('\n')}
 </urlset>`
 

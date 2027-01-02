@@ -1,19 +1,30 @@
 import { fetchApi, fetchPage, request } from './core'
+import type { CartPrice } from './checkout'
 import { courierTag } from '../../../../server/lib/destinations'
 import type { OrderStatus } from '../config'
 import type { ApiResponse, OrderQueue, RefundMethod, ReturnedItem } from '../types'
 import type { Address, Product, AdminOrder, Order, Coupon, AdminCustomer, CustomerOrder, AdminReview, Category, AdminStats, InstagramPost, BlogPost, AdminVariant } from '../types'
 
-export function createAdminVariant(productId: number, data: { name_ar: string; name_en: string; sku: string; price?: number; stock?: number; wholesale_price?: number }, signal?: AbortSignal) {
+export function createAdminVariant(productId: number, data: {
+  name_ar: string; name_en: string; sku: string; price?: number; stock?: number; stock_was?: number; expected_sized?: true; wholesale_price?: number
+  stock_target: Pick<Product, 'sku' | 'name_en' | 'name_ar' | 'volume'>
+}, signal?: AbortSignal) {
   return fetchApi<AdminVariant>(`/admin/products/${productId}/variants`, { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminVariant(id: number, data: Partial<Pick<AdminVariant, 'name_ar' | 'name_en' | 'price' | 'stock' | 'wholesale_price'>> & { stock_was?: number }, signal?: AbortSignal) {
+type StockTarget = Pick<Product, 'sku' | 'name_en' | 'name_ar'> & ({ volume: string | null } | { size_en: string; size_ar: string })
+type OriginalAmounts = {
+  stock_was?: number
+  stock_target?: StockTarget
+  price_target?: StockTarget & { price?: number | null; wholesale_price?: number | null }
+}
+
+export function updateAdminVariant(id: number, data: Partial<Pick<AdminVariant, 'name_ar' | 'name_en' | 'price' | 'stock' | 'wholesale_price'>> & OriginalAmounts, signal?: AbortSignal) {
   return fetchApi<AdminVariant>(`/admin/variants/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
-export function deleteAdminVariant(id: number, signal?: AbortSignal) {
-  return fetchApi<null>(`/admin/variants/${id}`, { method: 'DELETE' }, signal)
+export function deleteAdminVariant(id: number, stock_was: number, signal?: AbortSignal) {
+  return fetchApi<{ product_stock: number | null }>(`/admin/variants/${id}`, { method: 'DELETE', body: JSON.stringify({ stock_was }) }, signal)
 }
 
 export function getAdminStats(signal?: AbortSignal) {
@@ -47,12 +58,18 @@ export function createAdminProduct(data: Partial<Omit<Product, 'images'>> & { im
   return fetchApi<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminProduct(id: number, data: Partial<Product> & { stock_was?: number }, signal?: AbortSignal) {
+export function updateAdminProduct(id: number, data: Partial<Product> & OriginalAmounts & {
+  identity_was?: Pick<Product, 'sku' | 'name_ar' | 'name_en' | 'volume'>
+}, signal?: AbortSignal) {
   return fetchApi<Product>(`/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
-export function deleteAdminProduct(id: number, signal?: AbortSignal) {
-  return fetchApi<null>(`/admin/products/${id}`, { method: 'DELETE' }, signal)
+export function deleteAdminProduct(product: Product, signal?: AbortSignal) {
+  const seen = ({ id, sku, name_ar, name_en, stock }: Product | AdminVariant) => ({ id, sku, name_ar, name_en, stock })
+  const sizes = (product.sizes ?? []).map(seen).sort((a, b) => a.id - b.id)
+  return fetchApi<null>(`/admin/products/${product.id}`, {
+    method: 'DELETE', body: JSON.stringify({ ...seen(product), volume: product.volume, concentration: product.concentration, sizes }),
+  }, signal)
 }
 
 export type OrderFilters = {
@@ -87,8 +104,12 @@ export function getPendingSettlements(page: number, signal: AbortSignal) {
   return fetchPage<AdminOrder>(`/admin/orders?view=settlement&limit=100&page=${page}`, signal)
 }
 
-export function receiveSettlements(order_ids: number[], received_on: string) {
-  return fetchApi<null>('/admin/orders/settlements', { method: 'POST', body: JSON.stringify({ order_ids, received_on }) })
+export function receiveSettlements(orders: AdminOrder[], received_on: string) {
+  const order_ids = orders.map(o => o.id)
+  const payments = orders.map(o => `${o.id}:${o.history.find(h => h.field === 'payment')?.id ?? 0}`).join(',')
+  return fetchApi<null>('/admin/orders/settlements', {
+    method: 'POST', headers: { 'If-Match': `"${payments}"` }, body: JSON.stringify({ order_ids, received_on }),
+  })
 }
 
 export function getAdminOrder(id: number, signal?: AbortSignal) {
@@ -115,12 +136,12 @@ export function createAdminCoupon(data: Partial<Coupon>, signal?: AbortSignal) {
   return fetchApi<Coupon>('/admin/coupons', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminCoupon(id: number, data: Partial<Coupon>, signal?: AbortSignal) {
-  return fetchApi<Coupon>(`/admin/coupons/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, signal)
+export function updateAdminCoupon(expected: Coupon, changes: Partial<Coupon>, signal?: AbortSignal) {
+  return fetchApi<Coupon>(`/admin/coupons/${expected.id}`, { method: 'PATCH', body: JSON.stringify({ ...changes, expected }) }, signal)
 }
 
-export function deleteAdminCoupon(id: number, signal?: AbortSignal) {
-  return fetchApi<null>(`/admin/coupons/${id}`, { method: 'DELETE' }, signal)
+export function deleteAdminCoupon(expected: Coupon, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/coupons/${expected.id}`, { method: 'DELETE', body: JSON.stringify({ expected }) }, signal)
 }
 
 export function getAdminCustomers(page: number, signal: AbortSignal, q: string) {
@@ -139,7 +160,7 @@ type ManualOption = Pick<Product, 'id' | 'name_ar' | 'name_en'> & {
 export function getDraftOptions() {
   return fetchApi<{
     users: Pick<AdminCustomer, 'id' | 'name_en' | 'name_ar' | 'email' | 'is_wholesale'>[]
-    products: ManualOption[]
+    products: (ManualOption & Pick<Product, 'volume' | 'sku'>)[]
     variants: (ManualOption & { product_id: number })[]
   }>('/admin/orders/draft/options')
 }
@@ -157,8 +178,10 @@ export function updateUserWholesale(id: number, is_wholesale: boolean, signal?: 
 export function createDraftOrder(data: {
   attempt: string
   user_id: number; price_type: 'retail' | 'wholesale'; expected_subtotal: number
+  expected_is_wholesale: boolean
   payment_method: 'online' | 'cash_on_delivery'; address_id?: number
-  expected_prices: { price: number; list_price: number | null }[]
+  expected_address?: DraftAddress
+  expected_prices: CartPrice[]
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>; notes?: string
 }, signal?: AbortSignal) {
   return fetchApi<Order & { already_created: boolean }>('/admin/orders/draft', { method: 'POST', body: JSON.stringify(data) }, signal)
@@ -204,12 +227,16 @@ export function createAdminCategory(data: { name_ar: string; name_en: string; sl
   return fetchApi<Category>('/admin/categories', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminCategory(id: number, data: { name_ar: string; name_en: string; slug: string; parent_id?: number | null }, signal?: AbortSignal) {
+type CategoryFields = Omit<Category, 'id'>
+
+export function updateAdminCategory(id: number, data: CategoryFields & { original: CategoryFields }, signal?: AbortSignal) {
   return fetchApi<Category>(`/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
-export function deleteAdminCategory(id: number, signal?: AbortSignal) {
-  return fetchApi<null>(`/admin/categories/${id}`, { method: 'DELETE' }, signal)
+export function deleteAdminCategory(category: Category | number, signal?: AbortSignal) {
+  const id = typeof category === 'number' ? category : category.id
+  const body = typeof category === 'number' ? undefined : JSON.stringify({ original: category })
+  return fetchApi<null>(`/admin/categories/${id}`, { method: 'DELETE', body }, signal)
 }
 
 export function getInstagramFeed(signal?: AbortSignal) {
@@ -240,10 +267,10 @@ export function createAdminBlogPost(data: Partial<BlogPost>, signal?: AbortSigna
   return fetchApi<BlogPost>('/admin/blog', { method: 'POST', body: JSON.stringify(data) }, signal)
 }
 
-export function updateAdminBlogPost(id: number, data: Partial<BlogPost>, signal?: AbortSignal) {
+export function updateAdminBlogPost(id: number, data: Partial<BlogPost> & Pick<BlogPost, 'updated_at'>, signal?: AbortSignal) {
   return fetchApi<BlogPost>(`/admin/blog/${id}`, { method: 'PUT', body: JSON.stringify(data) }, signal)
 }
 
-export function deleteAdminBlogPost(id: number, signal?: AbortSignal) {
-  return fetchApi<null>(`/admin/blog/${id}`, { method: 'DELETE' }, signal)
+export function deleteAdminBlogPost({ id, updated_at }: Pick<BlogPost, 'id' | 'updated_at'>, signal?: AbortSignal) {
+  return fetchApi<null>(`/admin/blog/${id}`, { method: 'DELETE', body: JSON.stringify({ updated_at }) }, signal)
 }

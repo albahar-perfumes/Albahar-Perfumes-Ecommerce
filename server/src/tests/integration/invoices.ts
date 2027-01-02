@@ -188,9 +188,43 @@ describe('order invoices', () => {
     assert.equal(update.status, 200)
     const text = await extract(await app.fetch('/api/orders/42/invoice?lang=en', as(customer)))
     for (const label of ['ALB-42', 'Test Oud', 'Small', '6.250', '12.500', 'Delivery', '3.000', '15.500',
-      'Amount due', 'Cash on delivery', '21 days', 'original payment method', 'AlBahar Perfumes', 'Al-Mubarakiya']) assert.ok(text.includes(label), text)
+      'Amount due 15.500 KWD', 'Cash on delivery', '21 days', 'original payment method', 'AlBahar Perfumes', 'Al-Mubarakiya']) assert.ok(text.includes(label), text)
     const order = await app.fetch('/api/orders/42', as(customer))
     assert.equal((await order.json() as { data: { payment_status: string } }).data.payment_status, 'pending')
+  })
+
+  it('shows zero due after cancellation of an unpaid cash order in both languages', async () => {
+    app.db.exec(`INSERT INTO orders(id,user_id,total,shipping_fee,payment_method,status)
+      VALUES (38,1,15.5,3,'cash_on_delivery','confirmed');
+      INSERT INTO order_items(order_id,product_id,variant_id,quantity,unit_price) VALUES (38,1,1,2,6.25)`)
+    const owner = await app.loginAs('owner')
+    const cancelled = await app.fetch('/api/admin/orders/38/status', {
+      ...as(owner.token, 'PATCH'), body: JSON.stringify({ status: 'cancelled' }),
+    })
+    assert.equal(cancelled.status, 200)
+    const invoice = (lang: string) => app.fetch(`/api/orders/38/invoice?lang=${lang}`, as(customer)).then(extract)
+    const en = await invoice('en')
+    const ar = await invoice('ar')
+    assert.match(ar, /المبلغ المستحق 0\.000 KWD/)
+    assert.match(ar, /تم إلغاء الطلب/)
+    assert.match(en, /Amount due 0\.000 KWD/)
+    assert.match(en, /Order cancelled/)
+    assert.match(en, /Total 15\.500 KWD/)
+    assert.equal((await detail(38)).payment_status, 'pending')
+  })
+
+  it('shows zero due in both languages when the whole order came back without cash collection', async () => {
+    app.db.exec(`INSERT INTO orders(id,user_id,total,shipping_fee,payment_method,status,payment_status)
+      VALUES (37,1,12,2,'cash_on_delivery','returned','pending');
+      INSERT INTO order_items(order_id,product_id,quantity,unit_price) VALUES (37,2,1,10)`)
+    const en = await extract(await app.fetch('/api/orders/37/invoice?lang=en', as(customer)))
+    const ar = await extract(await app.fetch('/api/admin/orders/37/invoice?lang=ar', as(staff.token)))
+    assert.match(en, /Amount due 0\.000 KWD/)
+    assert.match(ar, /المبلغ المستحق 0\.000 KWD/)
+    assert.match(en, /Order returned in full/)
+    assert.match(ar, /تم إرجاع الطلب بالكامل/)
+    assert.match(en, /1 × 10\.000 KWD Delivery 2\.000 KWD Total 12\.000 KWD/)
+    assert.equal((await detail(37)).payment_status, 'pending')
   })
 
   it('only lets the purchasing customer and staff with view orders download the PDF', async () => {

@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { requirePermission } from '../../middleware/auth.js'
 import { getDb } from '../../db/index.js'
-import { manualPrices } from '../../lib/pricing.js'
+import { manualPrices, UnavailableLine } from '../../lib/pricing.js'
 import { sendInvoice } from '../../lib/invoice.js'
 import { staffInvoiceLink } from '../../lib/invoiceLinks.js'
 import { sendInvoiceEmail } from '../../lib/email.js'
-import { parseOrderShipping, createOrder, validateOrderItems } from '../../lib/createOrder.js'
+import { parseOrderShipping, createOrder, orderGuestName, validateOrderItems } from '../../lib/createOrder.js'
 import { logAdminAction } from '../../lib/audit.js'
 import { cancelOrder } from '../../lib/cancelOrder.js'
 import { changeOrder, correctCashPayment, historyFor, isFulfilment, isValidTransition, matchesCourierRevision, OWED_SQL, receiveSettlements, record } from '../../lib/orderState.js'
@@ -28,8 +28,15 @@ const queue = `CASE WHEN o.upi_status='refund_pending' OR ((${refundableBalance}
       FROM order_history WHERE order_id=o.id AND new_value IN ('partial_return','returned','cancelled')),0))) THEN 'refund'
   WHEN o.status='confirmed' THEN 'pack' WHEN o.status='delivery_failed' THEN 'failed'
   WHEN o.status IN ('packed','dispatched') THEN 'courier' WHEN o.status='placed' THEN 'placed'
+  WHEN o.status='delivered' AND o.settlement_status='pending' AND o.payment_status='pending' THEN 'placed'
   WHEN ${OWED_SQL} THEN 'settlement' END AS queue`
 const partnerName = '(SELECT p.name FROM redemptions r JOIN partners p ON p.id=r.partner_id WHERE r.order_id=o.id) AS partner_name'
+// Cleanup records this only after the last inquiry. The entry remains after payment or cancellation.
+const paymentReview = `o.status='placed' AND o.payment_method='online' AND o.payment_status='pending'
+  AND o.id IN (SELECT order_id FROM webhook_errors WHERE message LIKE 'Payment still unconfirmed.%') AS payment_review_required`
+const nameAr = `coalesce(${orderGuestName}, u.name_ar)`
+const nameEn = `coalesce(${orderGuestName}, u.name_en)`
+const customerNames = `${nameAr} AS user_name_ar, ${nameEn} AS user_name_en`
 
 function adminOrders(orders: Array<Record<string, unknown> & { id: number }>) {
   const history = historyFor(orders.map(o => o.id))
@@ -38,7 +45,7 @@ function adminOrders(orders: Array<Record<string, unknown> & { id: number }>) {
     const phone = deliveryPhone(o.user_phone)
     const duties = export_data ? (JSON.parse(String(export_data)) as ExportRecord).duties : null
     return parseOrderShipping({ ...o, duties, delivery_event: delivery_event ? JSON.parse(String(delivery_event)) : null,
-      history: history.get(Number(o.id)) ?? [], cash_blocked: blocked.has(phone),
+      history: history.get(Number(o.id)) ?? [], cash_blocked: blocked.has(phone), payment_review_required: !!o.payment_review_required,
       contact_phone: validPhone(phone) ? phone : null })
   })
 }
@@ -81,7 +88,7 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   if (q) {
     // Match the phone number staff see on the order, however the customer typed it.
     db.function('delivery_phone', { deterministic: true }, deliveryPhone)
-    sql += ` AND (u.name_ar LIKE ? ESCAPE '!' OR u.name_en LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'`
+    sql += ` AND (${nameAr} LIKE ? ESCAPE '!' OR ${nameEn} LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'`
     params.push(...Array<string>(3).fill(`%${q.replace(/[!%_]/g, '!$&')}%`))
     if (digits) {
       sql += ' OR CAST(o.id AS TEXT) LIKE ?'
@@ -114,8 +121,8 @@ router.get('/orders', requirePermission('view_orders'), (req, res) => {
   const page = Math.max(1, parseInt(req.query.page as string) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50))
   const skip = (page - 1) * limit
-  const orders = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, ${partnerName}, ${queue}
+  const orders = db.prepare(`SELECT o.*, ${customerNames}, u.email as user_email,
+    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, ${partnerName}, ${queue}, ${paymentReview}
     FROM json_each(?) page JOIN orders o ON o.id = page.value JOIN users u ON u.id = o.user_id ORDER BY page.key`)
     .all(JSON.stringify(ids.slice(skip, skip + limit))) as Array<Record<string, unknown> & { id: number }>
   const data = adminOrders(orders)
@@ -151,8 +158,8 @@ router.post('/orders/:id/invoice-whatsapp', requirePermission('view_orders'), in
 
 router.get('/orders/:id', requirePermission('view_orders'), (req, res) => {
   const db = getDb()
-  const order = db.prepare(`SELECT o.*, u.name_ar as user_name_ar, u.name_en as user_name_en, u.email as user_email,
-    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, u.role as user_role, ${partnerName}, ${queue}
+  const order = db.prepare(`SELECT o.*, ${customerNames}, u.email as user_email,
+    ${orderPhone} AS user_phone, ${refundableBalance} AS refundable_fils, u.role as user_role, ${partnerName}, ${queue}, ${paymentReview}
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`).get(Number(req.params.id)) as Record<string, unknown> & { id: number } | undefined
   if (!order) {
     res.status(404).json({ ok: false, error: 'Order not found' })
@@ -169,7 +176,9 @@ const settlementRequest = z.object({
 router.post('/orders/settlements', requirePermission('mark_settlements_received'), (req, res) => {
   const parsed = settlementRequest.safeParse(req.body)
   if (!parsed.success) return void res.status(400).json({ ok: false, error: 'Invalid settlement' })
-  if (!receiveSettlements(parsed.data.order_ids, parsed.data.received_on, req.user!.id)) {
+  const result = receiveSettlements(parsed.data.order_ids, parsed.data.received_on, req.user!.id, req.get('If-Match'))
+  if (result === 'STALE_ORDER') return void res.status(412).json({ ok: false, error: result })
+  if (!result) {
     return void res.status(409).json({ ok: false, error: 'Check the order dates and pending settlements' })
   }
   res.json({ ok: true, data: null })
@@ -192,9 +201,9 @@ router.post('/orders/:id/clear-cash-block', requirePermission('record_payments_a
 router.post('/orders/:id/returns', requirePermission('record_payments_and_refunds'), (req, res) => {
   const parsed = returnRequest.safeParse(req.body)
   if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_RETURN' })
-  const error = receiveReturn(Number(req.params.id), req.user!.id, parsed.data, req.get('If-Match'))
-  if (error) return void res.status(error === 'STALE_ORDER' ? 412 : 409).json({ ok: false, error })
-  res.json({ ok: true, data: null })
+  const result = receiveReturn(Number(req.params.id), req.user!.id, parsed.data, req.get('If-Match'))
+  if (typeof result === 'string') return void res.status(result === 'STALE_ORDER' ? 412 : 409).json({ ok: false, error: result })
+  res.json({ ok: true, data: result })
 })
 
 router.post('/orders/:id/refunds', requirePermission('record_payments_and_refunds'), (req, res) => {
@@ -263,7 +272,7 @@ router.patch('/orders/:id/status', changeStatus, async (req, res) => {
     })()
     if (booked && status === 'dispatched') notifyShipped(Number(existing.id))
   }
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
+  const { export_data: _exportData, ...order } = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(req.params.id)) as Record<string, unknown>
   res.json({ ok: true, data: parseOrderShipping(order) })
 })
 
@@ -326,7 +335,7 @@ router.get('/orders/draft/options', createManualOrders, (_req, res) => {
   const db = getDb()
   const users = db.prepare(`SELECT id, name_en, name_ar, email, is_wholesale FROM users
     WHERE role = 'customer' ORDER BY id DESC`).all()
-  const products = db.prepare(`SELECT p.id,p.name_en,p.name_ar,q.price,q.list_price,q.wholesale_price,q.wholesale_list_price FROM products p LEFT JOIN
+  const products = db.prepare(`SELECT p.id,p.name_en,p.name_ar,p.sku,p.volume,q.price,q.list_price,q.wholesale_price,q.wholesale_list_price FROM products p LEFT JOIN
     (SELECT product_id,${manualPrices} FROM prices WHERE variant_id IS NULL) q ON q.product_id=p.id ORDER BY p.id DESC`).all()
   const variants = db.prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,q.price,q.list_price,q.wholesale_price,q.wholesale_list_price FROM product_variants v JOIN
     (SELECT variant_id,${manualPrices} FROM prices) q ON q.variant_id=v.id ORDER BY v.price,v.id`).all()
@@ -365,16 +374,15 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
   // The form reuses the attempt ID after a lost response. Check for a saved order before creating another.
   const attempt = z.uuid().optional().safeParse(req.body.attempt)
   if (!attempt.success) return void res.status(400).json({ ok: false, error: 'Invalid attempt' })
-  // Customers can edit a saved address in place, so its ID alone does not identify the destination.
-  const address = db.prepare(`SELECT id, street, city, area, block, building, floor, apartment, latitude, longitude
-    FROM addresses WHERE user_id=? AND country='KW' AND ${address_id === undefined ? 'is_default=1' : 'id=?'} LIMIT 1`)
-    .get(...(address_id === undefined ? [user_id] : [user_id, address_id])) as { id: number } | undefined
-  const requestKey = createHash('sha256').update(JSON.stringify([
-    req.user!.id, user_id, price_type, payment_method, address, notes, req.body.expected_subtotal, req.body.expected_prices,
-    validated.items.map(item => [item.product_id, item.variant_id, item.quantity]),
-  ])).digest('hex')
-
   const submit = db.transaction(() => {
+    // Read the destination under the same lock as createOrder. Customers can edit it in place.
+    const address = db.prepare<unknown[], { id: number } & Record<string, unknown>>(`SELECT id, street, city, area, block, building, floor, apartment, latitude, longitude
+      FROM addresses WHERE user_id=? AND country='KW' AND ${address_id === undefined ? 'is_default=1' : 'id=?'} LIMIT 1`)
+      .get(...(address_id === undefined ? [user_id] : [user_id, address_id]))
+    const requestKey = createHash('sha256').update(JSON.stringify([
+      req.user!.id, user_id, price_type, payment_method, address, notes, req.body.expected_subtotal, req.body.expected_prices,
+      validated.items.map(item => [item.product_id, item.variant_id, item.quantity]),
+    ])).digest('hex')
     const prior = attempt.data && db.prepare(`SELECT a.order_id, a.request_key, o.status FROM manual_order_attempts a
       JOIN orders o ON o.id = a.order_id WHERE a.attempt = ?`).get(attempt.data) as
       { order_id: number; request_key: string; status: string } | undefined
@@ -382,15 +390,22 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
       const same = prior.request_key === requestKey && prior.status !== 'cancelled'
       return { orderId: prior.order_id, prior: same ? 'same' : 'different' } as const
     }
-    // Same order-intake module as customer checkout: variant price, variant
-    // stock, and the atomic decrement all come from one implementation.
-    if (address_id !== undefined && !address) throw new Error('INVALID_ADDRESS')
-    const cash = payment_method === 'cash_on_delivery'
-    const phone = cash ? deliveryPhone(db.prepare('SELECT phone FROM users WHERE id=?').pluck().get(user_id)) : undefined
-    if (cash && !validPhone(phone)) throw new Error('CASH_PHONE')
+    if (!address) throw new Error('INVALID_ADDRESS')
+    const shown = req.body.expected_address as Record<string, unknown> | undefined
+    const fields = ['id', 'street', 'city', 'area', 'block', 'building', 'floor', 'apartment']
+    if (shown !== undefined && fields.some(field => address[field] !== shown?.[field])) throw new Error('INVALID_ADDRESS')
+    const customer = db.prepare<[number], { phone: string | null; is_wholesale: number }>(
+      "SELECT phone, is_wholesale FROM users WHERE id=? AND role='customer'").get(user_id)
+    if (!customer) throw new Error('Customer required')
+    // A prior submission may itself have changed this setting. Only check it for new orders.
+    if (req.body.expected_is_wholesale !== undefined && req.body.expected_is_wholesale !== !!customer.is_wholesale) {
+      throw new Error('WHOLESALE_CHANGED')
+    }
+    const phone = deliveryPhone(customer.phone)
+    if (!validPhone(phone)) throw new Error(payment_method === 'cash_on_delivery' ? 'CASH_PHONE' : 'INVALID_PHONE')
     const { orderId } = createOrder({
       userId: user_id,
-      addressId: address?.id,
+      addressId: address.id,
       items: validated.items,
       notes,
       wholesale: price_type === 'wholesale',
@@ -398,7 +413,7 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
       expectedPrices: req.body.expected_prices,
       staffId: req.user!.id,
       rememberPriceType: req.user!.permissions.includes('edit_wholesale_prices'),
-      checkout: cash ? { method: 'cash_on_delivery', phone } : undefined,
+      checkout: { method: payment_method, phone },
     })
     if (attempt.data) db.prepare('INSERT INTO manual_order_attempts (attempt, request_key, order_id) VALUES (?, ?, ?)').run(attempt.data, requestKey, orderId)
     return { orderId, prior: null }
@@ -414,6 +429,7 @@ router.post('/orders/draft', createManualOrders, (req, res) => {
     const orderItems = orderItemsFor(db, [orderId])
     res.status(prior ? 200 : 201).json({ ok: true, data: parseOrderShipping({ ...(order as object), items: orderItems, already_created: !!prior } as Record<string, unknown>) })
   } catch (e) {
+    if (e instanceof UnavailableLine) return void res.status(400).json({ ok: false, error: 'CHECKOUT_SIZE_CHANGED' })
     const msg = e instanceof Error ? e.message : 'Draft order creation failed'
     res.status(400).json({ ok: false, error: msg })
   }

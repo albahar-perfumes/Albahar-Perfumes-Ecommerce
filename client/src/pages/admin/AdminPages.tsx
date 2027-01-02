@@ -4,7 +4,7 @@ import { useLingui } from '@lingui/react'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
 import { HttpError } from '../../lib/api/core'
-import { createPage, getPageEditor, getPages, savePageSearch, unpublishPage, updatePage, type PageSearch, type PageSummary } from '../../lib/api/homepage'
+import { createPage, getPageEditor, getPages, savePageSearch, staleProductSection, unpublishPage, updatePage, type PageSearch, type PageSummary } from '../../lib/api/homepage'
 import { getPolicies } from '../../lib/api/policies'
 import { policyTitles, type PolicyEditor } from '../../../../server/lib/policies'
 import { Pair } from './homepage/CampaignCopy'
@@ -88,6 +88,7 @@ function usePages() {
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 0
       if (status === 401 || status === 403) say({ view, about, failed: true, text: () => i18n.t('You do not have access to this page. Ask the owner for permission.') })
+      else if (staleProductSection(e) !== undefined) say({ view, about, failed: true, text: () => i18n.t("We couldn't confirm the selected product. Open Edit sections and choose the button destination again.") })
       else if (!await readBack()) warnStale(view)
       else say({ view, about, failed: true, text: status === 422 ? invalid : () => status === 409
         ? i18n.t('The page list has changed. Review it before trying again.')

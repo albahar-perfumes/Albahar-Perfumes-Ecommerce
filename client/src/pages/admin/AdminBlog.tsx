@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { i18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
-import { getAdminBlogPosts, createAdminBlogPost, updateAdminBlogPost, deleteAdminBlogPost } from '../../lib/api'
+import { getAdminBlogPosts, createAdminBlogPost, updateAdminBlogPost, deleteAdminBlogPost, HttpError } from '../../lib/api'
 import { Seo } from '../../components/Seo'
 import { PageState } from '../../components/PageState'
 import { Input, Textarea } from '../../components/Input'
@@ -22,15 +22,16 @@ export function AdminBlog() {
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(EMPTY)
-  const [editId, setEditId] = useState<number | null>(null)
-  // The form as it opened.
-  const [opened, setOpened] = useState(EMPTY)
+  const [editing, setEditing] = useState<BlogPost | null>(null)
+  const [conflict, setConflict] = useState(false)
+  const opened = editing ? formOf(editing) : EMPTY
   const unsaved = showForm && (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).some(key => form[key] !== opened[key])
   const { dialog, ask } = useUnsavedChanges(unsaved)
   const [saving, setSaving] = useState(false)
-  const title = useFailedSaveFocus(!!error, saving)
-  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const title = useFailedSaveFocus(conflict || !!error, saving)
+  const [deletePost, setDeletePost] = useState<BlogPost | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [deleteConflict, setDeleteConflict] = useState(false)
 
   const [revision, setRevision] = useState(0)
   function load() {
@@ -41,11 +42,39 @@ export function AdminBlog() {
   useEffect(() => {
     const ac = new AbortController()
     getAdminBlogPosts(ac.signal)
-      .then((d) => { if (!ac.signal.aborted) setPosts(d) })
+      .then((d) => {
+        if (ac.signal.aborted) return
+        setPosts(d)
+        setDeleteConflict(false)
+      })
       .catch((e) => { if (!ac.signal.aborted) setError(e instanceof Error ? e.message : i18n.t('Failed to load posts')) })
       .finally(() => { if (!ac.signal.aborted) setLoading(false) })
     return () => ac.abort()
   }, [revision])
+
+  function edit(post: BlogPost | null) {
+    setEditing(post)
+    setForm(post ? formOf(post) : EMPTY)
+    setShowForm(true)
+    setConflict(false)
+    setError('')
+  }
+
+  async function reloadPost() {
+    setSaving(true)
+    try {
+      const latest = await getAdminBlogPosts()
+      const post = latest.find(p => p.id === editing?.id)
+      if (post) edit(post)
+      else setError(i18n.t('Failed to load posts'))
+      setPosts(latest)
+      setDeleteConflict(false)
+    } catch {
+      setError(i18n.t('Failed to load posts'))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   function save() {
     if (!form.title_ar || !form.title_en || !form.body_ar || !form.body_en) {
@@ -54,23 +83,29 @@ export function AdminBlog() {
     }
     setError('')
     setSaving(true)
-    const data = { ...form, published: form.published ? 1 : 0 } as Partial<BlogPost>
-    const action = editId
-      ? updateAdminBlogPost(editId, data)
+    const data = { ...form, published: form.published ? 1 : 0 }
+    const action = editing
+      ? updateAdminBlogPost(editing.id, { ...data, updated_at: editing.updated_at })
       : createAdminBlogPost(data)
     action.then(() => {
       setShowForm(false)
-      setEditId(null)
+      setEditing(null)
       setForm(EMPTY)
       load()
-    }).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Save failed'))).finally(() => setSaving(false))
+    }).catch((e) => {
+      if (editing && e instanceof HttpError && e.status === 409) setConflict(true)
+      else setError(e instanceof Error ? e.message : i18n.t('Save failed'))
+    }).finally(() => setSaving(false))
   }
 
   function remove() {
-    if (!deleteId) return
-    setDeleteId(null)
+    if (!deletePost) return
+    setDeletePost(null)
     setDeleting(true)
-    deleteAdminBlogPost(deleteId).then(load).catch((e) => setError(e instanceof Error ? e.message : i18n.t('Delete failed'))).finally(() => setDeleting(false))
+    deleteAdminBlogPost(deletePost).then(load).catch((e) => {
+      if (e instanceof HttpError && e.status === 409) setDeleteConflict(true)
+      else setError(e instanceof Error ? e.message : i18n.t('Delete failed'))
+    }).finally(() => setDeleting(false))
   }
 
   return (
@@ -78,12 +113,22 @@ export function AdminBlog() {
       <Seo title={i18n.t('Manage Blog')} />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">{i18n.t('Blog Posts')}</h1>
-        <Button disabled={saving} onClick={() => { setShowForm(!showForm); if (!showForm) { setEditId(null); setForm(EMPTY); setOpened(EMPTY); setError('') } }}>
+        <Button disabled={saving} onClick={() => {
+          if (!showForm) return edit(null)
+          ask(unsaved, () => {
+            setShowForm(false)
+            if (conflict) { setConflict(false); load() }
+          })
+        }}>
           {showForm ? i18n.t('Cancel') : i18n.t('New Post')}
         </Button>
       </div>
 
       {error && <p className="mb-4 text-sm text-destructive bg-error-subtle px-3 py-2 rounded-lg">{error}</p>}
+      {conflict && <p role="alert" className="mb-4 text-sm text-destructive">
+        {i18n.t('Another editor saved changes. Reload to open the latest version.')} {i18n.t('Unsaved changes will be lost.')}{' '}
+        <button type="button" className="admin-link" disabled={saving} onClick={() => ask(unsaved, reloadPost)}>{i18n.t('Reload')}</button>
+      </p>}
 
       {showForm && (
         <fieldset disabled={saving} className="min-w-0 p-4 mb-6 rounded-xl border border-neutral-border space-y-3">
@@ -104,11 +149,15 @@ export function AdminBlog() {
             <input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} />
             {i18n.t('Published')}
           </label>
-          <Button onClick={save}>{editId ? i18n.t('Update Post') : i18n.t('Create Post')}</Button>
+          <Button disabled={conflict} onClick={save}>{editing ? i18n.t('Update Post') : i18n.t('Create Post')}</Button>
         </fieldset>
       )}
 
-      <PageState loading={loading} error={error} empty={!loading && !error && posts.length === 0} emptyMessage={i18n.t('No posts yet')}>
+      {!conflict && deleteConflict && <p role="alert" className="mb-4 text-sm text-destructive">
+        {i18n.t('Another editor saved changes. Reload to open the latest version.')}{' '}
+        <button type="button" className="admin-link" disabled={loading} onClick={load}>{i18n.t('Reload')}</button>
+      </p>}
+      {!conflict && !deleteConflict && <PageState loading={loading} error={error} empty={!loading && !error && posts.length === 0} emptyMessage={i18n.t('No posts yet')}>
         <div className="space-y-3">
           {posts.map((p) => (
             <div key={p.id} className="border border-neutral-border rounded-lg p-4">
@@ -122,21 +171,21 @@ export function AdminBlog() {
                   </p>
                 </div>
                 <div className="flex gap-2 shrink-0">
-                  <Button variant="ghost" disabled={saving} onClick={() => ask(unsaved, () => { setEditId(p.id); setForm(formOf(p)); setOpened(formOf(p)); setShowForm(true) })}>{i18n.t('Edit')}</Button>
-                  <Button variant="ghost" aria-disabled={deleting || undefined} onClick={() => { if (!deleting) setDeleteId(p.id) }} className="text-destructive aria-disabled:opacity-60">{i18n.t('Delete')}</Button>
+                  <Button variant="ghost" disabled={saving} onClick={() => ask(unsaved, () => edit(p))}>{i18n.t('Edit')}</Button>
+                  <Button variant="ghost" aria-disabled={deleting || undefined} onClick={() => { if (!deleting) setDeletePost(p) }} className="text-destructive aria-disabled:opacity-60">{i18n.t('Delete')}</Button>
                 </div>
               </div>
             </div>
           ))}
         </div>
-      </PageState>
+      </PageState>}
 
       {dialog}
-      {deleteId && (
+      {deletePost && (
         <ConfirmDialog
           message={i18n.t('Delete this post?')}
           onConfirm={remove}
-          onCancel={() => setDeleteId(null)}
+          onCancel={() => setDeletePost(null)}
         />
       )}
     </div>

@@ -229,6 +229,7 @@ export interface AdminOrder extends Order {
   settlement_status: 'pending' | 'received' | null
   settlement_received_on: string | null
   cash_blocked: boolean
+  payment_review_required: boolean
   refundable_fils: number | null
   history: Array<{
     id: number
@@ -240,7 +241,7 @@ export interface AdminOrder extends Order {
     name_en: string | null
     created_at: string
     note: string | null
-    items: ReturnedItem[]
+    items: (ReturnedItem & { stock_held: number })[]
     amount: number | null
     method: RefundMethod | null
     needs_reference: number | null

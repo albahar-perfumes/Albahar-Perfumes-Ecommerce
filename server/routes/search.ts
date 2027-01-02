@@ -16,9 +16,10 @@ router.get('/search/suggest', async (req, res) => {
     return
   }
   const { source, term, stock, params } = searchCatalog(q)
-  const sizeFields = params.length ? 'variant_id, variant_name_ar, variant_name_en'
-    : 'NULL AS variant_id, NULL AS variant_name_ar, NULL AS variant_name_en'
-  const select = `SELECT id, name_ar, name_en, slug, volume, current_price AS price, list_price,
+  const sizeFields = params.length ? 'volume, variant_id, variant_name_ar, variant_name_en'
+    : `CASE WHEN NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id = products.id) THEN volume END AS volume,
+       NULL AS variant_id, NULL AS variant_name_ar, NULL AS variant_name_en`
+  const select = `SELECT id, name_ar, name_en, slug, current_price AS price, list_price,
       ${sizeFields}, ${stock} > 0 AS available,
       CASE WHEN json_valid(images) THEN json_extract(images, '$[0]') END AS image
       FROM ${source}`

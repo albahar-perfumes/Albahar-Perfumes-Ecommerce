@@ -17,12 +17,14 @@ before(async () => {
 })
 after(() => app.server.close())
 
-const campaign: HomeHero = {
+const publicCampaign: HomeHero = {
   ar: { title: 'العود', cta: 'تسوق العود', alt: 'زجاجة دهن العود' },
   en: { title: 'Oud', cta: 'Shop oud', alt: 'A bottle of oud oil' },
   destination: { type: 'product', id: 1 }, shade: 68, kind: 'still',
   desk: { poster: null, video: null, x: 50, y: 50 }, mobile: null,
 }
+const campaign: HomeHero = { ...publicCampaign, destination: { type: 'product', id: 1,
+  choice: { sku: 'TEST-001', name_ar: 'عود اختبار', name_en: 'Test Oud' } } }
 function request(token: string, path = '', body?: object) {
   return app.fetch(`/api/admin/homepage${path}`, {
     headers: { Authorization: `Bearer ${token}` }, method: body ? 'POST' : 'GET',
@@ -43,10 +45,10 @@ it('opens existing campaigns and drafts with their original captions and the sto
   assert.deepEqual((await live())[0].content, houseHero)
   const encode = (content: HomeHero) => JSON.stringify([{ type: 'hero', content }])
   const film = { ...houseFilm, mobile: { ...houseHero.desk, video: '/g1/saffron-phone.mp4' } }
-  app.db.prepare("UPDATE pages SET published=?, draft=? WHERE slug='home'").run(encode(campaign), encode(film))
+  app.db.prepare("UPDATE pages SET published=?, draft=? WHERE slug='home'").run(encode(publicCampaign), encode(film))
   const page = await editor()
   assert.deepEqual(page.draft?.[0].content, houseFilm)
-  assert.deepEqual((await live())[0].content, campaign)
+  assert.deepEqual((await live())[0].content, publicCampaign)
   assert.equal((await live())[1].type, 'faq')
 })
 
@@ -65,14 +67,15 @@ it('publishes ordered sections without exposing hidden content or draft media', 
   const { token } = await data<{token: string}>(request(author.token, '/preview', { revision: saved.revision }))
   const preview = await request(publisher.token, '/preview/read', { token })
   assert.match(preview.headers.get('cache-control')!, /private, no-store/)
-  assert.deepEqual(await data(preview), [banner, sections[1], faq])
+  const visible = [banner, ...single(publicCampaign), faq]
+  assert.deepEqual(await data(preview), visible)
   const render = () => homepageWithPoster('<!--published-poster--><div id="root"></div>')
   assert.ok(!render().includes(title.en))
   assert.equal((await app.fetch(file.poster!.url)).status, 404)
   await data(request(publisher.token, '/publish', { revision: saved.revision, sections }))
   const published = await app.fetch('/api/homepage')
   assert.match(published.headers.get('cache-control')!, /no-store/)
-  assert.deepEqual(await data(published), [banner, sections[1], faq])
+  assert.deepEqual(await data(published), visible)
   assert.ok(render().includes(title.en) && !render().includes('Not for sale') && !render().includes('home-opening'))
   assert.equal((await app.fetch(file.poster!.url)).status, 200)
   assert.equal((await app.fetch(phone.poster!.url)).status, 200)
@@ -102,7 +105,35 @@ it('keeps a shared draft private until another editor publishes it, with attribu
   assert.equal(published.draft, null)
   assert.equal(published.publishedBy?.id, publisher.userId)
   assert.ok(Date.parse(published.publishedBy!.at))
-  assert.deepEqual(await live(), single(campaign))
+  assert.deepEqual(await live(), single(publicCampaign))
+})
+
+it('keeps the original banner choice in a shared draft until staff select the replacement', async () => {
+  const { revision } = await editor()
+  const { poster } = await data<HeroCrop>(upload(await photo(480), 'image/png'))
+  const title = { en: 'White Musk', ar: 'مسك أبيض' }
+  const choice = { sku: 'WM', name_en: title.en, name_ar: title.ar }
+  app.db.exec(`INSERT INTO products (id, sku, name_ar, name_en, description_ar, description_en, price, slug)
+    VALUES (81, 'WM', 'مسك أبيض', 'White Musk', '', '', 10, 'musk')`)
+  const banner = { type: 'banner', hidden: false, content: { title, cta: title, desk: { ...poster, alt: title },
+    mobile: null, destination: { type: 'product', id: 81, choice } } }
+  const sections = [...single(campaign), banner]
+  const before = await live()
+  await data(request(author.token, '/draft', { revision, sections }))
+  app.db.exec("UPDATE products SET sku='RR', name_ar='ورد أحمر', name_en='Red Rose' WHERE id=81")
+  const saved = await editor(publisher.token)
+  assert.deepEqual(saved.draft, sections)
+  const publish = (sections: object[]) => request(publisher.token, '/publish', { revision: saved.revision, sections })
+  const rejected = await publish(saved.draft!)
+  assert.equal(rejected.status, 409)
+  assert.deepEqual(await rejected.json(), { ok: false, error: 'Choose the product again before publishing.', data: { productSection: 1 } })
+  assert.deepEqual(await editor(), saved)
+  assert.deepEqual(await live(), before)
+  banner.content.destination.choice = { sku: 'RR', name_en: 'Red Rose', name_ar: 'ورد أحمر' }
+  await data(publish(sections))
+  const shown = (await live())[1]
+  assert.equal(shown.type, 'banner')
+  assert.deepEqual(shown.content.destination, { type: 'product', id: 81 })
 })
 
 it('restores only the last publication as a draft, rejects stale writes and discards without going live', async () => {
@@ -112,7 +143,7 @@ it('restores only the last publication as a draft, rejects stale writes and disc
   await data(request(author.token, '/publish', change(revision + 1, next)))
   const restored = await data<HomepageEditor>(request(author.token, '/restore', { revision: revision + 2 }))
   assert.deepEqual(restored.draft, single(campaign))
-  assert.deepEqual(await live(), single(next))
+  assert.deepEqual(await live(), single({ ...publicCampaign, en: next.en }))
   for (const path of ['/draft', '/publish', '/discard', '/restore']) {
     const stale = ['/draft', '/publish'].includes(path) ? change(revision, campaign) : { revision }
     assert.equal((await request(publisher.token, path, stale)).status, 409)
@@ -135,7 +166,7 @@ it('serves the published action and current public offer before the client loads
   assert.ok(!html.includes('</script><b>'))
   assert.ok(html.includes('Oud &amp; $&amp; &lt;/script&gt;'))
   const opening = () => JSON.parse(render().split('type="application/json">')[1].split('</script>')[0]) as HomeOpening<unknown>
-  assert.deepEqual(opening().sections, single(hero))
+  assert.deepEqual(opening().sections, single({ ...publicCampaign, en: hero.en }))
   assert.deepEqual(opening().target?.product, { price: 2000, list_price: null, volume: null })
   app.db.prepare('UPDATE product_variants SET stock = 0 WHERE id=1').run()
   assert.equal(opening().target?.product?.price, 3000)
@@ -154,7 +185,8 @@ it('gives the app the featured products that the API returns', async () => {
 it('writes the size and price of the hero product as the app does', async () => {
   app.db.prepare("UPDATE products SET volume = '1000ml' WHERE id = 2").run()
   const { revision } = await editor()
-  await data(request(author.token, '/publish', change(revision, { ...campaign, destination: { type: 'product', id: 2 } })))
+  const choice = { sku: 'TEST-002', name_ar: 'مسك اختبار', name_en: 'Test Musk' }
+  await data(request(author.token, '/publish', change(revision, { ...campaign, destination: { type: 'product', id: 2, choice } })))
   const render = (lang: 'ar' | 'en') => homepageWithPoster('<div id="root"></div>', lang)
   assert.ok(render('en').includes('<bdi>1,000 ml</bdi> <bdi>1500.000 KWD</bdi>'))
   assert.ok(render('ar').includes('<bdi>١٬٠٠٠ مل</bdi> <bdi>١٬٥٠٠٫٠٠٠ د.ك</bdi>'))
@@ -165,7 +197,7 @@ it('expires a staff preview after fifteen minutes or the next save', async () =>
   const saved = await data<HomepageEditor>(request(author.token, '/draft', change(revision, campaign)))
   const { token } = await data<{ token: string }>(request(author.token, '/preview', { revision: saved.revision }))
   const read = () => request(publisher.token, '/preview/read', { token })
-  assert.deepEqual(await data(read()), single(campaign))
+  assert.deepEqual(await data(read()), single(publicCampaign))
   const revoked = await app.loginAs('staff', ['manage_pages_and_content'])
   app.db.prepare('DELETE FROM staff_permissions WHERE user_id=?').run(revoked.userId)
   assert.equal((await request(revoked.token, '/preview/read', { token })).status, 403)
@@ -198,18 +230,19 @@ it('requires both alt texts for an independent phone poster and validates every 
   assert.equal((await editor()).revision, revision)
   const valid = { ...hero, mobile: { ...phone, alt: title } }
   await data(request(author.token, '/publish', change(revision, valid)))
-  assert.deepEqual(await live(), single(valid))
+  assert.deepEqual(await live(), single({ ...publicCampaign, mobile: valid.mobile }))
 })
 
 it('restores a campaign with a deleted product privately until its destination is repaired', async () => {
   const { revision } = await editor()
-  const first: HomeHero = { ...campaign, destination: { type: 'product', id: 3 } }
+  const choice = { sku: 'TEST-003', name_ar: 'منتج نفذ', name_en: 'Out of Stock' }
+  const first: HomeHero = { ...campaign, destination: { type: 'product', id: 3, choice } }
   await data(request(author.token, '/publish', change(revision, first)))
   await data(request(author.token, '/publish', change(revision + 1, campaign)))
   app.db.prepare('DELETE FROM products WHERE id=3').run()
   const restored = await data<HomepageEditor>(request(author.token, '/restore', { revision: revision + 2 }))
   assert.deepEqual(restored.draft, single(first))
-  assert.deepEqual(await live(), single(campaign))
+  assert.deepEqual(await live(), single(publicCampaign))
   assert.equal((await request(author.token, '/publish', change(restored.revision, first))).status, 422)
   const repaired = { ...first, destination: { type: 'all' } }
   await data(request(author.token, '/publish', change(restored.revision, repaired)))

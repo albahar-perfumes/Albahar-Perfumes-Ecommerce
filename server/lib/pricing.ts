@@ -18,10 +18,11 @@ export const priceView = `CREATE VIEW prices AS
   ) SELECT product_id, variant_id, wholesale, max(0,retail-saving)/1000.0 AS price,
     CASE WHEN saving>0 THEN retail/1000.0 END AS list_price FROM offers`
 
-// Match the first available size on the product page, even when the smallest is sold out.
+// Match the first available size on the product page, ordered by retail price before sales.
 export const catalog = `(SELECT p.*, q.price AS current_price, q.list_price FROM products p
   JOIN prices q ON q.product_id=p.id AND q.variant_id IS (
-    SELECT v.id FROM product_variants v WHERE v.product_id=p.id ORDER BY v.stock>0 DESC, v.price, v.id LIMIT 1
+    SELECT v.id FROM product_variants v JOIN products base ON base.id=v.product_id
+    WHERE v.product_id=p.id ORDER BY v.stock>0 DESC, coalesce(v.price,base.price), v.id LIMIT 1
   )) AS products`
 
 export interface Line { product_id: number; variant_id?: number; quantity: number }
@@ -34,15 +35,31 @@ export function subtotalFils(lines: (Price & { quantity: number })[]) {
   return lines.reduce((sum, line) => sum + Math.round(line.price * 1000) * line.quantity, 0)
 }
 
+export class UnavailableLine extends Error {
+  readonly index: number
+
+  constructor(index: number, item: Line) {
+    super(item.variant_id ? `Variant ${item.variant_id} does not belong to product ${item.product_id}`
+      : `Product ${item.product_id} must be purchased through one of its sizes`)
+    this.index = index
+  }
+}
+
 export function quoteItems(db: Database.Database, items: Line[], wholesale = false) {
-  const fields = wholesale ? 'wholesale_price AS price, wholesale_list_price AS list_price' : 'price, list_price'
-  const lookup = db.prepare(`SELECT ${fields} FROM (SELECT product_id,variant_id,${manualPrices} FROM prices) WHERE product_id=? AND variant_id IS ?`)
-  const lines = items.map(item => {
-    const price = lookup.get(item.product_id, item.variant_id ?? null) as Price | undefined
-    if (!price) {
-      if (item.variant_id) throw new Error(`Variant ${item.variant_id} does not belong to product ${item.product_id}`)
-      throw new Error(`Product ${item.product_id} must be purchased through one of its sizes`)
-    }
+  const fields = wholesale ? 'q.wholesale_price AS price, q.wholesale_list_price AS list_price' : 'q.price, q.list_price'
+  const lookup = db.prepare<[number, number | null], Price & {
+    product_name_en: string; product_name_ar: string; product_sku: string; size_en: string; size_ar: string
+    available_quantity: number
+  }>(`SELECT ${fields},
+    p.name_en AS product_name_en, p.name_ar AS product_name_ar, p.sku AS product_sku,
+    coalesce(v.stock,p.stock) AS available_quantity,
+    coalesce(v.name_en,p.volume,'') AS size_en, coalesce(v.name_ar,p.volume,'') AS size_ar
+    FROM (SELECT product_id,variant_id,${manualPrices} FROM prices) q
+    JOIN products p ON p.id=q.product_id LEFT JOIN product_variants v ON v.id=q.variant_id
+    WHERE q.product_id=? AND q.variant_id IS ?`)
+  const lines = items.map((item, index) => {
+    const price = lookup.get(item.product_id, item.variant_id ?? null)
+    if (!price) throw new UnavailableLine(index, item)
     return { ...price, quantity: item.quantity }
   })
   return { lines, subtotal: subtotalFils(lines) / 1000 }

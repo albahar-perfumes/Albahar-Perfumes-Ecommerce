@@ -413,6 +413,28 @@ async function purchases(page: Page) {
   })
 }
 
+test('a reopened cash receipt shows delivery and payment separately', async ({ page, baseURL }) => {
+  test.slow() // Signed landing and three full reloads.
+  await storefront(page, baseURL, 'en')
+  let data = { status: 'cash_on_delivery', order_status: 'delivery_failed' }
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data } }))
+  await page.goto('/payment/return?status=cash_on_delivery&order_id=731&sig=fixture')
+  await expect(page.getByRole('heading', { name: 'Not delivered' })).toBeVisible()
+  await expect(page.getByText('Payment: Pending')).toBeVisible()
+  data = { status: 'cash_on_delivery', order_status: 'delivered' }
+  await reloadEntry(page)
+  await expect(page.getByRole('heading', { name: 'Delivered' })).toBeVisible()
+  await expect(page.getByText('Payment: Pending')).toBeVisible()
+  data = { status: 'cash_on_delivery', order_status: 'returned' }
+  await reloadEntry(page)
+  await expect(page.getByRole('heading', { name: 'Returned' })).toBeVisible()
+  await expect(page.getByText('No payment due', { exact: true })).toBeVisible()
+  data = { status: 'cash_paid', order_status: 'returned' }
+  await reloadEntry(page)
+  await expect(page.getByRole('heading', { name: 'Returned' })).toBeVisible()
+  await expect(page.getByText('Payment: Paid')).toBeVisible()
+})
+
 test('a failed cash order lookup can recover on reload without a false purchase', async ({ page, baseURL }) => {
   const { accept } = await storefront(page, baseURL, 'en')
   await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'cash_on_delivery' } } }))

@@ -46,7 +46,7 @@ function Catalogue({ served, preview }: { served?: Product[]; preview?: boolean 
     return [...new Set(ids.filter(id => Number.isSafeInteger(id) && id > 0))]
   })
   const [featured, setFeatured] = useState(served)
-  const { discovery: gift, giftUrl, failed: giftFailed, retry: retryGift } = useContext(GiftContext)
+  const { discovery: gift, failed: giftFailed, retry: retryGift } = useContext(GiftContext)
   const [perfumes, setPerfumes] = useState<Product[]>()
   const [oils, setOils] = useState<Product[][]>()
   // Each block drops its placeholder only when its own request fails.
@@ -84,7 +84,7 @@ function Catalogue({ served, preview }: { served?: Product[]; preview?: boolean 
   const oilGroups = oils ?? (failures.oils && [])
   const bottles = perfumes ?? (failures.perfumes && [])
   return <>
-    <HomeDepartments giftUrl={giftUrl} giftLoading={gift === undefined} />
+    <HomeDepartments />
     <div inert={preview}>
       <SteadyBlock step={failed || giftFailed}>{(failed || giftFailed) && <div className="home-retry" role="status">
         <p>{i18n.t('Failed to load products')}</p>

@@ -6,6 +6,7 @@ import {
 } from '../lib/shopHtml.js'
 import { policyDescription, policyParts, policyTitles, publicPolicies, type PolicyPage } from '../lib/policies.js'
 import { bookData, bookFile, bookPath, inLanguage } from '../lib/library.js'
+import { publishedPosts } from './blog.js'
 import { homepageWithPoster } from './homepage.js'
 import { publishedBook, publishedBooks } from './library.js'
 import { policyPage } from './policies.js'
@@ -65,7 +66,7 @@ function catalogue(shell: string, page: Page, query: URLSearchParams) {
 
 function blog(shell: string, page: Page) {
   const { lang } = page
-  const posts = getDb().prepare('SELECT * FROM blog_posts WHERE published = 1 ORDER BY created_at DESC LIMIT 20').all() as Post[]
+  const posts = publishedPosts()
   return fillShell(shell, {
     ...page, title: `${translate(lang, 'Blog')} — ${brand}`, description: translate(lang, 'Latest articles and news from AlBahar Perfumes'),
     root: copy(`<h1>${translate(lang, 'Our Blog')}</h1>${posts.map(post =>

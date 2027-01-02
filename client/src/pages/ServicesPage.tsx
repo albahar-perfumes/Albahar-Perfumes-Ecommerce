@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getProducts } from '../lib/api'
+import { getServices } from '../lib/api/products'
 import { useCart } from '../contexts/CartContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
@@ -21,8 +21,8 @@ export function ServicesPage() {
 
   useEffect(() => {
     const ac = new AbortController()
-    getProducts({ category_slug: 'services' }, ac.signal).then(r => {
-      if (!ac.signal.aborted) setServices(r ?? [])
+    getServices(ac.signal).then(list => {
+      if (!ac.signal.aborted) setServices(list)
     }).catch(e => {
       if (ac.signal.aborted) return
       console.error('Services fetch failed', e)
@@ -74,10 +74,10 @@ function Service({ service }: { service: Product }) {
       {!service.in_stock ? <span className="shop-tag">{i18n.t('Sold Out')}</span>
         : service.has_variants ? <ButtonLink to={url} variant="secondary" aria-label={`${i18n.t('Choose size')}: ${name}`}>{i18n.t('Choose size')}</ButtonLink>
         : <Button type="button" variant="secondary" className="shop-button" aria-label={`${addLabel}: ${name}`} onClick={() => {
-          addItem(service)
-          setAdded(true)
+          const accepted = addItem(service)
+          setAdded(accepted)
           clearTimeout(timer.current)
-          timer.current = setTimeout(() => setAdded(false), 1600)
+          if (accepted) timer.current = setTimeout(() => setAdded(false), 1600)
         }}>{addLabel}</Button>}
       <span className="sr-only" role="status">{added && i18n.t('Added to cart')}</span>
     </div>

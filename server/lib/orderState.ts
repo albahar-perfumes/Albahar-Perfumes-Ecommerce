@@ -57,16 +57,20 @@ export function changeOrder(id: number, change: Partial<State>, actor: Actor, no
       if (!isValidTransition(old.status, status)) throw new Error('Invalid fulfilment transition')
       db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, id)
       if (status === 'cancelled') {
-        const code = db.prepare(`UPDATE redemptions SET voided_at=datetime('now') WHERE order_id=? AND voided_at IS NULL RETURNING coupon_id`).pluck().get(id)
-        if (code) db.prepare('UPDATE coupons SET used_count=max(0,used_count-1) WHERE id=?').run(code)
+        // Older checkouts counted the coupon before redemptions existed. A voided row already released its use.
+        const couponId = db.prepare(`UPDATE redemptions SET voided_at=datetime('now')
+          WHERE order_id=? AND voided_at IS NULL RETURNING coupon_id`).pluck().get(id)
+          ?? db.prepare(`SELECT coupon_id FROM orders WHERE id=?
+            AND NOT EXISTS (SELECT 1 FROM redemptions WHERE order_id=orders.id)`).pluck().get(id)
+        if (couponId) db.prepare('UPDATE coupons SET used_count=max(0,used_count-1) WHERE id=?').run(couponId)
       }
       return record(id, 'fulfilment', old.status, status, actor, note)
     }
   })()
 }
 
-/** Armada has the cash of an order `o` once it delivers it, even if the customer returns it later. */
-export const OWED_SQL = "o.settlement_status='pending' AND (o.status='delivered' OR (o.status='returned' AND o.payment_status<>'pending'))"
+/** Armada still owes the cash it collected even after a return or refund. */
+export const OWED_SQL = "o.settlement_status='pending' AND o.status IN ('delivered','returned') AND o.payment_status<>'pending'"
 
 // Armada marks cash as paid when it reports a delivery. Staff can correct that until money has moved on.
 export function correctCashPayment(id: number, payment: 'pending' | 'paid', staffId: number, note: string, revision: string | undefined) {
@@ -85,13 +89,17 @@ export function correctCashPayment(id: number, payment: 'pending' | 'paid', staf
   }).immediate()
 }
 
-export function receiveSettlements(ids: number[], receivedOn: string, staffId: number) {
+export function receiveSettlements(ids: number[], receivedOn: string, staffId: number, revision: string | undefined) {
   const db = getDb()
   return db.transaction(() => {
     const selection = ids.map(() => '?').join(',')
     const pending = db.prepare(`SELECT count(*) FROM orders WHERE settlement_status='pending'
       AND date(created_at, '+3 hours') <= ? AND id IN (${selection})`).pluck().get(receivedOn, ...ids)
     if (pending !== ids.length) return false
+    // Staff can settle before delivery, but a payment change requires a fresh decision for the whole transfer.
+    const payment = db.prepare("SELECT coalesce(max(id),0) FROM order_history WHERE order_id=? AND field='payment'").pluck()
+    const current = ids.map(id => `${id}:${payment.get(id)}`).join(',')
+    if (revision !== `"${current}"`) return 'STALE_ORDER'
     db.prepare(`UPDATE orders SET settlement_received_on=? WHERE id IN (${selection})`).run(receivedOn, ...ids)
     for (const id of ids) record(id, 'settlement', 'pending', 'received', { staffId }, receivedOn)
     return true
@@ -116,7 +124,8 @@ export function historyFor(ids: number[]) {
   if (!ids.length) return groups
   const events = getDb().prepare(`SELECT h.*, u.name_ar, u.name_en, r.amount, r.method,
     (r.state='pending' AND r.provider_reference IS NULL) AS needs_reference,
-    (SELECT json_group_array(json_object('item_id',item_id,'quantity',quantity)) FROM return_items WHERE history_id=h.id) AS items
+    (SELECT json_group_array(json_object('item_id',item_id,'quantity',quantity,'stock_held',stock_held))
+      FROM return_items WHERE history_id=h.id) AS items
     FROM order_history h LEFT JOIN users u ON h.staff_id=u.id
     LEFT JOIN refund_audit r ON r.history_id=h.id
     WHERE h.order_id IN (${ids.map(() => '?').join(',')}) ORDER BY h.id DESC`).all(...ids) as { order_id: number; items: string }[]

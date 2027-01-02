@@ -22,6 +22,11 @@ export function ResultText({ result }: { result?: OrderResult }) {
   </>
 }
 
+export function PaymentLabel({ order }: { order: AdminOrder }) {
+  const { i18n } = useLingui()
+  return order.payment_review_required ? i18n.t('Payment needs review') : paymentLabel(order)
+}
+
 function Marked({ text, digits }: { text: string; digits: string }) {
   const at = digits ? text.indexOf(digits) : -1
   return at < 0 ? text : <>{text.slice(0, at)}<mark className="bg-primary-dim/50 text-inherit">{digits}</mark>{text.slice(at + digits.length)}</>
@@ -64,7 +69,7 @@ export function OrderRow({ order, locale, digits, can, busy, result, open, act }
       </div>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5 text-sm [&_svg]:size-4.5 [&_svg]:flex-none [&_svg]:text-ink-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
         <span className={`font-semibold ${statusTone(status)}`}><span className="sr-only">{i18n.t('Fulfilment')}: </span>{statusLabel(status)}</span>
-        <span><ShopIcon name={order.payment_method === 'cash_on_delivery' ? 'cash' : 'card'} /><span className="sr-only">{i18n.t('Payment')}: </span>{paymentLabel(order)}</span>
+        <span><ShopIcon name={order.payment_method === 'cash_on_delivery' ? 'cash' : 'card'} /><span className="sr-only">{i18n.t('Payment')}: </span><PaymentLabel order={order} /></span>
         {status !== 'placed' && <span className={delivery === 'failed' ? 'text-destructive' : ''}>
           <span className="rtl:-scale-x-100"><ShopIcon name="truck" /></span><span className="sr-only">{i18n.t('Delivery')}: </span>{courierLabel(order)}
         </span>}

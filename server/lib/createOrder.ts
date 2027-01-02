@@ -1,5 +1,5 @@
 import { getDb } from '../db/index.js'
-import { getSettings } from './settings.js'
+import { getSettings, shopSettings } from './settings.js'
 import { startOrder } from './orderState.js'
 import { blockedPhones, deliveryPhone } from './refusals.js'
 import { isKuwaitAddress } from './kuwaitAddressData.js'
@@ -32,8 +32,18 @@ interface CreateOrderParams {
   items: OrderItemInput[]
   couponCode?: string
   guestLocale?: 'en' | 'ar'
+  guestName?: string
   orderSource?: { source: string | null; medium: string | null; campaign: string | null }
-  checkout?: { expectedTotal?: number; phone?: string; method: 'online' | 'cash_on_delivery'; expectedDuties?: Duties }
+  checkout?: {
+    expectedTotal?: number
+    expectedDiscount?: number
+    expectedShippingFee?: number
+    expectedCouponSkipped?: boolean
+    phone?: string
+    method: 'online' | 'cash_on_delivery'
+    expectedDuties?: Duties
+    expectedEstimate?: { locale: 'ar' | 'en'; text: string }
+  }
   notes?: string
   addressId?: number
   /** An address abroad typed at checkout. It stays on the order and never joins the account's saved addresses. */
@@ -52,6 +62,12 @@ interface CreateOrderResult {
   grandTotal: number
   discount: number
 }
+
+// Guests can share an email. Only Kuwait checkout uses the buyer's name as the recipient.
+export const orderGuestName = `CASE WHEN o.guest_locale IS NOT NULL THEN CASE
+  WHEN o.country<>'KW' THEN nullif(trim(json_extract(o.export_data, '$.guestName')), '')
+  WHEN json_valid(o.shipping_address) THEN CASE WHEN json_type(o.shipping_address, '$.recipient')='text'
+    THEN nullif(trim(json_extract(o.shipping_address, '$.recipient')), '') END END END`
 
 export function parseOrderShipping<T extends Record<string, unknown>>(order: T): T {
   const addr = order.shipping_address
@@ -77,6 +93,10 @@ function paidFils(lines: { price: number; quantity: number }[], eligible: object
   })
 }
 
+function amountChanged(expected: number | undefined, actual: number) {
+  return expected !== undefined && (!Number.isFinite(expected) || Math.round(expected * 1000) !== Math.round(actual * 1000))
+}
+
 export function createOrder(params: CreateOrderParams): CreateOrderResult {
   const db = getDb()
   const { userId, items, couponCode, notes, addressId, shippingFee, wholesale, staffId } = params
@@ -95,7 +115,7 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
       shippingAddress = JSON.stringify({ label: addr.label, country, recipient: addr.recipient, street: addr.street, city: addr.city,
         region: addr.region, postal_code: addr.postal_code, phone: params.checkout.phone })
     } else if (addr) {
-      shippingAddress = JSON.stringify({ label: addr.label, street: addr.street, city: addr.city, area: addr.area, block: addr.block, building: addr.building, floor: addr.floor, apartment: addr.apartment, latitude: addr.latitude, longitude: addr.longitude, phone: params.checkout?.phone })
+      shippingAddress = JSON.stringify({ label: addr.label, recipient: params.guestName, street: addr.street, city: addr.city, area: addr.area, block: addr.block, building: addr.building, floor: addr.floor, apartment: addr.apartment, latitude: addr.latitude, longitude: addr.longitude, phone: params.checkout?.phone })
     }
   }
   if (cash && !shippingAddress) throw new Error('CASH_ADDRESS')
@@ -106,10 +126,10 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT code FROM coupons WHERE id=?), ?, ?, ?, ?, ?, ?)`
   )
   const insertItem = db.prepare(
-    `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price, size_ar, size_en)
-     SELECT @orderId, p.id, v.id, @quantity, @unit,
-       @listPrice,
-       coalesce(v.name_ar,p.volume,''), coalesce(v.name_en,p.volume,'')
+    `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, list_price, paid_fils,
+       size_ar, size_en, product_name_ar, product_name_en, product_sku)
+     SELECT @orderId, p.id, v.id, @quantity, @unit, @listPrice, @paidFils,
+       coalesce(v.name_ar,p.volume,''), coalesce(v.name_en,p.volume,''), p.name_ar, p.name_en, p.sku
      FROM products p LEFT JOIN product_variants v ON v.id=@variant_id AND v.product_id=p.id WHERE p.id=@product_id`
   )
   const decrStock = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?')
@@ -125,10 +145,30 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
       quote.lines.some((line, i) => line.price !== expected[i]?.price || line.list_price !== expected[i]?.list_price))) {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
     }
+    // Older clients confirm prices only. Product and size names can change independently.
+    if (expected && quote.lines.some((line, i) =>
+      (expected[i].product_name_en !== undefined && line.product_name_en !== expected[i].product_name_en) ||
+      (expected[i].product_name_ar !== undefined && line.product_name_ar !== expected[i].product_name_ar) ||
+      (expected[i].product_sku !== undefined && line.product_sku !== expected[i].product_sku))) {
+      throw new Error('CHECKOUT_PRODUCT_CHANGED')
+    }
+    if (expected && quote.lines.some((line, i) =>
+      (expected[i].size_en !== undefined && line.size_en !== expected[i].size_en) ||
+      (expected[i].size_ar !== undefined && line.size_ar !== expected[i].size_ar))) {
+      throw new Error('CHECKOUT_SIZE_CHANGED')
+    }
     if (staffId) {
       if (params.expectedSubtotal !== undefined && params.expectedSubtotal !== total) throw new Error('CHECKOUT_TOTAL_CHANGED')
       if (params.rememberPriceType) db.prepare("UPDATE users SET is_wholesale=? WHERE id=? AND role='customer'").run(wholesale ? 1 : 0, userId)
     }
+    const parcel = country === 'KW' ? null : quoteExport(db, country, items)
+    if (country !== 'KW' && !parcel) throw new Error('DESTINATION_CLOSED')
+    if (parcel && params.checkout?.expectedDuties !== parcel.quote.duties) throw new Error('CHECKOUT_TOTAL_CHANGED')
+    const shown = params.checkout?.expectedEstimate
+    if (shown && shown.text !== (parcel ? parcel.quote.estimate : shopSettings().deliveryEstimate)[shown.locale]) {
+      throw new Error('CHECKOUT_ESTIMATE_CHANGED')
+    }
+
     // The quote has already verified ownership and required sizes. Reserve each
     // line with a guarded write, including repeated sizes in the same order.
     for (const item of items) {
@@ -144,18 +184,16 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
 
     let exported: ExportRecord | null = null
     let abroad: { fee: number; freeOver: number | null } | null = null
-    if (country !== 'KW') {
-      const parcel = quoteExport(db, country, items)
-      if (!parcel) throw new Error('DESTINATION_CLOSED')
+    if (parcel) {
       const { blocked, fee, freeOver, duties, estimate } = parcel.quote
       if (blocked.length) throw new Error('EXPORT_BLOCKED')
       if (fee === null) throw new Error('EXPORT_TOO_HEAVY')
       // The carrier refuses to declare less than this at customs.
       if (Math.round((total - discount) * 1000) < 100) throw new Error('EXPORT_VALUE')
-      if (params.checkout?.expectedDuties !== duties) throw new Error('CHECKOUT_TOTAL_CHANGED')
       abroad = { fee, freeOver }
       const paid = paidFils(quote.lines, redemption?.eligible ?? [], discount)
-      exported = { duties, estimate, lines: parcel.lines.map((line, i) => ({ ...line, unitPrice: quote.lines[i].price, paidFils: paid[i] })) }
+      exported = { duties, estimate, guestName: params.guestName,
+        lines: parcel.lines.map((line, i) => ({ ...line, unitPrice: quote.lines[i].price, paidFils: paid[i] })) }
     }
     const threshold = abroad ? abroad.freeOver : params.checkout ? getSettings().freeDeliveryThreshold : null
     const fee = threshold !== null && Math.round((total - discount) * 1000) >= Math.round(threshold * 1000) ? 0 : abroad?.fee ?? shippingFee ?? 0
@@ -163,6 +201,15 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     if (params.checkout?.expectedTotal !== undefined && params.checkout.expectedTotal !== grandTotal) {
       throw new Error('CHECKOUT_TOTAL_CHANGED')
     }
+    // Even a fixed discount can change each bottle's refund if it starts or stops covering sale items.
+    if (redemption && params.checkout?.expectedCouponSkipped !== undefined && params.checkout.expectedCouponSkipped !== redemption.skipped) {
+      throw new Error('CHECKOUT_COUPON_SALE_CHANGED')
+    }
+    // A larger discount can cost the shopper free delivery and change what each bottle is worth on return.
+    if (amountChanged(params.checkout?.expectedDiscount, discount) || amountChanged(params.checkout?.expectedShippingFee, fee)) {
+      throw new Error('CHECKOUT_BREAKDOWN_CHANGED')
+    }
+    if (!staffId && method === 'online' && grandTotal <= 0) throw new Error('MIN_ORDER_NOT_MET')
     if (cash && (grandTotal <= 0 || grandTotal > getSettings().cashOrderLimit)) throw new Error('CASH_LIMIT')
 
     const result = insertOrder.run(userId, grandTotal, discount, couponId, fee, addressId || null, shippingAddress, notes || null,
@@ -177,10 +224,12 @@ export function createOrder(params: CreateOrderParams): CreateOrderResult {
     }
     startOrder(orderId, staffId, method)
 
+    const domesticPaid = country === 'KW' && redemption ? paidFils(quote.lines, redemption.eligible, discount) : null
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
       insertItem.run({ orderId, product_id: item.product_id, variant_id: item.variant_id || null,
-        quantity: item.quantity, unit: quote.lines[i].price, listPrice: quote.lines[i].list_price })
+        quantity: item.quantity, unit: quote.lines[i].price, listPrice: quote.lines[i].list_price,
+        paidFils: domesticPaid?.[i] ?? null })
     }
 
     return { orderId, grandTotal, discount }

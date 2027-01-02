@@ -176,7 +176,7 @@ it('keeps the link when staff rename a book or replace its PDF, and gives a seco
   await read(admin(`/library/${id}`, 'PATCH', { title_en: 'New name' }))
   assert.equal((await admin(`/library/${id}/file`, 'PUT', form(Buffer.from('not a pdf')))).status, 415)
   assert.equal(await (await app.fetch('/documents/library/oud-you')).text(), pdf('first').toString())
-  const { books } = await read(admin(`/library/${id}/file`, 'PUT', form(pdf('second'))))
+  const { books } = await read(admin(`/library/${id}/file`, 'PUT', form(pdf('second'), { published_was: 'true' })))
   assert.deepEqual([books[0].slug, books[0].title_en, books[0].size], ['oud-you', 'New name', pdf('second').length])
   assert.equal(await (await app.fetch('/documents/library/oud-you')).text(), pdf('second').toString())
   assert.equal(readdirSync(pdfs).length, before.length)
@@ -191,6 +191,45 @@ it('keeps the link when staff rename a book or replace its PDF, and gives a seco
   await create('third')
   assert.deepEqual((await read(admin('/library'))).books.map(book => book.slug), ['oud-you', 'oud-you-3'])
   assert.equal((await app.fetch('/documents/library/oud-you-2')).status, 404)
+})
+
+it('keeps the published PDF when staff chose a replacement for a hidden book', async () => {
+  const id = await create('original', {}, false)
+  const path = `/library/${id}`
+  const link = '/documents/library/oud-you'
+  const stored = readdirSync(pdfs)
+  await read(admin(path, 'PATCH', { published: true }))
+  const replace = (published_was: string) => admin(`${path}/file`, 'PUT', form(pdf('draft'), { published_was }))
+  assert.equal((await replace('false')).status, 409)
+  assert.deepEqual(readdirSync(pdfs), stored)
+  assert.equal(await (await admin(`${path}/file`)).text(), pdf('original').toString())
+  assert.equal(await (await app.fetch(link)).text(), pdf('original').toString())
+
+  await read(admin(path, 'PATCH', { published: false }))
+  await read(replace('true'))
+  assert.equal((await app.fetch(link)).status, 404)
+  assert.equal(await (await admin(`${path}/file`)).text(), pdf('draft').toString())
+})
+
+it('refuses to publish, replace or delete a different PDF of the same size', async () => {
+  const { id, books: [original] } = await read(admin('/library', 'POST', form(pdf('A'), words)))
+  const path = `/library/${id}`
+  const { books: [current] } = await read(admin(`${path}/file`, 'PUT', form(pdf('B'), { file_version: original.file_version })))
+  const before = readdirSync(pdfs)
+  const write = (book: AdminBook, change?: object) => app.fetch(`/api/admin${path}`, {
+    method: change ? 'PATCH' : 'DELETE', headers: { Authorization: `Bearer ${staff.token}`, 'If-Match': `"${book.file_version}"` },
+    body: JSON.stringify(change),
+  })
+  assert.equal((await write(original, { published: true })).status, 409)
+  assert.equal((await admin(`${path}/file`, 'PUT', form(pdf('C'), { file_version: original.file_version }))).status, 409)
+  assert.equal((await write(original)).status, 409)
+  assert.deepEqual(readdirSync(pdfs), before)
+  assert.equal((await app.fetch('/documents/library/oud-you')).status, 404)
+  await read(write(original, { title_en: 'New title' }))
+  await read(write(current, { published: true }))
+  assert.equal(await (await app.fetch('/documents/library/oud-you')).text(), pdf('B').toString())
+  await read(write(original, { published: false }))
+  assert.deepEqual(audit(id), ['library_create', 'library_replace_file', 'library_edit', 'library_publish', 'library_unpublish'])
 })
 
 it('lists books in the order staff set and refuses an order based on an old list', async () => {
@@ -221,7 +260,7 @@ it('never clears a file that a book or a product document still uses', async () 
 
   await read(admin('/documents', 'POST', form(pdf('new'), titles)))
   assert.equal(await (await app.fetch('/documents/library/oud-you')).text(), pdf('book').toString())
-  await read(admin(`/library/${id}/file`, 'PUT', form(pdf('newer'))))
+  await read(admin(`/library/${id}/file`, 'PUT', form(pdf('newer'), { published_was: 'true' })))
   // Both documents and the new file of the book.
   assert.equal(readdirSync(pdfs).length, 3)
   assert.equal(await (await app.fetch('/documents/library/oud-you')).text(), pdf('newer').toString())
