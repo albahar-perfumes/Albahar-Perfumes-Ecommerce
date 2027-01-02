@@ -2061,7 +2061,7 @@ test.describe('product editor', () => {
   test('a first size added by someone else stops a stock save and takes over the stock', async ({ page }) => {
     const small = { product_id: 1, id: 10, name_en: 'Small', name_ar: 'صغير', sku: 'S', stock: 3, price: null }
     await page.route('**/api/admin/products/1', route => route.fulfill(answer('Product has size variants — stock is managed per size', 409)))
-    await page.route('**/api/admin/products?id=1', route => route.fulfill({ json: { ok: true, total: 1, data: [{ id: 1, stock: 0, has_variants: true, sizes: [small] }] } }))
+    await page.route('**/api/admin/products?id=1', route => route.fulfill(answer([{ ...product, stock: 0, has_variants: true, sizes: [small] }])))
     await field(page, 'Name (EN)').fill('New Oud')
     await page.getByText('Add a size').click()
     const form = page.locator('details').filter({ hasText: 'Add a size' })

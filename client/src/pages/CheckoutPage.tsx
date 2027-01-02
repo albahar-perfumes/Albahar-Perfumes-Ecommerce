@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
 import { useSettings } from '../contexts/SettingsContext'
@@ -214,8 +214,12 @@ function Checkout({ selection, attemptKey }: { selection: Selection | null; atte
     return () => cancelAnimationFrame(frame)
   }, [submission])
 
+  // Check the latest cart on refusal. Clearing a paid cart must not subscribe to the result again during navigation.
+  const rejectUnavailable = useEffectEvent((snapshot: string, error: unknown) => {
+    if (snapshot === cartSnapshot(items)) prices.rejectPrices(error)
+  })
   // Both the submitting form and a shopper returning to it observe the same result.
-  const { retryPrices, rejectPrices } = prices
+  const { retryPrices } = prices
   useEffect(() => {
     if (!submission) return
     const path = window.location.pathname + window.location.search
@@ -258,8 +262,7 @@ function Checkout({ selection, attemptKey }: { selection: Selection | null; atte
         return
       }
       if (!selection && raw === 'CART_UNAVAILABLE') {
-        // A returning shopper may already have edited the cart while the order was pending.
-        if (submission.snapshot === cartSnapshot(items)) rejectPrices(error)
+        rejectUnavailable(submission.snapshot, error)
         return
       }
       if (raw === 'INVALID_PHONE' || raw === 'CASH_PHONE') {
@@ -305,7 +308,7 @@ function Checkout({ selection, attemptKey }: { selection: Selection | null; atte
       if (!breakdownChanged) setPayError(raw)
     })
     return () => { active = false }
-  }, [submission, navigate, user?.id, reloadSettings, retryPrices, rejectPrices, items, selection, attempt, checkSession])
+  }, [submission, navigate, user?.id, reloadSettings, retryPrices, selection, attempt, checkSession])
 
   const cartFailed = !selection && prices.failed
   useEffect(() => {

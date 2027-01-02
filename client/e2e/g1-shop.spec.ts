@@ -1874,9 +1874,17 @@ test('a product that loads after Retry shows its focused button on desktop with 
   await expect(add).toBeInViewport({ ratio: 1 })
 })
 
+async function shopDepartments(page: Page) {
+  await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: [
+    ['oud-oils', 'Oud Oils', 'دهن العود'], ['musk-oils', 'Musk Oils', 'دهن المسك'], ['incense', 'Incense', 'عود البخور'],
+    ['flower-oils', 'Flower Oils', 'دهن الورد'], ['perfumes', 'Perfumes', 'عطور'], ['perfume-oils', 'Perfume Oils', 'زيوت العطور'],
+  ].map(([slug, name_en, name_ar], i) => ({ id: i + 1, slug, name_en, name_ar })) } }))
+}
+
 test('Retry stays readable with 200% text and does not cover a focused department', async ({ page, browserName }) => {
   test.slow()
   await page.setViewportSize({ width: 390, height: 844 })
+  await shopDepartments(page)
   await page.addInitScript(() => {
     localStorage.removeItem('cookie-consent:v1')
     document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%' })
@@ -1898,8 +1906,8 @@ test('Retry stays readable with 200% text and does not cover a focused departmen
   await page.evaluate(() => scrollTo(0, 0))
   await retry.focus()
   const links = main.getByRole('navigation').getByRole('link'), tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
-  const count = await links.count()
-  expect(count).toBeGreaterThanOrEqual(5)
+  const count = 5
+  await expect(links).toHaveCount(count)
   async function press(key: string, index: number) {
     await page.keyboard.press(key)
     const link = links.nth(index)
@@ -1921,10 +1929,7 @@ test('Retry stays on screen at the end of the failed page on desktop with 200% t
     document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%' })
   })
   // The shop's own departments make its Arabic footer taller than a single one would.
-  await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: [
-    ['oud-oils', 'Oud Oils', 'دهن العود'], ['musk-oils', 'Musk Oils', 'دهن المسك'], ['incense', 'Incense', 'عود البخور'],
-    ['flower-oils', 'Flower Oils', 'دهن الورد'], ['perfumes', 'Perfumes', 'عطور'], ['perfume-oils', 'Perfume Oils', 'زيوت العطور'],
-  ].map(([slug, name_en, name_ar], i) => ({ id: i + 1, slug, name_en, name_ar })) } }))
+  await shopDepartments(page)
   const answer = await openHeld(page)
   await answer(400)
   const main = page.getByRole('main')
