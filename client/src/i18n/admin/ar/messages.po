@@ -14,6 +14,21 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Choose a size for product {line}. The previous size is unavailable."
+msgstr "اختر حجمًا للمنتج {line}. الحجم السابق غير متاح."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Select product {line} again. The previous size is unavailable."
+msgstr "اختر المنتج {line} مرة أخرى. الحجم السابق غير متاح."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Choose a size"
+msgstr "اختر حجمًا"
+
+#. js-lingui-explicit-id
 #: src/pages/ProductsPage.tsx
 msgid "Search results"
 msgstr "نتائج البحث"
@@ -721,6 +736,11 @@ msgstr "حفظ محرّر آخر تغييرات. أعد تحميل الصفحة 
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminHomepage.tsx
+msgid "We couldn't confirm the selected product. Choose the button destination again before publishing."
+msgstr "تعذّر التحقّق من المنتج المحدّد. اختر وجهة الزر من جديد قبل النشر."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminHomepage.tsx
 msgid "Check the captions, media and destination before saving."
 msgstr "تحقّق من النصوص والملفات ووجهة الزر قبل الحفظ."
 
@@ -1182,6 +1202,11 @@ msgstr "تعذر نشر الصفحة. اضغط على «تعديل الأقسا�
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminPages.tsx
+msgid "We couldn't confirm the selected product. Open Edit sections and choose the button destination again."
+msgstr "تعذّر التحقّق من المنتج المحدّد. افتح تعديل الأقسام واختر وجهة الزر من جديد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminPages.tsx
 msgid "The page list has changed. Review it before trying again."
 msgstr "تغيّرت قائمة الصفحات. راجعها قبل المحاولة مرة أخرى."
 
@@ -1442,6 +1467,11 @@ msgstr "الصفحة التي تبحث عنها غير موجودة"
 #: src/pages/admin/OrderSheet.tsx
 msgid "Payment"
 msgstr "الدفع"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderRow.tsx
+msgid "Payment needs review"
+msgstr "الدفع بحاجة إلى مراجعة"
 
 #. js-lingui-explicit-id
 #: src/components/PageState.tsx
@@ -1784,6 +1814,16 @@ msgstr "إضافة تصنيف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
+msgid "This category changed. Review its details before deleting it."
+msgstr "تغيّر التصنيف. راجع تفاصيله قبل حذفه."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
+msgid "Move child categories before deleting their parent."
+msgstr "انقل التصنيفات الفرعية قبل حذف التصنيف الرئيسي."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminCategories.tsx
 #: src/pages/admin/AdminProducts.tsx
 msgid "Name (EN) *"
 msgstr "الاسم (إنجليزي) *"
@@ -1853,8 +1893,8 @@ msgstr "—"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCategories.tsx
-msgid "Delete this category? Products in it will lose their category."
-msgstr "حذف هذا التصنيف؟ المنتجات فيه ستفقد تصنيفها"
+msgid "Delete {name}? Products in it will lose their category."
+msgstr "حذف تصنيف {name}؟ ستفقد المنتجات فيه تصنيفها."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCoupons.tsx
@@ -2266,8 +2306,23 @@ msgstr "املأ جميع المنتجات والكميات"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "Prices changed. Review the updated amounts before saving."
-msgstr "تغيرت الأسعار. راجع المبالغ الجديدة قبل الحفظ."
+msgid "A product name or SKU changed. Review the products before saving."
+msgstr "تغيّر اسم أحد المنتجات أو رمزه. راجع المنتجات قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "The price type for this customer changed. Review sizes and prices before saving."
+msgstr "تغيّر نوع السعر لهذا العميل. راجع الأحجام والأسعار قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "A size changed. Review sizes and prices before saving."
+msgstr "تغيّر أحد الأحجام. راجع الأحجام والأسعار قبل الحفظ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ManualOrder.tsx
+msgid "Prices changed. Review sizes and prices before saving."
+msgstr "تغيّرت الأسعار. راجع الأحجام والأسعار قبل الحفظ."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
@@ -2429,6 +2484,11 @@ msgid "Upload failed"
 msgstr "فشل الرفع"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "Only {uploaded} of {total} photos uploaded. Try uploading the missing photos again."
+msgstr "تم رفع {uploaded} من أصل {total} فقط. حاول رفع الصور الناقصة مرة أخرى."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
 msgid "Add Product"
 msgstr "إضافة منتج"
@@ -2490,6 +2550,7 @@ msgstr "مميز"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProducts.tsx
+#: src/pages/admin/ManualOrder.tsx
 msgid "SKU"
 msgstr "SKU"
 
@@ -2678,6 +2739,21 @@ msgstr "السماح بالفيديو في المتجر"
 #: src/pages/admin/homepage/CampaignMedia.tsx
 msgid "When video is off, shoppers see the poster. Staff can still play the preview."
 msgstr "عند إيقاف الفيديو، يرى الزوار صورة الغلاف. يمكن للموظفين تشغيل الفيديو في المعاينة."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Another editor changed these values. Review them before saving again."
+msgstr "غيّر محرّر آخر هذه القيم. راجعها قبل الحفظ مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Keep my edits"
+msgstr "الاحتفاظ بتعديلاتي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminSettings.tsx
+msgid "Use saved values"
+msgstr "استخدام القيم المحفوظة"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminSettings.tsx
@@ -3305,6 +3381,11 @@ msgstr "جُهزت الفاتورة للإرسال عبر واتساب"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderHistory.tsx
+msgid "Not added to stock. Check the size and adjust stock manually."
+msgstr "لم تُضف هذه الكمية إلى المخزون. تحقّق من الحجم وعدّل المخزون يدويًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderHistory.tsx
 msgid "Payment timed out"
 msgstr "انتهت مهلة الدفع"
 
@@ -3656,6 +3737,11 @@ msgid "Unpublish"
 msgstr "إلغاء النشر"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "The PDF for \"{title}\" changed. Open the new file to review it before publishing, replacing or deleting it."
+msgstr "تغيّر ملف PDF للمستند «{title}». افتح الملف الجديد وراجعه قبل نشر المستند أو استبدال الملف أو حذف المستند."
+
+#. js-lingui-explicit-id
 #: src/components/shop/ProductDocuments.tsx
 #: src/pages/admin/AdminDocuments.tsx
 msgid "Open"
@@ -3791,6 +3877,11 @@ msgstr "لم يُرفع الملف"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/documents/DocumentParts.tsx
+msgid "Someone published this PDF. Review the current file before choosing a replacement. Customers will see the replacement immediately."
+msgstr "نُشر ملف PDF هذا. راجع الملف الحالي قبل اختيار ملف بديل. سيظهر الملف البديل للعملاء فورًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
 #: src/pages/admin/documents/useDocuments.ts
 msgid "Enter a title in Arabic and English."
 msgstr "أدخل العنوان بالعربية والإنجليزية."
@@ -3897,6 +3988,17 @@ msgid "Upload PDF"
 msgstr "رفع ملف PDF"
 
 #. js-lingui-explicit-id
+#: src/pages/admin/AdminDocuments.tsx
+msgid "A selected product changed. Check the list and choose the product again."
+msgstr "تغيّر أحد المنتجات التي اخترتها. راجع القائمة واختر المنتج من جديد."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/documents/DocumentParts.tsx
+#: src/pages/admin/documents/useDocuments.ts
+msgid "This product changed. Reload the product page and check the product before adding documents."
+msgstr "تغيّر هذا المنتج. أعد تحميل صفحة المنتج وتحقّق منه قبل إضافة المستندات."
+
+#. js-lingui-explicit-id
 #: src/pages/admin/documents/useDocuments.ts
 msgid "The list changed. Check the updated list and try again."
 msgstr "تغيّرت القائمة. راجع النسخة المحدّثة ثم حاول مرة أخرى."
@@ -3988,28 +4090,6 @@ msgstr "عدد مرات الاستخدام: {count} من {limit}"
 #: src/pages/admin/AdminCoupons.tsx
 msgid "Uses: {count}"
 msgstr "عدد مرات الاستخدام: {count}"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Paid in cash"
-msgstr "مدفوع نقدًا"
-
-#. js-lingui-explicit-id
-#: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Paid online"
-msgstr "مدفوع إلكترونيًا"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Awaiting cash payment"
-msgstr "بانتظار الدفع نقدًا"
-
-#. js-lingui-explicit-id
-#: src/pages/admin/AdminCustomer.tsx
-msgid "Awaiting online payment"
-msgstr "بانتظار الدفع الإلكتروني"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminCustomer.tsx
@@ -4168,14 +4248,54 @@ msgstr "حُفظ المنتج."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
+msgid "You cannot change the volume while an order for this product can still be cancelled or returned. Keep the original volume to save other changes."
+msgstr "لا يمكنك تغيير الحجم ما دام هناك طلب لهذا المنتج يمكن إلغاؤه أو إرجاعه. أعد الحجم الأصلي لحفظ التغييرات الأخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
 #: src/pages/admin/SizeEditor.tsx
 msgid "The stock changed while you were editing. Check the new quantities, then make your change again."
 msgstr "تغيّر المخزون أثناء التعديل. راجع الكميات الجديدة ثم أعد التغيير."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
+msgid "You cannot replace this product while an order can still be cancelled or returned. Add the new product separately."
+msgstr "لا يمكنك استبدال هذا المنتج ما دام بالإمكان إلغاء طلب يحتوي عليه أو إرجاعه. أضف المنتج الجديد بشكل منفصل."
+
+#: src/pages/admin/AdminProduct.tsx
+#: src/pages/admin/SizeEditor.tsx
+msgid "The product or size changed. Copy your changes, then reload the page and check the product and size."
+msgstr "تغيّر المنتج أو الحجم. انسخ تغييراتك ثم أعد تحميل الصفحة وتحقّق من المنتج والحجم."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "You cannot replace this product because it has reviews. Add the new product separately."
+msgstr "لا يمكنك استبدال هذا المنتج لأن له تقييمات. أضف المنتج الجديد بشكل منفصل."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "You cannot replace this product while it has linked documents. Add a new product or review the documents and unlink them first."
+msgstr "لا يمكنك استبدال هذا المنتج ما دامت هناك مستندات مرتبطة به. أضف منتجًا جديدًا أو راجع المستندات وألغِ ربطها بهذا المنتج أولًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "A running or upcoming sale includes this product. Add the new product separately or ask sales staff to pause the sale first."
+msgstr "هذا المنتج ضمن تخفيض سارٍ أو قادم. أضف المنتج الجديد بشكل منفصل أو اطلب من فريق المبيعات إيقاف التخفيض مؤقتًا أولًا."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
 msgid "Size added."
 msgstr "أُضيف الحجم."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "Enter the same size in Arabic and English."
+msgstr "أدخل الحجم نفسه بالعربية والإنجليزية."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "You cannot add the first size while an order for this product can still be cancelled or returned."
+msgstr "لا يمكنك إضافة الحجم الأول ما دام هناك طلب لهذا المنتج يمكن إلغاؤه أو إرجاعه."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
@@ -4205,8 +4325,18 @@ msgstr "حُذف الحجم."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
+msgid "This size still has stock. Before deleting it, make sure the product and size have the same volume, retail price and wholesale price. Ask the owner to check any prices you cannot edit."
+msgstr "لا يزال لهذا الحجم مخزون. قبل حذفه، تأكد من تطابق السعة وسعر التجزئة وسعر الجملة بين المنتج وهذا الحجم. اطلب من المالك مراجعة أي سعر لا تملك صلاحية تعديله."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
 msgid "Orders include this size, so you cannot delete it. Set its stock to 0 instead."
 msgstr "لا يمكن حذف هذا الحجم لأنه موجود في طلبات. اجعل مخزونه 0 بدلًا من ذلك."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminProduct.tsx
+msgid "The product or its stock changed. Copy any unsaved edits, then reload and review the product before deleting it."
+msgstr "تغيّر المنتج أو المخزون. انسخ أي تعديلات لم تحفظها، ثم أعد تحميل الصفحة وراجع المنتج قبل حذفه."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
@@ -4244,9 +4374,9 @@ msgid "Add a size"
 msgstr "إضافة حجم جديد"
 
 #. js-lingui-explicit-id
-#: src/pages/admin/AdminProduct.tsx
-msgid "Leave a size price empty to use the product price."
-msgstr "اترك سعر الحجم فارغًا لاستخدام سعر المنتج."
+#: src/pages/admin/SizeEditor.tsx
+msgid "Leave a size price blank to use the product's current price. Sales that include this size still apply."
+msgstr "اترك سعر الحجم فارغًا لاستخدام سعر المنتج الحالي. تظل التخفيضات السارية على الحجم مطبّقة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminProduct.tsx
@@ -4302,6 +4432,16 @@ msgstr "تعديل الاسم والصور والوصف"
 #: src/pages/admin/AdminStock.tsx
 msgid "Change the default wholesale price"
 msgstr "تغيير سعر الجملة الافتراضي"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SizeEditor.tsx
+msgid "Leave Wholesale blank to use the product's wholesale price. If none is set, the size's current retail price applies, including any sale."
+msgstr "اترك حقل الجملة فارغًا لاستخدام سعر الجملة للمنتج. إذا لم يُحدّد، يُطبّق سعر التجزئة الحالي للحجم بعد أي تخفيض سارٍ."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/SizeEditor.tsx
+msgid "Leave Wholesale blank to use the current retail price, including any sale."
+msgstr "اترك حقل الجملة فارغًا لاستخدام سعر التجزئة الحالي بعد أي تخفيض سارٍ."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/SizeEditor.tsx
@@ -4467,13 +4607,13 @@ msgstr "الدفع عند الاستلام غير متاح لهذا المبلغ
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "The customer's account has no valid phone number. Choose online payment."
-msgstr "لا يوجد رقم هاتف صحيح في حساب العميل. اختر الدفع الإلكتروني."
+msgid "Phone number is required for delivery"
+msgstr "رقم الهاتف مطلوب للتوصيل"
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "This address is no longer saved. Check the delivery address and try again."
-msgstr "لم يعد هذا العنوان محفوظًا. راجع عنوان التوصيل وحاول مرة أخرى."
+msgid "The delivery address changed or was removed. Check the address and try again."
+msgstr "تغيّر عنوان التوصيل أو حُذف. راجع العنوان وحاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
@@ -4487,8 +4627,8 @@ msgstr "تعذّر تحميل العناوين المحفوظة."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ManualOrder.tsx
-msgid "This customer has no saved addresses. Only online payment is available."
-msgstr "لا توجد عناوين محفوظة لهذا العميل. يمكنك إنشاء الطلب بالدفع الإلكتروني فقط."
+msgid "This customer has no saved addresses in Kuwait. Ask them to save one. Clear the customer field, then select the customer again."
+msgstr "لا توجد عناوين محفوظة لهذا العميل في الكويت. اطلب منه حفظ عنوان في الكويت. ألغِ اختيار العميل، ثم اختره مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminOrders.tsx
@@ -4601,6 +4741,11 @@ msgstr "إلغاء الطلب"
 #: src/pages/admin/OrderForms.tsx
 msgid "The courier collected the items. They will not go back into stock."
 msgstr "استلم المندوب المنتجات. لن تعود إلى المخزون."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/OrderForms.tsx
+msgid "Cancellation will not restock these items automatically. Check them at the branch before adjusting stock manually."
+msgstr "لن يُعيد الإلغاء المنتجات إلى المخزون تلقائيًا. تحقّق من وجودها في الفرع قبل تعديل المخزون يدويًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/OrderForms.tsx
@@ -4717,6 +4862,11 @@ msgstr "حالة الطلب {id} الآن «{status}»."
 #: src/pages/admin/useOrderChanges.ts
 msgid "Order {id} is cancelled."
 msgstr "أُلغي الطلب {id}."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/useOrderChanges.ts
+msgid "Return recorded. Check the order history for items that need a manual stock adjustment."
+msgstr "سُجّل الإرجاع. راجع سجل الطلب لمعرفة المنتجات التي تحتاج إلى تعديل مخزونها يدويًا."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/useOrderChanges.ts
@@ -4946,6 +5096,16 @@ msgstr "كتب المكتبة"
 #: src/pages/admin/AdminLibrary.tsx
 msgid "Enter the title and description in both Arabic and English. Choose the language of the PDF."
 msgstr "أدخل عنوان الكتاب ووصفه بالعربية والإنجليزية. اختر لغة النص في ملف PDF."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "The PDF changed. Open the new PDF to review it before trying again."
+msgstr "تغيّر ملف PDF. افتح الملف الجديد وراجعه قبل المحاولة مرة أخرى."
+
+#. js-lingui-explicit-id
+#: src/pages/admin/AdminLibrary.tsx
+msgid "Could not open the PDF. Try again."
+msgstr "تعذّر فتح ملف PDF. حاول مرة أخرى."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/AdminLibrary.tsx
@@ -5394,6 +5554,11 @@ msgstr "العرض (سم)"
 #: src/pages/admin/ShippingEditor.tsx
 msgid "Height (cm)"
 msgstr "الارتفاع (سم)"
+
+#. js-lingui-explicit-id
+#: src/pages/admin/ShippingEditor.tsx
+msgid "International shipping is off. Review the shipping details for this product before selecting countries."
+msgstr "الشحن الدولي متوقف. راجع بيانات الشحن لهذا المنتج قبل اختيار الدول."
 
 #. js-lingui-explicit-id
 #: src/pages/admin/ShippingEditor.tsx

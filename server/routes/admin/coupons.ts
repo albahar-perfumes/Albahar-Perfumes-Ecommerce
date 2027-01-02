@@ -25,32 +25,48 @@ router.get('/coupons', manageSales, (req, res) => {
   res.json({ ok: true, data: coupons, total, page, limit })
 })
 
+function conflicts(current: Record<string, unknown>, expected: unknown, patch?: Record<string, unknown>) {
+  if (!expected || typeof expected !== 'object') return true
+  const changed = (key: string) => current[key] !== (expected as Record<string, unknown>)[key]
+  // Delete and Activate affect the whole offer. Deactivate can stop the same code even if its terms changed.
+  const fields = Object.keys(schema.shape)
+  if (!patch || patch.active === 1 || patch.active === true) return fields.some(changed)
+  // An inactive draft must not change a newly live offer. Edits after deactivation leave it inactive.
+  if (current.active === 1 && changed('active')) return true
+  if ('active' in patch && changed('code')) return true
+  // The value means either KWD or percent. A change to either needs both originals.
+  const discount = 'type' in patch || 'value' in patch
+  return fields.some(key => (key in patch || (discount && (key === 'type' || key === 'value'))) && changed(key))
+}
+
 const save: RequestHandler = (req, res) => {
   const db = getDb()
   const editing = req.method === 'PATCH'
-  const read = db.prepare('SELECT * FROM coupons WHERE id=?')
-  const existing = editing ? read.get(Number(req.params.id)) : null
-  if (editing && !existing) return void res.status(404).json({ ok: false, error: 'COUPON_NOT_FOUND' })
-  const parsed = schema.safeParse({ ...(existing ?? {}), ...req.body })
-  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_CODE' })
-  const c = parsed.data
-  if (c.partner_id && !db.prepare('SELECT 1 FROM partners WHERE id=? AND (active=1 OR id=(SELECT partner_id FROM coupons WHERE id=?))')
-    .get(c.partner_id, editing ? Number(req.params.id) : null)) return void res.status(400).json({ ok: false, error: 'INVALID_PARTNER' })
-  const values = [c.code, c.type, c.value, c.min_order, c.active, c.usage_limit ?? null, c.per_customer_limit ?? null,
-    c.applies_to_sale_items, c.starts_at ?? null, c.expires_at ?? null, c.partner_id ?? null]
-  if (db.prepare('SELECT 1 FROM coupons WHERE code=? AND id<>?').get(c.code, editing ? Number(req.params.id) : 0)) {
-    return void res.status(409).json({ ok: false, error: 'DUPLICATE_CODE' })
-  }
-  const id = db.transaction(() => {
+  const read = db.prepare<[number], Record<string, unknown>>('SELECT * FROM coupons WHERE id=?')
+  const result = db.transaction(() => {
+    const existing = editing ? read.get(Number(req.params.id)) : null
+    if (editing && !existing) return { status: 404, error: 'COUPON_NOT_FOUND' }
+    if (existing && conflicts(existing, req.body?.expected, req.body)) return { status: 409, error: 'COUPON_CHANGED' }
+    const parsed = schema.safeParse({ ...existing, ...req.body })
+    if (!parsed.success) return { status: 400, error: 'INVALID_CODE' }
+    const c = parsed.data
+    if (c.partner_id && !db.prepare('SELECT 1 FROM partners WHERE id=? AND (active=1 OR id=(SELECT partner_id FROM coupons WHERE id=?))')
+      .get(c.partner_id, editing ? Number(req.params.id) : null)) return { status: 400, error: 'INVALID_PARTNER' }
+    const values = [c.code, c.type, c.value, c.min_order, c.active, c.usage_limit ?? null, c.per_customer_limit ?? null,
+      c.applies_to_sale_items, c.starts_at ?? null, c.expires_at ?? null, c.partner_id ?? null]
+    if (db.prepare('SELECT 1 FROM coupons WHERE code=? AND id<>?').get(c.code, editing ? Number(req.params.id) : 0)) {
+      return { status: 409, error: 'DUPLICATE_CODE' }
+    }
     const id = editing ? Number(req.params.id) : Number(db.prepare(`INSERT INTO coupons
       (code,type,value,min_order,active,usage_limit,per_customer_limit,applies_to_sale_items,starts_at,expires_at,partner_id)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(...values).lastInsertRowid)
     if (editing) db.prepare(`UPDATE coupons SET code=?,type=?,value=?,min_order=?,active=?,usage_limit=?,
       per_customer_limit=?,applies_to_sale_items=?,starts_at=?,expires_at=?,partner_id=? WHERE id=?`).run(...values, id)
     auditPricing(req.user!.id, 'discount_code', id, editing ? 'update' : 'create', c)
-    return id
-  })()
-  res.status(editing ? 200 : 201).json({ ok: true, data: read.get(id) })
+    return { status: editing ? 200 : 201, data: read.get(id) }
+  }).immediate()
+  if (result.error) return void res.status(result.status).json({ ok: false, error: result.error })
+  res.status(result.status).json({ ok: true, data: result.data })
 }
 router.post('/coupons', manageSales, save)
 router.patch('/coupons/:id', manageSales, save)
@@ -58,13 +74,15 @@ router.patch('/coupons/:id', manageSales, save)
 router.delete('/coupons/:id', manageSales, (req, res) => {
   const db = getDb()
   const id = Number(req.params.id)
-  if (db.prepare('SELECT 1 FROM orders WHERE coupon_id=?').get(id)) return void res.status(409).json({ ok: false, error: 'CODE_IN_USE' })
-  const deleted = db.transaction(() => {
-    if (!db.prepare('DELETE FROM coupons WHERE id=?').run(id).changes) return false
+  const error = db.transaction(() => {
+    const current = db.prepare<[number], Record<string, unknown>>('SELECT * FROM coupons WHERE id=?').get(id)
+    if (!current) return 'COUPON_NOT_FOUND'
+    if (db.prepare('SELECT 1 FROM orders WHERE coupon_id=?').get(id)) return 'CODE_IN_USE'
+    if (conflicts(current, req.body?.expected)) return 'COUPON_CHANGED'
+    db.prepare('DELETE FROM coupons WHERE id=?').run(id)
     auditPricing(req.user!.id, 'discount_code', id, 'delete')
-    return true
-  })()
-  if (!deleted) return void res.status(404).json({ ok: false, error: 'COUPON_NOT_FOUND' })
+  }).immediate()
+  if (error) return void res.status(error === 'COUPON_NOT_FOUND' ? 404 : 409).json({ ok: false, error })
   res.json({ ok: true, data: null })
 })
 export default router

@@ -33,7 +33,10 @@ const publicSettings = z.object({
   shipping: policy, returns: policy,
   announcement: announcement.refine(a => !a.enabled || (a.ar && a.en)),
 })
+const deliveryNumbers = publicSettings.pick({ deliveryFee: true, freeDeliveryThreshold: true, cashOrderLimit: true, returnDays: true })
+const deliveryKeys = deliveryNumbers.keyof().options
 export const settingsPatch = publicSettings.extend({
+  deliveryFrom: deliveryNumbers.partial().strict().refine(p => Object.keys(p).length > 0),
   announcement: announcement.extend({ ar: finishedAnnouncement, en: finishedAnnouncement }).partial().refine(p => Object.keys(p).length > 0),
   // Staff save the whole list, so `from` is the list their form started with.
   popularSearches: z.object({
@@ -42,6 +45,8 @@ export const settingsPatch = publicSettings.extend({
   deliveryEstimate: z.object({ ar: estimate, en: estimate }).strict().partial().refine(p => Object.keys(p).length > 0),
   shipping: policyPatch, returns: policyPatch,
 }).partial().strict().refine(p => Object.keys(p).length > 0)
+  // Older clients omit deliveryFrom. Otherwise require exactly the numbers being saved, including a null threshold.
+  .refine(({ deliveryFrom, ...patch }) => !deliveryFrom || deliveryKeys.every(key => (key in patch) === (key in deliveryFrom)))
 type Settings = z.infer<typeof publicSettings>
 type Db = ReturnType<typeof getDb>
 const cache = new WeakMap<Db, Settings>()
@@ -83,15 +88,16 @@ export function getSettings() {
 /** The settings for shoppers. An unfinished text is empty. */
 export function shopSettings(): Settings { return shopTexts(getSettings()) }
 
-/** Returns the saved settings, 400 if they are invalid, or 409 if the popular searches changed after the form loaded them. */
-export function saveSettings({ popularSearches: searches, ...others }: z.infer<typeof settingsPatch>, staffId: number) {
+/** Returns the saved settings, 400 for invalid changes or 409 for a stale edit. */
+export function saveSettings({ popularSearches: searches, deliveryFrom, ...others }: z.infer<typeof settingsPatch>, staffId: number) {
   const db = getDb()
   const changes = { ...others, ...(searches && { popularSearches: searches.to }) }
   const saved = db.transaction(() => {
     cache.delete(db)
     const current = getSettings()
-    // The list already matches if staff save again after the first answer was lost.
+    // A retry after a lost answer is safe if the requested value is already saved.
     if (searches && ![searches.from, searches.to].some(list => isDeepStrictEqual(list, current.popularSearches))) return 409
+    if (deliveryFrom && deliveryKeys.some(key => key in deliveryFrom && current[key] !== deliveryFrom[key] && current[key] !== changes[key])) return 409
     const merged = publicSettings.safeParse({ ...current, ...changes,
       announcement: { ...current.announcement, ...changes.announcement },
       deliveryEstimate: { ...current.deliveryEstimate, ...changes.deliveryEstimate },

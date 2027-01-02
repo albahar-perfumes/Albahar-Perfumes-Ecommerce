@@ -35,9 +35,17 @@ export function receiveReturn(id: number, staffId: number, request: z.infer<type
       if (request.requested < day(delivered) || request.requested > day(Math.min(now, end))) return 'RETURN_WINDOW'
     }
 
+    // A longer return window can reopen an order after a catalogue edit. Besides size,
+    // hold a replacement only when the saved SKU and both names are known and all changed.
     const lines = db.prepare(`SELECT id AS item_id, product_id, variant_id,
+      NOT EXISTS (SELECT 1 FROM products p LEFT JOIN product_variants v ON v.product_id=p.id
+        WHERE p.id=oi.product_id AND v.id IS oi.variant_id
+          AND (oi.product_sku IS NULL OR oi.product_name_en IS NULL OR oi.product_name_ar IS NULL
+            OR oi.product_sku=p.sku OR oi.product_name_en=p.name_en OR oi.product_name_ar=p.name_ar)
+          AND (oi.size_en IS NULL OR oi.size_en=coalesce(v.name_en,p.volume,''))
+          AND (oi.size_ar IS NULL OR oi.size_ar=coalesce(v.name_ar,p.volume,''))) AS stock_held,
       quantity - coalesce((SELECT sum(quantity) FROM return_items WHERE item_id=oi.id),0) AS quantity
-      FROM order_items oi WHERE order_id=?`).all(id) as (StockLine & { item_id: number })[]
+      FROM order_items oi WHERE order_id=?`).all(id) as (StockLine & { item_id: number; stock_held: number })[]
     const remaining = lines.filter(line => line.quantity > 0)
     if (!remaining.length) return 'INVALID_RETURN'
     let received = remaining
@@ -52,8 +60,10 @@ export function receiveReturn(id: number, staffId: number, request: z.infer<type
     const event = request.kind === 'full'
       ? changeOrder(id, { status: 'returned' }, actor, request.branch)
       : record(id, 'fulfilment', null, 'partial_return', actor, request.branch)
-    const insert = db.prepare('INSERT INTO return_items(history_id,item_id,quantity) VALUES (?,?,?)')
-    for (const line of received) insert.run(event, line.item_id, line.quantity)
-    restoreStock(id, received)
+    const insert = db.prepare('INSERT INTO return_items(history_id,item_id,quantity,stock_held) VALUES (?,?,?,?)')
+    for (const line of received) insert.run(event, line.item_id, line.quantity, line.stock_held)
+    const matched = received.filter(line => !line.stock_held)
+    restoreStock(id, matched)
+    return matched.length < received.length ? { stock_held: true } : null
   }).immediate()
 }

@@ -39,8 +39,9 @@ export async function cancelOrder(order: Record<string, unknown>, staffId: numbe
     }
     changeOrder(id, { status: 'cancelled' }, { staffId })
     db.prepare(`UPDATE orders SET upi_status='cancelled' WHERE id=? AND upi_status IN ('pending','verifying')`).run(id)
-    const dispatched = db.prepare(`SELECT 1 FROM order_history WHERE order_id=? AND field='fulfilment'
-      AND (new_value='dispatched' OR old_value='dispatched') LIMIT 1`).get(id)
-    if (!dispatched) restoreStock(id)
+    // After a refusal on any attempt, a missing pickup update doesn't mean the items are at the branch.
+    const needsStockCheck = db.prepare(`SELECT 1 FROM order_history WHERE order_id=? AND field='fulfilment'
+      AND (new_value IN ('dispatched','refused') OR old_value='dispatched') LIMIT 1`).get(id)
+    if (!needsStockCheck) restoreStock(id)
   })()
 }

@@ -14,14 +14,14 @@ router.post('/contact', async (req, res) => {
 
   const { name, email, phone, subject, message } = result.data
 
-  const accepted = await sendWhatsAppNotification(
+  const text =
     `📩 رسالة جديدة من الموقع\n` +
     `الاسم: ${name}\n` +
     `الإيميل: ${email}\n` +
     `الهاتف: ${phone || 'غير محدد'}\n` +
     `الموضوع: ${subject}\n` +
     `الرسالة: ${message}`
-  )
+  const accepted = await sendWhatsAppNotification({ text, requireFullText: true })
 
   if (!accepted) {
     res.status(503).json({ ok: false, error: 'Failed to send message' })

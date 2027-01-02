@@ -89,10 +89,10 @@ export const ProductCard = memo(function ProductCard({ product, priority, headin
     <SaveProduct id={product.id} name={name} />
     {product.in_stock && (quick ? <button type="button" className="g1-quick" disabled={stale} aria-label={i18n.t('Add {name} to cart', { name })}
       onClick={() => {
-        addItem(product)
-        setAdded(true)
+        const accepted = addItem(product)
+        setAdded(accepted)
         clearTimeout(timer.current)
-        timer.current = setTimeout(() => setAdded(false), 1600)
+        if (accepted) timer.current = setTimeout(() => setAdded(false), 1600)
       }}><ShopIcon name={added ? 'check' : 'plus'} /></button>
       : <Link {...link(`size-${url}`)} className="g1-quick" aria-label={i18n.t('Choose size for {name}', { name })}><ShopIcon name="arrow" /></Link>)}
     <span className="sr-only" role="status">{added && i18n.t('Added to cart')}</span>

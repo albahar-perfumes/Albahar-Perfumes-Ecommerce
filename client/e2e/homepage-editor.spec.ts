@@ -373,6 +373,16 @@ test.describe('homepage editor with a shared draft', () => {
     })
   })
 
+  test('banner buttons only offer products with unambiguous links', async ({ page }) => {
+    const products = ['oud', '24', 'featured'].map((slug, id) => ({ id: id + 1, sku: slug === '24' ? 'MUSK-SAFFRON' : slug, slug, name_en: slug }))
+    await page.route('**/api/products/all/choices', route => route.fulfill({ json: { ok: true, data: products } }))
+    await page.goto('/admin/homepage?lang=en')
+    await page.getByRole('button', { name: /4 Banner/ }).click()
+    const destination = page.getByRole('combobox', { name: 'Button destination' })
+    await expect(destination.getByRole('option', { name: 'oud' })).toHaveCount(1)
+    await expect(destination.getByRole('option', { name: /^(24|featured|Saffron Musk)$/ })).toHaveCount(0)
+  })
+
   for (const [name, group] of [['Gifts', 'Products to show'], ['Offers', 'Products to show'], ['Picks', 'Products to show'], ['Banner', 'Button destination'], ['Opinions', 'Show up to']]) {
     test(`Retry keeps the keyboard focus in ${name}`, async ({ page }) => {
       failing = true

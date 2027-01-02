@@ -799,6 +799,48 @@ const MIGRATIONS: Array<{ name: string; rebuildsParent?: boolean; run: (db: Data
         CREATE INDEX confirmed_orders ON order_history(created_at) WHERE new_value='confirmed'`)
     },
   },
+  {
+    name: '2027-01-02-domestic-line-payments',
+    run(db) {
+      db.exec('ALTER TABLE order_items ADD COLUMN paid_fils INTEGER')
+    },
+  },
+  {
+    name: '2027-01-02-order-product-history',
+    run(db) {
+      // Leave older lines null because the catalogue may have changed since purchase.
+      db.exec(`ALTER TABLE order_items ADD COLUMN product_name_ar TEXT;
+        ALTER TABLE order_items ADD COLUMN product_name_en TEXT;
+        ALTER TABLE order_items ADD COLUMN product_sku TEXT`)
+    },
+  },
+  {
+    name: '2027-01-02-return-stock-held',
+    run(db) {
+      db.exec('ALTER TABLE return_items ADD COLUMN stock_held INTEGER NOT NULL DEFAULT 0')
+    },
+  },
+  {
+    name: '2027-01-02-restore-manual-payments',
+    run(db) {
+      // The order history migration used only upi_status. Its first payment event
+      // kept the staff-recorded value even though it dropped payment_terms.
+      const restored = db.prepare(`UPDATE orders SET payment_status='paid'
+        WHERE payment_status='pending' AND payment_method='online'
+          AND upi_status IS NULL AND upi_payment_id IS NULL AND upi_session_id IS NULL
+          AND upi_track_id IS NULL AND upi_result IS NULL AND upi_refund_order_id IS NULL AND upi_reference IS NULL
+          AND NOT EXISTS (SELECT 1 FROM refund_audit WHERE order_id=orders.id)
+          AND id IN (SELECT h.order_id FROM order_history h
+            WHERE h.field='payment' AND h.actor='system' AND h.staff_id IS NULL AND h.note='migration'
+              AND h.old_value='paid' AND h.new_value='pending'
+              AND NOT EXISTS (SELECT 1 FROM order_history other
+                WHERE other.order_id=h.order_id AND other.field='payment' AND other.id<>h.id))
+        RETURNING id`).pluck().all()
+      const record = db.prepare(`INSERT INTO order_history (order_id,field,old_value,new_value,actor,note)
+        VALUES (?,'payment','pending','paid','system','legacy_manual_payment')`)
+      for (const id of restored) record.run(id)
+    },
+  },
 ]
 
 export function initializeDb(): void {

@@ -65,6 +65,26 @@ msgid "The total changed. Review the price and delivery fee before paying."
 msgstr "The total changed. Review the price and delivery fee before paying."
 
 #. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The delivery estimate changed. Review it before paying."
+msgstr "The delivery estimate changed. Review it before paying."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The sale items this code covers have changed. Apply the code again or clear it, then review your order."
+msgstr "The sale items this code covers have changed. Apply the code again or clear it, then review your order."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The discount or delivery fee changed. Apply the code again or clear it, then review your order."
+msgstr "The discount or delivery fee changed. Apply the code again or clear it, then review your order."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "The discount or delivery fee changed. Review your order before trying again."
+msgstr "The discount or delivery fee changed. Review your order before trying again."
+
+#. js-lingui-explicit-id
 #: src/pages/ProductPage.tsx
 msgid "You can add up to {qty} more to your cart."
 msgstr "You can add up to {qty} more to your cart."
@@ -289,6 +309,16 @@ msgstr "Your total exceeds the cash limit. Please pay online."
 #: src/pages/CheckoutPage.tsx
 msgid "Cash on delivery is only available for verified Kuwait addresses."
 msgstr "Cash on delivery is only available for verified Kuwait addresses."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Your total must be greater than zero. Change or remove the discount code to continue."
+msgstr "Your total must be greater than zero. Change or remove the discount code to continue."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "Your total must be greater than zero. Choose a different product to continue."
+msgstr "Your total must be greater than zero. Choose a different product to continue."
 
 #. js-lingui-explicit-id
 #: src/pages/CheckoutPage.tsx
@@ -567,8 +597,28 @@ msgstr "Complaints"
 
 #. js-lingui-explicit-id
 #: src/pages/ContactPage.tsx
-msgid "Failed to send message"
-msgstr "Failed to send message"
+msgid "Please fill in all fields."
+msgstr "Please fill in all fields."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Enter a phone number with 7 to 15 digits."
+msgstr "Enter a phone number with 7 to 15 digits."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Check your details and try again."
+msgstr "Check your details and try again."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Too many messages. Please wait before trying again."
+msgstr "Too many messages. Please wait before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
+msgid "Could not send your message. Please try again."
+msgstr "Could not send your message. Please try again."
 
 #. js-lingui-explicit-id
 #: src/components/Footer.tsx
@@ -705,6 +755,7 @@ msgid "Premium oud, bakhoor, and perfume oils in Kuwait"
 msgstr "Premium oud, bakhoor, and perfume oils in Kuwait"
 
 #. js-lingui-explicit-id
+#: src/pages/ContactPage.tsx
 #: src/pages/LoginPage.tsx
 msgid "Please enter a valid email address"
 msgstr "Please enter a valid email address"
@@ -1344,6 +1395,16 @@ msgstr "Add Address"
 #: src/pages/ProfilePage.tsx
 msgid "Edit Address"
 msgstr "Edit Address"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address changed. Copy your edits, then cancel and review the saved address."
+msgstr "This address changed. Copy your edits, then cancel and review the saved address."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address was deleted. Copy your edits before you cancel."
+msgstr "This address was deleted. Copy your edits before you cancel."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
@@ -2062,13 +2123,33 @@ msgstr "Pending"
 
 #. js-lingui-explicit-id
 #: src/hooks/useCartPrices.ts
+msgid "{item}: {count} available. Reduce the quantity in your cart to continue."
+msgstr "{item}: {count} available. Reduce the quantity in your cart to continue."
+
+#. js-lingui-explicit-id
+#: src/hooks/useCartPrices.ts
+msgid "{item} is unavailable. Remove it from your cart to continue."
+msgstr "{item} is unavailable. Remove it from your cart to continue."
+
+#. js-lingui-explicit-id
+#: src/hooks/useCartPrices.ts
 msgid "Could not check prices. Review your cart and try again."
 msgstr "Could not check prices. Review your cart and try again."
 
 #. js-lingui-explicit-id
 #: src/hooks/useCartPrices.ts
-msgid "Prices changed. Review the updated amounts before paying."
-msgstr "Prices changed. Review the updated amounts before paying."
+msgid "Your cart changed. Review products, sizes and prices before paying."
+msgstr "Your cart changed. Review products, sizes and prices before paying."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "A product changed. Review your order before trying again."
+msgstr "A product changed. Review your order before trying again."
+
+#. js-lingui-explicit-id
+#: src/pages/CheckoutPage.tsx
+msgid "A size changed. Review your order before paying."
+msgstr "A size changed. Review your order before paying."
 
 #. js-lingui-explicit-id
 #: src/components/AddressSelector.tsx
@@ -2586,6 +2667,17 @@ msgid "Skip"
 msgstr "Skip"
 
 #. js-lingui-explicit-id
+#: src/components/ReviewForm.tsx
+#: src/components/ReviewPopup.tsx
+msgid "This product has changed. Your review was not saved."
+msgstr "This product has changed. Your review was not saved."
+
+#. js-lingui-explicit-id
+#: src/components/ReviewPopup.tsx
+msgid "Continue"
+msgstr "Continue"
+
+#. js-lingui-explicit-id
 #: src/components/NominatimAreaInput.tsx
 msgid "Address results: {count}"
 msgstr "Address results: {count}"
@@ -2946,13 +3038,11 @@ msgstr "The page hasn't refreshed."
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
 msgid "Paid in cash"
 msgstr "Paid in cash"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
-#: src/pages/admin/AdminCustomer.tsx
 msgid "Paid online"
 msgstr "Paid online"
 
@@ -3019,6 +3109,21 @@ msgstr "Cancel order"
 #: src/pages/admin/OrderForms.tsx
 msgid "Check refund"
 msgstr "Check refund"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "No payment due"
+msgstr "No payment due"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Awaiting cash payment"
+msgstr "Awaiting cash payment"
+
+#. js-lingui-explicit-id
+#: src/lib/orderLabels.ts
+msgid "Awaiting online payment"
+msgstr "Awaiting online payment"
 
 #. js-lingui-explicit-id
 #: src/lib/orderLabels.ts
@@ -3192,6 +3297,11 @@ msgid "Email already registered"
 msgstr "An account already uses this email address. Log in or use a different email address."
 
 #. js-lingui-explicit-id
+#: src/pages/SignupPage.tsx
+msgid "Invalid phone number"
+msgstr "Invalid phone number"
+
+#. js-lingui-explicit-id
 #: src/pages/ForgotPasswordPage.tsx
 msgid "Enter your email to request a reset link."
 msgstr "Enter your email to request a reset link."
@@ -3348,8 +3458,33 @@ msgstr "Could not cancel this order. Try again."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx
-msgid "Only placed orders can be cancelled"
-msgstr "You can no longer cancel this order. Refresh the page to see its current status."
+msgid "Could not set this address as default. Try again."
+msgstr "Could not set this address as default. Try again."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address changed. Review it before setting it as default."
+msgstr "This address changed. Review it before setting it as default."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Could not delete this address. Try again."
+msgstr "Could not delete this address. Try again."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "This address changed. Review it before deleting it."
+msgstr "This address changed. Review it before deleting it."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "You can't delete an address linked to an order."
+msgstr "You can't delete an address linked to an order."
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx
+msgid "Could not check the order status. Retry to check again."
+msgstr "Could not check the order status. Retry to check again."
 
 #. js-lingui-explicit-id
 #: src/pages/ProfilePage.tsx

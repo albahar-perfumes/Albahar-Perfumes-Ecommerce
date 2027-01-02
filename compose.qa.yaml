@@ -34,6 +34,9 @@ services:
         VITE_SITE_URL: https://albaharperfumes.invalid
     environment:
       NODE_ENV: production
+      ADMIN_EMAIL: owner@qa.invalid
+      # Only fresh QA databases use this disposable password.
+      NODE_OPTIONS: '--import=data:text/javascript,process.env.ADMIN_PASSWORD=crypto.randomUUID()'
       TOKEN_SECRET: synthetic-disposable-store-qa-only-abcdef
       ALLOWED_ORIGIN: http://127.0.0.1:15386
       DATABASE_PATH: /app/data/db/store.db

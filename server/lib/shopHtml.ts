@@ -115,11 +115,12 @@ export function productList(products: PublicProduct[], lang: Lang, heading: 'h2'
 export function readCategories() {
   return getDb().prepare('SELECT * FROM categories ORDER BY name_ar').all() as Category[]
 }
-/** The departments under the catalogue, or the fixed six of the homepage. */
+/** The departments under the catalogue, or the available homepage departments. */
 export function departments(lang: Lang, home = false) {
   const categories = readCategories()
   const links = home
     ? ([['perfumes', 'Perfumes'], ['oud-oils', 'Oud oils'], ['incense', 'Bakhoor'], ['musk-oils', 'Musk oils'], ['flower-oils', 'Rose oils']] as const)
+        .filter(([slug]) => categories.some(category => category.slug === slug))
         .map(([slug, name]) => link(categoryPath(slug), translate(lang, name)))
     : categories.filter(({ slug }) => slug !== 'services' && slug !== 'gifts').map(category => link(categoryPath(category.slug), category[`name_${lang}`]))
   // Like the app, lead to the discovery set until the shop has a Gifts category.

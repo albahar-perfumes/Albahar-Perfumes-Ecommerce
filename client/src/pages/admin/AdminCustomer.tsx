@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getAdminCustomer, updateUserWholesale } from '../../lib/api'
-import { can, type CustomerOrder } from '../../lib/types'
+import { can } from '../../lib/types'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useAdminFetch } from '../../hooks/useAdminFetch'
-import { statusLabel } from '../../lib/orderLabels'
+import { paymentLabel, statusLabel } from '../../lib/orderLabels'
 import { PageState } from '../../components/PageState'
 import { AdminHeading } from './AdminHeading'
 import { AdminIcon } from './AdminIcon'
@@ -39,12 +39,6 @@ function CustomerDetails({ id }: { id: number }) {
     } catch { setFailed(true) } finally { setSaving(false) }
   }
 
-  function payment({ payment_method: method, payment_status: status }: CustomerOrder) {
-    const cash = method === 'cash_on_delivery'
-    if (status === 'paid') return cash ? i18n.t('Paid in cash') : i18n.t('Paid online')
-    if (status === 'pending') return cash ? i18n.t('Awaiting cash payment') : i18n.t('Awaiting online payment')
-    return statusLabel(status)
-  }
   const day = (value: string) => new Date(`${value.replace(' ', 'T')}Z`).toLocaleDateString(locale === 'ar' ? 'ar-KW-u-nu-latn' : 'en-GB',
     { timeZone: 'Asia/Kuwait', day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -72,7 +66,7 @@ function CustomerDetails({ id }: { id: number }) {
           <Link to={`/admin/orders?q=${order.id}`} className="flex flex-wrap items-center gap-x-2.5 min-h-[4.375rem] py-2">
             <span className="flex-1 min-w-[min(11rem,100%)]">
               <span className="block"><bdi className="font-semibold">{order.id}</bdi> <span className="text-sm text-ink-muted">{day(order.created_at)}</span></span>
-              <span className="block text-sm">{statusLabel(order.status)} · {payment(order)}</span>
+              <span className="block text-sm">{statusLabel(order.status)} · {paymentLabel(order, 'history')}</span>
             </span>
             <span className="font-semibold"><Money amount={order.total} /></span>
             <AdminIcon name="go" size={18} />

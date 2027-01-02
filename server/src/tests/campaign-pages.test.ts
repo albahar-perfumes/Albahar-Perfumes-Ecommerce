@@ -2,7 +2,7 @@ import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { campaignPages, homepageWithPoster } from '../../routes/homepage.js'
-import { houseFilm, originalSections, type CampaignSnapshot, type HeroCrop, type HomeSection, type PageEditor, type PageSummary } from '../../lib/homepage.js'
+import { houseFilm, houseHero, originalSections, type CampaignSnapshot, type HeroCrop, type HomeSection, type PageEditor, type PageSummary } from '../../lib/homepage.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
 
 const shell = '<html lang="ar" dir="rtl"><head><title>Store</title><meta name="description" content="Store text" /></head><body><div id="root"></div></body></html>'
@@ -99,6 +99,46 @@ it('accepts only a new, well-formed link and complete search titles', async () =
   }
   const missing: [string, object?][] = [[''], ['/publish', { revision: 0, sections }], ['/unpublish', { revision: 0 }], ['/search', { revision: 0, search }]]
   for (const [path, body] of missing) assert.equal((await request(`/pages/unknown${path}`, body)).status, 404, path)
+})
+
+it('stops linking to a product if its slug becomes another product ID or a reserved route', async () => {
+  app.db.exec(`INSERT INTO products (id, sku, name_ar, name_en, description_ar, description_en, price, slug)
+    VALUES (80, 'MUSK-SAFFRON', 'مسك', 'Saffron Musk', '', '', 80, 'saffron-musk')`)
+  const choice = { sku: 'MUSK-SAFFRON', name_ar: 'مسك', name_en: 'Saffron Musk' }
+  const hero: HomeSection = { type: 'hero', hidden: false, content: { ...houseHero, destination: { type: 'product', id: 80, choice } } }
+  const page = await publish(await create('musk'), [hero])
+  const path = '/p/musk?lang=en'
+  assert.equal((await open(path)).snapshot.page?.target?.path, '/products/saffron-musk')
+  for (const slug of ['1', 'Featured']) {
+    app.db.prepare('UPDATE products SET slug=? WHERE id=80').run(slug)
+    const { snapshot, html } = await open(path)
+    assert.equal(snapshot.page?.target, null)
+    assert.match(html, /href="\/products">Browse products</)
+    assert.equal((await request('/pages/musk/publish', { revision: page.revision, sections: [hero] })).status, 422)
+  }
+  const { revision } = await data(request('/homepage'))
+  assert.equal((await request('/homepage/publish', { revision, sections: originalSections() })).status, 422)
+  app.db.exec('DELETE FROM products WHERE id=80')
+})
+
+it('requires a confirmed hero product on publish and accepts corrections to its names or SKU', async () => {
+  const page = await create('product-choice')
+  const choice = { sku: 'WM', name_en: 'White Musk', name_ar: 'مسك أبيض' }
+  const destination = { type: 'product' as const, id: 81 }
+  app.db.exec(`INSERT INTO products (id, sku, name_ar, name_en, description_ar, description_en, price, slug)
+    VALUES (81, 'WM', 'مسك أبيض', 'White Musk', '', '', 10, 'musk')`)
+  const hero: HomeSection = { type: 'hero', hidden: false, content: { ...houseHero, destination } }
+  const attempt = () => request('/pages/product-choice/publish', { revision: page.revision, sections: [hero] })
+  assert.equal((await attempt()).status, 409)
+  hero.content.destination = { ...destination, choice }
+  app.db.exec("UPDATE products SET sku='NEW', name_ar='ورد أحمر', name_en='Red Rose' WHERE id=81")
+  assert.equal((await attempt()).status, 409)
+  assert.deepEqual(await statuses(page.slug), [404, 404])
+  app.db.exec("UPDATE products SET sku='WM', name_ar='المسك الأبيض', name_en='White Musk Oil' WHERE id=81")
+  const current = await publish(page, [hero])
+  assert.deepEqual((await open('/p/product-choice')).snapshot.page?.sections, [{ ...hero, content: { ...houseHero, destination } }])
+  app.db.exec("UPDATE products SET sku='FIXED', name_ar='مسك أبيض', name_en='White Musk' WHERE id=81")
+  await publish(current, [hero])
 })
 
 it('keeps video on the homepage', async () => {

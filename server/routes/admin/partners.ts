@@ -19,21 +19,27 @@ router.get('/partners', manage, (_req, res) => {
 
 const save: RequestHandler = (req, res) => {
   const db = getDb()
-  const read = db.prepare('SELECT * FROM partners WHERE id=?')
+  const read = db.prepare<[number], Record<string, unknown>>('SELECT * FROM partners WHERE id=?')
   const edit = req.method === 'PATCH'
-  const previous = edit ? read.get(Number(req.params.id)) : null
-  if (edit && !previous) return void res.status(404).json({ ok: false, error: 'PARTNER_NOT_FOUND' })
-  const parsed = partner.safeParse({ ...(previous ?? {}), ...req.body })
-  if (!parsed.success) return void res.status(400).json({ ok: false, error: 'INVALID_PARTNER' })
-  const p = parsed.data
-  const id = db.transaction(() => {
+  const result = db.transaction(() => {
+    const previous = edit ? read.get(Number(req.params.id)) : null
+    if (edit && !previous) return { status: 404, error: 'PARTNER_NOT_FOUND' }
+    const patch = req.body ?? {}
+    if (previous && (!patch.expected || Object.keys(partner.shape).some(key =>
+      key in patch && previous[key] !== patch.expected[key]))) {
+      return { status: 409, error: 'PARTNER_CHANGED' }
+    }
+    const parsed = partner.safeParse({ ...previous, ...patch })
+    if (!parsed.success) return { status: 400, error: 'INVALID_PARTNER' }
+    const p = parsed.data
     const id = edit ? Number(req.params.id) : Number(db.prepare('INSERT INTO partners(name,phone,notes,active) VALUES (?,?,?,?)')
       .run(p.name,p.phone,p.notes,p.active).lastInsertRowid)
     if (edit) db.prepare('UPDATE partners SET name=?,phone=?,notes=?,active=? WHERE id=?').run(p.name,p.phone,p.notes,p.active,id)
     auditPricing(req.user!.id, 'partner', id, edit ? 'update' : 'create', { name: p.name, active: p.active })
-    return id
-  })()
-  res.status(edit ? 200 : 201).json({ ok: true, data: read.get(id) })
+    return { status: edit ? 200 : 201, data: read.get(id) }
+  }).immediate()
+  if (result.error) return void res.status(result.status).json({ ok: false, error: result.error })
+  res.status(result.status).json({ ok: true, data: result.data })
 }
 router.post('/partners', manage, save)
 router.patch('/partners/:id', manage, save)

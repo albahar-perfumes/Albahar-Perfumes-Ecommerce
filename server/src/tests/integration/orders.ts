@@ -20,6 +20,27 @@ describe('orders and customer data ownership', () => {
 
   const as = (bearer: string, init: RequestInit = {}) => ({ ...init, headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${bearer}` } })
 
+  it('keeps earlier pages and their count stable when new orders arrive', async () => {
+    const add = app.db.prepare('INSERT INTO orders(user_id,total,created_at) VALUES (1,10,?)')
+    const insert = (day: string) => Number(add.run(day).lastInsertRowid)
+    const first = insert('2026-02-02')
+    const newest = insert('2026-02-02')
+    const last = insert('2026-02-01')
+    const read = async (query: string, shopper = token) => {
+      const res = await app.fetch(`/api/orders?limit=2&${query}`, as(shopper))
+      const { data, total } = await res.json() as { data: { id: number }[]; total: number }
+      return { ids: data.map(order => order.id), total }
+    }
+    const page = await read('page=1')
+    assert.deepStrictEqual(page, { ids: [newest, first], total: 3 })
+    insert('2026-02-02')
+    insert('2026-02-03')
+    const next = `page=2&through=${page.ids[0]}`
+    assert.deepStrictEqual(await read(next), { ids: [last], total: 3 })
+    assert.deepStrictEqual(await read(next, otherToken), { ids: [], total: 0 })
+    assert.deepStrictEqual(await read('page=2'), { ids: [newest, first], total: 5 })
+  })
+
   it('ranks non-cancelled orders by source and campaign across the full Kuwait day for order readers', async () => {
     const reader = await app.loginAs('staff', ['view_orders'])
     const report = '/api/admin/order-source-report?from=2026-01-02&to=2026-01-02'

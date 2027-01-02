@@ -210,9 +210,35 @@ test('a confirmation for one courier booking cannot release the next one', async
   expect(releases).toBe(0)
 })
 
+test('the settlement form keeps the payment revision staff opened even when the order refreshes', async ({ page }) => {
+  const payment = { id: 5, field: 'payment', new_value: 'paid', actor: 'armada', created_at: base.created_at }
+  const order = { ...queue()[4], history: [payment] }
+  await openOrders(page, [order], ['view_orders', 'mark_settlements_received'])
+  const revisions: string[] = []
+  await page.route('**/api/admin/orders/settlements', route => {
+    revisions.push(route.request().headers()['if-match'])
+    return route.fulfill({ status: 412, json: { ok: false, error: 'STALE_ORDER' } })
+  })
+  await page.getByRole('button', { name: /^#15/ }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'Mark settlement received' }).click()
+  await sheet.getByLabel('Received date').fill('2026-01-02')
+  // Sending the invoice reads the order again after a colleague corrects the payment.
+  order.payment_status = 'pending'
+  order.history.unshift({ ...payment, id: 6, actor: 'staff', new_value: 'pending' })
+  await sheet.getByRole('button', { name: 'Send by email' }).click()
+  await expect(sheet.getByText('Cash pending', { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Mark received' }).click()
+  await expect(sheet.getByLabel('Received date')).toBeHidden()
+  await expect(sheet.getByRole('alert')).toContainText('This order changed before you saved.')
+  expect(revisions).toEqual(['"15:5"'])
+})
+
 test('one transfer can cover orders that also need a refund, and stays as sent while it saves', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const orders = queue().slice(4, 6).map(o => ({ ...o, queue: 'refund', refundable_fils: 12000 }))
+  orders[1].history = [{ id: 8, field: 'invoice', new_value: 'email', actor: 'staff', created_at: base.created_at },
+    { id: 7, field: 'payment', new_value: 'paid', actor: 'armada', created_at: base.created_at }]
   await openOrders(page, orders as ReturnType<typeof queue>)
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Refunds to complete 2', 'Pending settlements'])
   const held = new Promise<Route>(resolve => page.route('**/api/admin/orders/settlements', route => resolve(route)))
@@ -223,6 +249,7 @@ test('one transfer can cover orders that also need a refund, and stays as sent w
   await date.press('Enter')
   const request = await held
   expect(request.request().postDataJSON()).toEqual({ order_ids: [15, 16], received_on: '2026-01-02' })
+  expect(request.request().headers()['if-match']).toBe('"15:0,16:7"')
   await expect(sheet.getByRole('button', { name: 'Clear selection' })).toBeDisabled()
   await expect(sheet.getByRole('checkbox', { name: /15/ })).toBeDisabled()
   await expect(date).toBeFocused()
@@ -519,11 +546,63 @@ async function openManualOrders(page: Page, locale: 'en' | 'ar') {
   await openOrders(page, queue(), undefined, locale)
   await page.route('**/api/admin/orders/draft/options', route => route.fulfill({ json: { ok: true, data: {
     users: [{ id: 2, email: 'buyer@example.test', name_en: 'Buyer', name_ar: 'مشترٍ', is_wholesale: 0 }], products: [{ id: 3, name_en: 'Oud', name_ar: 'عود', price: 10 }], variants: [] } } }))
-  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: [] } }))
+  await page.route('**/api/admin/orders/draft/addresses/2', route => route.fulfill({ json: { ok: true, data: [{ id: 7, street: 'Sample Street', city: 'Kuwait' }] } }))
   const t = manualOrder[locale], sheet = page.locator('dialog.admin-sheet')
   return { t, sheet, open: page.getByRole('button', { name: t.open }), question: page.getByRole('dialog', { name: t.leave }), reviews: page.locator('.admin-side a[href="/admin/reviews"]'),
     product: sheet.getByRole('combobox', { name: t.product }), notes: sheet.getByRole('textbox', { name: t.notes }) }
 }
+
+test('a lost manual order response can be retried after closing the tab', async ({ page, context }) => {
+  const attempts: string[] = []
+  async function submit(tab: Page) {
+    const { t, sheet, open, product } = await openManualOrders(tab, 'en')
+    await tab.route('**/api/admin/orders/draft', route => {
+      attempts.push(route.request().postDataJSON().attempt)
+      if (attempts.length === 1) return route.abort()
+      return route.fulfill({ json: { ok: true, data: { id: 88, already_created: attempts.length === 2 } } })
+    })
+    await open.click()
+    await sheet.getByLabel(t.customer).selectOption('2')
+    await product.selectOption('3')
+    await sheet.getByRole('button', { name: t.create }).click()
+  }
+  await submit(page)
+  await expect(page.getByRole('alert')).toContainText('may already be saved')
+  await page.close()
+  const retry = await context.newPage()
+  await submit(retry)
+  await expect(retry.getByRole('status').filter({ hasText: 'Order #88 was already saved' })).toBeVisible()
+  expect(attempts[1]).toBe(attempts[0])
+  const repeat = await context.newPage()
+  await submit(repeat)
+  await expect(repeat.getByRole('status').filter({ hasText: 'Order #88 created' })).toBeVisible()
+  expect(attempts[2]).not.toBe(attempts[0])
+})
+
+test('removing a blank manual order line keeps the next product and its quantity', async ({ page }) => {
+  const { t, sheet, open, product, notes } = await openManualOrders(page, 'en')
+  await page.route('**/api/admin/orders/draft', route => route.fulfill({ status: 201, json: { ok: true, data: { id: 88 } } }))
+  await open.click()
+  await sheet.getByRole('combobox', { name: t.customer }).selectOption('2')
+  await notes.fill('Gift')
+  const add = sheet.getByRole('button', { name: /Add item/ })
+  await add.click()
+  await sheet.getByRole('combobox', { name: 'Product 2' }).selectOption('3')
+  await sheet.getByLabel('Quantity 2').fill('2')
+  await sheet.getByRole('button', { name: t.create }).click()
+  await expect(sheet.getByRole('alert')).toHaveText('Fill all products and quantities')
+  await sheet.getByRole('button', { name: 'Remove Product 1' }).press('Enter')
+  await expect(add).toBeFocused()
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: /Remove/ })).toHaveCount(0)
+  await expect(product).toHaveValue('3')
+  await expect(sheet.getByLabel('Quantity 1')).toHaveValue('2')
+  await expect(sheet.getByText('Subtotal: 20.000 KWD')).toBeVisible()
+  const order = page.waitForRequest('**/api/admin/orders/draft')
+  await sheet.getByRole('button', { name: t.create }).click()
+  expect((await order).postDataJSON()).toMatchObject({ user_id: 2, notes: 'Gift', expected_subtotal: 20,
+    items: [{ product_id: 3, quantity: 2 }], expected_prices: [{ price: 10, list_price: null }] })
+})
 
 for (const locale of ['en', 'ar'] as const) test(`leaving Orders asks while a closed manual order keeps products or notes in ${locale}`, async ({ page }) => {
   const { t, sheet, open, question, reviews, product, notes } = await openManualOrders(page, locale)

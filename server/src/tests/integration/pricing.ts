@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createFullTestApp, type TestApp } from '../helpers.js'
+import { createFullTestApp, getLastUpayChargeBody, type TestApp } from '../helpers.js'
 import { initializeDb } from '../../../db/index.js'
 
 function request(token: string, body?: object, method = body ? 'POST' : 'GET') {
@@ -22,7 +22,49 @@ describe('Price confirmation', () => {
   let app: TestApp
   before(async () => { app = await createFullTestApp() })
   after(() => { app.server.close() })
+  it('identifies the same unavailable product or size at quote and checkout', async () => {
+    const { token } = await app.loginAs('customer')
+    for (const stale of [{ product_id: 999, quantity: 1 }, { product_id: 1, quantity: 1 }, { ...small, variant_id: 999 }]) {
+      const items = [small, stale]
+      const quote = await app.fetch('/api/products/cart', { method: 'POST', body: JSON.stringify({ items }) })
+      const checkout = await app.fetch('/api/checkout', request(token, { items, address_id: 1 }))
+      for (const response of [quote, checkout]) {
+        assert.equal(response.status, 400)
+        assert.deepEqual(await response.json(), { ok: false, error: 'CART_UNAVAILABLE', data: { line_index: 1 } })
+      }
+    }
+  })
+
+  it('quotes public availability for each selected size and unsized product, even when sold out', async () => {
+    const items = [small, { ...small, variant_id: 2 }, { product_id: 3, quantity: 1 }]
+    const cart = await data<{ lines: { available_quantity: number }[] }>(app.fetch('/api/products/cart', {
+      method: 'POST', body: JSON.stringify({ items }),
+    }))
+    assert.deepEqual(cart.lines.map(line => line.available_quantity), [5, 3, 0])
+    for (const line of cart.lines) {
+      assert.ok(!('stock' in line) && !('wholesale_price' in line))
+    }
+  })
+
+  it('requires a fresh cart quote when a bottle shrinks at the same price', async () => {
+    const { token } = await app.loginAs('customer')
+    const items = [small, { product_id: 2, quantity: 1 }]
+    const quote = () => data<{ lines: Price[] }>(app.fetch('/api/products/cart', request(token, { items })))
+    const pay = (expected_prices: Price[]) => app.fetch('/api/checkout', request(token, { items, address_id: 1, expected_prices }))
+    app.db.exec("UPDATE products SET volume='60 ml' WHERE id=2")
+    const cart = await quote()
+    app.db.exec("UPDATE products SET volume='30 ml' WHERE id=2")
+    const stale = await pay(cart.lines)
+    assert.equal(stale.status, 400)
+    assert.match(await stale.text(), /CHECKOUT_SIZE_CHANGED/)
+    const updated = await quote()
+    app.db.exec("UPDATE product_variants SET name_ar='٣٠ مل' WHERE id=1")
+    assert.match(await (await pay(updated.lines)).text(), /CHECKOUT_SIZE_CHANGED/)
+    assert.equal((await pay((await quote()).lines)).status, 200)
+  })
+
   it('rejects offsetting line changes and original price changes even when the total still matches', async () => {
+    app.db.exec("UPDATE users SET phone='50000002' WHERE id=1")
     const owner = await app.loginAs('owner')
     const customer = await app.loginAs('customer')
     const items = [small, { product_id: 2, quantity: 1 }]
@@ -47,6 +89,7 @@ describe('Manual order pricing', () => {
   before(async () => { app = await createFullTestApp() })
   after(() => { app.server.close() })
   it('protects wholesale edits, remembers the customer choice only for staff who can change it, and resolves each size independently', async () => {
+    app.db.exec("UPDATE users SET phone='50000002' WHERE id=1")
     const staff = await app.loginAs('staff', ['create_manual_orders', 'edit_products_and_stock'])
     const editor = await app.loginAs('staff', ['edit_wholesale_prices', 'create_manual_orders'])
     const edit = (token: string, path: string, body: object) => app.fetch(`/api/admin/${path}`, request(token, body, 'PUT'))
@@ -88,6 +131,25 @@ describe('Partner report', () => {
   let app: TestApp
   before(async () => { app = await createFullTestApp() })
   after(() => { app.server.close() })
+  it('keeps a partner inactive across independent edits and rejects a stale note without saving other fields', async () => {
+    const { token } = await app.loginAs('staff', ['manage_sales_and_discount_codes'])
+    const path = '/api/admin/partners'
+    const original = await data<{ id: number }>(app.fetch(path, request(token, { name: 'Dana', phone: '50000001', notes: 'Winter' })))
+    const edit = (changes: object) => app.fetch(`${path}/${original.id}`, request(token, changes, 'PATCH'))
+    const coupon = (code: string) => app.fetch('/api/admin/coupons', request(token, { code, type: 'fixed', value: 2, partner_id: original.id }))
+    assert.equal((await coupon('FIRST')).status, 201)
+    await data(edit({ active: false, phone: '50000002', expected: original }))
+    const saved = { ...original, active: 0, phone: '+96550000002', notes: 'Spring' }
+    assert.deepEqual(await data(edit({ notes: 'Spring', expected: original })), saved)
+    for (const stale of [{ notes: 'Summer', name: 'Other', expected: original }, { ...original, notes: 'Summer' }]) {
+      const conflict = await edit(stale)
+      assert.equal(conflict.status, 409)
+      assert.match(await conflict.text(), /PARTNER_CHANGED/)
+    }
+    assert.deepEqual(await data(app.fetch(path, request(token))), [saved])
+    assert.equal((await coupon('SECOND')).status, 400)
+  })
+
   it('keeps the original partner per code, excludes cancellations and separates refunded orders by Kuwait date', async () => {
     const { token } = await app.loginAs('staff', ['manage_sales_and_discount_codes'])
     const reader = await app.loginAs('staff', ['view_partner_reports', 'view_orders'])
@@ -104,7 +166,7 @@ describe('Partner report', () => {
     await data(app.fetch(`/api/orders/${cancelled.id}/cancel`, request(customer.token, {}, 'PATCH')))
     const refund = await place('B10')
     const outside = await place('B10')
-    await data(app.fetch(`/api/admin/coupons/${first.id}`, request(token, { partner_id: null, code: 'NEW' }, 'PATCH')))
+    await data(app.fetch(`/api/admin/coupons/${first.id}`, request(token, { partner_id: null, code: 'NEW', expected: first }, 'PATCH')))
     app.db.exec(`UPDATE redemptions SET redeemed_at='2026-12-17 21:00:00';
       UPDATE redemptions SET redeemed_at='2026-12-18 21:00:00' WHERE order_id=${outside.id};
       UPDATE orders SET payment_status='refunded' WHERE id=${refund.id}`)
@@ -130,10 +192,69 @@ describe('Discount codes', () => {
   })
   after(() => { app.server.close() })
 
+  it('merges independent coupon edits after redemption and rejects overlapping changes as a unit', async () => {
+    const original = await data<{ id: number }>(app.fetch('/api/admin/coupons', request(manager, { ...code, code: 'SHARED' })))
+    const edit = (changes: object, expected = original) => app.fetch(`/api/admin/coupons/${original.id}`, request(manager, { ...changes, expected }, 'PATCH'))
+    await data(app.fetch('/api/checkout', request(customer, {
+      items: [plain], address_id: 1, coupon_code: 'SHARED', phone: '50000003', expected_total: 1353,
+    })))
+    const partner = await data<{ id: number }>(app.fetch('/api/admin/partners', request(manager, { name: 'Noor', phone: '50000000' })))
+    const settings = { value: 5, min_order: 15, active: 0, partner_id: partner.id, expires_at: '2090-01-01T00:00:43.000Z' }
+    await data(edit(settings))
+    const current = await data<typeof original>(edit({ usage_limit: 15 }))
+    assert.deepEqual(current, { ...original, ...settings, usage_limit: 15, used_count: 1 })
+    // A tab opened before the update still submits the entire form without originals.
+    const legacy = await app.fetch(`/api/admin/coupons/${original.id}`, request(manager, { ...original, usage_limit: 20 }, 'PATCH'))
+    assert.equal(legacy.status, 409)
+    for (const change of [{ value: 20 }, { type: 'fixed' }, { usage_limit: null }, { partner_id: null }]) {
+      const conflict = await edit({ ...change, per_customer_limit: 12 })
+      assert.equal(conflict.status, 409)
+      assert.match(await conflict.text(), /COUPON_CHANGED/)
+    }
+    const saved = await data<object>(edit({ type: 'fixed', value: 2 }, current))
+    assert.deepEqual(saved, { ...current, type: 'fixed', value: 2 })
+    const used = await app.fetch(`/api/admin/coupons/${original.id}`, request(manager, { expected: saved }, 'DELETE'))
+    assert.match(await used.text(), /CODE_IN_USE/)
+  })
+
+  it('activates only the reviewed offer and lets staff stop the same code after a price change', async () => {
+    const original = await data<{ id: number }>(app.fetch('/api/admin/coupons', request(manager, { code: 'PAUSED', type: 'fixed', value: 2, active: 0 })))
+    const edit = (expected: object, changes: object) => app.fetch(`/api/admin/coupons/${original.id}`, request(manager, { ...changes, expected }, 'PATCH'))
+    const revised = await data<object>(edit(original, { value: 18 }))
+    assert.equal((await edit(original, { active: 1 })).status, 409)
+    const renamed = await data<object>(edit(revised, { code: 'RENAMED' }))
+    assert.equal((await edit(revised, { active: true })).status, 409)
+    const active = await data<object>(edit(renamed, { active: 1 }))
+    for (const change of [{ value: 2 }, { code: 'PAUSED' }, { min_order: 100 }]) {
+      const stale = await edit(renamed, change)
+      assert.equal(stale.status, 409)
+      assert.match(await stale.text(), /COUPON_CHANGED/)
+    }
+    const restored = await data<object>(edit(active, { code: 'PAUSED' }))
+    assert.equal((await edit(active, { active: 0 })).status, 409)
+    const latest = await data<object>(edit(restored, { value: 15 }))
+    assert.deepEqual(await data(edit(restored, { active: 0 })), { ...latest, active: 0 })
+  })
+
+  it('requires the reviewed offer to delete a discount code', async () => {
+    const original = await data<{ id: number }>(app.fetch('/api/admin/coupons', request(manager, { ...code, code: 'REMOVE' })))
+    const path = `/api/admin/coupons/${original.id}`
+    const remove = (expected?: object) => app.fetch(path, request(manager, expected && { expected }, 'DELETE'))
+    const revised = await data<object>(app.fetch(path, request(manager, { min_order: 25, expected: original }, 'PATCH')))
+    for (const expected of [original, undefined]) {
+      const stale = await remove(expected)
+      assert.equal(stale.status, 409)
+      assert.match(await stale.text(), /COUPON_CHANGED/)
+    }
+    await data(remove(revised))
+  })
+
   it('enforces dates, skips sale items unless enabled and caps the discount at eligible items', async () => {
     const validate = (items: object[]) => app.fetch('/api/coupons/validate', request(customer, { items, code: 'winter', phone: '50000000' }))
-    const { id } = await data<{ id: number }>(app.fetch('/api/admin/coupons', request(manager, { ...code, starts_at: '2090-01-01T00:00:00Z' })))
-    const edit = (body: object) => data(app.fetch(`/api/admin/coupons/${id}`, request(manager, body, 'PATCH')))
+    let expected = await data<{ id: number }>(app.fetch('/api/admin/coupons', request(manager, { ...code, starts_at: '2090-01-01T00:00:00Z' })))
+    async function edit(body: object) {
+      expected = await data(app.fetch(`/api/admin/coupons/${expected.id}`, request(manager, { ...body, expected }, 'PATCH')))
+    }
     assert.match(await (await validate([plain])).text(), /COUPON_NOT_STARTED/)
     await edit({ starts_at: null, expires_at: '2020-01-01T00:00:00Z' })
     assert.match(await (await validate([plain])).text(), /COUPON_EXPIRED/)
@@ -163,6 +284,149 @@ describe('Discount codes', () => {
     await data(place('50000004'))
     assert.match(await (await place('50000005')).text(), /COUPON_USAGE_EXHAUSTED/)
   })
+
+  it('rejects offsetting discount and delivery changes before charging or using the code', async () => {
+    const owner = await app.loginAs('owner')
+    await data(app.fetch('/api/admin/settings', request(owner.token, { deliveryFee: 3, freeDeliveryThreshold: 18 }, 'PATCH')))
+    app.db.exec("UPDATE products SET price=10, stock=6 WHERE id=2; UPDATE addresses SET block='1' WHERE id=1")
+    await data(app.fetch('/api/admin/coupons', request(manager, { code: 'SPRING', type: 'fixed', value: 5 })))
+    const order = { items: [{ ...plain, quantity: 2 }], address_id: 1, phone: '50000002', coupon_code: 'SPRING', expected_total: 18 }
+    const charge = getLastUpayChargeBody()
+    for (const payment_method of ['online', 'cash_on_delivery']) {
+      const stale = await app.fetch('/api/checkout', request(customer, {
+        ...order, payment_method, expected_discount: 2, expected_shipping_fee: 0,
+      }))
+      assert.equal(stale.status, 400)
+      assert.deepEqual(await stale.json(), { ok: false, error: 'CHECKOUT_BREAKDOWN_CHANGED' })
+    }
+    assert.equal(getLastUpayChargeBody(), charge)
+    assert.equal(app.db.prepare('SELECT stock FROM products WHERE id=2').pluck().get(), 6)
+    assert.equal(app.db.prepare("SELECT used_count FROM coupons WHERE code='SPRING'").pluck().get(), 0)
+    const placed = await data<{ order_id: number }>(app.fetch('/api/checkout', request(customer, {
+      ...order, expected_discount: 5, expected_shipping_fee: 3,
+    })))
+    assert.equal(app.db.prepare('SELECT paid_fils FROM order_items WHERE order_id=?').pluck().get(placed.order_id), 15000)
+  })
+
+  it('rejects a fully discounted online checkout with free delivery without holding stock or using the code', async () => {
+    const owner = await app.loginAs('owner')
+    await data(app.fetch('/api/admin/settings', request(owner.token, { deliveryFee: 0 }, 'PATCH')))
+    await data(app.fetch('/api/admin/coupons', request(manager, { code: 'FREE', type: 'percentage', value: 100 })))
+    const state = () => app.db.prepare(`SELECT stock, (SELECT COUNT(*) FROM orders) AS orders,
+      (SELECT COUNT(*) FROM redemptions) AS redemptions, (SELECT used_count FROM coupons WHERE code='FREE') AS uses
+      FROM products WHERE id=2`).get()
+    const before = state()
+    const charge = getLastUpayChargeBody()
+    for (const path of ['/api/checkout', '/api/orders']) {
+      const response = await app.fetch(path, request(customer, {
+        items: [plain], address_id: 1, coupon_code: 'FREE', expected_total: 0,
+      }))
+      assert.equal(response.status, 400)
+      assert.deepEqual(await response.json(), { ok: false, error: 'MIN_ORDER_NOT_MET' })
+    }
+    assert.deepEqual(state(), before)
+    assert.equal(getLastUpayChargeBody(), charge)
+  })
+})
+
+it('keeps a restocked size and its sale until staff confirm the new quantity', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const { token } = await app.loginAs('owner')
+  await data(app.fetch('/api/admin/sales', request(token, { ...running, type: 'fixed', value: 500, targets: [small] })))
+  const path = '/api/admin/variants/1'
+  const remove = (stock_was: number) => app.fetch(path, request(token, { stock_was }, 'DELETE'))
+  const sizes = async () => (await data<(Price & { stock: number })[]>(app.fetch('/api/products/1/variants')))
+    .map(size => [size.stock, size.price])
+  await data(app.fetch(path, request(token, { stock: 8, stock_was: 5 }, 'PUT')))
+  const stale = await remove(5)
+  assert.deepEqual([stale.status, await stale.json()], [409, { ok: false, error: 'STOCK_CHANGED' }])
+  assert.deepEqual(await sizes(), [[8, 1500], [3, 3000]])
+  assert.equal((await remove(8)).status, 200)
+  assert.deepEqual(await sizes(), [[3, 3000]])
+})
+
+it('keeps running and upcoming sales on the original products until staff pause them', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const { token } = await app.loginAs('owner')
+  const schedule = (sale: object) => data<{ id: number }>(app.fetch('/api/admin/sales', request(token, { ...running, ...sale })))
+  const edit = (id: number, body: object) => app.fetch(`/api/admin/products/${id}`, request(token, body, 'PUT'))
+  const replacement = { sku: 'ROSE', name_en: 'Red Rose', name_ar: 'ورد أحمر' }
+  const fixed = await schedule({ type: 'fixed', value: 500, targets: [small, { product_id: 2 }] })
+  app.db.prepare('UPDATE sales SET ends_at=NULL WHERE id=?').run(fixed.id) // Migrated sales have no end date.
+  await schedule({ starts_at: '2080-01-01T00:00:00Z', targets: [{ product_id: 3 }] })
+  await schedule({ ends_at: '2021-01-01T00:00:00Z' })
+  await data(edit(1, { name_ar: 'عود' }))
+  for (const id of [1, 3]) {
+    const attempt = await edit(id, replacement)
+    assert.deepEqual([attempt.status, await attempt.json()], [409, { ok: false, error: 'PRODUCT_REPLACEMENT_ON_SALE' }])
+  }
+  const cart = await data<{ lines: (Price & { product_name_en: string })[] }>(app.fetch('/api/products/cart', request(token, {
+    items: [small, { product_id: 2, quantity: 1 }],
+  })))
+  assert.deepEqual(cart.lines.map(line => [line.product_name_en, line.price]), [['Test Oud', 1500], ['Test Musk', 1000]])
+  await data(app.fetch(`/api/admin/sales/${fixed.id}`, request(token, { active: false }, 'PATCH')))
+  await data(edit(1, replacement))
+})
+
+it('requires review when a fixed discount moves on or off a sale item at the same total', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const { token } = await app.loginAs('customer')
+  const owner = await app.loginAs('owner')
+  await data(app.fetch('/api/admin/sales', request(owner.token, running)))
+  const items = [small, { product_id: 2, quantity: 1 }]
+  const validate = () => data<{ skipped: boolean }>(app.fetch('/api/coupons/validate', request(token, { items, code: 'FLAT500' })))
+  const pay = (skipped: boolean) => app.fetch('/api/checkout', request(token, {
+    items, address_id: 1, coupon_code: 'FLAT500', expected_total: 2603, expected_coupon_skipped: skipped,
+  }))
+  for (const allow of [1, 0]) {
+    const shown = await validate()
+    app.db.prepare("UPDATE coupons SET applies_to_sale_items=? WHERE code='FLAT500'").run(allow)
+    const stale = await pay(shown.skipped)
+    assert.equal(stale.status, 400)
+    assert.deepEqual(await stale.json(), { ok: false, error: 'CHECKOUT_COUPON_SALE_CHANGED' })
+    await data(pay((await validate()).skipped))
+  }
+})
+
+it('drops only the unsized fixed target and its overlaps when a product gains its first size', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const { token } = await app.loginAs('owner')
+  const sale = { ...running, targets: [{ product_id: 2 }] }
+  const fixed = await data<{ id: number }>(app.fetch('/api/admin/sales', request(token, { ...sale, name: 'Flat', type: 'fixed', value: 500 })))
+  const percent = await data<{ id: number }>(app.fetch('/api/admin/sales', request(token, sale)))
+  const summary = async () => {
+    const { sales, targets } = await data<{ sales: { name: string; overlaps: string[] }[]; targets: { sale_id: number }[] }>(app.fetch('/api/admin/sales', request(token)))
+    const { price } = await data<Price>(app.fetch('/api/products/test-musk'))
+    return { price, targets: targets.map(t => t.sale_id).sort(), overlaps: Object.fromEntries(sales.map(s => [s.name, s.overlaps])) }
+  }
+  const unsized = { price: 1000, targets: [fixed.id, percent.id], overlaps: { Flat: ['Winter'], Winter: ['Flat'] } }
+  assert.deepEqual(await summary(), unsized)
+  const size = await data<{ id: number }>(app.fetch('/api/admin/products/2/variants', request(token, {
+    name_en: 'Small', name_ar: 'صغير', stock: 1, sku: 'MUSK-S',
+  })))
+  assert.deepEqual(await summary(), { price: 1200, targets: [percent.id], overlaps: { Flat: [], Winter: [] } })
+  await data(app.fetch(`/api/admin/variants/${size.id}`, request(token, undefined, 'DELETE')))
+  assert.deepEqual(await summary(), unsized)
+})
+
+it('orders sizes by retail price even when a size inherits the product price', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  app.db.exec(`UPDATE products SET price=25 WHERE id=1;
+    UPDATE product_variants SET price=10 WHERE id=1;
+    UPDATE product_variants SET price=NULL WHERE id=2`)
+
+  const sizes = await data<Price[]>(app.fetch('/api/products/test-oud/variants'))
+  assert.deepEqual(sizes.map(size => size.price), [10, 25])
+  assert.equal((await data<Price>(app.fetch('/api/products/test-oud'))).price, 10)
+  for (const path of ['products?max_price=15', 'search/suggest?q=oud']) {
+    const results = await data<Price[]>(app.fetch(`/api/${path}`))
+    assert.deepEqual(results.map(product => product.price), [10], path)
+  }
 })
 
 describe('Sale prices', () => {

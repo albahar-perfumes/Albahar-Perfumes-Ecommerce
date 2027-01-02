@@ -25,10 +25,17 @@ router.post('/blog', manageContent, (req, res) => {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
   try {
-    const result = db.prepare(
-      'INSERT INTO blog_posts (title_ar, title_en, slug, excerpt_ar, excerpt_en, body_ar, body_en, image_url, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, published) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(title_ar, title_en, slug, excerpt_ar || null, excerpt_en || null, body_ar, body_en, image_url || null, meta_title_ar || null, meta_title_en || null, meta_description_ar || null, meta_description_en || null, published ? 1 : 0)
-    const post = db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(result.lastInsertRowid)
+    const insert = db.prepare(`INSERT INTO blog_posts (title_ar, title_en, slug, excerpt_ar, excerpt_en, body_ar, body_en, image_url, meta_title_ar, meta_title_en, meta_description_ar, meta_description_en, published)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ${slug ? '' : 'ON CONFLICT(slug) DO NOTHING'} RETURNING *`)
+    const save = (candidate: string) => insert.get(
+      title_ar, title_en, candidate, excerpt_ar || null, excerpt_en || null, body_ar, body_en, image_url || null,
+      meta_title_ar || null, meta_title_en || null, meta_description_ar || null, meta_description_en || null, published ? 1 : 0,
+    )
+    // Only generated links can retry. Duplicate title slugs still fail the insert.
+    const base = slug || `post-${crypto.randomUUID()}`
+    let post = save(base)
+    for (let suffix = 1; !post; suffix++) post = save(`${base}-${suffix}`)
     res.status(201).json({ ok: true, data: post })
   } catch {
     res.status(400).json({ ok: false, error: 'Failed to create post. Check for duplicate slug.' })
@@ -37,12 +44,12 @@ router.post('/blog', manageContent, (req, res) => {
 
 router.put('/blog/:id', manageContent, (req, res) => {
   const db = getDb()
-  const existing = db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(Number(req.params.id))
-  if (!existing) {
-    res.status(404).json({ ok: false, error: 'Post not found' })
+  const id = Number(req.params.id)
+  const body = req.body
+  if (typeof body?.updated_at !== 'string' || !body.updated_at) {
+    res.status(400).json({ ok: false, error: 'Post version required' })
     return
   }
-  const body = req.body
   const fields = ['title_ar', 'title_en', 'excerpt_ar', 'excerpt_en', 'body_ar', 'body_en', 'image_url', 'meta_title_ar', 'meta_title_en', 'meta_description_ar', 'meta_description_en', 'published']
   const updates = fields.filter((f) => body[f] !== undefined)
   if (updates.length === 0) {
@@ -54,21 +61,32 @@ router.put('/blog/:id', manageContent, (req, res) => {
     if (f === 'published') return body[f] ? 1 : 0
     return body[f]
   })
-  const sql = `UPDATE blog_posts SET ${setClause}, updated_at = datetime('now') WHERE id = ?`
-  values.push(Number(req.params.id))
-  db.prepare(sql).run(...values)
-  const post = db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(Number(req.params.id))
+  // Advance the version even when two saves share a clock tick.
+  const post = db.prepare(`UPDATE blog_posts SET ${setClause},
+    updated_at = max(strftime('%Y-%m-%d %H:%M:%f', 'now'), strftime('%Y-%m-%d %H:%M:%f', updated_at, '+0.001 seconds'))
+    WHERE id = ? AND updated_at = ? RETURNING *`).get(...values, id, body.updated_at)
+  if (!post) {
+    const exists = db.prepare('SELECT id FROM blog_posts WHERE id = ?').get(id)
+    res.status(exists ? 409 : 404).json({ ok: false, error: exists ? 'Post changed' : 'Post not found' })
+    return
+  }
   res.json({ ok: true, data: post })
 })
 
 router.delete('/blog/:id', manageContent, (req, res) => {
   const db = getDb()
-  const existing = db.prepare('SELECT id FROM blog_posts WHERE id = ?').get(Number(req.params.id))
-  if (!existing) {
-    res.status(404).json({ ok: false, error: 'Post not found' })
+  const id = Number(req.params.id)
+  const version = req.body?.updated_at
+  if (typeof version !== 'string' || !version) {
+    res.status(400).json({ ok: false, error: 'Post version required' })
     return
   }
-  db.prepare('DELETE FROM blog_posts WHERE id = ?').run(Number(req.params.id))
+  const removed = db.prepare('DELETE FROM blog_posts WHERE id = ? AND updated_at = ?').run(id, version)
+  if (!removed.changes) {
+    const exists = db.prepare('SELECT id FROM blog_posts WHERE id = ?').get(id)
+    res.status(exists ? 409 : 404).json({ ok: false, error: exists ? 'Post changed' : 'Post not found' })
+    return
+  }
   res.json({ ok: true, data: null })
 })
 

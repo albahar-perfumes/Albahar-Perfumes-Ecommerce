@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getCategories, getProductPage, getProductVariants, HttpError } from '../lib/api'
@@ -16,7 +16,6 @@ import { oilVolume } from '../lib/oilVolume'
 import { ProductCard } from '../components/ProductCard'
 import { PaymentBadges } from '../components/PaymentBadges'
 import { HomeDepartments } from '../components/HomeDepartments'
-import { GiftContext } from '../components/useShopDepartments'
 import { Seo } from '../components/Seo'
 import { ReviewForm, Stars } from '../components/ReviewForm'
 import { ReviewList } from '../components/ReviewList'
@@ -55,11 +54,10 @@ function ProductDetail({ slug }: { slug: string }) {
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const quantity = positiveInt(params.get('quantity')) ?? 1
-  const [added, setAdded] = useState(false)
+  const [added, setAdded] = useState<boolean>()
   // Keep the loaded department path in place while revalidating the product's category.
   const departments = useOutletContext<Category[] | undefined>()
   const [categories = departments ?? [], setCategories] = useState<Category[]>()
-  const { giftUrl, discovery } = useContext(GiftContext)
   const [shareNotice, setShareNotice] = useState('')
   const reviews = useRef<HTMLHeadingElement>(null)
   const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -170,7 +168,7 @@ function ProductDetail({ slug }: { slug: string }) {
         retry()
       }}>{i18n.t('Retry')}</button>
     </div>
-    <HomeDepartments giftUrl={giftUrl} giftLoading={discovery === undefined} />
+    <HomeDepartments />
   </div>
   if (!product || price == null) return <div key="loading" className="g1-shop g1-product-loading" role="status" aria-label={i18n.t('Loading...')}>
     <div className="g1-detail" aria-hidden="true">
@@ -193,7 +191,7 @@ function ProductDetail({ slug }: { slug: string }) {
   const count = soldOut ? 1 : Math.min(quantity, stock ?? Number.MAX_SAFE_INTEGER)
   const remaining = stock == null ? undefined : Math.max(0, stock - inCart)
   const cartFull = remaining != null && count > remaining
-  const action = soldOut ? i18n.t('Out of Stock') : remaining === 0 ? i18n.t('Added to cart')
+  const action = soldOut ? i18n.t('Out of Stock') : remaining === 0 && added !== false ? i18n.t('Added to cart')
     : added ? i18n.t('Added!') : i18n.t('Add to Cart')
   const limitNotice = soldOut ? '' : remaining === 0 ? i18n.t('All available units are in your cart')
     : cartFull ? i18n.t('You can add up to {qty} more to your cart.', { qty: remaining })
@@ -217,7 +215,7 @@ function ProductDetail({ slug }: { slug: string }) {
     if (quantity > 1) next.set('quantity', String(quantity))
     else next.delete('quantity')
     clearTimeout(addedTimer.current)
-    setAdded(false)
+    setAdded(undefined)
     setShareNotice('')
     // A second tap must use the new size and quantity even before the next paint.
     setParams(next, { replace: true, preventScrollReset: true, state: location.state, flushSync: true })
@@ -272,7 +270,7 @@ function ProductDetail({ slug }: { slug: string }) {
           </fieldset>}
           <div className="mobile-purchase g1-purchase-bar">
             <div className="g1-choice">
-              <div>{i18n.t('Quantity')}<Quantity label={label} value={count} max={soldOut ? 1 : stock} onChange={select} /></div>
+              <div>{i18n.t('Quantity')}<Quantity label={label} value={count} max={soldOut ? 1 : stock} onStep={step => select(count + step)} /></div>
               <div role="status">{i18n.t('Subtotal')}<bdi dir="ltr">{formatKWD(price * count)}</bdi></div>
             </div>
             <div ref={measurePurchaseBar} className="g1-purchase-actions">
@@ -282,10 +280,10 @@ function ProductDetail({ slug }: { slug: string }) {
                 onClick={() => {
                   if (refreshFailed) return retry()
                   if (!confirmed) return
-                  addItem({ ...product, details: undefined, documents: undefined, related: undefined, reviews: undefined }, selected, count)
-                  setAdded(true)
+                  const accepted = addItem({ ...product, details: undefined, documents: undefined, related: undefined, reviews: undefined }, selected, count)
+                  setAdded(accepted)
                   clearTimeout(addedTimer.current)
-                  addedTimer.current = setTimeout(() => setAdded(false), 1600)
+                  if (accepted) addedTimer.current = setTimeout(() => setAdded(undefined), 1600)
                 }}>
                 {refreshFailed ? i18n.t('Retry') : <><ShopIcon name={added ? 'check' : 'bag'} /> {action}</>}
               </button>
@@ -325,7 +323,7 @@ function ProductDetail({ slug }: { slug: string }) {
         <h2 ref={reviews} tabIndex={-1} className="w-fit">{i18n.t('Customer Reviews')}</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6 lg:gap-8">
           <div>
-            <ReviewForm key={`${user?.id}:${product.id}`} productId={product.id} productName={name} />
+            <ReviewForm key={`${user?.id}:${product.id}`} product={product} productName={name} />
             {average > 0 && <div className="g1-rating"><strong>{average.toFixed(1)}</strong><div aria-hidden="true"><Stars rating={Math.round(average)} size="sm" /></div>
               {reviewsLabel}</div>}
           </div>

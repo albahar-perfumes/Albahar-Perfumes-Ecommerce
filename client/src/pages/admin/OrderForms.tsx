@@ -90,9 +90,12 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
 
   if (form === 'cancel') {
     const collected = history.some(h => h.field === 'fulfilment' && [h.new_value, h.old_value].includes('dispatched'))
+    const refused = history.some(h => h.field === 'fulfilment' && h.new_value === 'refused')
     const booked = order.delivery_id && !['canceled', 'failed'].includes(String(order.delivery_status))
     return body(i18n.t('Cancel order {id}?', { id }), i18n.t('Cancel order'), () => void save(changes.cancel(opened)), <ul className="space-y-2">
-      <li>{collected ? i18n.t('The courier collected the items. They will not go back into stock.') : i18n.t('The items go back into stock.')}</li>
+      <li>{collected ? i18n.t('The courier collected the items. They will not go back into stock.')
+        : refused ? i18n.t('Cancellation will not restock these items automatically. Check them at the branch before adjusting stock manually.')
+        : i18n.t('The items go back into stock.')}</li>
       {order.delivery_status === cancelUnknown && <li>{i18n.t('Pack N Move did not answer the last cancellation. This asks again.')}</li>}
       {booked && <li>{abroad ? i18n.t('Pack N Move reviews every cancellation. Until it approves, the order stays open and its items stay out of stock.')
         : i18n.t('The Armada booking is cancelled.')}</li>}
@@ -105,7 +108,7 @@ export function OrderForms({ order, locale, form, changes, busy, error, close }:
     <p>{i18n.t('Confirm that the store received {amount}.', { amount })}</p>)
 
   if (form === 'settle') return body(i18n.t('Did {amount} arrive from Armada?', { amount }), i18n.t('Mark received'),
-    data => void save(changes.settle(order, String(data.get('date')))), <ReceivedDate orders={[order]} />)
+    data => void save(changes.settle(opened, String(data.get('date')))), <ReceivedDate orders={[order]} />)
 
   if (form === 'cash') {
     const paid = order.payment_status === 'paid'

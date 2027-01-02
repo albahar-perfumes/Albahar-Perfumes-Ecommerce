@@ -163,8 +163,8 @@ export async function refreshShipment(id: number) {
 
 /** The carrier sends no updates of its own, so ask about the parcels checked longest ago. */
 export function startShipmentTracking() {
-  // No booking survives a restart, so staff must check one that was in progress.
-  getDb().prepare("UPDATE orders SET delivery_status='booking_unknown' WHERE country<>'KW' AND delivery_id='reserving' AND delivery_status IS NULL").run()
+  // Either courier may have accepted the booking before the restart. Staff must check.
+  getDb().prepare("UPDATE orders SET delivery_status='booking_unknown' WHERE delivery_id='reserving' AND delivery_status IS NULL").run()
   // The carrier may have received a cancellation whose answer was lost.
   getDb().prepare('UPDATE orders SET delivery_status=? WHERE delivery_status=?').run(cancelUnknown, cancelSending)
   let running = false

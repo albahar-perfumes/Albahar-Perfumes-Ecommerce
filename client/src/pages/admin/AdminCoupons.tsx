@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLingui } from '@lingui/react'
 import { getAdminCoupons, createAdminCoupon, updateAdminCoupon, deleteAdminCoupon } from '../../lib/api'
-import { kuwaitTime, utcTime } from '../../lib/kuwaitTime'
+import { kuwaitInput, kuwaitTime, utcTime } from '../../lib/kuwaitTime'
 import { KuwaitDateTime } from './KuwaitDateTime'
 import { useLocale } from '../../contexts/LocaleContext'
 import { Input } from '../../components/Input'
@@ -23,13 +23,15 @@ export default function AdminCoupons() {
   const partners = useAdminFetch(signal => fetchApi<Partner[]>('/admin/partners', undefined, signal))
   const { data, loading, error, reload, pagination } = useAdminPage(getAdminCoupons, i18n.t('Load failed'))
   const { editor, add, open, close } = useInlineEditor<Coupon>(loading)
-  const [deleting, setDeleting] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState<Coupon | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const [changed, setChanged] = useState(false)
   const codeInput = useFailedSaveFocus(!!failure, busy)
   const code = editor === 'new' ? null : editor
   const failureMessage = failure === 'DUPLICATE_CODE' ? i18n.t('This discount code already exists.')
+    : failure === 'COUPON_CHANGED' && !editor ? i18n.t('The list changed. Check the updated list and try again.')
+    : failure === 'COUPON_CHANGED' ? <>{i18n.t('Another editor saved changes. Reload to open the latest version.')} {i18n.t('Unsaved changes will be lost.')}</>
     : failure === 'CODE_IN_USE' ? i18n.t('Orders use this discount code. Deactivate it instead.')
     : i18n.t('Could not save. Check the details and try again.')
 
@@ -39,20 +41,28 @@ export default function AdminCoupons() {
       await action()
       close(); reload()
     } catch (e) {
+      if (e instanceof Error && e.message === 'COUPON_CHANGED') reload()
       setFailure(e instanceof Error && e.message ? e.message : 'SAVE_FAILED')
     } finally { setBusy(false) }
   }
 
   function save(form: FormData) {
     const values: Partial<Coupon> = {
-      code: String(form.get('code')), type: form.get('type') === 'fixed' ? 'fixed' : 'percentage',
+      code: String(form.get('code')).trim().toUpperCase(), type: form.get('type') === 'fixed' ? 'fixed' : 'percentage',
       value: Number(form.get('value')), min_order: Number(form.get('min_order')),
       usage_limit: Number(form.get('usage_limit')) || null, per_customer_limit: Number(form.get('per_customer_limit')) || null,
       starts_at: utcTime(String(form.get('starts_at'))), expires_at: utcTime(String(form.get('expires_at'))),
       applies_to_sale_items: Number(form.has('sale')),
       partner_id: Number(form.get('partner_id')) || null,
     }
-    void write(() => code ? updateAdminCoupon(code.id, values) : createAdminCoupon(values))
+    if (!code) return void write(() => createAdminCoupon(values))
+    for (const key of Object.keys(values) as (keyof Coupon)[]) {
+      // The date controls show minutes. Keep the original seconds unless the displayed time changed.
+      const original = key === 'starts_at' || key === 'expires_at' ? utcTime(kuwaitInput(code[key])) : code[key]
+      if (values[key] === original) delete values[key]
+    }
+    if (!Object.keys(values).length) { setFailure(''); close(); reload(); return }
+    void write(() => updateAdminCoupon(code, values))
   }
   function edit(target: Coupon | 'new') {
     setFailure(''); setChanged(false)
@@ -76,6 +86,7 @@ export default function AdminCoupons() {
           <label>{i18n.t('Uses per phone')}<Input dir="ltr" name="per_customer_limit" type="number" inputMode="numeric" min="1" defaultValue={code?.per_customer_limit ?? ''} /></label>
           <label>{i18n.t('Partner')}<select name="partner_id" defaultValue={code?.partner_id ?? ''}>
             <option value="">{i18n.t('No partner')}</option>
+            {code?.partner_id && !partners.data.some(p => p.id === code.partner_id) && <option value={code.partner_id}>#{code.partner_id}</option>}
             {partners.data.filter(p => p.active || code?.partner_id === p.id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>
         </div>
@@ -101,7 +112,7 @@ export default function AdminCoupons() {
             <p className="text-sm"><span className={`font-semibold ${c.active ? 'text-success' : 'text-destructive'}`}>{c.active ? i18n.t('Active') : i18n.t('Inactive')}</span> · {c.type === 'percentage'
               ? i18n.t('{value}% off', { value: c.value }) : i18n.t('{amount} KWD off', { amount: c.value.toFixed(3) })}</p>
           </div>
-          <button type="button" className="admin-button" onClick={() => write(() => updateAdminCoupon(c.id,{ active: c.active ? 0 : 1 }))}>
+          <button type="button" className="admin-button" onClick={() => write(() => updateAdminCoupon(c, { active: c.active ? 0 : 1 }))}>
             {c.active ? i18n.t('Deactivate') : i18n.t('Activate')} <span className="sr-only">{c.code}</span></button>
         </div>
         <div className="text-sm text-ink-muted">
@@ -113,7 +124,7 @@ export default function AdminCoupons() {
         </div>
         <div className="flex flex-wrap gap-x-5">
           <button type="button" data-edit-id={c.id} className="admin-link" onClick={() => edit(c)}>{i18n.t('Edit')}<span className="sr-only">&nbsp;{c.code}</span></button>
-          <button type="button" className="admin-link text-destructive" onClick={() => setDeleting(c.id)}>{i18n.t('Delete')}<span className="sr-only">&nbsp;{c.code}</span></button>
+          <button type="button" className="admin-link text-destructive" onClick={() => setDeleting(c)}>{i18n.t('Delete')}<span className="sr-only">&nbsp;{c.code}</span></button>
         </div>
       </fieldset></li>)}</ul>
     </PricingState>

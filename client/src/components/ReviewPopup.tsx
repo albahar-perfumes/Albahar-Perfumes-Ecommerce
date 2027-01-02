@@ -8,14 +8,7 @@ import { Button } from './Button'
 import { ShopIcon } from './shop/ShopIcon'
 import { Field, FormError, SubmitButton } from './shop/ShopPage'
 
-interface OrderItem {
-  product_id: number
-  quantity: number
-  name_en: string
-  name_ar: string
-  variant_name_en: string | null
-  variant_name_ar: string | null
-}
+type OrderItem = Awaited<ReturnType<typeof getPaymentOrderItems>>['items'][number]
 
 interface ReviewPopupProps {
   orderId: string
@@ -29,7 +22,8 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [error, setError] = useState<'failed' | 'changed' | null>(null)
+  const changed = error === 'changed'
   const [outcome, setOutcome] = useState<'received' | 'duplicate' | null>(null)
   const [loading, setLoading] = useState(true)
   const { locale } = useLocale()
@@ -58,7 +52,7 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
     // Start each product at the confirmation. A failed submission keeps the scroll position.
     dialog.current?.scrollTo(0, 0)
     heading.current?.focus()
-  }, [loading, currentIdx, items.length, onClose])
+  }, [loading, currentIdx, items.length, onClose, changed])
 
   const finished = !loading && items.length > 0 && currentIdx >= items.length
   useEffect(() => {
@@ -79,41 +73,34 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
   const variant = item && (locale === 'ar' ? item.variant_name_ar : item.variant_name_en)
   const isLast = currentIdx === items.length - 1
 
-  const handleSubmit = async () => {
-    if (!rating || submitting || !checkSession()) return
-    setFailed(false)
-    setSubmitting(true)
-    try {
-      if (user) {
-        const body: { product_id: number; rating: number; comment?: string } = {
-          product_id: item.product_id,
-          rating,
-        }
-        if (comment.trim()) body.comment = comment.trim()
-        await createReview(body, { Authorization: `Bearer ${token}` })
-      } else {
-        const body: { order_id: string; sig: string; product_id: number; rating: number; comment?: string } = {
-          order_id: orderId,
-          sig,
-          product_id: item.product_id,
-          rating,
-        }
-        if (comment.trim()) body.comment = comment.trim()
-        await createGuestReview(body)
-      }
-      setOutcome('received')
-    } catch (e: unknown) {
-      if (!(e instanceof HttpError && e.status === 409)) {
-        setFailed(true)
-        return
-      }
-      setOutcome('duplicate')
-    } finally {
-      setSubmitting(false)
-    }
+  function advance(result: typeof outcome) {
+    setOutcome(result)
+    setError(null)
     setRating(0)
     setComment('')
     setCurrentIdx(currentIdx + 1)
+  }
+
+  const handleSubmit = async () => {
+    if (!rating || submitting || !checkSession()) return
+    setError(null)
+    setSubmitting(true)
+    try {
+      const { product_id, sku, name_en, name_ar } = item
+      const body = { product_id, rating, comment: comment.trim() || undefined, expected_product: { sku, name_en, name_ar } }
+      if (user) {
+        await createReview(body, { Authorization: `Bearer ${token}` })
+      } else {
+        await createGuestReview({ ...body, order_id: orderId, sig })
+      }
+      advance('received')
+    } catch (e: unknown) {
+      if (!(e instanceof HttpError && e.status === 409)) setError('failed')
+      else if (e.message === 'REVIEW_PRODUCT_CHANGED') setError('changed')
+      else advance('duplicate')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -122,19 +109,26 @@ export function ReviewPopup({ orderId, sig, onClose }: ReviewPopupProps) {
         <h2 id="review-title" ref={heading} tabIndex={-1}>{i18n.t('Rate this product')}</h2>
         <button type="button" onClick={() => dialog.current?.close()} aria-label={i18n.t('Close')}><ShopIcon name="close" /></button>
       </div>
-      {notice}
+      {!changed && notice}
       {item && <>
         {items.length > 1 && <p className="shop-review-step">{i18n.t('Product {current} of {total}', { current: currentIdx + 1, total: items.length })}</p>}
         <p className="shop-review-product"><bdi>{locale === 'ar' ? item.name_ar : item.name_en}</bdi>{variant && <> · <bdi>{variant}</bdi></>}</p>
-        <Stars key={item.product_id} rating={rating} interactive onChange={setRating} size="lg" />
-        <form className="shop-form" onSubmit={event => { event.preventDefault(); void handleSubmit() }}>
-          <Field id="review-comment" label={i18n.t('Your comment (optional)')} rows={3} maxLength={500} value={comment} onValue={setComment} />
-          {failed && <FormError>{i18n.t('Failed to submit review')}</FormError>}
-          <div className="shop-form-actions">
-            <SubmitButton busy={submitting} disabled={rating === 0}>{submitting ? i18n.t('Submitting...') : i18n.t('Submit Review')}</SubmitButton>
-            {!isLast && <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>{i18n.t('Skip')}</Button>}
-          </div>
-        </form>
+        {changed ? <div className="shop-form">
+          <FormError>{i18n.t('This product has changed. Your review was not saved.')}</FormError>
+          <Button type="button" onClick={() => isLast ? dialog.current?.close() : advance(null)}>
+            {isLast ? i18n.t('Continue') : i18n.t('Skip')}
+          </Button>
+        </div> : <>
+          <Stars key={item.product_id} rating={rating} interactive onChange={setRating} size="lg" />
+          <form className="shop-form" onSubmit={event => { event.preventDefault(); void handleSubmit() }}>
+            <Field id="review-comment" label={i18n.t('Your comment (optional)')} rows={3} maxLength={500} value={comment} onValue={setComment} />
+            {error === 'failed' && <FormError>{i18n.t('Failed to submit review')}</FormError>}
+            <div className="shop-form-actions">
+              <SubmitButton busy={submitting} disabled={rating === 0}>{submitting ? i18n.t('Submitting...') : i18n.t('Submit Review')}</SubmitButton>
+              {!isLast && <Button type="button" variant="ghost" disabled={submitting} onClick={() => advance(null)}>{i18n.t('Skip')}</Button>}
+            </div>
+          </form>
+        </>}
       </>}
     </dialog>
   )

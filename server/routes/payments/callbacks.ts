@@ -52,10 +52,12 @@ router.get('/payment/status', async (req, res) => {
     res.status(400).json({ ok: false, error: 'Invalid request' })
     return
   }
-  let status = paymentStatus(paymentOrder(orderId))
+  let order = paymentOrder(orderId)
+  let status = paymentStatus(order)
   if (status === 'pending') {
     await reconcilePayment(orderId, '', 'poll')
-    status = paymentStatus(paymentOrder(orderId))
+    order = paymentOrder(orderId)
+    status = paymentStatus(order)
   }
   if (!status) {
     res.status(404).json({ ok: false, error: 'Order not found' })
@@ -65,7 +67,8 @@ router.get('/payment/status', async (req, res) => {
     FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=? AND o.buy_now=1`).get(orderId)
   // A retry must go to the same saved address, in any tab.
   const address_id = status !== 'cancelled' ? undefined : getDb().prepare('SELECT address_id FROM orders WHERE id=?').pluck().get(orderId)
-  res.json({ ok: true, data: { status, buy_now, address_id } })
+  const order_status = status === 'cash_on_delivery' || status === 'cash_paid' ? order?.status : undefined
+  res.json({ ok: true, data: { status, order_status, buy_now, address_id } })
 })
 
 router.get('/payment/order-items', (req, res) => {

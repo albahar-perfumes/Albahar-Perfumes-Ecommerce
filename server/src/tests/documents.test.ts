@@ -5,7 +5,7 @@ import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import type { DocumentLibrary } from '../../lib/productDocuments.js'
+import { productIdentity, type DocumentLibrary } from '../../lib/productDocuments.js'
 import { createFullTestApp, type TestApp } from './helpers.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'documents-'))
@@ -56,7 +56,7 @@ async function until(done: () => boolean) {
   assert.ok(done())
 }
 /** Sends the start of an upload and waits until the server is writing it. */
-async function startUpload(token: string) {
+async function startUpload(token: string, fields: Record<string, string> = {}) {
   const count = files().length
   const upload = request({ port: app.port, path: '/api/admin/documents', method: 'POST', headers: {
     Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data; boundary=x',
@@ -65,8 +65,8 @@ async function startUpload(token: string) {
     upload.on('response', res => { res.resume(); resolve(res.statusCode) })
     upload.on('error', () => resolve(undefined))
   })
-  const field = (name: string) => `--x\r\nContent-Disposition: form-data; name="${name}"\r\n\r\nGuide\r\n`
-  upload.write(`${field('title_ar')}${field('title_en')}--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF-1.7 partial`)
+  const parts = Object.entries({ ...titles, ...fields }).map(([name, value]) => `--x\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`)
+  upload.write(`${parts.join('')}--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF-1.7 partial`)
   await until(() => files().length === count + 1)
   return { upload, status }
 }
@@ -156,7 +156,7 @@ it('keeps the link when a file is replaced, and keeps the old file when the repl
     assert.equal((await admin(`/documents/${id}/file`, 'PUT', form(bad, {}))).status, 415)
   }
   app.db.exec("CREATE TRIGGER fail_replace BEFORE UPDATE OF file_key ON product_documents BEGIN SELECT RAISE(ABORT, 'disk full'); END")
-  assert.equal((await admin(`/documents/${id}/file`, 'PUT', form(pdf('second'), {}))).status, 500)
+  assert.equal((await admin(`/documents/${id}/file`, 'PUT', form(pdf('second'), { published_was: 'true' }))).status, 500)
   app.db.exec('DROP TRIGGER fail_replace')
   assert.deepEqual(files(), stored)
   await serves('first')
@@ -169,11 +169,52 @@ it('keeps the link when a file is replaced, and keeps the old file when the repl
     restoring = source === 'synchronous = FULL'
     return pragma(source, options)
   })
-  await read(admin(`/documents/${id}/file`, 'PUT', form(pdf('second'), {})))
+  await read(admin(`/documents/${id}/file`, 'PUT', form(pdf('second'), { published_was: 'true' })))
   fail.mock.restore()
   await serves('second')
   assert.equal(files().length, stored.length)
   assert.notDeepEqual(files(), stored)
+})
+
+it('keeps the published PDF when staff chose a replacement for a hidden document', async () => {
+  const { id, link } = await create('original')
+  const path = `/documents/${id}`
+  const stored = files()
+  await read(admin(path, 'PATCH', { published: true }))
+  const replace = (published_was: string) => admin(`${path}/file`, 'PUT', form(pdf('draft'), { published_was }))
+  assert.equal((await replace('false')).status, 409)
+  assert.deepEqual(files(), stored)
+  assert.equal(await (await admin(`${path}/file`)).text(), pdf('original').toString())
+  assert.equal(await (await app.fetch(link)).text(), pdf('original').toString())
+
+  await read(replace('true'))
+  assert.equal(await (await app.fetch(link)).text(), pdf('draft').toString())
+})
+
+it('protects a replacement PDF from stale actions without blocking title and link edits', async () => {
+  const { id, link } = await create('A')
+  const path = `/documents/${id}`
+  const version = (list: DocumentLibrary) => list.documents.find(d => d.id === id)!.file_version
+  const original = version(await read(admin('/documents')))
+  const next = await read(admin(`${path}/file`, 'PUT', form(pdf('B'), { file_version: original })))
+  const stored = files()
+  const act = (method: 'PATCH' | 'DELETE', seen: string) => app.fetch(`/api/admin${path}`, {
+    method, headers: { Authorization: `Bearer ${staff.token}`, 'If-Match': `"${seen}"` },
+    body: method === 'PATCH' ? JSON.stringify({ published: true }) : undefined,
+  })
+  assert.equal((await act('PATCH', original)).status, 409)
+  assert.equal((await admin(`${path}/file`, 'PUT', form(pdf('C'), { file_version: original }))).status, 409)
+  assert.equal((await act('DELETE', original)).status, 409)
+  assert.deepEqual(files(), stored)
+  assert.deepEqual(audit(id), ['documents_create', 'documents_replace_file'])
+  assert.equal((await app.fetch(link)).status, 404)
+  const edited = await read(admin(path, 'PATCH', { title_en: 'New title', add: [1] }))
+  assert.equal(version(edited), version(next))
+  assert.notEqual(version(next), original)
+  assert.ok(!JSON.stringify(next).includes('file_key'))
+  await read(act('PATCH', version(next)))
+  assert.equal(await (await app.fetch(link)).text(), pdf('B').toString())
+  await read(act('DELETE', version(next)))
 })
 
 it('lists only the published documents of a product, in the order staff set', async () => {
@@ -190,4 +231,70 @@ it('lists only the published documents of a product, in the order staff set', as
   const { products } = await read(admin(`/documents/${a.id}`, 'PATCH', { add: [1], remove: [2] }))
   assert.deepEqual(products.find(p => p.id === 1)!.documents, [a.id])
   assert.deepEqual(products.find(p => p.id === 2)!.documents, [hidden.id, b.id])
+})
+
+it('checks the product selected in either editor and during upload before saving any part of a link change', async () => {
+  const product = Number(app.db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, slug)
+    VALUES ('WM', 'مسك أبيض', 'White Musk', '', '', 10, 'white-musk-guide')`).run().lastInsertRowid)
+  const { id } = await create('ingredients', { product_id: '2' })
+  const library = () => read(admin('/documents'))
+  const choice = (list: DocumentLibrary, id: number) => ({ id, product_was: productIdentity(list.products.find(p => p.id === id)!) })
+  const original = await library()
+  const selected = choice(original, product)
+  const before = files()
+  const { upload, status } = await startUpload(staff.token, { product_id: String(product), product_was: selected.product_was })
+  app.db.prepare("UPDATE products SET sku = 'RR', name_ar = 'ورد أحمر', name_en = 'Red Rose' WHERE id = ?").run(product)
+  upload.end(`${ending}\r\n--x--\r\n`)
+  assert.equal(await status, 409)
+  assert.deepEqual(files(), before)
+
+  const edit = { title_en: 'Ingredients', remove: [2], add: [choice(original, 1), selected] }
+  const order = { from: [], to: [id], product_was: selected.product_was }
+  assert.equal((await admin(`/documents/${id}`, 'PATCH', edit)).status, 409)
+  assert.equal((await admin(`/products/${product}/documents`, 'PUT', order)).status, 409)
+  const fresh = await library()
+  assert.deepEqual(fresh.documents, original.documents)
+  for (const { id, documents } of original.products) assert.deepEqual(fresh.products.find(p => p.id === id)?.documents, documents)
+  assert.deepEqual(audit(id), ['documents_create'])
+  assert.deepEqual(audit(product, 'product'), [])
+
+  const current = choice(fresh, product)
+  app.db.prepare("UPDATE products SET description_en = 'Long lasting' WHERE id = ?").run(product)
+  await read(admin(`/products/${product}/documents`, 'PUT', { ...order, product_was: current.product_was }))
+  const other = await create('guide', { product_id: String(product), product_was: current.product_was })
+  await read(admin(`/documents/${id}`, 'PATCH', { remove: [product] }))
+  const saved = await read(admin(`/documents/${id}`, 'PATCH', { ...edit, add: [current] }))
+  assert.deepEqual(saved.products.find(p => p.id === product)?.documents, [other.id, id])
+  assert.deepEqual(audit(product, 'product'), ['documents_change'])
+})
+
+it('allows corrections but requires staff to unlink even unpublished documents before replacing a product', async () => {
+  const { token } = await app.loginAs('staff', ['edit_products_and_stock'])
+  const edit = (body: object) => admin('/products/3', 'PUT', body, token)
+  assert.equal((await edit({ sku: 'WM', name_ar: 'مسك أبيض', name_en: 'White Musk' })).status, 200)
+  const sheet = await create('Musk ingredients', { product_id: '3', title_en: 'Musk ingredients', title_ar: 'مكونات المسك' })
+  const draft = await create('Musk guide', { product_id: '3', title_en: 'Musk guide', title_ar: 'دليل المسك' })
+  const { products } = await read(admin(`/documents/${sheet.id}`, 'PATCH', { published: true, add: [2] }))
+  const shared = products.find(p => p.id === 2)!.documents
+  assert.ok(shared.includes(sheet.id))
+  const replacement = { sku: 'ROSE', name_ar: 'ورد أحمر', name_en: 'Red Rose' }
+  assert.equal((await edit({ sku: 'MUSK' })).status, 200)
+  assert.equal((await edit({ sku: 'MUSK', name_ar: 'المسك الأبيض', description_en: 'Soft musk' })).status, 200)
+
+  const blocked = await edit(replacement)
+  assert.deepEqual([blocked.status, await blocked.json()], [409, { ok: false, error: 'PRODUCT_REPLACEMENT_HAS_DOCUMENTS' }])
+  const { data } = await (await app.fetch('/api/products/3')).json() as { data: { name_en: string; documents: { id: string }[] } }
+  assert.equal(data.name_en, 'White Musk')
+  assert.deepEqual(data.documents.map(d => `/documents/${d.id}`), [sheet.link])
+
+  await read(admin('/products/3/documents', 'PUT', { from: [sheet.id, draft.id], to: [draft.id] }))
+  assert.equal((await edit(replacement)).status, 409)
+  await read(admin('/products/3/documents', 'PUT', { from: [draft.id], to: [] }))
+  assert.equal((await edit(replacement)).status, 200)
+  const after = await read(admin('/documents'))
+  assert.equal(after.products.find(p => p.id === 3)!.name_en, 'Red Rose')
+  assert.deepEqual(after.products.find(p => p.id === 2)!.documents, shared)
+  assert.deepEqual(after.products.find(p => p.id === 3)!.documents, [])
+  assert.equal(await (await app.fetch(sheet.link)).text(), pdf('Musk ingredients').toString())
+  assert.equal(await (await admin(`/documents/${draft.id}/file`)).text(), pdf('Musk guide').toString())
 })

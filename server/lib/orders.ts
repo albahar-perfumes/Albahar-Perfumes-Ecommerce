@@ -12,8 +12,13 @@ export function orderItemsFor<T extends Record<string, unknown> = Record<string,
 ): T[] {
   if (orderIds.length === 0) return []
   return db.prepare(`
-    SELECT oi.*, p.sku as product_sku, p.name_ar as product_name_ar, p.name_en as product_name_en, p.images as product_images,
-           pv.name_ar as variant_name_ar, pv.name_en as variant_name_en
+    SELECT oi.id, oi.order_id, oi.product_id, oi.variant_id, oi.quantity, oi.unit_price, oi.list_price, oi.size_ar, oi.size_en,
+           COALESCE(oi.product_sku, p.sku) as product_sku,
+           COALESCE(oi.product_name_ar, p.name_ar) as product_name_ar,
+           COALESCE(oi.product_name_en, p.name_en) as product_name_en,
+           p.images as product_images,
+           COALESCE(oi.size_ar, pv.name_ar) as variant_name_ar,
+           COALESCE(oi.size_en, pv.name_en) as variant_name_en
     FROM order_items oi JOIN products p ON p.id = oi.product_id
     LEFT JOIN product_variants pv ON pv.id = oi.variant_id
     WHERE oi.order_id IN (${orderIds.map(() => '?').join(',')})

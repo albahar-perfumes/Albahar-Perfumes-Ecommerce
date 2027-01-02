@@ -10,7 +10,7 @@ import { countryAbroad } from '../../lib/abroad'
 import { focusInView } from '../../lib/focusInView'
 import { formatAddress } from '../../lib/formatAddress'
 import { getFirstImage } from '../../lib/images'
-import { branchLabel, courierLabel, orderTime, paymentLabel, settlementLabel, statusLabel, statusTone, stepLabel } from '../../lib/orderLabels'
+import { branchLabel, courierLabel, orderTime, settlementLabel, statusLabel, statusTone, stepLabel } from '../../lib/orderLabels'
 import { mainStep, orderSteps, type OrderForm, type OrderStep } from '../../lib/orderSteps'
 import { orderPermissionLabel } from '../../lib/permissionLabels'
 import { formatKWD, lineFils } from '../../lib/pricing'
@@ -18,7 +18,7 @@ import type { AdminOrder, Permission } from '../../lib/types'
 import { InvoiceActions } from './InvoiceActions'
 import { OrderForms } from './OrderForms'
 import { OrderHistory } from './OrderHistory'
-import { ResultText } from './OrderRow'
+import { PaymentLabel, ResultText } from './OrderRow'
 import { Shipment } from './Shipment'
 import type { OrderChanges, OrderResult } from './useOrderChanges'
 
@@ -78,7 +78,7 @@ export function OrderSheet({ order, locale, can, form, closeForm, act, changes, 
         </div>}
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-x-3 gap-y-2 text-sm [&_dt]:text-ink-muted [&_dd]:font-semibold">
           <div><dt>{i18n.t('Fulfilment')}</dt><dd className={statusTone(status)}>{statusLabel(status)}</dd></div>
-          <div><dt>{i18n.t('Payment')}</dt><dd>{paymentLabel(order)}</dd></div>
+          <div><dt>{i18n.t('Payment')}</dt><dd><PaymentLabel order={order} /></dd></div>
           <div><dt>{i18n.t('Delivery')}</dt><dd className={order.delivery_status === 'failed' ? 'text-destructive' : ''}>{courierLabel(order)}</dd></div>
           {order.settlement_status && <div><dt>{i18n.t('Settlement')}</dt><dd>{settlementLabel(order.settlement_status)} <bdi>{order.settlement_received_on}</bdi></dd></div>}
         </dl>

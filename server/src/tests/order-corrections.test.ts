@@ -50,19 +50,48 @@ async function correct(id: number, payment_status: string, note: string | undefi
 
 it('undoes and restores a cash payment with the staff member, both values and the note in the history', async () => {
   const id = seed()
+  const settlements = async () => {
+    const { data } = await (await call(owner, '/api/admin/stats')).json() as { data: { settlements: unknown } }
+    return data.settlements
+  }
+  const list = async (query: string) => (await call(owner, `/api/admin/orders?${query}`)).json()
   assert.equal((await correct(id, 'pending', undefined, packer)).status, 403)
   assert.equal((await correct(id, 'pending', '   ')).status, 400)
   const stale = { 'If-Match': `"${(await read(id)).history[0]?.id ?? 0}"` }
   assert.equal((await correct(id, 'pending')).status, 200)
+  assert.deepEqual(await settlements(), { orders: 0, total: 0 })
+  assert.partialDeepStrictEqual(await list('view=queue'), { settlements: 0, data: [{ id, queue: 'placed' }] })
+  assert.partialDeepStrictEqual(await list('view=settlement'), { total: 0 })
+  assert.partialDeepStrictEqual(await list('settlement_status=pending'), { data: [{ id }] })
   assert.deepEqual(await answer(await call(cashier.token, `/api/admin/orders/${id}/cash-payment`, { payment_status: 'pending', note: 'Again' }, stale)), [412, 'STALE_ORDER'])
   assert.deepEqual(await answer(await correct(id, 'pending')), [409, 'CORRECTION_UNAVAILABLE'])
   assert.equal((await correct(id, 'paid', 'Money found in the van')).status, 200)
+  assert.deepEqual(await settlements(), { orders: 1, total: 12 })
+  assert.partialDeepStrictEqual(await list('view=queue'), { settlements: 1, data: [{ id, queue: 'settlement' }] })
+  assert.partialDeepStrictEqual(await list('view=settlement'), { data: [{ id }] })
   const order = await read(id)
   assert.deepEqual([order.status, order.payment_status, order.settlement_status], ['delivered', 'paid', 'pending'])
   assert.deepEqual(order.history.map(h => [h.field, h.old_value, h.new_value, h.staff_id, h.note]), [
     ['payment', 'pending', 'paid', cashier.userId, 'Money found in the van'],
     ['payment', 'paid', 'pending', cashier.userId, 'Driver came back without the money'],
   ])
+})
+
+it('rejects the entire settlement if a cashier corrected a payment after staff opened it', async () => {
+  const staff = await app.loginAs('staff', ['view_orders', 'mark_settlements_received'])
+  const first = seed(), second = seed(), third = seed()
+  const received_on = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuwait' })
+  const submit = (...orders: Order[]) => call(staff.token, '/api/admin/orders/settlements', { order_ids: orders.map(o => o.id), received_on },
+    { 'If-Match': `"${orders.map(o => `${o.id}:${o.history.find(h => h.field === 'payment')?.id ?? 0}`).join(',')}"` })
+  const initial = await read(first), paid = await read(second), last = await read(third)
+  assert.equal((await correct(second, 'pending')).status, 200)
+  const pending = await read(second)
+  assert.deepEqual(await answer(await submit(initial, paid, last)), [412, 'STALE_ORDER'])
+  assert.deepEqual(await answer(await submit(paid)), [412, 'STALE_ORDER'])
+  assert.deepEqual([await read(first), await read(second), await read(third)], [initial, pending, last])
+  assert.equal((await correct(second, 'paid')).status, 200)
+  assert.equal((await submit(initial, paid, last)).status, 412)
+  assert.equal((await submit(initial, await read(second), last)).status, 200)
 })
 
 it('refuses a correction for online orders, undelivered orders, refunds and received settlements', async () => {
@@ -190,6 +219,113 @@ it('books a manual cash order for its total at the chosen address and lists it i
   app.armada.book = () => Response.json({ code: 'MANUAL', status: 'pending' })
   assert.equal((await call(packer, '/api/delivery/dispatch', { order_id: id, branch_key: 'fahad' })).status, 200)
   assert.partialDeepStrictEqual(app.armada.bookings, [{ payment: { amount: 10, type: 'cash' }, destination: { street: 'Work Street', contact_phone: '+96550000002' } }])
+})
+
+function orderAndStockCounts() {
+  return app.db.prepare(`SELECT (SELECT count(*) FROM orders) AS orders,
+    (SELECT stock FROM product_variants WHERE id=1) AS variant, (SELECT stock FROM products WHERE id=2) AS product`).get()
+}
+
+it('checks manual order product names and SKUs even when sizes and prices stay the same', async () => {
+  const attempt = crypto.randomUUID()
+  const before = orderAndStockCounts()
+  app.db.exec('UPDATE product_variants SET price=10 WHERE id=1')
+  const { data } = await (await call(clerk, '/api/admin/orders/draft/options')).json() as { data: {
+    products: { id: number; name_en: string; name_ar: string; sku: string }[]
+  } }
+  const lines = [{ product_id: 1, variant_id: 1, quantity: 1 }, ...items]
+  const prices = lines.map(({ product_id }) => {
+    const product = data.products.find(p => p.id === product_id)!
+    return { price: 10, list_price: null, product_name_en: product.name_en, product_name_ar: product.name_ar, product_sku: product.sku }
+  })
+  const save = () => draft({ attempt, items: lines, expected_subtotal: 20, expected_prices: prices })
+  for (const { product_id } of lines) {
+    for (const field of ['name_en', 'name_ar', 'sku']) {
+      const update = app.db.prepare(`UPDATE products SET ${field}=? WHERE id=?`)
+      const current = app.db.prepare(`SELECT ${field} FROM products WHERE id=?`).pluck().get(product_id)
+      update.run('changed', product_id)
+      assert.deepEqual(await answer(await save()), [400, 'CHECKOUT_PRODUCT_CHANGED'], field)
+      update.run(current, product_id)
+    }
+  }
+  assert.deepEqual(orderAndStockCounts(), before)
+  assert.equal((await save()).status, 201)
+  const saved = orderAndStockCounts()
+  app.db.exec("UPDATE products SET name_en='Red Rose' WHERE id=2")
+  assert.equal((await save()).status, 200)
+  assert.deepEqual(orderAndStockCounts(), saved)
+})
+
+it('checks manual order sizes even when the prices stay the same', async () => {
+  const attempt = crypto.randomUUID()
+  const before = orderAndStockCounts()
+  app.db.exec("UPDATE product_variants SET price=10, name_en='60 ml', name_ar='٦٠ مل' WHERE id=1; UPDATE products SET volume='50 ml' WHERE id=2")
+  const { data } = await (await call(clerk, '/api/admin/orders/draft/options')).json() as { data: {
+    products: { id: number; volume: string }[]; variants: { id: number; name_en: string; name_ar: string }[]
+  } }
+  const variant = data.variants.find(v => v.id === 1)!, volume = data.products.find(p => p.id === 2)!.volume
+  const save = (size_en: string, size_ar: string, plain: string) => draft({
+    attempt, items: [{ product_id: 1, variant_id: 1, quantity: 1 }, ...items], expected_prices: [
+      { price: 10, list_price: null, size_en, size_ar }, { price: 10, list_price: null, size_en: plain, size_ar: plain },
+    ],
+  })
+  app.db.exec("UPDATE product_variants SET name_en='30 ml', name_ar='٣٠ مل' WHERE id=1; UPDATE products SET volume='15 ml' WHERE id=2")
+  const changed = [400, 'CHECKOUT_SIZE_CHANGED']
+  assert.deepEqual(await answer(await draft({ attempt, items: [...items, { product_id: 1, variant_id: 999, quantity: 1 }] })), changed)
+  assert.deepEqual(await answer(await save(variant.name_en, '٣٠ مل', '15 ml')), changed)
+  assert.deepEqual(await answer(await save('30 ml', variant.name_ar, '15 ml')), changed)
+  assert.deepEqual(await answer(await save('30 ml', '٣٠ مل', volume)), changed)
+  assert.deepEqual(orderAndStockCounts(), before)
+  assert.equal((await save('30 ml', '٣٠ مل', '15 ml')).status, 201)
+  const saved = orderAndStockCounts()
+  assert.equal((await save('30 ml', '٣٠ مل', '15 ml')).status, 200)
+  assert.deepEqual(orderAndStockCounts(), saved)
+})
+
+it('requires staff to review an edited address before saving a manual order', async () => {
+  const attempt = crypto.randomUUID()
+  const home = async () => (await (await call(clerk, '/api/admin/orders/draft/addresses/1')).json() as { data: { id: number; building: string }[] }).data[0]
+  app.db.exec("UPDATE addresses SET building='12' WHERE id=1")
+  const shown = await home()
+  assert.equal(shown.building, '12')
+  app.db.exec("UPDATE addresses SET building='34' WHERE id=1")
+  assert.deepEqual(await answer(await draft({ attempt, expected_address: shown })), [400, 'INVALID_ADDRESS'])
+  assert.equal(app.db.prepare('SELECT stock FROM products WHERE id=2').pluck().get(), 50)
+
+  const reviewed = { attempt, expected_address: await home() }
+  const saved = await draft(reviewed)
+  assert.equal(saved.status, 201)
+  assert.partialDeepStrictEqual(await saved.json(), { data: { shipping_address: { building: '34' } } })
+  assert.equal((await draft(reviewed)).status, 200)
+  app.db.exec("UPDATE addresses SET building='56' WHERE id=1")
+  assert.deepEqual(await answer(await draft(reviewed)), [409, 'ORDER_ALREADY_CREATED'])
+})
+
+it('refuses an online manual order without a delivery address before reserving stock', async () => {
+  const customer = app.db.prepare("INSERT INTO users (email, password_hash, name_ar, name_en) VALUES ('new@example.test', 'x', 'عميل', 'Buyer')").run()
+  const response = await draft({ user_id: Number(customer.lastInsertRowid), payment_method: 'online', address_id: undefined })
+  assert.deepEqual(await answer(response), [400, 'INVALID_ADDRESS'])
+  assert.equal(app.db.prepare('SELECT stock FROM products WHERE id=2').pluck().get(), 50)
+})
+
+it('requires a saved phone for an online manual order and keeps that number on retry', async () => {
+  seed({ shipping_address: JSON.stringify({ phone: '+96550000001' }) })
+  const input = { payment_method: 'online', attempt: crypto.randomUUID() }
+  const setPhone = app.db.prepare('UPDATE users SET phone=? WHERE id=1')
+  for (const phone of [null, '123']) {
+    setPhone.run(phone)
+    assert.deepEqual(await answer(await draft(input)), [400, 'INVALID_PHONE'])
+  }
+  assert.equal(app.db.prepare('SELECT stock FROM products WHERE id=2').pluck().get(), 50)
+
+  setPhone.run('5000 0002')
+  const saved = await draft(input)
+  assert.equal(saved.status, 201)
+  const { data } = await saved.json() as { data: Order }
+  setPhone.run(null)
+  const retry = await draft(input)
+  assert.equal(retry.status, 200)
+  assert.partialDeepStrictEqual(await retry.json(), { data: { id: data.id, shipping_address: { phone: '+96550000002' } } })
 })
 
 it('applies the checkout cash rules to manual orders and leaves stock alone when it refuses one', async () => {

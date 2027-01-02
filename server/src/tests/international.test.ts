@@ -53,6 +53,8 @@ const addCoupon = (code: string, value: number) => app.db.prepare("INSERT INTO c
 const stock = () => app.db.prepare('SELECT stock FROM products WHERE id=2').pluck().get()
 
 before(async () => {
+  process.env.KAPSO_API_KEY = process.env.KAPSO_PHONE_NUMBER_ID = 'fixture'
+  process.env.WHATSAPP_NOTIFY_NUMBER = '96500000000'
   process.env.PNM_API_URL = 'https://pnm.test/api'
   process.env.PNM_API_KEY = 'test-pnm-key'
   process.env.PNM_SHIPPER_ID = '55'
@@ -72,10 +74,57 @@ beforeEach(async () => {
   app.carrier.history = undefined
   app.carrier.cancellation = () => Response.json({ data: { status: 'Pending' } })
   app.db.exec(`DELETE FROM return_items; DELETE FROM redemptions; DELETE FROM orders; DELETE FROM sales; DELETE FROM coupons WHERE id>6; DELETE FROM product_shipping; DELETE FROM addresses WHERE country<>'KW'; UPDATE products SET stock=5, price=1500 WHERE id=2;
+    UPDATE addresses SET is_default=1 WHERE id=1;
     UPDATE destinations SET revision=0, data=json_set(data, '$.enabled', json('false'));
     UPDATE pages SET published=draft WHERE slug='policy:international'`)
   assert.equal((await saveProduct(musk)).status, 200)
   assert.equal((await save('SA', open)).status, 200)
+})
+
+it('merges a profile label change but refuses to mix two delivery addresses', async () => {
+  const { data: shown } = await send('POST', '/api/addresses', { ...riyadh, label: 'Work' }, customer)
+  const path = `/api/addresses/${shown.id}`
+  const edit = (fields: object) => send('PUT', path, { expected_address: shown, ...fields }, customer)
+  const destination = { street: '99 Test Road', recipient: 'Mariam Ali', region: '' }
+  assert.equal((await edit(destination)).status, 200)
+  const renamed = await edit({ label: 'Office' })
+  assert.partialDeepStrictEqual(renamed.data, { ...destination, region: null, label: 'Office' })
+  for (const fields of [{ label: '' }, { recipient: 'Another recipient' }, { city: 'Jeddah' }]) {
+    assert.equal((await edit(fields)).status, 409)
+  }
+  const { data } = await send('GET', '/api/addresses', undefined, customer)
+  assert.partialDeepStrictEqual(data, [renamed.data])
+})
+
+it('deletes only the reviewed destination, even if the label and default changed', async () => {
+  const { data: shown } = await send('POST', '/api/addresses', riyadh, customer)
+  const path = `/api/addresses/${shown.id}`
+  const remove = (expected_address: object) => send('DELETE', path, { expected_address }, customer)
+  const { data: current } = await send('PUT', path, { recipient: 'Mariam Ali' }, customer)
+  for (const stale of [shown, { ...current, id: 0 }]) {
+    const result = await remove(stale)
+    assert.deepEqual([result.status, result.error], [409, 'ADDRESS_CHANGED'])
+  }
+  assert.equal((await send('PUT', path, { label: 'Work', is_default: true }, customer)).status, 200)
+  assert.equal((await remove(current)).status, 200)
+  assert.equal((await remove(current)).status, 404)
+})
+
+it('keeps the previous default until the shopper chooses the changed recipient', async () => {
+  const { data: shown } = await send('POST', '/api/addresses', riyadh, customer)
+  const path = `/api/addresses/${shown.id}`
+  const choose = (expected_address: object) => send('PUT', path, { is_default: true, expected_address }, customer)
+  const { data: current } = await send('PUT', path, { recipient: 'Mariam Ali', expected_address: shown }, customer)
+  const stale = await choose(shown)
+  assert.deepEqual([stale.status, stale.error], [409, 'ADDRESS_CHANGED'])
+  const { data } = await send('GET', '/api/addresses', undefined, customer)
+  assert.partialDeepStrictEqual(data, [{ label: 'Home', is_default: 1 }, { ...current, is_default: 0 }])
+
+  await send('PUT', path, { label: 'Office', expected_address: current }, customer)
+  const selected = await choose(current)
+  assert.partialDeepStrictEqual(selected.data, { label: 'Office', recipient: 'Mariam Ali', is_default: 1 })
+  assert.deepEqual((await choose(current)).data, selected.data)
+  assert.equal((await send('PUT', '/api/addresses/1', { is_default: true }, customer)).status, 200)
 })
 
 it('opens a country only when shoppers can see its price, estimate and policy', async () => {
@@ -127,6 +176,68 @@ it('blocks a product until staff classify it and the country allows its contents
   assert.equal((await quote()).data.blocked.length, 0)
 })
 
+for (const classified of [false, true]) it(`a replacement invalidates ${classified ? 'saved shipping and open edits' : 'a first shipping draft'}`, async () => {
+  const { data: { id } } = await send('POST', '/api/admin/products', { sku: `OIL-${classified}`, name_en: 'Musk oil', name_ar: 'زيت مسك', price: 10, stock: 3 }, owner)
+  assert.ok(typeof id === 'number')
+  const path = `/api/admin/products/${id}`
+  const items = [{ product_id: id, quantity: 1 }]
+  if (classified) assert.equal((await saveProduct(musk, 0, id)).status, 200)
+  assert.equal((await send('PUT', path, { sku: `ROSE-${classified}`, name_en: 'Rose soap', name_ar: 'صابون الورد' }, owner)).status, 200)
+  assert.equal((await checkout({ items, expected_total: 16 })).error, 'EXPORT_BLOCKED')
+  assert.equal((await saveProduct(musk, classified ? 1 : 0, id)).status, 409)
+
+  const { data } = await send('GET', `${path}/shipping`, undefined, owner)
+  if (classified) assert.deepEqual(data.shipping, { ...musk, countries: [] })
+  assert.equal((await saveProduct({ ...musk, contents: 'solid', hsCode: '340111' }, Number(data.revision), id)).status, 200)
+  assert.equal((await checkout({ items, expected_total: 16 })).status, 200)
+})
+
+it('clears both export approval and the old parcel when a replacement changes weight', async () => {
+  const { data: { id } } = await send('POST', '/api/admin/products', { sku: 'POWDER', name_en: 'Musk powder', name_ar: 'مسحوق المسك', volume: '30 g', price: 10, stock: 3 }, owner)
+  assert.ok(typeof id === 'number')
+  assert.equal((await saveProduct(musk, 0, id)).status, 200)
+  const path = `/api/admin/products/${id}`
+  assert.equal((await send('PUT', path, { sku: 'CHIPS', name_en: 'Oud chips', name_ar: 'بخور عود', volume: '1000 g' }, owner)).status, 200)
+  const { data } = await send('GET', `${path}/shipping`, undefined, owner)
+  assert.equal(data.revision, 2)
+  assert.deepEqual(data.shipping, { ...musk, countries: [], parcels: {} })
+})
+
+it('requires a new parcel after the product measurement changes', async t => {
+  app.db.exec("UPDATE products SET volume='30 g' WHERE id=2")
+  t.after(() => { app.db.exec('UPDATE products SET volume=NULL WHERE id=2') })
+  const edit = (volume: string) => send('PUT', '/api/admin/products/2', { volume }, owner)
+  assert.equal((await edit('٣٠ غ')).status, 200)
+  assert.equal((await edit('٣٠ جرام')).status, 200)
+  assert.equal((await quote()).data.fee, 6)
+  assert.equal((await edit('١٥٠٠ جرام')).status, 200)
+  assert.equal((await quote()).data.blocked.length, 1)
+  assert.equal((await checkout()).error, 'EXPORT_BLOCKED')
+  assert.equal((await saveProduct(musk, 1)).status, 409)
+  const { data } = await send('GET', '/api/admin/products/2/shipping', undefined, owner)
+  assert.deepEqual(data.shipping, { ...musk, parcels: {} })
+  const heavier = { ...musk, parcels: { 0: { ...musk.parcels[0], weightG: 1700 } } }
+  assert.equal((await saveProduct(heavier, Number(data.revision))).status, 200)
+  assert.equal((await quote()).data.tooHeavy, true)
+})
+
+it('expires a first shipping draft when a size measurement changes, then clears only that parcel on another change', async t => {
+  app.db.exec("UPDATE product_variants SET name_en='30 ml', name_ar='٣٠ مل' WHERE id=1")
+  t.after(() => { app.db.exec("UPDATE product_variants SET name_en='Small', name_ar='حجم صغير' WHERE id=1") })
+  const edit = (body: object) => send('PUT', '/api/admin/variants/1', body, owner)
+  const shipping = { ...musk, parcels: { 1: musk.parcels[0], 2: musk.parcels[0] } }
+  assert.equal((await edit({ name_en: '60 ml', name_ar: '٦٠ مل' })).status, 200)
+  assert.equal((await saveProduct(shipping, 0, 1)).status, 409)
+  const latest = async () => (await send('GET', '/api/admin/products/1/shipping', undefined, owner)).data
+  const draft = await latest()
+  assert.equal((await edit({ name_ar: '60مل' })).status, 200)
+  const saved = await saveProduct(shipping, Number(draft.revision), 1)
+  assert.equal(saved.status, 200)
+  assert.equal((await edit({ name_en: '90 ml', name_ar: '٩٠ مل' })).status, 200)
+  assert.equal((await saveProduct(shipping, Number(saved.data.revision), 1)).status, 409)
+  assert.deepEqual((await latest()).shipping, { ...shipping, parcels: { 2: musk.parcels[0] } })
+})
+
 it('asks for a card and keeps what the customer agreed to', async () => {
   const id = await paidOrder()
   assert.deepEqual(getLastUpayChargeBody()?.paymentGateway, { src: 'cc' })
@@ -135,6 +246,25 @@ it('asks for a card and keeps what the customer agreed to', async () => {
   assert.deepEqual([order.status, order.country, order.duties, order.shipping_fee, order.total], ['confirmed', 'SA', 'DAP', 6, 1506])
   assert.equal('export_data' in (await send('GET', `/api/orders/${id}`, undefined, customer)).data, false)
   assert.equal(app.armada.bookings.length, 0)
+})
+
+it('requires review of a changed delivery estimate before taking payment', async () => {
+  const shown = (await quote()).data.estimate
+  const estimate = { ...shown, ar: '15 إلى 20 يوم عمل' }
+  assert.equal((await save('SA', { ...open, estimate }, 1)).status, 200)
+  const form = { locale: 'ar', coupon_code: 'FLAT500', expected_total: 1006 }
+  const lastCharge = getLastUpayChargeBody()
+  const stale = await accountCheckout({ ...form, expected_estimate: shown.ar })
+  assert.equal(stale.error, 'CHECKOUT_ESTIMATE_CHANGED')
+  assert.equal(getLastUpayChargeBody(), lastCharge)
+  assert.equal(stock(), 5)
+  assert.equal(app.db.prepare('SELECT count(*) FROM orders').pluck().get(), 0)
+  assert.equal(app.db.prepare('SELECT count(*) FROM redemptions').pluck().get(), 0)
+
+  const reviewed = (await quote()).data.estimate
+  const id = await paidOrder({ ...form, expected_estimate: reviewed.ar })
+  assert.equal((await save('SA', open, 2)).status, 200)
+  assert.deepEqual((await send('GET', `/api/orders/${id}/tracking`, undefined, customer)).data.estimate, estimate)
 })
 
 it('refuses cash, a changed price or terms, and an incomplete address or phone', async () => {
@@ -187,10 +317,38 @@ it('keeps a guest apart from the account that has the same email', async () => {
   app.db.exec("UPDATE users SET phone='+96550000001' WHERE id=1")
   const guest = { guest_email: 'customer@test.com', guest_name: undefined }
   assert.equal((await checkout({ ...guest, phone: undefined })).error, 'INTERNATIONAL_PHONE')
-  assert.equal((await checkout(guest)).status, 200)
+  const placed = await checkout(guest)
+  assert.equal(placed.status, 200)
+  assert.equal((await read(placed.data.order_id)).user_name_en, 'Guest')
   const { customer: payer, customerExtraData } = getLastUpayChargeBody() as { customer: { name: string; mobile: string }; customerExtraData: string }
   assert.deepEqual([payer.name, payer.mobile, JSON.parse(customerExtraData).city], ['Guest', '+966501234567', 'Riyadh'])
   assert.equal(app.db.prepare("SELECT count(*) FROM addresses WHERE country<>'KW'").pluck().get(), 0)
+})
+
+it('keeps each international guest buyer separate from the recipient when an email is reused', async () => {
+  const guest = { guest_email: 'customer@test.com', address: { ...riyadh, recipient: 'Huda' } }
+  const first = await checkout({ ...guest, guest_name: 'Sara' })
+  const second = await checkout({ ...guest, guest_name: 'Mariam' })
+  const id = second.data.order_id
+  assert.partialDeepStrictEqual(getLastUpayChargeBody(), { customer: { name: 'Mariam' } })
+  const url = new URL(String(getLastUpayChargeBody()?.returnUrl))
+  await app.fetch(`${url.pathname}${url.search}&track_id=ok`, { redirect: 'manual' })
+  assert.partialDeepStrictEqual(await read(id), { user_name_en: 'Mariam', user_name_ar: 'Mariam', shipping_address: { recipient: 'Huda' } })
+  assert.equal((await read(first.data.order_id)).user_name_en, 'Sara')
+  const matches = await app.fetch('/api/admin/orders', { headers: { ...owner, 'X-Order-Search': 'Mariam' } })
+  assert.deepEqual((await matches.json() as { data: { id: number }[] }).data.map(o => o.id), [id])
+  assert.match(app.armada.alerts.at(-1)!, /العميل: Mariam\n/)
+  for (const path of ['/api/orders', `/api/orders/${id}`, `/api/orders/${id}/tracking`]) {
+    const response = await send('GET', path, undefined, customer)
+    assert.equal(response.status, 200)
+    assert.doesNotMatch(JSON.stringify(response.data), /Mariam/)
+  }
+  assert.equal((await ship(id)).status, 200)
+  assert.equal(app.carrier.requests[0].body.person_name, 'Huda')
+  assert.doesNotMatch(JSON.stringify(app.carrier.requests), /Mariam/)
+  const dispatched = await change(id, 'dispatched', packer)
+  assert.equal(dispatched.status, 200)
+  assert.equal('export_data' in dispatched.data, false)
 })
 
 it('books one parcel with the paid value and the customs details', async () => {
@@ -421,6 +579,16 @@ it('refuses a saved address that changed after the shopper saw it', async () => 
     expected_total: 0 }, customer)
   assert.notEqual((await pay(shown)).error, 'ADDRESS_CHANGED')
   assert.equal((await pay({ ...shown, recipient: 'Someone Else' })).error, 'ADDRESS_CHANGED')
+})
+
+it('asks the shopper to choose again when another tab deletes the selected address', async () => {
+  const { data: shown } = await send('POST', '/api/addresses', riyadh, customer)
+  assert.equal((await send('DELETE', `/api/addresses/${shown.id}`, undefined, customer)).status, 200)
+  const selection = { address: undefined, address_id: shown.id }
+  const result = await accountCheckout({ ...selection, expected_address: shown })
+  assert.deepEqual([result.status, result.error], [400, 'ADDRESS_CHANGED'])
+  assert.equal((await accountCheckout(selection)).error, 'Invalid delivery address')
+  assert.equal((await accountCheckout({ ...selection, expected_address: { ...shown, id: 1 } })).error, 'Invalid delivery address')
 })
 
 it('lets staff record the steps that the carrier does not report', async () => {

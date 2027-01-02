@@ -23,6 +23,7 @@ type SafeUser = {
   name_en: string
   role: AccountRole
   locale: string
+  phone: string | null
 }
 
 const COOKIE_OPTIONS = {
@@ -90,7 +91,7 @@ router.post('/signup', async (req, res) => {
     .run(email, password_hash, name_ar, name_en, phone || null, req.body.locale === 'en' ? 'en' : 'ar')
 
   const user = db
-    .prepare('SELECT id, email, name_ar, name_en, role, locale FROM users WHERE id = ?')
+    .prepare('SELECT id, email, name_ar, name_en, role, locale, phone FROM users WHERE id = ?')
     .get(result.lastInsertRowid) as SafeUser
 
   res.status(201).json({ ok: true, data: withToken(res, user) })
@@ -237,6 +238,8 @@ router.post('/forgot-password', (req, res) => {
   res.json({ ok: true, data: { message: 'If that email exists, a reset link has been sent.' } })
 })
 
+export const usableResetLink = "t.used = 0 AND julianday(t.expires_at) > julianday('now')"
+
 router.post('/reset-password', async (req, res) => {
   const { token, password } = req.body as { token?: string; password?: string }
   if (!token || !password) {
@@ -250,7 +253,7 @@ router.post('/reset-password', async (req, res) => {
   }
   const db = getDb()
   const record = db.prepare(`SELECT t.id, t.user_id, u.role FROM password_reset_tokens t JOIN users u ON u.id = t.user_id
-    WHERE t.token = ? AND t.used = 0 AND t.expires_at > datetime('now') AND u.role != 'owner' AND u.disabled = 0`)
+    WHERE t.token = ? AND ${usableResetLink} AND u.role != 'owner' AND u.disabled = 0`)
     .get(token) as { id: number; user_id: number; role: AccountRole } | undefined
   if (!record) {
     res.status(400).json({ ok: false, error: 'Invalid or expired token' })

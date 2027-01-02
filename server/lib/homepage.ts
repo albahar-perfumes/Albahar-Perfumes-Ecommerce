@@ -1,10 +1,18 @@
 import type { LibraryBook } from './library.js'
+import { matchMenuPage } from './menu.js'
 
 export type HeroPhoto = { url: string; width: number; height: number }
 export type Bilingual = { ar: string; en: string }
 export type HeroCrop = { poster: HeroPhoto | null; video: string | null; x: number; y: number; alt?: Bilingual }
 export type HeroCaption = { title: string; cta: string; alt: string }
-export type HeroDestination = { type: 'house' } | { type: 'all' } | { type: 'product' | 'category'; id: number }
+type ProductIdentity = Pick<ProductChoice, 'sku' | 'name_ar' | 'name_en'>
+export type HeroDestination = { type: 'house' } | { type: 'all' } | { type: 'category'; id: number }
+  | { type: 'product'; id: number; choice?: ProductIdentity }
+
+// As in product editing, a replacement changes the SKU and both names. Allow separate corrections.
+export function matchesChoice(choice: ProductIdentity | undefined, product: ProductIdentity) {
+  return !!choice && (choice.sku === product.sku || choice.name_ar === product.name_ar || choice.name_en === product.name_en)
+}
 export type HeroTarget = {
   path: string
   product?: { price: number; list_price?: number | null; volume: string | null; has_variants?: boolean }
@@ -62,7 +70,7 @@ export type HomeReview = {
 }
 export type HomeBook = Pick<LibraryBook, 'slug' | 'title_ar' | 'title_en' | 'language' | 'cover'> & { id: number }
 /** A product as staff choose it in a page editor. */
-export type ProductChoice = { id: number; name_ar: string; name_en: string; images: string | null; price: number; in_stock: boolean }
+export type ProductChoice = { id: number; sku: string; slug: string; name_ar: string; name_en: string; images: string | null; price: number; in_stock: boolean }
 /** `books` holds every published Library book, newest first. */
 export type HomeItems<P> = { rows: RowItems<P>[]; reviews: HomeReview[]; reviewCount: number; books: HomeBook[] }
 
@@ -84,6 +92,11 @@ export type PageSearch = { title: Bilingual; description: Bilingual }
 export type CampaignPage<P> = HomeOpening<P> & { search: PageSearch }
 /** Sent in the first response, so the client can show the page or the 404 without asking again. */
 export type CampaignSnapshot<P> = { slug: string; page: CampaignPage<P> | null }
+
+/** Hero and banner buttons follow the same product link rules as the menu. */
+export function destinationPath(slug: string) {
+  return slug && matchMenuPage(`/products/${slug}`) ? `/products/${encodeURIComponent(slug)}` : null
+}
 
 /** The picture shown when someone shares a link to the page. */
 export function pageImage<P>(sections: (HomeSection | HomeView<P>)[]) {
@@ -114,6 +127,13 @@ export function fillSections<P>(sections: HomeSection[], row: (source: HomeRow) 
     if (section.type === 'library') {
       const shown = sectionBooks(section.content, books)
       return shown.length ? [{ ...section, content: { title: section.content.title, place, books: shown } }] : []
+    }
+    // Keep the editor's original product choice out of page data and previews.
+    if ((section.type === 'hero' || section.type === 'banner') && section.content.destination.type === 'product') {
+      const { type, id } = section.content.destination
+      const view = { ...section }
+      view.content = { ...section.content, destination: { type, id } }
+      return [view]
     }
     return [section]
   })

@@ -53,6 +53,28 @@ it('waits for staff to pack after capture and books the chosen branch once', asy
   assert.equal('scheduled_date' in booking, false)
 })
 
+it('books each guest cash order with its own recipient when the email is reused', async () => {
+  app.db.exec('UPDATE product_variants SET price=12 WHERE id=1')
+  const orders: number[] = []
+  for (const guest_name of ['Sara', 'Mariam']) {
+    const checkout = await app.fetch('/api/checkout', { method: 'POST', body: JSON.stringify({
+      guest_name, guest_email: 'guest@example.test', phone: '50000002', payment_method: 'cash_on_delivery',
+      address: { city: 'Kuwait', area: 'Salmiya', block: '1', street: '3', building: '12' },
+      items: [{ product_id: 1, variant_id: 1, quantity: 1 }],
+    }) })
+    assert.equal(checkout.status, 200)
+    orders.push((await checkout.json() as { data: { order_id: number } }).data.order_id)
+  }
+  for (const order_id of orders) {
+    app.armada.book = () => Response.json({ code: `D${order_id}`, status: 'pending' })
+    assert.equal((await pack({ order_id, branch_key: 'fahad' })).status, 200)
+  }
+  assert.partialDeepStrictEqual(app.armada.bookings, [
+    { destination: { contact_name: 'Sara' } },
+    { destination: { contact_name: 'Mariam' } },
+  ])
+})
+
 it('requires a branch, a confirmed order and packing permission, and keeps a rejected booking retryable', async () => {
   const viewer = await app.loginAs('staff', ['view_orders'])
   assert.equal((await pack(undefined, { Authorization: `Bearer ${viewer.token}` })).status, 403)
@@ -126,6 +148,21 @@ it('requires an audited absence confirmation for this timed-out attempt before a
   assert.equal((await release(reference, note)).status, 409)
   assert.equal((await pack()).status, 409)
   assert.equal(app.armada.bookings.length, 2)
+})
+
+it('holds an interrupted Kuwait booking after restart until staff confirm its absence', async () => {
+  app.db.exec("UPDATE orders SET delivery_id='reserving', booking_reference='ALB-1-1', delivery_retry_attempt=1 WHERE id=1")
+  const { startShipmentTracking } = await import('../../lib/shipments.js')
+  startShipmentTracking()
+  const order = await read()
+  assert.equal((await pack()).status, 409)
+  const release = await app.fetch('/api/delivery/confirm-absent', { method: 'POST', headers,
+    body: JSON.stringify({ order_id: 1, reference: 'ALB-1-1', note: 'Armada confirmed no delivery' }) })
+  assert.deepEqual([order.delivery_id, order.delivery_status, release.status], ['reserving', 'booking_unknown', 200])
+  assert.equal((await read()).delivery_id, null)
+  assert.equal(app.armada.bookings.length, 0)
+  assert.equal((await pack()).status, 200)
+  assert.equal(app.armada.bookings[0].reference, 'ALB-1-2')
 })
 
 it('reads back a lost booking, alerts each owner once and ignores the old delivery during rebooking', async () => {
@@ -239,10 +276,11 @@ it('refuses to pack or cancel an order that a colleague has booked since staff o
   assert.equal((await cancel(await courierTag())).status, 200)
 })
 
-it('records a refusal only for the failed delivery and phone number staff saw', async () => {
+it('records refusals for the delivery and phone staff saw and keeps refused stock unavailable after clearing the block', async () => {
   const cashier = await app.loginAs('staff', ['record_payments_and_refunds'])
   const post = (action: string, revision: object, body = {}, token = headers.Authorization) => app.fetch(`/api/admin/orders/1/${action}`, { method: 'POST', headers: { Authorization: token, ...revision }, body: JSON.stringify(body) })
-  app.db.exec('DELETE FROM delivery_refusals')
+  app.db.exec(`DELETE FROM delivery_refusals;
+    INSERT INTO order_items (order_id,product_id,quantity,unit_price) VALUES (1,3,1,15)`)
   assert.equal((await pack()).status, 200)
   await failDelivery('D1')
   const first = await tag()
@@ -257,4 +295,12 @@ it('records a refusal only for the failed delivery and phone number staff saw', 
   const clear = async (phone: string) => (await post('clear-cash-block', await tag(), { phone }, `Bearer ${cashier.token}`)).status
   assert.equal(await clear('50000099'), 412)
   assert.equal(await clear('50000002'), 200)
+
+  assert.equal((await change('confirmed')).status, 200)
+  const canceller = await app.loginAs('staff', ['cancel_orders'])
+  const cancelled = await app.fetch('/api/admin/orders/1/status', { method: 'PATCH',
+    headers: { Authorization: `Bearer ${canceller.token}`, ...await courierTag() }, body: '{"status":"cancelled"}' })
+  assert.equal(cancelled.status, 200)
+  assert.equal(app.db.prepare('SELECT stock FROM products WHERE id=3').pluck().get(), 0)
+  assert.equal((await read()).history.some(event => event.new_value === 'dispatched'), false)
 })

@@ -19,6 +19,19 @@ export async function getProducts(params?: Record<string, string> | string, sign
   return products
 }
 
+export async function getServices(signal?: AbortSignal) {
+  const services = new Map<number, Product>()
+  let offset = 0
+  for (;;) {
+    const { data, total } = await fetchPage<Product>(`/products?category_slug=services&limit=100&offset=${offset}`, signal)
+    // A new service can push a row onto the next page. Count rows for the offset, but show each ID once.
+    for (const service of data) services.set(service.id, service)
+    offset += data.length
+    if (offset >= total) return [...services.values()]
+    if (!data.length) throw new Error('Incomplete services list')
+  }
+}
+
 export function getFeaturedProducts(signal?: AbortSignal) {
   return fetchApi<Product[]>('/products/featured', undefined, signal)
 }

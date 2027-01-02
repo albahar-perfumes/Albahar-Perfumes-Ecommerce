@@ -7,6 +7,7 @@ import { Seo } from '../../components/Seo'
 import { BookCover } from '../../components/shop/BookCover'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 import { useLocale } from '../../contexts/LocaleContext'
+import { fetchPdf } from '../../lib/api/core'
 import { pdfLimit } from '../../lib/api/documents'
 import { bookPath, changeBook, coverMissing, deleteBook, getBooks, orderBooks, uploadBook, type AdminBook, type BookChange, type BookLanguage } from '../../lib/api/library'
 import { afterQuestion } from '../../lib/afterQuestion'
@@ -25,7 +26,13 @@ const isChanged = (b: AdminBook, draft: Draft) => (Object.keys(draft) as (keyof 
 
 function useBooks() {
   const { i18n } = useLingui()
-  return usePdfList(getBooks, uploadBook, i18n.t('Enter the title and description in both Arabic and English. Choose the language of the PDF.'))
+  // A metadata save or reorder refreshes every book. It doesn't mean staff saw the new PDFs.
+  const [versions, setVersions] = useState<Record<number, string>>({})
+  function remember(book: AdminBook) {
+    setVersions(current => ({ ...current, [book.id]: book.file_version }))
+  }
+  const list = usePdfList(getBooks, uploadBook, i18n.t('Enter the title and description in both Arabic and English. Choose the language of the PDF.'))
+  return { ...list, versions, remember }
 }
 
 export default function AdminLibrary() {
@@ -90,6 +97,7 @@ export default function AdminLibrary() {
   const failures = busy ? [] : (['new', ...ids] as const).flatMap(target => covers.lost[target] ?? [])
     .map(name => i18n.t('Could not save "{title}". The cover image is no longer available.', { title: name }))
   const shown = open === 'new' ? undefined : list.find(b => b.id === open) ?? list[0]
+  if (shown && !(shown.id in books.versions)) books.remember(shown)
   const title = (b: AdminBook) => b[`title_${locale}`]
   const detailOpen = !listing && (open === 'new' || list.some(b => b.id === open))
   const unsaved = !!books.upload || Object.values(covers.uploads).some(upload => upload?.percent !== undefined)
@@ -165,7 +173,7 @@ export default function AdminLibrary() {
       message={i18n.t('Delete "{title}"? Shoppers will lose access to its page and PDF. You cannot undo this in the admin.', { title: title(deleting) })}
       onConfirm={async () => {
         setDeleting(undefined)
-        if (!await run(() => deleteBook(deleting.id), i18n.t('Book deleted.'))) return
+        if (!await run(() => deleteBook(deleting), i18n.t('Book deleted.'))) return
         covers.forget(deleting.id)
         show(null, 'heading')
       }} />}
@@ -219,11 +227,33 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, expla
   const { i18n } = useLingui()
   const { locale } = useLocale()
   const { run, send, say, upload, busy } = books
+  const changed = books.versions[b.id] !== b.file_version
   // A save clears the draft, so edits made while it runs would be lost.
   const locked = busy && !upload
   const next = { ...b, ...draft }
   const dirty = isChanged(b, draft)
   const link = `${window.location.origin}${bookPath(b.slug)}`
+  const pdf = `/admin/library/${b.id}/file?lang=${locale}`
+  async function review(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!changed) return
+    e.preventDefault()
+    say(undefined)
+    const tab = window.open('about:blank', '_blank')
+    if (tab) {
+      tab.opener = null
+      try {
+        const file = await fetchPdf(pdf)
+        if (tab.closed) return
+        const url = URL.createObjectURL(file)
+        setTimeout(() => URL.revokeObjectURL(url), 60000)
+        tab.location.replace(url)
+        books.remember(b)
+        books.clearRejected(b.id)
+        return
+      } catch { tab.close() }
+    }
+    say({ failed: true, text: i18n.t('Could not open the PDF. Try again.') })
+  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(link)
@@ -236,8 +266,8 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, expla
       <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 basis-60 text-lg font-semibold">{title}</h2>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between">
         <PublishState published={b.published} />
-        <Button variant="outline" className="!px-5 !py-2 min-h-11 shrink-0" aria-disabled={busy || undefined}
-          onClick={() => run(() => changeBook(b.id, { published: !b.published }), b.published
+        <Button variant="outline" className="!px-5 !py-2 min-h-11 shrink-0" aria-disabled={busy || undefined} disabled={changed && !b.published}
+          onClick={() => run(() => changeBook(b, { published: !b.published }), b.published
             ? i18n.t('Book unpublished. Shoppers can no longer open its page or PDF.') : i18n.t('Book published.'))}>
           {b.published ? i18n.t('Unpublish') : i18n.t('Publish')}
         </Button>
@@ -250,7 +280,7 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, expla
       if (uploaded === undefined) return
       const change = uploaded === null ? draft : { ...draft, cover: uploaded }
       if (!dirty && uploaded === null) return say({ text: i18n.t('No unsaved changes') })
-      if (!await run(() => changeBook(b.id, change), i18n.t('Book saved.'), explain)) return
+      if (!await run(() => changeBook(b, change), i18n.t('Book saved.'), explain)) return
       edit(undefined)
       covers.forget(b.id)
     }}>
@@ -258,13 +288,20 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, expla
         onPick={image => covers.pick(b.id, image)} onRemove={() => { covers.forget(b.id); edit({ cover: null }) }} />
       {upload?.target !== b.id && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md bg-surface-raised px-4 py-3">
         <span className="me-auto"><bdi>PDF</bdi> · {fileSize(i18n, b.size)}</span>
-        <a className="inline-flex min-h-11 min-w-11 items-center gap-2 hover:underline" target="_blank" rel="noopener" href={`/api/admin/library/${b.id}/file?lang=${locale}`}>
+        <a className="inline-flex min-h-11 min-w-11 items-center gap-2 hover:underline" target="_blank" rel="noopener" href={`/api${pdf}`} onClick={review}>
           <ShopIcon name="open" />{i18n.t('Open')} <span className="sr-only"><bdi>{title}</bdi> {i18n.t('(opens in a new tab)')}</span>
         </a>
-        <PdfPicker key={b.size} label={i18n.t('Replace file')} busy={busy}
-          onPick={file => send(b.id, file, i18n.t('File replaced. The link has not changed.'))} />
+        <PdfPicker key={b.file_version} label={i18n.t('Replace file')} busy={busy || changed}
+          onPick={file => send(b.id, file, i18n.t('File replaced. The link has not changed.'), undefined, {
+            published: b.published, version: b.file_version,
+            onSaved: list => {
+              const saved = list.books.find(book => book.id === b.id)
+              if (saved) books.remember(saved)
+            },
+          })} />
       </div>}
-      <UploadStatus documents={books} target={b.id} live={b.published} />
+      {changed ? <p role="alert" className="text-destructive">{i18n.t('The PDF changed. Open the new PDF to review it before trying again.')}</p>
+        : <UploadStatus documents={books} target={b.id} live={b.published} />}
       <div className="flex flex-wrap items-center gap-x-4 text-sm">
         <span className="font-semibold">{i18n.t('Public link')}</span>
         <bdi dir="ltr" className="min-w-0 break-all select-all">{link}</bdi>
@@ -276,7 +313,7 @@ function BookEditor({ heading, book: b, title, books, covers, draft, edit, expla
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
         <Button type="submit" aria-disabled={busy || undefined}>{i18n.t('Save')}</Button>
         {dirty && <span className="text-sm">{i18n.t('Unsaved changes')}</span>}
-        <Button type="button" variant="ghost" className="ms-auto min-h-11 !text-destructive" aria-disabled={busy || undefined} onClick={() => { if (!busy) onDelete() }}>{i18n.t('Delete book')}</Button>
+        <Button type="button" variant="ghost" className="ms-auto min-h-11 !text-destructive" aria-disabled={busy || undefined} disabled={changed} onClick={() => { if (!busy) onDelete() }}>{i18n.t('Delete book')}</Button>
       </div>
     </form>
   </>

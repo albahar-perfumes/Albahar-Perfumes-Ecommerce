@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { getAdminCustomers } from '../../lib/api'
@@ -13,28 +13,33 @@ import { AdminSearch } from './AdminSearch'
 import { customerName, customerPhone } from './customerLabels'
 
 // A search can be a name or a phone number. The address would keep it on screen after logout and in the browser history.
-const searches = new Map<string, string>()
+const searches = new Map<string, { q: string; page: number }>()
 
 export default function AdminCustomers() {
   const { user } = useAuth()
-  const page = `${user?.id} ${useLocation().key}`
-  return <Customers key={page} page={page} />
+  const entry = `${user?.id} ${useLocation().key}`
+  return <Customers key={entry} entry={entry} />
 }
 
-function Customers({ page }: { page: string }) {
+function Customers({ entry }: { entry: string }) {
   const { i18n } = useLingui()
-  const [q, setQ] = useState(() => searches.get(page) ?? '')
+  const [search, setSearch] = useState(() => searches.get(entry) ?? { q: '', page: 1 })
   return <div className="max-w-[55rem]">
     <AdminHeading title={i18n.t('Customers')} />
-    <AdminSearch label={i18n.t('Name, phone or email')} q={q} onSearch={text => { searches.set(page, text); setQ(text) }} />
-    <CustomerList key={q} q={q} />
+    <AdminSearch label={i18n.t('Name, phone or email')} q={search.q} onSearch={q => setSearch({ q, page: 1 })} />
+    <CustomerList key={search.q} entry={entry} q={search.q} initialPage={search.page} />
   </div>
 }
 
-function CustomerList({ q }: { q: string }) {
+function CustomerList({ entry, q, initialPage }: { entry: string; q: string; initialPage: number }) {
   const { i18n } = useLingui()
   const { locale } = useLocale()
-  const { data, response, loading, error, pagination } = useAdminPage((page, signal) => getAdminCustomers(page, signal, q), '')
+  const { data, response, loading, error, pagination } = useAdminPage((page, signal) => getAdminCustomers(page, signal, q), '', '', initialPage)
+  const { page } = pagination
+  useEffect(() => {
+    if (q || page > 1) searches.set(entry, { q, page })
+    else searches.delete(entry)
+  }, [entry, q, page])
   return <>
     <p role="status" className="pt-3 pb-1.5 text-sm text-ink-muted">
       {q && response && i18n.t('{count, plural, =0 {No matches} one {# match} other {# matches}}', { count: response.total })}

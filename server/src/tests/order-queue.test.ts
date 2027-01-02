@@ -6,7 +6,8 @@ let app: TestApp
 let staff: { token: string }
 const ids: Record<string, number> = {}
 
-type Listed = { total: number; queues?: Record<string, number>; settlements?: number; data: { id: number; queue: string | null; contact_phone: string | null }[] }
+type CustomerNames = { user_name_en: string; user_name_ar: string }
+type Listed = { total: number; queues?: Record<string, number>; settlements?: number; data: (CustomerNames & { id: number; queue: string | null; contact_phone: string | null; payment_review_required: boolean })[] }
 async function list({ q, ...query }: Record<string, string>) {
   const response = await app.fetch(`/api/admin/orders?${new URLSearchParams(query)}`, { headers: { Authorization: `Bearer ${staff.token}`, ...q && { 'X-Order-Search': encodeURIComponent(q) } } })
   assert.equal(response.status, 200)
@@ -39,7 +40,9 @@ before(async () => {
   order('cancelled', { status: 'cancelled' })
   order('failed', { status: 'delivery_failed', method: cash })
   order('partialReturn', { status: 'delivered', method: cash, paid: 'paid' })
-  app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'fulfilment','partial_return','staff')").run(ids.partialReturn)
+  const receipt = app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'fulfilment','partial_return','staff')").run(ids.partialReturn)
+  const line = app.db.prepare('INSERT INTO order_items(order_id,product_id,quantity,unit_price) VALUES (?,2,2,5)').run(ids.partialReturn)
+  app.db.prepare('INSERT INTO return_items(history_id,item_id,quantity) VALUES (?,?,1)').run(receipt.lastInsertRowid, line.lastInsertRowid)
   order('pack', { status: 'confirmed', paid: 'paid', phone: '55550701' })
   const event = app.db.prepare("INSERT INTO order_history(order_id,field,new_value,actor) VALUES (?,'payment','refund','staff')").run(ids.refunded).lastInsertRowid
   app.db.prepare(`INSERT INTO refund_audit(order_id,admin_id,amount,method,history_id,state) VALUES (?,1,4,'cash',?,'completed')`).run(ids.refunded, event)
@@ -73,6 +76,33 @@ it('gives staff every order that still needs work, grouped by the next job, acro
   assert.deepEqual((await list({ view: 'settlement' })).data.map(o => names[o.id]), ['partialReturn', 'returnedCash', 'settlement'])
 })
 
+it('flags an unconfirmed payment for staff only after cleanup stops and until the order closes', async t => {
+  const { startAbandonedOrderCleanup } = await import('../../lib/abandonedOrders.js')
+  const id = app.db.prepare(`INSERT INTO orders(user_id,total,upi_status,upi_session_id,created_at)
+    VALUES (1,12,'pending','checkout',datetime('now','-31 minutes'))`).run().lastInsertRowid
+  t.after(() => { app.db.prepare('DELETE FROM orders WHERE id=?').run(id) })
+  const review = async () => {
+    const response = await app.fetch(`/api/admin/orders/${id}`, { headers: { Authorization: `Bearer ${staff.token}` } })
+    return (await response.json() as { data: { payment_review_required: boolean } }).data.payment_review_required
+  }
+  const original = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', (url: string, init?: RequestInit) => url.startsWith(`http://localhost:${app.port}/`)
+    ? original(url, init) : Response.json({ status: true, data: { transaction: {
+      merchant_requested_order_id: String(id), currency_type: 'KWD', total_price: 12, result: 'PROCESSING',
+    } } }))
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  await startAbandonedOrderCleanup()
+  t.mock.timers.tick(8 * 60_000)
+  await startAbandonedOrderCleanup()
+  assert.equal(await review(), false)
+  t.mock.timers.tick(16 * 60_000)
+  await startAbandonedOrderCleanup()
+  assert.deepEqual((await list({ view: 'queue' })).data.filter(o => o.payment_review_required).map(o => o.id), [id])
+  assert.equal(await review(), true)
+  app.db.prepare("UPDATE orders SET status='cancelled' WHERE id=?").run(id)
+  assert.equal(await review(), false)
+})
+
 it('finds an order by its number or by the phone number on the order', async () => {
   for (const q of ['50000142', '0142', '٠١٤٢', '+965 5000 0142', '0096550000142']) assert.deepEqual(await found(q), [ids.placed], q)
   assert.deepEqual(await found('5000 0318'), [ids.settlement])
@@ -101,4 +131,29 @@ it('puts a full order number first and combines search with filters', async () =
   assert.deepEqual((await (await get('?q=701')).json() as Listed).data.map(o => o.id), [ids.placed, ids.pack])
   const packer = await app.loginAs('staff', ['pack_and_book_courier'])
   assert.equal((await app.fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${packer.token}`, 'X-Order-Search': '0142' } })).status, 403)
+})
+
+it('shows and searches the Kuwait guest name on each order sharing an email', async t => {
+  const email = 'family@example.test'
+  const user = app.db.prepare(`INSERT INTO users(email,password_hash,name_en,name_ar) VALUES (?,'test','Sara','سارة')`).run(email).lastInsertRowid
+  t.after(() => {
+    app.db.prepare('DELETE FROM orders WHERE user_id=?').run(user)
+    app.db.prepare('DELETE FROM users WHERE id=?').run(user)
+  })
+  const add = app.db.prepare('INSERT INTO orders(user_id,total,country,guest_locale,shipping_address) VALUES (?,10,?,?,?)')
+  const address = JSON.stringify({ recipient: 'مها' })
+  const signedIn = Number(add.run(user, 'KW', null, address).lastInsertRowid)
+  const abroad = Number(add.run(user, 'AE', 'ar', address).lastInsertRowid)
+  const legacy = Number(add.run(user, 'KW', 'en', 'Old address').lastInsertRowid)
+  const guest = Number(add.run(user, 'KW', 'ar', address).lastInsertRowid)
+
+  const { data } = await list({ q: email })
+  assert.deepEqual(data.map(o => [o.id, o.user_name_en, o.user_name_ar]), [
+    [guest, 'مها', 'مها'], [legacy, 'Sara', 'سارة'], [abroad, 'Sara', 'سارة'], [signedIn, 'Sara', 'سارة'],
+  ])
+  assert.deepEqual(await found('مها'), [guest])
+  for (const q of ['Sara', 'سارة']) assert.deepEqual(await found(q), [legacy, abroad, signedIn])
+  const response = await app.fetch(`/api/admin/orders/${guest}`, { headers: { Authorization: `Bearer ${staff.token}` } })
+  const { data: detail } = await response.json() as { data: CustomerNames }
+  assert.deepEqual([detail.user_name_en, detail.user_name_ar], ['مها', 'مها'])
 })

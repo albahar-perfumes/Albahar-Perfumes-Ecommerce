@@ -64,8 +64,7 @@ describe('payment', () => {
 
     // Regression guard: a projection-shape mismatch used to send `name: undefined`,
     // which JSON-drops the key and makes uPayments reject the whole charge (422).
-    const charge = getLastUpayChargeBody() as { products: Array<{ name: string; quantity: number; price: number }> }
-    assert.strictEqual(charge.products[0].name, 'عود اختبار (حجم صغير)')
+    assert.partialDeepStrictEqual(getLastUpayChargeBody(), { language: 'ar', products: [{ name: 'عود اختبار (حجم صغير)' }] })
 
     const sig = signOrderId(orderId)
     const ret = await paymentReturn(`order_id=${orderId}&sig=${sig}&result=CAPTURED&track_id=track_123`)
@@ -141,17 +140,95 @@ describe('payment', () => {
     })
   }
 
+  it('uses the checkout language for the gateway and size even when the account language differs', async () => {
+    const items = [{ product_id: 1, variant_id: 2, quantity: 1 }]
+    const { res } = await checkout({ items, address_id: 1, locale: 'en' })
+    assert.strictEqual(res.status, 200)
+    assert.partialDeepStrictEqual(getLastUpayChargeBody(), { language: 'en', products: [{ name: 'Test Oud (Large)' }] })
+    assert.strictEqual(app.db.prepare('SELECT locale FROM users WHERE id=1').pluck().get(), 'ar')
+  })
+
+  it('rejects an invalid delivery phone before charging or saving a Kuwait order', async () => {
+    const address = { street: '3', city: 'Kuwait', area: 'Salmiya' }
+    const items = [{ product_id: 2, quantity: 1 }]
+    const state = () => app.db.prepare(`SELECT stock, (SELECT count(*) FROM orders) AS orders,
+      (SELECT count(*) FROM addresses) AS addresses, (SELECT count(*) FROM redemptions) AS redemptions,
+      (SELECT used_count FROM coupons WHERE code='PERCENT10') AS uses FROM products WHERE id=2`).get()
+    const before = state()
+    const charge = getLastUpayChargeBody()
+    for (const buy_now of [undefined, true]) {
+      const body = { address, items, buy_now, coupon_code: 'PERCENT10' }
+      const guest = await checkout({ ...body, guest_email: 'guest@test.com', phone: 'abc' }, null)
+      const account = await checkout({ ...body, phone: '5000000' })
+      for (const { res, json } of [guest, account]) {
+        assert.strictEqual(res.status, 400)
+        assert.strictEqual(json.error, 'INVALID_PHONE')
+      }
+    }
+    assert.deepStrictEqual(state(), before)
+    assert.strictEqual(getLastUpayChargeBody(), charge)
+  })
+
+  it('only falls back to a saved delivery phone for the signed-in customer', async () => {
+    app.db.exec("UPDATE users SET phone='5000 0001' WHERE id=1")
+    const items = [{ product_id: 1, variant_id: 2, quantity: 1 }]
+    const guest = { items, guest_email: 'customer@test.com', address: { street: '3', area: 'Salmiya' } }
+    assert.strictEqual((await checkout(guest, null)).json.error, 'INVALID_PHONE')
+    assert.strictEqual((await checkout({ ...guest, payment_method: 'cash_on_delivery' }, null)).json.error, 'CASH_PHONE')
+    assert.strictEqual((await checkout({ items, address_id: 1, phone: '' })).json.error, 'INVALID_PHONE')
+    const { res, json } = await checkout({ items, address_id: 1 })
+    assert.strictEqual(res.status, 200)
+    assert.partialDeepStrictEqual(getLastUpayChargeBody(), { customer: { mobile: '+96550000001' } })
+    await app.fetch(`/api/orders/${json.data.order_id}/cancel`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } })
+  })
+
   it('accepts guest checkout with an email and inline address', async () => {
     const { res, json } = await checkout({
       items: [{ product_id: 1, variant_id: 1, quantity: 1 }],
       guest_email: 'guest@test.com',
+      locale: 'ar',
       address: { street: 'Salem Al-Mubarak St', city: 'Kuwait', area: 'Salmiya', block: '10', building: 'Bldg 5', floor: '4', apartment: '42' },
     }, null)
     assert.strictEqual(res.status, 200, JSON.stringify(json))
     assert.ok(json.data.order_id > 0)
+    assert.partialDeepStrictEqual(getLastUpayChargeBody(), { language: 'ar', products: [{ name: 'عود اختبار (حجم صغير)' }] })
     const order = app.db.prepare('SELECT shipping_address FROM orders WHERE id = ?').get(json.data.order_id) as { shipping_address: string }
     const address = JSON.parse(order.shipping_address)
     assert.deepStrictEqual([address.floor, address.apartment], ['4', '42'])
+  })
+
+  it('withholds the payment link when the customer cancels during the charge', async () => {
+    const before = variantStock()
+    const original = globalThis.fetch
+    let started!: () => void, release!: () => void
+    const ready = new Promise<void>(resolve => { started = resolve })
+    const held = new Promise<void>(resolve => { release = resolve })
+    globalThis.fetch = async (url, init) => {
+      const response = await original(url, init)
+      if (String(url).endsWith('/charge')) { started(); await held }
+      return response
+    }
+    try {
+      const pending = customerCheckout()
+      await Promise.race([ready, pending.then(() => assert.fail('No charge request'))])
+      const { order } = getLastUpayChargeBody() as { order: { id: string } }
+      const id = Number(order.id)
+      assert.strictEqual(variantStock(), before - 1)
+      const cancel = await app.fetch(`/api/orders/${id}/cancel`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } })
+      assert.strictEqual(cancel.status, 200)
+      assert.deepStrictEqual(orderRow(id), { status: 'cancelled', upi_status: 'cancelled' })
+      assert.strictEqual(variantStock(), before)
+      release()
+      const { res, json } = await pending
+      const session = app.db.prepare('SELECT upi_session_id FROM orders WHERE id=?').pluck().get(id)
+      assert.deepStrictEqual([res.status, json.data?.url, session], [409, undefined, null])
+      assert.strictEqual(variantStock(), before)
+
+      const late = await paymentReturn(`order_id=${id}&sig=${signOrderId(id)}&track_id=late`)
+      assert.match(late.headers.get('location') ?? '', /status=review/)
+      assert.deepStrictEqual(orderRow(id), { status: 'cancelled', upi_status: 'paid' })
+      assert.strictEqual(variantStock(), before)
+    } finally { release(); globalThis.fetch = original }
   })
 
   it('restores stock once when the customer cancels and the gateway sends a cancellation later', async () => {

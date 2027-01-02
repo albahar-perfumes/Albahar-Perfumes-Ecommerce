@@ -6,7 +6,9 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useLingui } from '@lingui/react'
 import { getMyOrders, getMyAddresses, createAddress, updateAddress, deleteAddress, cancelMyOrder, HttpError } from '../lib/api'
 import { updateProfile } from '../lib/api/auth'
+import { getMyOrderStatus } from '../lib/api/orders'
 import { tokenMatches } from '../lib/api/core'
+import type { OrderStatus } from '../lib/config'
 import type { Order, Address } from '../lib/types'
 import { formatKWD } from '../lib/pricing'
 import { formatAddress } from '../lib/formatAddress'
@@ -24,6 +26,23 @@ import { useDestinations } from '../hooks/useShipping'
 import { countryAbroad } from '../lib/abroad'
 
 const blankAddress: AddressForm = { label: '', street: '', city: '', area: '', block: '', building: '', floor: '', apartment: '' }
+const infoFields = ['name_ar', 'name_en', 'phone'] as const
+
+function addressChanges(original: Address, draft: AddressForm) {
+  const fields = ['label', 'street', 'city', 'area', 'block', 'building', 'floor', 'apartment', 'recipient', 'region', 'postal_code'] as const
+  const changes: Partial<AddressForm> = {}
+  for (const key of fields) {
+    const value = draft[key] ?? ''
+    if (value !== (original[key] ?? '')) changes[key] = value
+  }
+  return { ...changes, expected_address: original }
+}
+
+function focusAddressError(message: HTMLParagraphElement | null) {
+  if (!message || (document.activeElement !== document.body && !message.closest('form')?.contains(document.activeElement))) return
+  message.focus({ preventScroll: true })
+  message.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
 
 // Another tab can log in as someone else. Starting again keeps one shopper's open forms and late answers out of the
 // next shopper's account.
@@ -42,6 +61,7 @@ function Profile() {
   const signedOut = () => !checkSession()
   const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
+  const [cancellations, setCancellations] = useState<Partial<Record<number, 'pending' | 'checking' | 'unknown' | OrderStatus>>>({})
   const [totalOrders, setTotalOrders] = useState(0)
   const [ordersPage, setOrdersPage] = useState(1)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -50,6 +70,8 @@ function Profile() {
   const [loadingOrders, setLoadingOrders] = useState(true)
   const [loadingAddresses, setLoadingAddresses] = useState(true)
   const [addressesFailed, setAddressesFailed] = useState(false)
+  const [addressAction, setAddressAction] = useState<'pending' | { id: number; error: 'default' | 'delete' | 'linked' | 'changedDefault' | 'changedDelete' } | null>(null)
+  const changingAddress = addressAction === 'pending'
   // On phones the panel stays hidden until the orders above it have their height.
   const [waiting, setWaiting] = useState(onPhone)
   const [ordersLast, setOrdersLast] = useState(false)
@@ -67,15 +89,15 @@ function Profile() {
   const [addressesHeight, setAddressesHeight] = useState<number>()
   const [error, setError] = useState<string | null>(null)
   const [showAddressForm, setShowAddressForm] = useState(false)
-  const [editingAddressId, setEditingAddressId] = useState<number | null>(null)
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null)
   const [addrForm, setAddrForm] = useState(blankAddress)
-  const [addrError, setAddrError] = useState('')
+  const [addrError, setAddrError] = useState<'' | 'changed' | 'deleted' | 'invalid' | 'failed'>('')
   const destinations = useDestinations() ?? []
   const [saving, setSaving] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{ message: string; action: (session?: { Authorization: string }) => void } | null>(null)
-  const [editingInfo, setEditingInfo] = useState(false)
   const [infoForm, setInfoForm] = useState({ name_ar: '', name_en: '', phone: '' })
-  const [infoError, setInfoError] = useState('')
+  const [originalInfo, setOriginalInfo] = useState<typeof infoForm | null>(null)
+  const [infoError, setInfoError] = useState<'' | 'names' | 'phone' | 'failed'>('')
   const [savingInfo, setSavingInfo] = useState(false)
 
   // Only the latest read counts, so a slow one cannot undo a newer save.
@@ -190,7 +212,7 @@ function Profile() {
     setLoadingMore(true)
     setWaiting(onPhone())
     setMoreFailed(false)
-    getMyOrders(AbortSignal.timeout(10_000), nextPage, 10, session).then(({ data, total }) => {
+    getMyOrders(AbortSignal.timeout(10_000), nextPage, 10, session, orders[0].id).then(({ data, total }) => {
       setOrders((prev) => [...prev, ...data])
       setOrdersPage(nextPage)
       setTotalOrders(total)
@@ -201,6 +223,26 @@ function Profile() {
       setMoreFailed(true)
       returnFocus('orders-retry')
     })
+  }
+
+  // A lost reply can mean the cancellation succeeded. Only a fresh 'placed' permits another attempt.
+  async function checkOrder(id: number) {
+    const token = currentToken.current
+    if (!token) return
+    setCancellations(prev => ({ ...prev, [id]: 'checking' }))
+    const status = await getMyOrderStatus(id, { Authorization: `Bearer ${token}` }).catch(() => 'unknown' as const)
+    setCancellations(prev => ({ ...prev, [id]: status }))
+    returnFocus(`order-${id}`)
+  }
+
+  function cancelOrder(id: number) {
+    setConfirmAction({ message: i18n.t('Cancel this order?'), action: session => {
+      setCancellations(prev => ({ ...prev, [id]: 'pending' }))
+      cancelMyOrder(id, session).then(() => {
+        setCancellations(prev => ({ ...prev, [id]: 'cancelled' }))
+        returnFocus(`order-${id}`)
+      }, () => checkOrder(id))
+    } })
   }
 
   function retryAddresses() {
@@ -226,9 +268,10 @@ function Profile() {
   }
 
   function openNewAddress() {
+    setAddressAction(null)
     setNotice('')
     setAddressesHeight(undefined)
-    setEditingAddressId(null)
+    setEditingAddress(null)
     setAddrForm(blankAddress)
     setAddrError('')
     setShowAddressForm(true)
@@ -241,14 +284,15 @@ function Profile() {
   }
 
   function closeInfo() {
-    setEditingInfo(false)
+    setOriginalInfo(null)
     returnFocus('info-title')
   }
 
   function openEditAddress(a: Address) {
+    setAddressAction(null)
     setNotice('')
     setAddressesHeight(undefined)
-    setEditingAddressId(a.id)
+    setEditingAddress(a)
     setAddrForm({
       label: a.label || '',
       street: a.street || '',
@@ -271,65 +315,119 @@ function Profile() {
     if (signedOut()) return
     setSaving(true)
     setAddrError('')
-    const promise = editingAddressId
-      ? updateAddress(editingAddressId, addrForm, session)
+    const promise = editingAddress
+      ? updateAddress(editingAddress.id, addressChanges(editingAddress, addrForm), session)
       : createAddress(addrForm, session)
     promise.then(saved => {
       // The list shows the address before the read below answers, in the order the server uses.
-      setAddresses(prev => editingAddressId ? prev.map(a => a.id === editingAddressId ? { ...a, ...saved } : a)
+      setAddresses(prev => editingAddress ? prev.map(a => a.id === editingAddress.id ? { ...a, ...saved } : a)
         : [...prev, saved].sort((a, b) => Number(b.is_default) - Number(a.is_default) || b.id - a.id))
       closeAddress()
       setNotice('address')
       setSaving(false)
       readAddresses()
     }).catch((e) => {
-      setAddrError(e instanceof Error && e.message === 'INVALID_ADDRESS' ? i18n.t('Fill in the required address fields.')
-        : i18n.t('Save failed'))
+      if (editingAddress && e instanceof HttpError && (e.status === 404 || e.message === 'ADDRESS_CHANGED')) {
+        setAddrError(e.status === 404 ? 'deleted' : 'changed')
+        setAddresses(prev => prev.filter(a => a.id !== editingAddress.id))
+        setLoadingAddresses(true)
+        readAddresses()
+      } else {
+        setAddrError(e instanceof Error && e.message === 'INVALID_ADDRESS' ? 'invalid' : 'failed')
+      }
       setSaving(false)
     })
   }
 
-  function setDefaultAddress(id: number) {
-    if (signedOut()) return
-    updateAddress(id, { is_default: true }, session).then(readAddresses).catch(console.error)
+  function refreshChangedAddress(id: number, error: 'changedDefault' | 'changedDelete') {
+    setAddressAction({ id, error })
+    setAddresses(prev => prev.filter(a => a.id !== id))
+    setLoadingAddresses(true)
+    readAddresses()
   }
 
-  function removeAddress(id: number) {
+  function setDefaultAddress(address: Address) {
+    if (changingAddress || signedOut()) return
+    const { id } = address
+    setAddressAction('pending')
+    updateAddress(id, { is_default: true, expected_address: address }, session).then(() => {
+      setAddresses(prev => prev.map(a => ({ ...a, is_default: Number(a.id === id) })))
+      setAddressAction(null)
+      readAddresses()
+    }, e => {
+      if (e instanceof HttpError && e.status === 409 && e.message === 'ADDRESS_CHANGED') {
+        refreshChangedAddress(id, 'changedDefault')
+      } else setAddressAction({ id, error: 'default' })
+    })
+  }
+
+  function removeAddress(address: Address) {
+    if (changingAddress) return
+    const { id } = address
     setConfirmAction({ message: i18n.t('Delete this address?'), action: session => {
-      deleteAddress(id, session).then(readAddresses).catch(console.error)
+      setAddressAction('pending')
+      deleteAddress(id, session, address).then(() => {
+        setAddresses(prev => prev.filter(a => a.id !== id))
+        setAddressAction(null)
+        readAddresses()
+      }, e => {
+        if (e instanceof HttpError && e.message === 'ADDRESS_CHANGED') {
+          refreshChangedAddress(id, 'changedDelete')
+        } else {
+          setAddressAction({ id, error: e instanceof HttpError && e.status === 409 ? 'linked' : 'delete' })
+        }
+      })
     }})
   }
 
   function openEditInfo() {
     setNotice('')
-    setInfoForm({
+    const initial = {
       name_ar: user?.name_ar || '',
       name_en: user?.name_en || '',
       phone: user?.phone || '',
-    })
+    }
+    setOriginalInfo(initial)
+    setInfoForm(initial)
     setInfoError('')
-    setEditingInfo(true)
   }
 
   function saveInfo() {
-    if (signedOut()) return
+    if (savingInfo || signedOut() || !user || !originalInfo) return
     if (!infoForm.name_ar.trim() || !infoForm.name_en.trim()) {
-      setInfoError(i18n.t('Both names are required'))
+      setInfoError('names')
       return
     }
+    // Another tab can change the profile while this draft is open.
+    const changes: Partial<typeof infoForm> = {}
+    for (const field of infoFields) {
+      const value = infoForm[field].trim()
+      if (value !== originalInfo[field].trim()) changes[field] = value
+    }
+    if (!Object.keys(changes).length) return closeInfo()
+    const storedProfile = () => {
+      try {
+        const stored = JSON.parse(localStorage.getItem('user') ?? 'null') as typeof user | null
+        if (stored?.id === user.id) return stored
+      } catch { /* A login can stay in memory when storage is unavailable. */ }
+    }
+    const before = storedProfile()
     setSavingInfo(true)
     setInfoError('')
-    updateProfile({
-      name_ar: infoForm.name_ar.trim(),
-      name_en: infoForm.name_en.trim(),
-      phone: infoForm.phone.trim(),
-    }, session).then((updatedUser) => {
-      updateUser(updatedUser)
+    updateProfile(changes, session).then((updatedUser) => {
+      if (updatedUser.id !== undefined && updatedUser.id !== user.id) throw new Error(i18n.t('Save failed'))
+      const saved = { ...user, ...changes, ...updatedUser }
+      // Keep other tabs' changes to untouched fields, even after leaving Profile.
+      const after = storedProfile()
+      if (before && after) for (const field of infoFields) {
+        if (!(field in changes) && after[field] !== before[field]) Object.assign(saved, { [field]: after[field] })
+      }
+      updateUser(saved)
       closeInfo()
       setNotice('info')
       setSavingInfo(false)
     }).catch((e) => {
-      setInfoError(e instanceof Error ? e.message : i18n.t('Save failed'))
+      setInfoError(e instanceof HttpError && e.status === 422 && e.message === 'Invalid phone number format' ? 'phone' : 'failed')
       setSavingInfo(false)
     })
   }
@@ -339,11 +437,17 @@ function Profile() {
     id: `address-${name}`, name, readOnly: saving, value: addrForm[name], onValue: (value: string) => setAddrForm(form => ({ ...form, [name]: value })),
   })
   const infoField = (name: keyof typeof infoForm) => ({
-    id: `info-${name}`, name, value: infoForm[name], onValue: (value: string) => setInfoForm(form => ({ ...form, [name]: value })),
+    id: `info-${name}`, name, readOnly: savingInfo, value: infoForm[name], onValue: (value: string) => setInfoForm(form => ({ ...form, [name]: value })),
   })
 
   // The saved details can belong to a different shopper than the login. The first effect sorts that out.
   if (!user || !tokenMatches(token, user.id)) return null
+
+  const changedAddress = !changingAddress && (addressAction?.error === 'changedDefault' || addressAction?.error === 'changedDelete') ? addressAction : null
+  const addressWarning = changedAddress && !loadingAddresses && <p className="shop-error" role="alert" tabIndex={-1} ref={focusAddressError}>
+    {changedAddress.error === 'changedDefault' ? i18n.t('This address changed. Review it before setting it as default.')
+      : i18n.t('This address changed. Review it before deleting it.')}
+  </p>
 
   const ordersSection = (
     <section aria-labelledby="orders-title" aria-busy={loadingOrders || loadingMore} style={{ minHeight: ordersLast ? ordersHeight : undefined }}>
@@ -351,11 +455,18 @@ function Profile() {
       <FormError>{error}</FormError>
       {loadingOrders ? <ul className="shop-orders" aria-hidden="true">{[1, 2].map(i => <OrderPlaceholder key={i} />)}</ul>
         : orders.length > 0 ? <ul className="shop-orders">
-          {orders.map(o => (
-            <li key={o.id}>
+          {orders.map(o => {
+            // A late list can still say 'placed' after we have checked this order.
+            const result = o.status === 'placed' ? cancellations[o.id] : undefined
+            const status = result ?? o.status
+            const busy = status === 'pending' || status === 'checking'
+            const retry = status === 'unknown' || status === 'checking'
+            return <li key={o.id}>
               <div className="shop-order-top">
                 <h3 id={`order-${o.id}`} tabIndex={-1}>{i18n.t('Order')} <bdi>#{o.id}</bdi></h3>
-                <span className="shop-tag">{customerStatusLabel(o.status)}</span>
+                <span className="shop-tag" aria-live="polite">
+                  {busy ? i18n.t('Loading...') : status === 'unknown' ? i18n.t('Unknown') : customerStatusLabel(status)}
+                </span>
                 {o.created_at && <time dateTime={isoTime(o.created_at)}>{shopDate(o.created_at, locale)}</time>}
               </div>
               <ul className="shop-lines">
@@ -377,21 +488,20 @@ function Profile() {
               <div className="shop-links">
                 <Link to={`/orders/${o.id}/tracking`} className="shop-link">{i18n.t('Track order')}</Link>
                 <InvoiceButtons id={o.id} />
-                {o.status === 'placed' && (
-                  <Button type="button" variant="ghost"
-                    onClick={() => setConfirmAction({ message: i18n.t('Cancel this order?'), action: session => {
-                      setError(null)
-                      cancelMyOrder(o.id, session).then(() => {
-                        setOrders(prev => prev.map(order => order.id === o.id ? { ...order, status: 'cancelled' } : order))
-                      }).catch(e => setError(e instanceof HttpError && e.status === 400 ? i18n.t(e.message) : i18n.t('Could not cancel this order. Try again.')))
-                    } })}
-                  >
-                    {i18n.t('Cancel')}
+                {(status === 'placed' || busy || retry) && (
+                  <Button type="button" variant="ghost" aria-disabled={busy} onClick={() => {
+                    if (busy || signedOut()) return
+                    if (retry) void checkOrder(o.id)
+                    else cancelOrder(o.id)
+                  }}>
+                    {retry ? i18n.t('Retry') : i18n.t('Cancel')}
                   </Button>
                 )}
               </div>
+              <FormError>{result === 'unknown' ? i18n.t('Could not check the order status. Retry to check again.')
+                : result === 'placed' && i18n.t('Could not cancel this order. Try again.')}</FormError>
             </li>
-          ))}
+          })}
           {(loadingMore || moreFailed) && <li className="shop-more">
             {moreFailed && <div>
               <FormError>{i18n.t('Failed to load orders')}</FormError>
@@ -428,9 +538,9 @@ function Profile() {
           <section className="shop-section" aria-labelledby="info-title">
             <div className="shop-section-head">
               <h2 id="info-title" tabIndex={-1}>{i18n.t('Personal Info')}</h2>
-              {confirmed && user.role !== 'owner' && !editingInfo && <Button type="button" variant="ghost" onClick={openEditInfo}>{i18n.t('Edit')}</Button>}
+              {confirmed && user.role !== 'owner' && !originalInfo && <Button type="button" variant="ghost" onClick={openEditInfo}>{i18n.t('Edit')}</Button>}
             </div>
-            {!confirmed && !editingInfo ? (error && addressesFailed ? <>
+            {!confirmed && !originalInfo ? (error && addressesFailed ? <>
               <FormError>{i18n.t('Failed to load data')}</FormError>
               <Button type="button" variant="ghost" onClick={retryAll}>{i18n.t('Retry')}</Button>
             </> : (
@@ -439,15 +549,17 @@ function Profile() {
                 <span><Skeleton /></span>
                 {user.phone && <span><Skeleton /></span>}
               </div>
-            )) : editingInfo ? (
+            )) : originalInfo ? (
               <form className="shop-form" onSubmit={event => { event.preventDefault(); saveInfo() }}>
                 <Field {...infoField('name_ar')} label={i18n.t('Name (Arabic)')} required autoFocus />
                 <Field {...infoField('name_en')} label={i18n.t('Name (English)')} required />
                 <Field {...infoField('phone')} label={i18n.t('Phone')} type="tel" dir="ltr" autoComplete="tel" />
-                <FormError>{infoError}</FormError>
+                <FormError>{infoError === 'names' ? i18n.t('Both names are required')
+                  : infoError === 'phone' ? `${i18n.t('Phone')}: ${i18n.t('Check your details and try again.')}`
+                  : infoError === 'failed' && i18n.t('Save failed')}</FormError>
                 <div className="shop-form-actions">
                   <SubmitButton busy={savingInfo}>{savingInfo ? i18n.t('Saving...') : i18n.t('Save')}</SubmitButton>
-                  <Button type="button" variant="ghost" onClick={closeInfo}>{i18n.t('Cancel')}</Button>
+                  <Button type="button" variant="ghost" disabled={savingInfo} onClick={closeInfo}>{i18n.t('Cancel')}</Button>
                 </div>
               </form>
             ) : (
@@ -462,13 +574,13 @@ function Profile() {
           <section className="shop-section" aria-labelledby="addresses-title" aria-busy={loadingAddresses} style={{ minHeight: addressesHeight }}>
             <div className="shop-section-head">
               <h2 id="addresses-title" tabIndex={-1}>{i18n.t('Addresses')}</h2>
-              {!showAddressForm && (addresses.length > 0 || addressesFailed) && <Button type="button" variant="ghost" onClick={openNewAddress}><ShopIcon name="plus" />{i18n.t('Add Address')}</Button>}
+              {!showAddressForm && (addresses.length > 0 || addressesFailed) && <Button type="button" variant="ghost" disabled={changingAddress} onClick={openNewAddress}><ShopIcon name="plus" />{i18n.t('Add Address')}</Button>}
             </div>
             {showAddressForm ? <>
-              <h3>{editingAddressId ? i18n.t('Edit Address') : i18n.t('New Address')}</h3>
+              <h3>{editingAddress ? i18n.t('Edit Address') : i18n.t('New Address')}</h3>
               <form className="shop-form shop-address-form" onSubmit={event => { event.preventDefault(); saveAddress() }}>
                 {/* A saved address keeps its country, because the two forms share almost no fields. */}
-                {!editingAddressId && <CountrySelect id="address-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations} disabled={saving}
+                {!editingAddress && <CountrySelect id="address-country" label={i18n.t('Country')} value={addrForm.country} destinations={destinations} disabled={saving}
                   onChange={country => setAddrForm(form => ({ ...form, country, street: '', city: '', region: '', postal_code: '' }))} />}
                 <Field {...addressField('label')} label={i18n.t('Address label')} half={!addrForm.country} autoFocus />
                 {addrForm.country ? <AbroadAddressFields prefix="address" country={addrForm.country} form={addrForm} readOnly={saving}
@@ -481,13 +593,19 @@ function Profile() {
                 <Field {...addressField('floor')} label={i18n.t('Floor')} half />
                 <Field {...addressField('apartment')} label={i18n.t('Apartment')} half />
                 </>}
-                <FormError>{addrError}</FormError>
+                {addrError && <p className="shop-error" role="alert" tabIndex={-1} ref={focusAddressError}>
+                  {addrError === 'changed' ? i18n.t('This address changed. Copy your edits, then cancel and review the saved address.')
+                  : addrError === 'deleted' ? i18n.t('This address was deleted. Copy your edits before you cancel.')
+                  : addrError === 'invalid' ? i18n.t('Fill in the required address fields.')
+                  : i18n.t('Save failed')}
+                </p>}
                 <div className="shop-form-actions">
                   <SubmitButton busy={saving}>{saving ? i18n.t('Saving...') : i18n.t('Save')}</SubmitButton>
                   <Button type="button" variant="ghost" disabled={saving} onClick={closeAddress}>{i18n.t('Cancel')}</Button>
                 </div>
               </form>
             </> : <>
+              {changedAddress && !addresses.some(a => a.id === changedAddress.id) && addressWarning}
               {addressesFailed && <>
                 <FormError>{i18n.t('Failed to load data')}</FormError>
                 <Button type="button" variant="ghost" onClick={retryAddresses}>{i18n.t('Retry')}</Button>
@@ -501,11 +619,17 @@ function Profile() {
                         {!!a.is_default && <span className="shop-tag">{i18n.t('Default')}</span>}
                       </div>
                       <p>{formatAddress(a, i18n.t('Block'), i18n.t('Building'))}</p>
+                      {changedAddress?.id === a.id && addressWarning}
                       <div className="shop-links">
-                        {!a.is_default && <Button type="button" variant="ghost" onClick={() => setDefaultAddress(a.id)}>{i18n.t('Set as default')}</Button>}
-                        <Button type="button" variant="ghost" onClick={() => openEditAddress(a)}>{i18n.t('Edit')}</Button>
-                        <Button type="button" variant="ghost" onClick={() => removeAddress(a.id)}>{i18n.t('Delete')}</Button>
+                        {!a.is_default && <Button type="button" variant="ghost" aria-disabled={changingAddress} onClick={() => setDefaultAddress(a)}>{i18n.t('Set as default')}</Button>}
+                        <Button type="button" variant="ghost" disabled={changingAddress} onClick={() => openEditAddress(a)}>{i18n.t('Edit')}</Button>
+                        <Button type="button" variant="ghost" aria-disabled={changingAddress} onClick={() => removeAddress(a)}>{i18n.t('Delete')}</Button>
                       </div>
+                      {!changingAddress && !changedAddress && addressAction?.id === a.id && <FormError>
+                        {addressAction.error === 'default' ? i18n.t('Could not set this address as default. Try again.')
+                          : addressAction.error === 'linked' ? i18n.t("You can't delete an address linked to an order.")
+                          : i18n.t('Could not delete this address. Try again.')}
+                      </FormError>}
                     </li>
                   ))}
                 </ul> : !addressesFailed && <div className="shop-empty">

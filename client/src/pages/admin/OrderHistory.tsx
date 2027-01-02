@@ -34,7 +34,8 @@ export function OrderHistory({ order, locale, branchName }: { order: AdminOrder;
               {event.items.map(line => {
                 const item = order.items.find(i => i.id === line.item_id)
                 return <p key={line.item_id}>{locale === 'ar' ? item?.product_name_ar : item?.product_name_en} {' '}
-                  {locale === 'ar' ? item?.variant_name_ar : item?.variant_name_en} × {line.quantity}</p>
+                  {locale === 'ar' ? item?.variant_name_ar : item?.variant_name_en} × {line.quantity}
+                  {!!line.stock_held && <strong className="block text-primary-text">{i18n.t('Not added to stock. Check the size and adjust stock manually.')}</strong>}</p>
               })}
             </> : <>
               {reason && <p dir="auto">{reason}</p>}

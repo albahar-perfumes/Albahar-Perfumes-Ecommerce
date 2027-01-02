@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { i18n } from '@lingui/core'
 import { useAuth } from '../contexts/AuthContext'
 import { getMyReviewStatus } from '../lib/api'
-import { getReviewDraft, getReviewSubmission, keepReviewDraft, reconcileReview, submitReview, subscribeReviewSubmissions } from '../lib/reviewSubmission'
+import type { Product } from '../lib/types'
+import { getReview, keepReviewDraft, reconcileReview, submitReview, subscribeReviewSubmissions } from '../lib/reviewSubmission'
 import { Button } from './Button'
 import { Textarea } from './Input'
 
 interface ReviewFormProps {
-  productId: number
+  product: Product
   productName: string
 }
 
@@ -78,22 +79,22 @@ function Stars({ rating, interactive, onChange, size = 'md' }: {
   )
 }
 
-export function ReviewForm({ productId, productName }: ReviewFormProps) {
+export function ReviewForm({ product, productName }: ReviewFormProps) {
   const { user, token, checkSession } = useAuth()
   const userId = user?.id
+  const productId = product.id
   const key = `${userId}:${productId}`
-  const submission = useSyncExternalStore(subscribeReviewSubmissions, () => getReviewSubmission(key))
-  const [draft, setDraft] = useState(() => getReviewDraft(key) ?? { rating: 0, comment: '' })
+  const review = useSyncExternalStore(subscribeReviewSubmissions, () => getReview(key, product))
+  const submission = review?.submission
+  const draft = review?.draft ?? { rating: 0, comment: '' }
   const { rating, comment } = draft
   const edit = (change: Partial<typeof draft>) => {
-    const next = { ...draft, ...change }
-    setDraft(next)
-    keepReviewDraft(key, next)
+    keepReviewDraft(key, product, { ...draft, ...change })
   }
   const [status, setStatus] = useState<'pending' | 'approved' | null>()
-  const submitting = submission?.state === 'sending'
+  const submitting = submission === 'sending'
   const busy = submitting || status === undefined
-  const result = submission && submission.state !== 'sending' && submission.state !== 'failed' ? submission.state : status
+  const result = submission && submission !== 'sending' && submission !== 'failed' ? submission : status
   const focusWithin = useRef(false)
   const keyboardScroll = useRef(false)
   const pointerReady = useRef(false)
@@ -138,6 +139,7 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
   if (result) {
     return <p role="status" ref={notice} tabIndex={-1} className="scroll-mt-4 scroll-mb-[76px] md:scroll-mb-20 bg-surface rounded-lg p-4 sm:p-6 text-center text-sm text-ink">
       {result === 'submitted' ? i18n.t('We received your review. It will appear once approved.')
+        : result === 'changed' ? i18n.t('This product has changed. Your review was not saved.')
         : result === 'pending' ? i18n.t('Pending approval') : i18n.t('You already reviewed this product')}
     </p>
   }
@@ -174,14 +176,14 @@ export function ReviewForm({ productId, productName }: ReviewFormProps) {
       </div>
 
       <div ref={actions} className="scroll-mt-2 scroll-mb-[76px] md:scroll-mb-20">
-        {submission?.state === 'failed' && <p role="alert" className="text-sm text-primary-text font-semibold mb-3">{i18n.t('Failed to submit review')}</p>}
+        {submission === 'failed' && <p role="alert" className="text-sm text-primary-text font-semibold mb-3">{i18n.t('Failed to submit review')}</p>}
         <Button
           onPointerDown={() => { pointerReady.current = !busy; keyboardScroll.current = false }}
           onClick={event => {
             if (busy || (event.detail && !pointerReady.current) || !checkSession()) return
             // An overlapping press must not become a retry when released after an error.
             pointerReady.current = spaceReady.current = false
-            void submitReview(key, productId, draft, { Authorization: `Bearer ${token}` })
+            void submitReview(key, product, { Authorization: `Bearer ${token}` })
           }}
           onKeyDown={event => {
             if (!event.repeat && event.key === ' ') spaceReady.current = !busy

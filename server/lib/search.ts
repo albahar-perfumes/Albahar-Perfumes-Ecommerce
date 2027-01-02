@@ -1,5 +1,5 @@
 import { getDb } from '../db/index.js'
-import { searchProducts } from './elasticsearch.js'
+import { notesSql, searchProducts } from './elasticsearch.js'
 import { catalog } from './pricing.js'
 import { EFFECTIVE_STOCK_SQL } from './stock.js'
 
@@ -24,10 +24,24 @@ function sizeSource(pick: string, where: string) {
   return `(SELECT p.*, v.id AS variant_id, v.name_ar AS variant_name_ar, v.name_en AS variant_name_en,
       coalesce(v.stock, p.stock) AS matched_stock, q.price AS current_price, q.list_price
     FROM products p LEFT JOIN product_variants v ON v.id=(
-      SELECT s.id FROM product_variants s WHERE s.product_id=p.id AND (${pick})
-      ORDER BY s.stock>0 DESC, s.price, s.id LIMIT 1)
+      SELECT s.id FROM product_variants s JOIN products base ON base.id=s.product_id
+      WHERE s.product_id=p.id AND (${pick})
+      ORDER BY s.stock>0 DESC, coalesce(s.price,base.price), s.id LIMIT 1)
     JOIN prices q ON q.product_id=p.id AND q.variant_id IS v.id
     WHERE ${where}) AS products`
+}
+
+const sizePattern = /(?<![\p{L}\d.٫])(?:(\d+)\s*[×x]\s*)?(\d+(?:[.٫]\d+)?)\s*(ml|مل|gm?|غرام|غ|جم)(?![\p{L}\d])/iu
+
+function sizeKey([, count = '1', amount, unit]: RegExpExecArray) {
+  return `${Number(count)}x${Number(amount.replace('٫', '.'))}${/^(ml|مل)$/i.test(unit) ? 'ml' : 'g'}`
+}
+
+// A query can include other words, but the entire catalogue label must be a size.
+function labelSize(label: string | null) {
+  const text = normalize(label ?? '').trim()
+  const size = sizePattern.exec(text)
+  return size && size[0] === text ? sizeKey(size) : null
 }
 
 // The search index identifies products. Sizes, stock and active offers always
@@ -40,17 +54,13 @@ export function searchCatalog(query: string) {
     if (found && !found.size) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: sku, params: [] }
     if (found) return { source: sizeSource('s.sku = ?', 'v.id IS NOT NULL'), stock: 'products.matched_stock', term: '', params: [found.sku] }
   }
-  const size = /(?<![\p{L}\d.])(\d+(?:[.٫]\d+)?)\s*(ml|مل|gm?|غرام|غ|جم)(?![\p{L}\d])/iu.exec(input)
+  const size = sizePattern.exec(input)
   if (!size) return { source: catalog, stock: EFFECTIVE_STOCK_SQL, term: input, params: [] }
-  const term = input.replace(size[0], ' ').trim()
-  const amount = size[1].replace('٫', '.')
-  const units = /^(ml|مل)$/i.test(size[2]) ? ['ml', 'مل'] : ['g', 'gm', 'غ', 'غرام', 'جم']
-  // Staff can enter either local digit set in a size label.
-  const digits = [amount, ...['٠', '۰'].map(zero => amount.replace(/\d/g, d => String.fromCharCode(zero.charCodeAt(0) + Number(d))))]
-  const labels = digits.flatMap(n => units.map(unit => n + unit))
-  const matches = (field: string) => `lower(replace(replace(${field}, ' ', ''), '٫', '.')) IN (${labels.map(() => '?').join(',')})`
-  const source = sizeSource(`${matches('s.name_en')} OR ${matches('s.name_ar')}`, `v.id IS NOT NULL OR ${matches('p.volume')}`)
-  return { source, stock: 'products.matched_stock', term, params: [...labels, ...labels, ...labels] }
+  const term = input.replace(sizePattern, ' ').trim()
+  const key = sizeKey(size)
+  getDb().function('label_size', { deterministic: true }, labelSize)
+  const source = sizeSource('? IN (label_size(s.name_en), label_size(s.name_ar))', 'v.id IS NOT NULL OR label_size(p.volume) = ?')
+  return { source, stock: 'products.matched_stock', term, params: [key, key] }
 }
 
 export const RANKED_ORDER = " ORDER BY instr(?, ',' || products.id || ',')"
@@ -68,8 +78,9 @@ export async function productSearchFilter(query: string): Promise<{ sql: string;
   // Keep the SKU comparison literal, including hyphens and underscores.
   const words = term.split(' ')
   if (words.length > 32) return { sql: '0', params: [] }
-  const contains = `instr(lower(products.name_ar || ' ' || products.name_en || ' ' || coalesce(products.tags, '') || ' ' ||
-      coalesce(products.description_ar, '') || ' ' || coalesce(products.description_en, '')), lower(?)) > 0`
+  getDb().function('normalize_search', { deterministic: true }, normalize)
+  const contains = `instr(lower(normalize_search(concat_ws(' ', products.name_ar, products.name_en, products.tags,
+      products.description_ar, products.description_en, ${notesSql('ar')}, ${notesSql('en')}))), lower(?)) > 0`
   return {
     sql: `(${words.map(() => contains).join(' AND ')}) OR instr(lower(products.sku), lower(?)) > 0
       OR products.id IN (${exact.map(() => '?').join(',')})`,

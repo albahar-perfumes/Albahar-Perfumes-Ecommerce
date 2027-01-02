@@ -48,8 +48,14 @@ function syncLater() {
 }
 
 async function createIndex(c: Client): Promise<void> {
+  const notes = {
+    notes_ar: { type: 'text', analyzer: 'arabic_analyzer' },
+    notes_en: { type: 'text' },
+  } as const
   const exists = await c.indices.exists({ index: INDEX })
-  if (!exists) {
+  if (exists) {
+    await c.indices.putMapping({ index: INDEX, properties: notes })
+  } else {
     await c.indices.create({
       index: INDEX,
       settings: {
@@ -68,6 +74,7 @@ async function createIndex(c: Client): Promise<void> {
           name_en: { type: 'text', fields: { raw: { type: 'keyword' } } },
           description_ar: { type: 'text', analyzer: 'arabic_analyzer' },
           description_en: { type: 'text' },
+          ...notes,
           tags: { type: 'text' },
           category_id: { type: 'integer' },
           price: { type: 'float' },
@@ -81,8 +88,14 @@ async function createIndex(c: Client): Promise<void> {
   }
 }
 
+export function notesSql(lang: 'ar' | 'en') {
+  return `concat_ws(' ', json_extract(products.details, '$.top.${lang}'),
+    json_extract(products.details, '$.heart.${lang}'), json_extract(products.details, '$.base.${lang}'))`
+}
+
 type IndexedProduct = { id: number; featured: number } & Record<string, string | number | null>
-const indexedFields = 'id, name_ar, name_en, description_ar, description_en, tags, category_id, price, featured, sku, slug, images'
+const indexedFields = `id, name_ar, name_en, description_ar, description_en, tags, category_id, price, featured, sku, slug, images,
+  ${notesSql('ar')} AS notes_ar, ${notesSql('en')} AS notes_en`
 const indexed = (product: IndexedProduct) => ({ ...product, featured: product.featured === 1 })
 
 /** Copies the saved product to the index, or removes one that staff deleted. */
@@ -128,7 +141,7 @@ async function bulkIndexAll(c: Client): Promise<void> {
 function wordsMatch(term: string, loose: boolean): estypes.QueryDslQueryContainer {
   // The Arabic analyzer keeps "ال" on a word that a shopper has only started to type.
   const words = term.split(' ').map(word => word.replace(/^ال/, '')).filter(word => word.length > 1)
-  const fields = ['name_ar', 'name_en', 'description_ar', 'description_en', 'tags^2']
+  const fields = ['name_ar', 'name_en', 'description_ar', 'description_en', 'notes_ar', 'notes_en', 'tags^2']
   return { bool: {
     minimum_should_match: loose ? '1<60%' : '100%',
     should: (words.length ? words : [term]).map(query => ({ bool: { should: [

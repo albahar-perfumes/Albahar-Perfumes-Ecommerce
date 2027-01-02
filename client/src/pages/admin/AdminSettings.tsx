@@ -4,7 +4,7 @@ import { useLingui } from '@lingui/react'
 import { visibleCharacter } from '../../../../server/lib/settingTexts'
 import { Button } from '../../components/Button'
 import { Input, Textarea } from '../../components/Input'
-import { useSettings, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
+import { useSettings, type DeliveryNumbers, type SettingsPatch, type StoreSettings } from '../../contexts/SettingsContext'
 import { HttpError } from '../../lib/api/core'
 import { ShopIcon } from '../../components/shop/ShopIcon'
 import { focusOnMount } from './focusOnMount'
@@ -30,10 +30,12 @@ function showField({ target }: FocusEvent<HTMLElement>) {
 
 export default function AdminSettings() {
   useLingui()
-  const { stored: settings, save, failed, reload } = useSettings()
+  const { stored: settings, save, failed, pending, reload } = useSettings()
   const [section, setSection] = useState('delivery')
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
+  const [deliveryFrom, setDeliveryFrom] = useState<Partial<DeliveryNumbers>>({})
+  const [conflict, setConflict] = useState(false)
   // `stale` means that a colleague changed the list after staff started from it. `reloading` holds the settings that staff chose to replace, until they edit again.
   const [searches, setSearches] = useState<NonNullable<SettingsPatch['popularSearches']> & { stale?: boolean; reloading?: StoreSettings }>()
   const addTerm = useRef<HTMLButtonElement>(null)
@@ -74,6 +76,25 @@ export default function AdminSettings() {
     social: i18n.t('Social links'), announcement: i18n.t('Announcement bar'),
     homepage: i18n.t('Homepage video'), searches: i18n.t('Popular searches'),
   }
+  const deliveryLabels = {
+    deliveryFee: i18n.t('Fallback delivery fee (KD)'), freeDeliveryThreshold: i18n.t('Free delivery from (KD, optional)'),
+    cashOrderLimit: i18n.t('Cash order limit (KD)'), returnDays: i18n.t('Return window for sealed products (days)'),
+  }
+  const deliveryKeys = Object.keys(deliveryLabels) as (keyof DeliveryNumbers)[]
+  const conflicts = deliveryKeys.filter(key => key in deliveryFrom && settings[key] !== deliveryFrom[key]
+    && settings[key] !== (draft[key] === '' ? null : Number(draft[key])))
+  if (conflict && !pending && !failed && !conflicts.length) setConflict(false)
+  function clearDraft() {
+    setDraft({}); setDeliveryFrom({}); setConflict(false); setSearches(undefined)
+  }
+  function review(current: StoreSettings, keep: boolean) {
+    const next = { ...draft }, originals = { ...deliveryFrom }
+    for (const key of conflicts) {
+      if (keep) Object.assign(originals, { [key]: current[key] })
+      else { delete originals[key]; delete next[key] }
+    }
+    setDeliveryFrom(originals); setDraft(next); setConflict(false)
+  }
   const saved = settings.popularSearches ?? []
   const terms = searches?.to ?? saved
   function editTerms(next: typeof terms) {
@@ -91,7 +112,13 @@ export default function AdminSettings() {
   /** Keeps only the entries that differ from the saved settings. */
   function edit(name: string, value: string, saved: string | number | boolean | null) {
     const next = { ...draft, [name]: value }
-    if (value === String(saved ?? '')) delete next[name]
+    if (typeof saved === 'number' || saved === null) {
+      // A focus refresh can change the saved number while staff are still typing.
+      const key = name as keyof DeliveryNumbers
+      const originals = { [key]: saved, ...deliveryFrom }
+      if (saved === originals[key] && value === String(saved ?? '')) { delete next[key]; delete originals[key] }
+      setDeliveryFrom(originals)
+    } else if (value === String(saved ?? '')) delete next[name]
     setDraft(next)
   }
   function checkBrackets(input: HTMLInputElement | HTMLTextAreaElement | null, check = true) {
@@ -119,12 +146,14 @@ export default function AdminSettings() {
           changes[name] = value
       }
     }
-    if (!Object.keys(changes).length || saving) return
+    if (!Object.keys(changes).length || saving || conflict || searches?.stale) return
+    if (Object.keys(deliveryFrom).length) changes.deliveryFrom = deliveryFrom
     setSaving(true)
-    try { await save(changes); setDraft({}); setSearches(undefined); setResult('saved') }
+    try { await save(changes); clearDraft(); setResult('saved') }
     catch (error) {
-      if (searches && error instanceof HttpError && error.status === 409) {
-        setSearches({ ...searches, stale: true })
+      if (error instanceof HttpError && error.status === 409 && (searches || changes.deliveryFrom)) {
+        if (searches) setSearches({ ...searches, stale: true })
+        else setConflict(true)
         reload()
       } else setResult('error')
     }
@@ -136,14 +165,14 @@ export default function AdminSettings() {
     <form onSubmit={submit} onChange={() => setResult(null)} className="max-w-5xl">
       <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
         <h1 className="font-display text-3xl">{i18n.t('Store settings')}</h1>
-        <Button disabled={saving || searches?.stale || !unsaved}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
+        <Button disabled={saving || searches?.stale || conflict || !unsaved}>{saving ? i18n.t('Saving...') : i18n.t('Save section')}</Button>
       </div>
       <div className="grid lg:grid-cols-[12rem_1fr] gap-6">
         <nav className="flex flex-wrap lg:flex-col gap-1 lg:border-e border-border pe-3">
           {Object.entries(sections).map(([key, label]) => (
             <button type="button" key={key} disabled={saving} aria-pressed={key === section}
               className="min-h-11 px-3 text-start rounded-sm hover:bg-surface aria-pressed:bg-primary-dim/30 aria-pressed:text-primary-text"
-              onClick={() => { if (key !== section) ask(unsaved, () => { setSection(key); setDraft({}); setSearches(undefined); setResult(null) }) }}>{label}</button>
+              onClick={() => { if (key !== section) ask(unsaved, () => { setSection(key); clearDraft(); setResult(null) }) }}>{label}</button>
           ))}
         </nav>
         <fieldset key={section} disabled={saving} className="min-w-0 grid sm:grid-cols-2 gap-4 items-end [&_input]:mt-1">
@@ -185,10 +214,18 @@ export default function AdminSettings() {
             <p>{i18n.t('When video is off, shoppers see the poster. Staff can still play the preview.')}</p>
           </div>}
           {section === 'delivery' && <>
-            <label>{i18n.t('Fallback delivery fee (KD)')}<Input type="number" min="0" step="0.001" required {...field('deliveryFee', settings.deliveryFee)} /></label>
-            <label>{i18n.t('Free delivery from (KD, optional)')}<Input type="number" min="0" step="0.001" {...field('freeDeliveryThreshold', settings.freeDeliveryThreshold)} /></label>
-            <label>{i18n.t('Cash order limit (KD)')}<Input type="number" min="0" step="0.001" required {...field('cashOrderLimit', settings.cashOrderLimit)} /></label>
-            <label>{i18n.t('Return window for sealed products (days)')}<Input type="number" min="1" max="3650" required {...field('returnDays', settings.returnDays)} /></label>
+            {conflict && <div role="alert" tabIndex={-1} ref={focusOnMount} className="sm:col-span-2 space-y-2 outline-none">
+              <p className="text-destructive">{i18n.t('Another editor changed these values. Review them before saving again.')}</p>
+              {pending ? i18n.t('Loading...') : failed ? <Button type="button" onClick={reload}>{i18n.t('Retry')}</Button> : <>
+                {conflicts.map(key => <p key={key}>{deliveryLabels[key]}: {settings[key] ?? i18n.t('Disabled')}</p>)}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={() => review(settings, false)}>{i18n.t('Use saved values')}</Button>
+                  <Button type="button" variant="outline" onClick={() => review(settings, true)}>{i18n.t('Keep my edits')}</Button>
+                </div>
+              </>}
+            </div>}
+            {deliveryKeys.map(key => <label key={key}>{deliveryLabels[key]}<Input type="number" required={key !== 'freeDeliveryThreshold'}
+              {...key === 'returnDays' ? { min: 1, max: 3650 } : { min: 0, step: 0.001 }} {...field(key, settings[key])} /></label>)}
             <h2 className="sm:col-span-2 text-xl font-display mt-3">{i18n.t('Delivery estimate')}</h2>
           </>}
           {section === 'contact' && <>

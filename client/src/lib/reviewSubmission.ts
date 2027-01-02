@@ -1,12 +1,15 @@
 import { createReview, HttpError } from './api'
+import type { Product } from './types'
 
 type Draft = { rating: number; comment: string }
-type Submission = { state: 'sending' | 'failed' | 'submitted' | 'duplicate' | 'pending' | 'approved' }
+type Review = {
+  product: Pick<Product, 'sku' | 'name_en' | 'name_ar'>
+  draft?: Draft
+  submission?: 'sending' | 'failed' | 'submitted' | 'duplicate' | 'changed' | 'pending' | 'approved'
+}
 
-// Keep only attempted submissions across storefront navigation. A reload checks /reviews/mine.
-const submissions = new Map<string, Submission>()
-// The latest stars and comment for each shopper and product, until the server has the review.
-const drafts = new Map<string, Draft>()
+// One draft and its submission per shopper and product. A reload checks /reviews/mine.
+const reviews = new Map<string, Review>()
 const listeners = new Set<() => void>()
 
 export function subscribeReviewSubmissions(listener: () => void) {
@@ -14,46 +17,49 @@ export function subscribeReviewSubmissions(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 
-export function getReviewSubmission(key: string) {
-  return submissions.get(key)
+export function getReview(key: string, product: Product) {
+  const review = reviews.get(key)
+  const original = review?.product
+  // The catalogue allows a name or SKU correction. Only a change to all three replaces the product.
+  if (original && original.sku !== product.sku && original.name_en !== product.name_en && original.name_ar !== product.name_ar) return
+  return review
 }
 
-export function getReviewDraft(key: string) {
-  return drafts.get(key)
+export function keepReviewDraft(key: string, product: Product, draft: Draft) {
+  const { sku, name_en, name_ar } = product
+  const review = getReview(key, product) ?? { product: { sku, name_en, name_ar } }
+  publish(key, { ...review, draft })
 }
 
-export function keepReviewDraft(key: string, draft: Draft) {
-  drafts.set(key, draft)
-}
-
-function publish(key: string, submission?: Submission) {
-  if (submission) submissions.set(key, submission)
-  else submissions.delete(key)
+function publish(key: string, review?: Review) {
+  if (review) reviews.set(key, review)
+  else reviews.delete(key)
   listeners.forEach(listener => listener())
 }
 
 export function reconcileReview(key: string, state: 'pending' | 'approved' | null) {
-  if (state) drafts.delete(key)
-  const previous = submissions.get(key)
+  const previous = reviews.get(key)
   if (!previous) return
   // Only a lookup after server confirmation can tell us moderation removed the review.
-  if (state) publish(key, { state })
-  else if (previous.state === 'pending' || previous.state === 'approved') publish(key)
+  if (state) publish(key, { product: previous.product, submission: state })
+  else if (previous.submission === 'pending' || previous.submission === 'approved') publish(key)
 }
 
-export async function submitReview(key: string, productId: number, draft: Draft, headers: HeadersInit) {
-  const previous = submissions.get(key)
-  if (!draft.rating || (previous && previous.state !== 'failed')) return
-  const sending: Submission = { state: 'sending' }
+export async function submitReview(key: string, product: Product, headers: HeadersInit) {
+  const review = getReview(key, product)
+  if (!review?.draft?.rating || (review.submission && review.submission !== 'failed')) return
+  const { draft, product: expected_product } = review
+  const sending: Review = { ...review, submission: 'sending' }
   publish(key, sending)
-  let result: Submission
+  let submission: Review['submission']
   try {
-    await createReview({ product_id: productId, rating: draft.rating, comment: draft.comment.trim() || undefined }, headers)
-    result = { state: 'submitted' }
+    await createReview({ product_id: product.id, rating: draft.rating, comment: draft.comment.trim() || undefined, expected_product }, headers)
+    submission = 'submitted'
   } catch (error) {
-    result = error instanceof HttpError && error.status === 409 ? { state: 'duplicate' } : { state: 'failed' }
+    submission = error instanceof HttpError && error.status === 409
+      ? error.message === 'REVIEW_PRODUCT_CHANGED' ? 'changed' : 'duplicate'
+      : 'failed'
   }
-  if (submissions.get(key) !== sending) return
-  if (result.state !== 'failed') drafts.delete(key)
-  publish(key, result)
+  if (reviews.get(key) !== sending) return
+  publish(key, { product: expected_product, submission, draft: submission === 'failed' ? draft : undefined })
 }

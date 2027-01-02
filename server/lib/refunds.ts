@@ -8,15 +8,34 @@ export const refundRequest = z.object({
   note: z.string().trim().min(1).max(500),
 }).strict()
 
+// Discounted Kuwait orders store the line total in paid_fils. Older orders
+// without an allocation retain the gross ceiling. Export lines use insertion order.
+// Use the highest possible value of the units received across all receipts,
+// counting each extra fils in an uneven split at most once (see shipments.ts).
+const returnedFils = `(SELECT sum(CASE WHEN paid IS NULL THEN unit * received
+    ELSE min(unit * received, paid / units * received + min(paid % units, received)) END)
+  FROM (SELECT round(i.unit_price*1000) AS unit, i.quantity AS units, sum(r.quantity) AS received,
+      CASE WHEN o.export_data IS NOT NULL THEN json_extract(o.export_data, '$.lines[' ||
+        (SELECT count(*) FROM order_items WHERE order_id=o.id AND id<i.id) || '].paidFils') ELSE i.paid_fils END AS paid
+    FROM order_history h JOIN return_items r ON r.history_id=h.id JOIN order_items i ON i.id=r.item_id
+    WHERE h.order_id=o.id AND h.new_value='partial_return' AND i.order_id=o.id
+    GROUP BY i.id))`
+
 // Round each entry separately so split payments add up exactly in fils.
 export const refundableBalance = `CASE WHEN o.payment_status='paid' AND o.upi_status IS NOT 'refund_pending'
-  AND (o.status IN ('returned','cancelled') OR (o.status='delivered' AND EXISTS (
-    SELECT 1 FROM order_history WHERE order_id=o.id AND new_value='partial_return')))
-  THEN round(o.total*1000) - coalesce((SELECT sum(round(amount*1000)) FROM refund_audit
-    WHERE order_id=o.id AND state <> 'rejected'),0) END`
+  THEN max(0, CASE WHEN o.status IN ('returned','cancelled') THEN round(o.total*1000)
+    WHEN o.status='delivered' THEN min(round(o.total*1000), ${returnedFils}) END
+    - coalesce((SELECT sum(round(amount*1000)) FROM refund_audit
+      WHERE order_id=o.id AND state <> 'rejected'),0)) END`
 
 function refundableFils(id: number) {
   return getDb().prepare(`SELECT ${refundableBalance} FROM orders o WHERE o.id=?`).pluck().get(id) as number | null | undefined
+}
+
+function markFullyRefunded(id: number, actor: { staffId: number } | 'gateway') {
+  const balance = getDb().prepare(`SELECT round(total*1000) - (SELECT sum(round(amount*1000)) FROM refund_audit
+    WHERE order_id=orders.id AND state='completed') FROM orders WHERE id=?`).pluck().get(id)
+  if (balance === 0) changeOrder(id, { payment_status: 'refunded' }, actor)
 }
 
 export function recordRefund(id: number, staffId: number, refund: z.infer<typeof refundRequest>, revision: string | undefined) {
@@ -30,7 +49,7 @@ export function recordRefund(id: number, staffId: number, refund: z.infer<typeof
     const event = record(id, 'payment', null, 'refund', actor, refund.note)
     db.prepare(`INSERT INTO refund_audit(order_id,admin_id,amount,method,history_id,state)
       VALUES (?,?,?,?,?,'completed')`).run(id, staffId, refund.amount, refund.method, event)
-    if (balance === fils) changeOrder(id, { payment_status: 'refunded' }, actor)
+    markFullyRefunded(id, actor)
   }).immediate()
 }
 
@@ -72,9 +91,7 @@ export function settleGatewayRefund(id: number, requestId: number, reference: st
     if (!db.prepare(`UPDATE OR IGNORE refund_audit SET state='completed', provider_reference=? WHERE id=?`).run(reference, requestId).changes) return false
     db.prepare("UPDATE orders SET upi_status='paid' WHERE id=?").run(id)
     record(id, 'payment', null, 'refund_confirmed', { staffId })
-    const balance = db.prepare(`SELECT round(total*1000) - (SELECT sum(round(amount*1000)) FROM refund_audit
-      WHERE order_id=orders.id AND state='completed') FROM orders WHERE id=?`).pluck().get(id)
-    if (balance === 0) changeOrder(id, { payment_status: 'refunded' }, 'gateway')
+    markFullyRefunded(id, 'gateway')
     return true
   }).immediate()
 }

@@ -11,7 +11,7 @@ import { getCategories } from '../../lib/api/products'
 import { shopImages } from '../../lib/shopImages'
 import { ShopPhoto } from '../../components/shop/ShopPhoto'
 import {
-  createPagePreview, fillSections, getHomepageItems, getPageEditor, getProductChoices, originalSections, pageTooLarge, sectionBooks, sectionLimit, updatePage, uploadHomepageMedia,
+  createPagePreview, fillSections, getHomepageItems, getPageEditor, getProductChoices, originalSections, pageTooLarge, sectionBooks, sectionLimit, staleProductSection, updatePage, uploadHomepageMedia,
   type HomeHero, type HomeRow, type PageEditor, type HomeSection,
 } from '../../lib/api/homepage'
 import { CampaignMedia, SectionImages, type FileKind, type Slot } from './homepage/CampaignMedia'
@@ -59,6 +59,7 @@ function messages(campaign: boolean) {
     live: campaign ? i18n.t('Page published in both languages.') : i18n.t('Homepage published in both languages.'), restored: i18n.t('Previous version restored as a draft. Publish to update the shop.'),
     discarded: i18n.t('Draft discarded. Showing the published version.'), saving: i18n.t('Saving...'), checking: i18n.t('Checking the file...'),
     conflict: i18n.t('Another editor saved changes. Reload to open the latest version.'),
+    product: i18n.t("We couldn't confirm the selected product. Choose the button destination again before publishing."),
     invalid: i18n.t('Check the captions, media and destination before saving.'),
     failed: i18n.t('Could not confirm the change. Check your connection and reload.'),
     denied: i18n.t('You do not have access to this page. Ask the owner for permission.'),
@@ -149,7 +150,7 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
   }, [dirty, busy, navigate])
   const compare = dirty || !!page.draft
   const publishedBy = page.publishedBy
-  const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal), getProductChoices(signal)]))
+  const catalogue = useAdminFetch(signal => Promise.all([getCategories(signal, 'no-cache'), getProductChoices(signal)]))
   // Chosen products come from the catalogue above. Asking the server on every move in
   // the list would count toward the admin request limit and could block a save.
   const automatic = sections.filter(s => s.type === 'product-row' && s.content.source !== 'chosen')
@@ -223,9 +224,14 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
     else if (error instanceof HttpError && error.status === 409) { setStale(true); setStatus('conflict') }
     else setStatus(error instanceof HttpError && error.status === 422 ? 'invalid' : 'failed')
   }
+  // The fieldset stays disabled until React commits the failed publication.
+  useEffect(() => {
+    if (status === 'product' && !busy) focusField(document.getElementsByName('destination')[0])
+  }, [status, busy])
   async function persist(action: Action) {
     const active = document.activeElement
     const selection = active instanceof HTMLInputElement ? [active.selectionStart, active.selectionEnd] : null
+    let restoreFocus = true
     setBusy(true); setStatus('saving')
     try {
       const result = await updatePage(action, page.revision, action === 'draft' || action === 'publish' ? sections : undefined, slug)
@@ -233,9 +239,16 @@ function Editor({ initial, reload }: { initial: PageEditor; reload: () => void }
       setPage(result); setSections(next); setLive(false); setLink('')
       if (action === 'restore' || action === 'discard') { setIndex(0); setMedia(false); setDetails(false); setSlot('desk') }
       setStatus(({ draft: 'saved', publish: 'live', restore: 'restored', discard: canCompare ? 'discarded' : 'blank' } as const)[action])
-    } catch (error) { handleError(error) }
-    finally {
-      setBusy(false); focusAfter(active)
+    } catch (error) {
+      const productSection = staleProductSection(error)
+      if (productSection !== undefined) {
+        restoreFocus = false
+        setIndex(productSection); setDetails(true); setMedia(false)
+        setStatus('product'); catalogue.reload()
+      } else handleError(error)
+    } finally {
+      setBusy(false)
+      if (restoreFocus) focusAfter(active)
       if (active instanceof HTMLInputElement && selection && selection[0] !== null) {
         requestAnimationFrame(() => active.setSelectionRange(selection[0], selection[1]))
       }

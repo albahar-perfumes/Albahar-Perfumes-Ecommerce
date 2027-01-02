@@ -30,5 +30,5 @@ export function changePasswordApi(current_password: string, password: string, si
 }
 
 export function updateProfile(data: { name_ar?: string; name_en?: string; phone?: string }, headers?: HeadersInit) {
-  return fetchApi<User>('/auth/me', { method: 'PUT', headers, body: JSON.stringify(data) })
+  return fetchApi<Partial<User>>('/auth/me', { method: 'PUT', headers, body: JSON.stringify(data) })
 }

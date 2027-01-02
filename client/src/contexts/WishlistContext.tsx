@@ -79,8 +79,10 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   const retry = () => { setAccount(null); setWriting(null); setRefresh(n => n + 1) }
   function toggle(id: number) {
     if (!session) {
-      const current = guestWishlist.get()
-      guestWishlist.set(current.includes(id) ? current.filter(i => i !== id) : [id, ...current])
+      // The heart shows the intended action, but another tab may have changed the list.
+      const latest = guestWishlist.latest()
+      if (guest.includes(id)) guestWishlist.set(latest.filter(i => i !== id))
+      else guestWishlist.set(latest.includes(id) ? latest : [id, ...latest])
       return
     }
     if (!active || active.error || write.current || !checkSession()) return

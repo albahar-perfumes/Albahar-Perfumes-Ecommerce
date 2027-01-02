@@ -50,8 +50,8 @@ interface AdminPage<T> {
   limit?: number
 }
 
-export function useAdminPage<P extends AdminPage<unknown>>(fetchPage: (page: number, signal: AbortSignal) => Promise<P>, errorMsg: string, filter = '') {
-  const [page, setPage] = useState(1)
+export function useAdminPage<P extends AdminPage<unknown>>(fetchPage: (page: number, signal: AbortSignal) => Promise<P>, errorMsg: string, filter = '', initialPage = 1) {
+  const [page, setPage] = useState(initialPage)
   const result = useAdminFetch(async signal => {
     const response = await fetchPage(page, signal)
     const pages = Math.max(1, Math.ceil(response.total / (response.limit ?? 50)))

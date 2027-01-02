@@ -1,6 +1,7 @@
 import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createFullTestApp, type TestApp } from './helpers.js'
+import { createOrder } from '../../lib/createOrder.js'
 import { changeOrder, startOrder } from '../../lib/orderState.js'
 
 let app: TestApp
@@ -106,6 +107,33 @@ it('sends wholesale prices only to staff who can edit them', async () => {
   assert.ok(!(await saved.text()).includes('wholesale_price'))
 })
 
+it('checks the original bottle and only the prices being saved, including blank overrides', async () => {
+  const owner = await app.loginAs('owner'), wholesale = await app.loginAs('staff', ['edit_wholesale_prices'])
+  const put = (path: string, body: object, user = owner) => app.fetch(`/api/admin/${path}`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${user.token}` }, body: JSON.stringify(body),
+  })
+  const product = { sku: 'TEST-002', name_en: 'Test Musk', name_ar: 'مسك اختبار', volume: null }
+  const size = { sku: 'TEST-001', name_en: 'Test Oud', name_ar: 'عود اختبار', size_en: 'Small', size_ar: 'حجم صغير' }
+  for (const [path, target, price] of [['products/2', product, 1500], ['variants/1', size, 2000]] as const) {
+    const retail = { price: 20, price_target: { ...target, price } }
+    const trade = { wholesale_price: 8, price_target: { ...target, wholesale_price: null } }
+    for (const key of Object.keys(target)) {
+      const stale = await put(path, { ...retail, price_target: { ...retail.price_target, [key]: 'different' } })
+      assert.deepEqual([stale.status, await stale.json()], [409, { ok: false, error: 'PRICE_TARGET_CHANGED' }], key)
+    }
+    assert.equal((await put(path, retail)).status, 200)
+    assert.equal((await put(path, { ...trade, price: 1 }, wholesale)).status, 403)
+    assert.equal((await put(path, trade, wholesale)).status, 200)
+    assert.equal((await put(path, { ...trade, wholesale_price: 5 }, wholesale)).status, 409)
+    const combined = { price: 10, wholesale_price: null, price_target: { ...target, price, wholesale_price: 8 } }
+    const stale = await put(path, combined)
+    assert.deepEqual([stale.status, await stale.json()], [409, { ok: false, error: 'PRICE_CHANGED' }])
+    const retry = await put(path, { ...combined, price_target: { ...target, price: 20, wholesale_price: 8 } })
+    assert.equal(retry.status, 200)
+    assert.partialDeepStrictEqual(await retry.json(), { data: { price: 10, wholesale_price: null } })
+  }
+})
+
 it('shows customers to staff who can view orders and nobody else', async () => {
   const other = await app.loginAs('staff', ['manage_staff', 'edit_wholesale_prices', 'create_manual_orders'])
   await get('customers', other, 403)
@@ -138,7 +166,7 @@ it('refuses a stock change when an order changed the stock after staff opened th
     const read = () => app.db.prepare(`SELECT price, stock FROM ${table} WHERE id=?`).get(id) as { price: number; stock: number }
     app.db.prepare(`UPDATE ${table} SET stock=8 WHERE id=?`).run(id)
     const before = read(), logged = audits()
-    const stale = await put(path, { price: before.price + 1, stock: 20, stock_was: 9 })
+    const stale = await put(path, { price: before.price + 1, price_target: { price: 0 }, stock: 20, stock_was: 9 })
     assert.deepEqual([stale.status, await stale.json()], [409, { ok: false, error: 'STOCK_CHANGED' }])
     assert.deepEqual([read(), audits()], [before, logged])
     assert.equal((await put(path, { stock: 20, stock_was: 8 })).status, 200)
@@ -146,4 +174,45 @@ it('refuses a stock change when an order changed the stock after staff opened th
     assert.equal((await put(path, { stock: 6 })).status, 200)
     assert.equal(read().stock, 6)
   }
+})
+
+it('checks the bottle staff opened before saving its stock, even if the count is unchanged', async () => {
+  const editor = await app.loginAs('staff', ['edit_products_and_stock'])
+  const put = (path: string, body: object) => app.fetch(`/api/admin/${path}`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${editor.token}` }, body: JSON.stringify(body),
+  })
+  const product = { sku: 'TEST-003', name_en: 'Out of Stock', name_ar: 'منتج نفذ', volume: null }
+  const size = { sku: 'TEST-001', name_en: 'Test Oud', name_ar: 'عود اختبار', size_en: 'Large', size_ar: 'حجم كبير' }
+  for (const [path, target, stock, edit] of [
+    ['products/3', product, 0, { volume: '30 ml' }], ['variants/2', size, 3, { name_ar: '٣٠ مل' }],
+  ] as const) {
+    const body = { stock: 7, stock_was: stock, stock_target: target }
+    for (const key of Object.keys(target)) {
+      const stale = await put(path, { ...body, stock_target: { ...target, [key]: 'different' } })
+      assert.deepEqual([stale.status, await stale.json()], [409, { ok: false, error: 'STOCK_TARGET_CHANGED' }], key)
+    }
+    // A single save can deliberately change the label and the quantity together.
+    assert.equal((await put(path, { ...body, ...edit })).status, 200)
+    const stale = await put(path, body)
+    assert.deepEqual([stale.status, await stale.json()], [409, { ok: false, error: 'STOCK_CHANGED' }])
+  }
+})
+
+it('does not put the last bottle back on sale when staff add the first size after an order', async () => {
+  const editor = await app.loginAs('staff', ['edit_products_and_stock'])
+  const product = async () => (await get<{ stock: number; effective_stock: number; sizes: unknown[] }[]>('products?id=2', editor)).data[0]
+  const add = (sku: string, stock: number, stock_was?: number) => app.fetch('/api/admin/products/2/variants', {
+    method: 'POST', headers: { Authorization: `Bearer ${editor.token}` },
+    body: JSON.stringify({ name_en: 'Small', name_ar: 'صغير', sku, stock, stock_was }),
+  })
+  app.db.exec('UPDATE products SET stock=1 WHERE id=2')
+  const opened = await product()
+  createOrder({ userId: 1, items: [{ product_id: 2, quantity: 1 }] })
+  assert.equal((await product()).effective_stock, 0)
+  const stale = await add('MUSK-S', 1, opened.stock)
+  const after = await product()
+  assert.deepEqual([stale.status, after.effective_stock, after.sizes.length], [409, 0, 0])
+  assert.deepEqual(await stale.json(), { ok: false, error: 'STOCK_CHANGED' })
+  const retry = await add('MUSK-S', 0, after.stock)
+  assert.deepEqual([retry.status, await retry.json()], [409, { ok: false, error: 'PRODUCT_STOCK_IN_USE' }])
 })

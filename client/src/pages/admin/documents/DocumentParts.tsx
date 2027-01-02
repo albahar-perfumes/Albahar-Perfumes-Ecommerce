@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react'
 import { Button } from '../../../components/Button'
 import { Textarea } from '../../../components/Input'
 import { ShopIcon } from '../../../components/shop/ShopIcon'
-import { documentTitleLimit, pdfLimit, type AdminDocument } from '../../../lib/api/documents'
+import { documentTitleLimit, pdfLimit, productIdentity, type AdminDocument, type ProductChoice } from '../../../lib/api/documents'
 import { fileSize } from '../../../lib/fileSize'
 import type { Documents, PdfList, UploadTarget } from './useDocuments'
 import './documents.css'
@@ -73,6 +73,8 @@ export function UploadStatus({ documents: { upload, rejected, missing, cancelUpl
     incomplete: [i18n.t('This PDF is incomplete'), i18n.t('Save or download the PDF again, then choose the new file.')],
     size: [i18n.t('The file is larger than {limit}', { limit: fileSize(i18n, pdfLimit) }), i18n.t('Reduce the PDF size, then choose it again.')],
     titles: [i18n.t('The file was not uploaded'), missing],
+    published: [i18n.t('The file was not uploaded'), i18n.t('Someone published this PDF. Review the current file before choosing a replacement. Customers will see the replacement immediately.')],
+    product: [i18n.t('The file was not uploaded'), i18n.t('This product changed. Reload the product page and check the product before adding documents.')],
     failed: [i18n.t('Could not confirm the upload'), i18n.t('Check your connection and the document list before trying again.')],
   }[problem]
   return <div role="alert" className="rounded-md bg-error-subtle px-4 py-3 text-destructive">
@@ -84,7 +86,7 @@ export function UploadStatus({ documents: { upload, rejected, missing, cancelUpl
 
 /** `draft` belongs to the parent, so it stays when staff open another document. */
 export function UploadForm({ documents, product, draft, edit, onDone, onCancel }: {
-  documents: Documents; product?: number; draft?: NewDocument; edit: (draft?: NewDocument) => void; onDone: (id: number) => void; onCancel: () => void
+  documents: Documents; product?: ProductChoice; draft?: NewDocument; edit: (draft?: NewDocument) => void; onDone: (id: number) => void; onCancel: () => void
 }) {
   const { i18n } = useLingui()
   const { busy, upload, send } = documents
@@ -92,7 +94,7 @@ export function UploadForm({ documents, product, draft, edit, onDone, onCancel }
   return <form className="space-y-4" onSubmit={async e => {
     e.preventDefault()
     if (!file) return
-    const id = await send({ ...titles, product_id: product }, file, i18n.t('Document uploaded. Publish it in Product documents.'))
+    const id = await send({ ...titles, product_id: product?.id, product_was: product && productIdentity(product) }, file, i18n.t('Document uploaded. Publish it in Product documents.'))
     if (!id) return
     edit(undefined)
     onDone(id)

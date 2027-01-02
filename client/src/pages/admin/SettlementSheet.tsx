@@ -27,7 +27,7 @@ export function SettlementSheet({ locale, onRecorded, onClose }: { locale: strin
     if (!picked.length) return setFailure(i18n.t('Select the orders this transfer covers.'))
     setSaving(true)
     try {
-      await receiveSettlements(picked.map(o => o.id), date)
+      await receiveSettlements(picked, date)
       onRecorded()
     } catch {
       setFailure(i18n.t('Could not confirm the settlement. Check the orders before trying again.'))

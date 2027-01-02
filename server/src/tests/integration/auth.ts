@@ -68,13 +68,25 @@ describe('auth', () => {
     assert.equal(await saveProfile(as(old)), 401)
   })
 
-  it('signs up a customer without exposing the password hash', async () => {
-    const res = await post('/api/auth/signup', { email: 'new@test.com', password: 'password123', name_ar: 'مستخدم جديد', name_en: 'New User', phone: '+96512345678' })
+  it('normalizes the customer phone at signup and keeps it through a name edit', async () => {
+    const res = await post('/api/auth/signup', { email: 'new@test.com', password: 'password123', name_ar: 'مستخدم جديد', name_en: 'New User', phone: '+965 1234-5678' })
     assert.strictEqual(res.status, 201)
     const json = await res.json() as any
     assert.ok(json.data.token)
     assert.strictEqual(json.data.user.role, 'customer')
     assert.ok(!json.data.user.password_hash, 'password_hash should not be exposed')
+
+    // The profile form sends all fields using the user returned at signup.
+    const { user, token } = json.data
+    const saved = await app.fetch('/api/auth/me', {
+      ...as(token), method: 'PUT',
+      body: JSON.stringify({ name_ar: user.name_ar, name_en: 'Updated User', phone: user.phone || '' }),
+    })
+    assert.strictEqual(saved.status, 200)
+    const profile = (await saved.json() as { data: { name_en: string; phone: string | null } }).data
+    assert.strictEqual(profile.name_en, 'Updated User')
+    assert.strictEqual(profile.phone, '+96512345678')
+    assert.strictEqual(user.phone, '+96512345678')
   })
 
   it('answers a wrong password with the generic credentials error', async () => {

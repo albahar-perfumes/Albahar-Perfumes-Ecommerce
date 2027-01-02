@@ -46,16 +46,18 @@ export function customsLabel(status?: CustomsStatus | null) {
   }
 }
 
-export function paymentLabel({ payment_method: method, payment_status: payment, upi_status: gateway }: AdminOrder) {
-  if (gateway === 'refund_pending') return i18n.t('Refund pending')
-  if (method === 'cash_on_delivery') {
-    if (payment === 'paid') return i18n.t('Paid in cash')
-    if (payment === 'pending') return i18n.t('Cash pending')
-  } else {
-    if (payment === 'paid') return i18n.t('Paid online')
-    if (payment === 'pending') return i18n.t('Online pending')
+type PaymentOrder = Pick<AdminOrder, 'status' | 'payment_method' | 'payment_status' | 'upi_status'>
+
+export function paymentLabel(order: PaymentOrder, view: 'order' | 'history' = 'order') {
+  if (order.upi_status === 'refund_pending') return i18n.t('Refund pending')
+  const cash = order.payment_method === 'cash_on_delivery'
+  if (order.payment_status === 'paid') return cash ? i18n.t('Paid in cash') : i18n.t('Paid online')
+  if (order.payment_status === 'pending') {
+    if (order.status === 'cancelled' || order.status === 'returned') return i18n.t('No payment due')
+    if (view === 'history') return cash ? i18n.t('Awaiting cash payment') : i18n.t('Awaiting online payment')
+    return cash ? i18n.t('Cash pending') : i18n.t('Online pending')
   }
-  return statusLabel(payment)
+  return statusLabel(order.payment_status)
 }
 
 export function branchLabel(key: string) {

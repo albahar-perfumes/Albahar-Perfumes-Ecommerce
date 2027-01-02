@@ -1,6 +1,7 @@
 import { fetchApi } from './core'
 import type { Duties } from '../../../../server/lib/destinations'
-import type { Address, CartItem, Order } from '../types'
+import type { OrderStatus } from '../config'
+import type { Address, CartItem, Order, Product } from '../types'
 import { cartLines } from '../pricing'
 import { browserOrderSource } from '../orderSource'
 
@@ -35,6 +36,17 @@ export function validateCoupon(code: string, items: CartItem[], phone: string) {
   })
 }
 
+export interface CartPrice {
+  price: number
+  list_price: number | null
+  product_name_en?: string
+  product_name_ar?: string
+  product_sku?: string
+  available_quantity?: number
+  size_en?: string
+  size_ar?: string
+}
+
 export function initiatePayment(data: {
   buy_now?: true
   cash_attempt?: string
@@ -42,9 +54,13 @@ export function initiatePayment(data: {
   payment_method?: Order['payment_method']
   items: Array<{ product_id: number; variant_id?: number; quantity: number }>
   coupon_code?: string
+  expected_coupon_skipped?: boolean
   expected_total?: number
+  expected_discount?: number
+  expected_shipping_fee?: number
   expected_duties?: Duties
-  expected_prices: { price: number; list_price: number | null }[]
+  expected_estimate?: string
+  expected_prices: CartPrice[]
   notes?: string
   address_id?: number
   /** The saved address as the shopper saw it. The server refuses the order if it has changed since. */
@@ -62,12 +78,20 @@ export function getPaymentStatus(orderId: string, sig: string) {
   const params = new URLSearchParams({ order_id: orderId, sig })
   return fetchApi<{
     status: 'success' | 'pending' | 'cancelled' | 'review' | 'cash_on_delivery' | 'cash_paid' | 'refunded' | 'refund_pending'
+    order_status?: OrderStatus
     buy_now?: { product_id: number; variant_id: number | null; quantity: number }
     address_id?: number | null
   }>(`/payment/status?${params}`)
 }
 
-export function createReview(data: { product_id: number; rating: number; comment?: string }, headers?: HeadersInit) {
+type ReviewInput = {
+  product_id: number
+  rating: number
+  comment?: string
+  expected_product?: Pick<Product, 'sku' | 'name_en' | 'name_ar'>
+}
+
+export function createReview(data: ReviewInput, headers?: HeadersInit) {
   return submit<{ id: number }>('/reviews', data, { headers })
 }
 
@@ -76,6 +100,6 @@ export function getPaymentOrderItems(orderId: string, sig: string) {
   return fetchApi<{ order_id: number; total: number; items: { product_id: number; sku: string; quantity: number; unit_price: number; name_en: string; name_ar: string; variant_name_en: string | null; variant_name_ar: string | null }[] }>(`/payment/order-items?${params}`)
 }
 
-export function createGuestReview(data: { order_id: string; sig: string; product_id: number; rating: number; comment?: string }) {
+export function createGuestReview(data: ReviewInput & { order_id: string; sig: string }) {
   return submit<{ id: number }>('/reviews/guest', data, { credentials: 'omit' })
 }

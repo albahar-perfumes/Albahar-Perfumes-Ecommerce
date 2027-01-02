@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { initiatePayment } from '../lib/api/checkout'
 import { getMyOrders } from '../lib/api/orders'
 import { getAdminStock } from '../lib/api/admin'
-import { getProducts } from '../lib/api/products'
+import { getProducts, getServices } from '../lib/api/products'
 import { fetchPdf } from '../lib/api/core'
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -14,6 +14,17 @@ it('can load products past the server page cap without dropping filters', async 
   expect(await getProducts({ category: '3', limit: '200' })).toHaveLength(101)
   expect(String(send.mock.calls[1][0])).toContain('category=3')
   expect(String(send.mock.calls[1][0])).toContain('offset=100')
+})
+
+it('loads all services in order across pages, even when the next page overlaps', async () => {
+  const { signal } = new AbortController()
+  const send = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ ok: true, data: [{ id: 3 }, { id: 2 }], total: 3 }))
+    .mockResolvedValueOnce(Response.json({ ok: true, data: [{ id: 2 }, { id: 1 }], total: 4 }))
+  expect((await getServices(signal)).map(service => service.id)).toEqual([3, 2, 1])
+  expect(String(send.mock.calls[1][0])).toContain('category_slug=services')
+  expect(String(send.mock.calls[1][0])).toContain('offset=2')
+  expect(send.mock.calls[1][1]?.signal).toBe(signal)
 })
 
 it('does not submit another order after losing the checkout response', async () => {

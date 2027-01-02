@@ -7,14 +7,14 @@ import type { Duties } from './destinations.js'
 
 const money = (amount: number) => `${amount.toFixed(3)} KWD`
 
-type Order = { date: string; total: number; shipping_fee: number; payment_status: 'paid' | 'refunded' | 'pending'; payment_method: 'cash_on_delivery' | 'online';
+type Order = { date: string; total: number; shipping_fee: number; status: string; payment_status: 'paid' | 'refunded' | 'pending'; payment_method: 'cash_on_delivery' | 'online';
   discount: number; discount_code: string | null; country: string; duties: Duties | null }
 type Item = { quantity: number; unit_price: number; list_price: number | null; product_name_en: string; variant_name_en: string | null;
   product_name_ar: string; variant_name_ar: string | null; size_ar: string | null; size_en: string | null }
 
 function invoiceData(id: number, customerId?: number) {
   const db = getDb()
-  const order = db.prepare(`SELECT date(created_at,'+3 hours') AS date, total, shipping_fee, payment_status, payment_method, discount, discount_code,
+  const order = db.prepare(`SELECT date(created_at,'+3 hours') AS date, total, shipping_fee, status, payment_status, payment_method, discount, discount_code,
     country, json_extract(export_data,'$.duties') AS duties
     FROM orders WHERE id=? AND (? IS NULL OR user_id=?)`).get(id, customerId ?? null, customerId ?? null) as Order | undefined
   if (!order) return
@@ -50,7 +50,8 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
   }
   row(ar ? 'رسوم التوصيل' : 'Delivery', money(order.shipping_fee))
   row(ar ? 'الإجمالي' : 'Total', money(order.total), 14)
-  if (order.duties) {
+  const closedUnpaid = order.payment_status === 'pending' && (order.status === 'cancelled' || order.status === 'returned')
+  if (order.duties && !(closedUnpaid && order.duties === 'DAP')) {
     row(order.duties === 'DDP' ? (ar ? 'يشمل الإجمالي رسوم الاستيراد والضرائب.' : 'The total includes import duties and taxes.')
       : ar ? 'لا يشمل الإجمالي رسوم الاستيراد والضرائب. تُدفع عند التوصيل.' : 'The total excludes import duties and taxes. They are due on delivery.', '', 10)
   }
@@ -61,9 +62,13 @@ export function sendInvoice(res: Response, id: number, customerId?: number) {
       row(ar ? 'مبلغ مسترد' : 'Refund', money(-refund.amount))
     } else row(ar ? 'استرداد قيد الانتظار' : 'Refund pending', money(refund.amount))
   }
-  const state = order.payment_status === 'pending' ? (ar ? 'المبلغ المستحق' : 'Amount due')
-    : order.payment_status === 'refunded' ? (ar ? 'تم الاسترداد' : 'Refunded') : (ar ? 'مدفوع' : 'Paid')
-  row(state, money(order.payment_status === 'refunded' ? order.total : net), 14)
+  if (order.payment_status === 'pending') {
+    if (order.status === 'cancelled') row(ar ? 'تم إلغاء الطلب' : 'Order cancelled', '', 14)
+    if (order.status === 'returned') row(ar ? 'تم إرجاع الطلب بالكامل' : 'Order returned in full', '', 14)
+    row(ar ? 'المبلغ المستحق' : 'Amount due', money(closedUnpaid ? 0 : net), 14)
+  } else if (order.payment_status === 'refunded') {
+    row(ar ? 'تم الاسترداد' : 'Refunded', money(order.total), 14)
+  } else row(ar ? 'مدفوع' : 'Paid', money(net), 14)
   rule()
   if (order.country !== 'KW') {
     row(ar ? `لإرجاع منتج مختوم، تواصل معنا خلال ${settings.returnDays} يوما من الاستلام. تدفع أنت تكلفة شحن الإرجاع.`

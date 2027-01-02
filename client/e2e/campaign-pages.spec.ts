@@ -813,7 +813,7 @@ test('staff cannot save an unfinished policy setting, and an older one does not 
   }
   await save.click()
   await expect(arabic).toBeFocused()
-  expect(saved).toEqual([{ returnDays: 30 }, { shipping: { en: 'Within 2 days' } }])
+  expect(saved).toEqual([{ returnDays: 30, deliveryFrom: { returnDays: 14 } }, { shipping: { en: 'Within 2 days' } }])
   await arabic.fill('غَدًا\u2028صباحًا')
   await save.click()
   await expect.poll(() => saved.at(-1)).toEqual({ deliveryEstimate: { ar: 'غَدًا\u2028صباحًا' } })

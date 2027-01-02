@@ -1,6 +1,11 @@
 import { describe, it, beforeEach, type TestContext } from 'node:test'
 import assert from 'node:assert'
+import { once } from 'node:events'
+import express from 'express'
+import { notifyConfirmedOrder } from '../../lib/paymentOrchestrator.js'
 import { buildOrderNotification, sendWhatsAppNotification } from '../../lib/whatsapp.js'
+import contact from '../../routes/contact.js'
+import { createTestDb } from './helpers.js'
 
 const originalFetch = globalThis.fetch
 
@@ -42,6 +47,28 @@ beforeEach(() => {
   process.env.WHATSAPP_NOTIFY_NUMBER = '+965 1234 5678'
 })
 
+it('uses the saved Kuwait guest name in the owner alert and template when an email is reused', async (t) => {
+  const db = createTestDb()
+  t.after(() => db.close())
+  db.exec(`INSERT INTO users (id,email,password_hash,name_ar,name_en) VALUES (1,'guest@example.test','','Sara','Sara')`)
+  const insert = db.prepare('INSERT INTO orders (user_id,total,country,guest_locale,shipping_address) VALUES (1,15,?,?,?)')
+  process.env.KAPSO_ORDER_TEMPLATE_NAME = 'store_alert'
+  for (const [country, locale, recipient, name] of [
+    ['KW', 'en', 'Sara', 'Sara'],
+    ['KW', 'ar', 'Mariam', 'Mariam'],
+    ['KW', null, 'Mariam', 'Sara'],
+    ['SA', 'en', 'Mariam', 'Sara'],
+    ['KW', 'en', undefined, 'Sara'],
+  ] as const) {
+    const id = Number(insert.run(country, locale, JSON.stringify({ recipient })).lastInsertRowid)
+    const requests = stubKapso(windowClosed, sent)
+    notifyConfirmedOrder(id)
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.strictEqual(requests[0].body.text?.body.split('\n')[1], `العميل: ${name}`)
+    assert.strictEqual(requests[1].body.template?.components[0].parameters[2].text, `${name} (guest@example.test)`)
+  }
+})
+
 describe('buildOrderNotification', () => {
   it('fills the order template variables in template order, each on one line', () => {
     const { templateParams } = buildOrderNotification(
@@ -71,6 +98,36 @@ describe('buildOrderNotification', () => {
     const { templateParams } = buildOrderNotification({ id: 1, total: 600 }, { name_en: 'A', email: 'a@b' }, items, 'Salmiya')
     assert.ok(templateParams.join('').length <= 900)
   })
+})
+
+it('only accepts a contact request if the full message fits the available WhatsApp format', async (t) => {
+  process.env.KAPSO_TEMPLATE_NAME = 'owner_alert'
+  const server = express().use(express.json(), contact).listen(0, '127.0.0.1')
+  t.after(() => { server.close() })
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const message = 'm'.repeat(497) + 'END'
+  const submit = (subject: string) => originalFetch(`http://127.0.0.1:${address.port}/contact`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'n'.repeat(100), email: 'a@store.test', phone: '50000002', subject, message }),
+  })
+
+  // The 891-character notification expands to 901 when flattened for the template.
+  const longSubject = 's'.repeat(200)
+  let requests = stubKapso(windowClosed, sent)
+  const failed = await submit(longSubject)
+  assert.strictEqual(failed.status, 503)
+  assert.deepStrictEqual(await failed.json(), { ok: false, error: 'Failed to send message' })
+  assert.deepStrictEqual(requests.map(r => r.body.type), ['text'])
+
+  requests = stubKapso(sent)
+  assert.strictEqual((await submit(longSubject)).status, 200)
+  assert.ok(requests[0].body.text?.body.endsWith(message))
+
+  requests = stubKapso(windowClosed, sent)
+  assert.strictEqual((await submit(longSubject.slice(1))).status, 200)
+  assert.ok(requests[1].body.template?.components[0].parameters[0].text.endsWith(message))
 })
 
 describe('sendWhatsAppNotification', () => {

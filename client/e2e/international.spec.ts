@@ -123,6 +123,108 @@ test('the cart asks for another choice when the chosen country closes', async ({
 })
 
 const shopper = { user: { id: 1, role: 'customer', phone: '+966501234567' }, token: 'fixture' }
+
+test('profile saves only the changed label and keeps the draft when the address changes again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 770 })
+  const current = { ...riyadh, street: '99 Test Road', recipient: 'Mariam Ali', label: 'Office' }
+  const addresses = [riyadh]
+  await shop(page, { '/api/addresses': addresses }, shopper)
+  await page.route('**/api/addresses/8', route => {
+    if (addresses[0] === riyadh) {
+      addresses[0] = current
+      return route.fulfill({ json: { ok: true, data: current } })
+    }
+    return route.fulfill({ status: 409, json: { ok: false, error: 'ADDRESS_CHANGED' } })
+  })
+  await page.goto('/profile')
+  const panel = page.getByRole('region', { name: 'Addresses' })
+  await panel.getByRole('button', { name: 'Edit' }).click()
+  await page.locator('#address-label').fill('Office')
+  const request = page.waitForRequest('**/api/addresses/8')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  expect((await request).postDataJSON()).toEqual({ label: 'Office', expected_address: riyadh })
+  await expect(panel.getByText(/99 Test Road/)).toBeVisible()
+  await panel.getByRole('button', { name: 'Edit' }).click()
+  const street = page.locator('#address-street')
+  await street.fill('My draft')
+  await page.locator('#address-label').press('Enter')
+  await expect(panel.getByRole('alert')).toContainText('This address changed')
+  await expect(panel.getByRole('alert')).toBeFocused()
+  await expect(panel.getByRole('alert')).toBeInViewport({ ratio: 1 })
+  await expect(street).toHaveValue('My draft')
+})
+
+for (const locale of ['en', 'ar']) test(`profile asks for a new delete confirmation after an address changes in ${locale}`, async ({ page }) => {
+  const ar = locale === 'ar'
+  const current = { ...riyadh, recipient: 'Mariam Ali' }
+  const addresses = [riyadh]
+  const requests: unknown[] = []
+  await shop(page, { '/api/addresses': addresses }, { ...shopper, locale })
+  await page.route('**/api/addresses/8', route => {
+    requests.push(route.request().postDataJSON())
+    if (requests.length === 1) {
+      addresses[0] = current
+      return route.fulfill({ status: 409, json: { ok: false, error: 'ADDRESS_CHANGED' } })
+    }
+    return route.fulfill({ status: 409, json: { ok: false, error: 'Cannot delete address linked to existing orders' } })
+  })
+  await page.goto('/profile')
+  const row = page.locator('.shop-addresses li')
+  const remove = row.getByRole('button', { name: ar ? 'حذف' : 'Delete' })
+  const dialog = page.getByRole('dialog')
+  const confirm = dialog.getByRole('button', { name: ar ? 'تأكيد' : 'Confirm' })
+  await remove.click()
+  await confirm.press('Enter')
+  await expect(row).toContainText(current.recipient)
+  await expect(row.getByRole('alert')).toHaveText(ar ? 'تغيّر هذا العنوان. راجعه قبل حذفه.' : 'This address changed. Review it before deleting it.')
+  await remove.click()
+  await dialog.getByRole('button', { name: ar ? 'إلغاء' : 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(requests).toEqual([{ expected_address: riyadh }])
+  await remove.click()
+  await confirm.click()
+  await expect(row.getByRole('alert')).toHaveText(ar ? 'لا يمكنك حذف عنوان مرتبط بطلب.' : "You can't delete an address linked to an order.")
+  expect(requests).toEqual([{ expected_address: riyadh }, { expected_address: current }])
+})
+
+for (const locale of ['en', 'ar']) test(`a changed default address needs a new choice in ${locale}`, async ({ page }) => {
+  const ar = locale === 'ar'
+  const shown = { ...riyadh, is_default: 0 }
+  const current = { ...shown, recipient: 'Mariam Ali' }
+  const addresses = [shown]
+  const sent: object[] = []
+  await shop(page, { '/api/addresses': addresses }, { ...shopper, locale })
+  let failRefresh = ar
+  await page.route('**/api/addresses', route => sent.length && failRefresh
+    ? route.fulfill({ status: 400, json: { ok: false, error: 'Unavailable' } })
+    : route.fallback())
+  await page.route('**/api/addresses/8', route => {
+    sent.push(route.request().postDataJSON())
+    addresses[0] = { ...current, is_default: Number(sent.length > 1) }
+    return sent.length === 1 ? route.fulfill({ status: 409, json: { ok: false, error: 'ADDRESS_CHANGED' } })
+      : route.fulfill({ json: { ok: true, data: addresses[0] } })
+  })
+  await page.goto('/profile')
+  const panel = page.getByRole('region', { name: ar ? 'العناوين' : 'Addresses' })
+  const choose = panel.getByRole('button', { name: ar ? 'تعيين كافتراضي' : 'Set as default' })
+  await expect(panel).toContainText('Sara Ali')
+  await choose.press('Enter')
+  if (ar) {
+    const retry = panel.getByRole('button', { name: 'إعادة المحاولة' })
+    await expect(retry).toBeVisible()
+    await expect(choose).toHaveCount(0)
+    failRefresh = false
+    await retry.press('Enter')
+  }
+  await expect(panel).toContainText('Mariam Ali')
+  await expect(panel.getByRole('alert')).toContainText(ar ? 'تغيّر هذا العنوان' : 'This address changed')
+  if (!ar) await expect(panel.getByRole('alert')).toBeFocused()
+  expect(sent).toEqual([{ is_default: true, expected_address: shown }])
+  await choose.press('Space')
+  await expect(panel.getByText(ar ? 'افتراضي' : 'Default', { exact: true })).toBeVisible()
+  expect(sent[1]).toEqual({ is_default: true, expected_address: current })
+})
+
 test('checkout never replaces a closed country with another address', async ({ page }) => {
   await shop(page, { '/api/shipping/destinations': [], '/api/addresses': [kuwait, riyadh] }, { 'ship-to': 'SA', ...shopper })
   await page.route('**/api/shipping/quote', closed)
@@ -167,6 +269,33 @@ test('a country that closes during payment leaves no old estimate or error', asy
   await page.getByRole('radio', { name: /Home/ }).check()
   await expect(refused).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Pay 12\.000/ })).toBeEnabled()
+})
+
+test('checkout asks the shopper to review a new delivery estimate before retrying', async ({ page }) => {
+  await shop(page, { '/api/addresses': [riyadh] }, { 'ship-to': 'SA', ...shopper })
+  const updated = { ...estimate, en: '15 to 20 working days' }
+  const sent: string[] = []
+  await page.route('**/api/checkout', async route => {
+    sent.push(route.request().postDataJSON().expected_estimate)
+    if (sent.length === 2) return route.fulfill({ json: { ok: true, data: { order_id: 32, url: '/pay' } } })
+    await page.route('**/api/shipping/quote', r => r.fulfill({ json: { ok: true, data: { ...quote, estimate: updated } } }))
+    await page.route('**/api/shipping/quote', r => r.fulfill({ status: 503, json: { ok: false, error: 'Unavailable' } }), { times: 1 })
+    return route.fulfill({ status: 400, json: { ok: false, error: 'CHECKOUT_ESTIMATE_CHANGED' } })
+  })
+  await page.goto('/checkout')
+  const pay = page.getByRole('button', { name: /^Pay 16\.000/ })
+  await expect(page.getByText(estimate.en)).toBeVisible()
+  await pay.click()
+  await expect(page.getByText('The delivery estimate changed. Review it before paying.')).toBeVisible()
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  await expect(page.getByText(estimate.en)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Pay / })).toBeDisabled()
+  await retry.click()
+  await expect(page.getByText(updated.en)).toBeVisible()
+  await pay.click()
+  await page.waitForURL('**/pay')
+  expect(sent).toEqual([estimate.en, updated.en])
 })
 
 test('checkout starts in Kuwait, like the cart, until the shopper chooses a country', async ({ page }) => {
@@ -378,6 +507,28 @@ test('checkout starts with the saved address in the chosen country and prices ea
   await expect(page.getByRole('radio', { name: /Cash on delivery/ })).not.toBeChecked()
 })
 
+test('an open checkout keeps its recipient when another tab changes the cart country', async ({ page, context }) => {
+  const doha = { ...riyadh, id: 10, label: 'Doha', country: 'QA', recipient: 'Ahmed Ali', street: '8 Test Road', city: 'Doha' }
+  await shop(page, { '/api/addresses': [riyadh, doha] }, { 'ship-to': 'SA', ...shopper })
+  await page.route('**/api/checkout', route => route.fulfill({ status: 400, json: { ok: false, error: 'GATEWAY' } }))
+  await page.goto('/checkout')
+  const pay = page.getByRole('button', { name: /^Pay 16\.000/ })
+  await expect(pay).toBeEnabled()
+  await expect(page.getByRole('radio', { name: /Riyadh/ })).toBeChecked()
+
+  const cart = await context.newPage()
+  await cart.goto('/cart')
+  await cart.getByLabel('Deliver to').selectOption('QA')
+  await cart.getByRole('link', { name: 'Checkout' }).click()
+  await expect(cart.getByRole('radio', { name: /Doha/ })).toBeChecked()
+
+  const request = page.waitForRequest('**/api/checkout')
+  await pay.click()
+  expect((await request).postDataJSON()).toMatchObject({
+    address_id: riyadh.id, expected_address: { recipient: riyadh.recipient, country: 'SA' }, expected_total: 16,
+  })
+})
+
 test('checkout follows a return to Kuwait in the cart', async ({ page }) => {
   await shop(page, { '/api/addresses': [riyadh, kuwait] }, { 'ship-to': 'SA', ...shopper })
   await page.goto('/cart')
@@ -584,6 +735,63 @@ test.describe('staff', () => {
     await expect(page.getByText('Saved.')).toBeVisible()
     await qatar.click()
     await expect(page.getByRole('switch', { name: 'Ship orders to Qatar' })).toBeVisible()
+  })
+
+  test('reloading a shipping conflict keeps the parcel a colleague added for a new size', async ({ page }) => {
+    const small = { id: 7, name_en: '15 ml', name_ar: '١٥ مل', stock: 2, price: 10 }
+    const large = { ...small, id: 8, name_en: '30 ml', name_ar: '٣٠ مل' }
+    const product = { id: 1, name_en: 'Musk', name_ar: 'مسك', sku: 'MUSK', stock: 0, price: 10, images: null, details: {}, details_version: 1, sizes: [small] }
+    const parcel = { weightG: 300, lengthCm: 10, widthCm: 10, heightCm: 5 }
+    const shipping = { hsCode: '33030010', origin: 'IN', contents: 'oil', agarwood: false, countries: ['SA'], parcels: { 7: parcel } }
+    const latest = { ...shipping, parcels: { 7: parcel, 8: { ...parcel, weightG: 430 } } }
+    await shop(page, { '/api/admin/products': [product], '/api/admin/documents': { documents: [], products: [] },
+      '/api/admin/products/1/shipping': { revision: 1, shipping } }, { user: { id: 1, role: 'owner' } })
+    await page.goto('/admin/products/1')
+    const code = page.getByLabel('Customs (HS) code'), save = page.getByRole('button', { name: 'Save shipping details' })
+    await code.fill('33030011')
+    await page.getByLabel('Name (EN)').first().fill('Unsaved name')
+    product.sizes.push(large)
+    const path = '**/api/admin/products/1/shipping'
+    await page.route(path, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: { ok: true, data: { revision: 2, shipping: latest } } })
+      : route.request().postDataJSON().revision === 1
+        ? route.fulfill({ status: 409, json: { ok: false, error: 'SHIPPING_CHANGED' } })
+        : route.fulfill({ json: { ok: true, data: { revision: 3, shipping: route.request().postDataJSON().shipping } } }))
+    await save.click()
+    await page.getByRole('button', { name: 'Reload', exact: true }).click()
+    await expect(page.getByRole('group', { name: 'One packed unit of 30 ml' }).getByLabel('Weight (g)')).toHaveValue('430')
+    await expect(page.getByLabel('Name (EN)').first()).toHaveValue('Unsaved name')
+    await code.fill('33030011')
+    const retry = page.waitForRequest(path)
+    await save.click()
+    expect((await retry).postDataJSON()).toEqual({ revision: 2, shipping: { ...latest, hsCode: '33030011' } })
+    await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
+  })
+
+  test('saving a volume correction lets staff enter the new parcel on the same page', async ({ page }) => {
+    const product = { id: 1, name_en: 'Musk', name_ar: 'مسك', sku: 'MUSK', volume: '30 g', stock: 3, price: 10, sizes: [] }
+    const parcel = { weightG: 120, lengthCm: 10, widthCm: 10, heightCm: 5 }
+    const shipping = { hsCode: '33030010', origin: 'IN', contents: 'solid', agarwood: false, countries: ['SA'], parcels: { 0: parcel } }
+    await shop(page, { '/api/admin/products': [product], '/api/admin/documents': { documents: [], products: [] },
+      '/api/admin/products/1/shipping': { revision: 1, shipping } }, { user: { id: 1, role: 'owner' } })
+    await page.goto('/admin/products/1')
+    await expect(page.getByLabel('Weight (g)')).toHaveValue('120')
+    await page.getByText('Tags and search engine text').click()
+    await page.getByLabel('Volume', { exact: true }).fill('1000 g')
+    await page.route('**/api/admin/products/1', route => {
+      product.volume = route.request().postDataJSON().volume
+      return route.fulfill({ json: { ok: true, data: product } })
+    })
+    const path = '**/api/admin/products/1/shipping'
+    await page.route(path, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: { ok: true, data: { revision: 2, shipping: { ...shipping, parcels: {} } } } })
+      : route.fulfill({ json: { ok: true, data: { revision: 3, shipping: route.request().postDataJSON().shipping } } }))
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('group', { name: 'One packed unit of 1000 g' }).getByLabel('Weight (g)')).toHaveValue('')
+    for (const [name, value] of [['Weight (g)', '1100'], ['Length (cm)', '10'], ['Width (cm)', '10'], ['Height (cm)', '5']]) await page.getByLabel(name).fill(value)
+    const saved = page.waitForRequest(path)
+    await page.getByRole('button', { name: 'Save shipping details' }).click()
+    expect((await saved).postDataJSON()).toEqual({ revision: 2, shipping: { ...shipping, parcels: { 0: { ...parcel, weightG: 1100 } } } })
   })
 
   test('staff save the customs details and parcel of a product', async ({ page }) => {

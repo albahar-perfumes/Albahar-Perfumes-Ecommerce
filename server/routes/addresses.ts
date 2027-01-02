@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { Router, type Request } from 'express'
 import { getDb } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
 import { addForeignAddress, foreignAddress } from '../lib/international.js'
@@ -48,32 +48,36 @@ router.post('/', requireAuth, (req, res) => {
   res.status(201).json({ ok: true, data: address })
 })
 
-router.put('/:id', requireAuth, (req, res) => {
+// A recipient, a map pin and the address lines describe one destination. Only the label and default are independent.
+const destination = ['recipient', 'street', 'city', 'region', 'postal_code', 'area', 'block', 'building', 'floor', 'apartment', 'latitude', 'longitude']
+
+function updateAddress(req: Request) {
   const db = getDb()
   const existing = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(Number(req.params.id), req.user!.id) as Record<string, unknown> | undefined
-  if (!existing) {
-    res.status(404).json({ ok: false, error: 'Address not found' })
-    return
+  if (!existing) return { status: 404, error: 'Address not found' }
+  const shown = req.body.expected_address
+  if (shown !== undefined) {
+    const changed = (key: string) => (shown?.[key] ?? '') !== (existing[key] ?? '')
+    const checkDestination = req.body.is_default || destination.some(key => key in req.body)
+    if (shown?.id !== existing.id || ('label' in req.body && changed('label')) ||
+        (checkDestination && destination.some(changed))) {
+      return { status: 409, error: 'ADDRESS_CHANGED' }
+    }
   }
   const { label, street, city, area, block, building, floor, apartment, is_default, latitude, longitude } = req.body
   if (existing.country !== 'KW' || namesAnotherCountry(req.body)) {
     // An address keeps its country, because the two forms share almost no fields.
     const parsed = foreignAddress.safeParse({ ...existing, ...req.body })
-    if (!parsed.success || parsed.data.country !== existing.country) return void res.status(400).json({ ok: false, error: 'INVALID_ADDRESS' })
+    if (!parsed.success || parsed.data.country !== existing.country) return { status: 400, error: 'INVALID_ADDRESS' }
     const a = parsed.data
-    db.transaction(() => {
-      if (is_default) db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
-      db.prepare('UPDATE addresses SET label=?, recipient=?, street=?, city=?, region=?, postal_code=?, is_default=? WHERE id=?')
-        .run(a.label, a.recipient, a.street, a.city, a.region, a.postal_code, is_default === undefined ? existing.is_default : Number(!!is_default), existing.id)
-    })()
-    return void res.json({ ok: true, data: db.prepare('SELECT * FROM addresses WHERE id = ?').get(existing.id) })
-  }
-  if ((street && street.length > 255) || (city && city.length > 100) || (label && label.length > 100) || (area && area.length > 100) || (block && block.length > 100) || (building && building.length > 100)) {
-    res.status(400).json({ ok: false, error: 'Field too long. Max: street 255, city 100, label 100, area 100, block 100, building 100' })
-    return
-  }
-  const hasCoords = typeof latitude === 'number' && typeof longitude === 'number'
-  const txn = db.transaction(() => {
+    if (is_default) db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
+    db.prepare('UPDATE addresses SET label=?, recipient=?, street=?, city=?, region=?, postal_code=?, is_default=? WHERE id=?')
+      .run(a.label, a.recipient, a.street, a.city, a.region, a.postal_code, is_default === undefined ? existing.is_default : Number(!!is_default), existing.id)
+  } else {
+    if ((street && street.length > 255) || (city && city.length > 100) || (label && label.length > 100) || (area && area.length > 100) || (block && block.length > 100) || (building && building.length > 100)) {
+      return { status: 400, error: 'Field too long. Max: street 255, city 100, label 100, area 100, block 100, building 100' }
+    }
+    const hasCoords = typeof latitude === 'number' && typeof longitude === 'number'
     if (is_default) {
       db.prepare('UPDATE addresses SET is_default = 0 WHERE user_id = ?').run(req.user!.id)
     }
@@ -97,22 +101,31 @@ router.put('/:id', requireAuth, (req, res) => {
       Number(req.params.id),
       req.user!.id,
     )
-    return db.prepare('SELECT * FROM addresses WHERE id = ?').get(Number(req.params.id))
-  })
-  const address = txn()
-  res.json({ ok: true, data: address })
+  }
+  return { data: db.prepare('SELECT * FROM addresses WHERE id = ?').get(existing.id) }
+}
+
+router.put('/:id', requireAuth, (req, res) => {
+  const result = getDb().transaction(updateAddress).immediate(req)
+  if (result.status) res.status(result.status).json({ ok: false, error: result.error })
+  else res.json({ ok: true, data: result.data })
 })
 
 router.delete('/:id', requireAuth, (req, res) => {
   const db = getDb()
-  const existing = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(Number(req.params.id), req.user!.id)
-  if (!existing) {
-    res.status(404).json({ ok: false, error: 'Address not found' })
-    return
-  }
+  const id = Number(req.params.id), userId = req.user!.id
+  const shown = req.body?.expected_address
   try {
-    db.prepare('DELETE FROM addresses WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user!.id)
-    res.json({ ok: true, data: null })
+    const conflict = db.transaction(() => {
+      const existing = db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').get(id, userId) as Record<string, unknown> | undefined
+      if (!existing) return { status: 404, error: 'Address not found' }
+      if (shown !== undefined && (shown?.id !== existing.id || destination.some(key => (shown[key] ?? '') !== (existing[key] ?? '')))) {
+        return { status: 409, error: 'ADDRESS_CHANGED' }
+      }
+      db.prepare('DELETE FROM addresses WHERE id = ? AND user_id = ?').run(id, userId)
+    }).immediate()
+    if (conflict) res.status(conflict.status).json({ ok: false, error: conflict.error })
+    else res.json({ ok: true, data: null })
   } catch (e: unknown) {
     if (e && typeof e === 'object' && 'code' in e && (e as Record<string, unknown>).code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       res.status(409).json({ ok: false, error: 'Cannot delete address linked to existing orders' })

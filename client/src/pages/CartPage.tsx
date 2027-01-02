@@ -1,8 +1,10 @@
-import { useRef } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useLingui } from '@lingui/react'
 import { Seo } from '../components/Seo'
 import { useCart } from '../contexts/CartContext'
+import { useAuth } from '../contexts/AuthContext'
+import { cashAttempt } from '../lib/buyNow'
 import { OrderAction } from '../components/OrderSummary'
 import { useLocale } from '../contexts/LocaleContext'
 import { formatKWD, cartKey, itemPrice, lineFils } from '../lib/pricing'
@@ -28,6 +30,12 @@ export function CartPage() {
   const { items, total, updateQuantity, removeItem, refreshPrices } = useCart()
   const { key } = useLocation()
   const prices = useCartPrices(refreshPrices)
+  const { user } = useAuth()
+  // A cash order may have used the last bottle before its confirmation reached this tab.
+  const recoverCash = useSyncExternalStore(changed => {
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, () => !!cashAttempt(`cash:${user?.id ?? 'guest'}:cart`).current())
   const destinations = useDestinations()
   const { shipTo, setCountry } = useShippingCountry()
   const { quote, closed, failed: quoteFailed, retry: retryQuote } = useShippingQuote(shipTo, shippingLines(items))
@@ -35,6 +43,7 @@ export function CartPage() {
   const estimate = closed ? null : quote?.estimate ?? destinations?.find(d => d.country === shipTo)?.estimate
   const fee = quote?.freeOver != null && total >= quote.freeOver ? 0 : quote?.fee ?? null
   const priced = quote && !refused && fee !== null
+  const checkoutDisabled = prices.shortage ? !recoverCash : shipTo && !priced
   const heading = useRef<HTMLHeadingElement>(null)
   const rows = useRef(new Map<string, HTMLAnchorElement>())
   const savings = items.reduce((sum, item) => {
@@ -61,7 +70,8 @@ export function CartPage() {
             const name = locale === 'ar' ? product.name_ar : product.name_en
             const size = variant ? (locale === 'ar' ? variant.name_ar : variant.name_en) : product.volume
             const label = [name, size].filter(Boolean).join(' · ')
-            const atLimit = variant?.stock != null && item.quantity >= variant.stock
+            const stock = variant?.stock ?? product.available_quantity
+            const atLimit = stock != null && item.quantity >= stock
             const id = cartKey(product.id, variant?.id)
             const blocked = quote?.blocked.some(line => line.product_id === product.id && line.variant_id === (variant?.id ?? null))
             return <li key={id} className="g1-cart-item">
@@ -81,7 +91,7 @@ export function CartPage() {
                 {items.length === 1 && item.quantity > 1 && <span className="g1-unit">{i18n.t('Unit price')}</span>}
                 <Price item={{ price: itemPrice(item), list_price: (variant ?? product).list_price }} quantity={items.length === 1 ? 1 : item.quantity} />
               </div>
-              <Quantity label={label} value={item.quantity} max={variant?.stock} onChange={v => updateQuantity(product.id, variant?.id, v)} />
+              <Quantity label={label} value={item.quantity} max={stock} onStep={step => updateQuantity(product.id, variant?.id, step)} />
               <button type="button" className="g1-remove" aria-label={`${i18n.t('Remove')}: ${label}`} onClick={() => {
                 const next = items[index + 1] ?? items[index - 1]
                 const target = next ? rows.current.get(cartKey(next.product.id, next.variant?.id)) : heading.current
@@ -111,9 +121,9 @@ export function CartPage() {
         <DeliveryEstimate abroad={shipTo && (estimate ?? null)} />
         <CartPriceNotice {...prices} />
         <OrderAction total={priced ? Math.round((total + fee) * 1000) / 1000 : total}>
-          {shipTo && !priced ? <button type="button" className="g1-buy" disabled aria-describedby={refused ? 'export-problem' : quoteFailed ? 'quote-problem' : undefined}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></button>
+          {checkoutDisabled ? <button type="button" className="g1-buy" disabled aria-describedby={refused ? 'export-problem' : quoteFailed ? 'quote-problem' : undefined}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></button>
             : <Link className="g1-buy" to="/checkout" onClick={event => rememberShopLink(event, key, 'checkout')}
-            ref={node => restoreShopFocus(node, key, 'checkout')}>{i18n.t('Checkout')} <ShopIcon name="arrow" /></Link>}
+            ref={node => restoreShopFocus(node, key, 'checkout')}>{prices.shortage ? i18n.t('Check payment status') : i18n.t('Checkout')} <ShopIcon name="arrow" /></Link>}
         </OrderAction>
       </aside>
     </div>}

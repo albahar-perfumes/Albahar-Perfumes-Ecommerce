@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 
 const rosewood = { id: 1, sku: 'WOOD', slug: 'rosewood', name_en: 'Rosewood', name_ar: 'خشب الورد', price: 5.5, has_variants: true, in_stock: true, category_id: 1, images: '[]' }
+const rosewoodIdentity = { sku: 'WOOD', name_en: 'Rosewood', name_ar: 'خشب الورد' }
 const musk = { ...rosewood, id: 2, sku: 'MUSK', slug: 'musk', name_en: 'Musk', name_ar: 'مسك', price: 8, has_variants: false }
 const sizes = [{ id: 11, product_id: 1, name_en: '15 ml', name_ar: '١٥ مل', price: 5.5, stock: 1 },
   { id: 12, product_id: 1, name_en: '30 ml', name_ar: '٣٠ مل', price: 11, list_price: 12, stock: 3 }]
@@ -131,12 +132,14 @@ test('a review that was never sent is still there after Cart and Back, and is go
   const comment = page.getByRole('textbox', { name: 'Your Review (optional)' })
   await page.getByRole('button', { name: '4 out of 5 stars' }).click()
   await comment.fill('fresh roses')
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: { ...rosewood, name_en: 'Rosewood Oil' } } }))
   await openCartAndGoBack(page)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rosewood Oil')
   await expect(comment).toHaveValue('fresh roses')
   await expect(page.getByRole('button', { name: '4 out of 5 stars', pressed: true })).toBeVisible()
   await page.getByRole('button', { name: 'Submit Review' }).click()
   await expect(page.getByText('We received your review. It will appear once approved.')).toBeVisible()
-  expect(sent).toEqual([{ product_id: 1, rating: 4, comment: 'fresh roses' }])
+  expect(sent).toEqual([{ product_id: 1, rating: 4, comment: 'fresh roses', expected_product: rosewoodIdentity }])
   mine = 'approved'
   await openCartAndGoBack(page)
   await expect(page.getByText('You already reviewed this product')).toBeVisible()
@@ -158,7 +161,7 @@ test('changes to a review that failed to send are still there after Cart and Bac
   await expect(page.getByRole('button', { name: '2 out of 5 stars', pressed: true })).toBeVisible()
   await submit.click()
   await expect.poll(() => requests.length).toBe(2)
-  expect(requests[1].request().postDataJSON()).toEqual({ product_id: 1, rating: 2, comment: 'Too sharp' })
+  expect(requests[1].request().postDataJSON()).toEqual({ product_id: 1, rating: 2, comment: 'Too sharp', expected_product: rosewoodIdentity })
 })
 
 test('a review draft stays with its product and its shopper', async ({ page, context }) => {
@@ -203,7 +206,19 @@ test('a review draft stays with its product and its shopper', async ({ page, con
   expect(await page.evaluate(() => document.documentElement.dataset.same)).toBe('yes')
 })
 
-test('a review written for one product is not sent for another that takes over its address', async ({ page }) => {
+test('a replacement while writing a review is distinct from a duplicate', async ({ page }) => {
+  const { requests } = await submitReview(page)
+  expect(requests[0].request().postDataJSON().expected_product).toEqual(rosewoodIdentity)
+  await requests[0].fulfill({ status: 409, json: { ok: false, error: 'REVIEW_PRODUCT_CHANGED' } })
+  await expect(page.getByText('This product has changed. Your review was not saved.')).toBeFocused()
+  await page.route('**/api/products/rosewood?full=1', route => route.fulfill({ json: { ok: true, data: { ...musk, id: rosewood.id } } }))
+  await openCartAndGoBack(page)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Musk')
+  await expect(page.getByRole('textbox', { name: 'Your Review (optional)' })).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Submit Review' })).toBeDisabled()
+})
+
+for (const id of [musk.id, rosewood.id]) test(`a review for Rosewood is cleared when Musk takes over its address with id ${id}`, async ({ page }) => {
   await signInShopper(page)
   await page.route('**/api/reviews/mine?*', route => route.fulfill({ json: { ok: true, data: null } }))
   await page.goto('/products/rosewood')
@@ -214,7 +229,7 @@ test('a review written for one product is not sent for another that takes over i
   const gate = Promise.withResolvers<void>()
   await page.route('**/api/products/rosewood?full=1', async route => {
     await gate.promise
-    await route.fulfill({ json: { ok: true, data: { ...musk, reviews: [] } } })
+    await route.fulfill({ json: { ok: true, data: { ...musk, id, reviews: [] } } })
   })
   await page.route('**/api/products/rosewood/variants', route => route.fulfill({ json: { ok: true, data: [] } }))
   await page.goBack()
@@ -546,6 +561,25 @@ test('Back keeps recent focus visible when the saved grid finishes loading, with
   await expect(search).toHaveValue('ro')
 })
 
+test('guest wishlist edits keep changes made in another tab before the storage event arrives', async ({ page }) => {
+  await page.goto('/products')
+  const rose = page.getByRole('button', { name: 'Save Rosewood', exact: true })
+  await expect(rose).toHaveAttribute('aria-pressed', 'false')
+  // This page gets no storage event for its own writes, just like a tab still waiting for one.
+  await page.evaluate(() => localStorage.setItem('wishlist', '[1]'))
+  await page.getByRole('button', { name: 'Save Musk', exact: true }).press('Space')
+  await expect(rose).toHaveAttribute('aria-pressed', 'true')
+
+  // The other tab has already made the same removal, then the same save.
+  await page.evaluate(() => localStorage.setItem('wishlist', '[2]'))
+  await rose.click()
+  await expect(rose).toHaveAttribute('aria-pressed', 'false')
+  await page.evaluate(() => localStorage.setItem('wishlist', '[2,1]'))
+  await rose.press('Enter')
+  await page.goto('/products?saved=1')
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Musk', 'Rosewood'])
+})
+
 test('a guest can save a product and retry a failed account merge without losing it', async ({ page }) => {
   await page.goto('/products')
   await page.getByRole('button', { name: 'Save Rosewood', exact: true }).click()
@@ -636,6 +670,115 @@ test('a size match opens at its sale price and Back restores the search result a
   await expect(page.getByRole('button', { name: /Increase quantity.*Rosewood.*15 ml/ })).toBeDisabled()
   await page.goBack()
   await expect(match).toBeFocused()
+})
+
+for (const [second, total] of [
+  ['Musk', '13.500 KWD'],
+  ['the last Rosewood again', '5.500 KWD'],
+] as const) test(`two open tabs keep the correct cart after adding Rosewood then ${second}`, async ({ page, context }) => {
+  await page.goto('/products/rosewood')
+  const other = await context.newPage()
+  await other.goto('/products/rosewood')
+  const addRosewood = /Add to Cart.*Rosewood.*15 ml/
+  const addSecond = other.getByRole('button', { name: second === 'Musk' ? 'Add Musk to cart' : addRosewood })
+  await expect(addSecond).toBeEnabled()
+  await page.getByRole('button', { name: addRosewood }).click()
+  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage.getItem('cart') ?? '[]')[0]?.product.id)).toBe(rosewood.id)
+  await addSecond.click()
+  if (second !== 'Musk') {
+    await expect(other.getByText('All available units are in your cart')).toBeVisible()
+    await expect(addSecond).toBeDisabled()
+  }
+  await page.goto('/cart')
+  await expect(page.getByRole('link', { name: /Rosewood.*15 ml/ })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Total' })).toContainText(total)
+})
+
+test('a product page addition gives a quick-added row its stock limit in other tabs', async ({ page, context }) => {
+  await page.goto('/products')
+  await page.getByRole('button', { name: 'Add Musk to cart' }).click()
+  const other = await context.newPage()
+  await other.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [{ price: 9, list_price: null }] } } }))
+  await other.goto('/cart')
+  const increase = other.getByRole('button', { name: /Increase quantity/ })
+  const total = other.getByRole('status', { name: 'Total' })
+  await expect(total).toContainText('9.000 KWD')
+  await page.route('**/api/products/musk?full=1', route => route.fulfill({ json: { ok: true, data: { ...musk, available_quantity: 2 } } }))
+  await page.goto('/products/musk')
+  await page.getByRole('button', { name: /Add to Cart.*Musk/ }).click()
+  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0])).toMatchObject({ quantity: 2, product: { price: 9, available_quantity: 2 } })
+  await increase.click()
+  await expect(increase).toBeDisabled()
+  await expect(total).toContainText('18.000 KWD')
+})
+
+test('quantity buttons apply one step to the cart saved by the other tab', async ({ page, context }) => {
+  const product = { ...musk, price: 10, list_price: null, available_quantity: 4 }
+  await page.addInitScript(product => localStorage.setItem('cart', JSON.stringify([{ product, quantity: 1 }])), product)
+  await context.route('**/api/products/cart', route => route.fulfill({ json: { ok: true, data: { lines: [product] } } }))
+  await page.goto('/cart')
+  const other = await context.newPage()
+  await other.goto('/cart')
+  const increase = (tab: Page) => tab.getByRole('button', { name: /Increase quantity/ })
+  const saved = () => other.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0]?.quantity)
+  await expect(increase(other)).toBeEnabled()
+  await increase(page).click()
+  await expect.poll(saved).toBe(2)
+  await increase(page).click()
+  await expect.poll(saved).toBe(3)
+  await increase(other).click()
+  await expect.poll(saved).toBe(4)
+  await other.reload()
+  await expect(other.getByRole('status', { name: 'Total' })).toContainText('40.000 KWD')
+  const atLimit = await other.evaluate(() => localStorage.getItem('cart'))
+  await increase(page).click()
+  await expect(increase(page)).toBeDisabled()
+  // A rejected step must not change the revision used to clear a submitted cart.
+  expect(await page.evaluate(() => localStorage.getItem('cart'))).toBe(atLimit)
+
+  await other.getByRole('button', { name: /Decrease quantity/ }).click()
+  await expect.poll(saved).toBe(3)
+  await page.getByRole('button', { name: /Decrease quantity/ }).press('Enter')
+  await expect.poll(saved).toBe(2)
+  await other.getByRole('button', { name: 'Remove: Musk' }).click()
+  await expect.poll(saved).toBeUndefined()
+  await increase(page).click()
+  await expect(page.getByText('Your cart is empty')).toBeVisible()
+})
+
+test('a rejected addition in a second tab shows the stock warning without success', async ({ page, context }) => {
+  const other = await context.newPage()
+  for (const tab of [page, other]) {
+    await tab.goto('/products/rosewood?variant=12')
+    await tab.getByRole('button', { name: /Increase quantity.*30 ml/ }).click()
+  }
+  const add = (tab: Page) => tab.getByRole('button', { name: /Add to Cart.*30 ml/ })
+  await add(page).click()
+  const saved = () => other.evaluate(() => JSON.parse(localStorage.getItem('cart')!)[0]?.quantity)
+  await expect.poll(saved).toBe(2)
+  await add(other).click()
+  await expect(other.getByText('You can add up to 1 more to your cart.')).toBeVisible()
+  expect(await saved()).toBe(2)
+  expect(await other.getByText(/^Added!|^Added to cart$/).count()).toBe(0)
+  await other.getByRole('button', { name: /Decrease quantity.*30 ml/ }).click()
+  await add(other).click()
+  await expect.poll(saved).toBe(3)
+  await expect(other.getByRole('button', { name: /Added to cart.*30 ml/ })).toBeDisabled()
+})
+
+for (const storage of ['full', 'blocked']) test(`the cart keeps additions in memory when storage is ${storage}`, async ({ page }) => {
+  await page.addInitScript(storage => {
+    if (storage === 'blocked') return Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'cart') throw new DOMException('Full', 'QuotaExceededError')
+      write.call(this, key, value)
+    }
+  }, storage)
+  await page.goto('/products/rosewood?lang=en')
+  await page.getByRole('button', { name: /Add to Cart.*Rosewood.*15 ml/ }).click()
+  await page.getByRole('button', { name: 'Add Musk to cart' }).click()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Cart' })).toHaveText('2')
 })
 
 test('two sizes have separate cart totals, controls and links back to their selected sizes', async ({ page }) => {
@@ -903,6 +1046,69 @@ test('My Profile ignores a new user until their token arrives', async ({ page, c
   await expect(main.getByText('Huda home')).toBeVisible()
 })
 
+test('Personal Info saves only the edited name and keeps the phone another tab saved', async ({ page, context }) => {
+  await serveAccounts(context)
+  await openProfile(page)
+  const info = page.getByRole('region', { name: 'Personal Info' })
+  const other = await context.newPage()
+  await other.goto('/')
+  const changePhone = (phone: string) => other.evaluate(phone => {
+    localStorage.setItem('user', JSON.stringify({ ...JSON.parse(localStorage.getItem('user')!), phone }))
+  }, phone)
+  await changePhone('50000001')
+  await expect(info).toContainText('50000001')
+  await info.getByRole('button', { name: 'Edit' }).click()
+  await changePhone('50000002')
+  const writes: Route[] = []
+  await page.route('**/api/auth/me', route => { writes.push(route) })
+  await info.getByLabel('Name (English)').fill(' Noura saved ')
+  await info.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes[0].request().postDataJSON()).toEqual({ name_en: 'Noura saved' })
+  await page.getByRole('banner').getByRole('link', { name: 'Cart' }).click()
+  await expect(info).toHaveCount(0)
+  await changePhone('50000003')
+  await writes[0].fulfill({ json: { ok: true, data: { id: 7, name_en: 'Noura saved', phone: '50000002' } } })
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('user')!).name_en === 'Noura saved')
+  await page.goBack()
+  await expect(info).toContainText('Noura saved')
+  await expect(info).toContainText('50000003')
+  await info.getByRole('button', { name: 'Edit' }).click()
+  await info.getByLabel('Phone').fill('')
+  await info.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => writes.length).toBe(2)
+  expect(writes[1].request().postDataJSON()).toEqual({ phone: '' })
+  await changePhone('50000002')
+  await writes[1].fulfill({ json: { ok: true, data: { id: 7 } } })
+  await expect(info.getByRole('heading')).toBeFocused()
+  await expect(info).not.toContainText('5000000')
+})
+
+test('Personal Info locks the draft while saving and lets the shopper retry after failure', async ({ page, context }) => {
+  await serveAccounts(context)
+  await openProfile(page)
+  const requests: Route[] = []
+  await page.route('**/api/auth/me', route => { requests.push(route) })
+  const info = page.getByRole('region', { name: 'Personal Info' }), phone = info.getByLabel('Phone')
+  await info.getByRole('button', { name: 'Edit' }).click()
+  await phone.fill('50000002')
+  await phone.press('Enter')
+  await expect.poll(() => requests.length).toBe(1)
+  await expect(phone).toBeFocused()
+  await expect(phone).not.toBeEditable()
+  await expect(info.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await requests[0].fulfill({ status: 400, json: { ok: false, error: 'Failed' } })
+  await expect(phone).toBeEditable()
+  await expect(phone).toHaveValue('50000002')
+  await phone.fill('50000003')
+  await phone.press('Enter')
+  await expect.poll(() => requests.length).toBe(2)
+  expect(requests[1].request().postDataJSON()).toEqual({ phone: '50000003' })
+  await requests[1].fulfill({ json: { ok: true, data: { id: 7, phone: '50000003' } } })
+  await expect(info.getByRole('heading')).toBeFocused()
+  await expect(info).toContainText('50000003')
+})
+
 test('My Profile keeps a draft when the same shopper logs in again, and closes when Back finds the login gone', async ({ page, context }) => {
   const saved = await serveAccounts(context)
   await openProfile(page)
@@ -927,10 +1133,48 @@ test('My Profile keeps a draft when the same shopper logs in again, and closes w
   await expect(page).toHaveURL(/\/login/)
 })
 
+test('a refused cancellation checks only that order and keeps the loaded pages', async ({ page, context }) => {
+  await serveAccounts(context)
+  const order = { id: 5, status: 'placed', total: 12, shipping_fee: 0, items: [] }
+  await page.route('**/api/orders?*', route => {
+    const second = new URL(route.request().url()).searchParams.get('page') === '2'
+    const data = second ? [order] : Array.from({ length: 10 }, (_, i) => ({ ...order, id: 15 - i }))
+    return route.fulfill({ json: { ok: true, data, total: 11 } })
+  })
+  let writes = 0
+  const request = new Promise<Route>(resolve => page.route('**/api/orders/5/cancel', route => { writes++; resolve(route) }))
+  let reads = 0
+  await page.route('**/api/orders/5', route => ++reads === 1
+    ? route.fulfill({ status: 404, json: { ok: false } })
+    : route.fulfill({ json: { ok: true, data: { ...order, status: 'confirmed' } } }))
+  await openProfile(page)
+  await page.getByRole('button', { name: 'Load More' }).click()
+  const row = page.getByRole('listitem').filter({ has: page.locator('#order-5') })
+  const cancel = row.getByRole('button', { name: 'Cancel' })
+  await cancel.press('Enter')
+  await page.getByRole('button', { name: 'Confirm' }).press('Enter')
+  await expect(cancel).toBeDisabled()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await (await request).fulfill({ status: 400, json: { ok: false, error: 'Only placed orders can be cancelled' } })
+  await expect(row.getByRole('alert')).toBeVisible()
+  await expect(cancel).toHaveCount(0)
+  await expect(row).not.toContainText('Placed')
+  await row.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(row.getByText('Confirmed', { exact: true })).toBeVisible()
+  await expect(row.getByRole('heading')).toBeFocused()
+  await expect(page.getByRole('region', { name: 'My Orders' }).getByRole('button', { name: 'Cancel' })).toHaveCount(10)
+  expect(writes).toBe(1)
+})
+
 test('a cancellation that fails late leaves the rest of My Profile open', async ({ page, context }) => {
   await serveAccounts(context)
   const order = { id: 5, status: 'placed', total: 12, shipping_fee: 0, items: [], created_at: '2026-12-01 09:00:00' }
   await page.route('**/api/orders?*', route => route.fulfill({ json: { ok: true, data: [order], total: 1 } }))
+  await page.route('**/api/orders/5', route => {
+    expect(route.request().headers().authorization).toBe('Bearer shopper-7-again')
+    return route.fulfill({ json: { ok: true, data: order } })
+  })
   const cancelled = new Promise<Route>(resolve => page.route('**/api/orders/5/cancel', resolve))
   await openProfile(page)
   const main = page.getByRole('main'), name = main.getByLabel('Name (English)')
@@ -948,22 +1192,85 @@ test('a cancellation that fails late leaves the rest of My Profile open', async 
   await late.fulfill({ status: 401, json: { ok: false, error: 'Unauthorized' } })
   await expect(main.getByRole('alert')).toHaveText('Could not cancel this order. Try again.')
   await expect(name).toHaveValue('Noura draft')
+  await expect(name).toBeFocused()
   await expect(main.getByText('Noura home')).toBeVisible()
+  await page.route('**/api/orders/5/cancel', route => route.abort('connectionreset'))
+  await page.route('**/api/orders/5', route => route.fulfill({ json: { ok: true, data: { ...order, status: 'cancelled' } } }))
+  const orders = main.getByRole('region', { name: 'My Orders' })
+  await orders.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await expect(orders.getByText('Cancelled')).toBeVisible()
+  await expect(orders.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+  await expect(main.getByRole('alert')).toHaveCount(0)
+  await expect(name).toHaveValue('Noura draft')
+})
+
+async function openReviewPopup(page: Page) {
+  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
+  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { items: [
+    { product_id: 1, quantity: 1, sku: 'WOOD', name_en: 'Rosewood', name_ar: 'خشب الورد' },
+    { product_id: 2, quantity: 1, sku: 'MUSK', name_en: 'Musk', name_ar: 'مسك' },
+  ] } } }))
+  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
+  return page.getByRole('dialog', { name: 'Rate this product' })
+}
+
+test('a replaced product in a signed-in receipt can be skipped without losing the next review', async ({ page }) => {
+  await page.goto('/')
+  await logInUnheard(page, shopper(7, 'Noura'))
+  const sent: unknown[] = []
+  await page.route('**/api/reviews', route => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill(sent.length === 1 ? { status: 409, json: { ok: false, error: 'REVIEW_PRODUCT_CHANGED' } }
+      : { status: 201, json: { ok: true, data: {} } })
+  })
+  const popup = await openReviewPopup(page)
+  const submit = popup.getByRole('button', { name: 'Submit Review' })
+  await popup.getByRole('button', { name: '4 out of 5 stars' }).click()
+  await popup.getByRole('textbox').fill('Rosewood draft')
+  await submit.click()
+  await expect(popup.getByRole('alert')).toContainText('This product has changed')
+  await popup.getByRole('button', { name: 'Skip' }).click()
+  await expect(popup.getByRole('textbox')).toHaveValue('')
+  await popup.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await submit.click()
+  await expect(popup.getByRole('status')).toContainText('We received your review')
+  expect(sent).toEqual([
+    { product_id: 1, rating: 4, comment: 'Rosewood draft', expected_product: { sku: 'WOOD', name_en: 'Rosewood', name_ar: 'خشب الورد' } },
+    { product_id: 2, rating: 5, expected_product: { sku: 'MUSK', name_en: 'Musk', name_ar: 'مسك' } },
+  ])
+})
+
+test('skipping a review opens a fresh form and submits only the next product', async ({ page }) => {
+  const sent: number[] = []
+  await page.route('**/api/reviews/guest', route => {
+    sent.push(route.request().postDataJSON().product_id)
+    return route.fulfill({ json: { ok: true, data: {} } })
+  })
+  const popup = await openReviewPopup(page)
+  const comment = popup.getByRole('textbox'), skip = popup.getByRole('button', { name: 'Skip' })
+  await popup.getByRole('button', { name: '4 out of 5 stars' }).click()
+  await comment.fill('Rosewood draft')
+  await skip.click()
+  await expect(popup.getByText('Product 2 of 2')).toBeVisible()
+  await expect(comment).toHaveValue('')
+  await expect(popup.getByRole('button', { pressed: true })).toHaveCount(0)
+  await expect(skip).toHaveCount(0)
+  expect(sent).toEqual([])
+  await popup.getByRole('button', { name: '5 out of 5 stars' }).click()
+  await popup.getByRole('button', { name: 'Submit Review' }).click()
+  await expect(popup.getByRole('status')).toContainText('We received your review')
+  expect(sent).toEqual([2])
 })
 
 test('the review popup works from the keyboard and returns focus to the result', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 410 })
-  await page.route('**/api/payment/status?*', route => route.fulfill({ json: { ok: true, data: { status: 'success' } } }))
-  await page.route('**/api/payment/order-items?*', route => route.fulfill({ json: { ok: true, data: { items: [
-    { product_id: 1, quantity: 1, name_en: 'Rosewood' }, { product_id: 2, quantity: 1, name_en: 'Musk' },
-  ] } } }))
   const sent: number[] = []
   await page.route('**/api/reviews/guest', route => {
     sent.push(route.request().postDataJSON().product_id)
     return route.fulfill(sent.length === 1 ? { status: 400, json: { ok: false } } : { json: { ok: true, data: {} } })
   })
-  await page.goto('/payment/return?status=success&order_id=731&sig=fixture')
-  const popup = page.getByRole('dialog', { name: 'Rate this product' }), title = popup.getByRole('heading')
+  const popup = await openReviewPopup(page), title = popup.getByRole('heading')
   await expect(title).toBeFocused()
   await expect(popup.getByText('Product 1 of 2')).toBeVisible()
   const submit = popup.getByRole('button', { name: 'Submit Review' })
@@ -1101,6 +1408,47 @@ test('an address saved before the same shopper logs in again keeps Personal Info
   expect(reads.at(-1)).toBe('Bearer shopper-7-again')
   await expect(addresses.getByText('Noura home')).toBeVisible()
   await expect(info.getByRole('button', { name: 'Edit' })).toBeVisible()
+})
+
+test('My Profile explains a rejected phone in both languages and keeps the draft for retry', async ({ page }) => {
+  await signInShopper(page)
+  await page.route('**/api/auth/me', route => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    const edits = route.request().postDataJSON()
+    if (edits.phone === '123') return route.fulfill({ status: 422, json: { ok: false, error: 'Invalid phone number format' } })
+    return route.fulfill({ json: { ok: true, data: { ...shopper(7, 'Noura'), ...edits } } })
+  })
+  await page.goto('/profile')
+  const info = page.getByRole('region', { name: /Personal Info|المعلومات الشخصية/ })
+  await info.getByRole('button', { name: 'Edit' }).click()
+  const ar = info.locator('[name=name_ar]'), en = info.locator('[name=name_en]'), phone = info.locator('[name=phone]')
+  await ar.fill('هدى')
+  await en.fill('Huda')
+  await phone.fill('123')
+  await phone.press('Enter')
+  await expect(info.getByRole('alert')).toHaveText('Phone: Check your details and try again.')
+  await page.getByRole('button', { name: 'Switch to Arabic' }).click()
+  await expect(info.getByRole('alert')).toHaveText('الهاتف: راجع البيانات وحاول مرة أخرى.')
+  await expect(ar).toHaveValue('هدى')
+  await expect(en).toHaveValue('Huda')
+  await expect(phone).toHaveValue('123')
+  await phone.fill('50000002')
+  await info.getByRole('button', { name: 'حفظ' }).click()
+  await expect(info).toContainText('50000002')
+  await expect(info).toContainText('هدى')
+  await expect(info.getByRole('alert')).toHaveCount(0)
+})
+
+test('My Profile hides other validation errors without blaming the phone', async ({ page }) => {
+  await signInShopper(page)
+  await page.route('**/api/auth/me', route => route.fulfill({ status: 422, json: { ok: false, error: 'English name must be a string (max 100 chars)' } }))
+  await page.goto('/profile')
+  const info = page.getByRole('region', { name: 'Personal Info' })
+  await info.getByRole('button', { name: 'Edit' }).click()
+  await info.getByLabel('Name (Arabic)').fill('هدى')
+  await info.getByLabel('Name (English)').fill('H'.repeat(101))
+  await info.getByRole('button', { name: 'Save' }).click()
+  await expect(info.getByRole('alert')).toHaveText('Save failed')
 })
 
 test('My Profile shows no saved details for a login the server rejects', async ({ page }) => {
@@ -1481,6 +1829,9 @@ for (const [width, result] of [[390, 'arrives'], [390, 'fails'], [1440, 'arrives
 
 test('the failed product page keeps focus on Retry and shows only the failure in red', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/categories', route => route.fulfill({ json: { ok: true, data: [
+    { id: 1, slug: 'oud-oils', name_en: 'Oud oils', name_ar: 'دهن العود' },
+  ] } }))
   const answer = await openHeld(page)
   await atEnd(page)
   await answer(400)

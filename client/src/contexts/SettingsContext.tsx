@@ -26,11 +26,13 @@ export interface StoreSettings {
   announcement: Localized & { enabled: boolean; link: string }
 }
 
-/** A list is saved whole. `from` is the list the form started with, and the server rejects the change if someone else changed it. */
+export type DeliveryNumbers = Pick<StoreSettings, 'deliveryFee' | 'freeDeliveryThreshold' | 'cashOrderLimit' | 'returnDays'>
+
+/** Send the originals of edited numbers and the search list so a stale form cannot overwrite another edit. */
 export type SettingsPatch = {
   [Key in keyof StoreSettings]?: StoreSettings[Key] extends Localized ? Partial<StoreSettings[Key]>
     : StoreSettings[Key] extends Localized[] ? { from: StoreSettings[Key]; to: StoreSettings[Key] } : StoreSettings[Key]
-}
+} & { deliveryFrom?: Partial<DeliveryNumbers> }
 
 const SLOW = 4000
 
@@ -44,7 +46,8 @@ const SettingsContext = createContext<{
   /** The running refresh has taken longer than staff should wait without a word. */
   slow: boolean
   cashLimitRejected: boolean
-  refreshCashLimit: () => void
+  estimateRejected: boolean
+  refreshCheckout: (field: 'cashLimit' | 'estimate') => void
   reload: () => void
   save: (changes: SettingsPatch) => Promise<void>
 } | null>(null)
@@ -62,6 +65,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState(false)
   const [slow, setSlow] = useState(false)
   const [cashLimitRejected, setCashLimitRejected] = useState(false)
+  const [estimateRejected, setEstimateRejected] = useState(false)
   const [revision, setRevision] = useState(0)
   const request = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -71,11 +75,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setPending(false); setSlow(false)
   }
   const owner = useRef(account)
-  // The refusal can arrive while Checkout is unmounted. Only a later settings
-  // request can make the cash limit usable again, even if a focus refresh races it.
-  function refreshCashLimit() {
+  // Invalidate an overlapping focus refresh before the effect starts the new request.
+  function reload() {
     request.current++
-    setCashLimitRejected(true)
+    setPending(true)
+    setRevision(n => n + 1)
+  }
+  // The refusal can arrive while Checkout is unmounted. Only a later settings
+  // request can make a rejected value usable again, even if a focus refresh races it.
+  function refreshCheckout(field: 'cashLimit' | 'estimate') {
+    request.current++
+    if (field === 'cashLimit') setCashLimitRejected(true)
+    else setEstimateRejected(true)
     setRevision(n => n + 1)
   }
 
@@ -88,7 +99,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       // A newer request takes over the answer, but staff have waited since the first one.
       timer.current ??= setTimeout(() => setSlow(true), SLOW)
       fetchApi<StoreSettings>('/settings', undefined, ac.signal).then(data => {
-        if (current === request.current) { setAnswer({ data, account }); setFailed(false); setCashLimitRejected(false); settle() }
+        if (current === request.current) {
+          setAnswer({ data, account }); setFailed(false); setCashLimitRejected(false); setEstimateRejected(false); settle()
+        }
       }).catch(() => { if (!ac.signal.aborted && current === request.current) { setFailed(true); settle() } })
     }
     load()
@@ -107,7 +120,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     request.current++
     setFailed(false); settle()
   }
-  return <SettingsContext.Provider value={{ settings, stored, failed, pending, slow, cashLimitRejected, refreshCashLimit, reload: () => setRevision(n => n + 1), save }}>{children}</SettingsContext.Provider>
+  return <SettingsContext.Provider value={{ settings, stored, failed, pending, slow, cashLimitRejected, estimateRejected, refreshCheckout, reload, save }}>{children}</SettingsContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

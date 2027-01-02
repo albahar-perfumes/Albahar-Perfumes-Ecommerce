@@ -1233,8 +1233,10 @@ const VARIANTS: VariantSeed[] = []
 export function seedDatabase(): void {
   const db = getDb()
   seedOwner()
-  const count = db.prepare('SELECT COUNT(*) as count FROM products').get() as { count: number }
-  if (count.count > 0) return
+  // AUTOINCREMENT keeps the last product ID after staff clear the catalogue,
+  // even on older installs. A failed seed rolls it back with the products.
+  if (db.prepare(`SELECT 1 FROM products
+    UNION ALL SELECT 1 FROM sqlite_sequence WHERE name = 'products' AND seq > 0`).get()) return
 
   const insertCategory = db.prepare('INSERT INTO categories (name_ar, name_en, slug) VALUES (?, ?, ?)')
   const insertProduct = db.prepare(`INSERT INTO products (sku, name_ar, name_en, description_ar, description_en, price, category_id, tags, concentration, volume, stock, images, slug, featured, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

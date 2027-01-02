@@ -3,6 +3,50 @@ import assert from 'node:assert'
 import { createFullTestApp, createTestDb, seedBasicTestData, seedTestUsers, type TestApp } from '../helpers.js'
 import { initializeDb } from '../../../db/index.js'
 import { productPage } from '../../../lib/productMetadata.js'
+import { createOrder } from '../../../lib/createOrder.js'
+
+it('keeps receipt reviews off a replacement but accepts a new purchase of it', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const { signOrderId } = await import('../../../routes/payments/core.js')
+  const purchase = () => {
+    const { orderId } = createOrder({ userId: 1, items: [{ product_id: 2, quantity: 1 }] })
+    app.db.prepare("UPDATE orders SET status='delivered', payment_status='paid' WHERE id=?").run(orderId)
+    return { order_id: orderId, sig: signOrderId(orderId) }
+  }
+  const guest = (order: ReturnType<typeof purchase>, expected_product?: object) => app.fetch('/api/reviews/guest', {
+    method: 'POST', body: JSON.stringify({ ...order, product_id: 2, rating: 5, expected_product }),
+  })
+  const old = purchase()
+  app.db.exec("UPDATE products SET sku='ROSE', name_en='Red Rose', name_ar='ورد أحمر' WHERE id=2")
+  const rejected = await guest(old)
+  assert.strictEqual(rejected.status, 409)
+  assert.deepStrictEqual(await rejected.json(), { ok: false, error: 'REVIEW_PRODUCT_CHANGED' })
+  const legacy = purchase()
+  app.db.prepare('UPDATE order_items SET product_sku=NULL, product_name_en=NULL, product_name_ar=NULL WHERE order_id=?').run(legacy.order_id)
+  app.db.exec("UPDATE products SET sku='LILY', name_en='White Lily', name_ar='زنبق أبيض' WHERE id=2")
+  assert.strictEqual((await guest(legacy, { sku: 'ROSE', name_en: 'Red Rose', name_ar: 'ورد أحمر' })).status, 409)
+  assert.strictEqual((await guest(purchase())).status, 201)
+  assert.deepStrictEqual(await (await guest(legacy)).json(), { ok: false, error: 'You already reviewed this product' })
+})
+
+it('checks the product shown in an open review form without blocking catalogue corrections', async t => {
+  const app = await createFullTestApp()
+  t.after(() => { app.server.close(); app.db.close() })
+  const { token } = await app.loginAs('customer')
+  const expected_product = { sku: 'TEST-002', name_en: 'Test Musk', name_ar: 'مسك اختبار' }
+  const submit = () => app.fetch('/api/reviews', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ product_id: 2, rating: 5, expected_product }),
+  })
+  app.db.exec("UPDATE products SET sku='ROSE', name_en='Red Rose', name_ar='ورد أحمر' WHERE id=2")
+  const rejected = await submit()
+  assert.strictEqual(rejected.status, 409)
+  assert.deepStrictEqual(await rejected.json(), { ok: false, error: 'REVIEW_PRODUCT_CHANGED' })
+  app.db.exec("UPDATE products SET sku='TEST-002' WHERE id=2")
+  assert.strictEqual((await submit()).status, 201)
+  assert.deepStrictEqual(await (await submit()).json(), { ok: false, error: 'You already reviewed this product' })
+})
 
 it('grandfathers existing reviews once and leaves later submissions pending on restart', async t => {
   const db = createTestDb()
@@ -108,6 +152,21 @@ describe('products', () => {
     assert.ok(xml.includes('/products/test-oud</loc>'))
     assert.ok(!xml.includes('/products/test-variant-product</loc>'), 'sold-out variant product must be excluded from SEO')
     assert.ok(!xml.includes('/products/test-out-of-stock</loc>'), 'zero-stock product must be excluded from SEO')
+  })
+
+  it('encodes sitemap slugs and lists the date for both SQLite and ISO timestamps', async () => {
+    app.db.exec(`
+      UPDATE categories SET slug = 'gifts&sets' WHERE id = 1;
+      UPDATE products SET slug = 'oud/rose #1', updated_at = '2026-05-12 17:30:00' WHERE id = 1;
+      INSERT INTO blog_posts (title_ar, title_en, slug, body_ar, body_en, published, updated_at)
+      VALUES ('عود', 'Oud', 'oud+rose?', 'نص', 'Text', 1, '2026-06-01T03:00:00.000Z');
+    `)
+    const xml = await (await app.fetch('/sitemap.xml')).text()
+    assert.ok(xml.includes('<loc>https://albaharperfumes.com/products?category_slug=gifts%26sets</loc>'))
+    const entries = xml.split('<url>')
+    const date = (path: string) => entries.find(entry => entry.includes(`${path}</loc>`))?.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1]
+    assert.strictEqual(date('/products/oud%2Frose%20%231'), '2026-05-12')
+    assert.strictEqual(date('/blog/oud%2Brose%3F'), '2026-06-01')
   })
 })
 

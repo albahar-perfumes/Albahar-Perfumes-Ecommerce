@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { getDb } from '../db/index.js'
 import { productSearchFilter, RANKED_ORDER, searchCatalog } from '../lib/search.js'
 import { EFFECTIVE_STOCK_SQL } from '../lib/stock.js'
-import { catalog, quoteItems } from '../lib/pricing.js'
+import { catalog, quoteItems, UnavailableLine } from '../lib/pricing.js'
 import { validateOrderItems } from '../lib/createOrder.js'
 import { readReviews } from '../lib/reviews.js'
 import type { ProductChoice } from '../lib/homepage.js'
@@ -24,6 +24,7 @@ export function publicProducts(source = catalog, stock = EFFECTIVE_STOCK_SQL) {
 export type PublicProduct = Record<'slug' | 'name_ar' | 'name_en' | 'sku', string> & Record<
   'description_ar' | 'description_en' | 'images' | 'volume' | 'meta_title_ar' | 'meta_title_en' | 'meta_description_ar' | 'meta_description_en', string | null> & {
   id: number; category_id: number | null; price: number | null; list_price: number | null; in_stock: boolean; has_variants: boolean
+  available_quantity?: number
   rating_average: number | null; review_count: number
   single_variant?: { id: number; name_ar: string; name_en: string }
   /** The size on offer, in a list of Sales. */
@@ -31,9 +32,10 @@ export type PublicProduct = Record<'slug' | 'name_ar' | 'name_en' | 'sku', strin
 }
 
 export function sanitizeProduct(p: Record<string, unknown>) {
-  const { wholesale_price: _wholesale, stock: _stock, matched_stock: _matched, details: _details, details_version: _version,
+  const { wholesale_price: _wholesale, stock, matched_stock: _matched, details: _details, details_version: _version,
     has_stock, has_variants, single_variant, current_price, ...rest } = p
   return { ...rest, price: current_price, in_stock: has_stock === 1, has_variants: has_variants === 1,
+    available_quantity: has_variants === 0 ? stock : undefined,
     single_variant: typeof single_variant === 'string' ? JSON.parse(single_variant) : undefined } as unknown as PublicProduct
 }
 
@@ -180,7 +182,7 @@ router.get('/featured', (_req, res) => {
 
 /** Every product, newest first, with only what the page editors show. The address has two parts, because a product's slug could be any single one. */
 router.get('/all/choices', (_req, res) => {
-  const products = getDb().prepare<[], Omit<ProductChoice, 'in_stock'> & { in_stock: number }>(`SELECT id, name_ar, name_en, images,
+  const products = getDb().prepare<[], Omit<ProductChoice, 'in_stock'> & { in_stock: number }>(`SELECT id, sku, slug, name_ar, name_en, images,
     current_price AS price, ${EFFECTIVE_STOCK_SQL} > 0 AS in_stock FROM ${catalog} ORDER BY id DESC`).all()
   const data: ProductChoice[] = products.map(product => ({ ...product, in_stock: product.in_stock === 1 }))
   res.json({ ok: true, data })
@@ -191,8 +193,9 @@ router.post('/cart', (req, res) => {
   if ('error' in input) return void res.status(400).json({ ok: false, error: input.error })
   try {
     res.json({ ok: true, data: quoteItems(getDb(), input.items) })
-  } catch {
-    res.status(400).json({ ok: false, error: 'CART_UNAVAILABLE' })
+  } catch (error) {
+    if (!(error instanceof UnavailableLine)) throw error
+    res.status(400).json({ ok: false, error: 'CART_UNAVAILABLE', data: { line_index: error.index } })
   }
 })
 
@@ -201,13 +204,12 @@ export function readProduct(param: string) {
   const db = getDb()
   const id = Number(param)
   const product = db.prepare(`${publicProducts()} WHERE id = ? OR slug = ?`).get(isNaN(id) ? null : id, param) as
-    { id: number; category_id: number | null; details: string; has_variants: number; stock: number } | undefined
+    { id: number; category_id: number | null; details: string } | undefined
   if (!product) return null
   const documents = db.prepare(`SELECT d.public_id AS id, d.title_ar, d.title_en, d.size FROM product_documents d
     JOIN product_document_links l ON l.document_id = d.id WHERE l.product_id = ? AND d.published = 1
     ORDER BY l.position, d.id`).all(product.id)
-  return { ...sanitizeProduct(product), id: product.id, category_id: product.category_id, details: JSON.parse(product.details), documents,
-    available_quantity: product.has_variants ? undefined : product.stock }
+  return { ...sanitizeProduct(product), id: product.id, category_id: product.category_id, details: JSON.parse(product.details), documents }
 }
 
 /** Adds the related products and reviews, so that the product page gets its full height in one step. */
@@ -233,7 +235,8 @@ router.get('/:slug', (req, res) => {
 export function readVariants(productId: number) {
   return getDb()
     .prepare(`SELECT v.id,v.product_id,v.name_ar,v.name_en,v.sku,v.stock,q.price,q.list_price
-      FROM product_variants v JOIN prices q ON q.variant_id=v.id WHERE v.product_id=? ORDER BY v.price,v.id`)
+      FROM product_variants v JOIN products p ON p.id=v.product_id JOIN prices q ON q.variant_id=v.id
+      WHERE v.product_id=? ORDER BY coalesce(v.price,p.price),v.id`)
     .all(productId)
 }
 

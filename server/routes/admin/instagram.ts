@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requirePermission } from '../../middleware/auth.js'
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -12,16 +13,35 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const INSTAGRAM_DIR = resolve(process.env.INSTAGRAM_DIR || join(__dirname, '..', '..', '..', 'data', 'instagram'))
 
 // Feed tiles render at ~180-400px squares; keep JPEGs small to protect mobile data.
-async function optimizeJpeg(buffer: Buffer): Promise<Buffer> {
-  return sharp(buffer)
+async function prepareImage(postId: string, buffer: Buffer, png = false) {
+  const image = sharp(buffer)
+  const bytes = png ? await image.png().toBuffer() : await image
     .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
     .jpeg({ quality: 72, mozjpeg: true })
     .toBuffer()
+  return { postId, bytes, ext: png ? 'png' : 'jpg' }
 }
 
-async function downloadFromMediaEndpoint(postId: string): Promise<string | null> {
+type Photo = Awaited<ReturnType<typeof prepareImage>>
+
+function savePhoto(photo: Photo | null, persist: (url: string | null) => void) {
+  if (!photo) return persist(null)
+  mkdirSync(INSTAGRAM_DIR, { recursive: true })
+  // Never overwrite the photo that the feed still references if SQLite rejects the save.
+  let filename = `${photo.postId}.${photo.ext}`
+  if (existsSync(join(INSTAGRAM_DIR, filename))) filename = `${photo.postId}-${randomUUID()}.${photo.ext}`
+  const filePath = join(INSTAGRAM_DIR, filename)
   try {
-    mkdirSync(INSTAGRAM_DIR, { recursive: true })
+    writeFileSync(filePath, photo.bytes, { flag: 'wx' })
+    persist(`/instagram/${filename}`)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') rmSync(filePath, { force: true })
+    throw error
+  }
+}
+
+async function downloadFromMediaEndpoint(postId: string) {
+  try {
     const mediaUrl = `https://www.instagram.com/p/${postId}/media/?size=l`
     const res = await fetch(mediaUrl, {
       headers: {
@@ -31,18 +51,14 @@ async function downloadFromMediaEndpoint(postId: string): Promise<string | null>
       signal: AbortSignal.timeout(15000),
     })
     if (!res.ok) return null
-    const filename = `${postId}.jpg`
-    const filePath = join(INSTAGRAM_DIR, filename)
-    writeFileSync(filePath, await optimizeJpeg(Buffer.from(await res.arrayBuffer())))
-    return `/instagram/${filename}`
+    return await prepareImage(postId, Buffer.from(await res.arrayBuffer()))
   } catch {
     return null
   }
 }
 
-async function downloadImage(imageUrl: string, postId: string): Promise<string | null> {
+async function downloadImage(imageUrl: string, postId: string) {
   try {
-    mkdirSync(INSTAGRAM_DIR, { recursive: true })
     const imgRes = await fetch(imageUrl, {
       headers: {
         'Accept': 'image/avif,image/webp,image/apng,image*;q=0.8',
@@ -54,16 +70,7 @@ async function downloadImage(imageUrl: string, postId: string): Promise<string |
     })
     if (!imgRes.ok) return null
     const contentType = imgRes.headers.get('content-type') || ''
-    const ext = contentType.includes('png') ? 'png' : 'jpg'
-    const filename = `${postId}.${ext}`
-    const filePath = join(INSTAGRAM_DIR, filename)
-    const raw = Buffer.from(await imgRes.arrayBuffer())
-    if (ext === 'jpg') {
-      writeFileSync(filePath, await optimizeJpeg(raw))
-    } else {
-      writeFileSync(filePath, raw)
-    }
-    return `/instagram/${filename}`
+    return await prepareImage(postId, Buffer.from(await imgRes.arrayBuffer()), contentType.includes('png'))
   } catch {
     return null
   }
@@ -101,48 +108,28 @@ function cleanCaption(raw: string | null): string | null {
   return caption.length > 150 ? caption.slice(0, 150) + '\u2026' : caption
 }
 
-async function fetchInstagramThumbnail(postUrl: string): Promise<{ thumbnail: string | null; caption: string | null }> {
+async function fetchInstagramThumbnail(postUrl: string) {
+  const postId = extractPostId(postUrl)
+  if (!postId) throw new Error('Invalid Instagram post URL')
+
+  let thumbnail = await downloadFromMediaEndpoint(postId)
   try {
-    const postId = extractPostId(postUrl)
-    if (!postId) return { thumbnail: null, caption: null }
-
-    const mediaPath = await downloadFromMediaEndpoint(postId)
-    if (mediaPath) {
-      const res = await fetch(postUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-        },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (!res.ok) return { thumbnail: mediaPath, caption: null }
-      const html = await res.text()
-      const ogDesc = html.match(/<meta property="og:description" content="([^"]+)"/)
-      return { thumbnail: mediaPath, caption: cleanCaption(ogDesc?.[1] || null) }
-    }
-
     const res = await fetch(postUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
       },
       signal: AbortSignal.timeout(10000),
     })
-    if (!res.ok) return { thumbnail: null, caption: null }
+    if (!res.ok) return { thumbnail, caption: null, pageFailed: true }
     const html = await res.text()
-    const ogImage = html.match(/<meta property="og:image" content="([^"]+)"/)
-    const ogImage2 = html.match(/<meta name="og:image" content="([^"]+)"/)
-    const imageUrl = ogImage?.[1] || ogImage2?.[1]
-    const ogDesc = html.match(/<meta property="og:description" content="([^"]+)"/)
-    const caption = cleanCaption(ogDesc?.[1] || null)
-
-    if (imageUrl) {
-      const cdnPath = await downloadImage(imageUrl, postId)
-      if (cdnPath) return { thumbnail: cdnPath, caption }
-      return { thumbnail: imageUrl, caption }
+    if (!thumbnail) {
+      const imageUrl = html.match(/<meta (?:property|name)="og:image" content="([^"]+)"/)?.[1]
+      if (imageUrl) thumbnail = await downloadImage(decodeEntities(imageUrl), postId)
     }
-
-    return { thumbnail: null, caption }
+    const ogDesc = html.match(/<meta property="og:description" content="([^"]+)"/)
+    return { thumbnail, caption: cleanCaption(ogDesc?.[1] || null), pageFailed: false }
   } catch {
-    return { thumbnail: null, caption: null }
+    return { thumbnail, caption: null, pageFailed: true }
   }
 }
 
@@ -176,20 +163,35 @@ router.post('/instagram/posts', manageContent, async (req, res) => {
 
     const db = getDb()
     const errors: string[] = []
-    const existsStmt = db.prepare('SELECT id FROM instagram_posts WHERE post_url = ?')
-    const deleteStmt = db.prepare('DELETE FROM instagram_posts WHERE id = ?')
+    const savedUrls = db.prepare('SELECT post_url FROM instagram_posts').pluck()
+    function hasAlternateUrl(url: string) {
+      const postId = extractPostId(url)
+      if (!postId) return false
+      const saved = savedUrls.all() as string[]
+      // Exact links still refresh the saved post.
+      return !saved.includes(url) && saved.some(link => extractPostId(link) === postId)
+    }
+
+    const existingStmt = db.prepare('SELECT caption FROM instagram_posts WHERE post_url = ?')
     const insertStmt = db.prepare(
-      'INSERT INTO instagram_posts (post_url, thumbnail_url, caption, permalink, display_order) VALUES (?, ?, ?, ?, ?)',
+      'INSERT OR REPLACE INTO instagram_posts (post_url, thumbnail_url, caption, permalink, display_order) VALUES (?, ?, ?, ?, ?)',
     )
 
     for (const url of urls) {
       try {
-        const existing = existsStmt.get(url) as { id: number } | undefined
-        if (existing) {
-          deleteStmt.run(existing.id)
+        if (hasAlternateUrl(url)) continue
+        const { thumbnail, caption, pageFailed } = await fetchInstagramThumbnail(url)
+        // Another request may have saved this post during the download.
+        if (hasAlternateUrl(url)) continue
+        const existing = existingStmt.get(url) as { caption: string | null } | undefined
+        if (!thumbnail) {
+          errors.push(`Failed to download the image for ${url}`)
+          // A new post without a photo can still be completed manually.
+          if (existing) continue
+        } else if (pageFailed) {
+          errors.push(`Failed to fetch the caption for ${url}`)
         }
-        const { thumbnail, caption } = await fetchInstagramThumbnail(url)
-        insertStmt.run(url, thumbnail, caption, url, 0)
+        savePhoto(thumbnail, path => insertStmt.run(url, path, caption ?? existing?.caption ?? null, url, 0))
       } catch (e: unknown) {
         errors.push(`Error fetching ${url}: ${e instanceof Error ? e.message : String(e)}`)
       }
@@ -228,13 +230,24 @@ router.patch('/instagram/posts/:id', manageContent, async (req, res) => {
       return
     }
 
-    let finalUrl: string | null = null
-    if (thumbnail_url) {
+    let photo: Photo | null = null
+    if (thumbnail_url !== null) {
+      if (typeof thumbnail_url !== 'string' || !thumbnail_url.trim()) {
+        res.status(400).json({ ok: false, error: 'Provide an image URL or null' })
+        return
+      }
       const postId = extractPostId(post.post_url) || `post-${post.id}`
-      finalUrl = await downloadImage(thumbnail_url, postId)
+      photo = await downloadImage(thumbnail_url, postId)
+      if (!photo) {
+        res.status(422).json({ ok: false, error: 'Failed to download the image' })
+        return
+      }
     }
 
-    db.prepare('UPDATE instagram_posts SET thumbnail_url = ? WHERE id = ?').run(finalUrl, Number(req.params.id))
+    savePhoto(photo, path => {
+      const result = db.prepare('UPDATE instagram_posts SET thumbnail_url = ? WHERE id = ?').run(path, post.id)
+      if (!result.changes) throw new Error('Post no longer exists')
+    })
     const updated = db.prepare(
       'SELECT id, post_url, thumbnail_url, caption, permalink, display_order, created_at FROM instagram_posts WHERE id = ?',
     ).get(Number(req.params.id))

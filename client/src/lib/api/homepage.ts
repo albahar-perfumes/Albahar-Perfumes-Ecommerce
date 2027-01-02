@@ -1,10 +1,10 @@
 import type { CampaignPage, HeroCrop, HomeItems, HomeSection, HomeView, PageEditor, PageSearch, PageSummary, ProductChoice, RowSource } from '../../../../server/lib/homepage'
 import { originalSections } from '../../../../server/lib/homepage'
-import { fetchApi, request } from './core'
+import { fetchApi, HttpError, request } from './core'
 import type { ApiResponse, Product } from '../types'
 
 export type { HeroCrop, HomeHero, HomepageEditor, PageEditor, PageSearch, PageSummary, ProductChoice, HeroDestination, HomeSection, HomeRow, HomeReviews, HomeReview, HomeLibrary, HomeBook, WrittenSection, Bilingual } from '../../../../server/lib/homepage'
-export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, sectionBooks, pageImage } from '../../../../server/lib/homepage'
+export { houseHero, houseFilm, originalSections, sectionLimit, questionLimit, rowLimit, houseScent, pageTooLarge, fillSections, sectionBooks, pageImage, matchesChoice } from '../../../../server/lib/homepage'
 
 // A Sale row names the size its price belongs to.
 export type HomeProduct = Product & { variant_id?: number | null; variant_name_ar?: string | null; variant_name_en?: string | null }
@@ -52,6 +52,11 @@ export function updatePage(action: 'draft' | 'publish' | 'restore' | 'discard', 
   return fetchApi<PageEditor>(`${address(slug)}/${action}`, post({ revision, sections }))
 }
 
+export function staleProductSection(error: unknown) {
+  const data = error instanceof HttpError && error.status === 409 ? error.data : null
+  if (data && typeof data === 'object' && 'productSection' in data && typeof data.productSection === 'number') return data.productSection
+}
+
 export function createPagePreview(revision: number, slug?: string) {
   return fetchApi<{ token: string }>(`${address(slug)}/preview`, post({ revision }))
 }
@@ -66,7 +71,7 @@ export function getHomepageItems(rows: RowSource[], signal: AbortSignal) {
 
 // A public address, so opening the editor leaves the admin request limit for saves.
 export function getProductChoices(signal: AbortSignal) {
-  return fetchApi<ProductChoice[]>('/products/all/choices', undefined, signal)
+  return fetchApi<ProductChoice[]>('/products/all/choices', { cache: 'no-cache' }, signal)
 }
 
 export function uploadHomepageMedia(file: File) {
